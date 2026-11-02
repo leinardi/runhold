@@ -32,10 +32,11 @@ const state = vi.hoisted(() => ({
   maintenanceCount: 0,
   maintenanceHasError: false,
   needsAttention: 0,
+  routeName: 'dashboard',
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ name: 'dashboard' }),
+  useRoute: () => ({ name: state.routeName }),
 }))
 
 // A viewer: the sidebar must not depend on the role, and a viewer is the reader it could fail.
@@ -224,10 +225,33 @@ describe('Sidebar collapsed', () => {
     expect(link(wrapper, 'Workloads').attributes('aria-label')).toBe('Workloads, 2 items need attention')
   })
 
+  // QA-111: the rail keeps the logomark; only the wordmark goes, through the container query.
+  it('keeps the logo visible when collapsed', () => {
+    expect(sidebarSource).not.toMatch(/\.sidebar--collapsed \.sidebar__logo\s*\{[^}]*opacity:\s*0/)
+    const rail = sidebarSource.slice(sidebarSource.indexOf('@container sidebar (max-width: 80px)'))
+    expect(rail).not.toMatch(/\.sidebar__logo\s*\{[^}]*(opacity:\s*0|display:\s*none)/)
+  })
+
   it('lays the badge out as the rail does, from the sidebar\'s own width', () => {
     expect(sidebarSource).toContain('container: sidebar / inline-size;')
     const rail = sidebarSource.slice(sidebarSource.indexOf('@container sidebar (max-width: 80px)'))
     expect(rail).toMatch(/\.sidebar__count \{\s*position: absolute;/)
+  })
+})
+
+// QA-112: a maintenance job page highlights Maintenance, its parent in the nav.
+describe('Sidebar active parent', () => {
+  afterEach(() => {
+    state.routeName = 'dashboard'
+  })
+
+  it('marks Maintenance current on a job detail page', async () => {
+    state.routeName = 'maintenance-detail'
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Maintenance').attributes('aria-current')).toBe('page')
+    expect(link(wrapper, 'Dashboard').attributes('aria-current')).toBeUndefined()
   })
 })
 

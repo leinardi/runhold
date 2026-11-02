@@ -42,6 +42,8 @@ func TestAttentionTier(t *testing.T) {
 		want int
 	}{
 		{"failed", workload{Status: statusFailed, RolloutState: "rollback_started"}, tierFailed},
+		// A service scaled to zero is a state an operator chose: steady, not attention (QA-132).
+		{"scaled down", workload{Status: statusScaledDown}, tierSteady},
 		{
 			"rolling back",
 			workload{Status: statusRunning, RolloutState: "rollback_started"},

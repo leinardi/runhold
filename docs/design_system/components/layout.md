@@ -53,7 +53,7 @@ The agent-offline banner renders **below** the topbar, full-width over the
 content column. See [states.md — Agent offline](states.md#agent-offline).
 
 Page content scrolls inside `.content` with **24px padding** on all sides (→
-13px at ≤ 768 px).
+14px, `--space-3-5`, at ≤ 768 px).
 
 ## Runtime panel (`.rpanel`)
 
@@ -189,7 +189,7 @@ Desktop is the implicit default (no media query). Two override breakpoints:
 | --- | --- | --- |
 | Desktop | default | 236px sidebar, multi-column grids, dense tables |
 | Tablet | ≤ 1024 px | Sidebar → 60px icon rail; `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 4→2 cols |
-| Mobile | ≤ 768 px | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 13px |
+| Mobile | ≤ 768 px | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 14px |
 
 Sidebar reflow:
 

@@ -25,6 +25,8 @@ import { makeContainer } from '@/test/fixtures'
 import { mountWithQuery } from '@/test/mountQuery'
 import { ApiError } from '@/api/errors'
 import type { Container } from '@/api/containers'
+import { defineComponent, h } from 'vue'
+import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
 
 // A real ref, as useSession returns: the template unwraps it, where a plain { value } object would
 // reach a boolean prop as an object.
@@ -58,6 +60,13 @@ const agentsFixture = vi.hoisted(() => [{ agentId: 'agent-1', status: 'online' }
 vi.mock('@/api/agents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/agents')>()),
   listAgents: vi.fn().mockImplementation(() => Promise.resolve(agentsFixture)),
+}))
+
+const listContainers = vi.hoisted(() => vi.fn())
+
+vi.mock('@/api/containers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/containers')>()),
+  listContainers,
 }))
 
 function container(overrides: Partial<Container> = {}): Container {
@@ -337,6 +346,36 @@ describe('InstancesSection instance-scoped actions', () => {
   })
 })
 
+// QA-100: a standalone container is its own workload, so its restart names no other instances and
+// no Compose files, as the container's own confirmation reads.
+describe('InstancesSection standalone restart confirmation', () => {
+  it('speaks of the container alone, with no other instances or Compose files', async () => {
+    const wrapper = mountSection([container({ name: '/solo' })], undefined, false)
+    await flushPromises()
+
+    await rowAction(wrapper, 0, 'Restart this instance').trigger('click')
+    await flushPromises()
+
+    const text = dialogText()
+    expect(text).toContain('Nothing reconciles it back — it is standalone.')
+    expect(text).not.toContain('Other instances')
+    expect(text).not.toContain('Compose files')
+    wrapper.unmount()
+  })
+
+  it('keeps the Compose wording for a Compose instance', async () => {
+    const wrapper = mountSection([container()])
+    await flushPromises()
+
+    await rowAction(wrapper, 0, 'Restart this instance').trigger('click')
+    await flushPromises()
+
+    expect(dialogText()).toContain('Other instances of the workload are untouched.')
+    expect(dialogText()).toContain('Compose files')
+    wrapper.unmount()
+  })
+})
+
 describe('InstancesSection all-instances runs', () => {
   // Known-ineligible members block the run up front. Starting it anyway would leave the operator
   // working out which half of the workload was touched.
@@ -548,6 +587,36 @@ describe('InstancesSection all-instances runs', () => {
     expect(toasts.success).toHaveBeenCalled()
     expect(wrapper.find('.runreport__agg').text()).toContain('All instances succeeded')
     expect(wrapper.find('.runreport__drift').text()).toContain('unknown')
+  })
+
+  // QA-105: a `docker compose run` one-off is not an instance. With the section fed by the real
+  // instance list, as the page feeds it, a restart's re-read finds the same one-off it always had and
+  // must not report it as an instance that appeared mid-run.
+  it('reports no drift for a one-off beside a Compose workload\'s instances', async () => {
+    listContainers.mockResolvedValue({
+      items: [
+        container(),
+        container({ containerId: 'ctr-run', name: '/media-web-run-1a2b', labels: { 'com.docker.compose.oneoff': 'True' } }),
+      ],
+      total: 2,
+    })
+    const Page = defineComponent({
+      setup() {
+        const { instances, refresh } = useWorkloadInstances({ kind: 'compose', agentId: 'agent-1', project: 'media', service: 'web' })
+
+        return () => h(InstancesSection, { workloadName: 'web', isCompose: true, instances: instances.value, pending: false, blocked: false, refresh })
+      },
+    })
+    const wrapper = mountWithQuery(Page, { attach: true })
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    await allButton(wrapper as never, 'Restart all').trigger('click')
+    wrapper.findComponent(InstanceActionDialog).vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(wrapper.find('.runreport__agg').text()).toContain('All instances succeeded')
+    expect(wrapper.find('.runreport__drift').exists()).toBe(false)
   })
 
   it('reports membership that changed while the run was in flight', async () => {

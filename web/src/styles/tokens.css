@@ -437,6 +437,9 @@
   --modal-w-wide: 540px;
   --modal-icon: 36px;
 
+  /* The top bar's height; the phone navigation scrim starts below it. See tokens.md § Shell. */
+  --topbar-h: 54px;
+
   --radius-xs: 3px;
   --radius-sm: 5px;
   --radius-md: 7px;

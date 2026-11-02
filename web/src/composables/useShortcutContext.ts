@@ -71,6 +71,9 @@ export const SHORTCUT_ACTION_IDS: Record<ShortcutActionKey, string> = {
 // The entity the registered actions act on — used by the overlay to say whose actions these are.
 export type ShortcutEntityType = 'workload' | 'container' | 'node' | 'resource'
 
+// What the `?` overlay says Enter does: a closed set, so each is looked up by a literal i18n key.
+export type ShortcutOpenLabel = 'open' | 'expand'
+
 interface ShortcutListNav {
   // Row ids in display order. A getter (or ref) rather than a snapshot: a filtered or refetched
   // list changes under the operator, and j/k must move through what is on screen now.
@@ -83,6 +86,11 @@ interface ShortcutListNav {
   // which tab is showing. A surface with nothing to open must leave Enter alone rather than consume
   // it and do nothing.
   open?: (id: string) => boolean | void
+  // How the overlay describes Enter. Omitted, it reads "Open the focused row", which is also right
+  // for a card list that leaves Enter to the card itself. Null lists no Enter row at all: a surface
+  // whose Enter does nothing must not be documented as opening something. A getter, because which
+  // it is can depend on which tab is showing.
+  openLabel?: MaybeRefOrGetter<ShortcutOpenLabel | null>
 }
 
 interface ShortcutActionsContext {
@@ -132,6 +140,7 @@ interface ShortcutContextSummary {
   hasSearch: boolean
   entityType: ShortcutEntityType | null
   actionKeys: readonly ShortcutActionKey[]
+  openLabel: ShortcutOpenLabel | null
 }
 
 // Registrations are stacks, most recent last. A drawer opened over a list registers its own actions
@@ -203,9 +212,11 @@ function isDialogOpen(): boolean {
 // surface offers, because that is all that would fire.
 function activeContext(): ShortcutContextSummary {
   const actions = dispatchTarget(actionsStack.value)
+  const nav = dispatchTarget(listNavStack.value)
 
   return {
-    hasListNav: dispatchTarget(listNavStack.value) !== null,
+    hasListNav: nav !== null,
+    openLabel: nav ? (nav.openLabel === undefined ? 'open' : toValue(nav.openLabel)) : null,
     hasFullScreen: dispatchTarget(fullScreenStack.value) !== null,
     // The getter is called, not merely counted: a page whose search field is not currently rendered
     // has a registration but no input, and `/` there falls through to the command palette. Saying

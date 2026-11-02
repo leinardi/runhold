@@ -109,7 +109,8 @@ function problemRoute(problem: Problem, isAdmin: boolean): string | null {
     case 'job':
       return `/maintenance/${encodeURIComponent(problem.targetId)}`
     case 'image':
-      return '/resources/images'
+      // Filtered to the image, the palette's shape: the full tab would leave the operator to find it.
+      return `/resources/images?q=${encodeURIComponent(problem.targetId)}`
   }
 }
 

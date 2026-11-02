@@ -21,8 +21,8 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Search, ShieldAlert } from '@lucide/vue'
-import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
+import { Search, ShieldAlert, X } from '@lucide/vue'
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useCommandRegistry, type CommandCandidate, type CommandGroup } from '@/composables/useCommandRegistry'
 import { matchCommands } from '@/lib/commandMatch'
@@ -134,6 +134,18 @@ function flatIndex(groupIndex: number, itemIndex: number) {
             aria-haspopup="listbox"
           >
           <kbd>esc</kbd>
+          <!-- Enter here means Close, not the highlighted command: keep it from the palette's own
+               Enter handler, which would run that command and cancel this button. -->
+          <DialogClose
+            class="pal-close"
+            :aria-label="t('shell.commandPalette.close')"
+            @keydown.enter.stop
+          >
+            <X
+              :size="18"
+              aria-hidden="true"
+            />
+          </DialogClose>
         </div>
         <div
           id="pal-list"
@@ -195,175 +207,11 @@ function flatIndex(groupIndex: number, itemIndex: number) {
         </div>
 
         <div class="pal-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> {{ t('shell.commandPalette.footer.navigate') }}</span>
-          <span><kbd>↵</kbd> {{ t('shell.commandPalette.footer.select') }}</span>
+          <span class="pal-kbd-hint"><kbd>↑</kbd><kbd>↓</kbd> {{ t('shell.commandPalette.footer.navigate') }}</span>
+          <span class="pal-kbd-hint"><kbd>↵</kbd> {{ t('shell.commandPalette.footer.select') }}</span>
           <span class="faint">{{ t('shell.commandPalette.destructiveNote') }}</span>
         </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>
-
-<style scoped>
-.palette-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  backdrop-filter: blur(2px);
-  z-index: 40;
-}
-
-.palette {
-  position: fixed;
-  top: 12vh;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 51;
-  width: 560px;
-  max-width: 92vw;
-  background: var(--surface-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
-  overflow: hidden;
-  outline: none;
-}
-
-.pal-input {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-3-5) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.pal-input input {
-  flex: 1;
-  background: none;
-  border: none;
-  outline: none;
-  color: var(--fg);
-  font-family: var(--font-sans);
-  font-size: var(--text-md);
-  padding-inline: 2px;
-}
-
-.pal-input input::placeholder {
-  color: var(--fg-faint);
-  opacity: 1;
-}
-
-.pal-input .kbd {
-  font-family: var(--font-mono);
-  font-size: var(--text-nano);
-  color: var(--fg-faint);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
-  padding: 1px var(--space-1-5);
-}
-
-.pal-list {
-  max-height: 56vh;
-  overflow: auto;
-  padding: var(--space-1-5);
-}
-
-.pal-group {
-  margin-bottom: var(--space-1);
-}
-
-.pal-gh {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  padding: var(--space-2) var(--space-2-5) var(--space-1);
-}
-
-.pal-empty {
-  padding: 22px;
-  text-align: center;
-  color: var(--fg-subtle);
-  font-size: var(--text-sm);
-}
-
-.pal-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  height: 36px;
-  padding: 0 var(--space-2-5);
-  border-radius: var(--radius-md);
-  background: none;
-  border: none;
-  color: var(--fg);
-  font-size: var(--text-sm);
-  text-align: left;
-}
-
-.pal-item .pl {
-  flex: 1;
-}
-
-.pal-item .ph {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-}
-
-.pal-item .pd {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-micro);
-  color: var(--warn-fg);
-}
-
-.pal-item.active,
-.pal-item:not(.blocked):hover {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.pal-item.active .ph {
-  color: var(--primary);
-}
-
-.pal-item.blocked {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.pal-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-2-5) var(--space-3-5);
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--text-caption);
-  color: var(--fg-subtle);
-}
-
-.pal-foot > span:not(.faint) {
-  white-space: nowrap;
-}
-
-.pal-foot kbd {
-  font-family: var(--font-mono);
-  font-size: var(--text-nano);
-  background: var(--surface-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
-  padding: 0 var(--space-1);
-  color: var(--fg-muted);
-}
-
-.pal-foot kbd + kbd {
-  margin-left: 2px;
-}
-
-.faint {
-  color: var(--fg-faint);
-}
-</style>

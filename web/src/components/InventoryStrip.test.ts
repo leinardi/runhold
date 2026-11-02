@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import InventoryStrip from './InventoryStrip.vue'
 import { mountWithI18n } from '@/test/mount'
@@ -67,6 +69,23 @@ describe('InventoryStrip', () => {
     expect(tiles[0]!.attributes('aria-label')).toBe('Nodes: 4 · View all nodes')
     expect(tiles[2]!.attributes('aria-label')).toBe('Containers: 18 / 20 · View all containers')
     expect(tiles[3]!.attributes('aria-label')).toBe('Agents: 3 / 4 · View all agents')
+  })
+
+  // QA-116: an aria-label on a role-less div names nothing a screen reader announces; as a group
+  // the strip's label is read when focus enters it.
+  it('is a labelled group', () => {
+    const strip = mountStrip().get('.inv-strip')
+
+    expect(strip.attributes('role')).toBe('group')
+    expect(strip.attributes('aria-label')).toBeTruthy()
+  })
+
+  // QA-110: the tiles follow the density setting, as theming-and-i18n.md asks of every card grid.
+  it('pads its tiles and spaces itself by the density tokens', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/InventoryStrip.vue'), 'utf8')
+
+    expect(source).toMatch(/\.inv-strip \{[^}]*margin-bottom: var\(--density-section-gap\);/)
+    expect(source).toMatch(/\.inv-item \{[^}]*padding: var\(--density-cell-padding-y\) /)
   })
 
   // Settings > Agents is admin-only (security.md): a viewer's Agents tile opens Nodes instead, where

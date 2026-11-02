@@ -131,7 +131,7 @@ const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: tru
       :icon="Search"
       :label="t('nodes.detail.action.prunePreview')"
       :disabled="isOffline || pruneNotAdmin"
-      :reason="isOffline ? t('nodes.detail.action.inspectOfflineTitle') : t('nodes.detail.pruneAdminOnly')"
+      :reason="isOffline ? t('nodes.detail.action.inspectOfflineTitle') : t('common.adminRequired')"
       @click="emit('prunePreview')"
     />
 

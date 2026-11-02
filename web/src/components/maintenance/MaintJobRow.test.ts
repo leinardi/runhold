@@ -72,7 +72,7 @@ describe('MaintJobRow', () => {
     const wrapper = mountRow(digestJob())
 
     const blocked = wrapper.findAllComponents(BlockedBtn)
-    const runBlock = blocked.find((b) => b.props('reason') === 'Admin role required to trigger maintenance jobs')
+    const runBlock = blocked.find((b) => b.props('reason') === 'Admin role required')
     expect(runBlock).toBeDefined()
     expect(runBlock!.find('button[aria-disabled="true"]').exists()).toBe(true)
   })
@@ -140,6 +140,17 @@ describe('MaintJobRow', () => {
     expect(wrapper.text()).not.toContain('Done')
 
     vi.useRealTimers()
+  })
+
+  // QA-95: a scan reads registries and changes nothing, so Run now starts it on the click.
+  it('runs a scan on the click, with no confirmation', async () => {
+    const wrapper = mountRow(digestJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *' }), ScanSearch)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('image-scan', { override: false })
+    expect(wrapper.findComponent(ConfirmDialog).exists() && wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
   })
 
   it('cancelling the confirmation never runs the job', async () => {

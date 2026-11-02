@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
+import { fileNameSafe } from '@/lib/fileName'
 import { useI18n } from 'vue-i18n'
 import { FileJson, ScrollText, SquareTerminal } from '@lucide/vue'
 import type { ShortcutEntityType } from '@/composables/useShortcutContext'
@@ -43,7 +44,7 @@ import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
 import { ApiError } from '@/api/errors'
 import { agentServesOwnLogs } from '@/composables/useAgentReachability'
 import { listTasks, type Task } from '@/api/tasks'
-import { useTerminalTaskOptions } from '@/composables/useTerminalTaskOptions'
+import { useTerminalTaskOptions, useTerminalTaskPreselection } from '@/composables/useTerminalTaskOptions'
 import InspectTab from '@/components/runtime/InspectTab.vue'
 import LogsTab from '@/components/runtime/LogsTab.vue'
 import TerminalTab from '@/components/runtime/TerminalTab.vue'
@@ -116,6 +117,7 @@ const logsTaskContainerId = computed(() => (logsSource.value === ALL_LOG_SOURCES
 // that names it may answer after the tasks did.
 const terminalTasks = ref<Task[]>([])
 const terminalTaskOptions = useTerminalTaskOptions()
+const preselectTerminalTask = useTerminalTaskPreselection()
 const terminalContainers = computed(() => terminalTaskOptions(terminalTasks.value, props.target.title))
 const terminalContainerId = ref<string | null>(null)
 const terminalTasksLoading = ref(false)
@@ -144,13 +146,11 @@ const logsStreamHeader = computed(() => {
   const shared = { cap: logsCapLabel.value, order: logsOrderLabel.value }
   return isNodeTarget.value
     ? t('drawer.logs.agentStreamHeader', { ...shared, targetId: props.target.title })
-    : t('drawer.logs.streamHeader', { ...shared, range: logsRangeLabel.value, targetId: logsTaskContainerId.value ? logsSourceLabel.value : targetId.value })
+    : t('drawer.logs.streamHeader', { ...shared, range: logsRangeLabel.value, name: logsTaskContainerId.value ? logsSourceLabel.value : props.target.title })
 })
 
 const logsTruncatedNote = computed(() => (
-  isNodeTarget.value
-    ? t('drawer.logs.agentTruncatedNote', { cap: logsCapLabel.value })
-    : t('drawer.logs.truncatedNote', { cap: logsCapLabel.value })
+  isNodeTarget.value ? t('drawer.logs.agentTruncatedNote', { count: logsLineCap.value }) : t('drawer.logs.truncatedNote', { count: logsLineCap.value })
 ))
 
 const isNodeTarget = computed(() => targetType.value === 'node')
@@ -340,11 +340,9 @@ async function loadTerminalTasks() {
     if (request !== terminalTasksRequest) return
     terminalTasks.value = res.items
     if (!terminalContainers.value.some((c) => c.containerId === terminalContainerId.value)) {
-      // Auto-attach only when there is a single running task — with multiple replicas the
-      // operator must explicitly pick one via the task selector rather than silently attaching.
-      terminalContainerId.value = terminalContainers.value.length === 1
-        ? terminalContainers.value[0].containerId
-        : null
+      // A single running task, or the one holding this operator's resumable session; otherwise the
+      // operator picks a replica rather than being attached to one silently.
+      terminalContainerId.value = preselectTerminalTask(terminalContainers.value)
     }
   } catch (err) {
     if (request !== terminalTasksRequest) return
@@ -518,7 +516,7 @@ onUnmounted(() => {
       :logs-cap-label="logsCapLabel"
       :shown-log-lines="shownLogLines"
       :format-log-line-prefix="formatLogLinePrefix"
-      :download-name="`${logsTaskContainerId ? 'container' : targetType}-${logsTaskContainerId ?? targetId}-logs.txt`"
+      :download-name="`${fileNameSafe(logsTaskContainerId ? logsSourceLabel : target.title)}-logs.txt`"
       :sources="logsSources"
       :sources-loading="logsSourcesLoading"
       :sources-error="logsSourcesError"

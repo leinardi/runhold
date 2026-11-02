@@ -113,6 +113,14 @@ link that names its list, not a Back: it opens Containers scoped to the node.
 leaving with the **browser's** Back button, or edits made past ~40 in 30 s, may be missing from the
 URL the list is restored from. Leaving through a link or a card is not affected.
 
+## Tab Title
+
+The browser tab reads `<Page> — Runhold`, where the page is its sidebar label (Not found reads its
+own heading). A detail page adds the object it shows once its name has loaded:
+`<object> · <Page> — Runhold`, such as `api · Workloads — Runhold`. A detail page whose object is
+gone, or still loading, keeps the page title alone. The format is translated with the rest of the
+console.
+
 ## Viewports
 
 The layout described above is the desktop default. On smaller screens the sidebar collapses to an
@@ -163,6 +171,11 @@ The topbar holds exactly five elements:
   other than 401, or of a 5xx with an envelope code other than `internal_error`, leaves the console
   degraded, and one that got a 5xx with no envelope marks the controller unreachable.
 
+  **First load.** A page that has not opened its event stream yet has lost nothing, so the stream
+  does not degrade the indicator, or raise the "live updates paused" banner, until its first
+  connect attempt fails or 3 s pass without a connect. Once the stream has connected, any later
+  drop degrades at once.
+
   **Sign-in required.** It ranks below unreachable and above degraded. While it holds, the page
   area shows a sign-in state instead of the page, the sidebar hides its attention badges, and the
   copy follows the scheme that challenged: HTTP Basic offers **Sign in**, which brings the
@@ -210,6 +223,11 @@ The refresh button triggers a global re-fetch of all cached controller data (Tan
 modifying any declared service spec, Compose file, image tag, or runtime configuration. Operators
 use it when they suspect that the displayed state is stale due to a delayed event-stream update or a
 recent action taken outside the console.
+
+It re-reads the controller, not the Docker engines behind it. Most changes reach the controller as
+they happen, but configs and secrets created outside Runhold produce no engine event: they appear
+on the agent's next resync, within about 5 minutes, and a refresh before then shows the list the
+controller already held. The button's tooltip says so in short.
 
 The button is disabled (and shows a tooltip) in two situations:
 

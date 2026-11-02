@@ -66,7 +66,8 @@ const props = withDefaults(defineProps<{
   stepsTitle?: string
   note?: string
   noteKind?: 'info' | 'warn'
-  scope?: 'runtime' | 'runhold'
+  /** What the action leaves alone: declared config, Runhold's own state, or — standalone — nothing declared. */
+  scope?: 'runtime' | 'runhold' | 'standalone'
 }>(), {
   confirmIcon: null,
   wide: false,
@@ -258,7 +259,15 @@ function onConfirm() {
                 aria-hidden="true"
               />
             </span>
-            {{ scope === 'runhold' ? t('dialogs.confirm.scopeLine.runhold') : t('dialogs.confirm.scopeLine.runtime') }}
+            <template v-if="scope === 'runhold'">
+              {{ t('dialogs.confirm.scopeLine.runhold') }}
+            </template>
+            <template v-else-if="scope === 'standalone'">
+              {{ t('dialogs.confirm.scopeLine.standalone') }}
+            </template>
+            <template v-else>
+              {{ t('dialogs.confirm.scopeLine.runtime') }}
+            </template>
           </div>
 
           <div class="mf">

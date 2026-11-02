@@ -19,6 +19,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { useSession } from '@/composables/useSession'
 import RuntimePanel from './RuntimePanel.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
@@ -517,7 +518,8 @@ describe('RuntimePanel log sources', () => {
     await openDisplayMenu(wrapper)
     menuItem('Download logs')!.click()
 
-    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('container-ctr-a-logs.txt')
+    // QA-119: named after what the operator picked, not an ID.
+    expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('web.1.aaa-logs.txt')
     clickSpy.mockRestore()
     vi.unstubAllGlobals()
   })
@@ -584,6 +586,16 @@ describe('RuntimePanel display options', () => {
 
     return wrapper
   }
+
+  // QA-119: the stream header names the container, not its 64-hex ID, and a capped retrieval says
+  // how many lines it kept in words that read: "the last 1000 lines".
+  it('names the container in the stream header and counts the lines in the truncation note', async () => {
+    const wrapper = await mountWithLines(Array.from({ length: 1000 }, (_, i) => ({ line: `l${i}`, stream: 'stdout' as const })))
+
+    expect(wrapper.text()).toContain('# streaming api.1 ·')
+    expect(wrapper.text()).not.toContain('# streaming ctr-1')
+    expect(wrapper.text()).toContain('Showing the last 1000 lines retrieved from the engine — choose “All available” or a wider time range')
+  })
 
   it('lays the toolbar out in the kit\'s order', async () => {
     const wrapper = await mountWithLines([])
@@ -659,7 +671,7 @@ describe('RuntimePanel display options', () => {
     await expect(blobArg.text()).resolves.toContain('hello world')
     const downloads = clickSpy.mock.contexts.filter((ctx) => ctx instanceof HTMLAnchorElement && ctx.download)
     expect(downloads).toHaveLength(1)
-    expect((downloads[0] as HTMLAnchorElement).download).toBe('container-ctr-1-logs.txt')
+    expect((downloads[0] as HTMLAnchorElement).download).toBe('api.1-logs.txt')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
 
     clickSpy.mockRestore()
@@ -871,6 +883,32 @@ describe('RuntimePanel terminal', () => {
     await select.setValue('ctr-b')
     await flushPromises()
     expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+  })
+
+  // QA-121: reopening a workload terminal returns to the task holding this operator's resumable
+  // session, so Resume is offered without picking the task again.
+  it('preselects the task with a remembered session among several', async () => {
+    const { user } = useSession()
+    user.value = { subject: 'alice', displayName: 'Alice', role: 'admin', source: 'basic' } as typeof user.value
+    window.sessionStorage.setItem('runhold.terminal.session:basic:alice:ctr-b', JSON.stringify({ sessionId: 'sess-9', attachmentId: '' }))
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 },
+        { taskId: 'task-2', serviceId: 'svc-1', containerId: 'ctr-b', currentState: 'running', desiredState: 'running', image: 'img', slot: 2 },
+      ],
+      total: 2,
+    })
+
+    try {
+      const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+      expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('ctr-b')
+    } finally {
+      window.sessionStorage.clear()
+      user.value = null
+    }
   })
 
   // A global service's tasks have no slot: the host is what tells them apart.

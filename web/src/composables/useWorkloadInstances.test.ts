@@ -120,6 +120,24 @@ describe('useWorkloadInstances', () => {
     expect(result.instances.value.map((c) => c.containerId)).toEqual(['ctr-1', 'ctr-2'])
   })
 
+  // QA-105: a `docker compose run` container shares the service's labels without being one of its
+  // instances. It is left out of the list the page shows and of the re-read a run compares against.
+  it('leaves a one-off out of the instances and out of a refresh', async () => {
+    api.listContainers.mockResolvedValue({
+      items: [
+        container(),
+        container({ containerId: 'ctr-run', name: '/media-web-run-1a2b', labels: { 'com.docker.compose.oneoff': 'True' } }),
+      ],
+      total: 2,
+    })
+
+    const { result } = mountComposable(composeIdentity)
+    await flushPromises()
+
+    expect(result.instances.value.map((c) => c.containerId)).toEqual(['ctr-1'])
+    expect((await result.refresh()).map((c) => c.containerId)).toEqual(['ctr-1'])
+  })
+
   // A Swarm workload has no backing-container list. Neither query may run for it, and nothing may
   // report a list as on its way that no request will ever answer.
   it('fetches nothing and reports nothing pending without an identity', async () => {

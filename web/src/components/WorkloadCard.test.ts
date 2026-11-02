@@ -19,6 +19,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
@@ -225,7 +226,7 @@ describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item when the agent is offline, regardless of role', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mountCard(withWorkload({ stale: true, refreshBlockedReason: 'an agent backing this workload is offline' }))
+    const wrapper = mountCard(withWorkload({ stale: true, refreshBlockedReason: 'An agent backing this workload is offline' }))
 
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -317,7 +318,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     name: 'web',
     project: 'media',
     updateState: 'update-available',
-    refreshBlockedReason: 'this node cannot refresh this Compose project',
+    refreshBlockedReason: 'This node cannot refresh this Compose project',
   })
 
   // A single-container workload's Logs and Restart are that container's, and the detail page is
@@ -382,7 +383,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const btn = refreshDigestButton(wrapper)
     expect(btn.attributes('aria-disabled')).toBeDefined()
     expect(reasonOf(wrapper, btn)).toBe(
-      'this node cannot refresh this Compose project',
+      'This node cannot refresh this Compose project',
     )
   })
 
@@ -458,7 +459,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
 describe('WorkloadCard force refresh override', () => {
   const semverPinned = withWorkload({
     updateState: 'semver-pinned',
-    refreshBlockedReason: 'the image is semver-pinned; a refresh needs an explicit override',
+    refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
   })
 
   it('stays available for an admin on a semver-pinned workload', () => {
@@ -498,7 +499,7 @@ describe('WorkloadCard force refresh override', () => {
           imageRef: '',
           imageRefs: ['api:1.2', 'api:1.3'],
           refreshBlockedReason:
-            'the backing instances run different images; there is no single current digest to refresh',
+            'The backing instances run different images; there is no single current digest to refresh',
         })
 
     expect(forceRefreshItem(wrapper)).toBeUndefined()
@@ -515,6 +516,19 @@ describe('WorkloadCard force refresh override', () => {
 
     const item = forceRefreshItem(mountCard({ ...semverPinned, stale: true }))
     expect(item.text()).toContain('Agent offline — action unavailable')
+  })
+
+  // QA-128: a paused rollout never completes, so the override asks for a resume or a rollback.
+  it.each([
+    ['updating', 'Update in progress — wait for completion'],
+    ['paused', 'Update paused — resume or roll back the service before refreshing'],
+  ])('names a %s rollout as Refresh digest does', (rolloutState, reason) => {
+    mocks.isAdmin.value = true
+
+    const item = forceRefreshItem(mountCard({ ...semverPinned, rolloutState }))
+
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain(reason)
   })
 })
 
@@ -791,7 +805,7 @@ describe('WorkloadCard Swarm confirmations', () => {
   it('confirms Force refresh before refreshing against policy', async () => {
     const wrapper = mountCard(withWorkload({
       updateState: 'semver-pinned',
-      refreshBlockedReason: 'the image is semver-pinned; a refresh needs an explicit override',
+      refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
     }))
 
     await forceRefreshItem(wrapper).trigger('click')
@@ -936,6 +950,18 @@ describe('WorkloadCard status badge', () => {
 
     expect(wrapper.findComponent({ name: 'StatusBadge' }).props('status')).toBe('update-paused')
   })
+
+  // QA-132: a replicated service scaled to zero reads "Scaled to 0", in the neutral tone, not Exited.
+  it('badges a service scaled to zero as Scaled to 0', () => {
+    const wrapper = mountWithI18n(WorkloadCard, {
+      props: { workload: withWorkload({ status: 'scaled-down', replicasDesired: 0, replicasRunning: 0 }) },
+      stubs: { ...stubs, StatusBadge: false },
+    })
+
+    const badge = wrapper.find('.status-badge')
+    expect(badge.text()).toBe('Scaled to 0')
+    expect(badge.classes()).toContain('status--muted')
+  })
 })
 
 // QA-63: the card shows its workload's health beside the status, as a container's header does, and
@@ -954,5 +980,17 @@ describe('WorkloadCard health', () => {
 
   it('shows no pill without a health check', () => {
     expect(mountCard({ ...workload, health: null }).find('.health-pill').exists()).toBe(false)
+  })
+})
+
+// QA-127: reka keeps the overflow menu off the viewport edge only when given a collision padding;
+// without one it clamped the menu flush against the left edge of a phone and a tablet.
+describe('WorkloadCard overflow menu placement', () => {
+  it('keeps the menu a margin away from the viewport edge', () => {
+    const wrapper = mountCard()
+
+    const menu = wrapper.get('.ovf-menu')
+    expect(menu.attributes('collision-padding')).toBe(String(MENU_COLLISION_PADDING))
+    expect(MENU_COLLISION_PADDING).toBeGreaterThan(0)
   })
 })

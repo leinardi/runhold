@@ -24,6 +24,7 @@ import { createStreamTicket, streamUrl } from '@/api/streamTickets'
 import { createInvalidationQueue, type InvalidationQueue } from '@/lib/queryInvalidationQueue'
 import { buildHandlers, invalidateProblems } from './eventStreamHandlers'
 import {
+  beginStreamGrace,
   heartbeatDeadlineMs,
   heartbeatOverdue,
   isReconnecting,
@@ -239,6 +240,7 @@ export function useEventStream() {
   onMounted(() => {
     refCount++
     if (refCount === 1) {
+      beginStreamGrace()
       streamClient = queryClient
       void connect(queryClient)
     }

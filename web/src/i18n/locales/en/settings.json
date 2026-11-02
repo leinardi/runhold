@@ -3,6 +3,7 @@
     "page": {
       "heading": "Settings",
       "sub": "Cluster-wide configuration · most operators rarely need to be here",
+      "subViewer": "Your appearance preferences",
       "navAriaLabel": "Settings sections",
       "sections": {
         "authentication": "Authentication",
@@ -106,8 +107,7 @@
     },
     "maintenance": {
       "desc": "Where scheduled maintenance jobs are defined.",
-      "emptyHeading": "File-defined configuration",
-      "futureNote": "Maintenance jobs are file-defined configuration. A UI job editor arrives in a future release."
+      "emptyHeading": "File-defined configuration"
     },
     "terminal": {
       "desc": "Governs in-browser shell access to containers. Admin-only.",

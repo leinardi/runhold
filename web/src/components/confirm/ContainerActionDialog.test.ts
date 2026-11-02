@@ -69,6 +69,20 @@ describe('ContainerActionDialog', () => {
     expect(confirmButton().textContent?.trim()).toBe('Restart container')
   })
 
+  // A standalone container has no Compose files or IaC, so its scope line names none, as the
+  // instance confirmation for the same container does (QA-100).
+  it('words the scope line for a standalone container without Compose files', async () => {
+    const wrapper = await mountDialog('restart', standalone)
+
+    expect(document.querySelector('.modal .scope')?.textContent).toContain('nothing declares a standalone container')
+    expect(document.querySelector('.modal .scope')?.textContent).not.toContain('Compose files')
+    wrapper.unmount()
+
+    const composeWrapper = await mountDialog('restart', compose, { workloadName: 'web' })
+    expect(document.querySelector('.modal .scope')?.textContent).toContain('Compose files')
+    composeWrapper.unmount()
+  })
+
   it.each(['stop', 'remove'] as const)('%s is a danger preflight', async (action) => {
     await mountDialog(action, compose, { workloadName: 'web' })
 
@@ -108,6 +122,15 @@ describe('ContainerActionDialog', () => {
     expect(note?.classList.contains('warn')).toBe(true)
     expect(note?.querySelector('b')?.textContent).toBe(lead)
     expect(note?.textContent).toContain(text)
+  })
+
+  // QA-124: a direct restart restarts the container in place. Swarm keeps the task and does not
+  // reconcile the service, so the dialog must not promise a recreated task.
+  it('says a Swarm task restart is in place and leaves the service alone', async () => {
+    await mountDialog('restart', swarmTask)
+
+    expect(modal().textContent).toContain('Restarts this container in place. Swarm keeps the task, and the service api is not reconciled')
+    expect(modal().textContent).not.toContain('Swarm recreates the task to reconcile')
   })
 
   it.each(['restart', 'stop', 'remove'] as const)('discourages nothing on a standalone %s', async (action) => {

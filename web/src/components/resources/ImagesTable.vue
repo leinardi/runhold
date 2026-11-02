@@ -77,9 +77,8 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
     return {
       text: '—',
       cls: 'dg none',
-      title: img.failureDetail
-        ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail })
-        : t('resources.images.remoteNotResolved'),
+      // The check's own failure first, then the policy's reason it did not check (QA-95).
+      title: (img.failureDetail || img.reason) ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail || img.reason }) : t('resources.images.remoteNotResolved'),
     }
   }
 
@@ -441,7 +440,7 @@ function releasePillClass(status: string): string {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .imgtbl .dg.diff { color: var(--warn-fg); }

@@ -81,7 +81,6 @@
           "auditRecorded": "Recorded in prune history and the audit log, under the prune job with trigger manual."
         },
         "failed": "Could not start the prune on this node.",
-        "adminOnly": "Running a prune requires the admin role.",
         "inProgress": "A prune is already starting on this node."
       },
       "offlineBanner": "This node’s agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
@@ -116,11 +115,14 @@
       "openWorkload": "Open workload {name}",
       "pruneOffline": "Prune preview is unavailable while {hostname}’s agent is offline.",
       "pruneNotRun": "No preview yet. Runhold asks {hostname}’s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
-      "pruneAdminOnly": "Prune preview requires the admin role.",
-      "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Running resources are never touched. Review before you run.",
+      "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Review before you run.",
       "prunePending": "Computing against live runtime state…",
       "pruneError": "Failed to compute the prune preview.",
       "pruneNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Reclaimable: {size} · volumes excluded by default · dry-run estimate",
+        "volumesIncluded": "Reclaimable: {size} · volumes included · dry-run estimate"
+      },
       "noEventsOffline": "No events since the agent went offline at {relative}.",
       "noEvents": "No events recorded for this node.",
       "action": {
@@ -136,6 +138,17 @@
         "viewAgentLogs": "View agent logs",
         "agentLogsOffline": "Agent offline — no live log stream",
         "agentLogsNoAgent": "No agent is bound to this node — no log stream"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Node not found",
+          "body": "This node no longer exists. It may have left the cluster, or its agent been removed."
+        },
+        "failed": {
+          "heading": "Couldn't load this node",
+          "body": "The controller did not return this node just now. It may still exist; try again shortly."
+        },
+        "cta": "Back to Nodes"
       }
     }
   }

@@ -64,7 +64,7 @@ export function useWorkloadActionReasons(
   const {
     isSwarm, containerIdentity, serviceId, workload, service,
     containerInstancesPending, soleInstance, confirmedOffline, reachabilityUnknown,
-    isBlocked, reachability, inFlight, rolloutState,
+    isBlocked, reachability, rolloutState,
   } = queries
 
   const { t } = useI18n()
@@ -166,7 +166,7 @@ export function useWorkloadActionReasons(
   const terminalReason = computed(() => {
     if (isBlocked.value) return offlineReason('terminal')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+    if (!isAdmin.value) return t('common.adminRequired')
     if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
     if (noRunningTask.value) return t('workloads.detail.actionReason.noRunningTask')
 
@@ -182,7 +182,7 @@ export function useWorkloadActionReasons(
     }
     if (code === 'agentOffline') return offlineReason('runtime')
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+    if (code === 'adminOnly') return t('common.adminRequired')
     if (code === 'updateInFlight') return t('workloads.detail.actionReason.inFlight')
     if (code === 'updatePaused') return t('workloads.detail.actionReason.updatePaused')
     if (code === 'rollbackPaused') return t('workloads.detail.actionReason.rollbackPaused')
@@ -199,7 +199,7 @@ export function useWorkloadActionReasons(
     }
     if (code === 'agentOffline') return blockedReason.value
     if (instanceActionTargetReason.value) return instanceActionTargetReason.value
-    if (code === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+    if (code === 'adminOnly') return t('common.adminRequired')
 
     return undefined
   })
@@ -212,14 +212,14 @@ export function useWorkloadActionReasons(
     restartReason.value ?? (soleInstanceStopped.value ? t('workloads.instances.reason.notRunning') : undefined))
 
   // Force Refresh has no shared action-def entry (it is a Refresh-menu sub-action, not a top-level
-  // workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the menu item's
+  // workload action), so it reuses the same isBlocked/isAdmin/rollout gate the menu item's
   // :disabled already checks, surfaced here as one reason string for its title tooltip — mirrors
   // restartReason/removeReason so all four reachability-gated actions never disagree on why they
   // are disabled.
   const forceRefreshReasonKey = computed(() => forceRefreshBlockedReason({
     reachability: reachability.value,
     isAdmin: isAdmin.value,
-    inFlight: inFlight.value,
+    rolloutState: rolloutState.value,
   }))
   const forceRefreshReason = computed(() =>
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the literal union in lib/forceRefresh.ts
@@ -230,7 +230,10 @@ export function useWorkloadActionReasons(
   // projection rather than the service, so a Compose workload on major-available is told the same
   // thing a Swarm one is — service.value is null for every non-Swarm kind.
   const majorIsTheOnlyRefusal = computed(() =>
-    workload.value?.updateState === 'major-available'
+    // A kind with no refresh is refused for that before any policy (QA-98), as derive.go does, so
+    // the major is never its reason.
+    (workload.value?.type === 'swarm' || workload.value?.type === 'compose')
+    && workload.value?.updateState === 'major-available'
     && !workload.value?.stale
     && workload.value?.imageState !== 'mixed',
   )
@@ -270,7 +273,7 @@ export function useWorkloadActionReasons(
       // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) —
       // without this check the button renders enabled for a viewer, who then gets a 403 on click.
       case 'adminOnly':
-        return t('workloads.detail.actionReason.adminOnlyAction')
+        return t('common.adminRequired')
       case 'inFlight':
         return t('workloads.detail.actionReason.inFlight')
       case 'updatePaused':
@@ -303,6 +306,8 @@ export function useWorkloadActionReasons(
     // registry-error sentence and blames a registry that is working.
     if (state === 'major-available') return t('workloads.detail.actionReason.majorAvailable')
     if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
+    // The pin's way out is an override only an admin can make. A viewer never reads it: the shared
+    // gate answers the role first (QA-89), so this matrix only ever speaks to an admin.
     if (state === 'semver-pinned' || state === 'monitor') {
       return t('workloads.detail.actionReason.policyPin')
     }
@@ -314,9 +319,13 @@ export function useWorkloadActionReasons(
   const refreshDisabled = computed(
     () => !!refreshBlocked.value || isBlocked.value || actionPending.value,
   )
-  // Offline first, then a monitor-only policy — which says why Runhold will not act whatever else
-  // is true of the workload — then whatever the gate refused for.
+  // A viewer's role first, as the card's gate answers it (QA-89): no reason after it is one a viewer
+  // can act on. Then a kind with no refresh, as the server answers it (QA-98): no agent coming back
+  // and no policy lifted would make one possible. Then offline, then a monitor-only policy — which
+  // says why Runhold will not act whatever else is true of the workload — then whatever the gate
+  // refused for.
   const refreshReason = computed(() => {
+    if (gate.value?.code === 'adminOnly' || gate.value?.kind === null) return refreshBlocked.value ?? undefined
     if (isBlocked.value) return offlineReason('runtime')
     if (workload.value?.updateState === 'monitor') return t('workloads.detail.actionReason.monitorOnly')
 

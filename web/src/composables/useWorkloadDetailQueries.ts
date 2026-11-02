@@ -22,7 +22,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { getService, serviceKeys } from '@/api/services'
 import { listTasks, taskKeys } from '@/api/tasks'
 import { getWorkload, workloadKeys } from '@/api/workloads'
-import { ApiError } from '@/api/errors'
+import { isNotFoundError } from '@/api/errors'
 import { agentKeys, listAgents } from '@/api/agents'
 import { listNodes, nodeKeys } from '@/api/nodes'
 import { parseWorkloadId } from '@/lib/workloadId'
@@ -195,7 +195,7 @@ export function useWorkloadDetailQueries(workloadId: MaybeRefOrGetter<string>) {
     workloadPending,
     workloadErrored,
     // Only a 404 says the workload is gone; any other failure says nothing about whether it exists.
-    workloadNotFound: computed(() => workloadError.value instanceof ApiError && workloadError.value.status === 404),
+    workloadNotFound: computed(() => isNotFoundError(workloadError.value)),
     service,
     tasks,
     containerInstances,

@@ -19,7 +19,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useRememberedSession } from './useRememberedSession'
+import { hasRememberedSession, useRememberedSession } from './useRememberedSession'
 
 const admin = { source: 'local', subject: 'admin', role: 'admin', displayName: 'Admin' } as never
 
@@ -77,5 +77,25 @@ describe('useRememberedSession', () => {
 
     expect(remembered.value).toBeNull()
     expect(window.sessionStorage.getItem('runhold.terminal.session:local:admin:ctr-1')).toBeNull()
+  })
+
+  // QA-120: the idle timeout travels with the session, so a resume can say it before re-attaching.
+  it('keeps the idle timeout with the session', () => {
+    const { remember, readRemembered } = useRememberedSession(admin, 'ctr-1')
+
+    remember({ sessionId: 's1', attachmentId: 'a1', idleTimeoutMs: 1_800_000 })
+
+    expect(readRemembered()).toEqual({ sessionId: 's1', attachmentId: 'a1', idleTimeoutMs: 1_800_000 })
+  })
+
+  // QA-121: a picker asks before any terminal is mounted, and only about this identity's sessions.
+  it('answers whether an identity has a session to resume on a container', () => {
+    useRememberedSession(admin, 'ctr-1').remember({ sessionId: 's1', attachmentId: '' })
+    const other = { source: 'local', subject: 'bob', role: 'admin', displayName: 'Bob' } as never
+
+    expect(hasRememberedSession(admin, 'ctr-1')).toBe(true)
+    expect(hasRememberedSession(admin, 'ctr-2')).toBe(false)
+    expect(hasRememberedSession(other, 'ctr-1')).toBe(false)
+    expect(hasRememberedSession(null, 'ctr-1')).toBe(false)
   })
 })

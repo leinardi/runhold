@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { useI18n } from 'vue-i18n'
 import {
   Boxes,
@@ -193,7 +194,7 @@ function handleIdCopied() {
         />
         <DropdownMenu>
           <DetailMoreBtn :label="t('containers.detail.action.moreActions', { name: container.name })" />
-          <DropdownMenuContent>
+          <DropdownMenuContent :collision-padding="MENU_COLLISION_PADDING">
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" />
               {{ t('containers.detail.action.copyId') }}
@@ -220,6 +221,11 @@ function handleIdCopied() {
             >
               <Trash2 :size="15" />
               {{ t('containers.detail.action.remove') }}
+              <!-- Inline, not a title: the disabled item's pointer-events-none would hide one (QA-88). -->
+              <span
+                v-if="actions.remove.disabled && actions.remove.reason"
+                class="ovf-hint"
+              >{{ actions.remove.reason }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -232,7 +232,11 @@ const source = computed(() => {
 }
 
 @media (max-width: 768px) {
+  /* A 44px touch target, as every top-bar control is at this width (viewports.md). */
   .topbar__user-chip {
+    min-width: 44px;
+    height: 44px;
+    justify-content: center;
     padding: 0 var(--space-1-5);
   }
 

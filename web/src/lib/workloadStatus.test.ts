@@ -40,6 +40,11 @@ describe('workloadBadgeStatus', () => {
     expect(workloadBadgeStatus({ status, rolloutState })).toBe(want)
   })
 
+  // QA-132: a service scaled to zero shows that, not an exit.
+  it('shows a scaled-down service as scaled down', () => {
+    expect(workloadBadgeStatus({ status: 'scaled-down', rolloutState: null })).toBe('scaled-down')
+  })
+
   // Failed sorts above any rollout (ui/workloads.md § Sort), so the badge says failed too.
   it('keeps failed over a rollout in flight', () => {
     expect(workloadBadgeStatus({ status: 'failed', rolloutState: 'updating' })).toBe('failed')

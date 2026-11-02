@@ -25,6 +25,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/api/serviceview"
@@ -61,8 +63,8 @@ const (
 	statusPending    = "pending"
 	statusExited     = "exited"
 	// statusStopped is a container-backed workload whose every instance was stopped deliberately
-	// (exit 137 or 143 with no OOM kill and no Engine error). A Swarm service scaled to zero stays
-	// exited.
+	// (exit 137 or 143 with no OOM kill and no Engine error). A Swarm service scaled to zero is
+	// scaled-down instead.
 	statusStopped = "stopped"
 	statusFailed  = "failed"
 	// statusComplete is a run-to-completion job whose tasks have all finished: done, not stopped
@@ -71,6 +73,9 @@ const (
 	// statusUpdatePaused is a Swarm service whose rollout, forward or back, Docker paused. It never
 	// completes on its own: it waits for an operator to resume or roll back.
 	statusUpdatePaused = "update-paused"
+	// statusScaledDown is a replicated Swarm service scaled to zero: none of its tasks exited, an
+	// operator asked for none (QA-132). A steady state, never one that needs attention.
+	statusScaledDown = "scaled-down"
 )
 
 // taskStateComplete is Docker's task state for a task that ran to completion, and the desired
@@ -786,9 +791,7 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 		// or a scale-down still draining. What runs is running.
 		return statusRunning
 	case desired == 0:
-		// Scaled to zero deliberately, or a global service no node is eligible for. Not a
-		// failure: it is a state an operator chose.
-		return statusExited
+		return zeroDesiredStatus(svc)
 	case running == 0 && startingUp(live) &&
 		!failedRecently(lkp.allTasksByService[svc.ServiceID], lkp.now):
 		// Every task is still on its way — waiting for a node, a pull, a start. That is pending,
@@ -802,6 +805,19 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 	default:
 		return statusRunning
 	}
+}
+
+// zeroDesiredStatus reads a service that desires nothing and runs nothing.
+//
+// A replicated one was scaled to zero deliberately: a state an operator chose, not a failure, and
+// not an exit either, since no task exited (QA-132). A global one has no node eligible for it:
+// nothing failed, but nobody chose zero either, so it stays exited.
+func zeroDesiredStatus(svc *db.Service) string {
+	if isGlobalMode(svc) {
+		return statusExited
+	}
+
+	return statusScaledDown
 }
 
 // startingUp reports whether a service has live tasks and every one is still before running.
@@ -984,8 +1000,32 @@ func applyImages(wkl *workload, refs, digests []string) {
 }
 
 // refreshBlockedReason states why a digest refresh is unavailable, or empty when it is available.
+//
+// The API shows it as a sentence of its own (QA-131), while the causes stay lower-case because
+// maintenance embeds the same composecap reasons mid-line ("skipped: ..."). Capitalising here,
+// once, covers the literals below, composecap's generated reasons and an agent's own alike.
 func refreshBlockedReason(wkl *workload, lkp *lookups) string {
+	return sentenceCase(refreshBlockedCause(wkl, lkp))
+}
+
+// sentenceCase upper-cases a reason's first letter and leaves the rest as written: a registry
+// host or a quoted name later in the sentence keeps its own case.
+func sentenceCase(reason string) string {
+	first, size := utf8.DecodeRuneInString(reason)
+	if size == 0 {
+		return reason
+	}
+
+	return string(unicode.ToUpper(first)) + reason[size:]
+}
+
+func refreshBlockedCause(wkl *workload, lkp *lookups) string {
 	switch {
+	case wkl.Type != typeSwarm && wkl.Type != typeCompose:
+		// A standalone container has no declared image to refresh against: nothing owns it, so
+		// there is no declaration for a re-resolved digest to land in. Answered before any pin,
+		// because unpinning it would not make a refresh possible (QA-98).
+		return "unavailable — nothing declares a standalone container"
 	case wkl.ImageState == imageMixed:
 		return "the backing instances run different images; there is no single current digest to refresh"
 	case wkl.Stale:
@@ -1004,10 +1044,6 @@ func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 			"adopting it is an IaC change"
 	case wkl.Type == typeCompose:
 		return composeRefreshBlockedReason(wkl, lkp)
-	case wkl.Type != typeSwarm:
-		// A standalone container has no declared image to refresh against: nothing owns it, so
-		// there is no declaration for a re-resolved digest to land in.
-		return "digest refresh is not available for this workload type"
 	default:
 		return ""
 	}

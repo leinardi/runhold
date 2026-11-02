@@ -48,3 +48,8 @@ export function errorMessage(err: unknown, fallback: string): string {
   }
   return fallback
 }
+
+/** A 404 from the API: the object a detail page names is gone, not merely unreadable just now. */
+export function isNotFoundError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404
+}

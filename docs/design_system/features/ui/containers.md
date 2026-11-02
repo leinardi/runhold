@@ -72,8 +72,10 @@ is the cross-type flat list; without an Owner label the user cannot tell at a gl
 restart will propagate back to a Swarm service or act directly on the container.
 
 **Uptime** shows how long the container has been in its current state (e.g., `14m`, `3h`, `9d`).
-Display `—` when the container is stopped, failed, or its state is stale and the start time is
-unknown. Uptime is informational only; do not use it as a threshold for automated actions.
+Only a live container has one: running, restarting or paused. Every other state displays `—`
+(stopped, failed, complete, replaced, and created but not started), as does a container whose
+start time is unknown; a stopped container keeps its last start time, which is not an uptime.
+Uptime is informational only; do not use it as a threshold for automated actions.
 
 Quick actions on each card follow the canonical icon action-bar pattern — see [Actions and edge
 cases](actions-and-edge-cases.md#examples). Keyboard shortcuts for those actions are listed in
@@ -103,8 +105,10 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 [ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83
 ```
 
-- **Search** — live substring match against container ID/name, owning workload, image reference, and
-  node name. The `✕` button clears the input.
+- **Search** — live, case-insensitive match against the container name, the container ID by prefix
+  (as Docker accepts one), the owning workload's name (Swarm service, Compose service and project,
+  or standalone), the image reference, and the node's name as the card shows it. The `✕` button
+  clears the input.
 - **Quick filters** (role 2) — the page's one exclusive axis, segmented with live counts: All,
   Running, Not running.
 - **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
@@ -155,8 +159,8 @@ Current behavior:
 - Consume stream: `logs.chunk` / `logs.end` events from `/api/stream/events` for the returned stream
   ID.
 - Close panel: `DELETE /api/streams/{streamId}` and unsubscribe from local stream handlers.
-- No search, download, or live-tail toggle when opened from a card; those controls belong to the
-  full logs surface.
+- Opened from a card, it is the full logs panel, the same one Container Detail opens: search,
+  download, the range and line cap, timestamps, wrap, and the live-tail toggle are all there.
 
 ## Container Detail
 
@@ -184,7 +188,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Action | State | Notes |
 | --- | --- | --- |
 | Logs | Agent-gated | Disabled-with-reason when the agent is offline or degraded. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
-| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
+| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), or not running (`Container is not running`). A shell-less image is not a reason to disable it: the panel probes the terminal policy's shell candidates and, when none exists, says "No shell could be attached" and offers a custom command (see [Error, empty, and loading states](error-empty-loading-states.md#no-shell-in-the-image)). Not a milestone stub. |
 | Restart | Agent-gated | Dangerous-action confirmation. Disabled when offline or degraded. |
 | Stop | Agent-gated + running-gated | Disabled when offline, degraded, or already stopped. |
 | Inspect | Enabled | Opens `RuntimePanel` scoped to this container. |
@@ -200,7 +204,7 @@ alone:
 
 | Owner type | Variant | Icon | Copy |
 | --- | --- | --- | --- |
-| Swarm | `warn` | `git-branch` | "Swarm-managed container — restart/stop/remove on a single task is usually not the right action; Swarm will recreate it. Prefer the service-level action on the parent workload." Carries an "Open <workload>" action. |
+| Swarm | `warn` | `git-branch` | "Swarm-managed container — restart/stop/remove on a single task is usually not the right action. A restart happens in place and the service is not reconciled; Swarm recreates a stopped or removed task. Prefer the service-level action on the parent workload." Carries an "Open <workload>" action. |
 | Compose | `info` | `layers` | "Compose-managed container — direct restart/stop/remove is acceptable, but Compose/IaC may recreate it on the next apply." |
 | Standalone | `info` | `box` | "Standalone container — no Swarm/Compose metadata; actions apply directly and nothing reconciles it back." |
 
@@ -212,11 +216,12 @@ State-driven signals follow in priority order:
 | Agent degraded | `warn` | Node's agent status is `degraded` (connected to the controller but cannot reach its local Docker daemon); runtime actions disabled, as for offline. |
 | Killed: out of memory | `danger` | `container.oomKilled` — the kernel stopped the last run for exceeding its memory limit. |
 | Container could not start | `danger` | `container.state === 'created'` with a non-empty `container.error`; the body is the engine's error. |
-| Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and finished time. |
-| Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A clean exit (`complete`) raises no banner. |
-| Container starting | `info` | The container reads `pending`: `created` with no start failure. |
+| Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and when it finished, in local time: "Exit code 3 · finished <time>." The finish time is the container's own, else its Swarm task's, and is left out when neither is known. |
+| Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A stop carries its exit code and finish time as a failure does. A clean exit (`complete`) raises no banner. |
+| Container unhealthy | `warn` | A live container (running or restarting) whose health check reports `unhealthy`. The payload carries no health-check output, so the body names the state and points at Logs. |
+| Container starting | `info` | The container reads `pending` and is on its way up: it has started before, or its Swarm task is desired `running`. |
+| Container created — not started yet | `info` | The container reads `pending`, has never started and nothing is bringing it up. The body says logs, health and a terminal arrive once it is started. |
 | Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
-| Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
@@ -229,7 +234,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent workload link for every owner (the standalone container's own workload; none for a one-off); task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
 | Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
-| Timing | col-6 | Created, started, finished times; uptime / finished age | — |
+| Timing | col-6 | Created, started, finished times, local and to the second; uptime / finished age | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
 | Storage | col-6 | Mounts table with type / src / dest / RO flag (from `inspectContainer`) | — |
@@ -298,7 +303,7 @@ than inferred.
 | --- | --- | --- | --- |
 | Logs | Open logs for this container when the logging driver supports Docker API reads | Open logs for this container | Open logs for this container |
 | Terminal | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled |
-| Restart | Allowed but discouraged; prefer parent service restart | Allowed with Compose/IaC recreation context | Allowed |
+| Restart | Allowed but discouraged; prefer parent service restart. It restarts the container in place: Swarm keeps the task and does not reconcile the service | Allowed with Compose/IaC recreation context | Allowed |
 | Stop | Discouraged; Swarm may recreate or replace the task | Allowed with Compose/IaC recreation context | Allowed |
 | Remove | Allowed with strong warning; Swarm may recreate immediately | Allowed with Compose/IaC recreation context | Allowed with dangerous-action preflight |
 | Inspect | Container inspect and related task inspect when available | Container inspect | Container inspect |
@@ -323,7 +328,7 @@ cases](actions-and-edge-cases.md).
 | Agent degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. Show last-known state and disable logs, terminal, restart, stop, and remove, as for offline. |
 | Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, stop, and remove. |
 | Unsupported logging driver | Logs action explains that Docker API logs are unavailable; do not render an empty log stream as if no logs exist. |
-| Distroless/no shell | Terminal action explains that no shell exists and is not treated as a Runhold failure. |
+| Distroless/no shell | Terminal stays enabled. Its probe finds no shell candidate and the panel says "No shell could be attached", as an image property and not a Runhold failure, and offers a custom command. |
 | Missing Compose labels | Do not claim Compose ownership. Classify by the metadata Docker exposes. |
 
 ### Relationship To Workload Detail

@@ -66,7 +66,8 @@ dropped from a URL that names it:
   and `none`, the Swarm ingress network and gateway bridge `docker_gwbridge`, a plugin driver — is
   left out however unused it is. Hidden on the **Images** tab. Live count reflects the filtered
   result.
-- **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
+- **Check failed** (role 4) — **Images** tab only, and only when some reference has one or a link
+  turned it on (`?failed=1`), so it can be switched off again: shows the
   references whose last update check failed. The failure is a state of the Update badge and its own
   **Failure** column, never a third verdict; this chip is how an operator finds those rows across a
   long list. These two stay loose toggles rather than a segmented group precisely because they are
@@ -94,11 +95,12 @@ Every tab's Actions column offers the same read-only pair, plus removal where th
   tabs (**Consumers | Inspect**). Both are read-only, so neither is confirmed and neither is
   audited.
   - **Consumers** answers "what breaks if I remove this" *before* Remove is reached: one row per
-      workload that declares the object, saying how it declares it (attached / mounted at a path /
-      config source / secret source / declared reference) and on which node, each row opening that
-      workload. It is the same projection behind the **Used by** count and the **Safe to remove?**
-      verdict, so the panel and the row that opened it cannot disagree. When the answer is
-      `unknown` the list is still shown, marked as possibly incomplete — a stale list beside an
+      consumer (a service, a container or a Compose project) that uses the object, under a heading
+      counting them ("2 consumers use this network"), saying how it declares it (attached / mounted
+      at a path / config source / secret source / declared reference) and on which node, each row
+      opening that workload. It is the same projection behind the **Used by** count and the **Safe
+      to remove?** verdict, so the panel and the row that opened it cannot disagree. When the answer
+      is `unknown` the list is still shown, marked as possibly incomplete — a stale list beside an
       explicit warning is more use than no list.
   - **Inspect** prints the object's raw `docker <kind> inspect` JSON. Secrets stay
       metadata-only: Docker never returns a secret's value, so there is nothing there to leak.

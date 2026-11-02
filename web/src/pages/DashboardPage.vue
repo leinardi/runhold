@@ -409,7 +409,7 @@ const lastChecked = useRelativeTime(() => (dataUpdatedAt.value > 0 ? dataUpdated
 }
 
 .dash-section {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--density-section-gap);
 }
 
 .dash-h {
@@ -463,7 +463,7 @@ const lastChecked = useRelativeTime(() => (dataUpdatedAt.value > 0 ? dataUpdated
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
+  padding: calc(var(--density-cell-padding-y) + var(--space-2));
 }
 
 .card--flush {

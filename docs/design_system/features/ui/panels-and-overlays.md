@@ -112,7 +112,9 @@ window shorter switches the panel without reopening it.
   panel width.
 - Tabs sit on the right and are always visible; the controls cluster (full-screen toggle, close) is
   never pushed off the edge. Under pressure the auto-full-screen reason shortens to its icon (< 680
-  px) before anything else gives.
+  px) before anything else gives, and drops out below a 440 px panel width, where it remains the
+  toggle's accessible description. The header is one row at every width, a phone's included:
+  nothing wraps Close onto a row of its own.
 - `Esc` exits full screen first, then closes the panel on the next press. `F` toggles full screen.
 - Opening the panel moves focus to it; closing returns focus to the originating control.
 
@@ -139,7 +141,9 @@ All three tabs of the unified runtime panel are live.
   custom-command fallback for shell-less and distroless images. v0.8 made the session outlive the
   socket: closing the panel detaches, reopening offers Resume, idle timeout and session ownership
   are enforced, and the session bar carries an End session action — see [Terminal
-  observability](../observability/terminal.md).
+  observability](../observability/terminal.md). Reopening a service's terminal with several
+  running tasks returns to the task holding the operator's resumable session, so Resume is offered
+  without picking it again; with none, the operator picks one.
 
 ## Runtime Panel Tabs
 
@@ -194,17 +198,21 @@ Function contract:
   on. For a service target each line starts with the task that wrote it, as `docker service logs`
   shows it: `<service>.<slot>@<node> | <timestamp> [<stream>] <text>`. A task with no slot (a global
   service's) is named by the first 12 characters of its task ID instead. Search and download use
-  exactly this text.
+  exactly this text, and a search match is marked wherever it falls, the prefix included.
 - `<text>` is the line with its escape sequences removed. Its ANSI colour and style are shown (see
   [Logs](../observability/logs.md)), and search and download use that text.
-- The stream header ends with the order the lines are shown in: `· oldest first` or
-  `· newest first`.
+- The stream header names the target as the operator knows it, the container or service name (or
+  the picked task), never its ID, and ends with the order the lines are shown in: `· oldest first`
+  or `· newest first`.
+- A retrieval that may have stopped short says how many lines it kept: "Showing the last 1000 lines
+  retrieved from the engine — choose “All available” or a wider time range to see more."
 - When the Docker logging driver does not support readable logs, or a service has no container to
   read, the tab must render a clear unsupported state instead of an empty viewer. When lines arrived
   before the stream was refused, they stay, and the reason appears at the live edge: below them when
   oldest first, above them when newest first. The line that says a stream has ended sits at the live
   edge in the same way.
-- Download writes the lines in the order they are shown.
+- Download writes the lines in the order they are shown, to a file named after the same name the
+  header shows, made safe for a filename (`media-web-1-logs.txt`).
 - Historical retrieval controls must not imply the backend can always return the full history;
   rotation and driver limits still apply.
 
@@ -222,7 +230,10 @@ Toolbar contents:
   `/busybox/sh`, plus a custom command entry point.
 - **Session status** — a pill in the session bar reading live, reconnecting, detached or closed,
   beside the idle-timeout line ("idle timeout 30m · resumable", or "no idle timeout") and the audit
-  disclosure.
+  disclosure. The timeout is remembered with the session, so a resumed one states it before the
+  server re-attaches. While it is unknown (a session that never started, or a failed start), and
+  once the session is gone (ended, or forgotten by the server), the line is left out rather than
+  reading "no idle timeout" or offering a resume there is no session for.
 - **End session action** — a danger action in the session bar, behind a confirm that states what it
   does: Runhold ends the session and its shell. The node agent sends end-of-input, then a hangup to
   whatever the session still runs. An image with no `sh` cannot be sent the hangup, so a program

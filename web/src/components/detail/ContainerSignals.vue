@@ -25,7 +25,8 @@ import type { Container } from '@/api/containers'
 import type { Task } from '@/api/tasks'
 import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
-import { containerStatus } from '@/lib/containerStatus'
+import { containerStatus, isUnhealthy } from '@/lib/containerStatus'
+import { formatDateTime } from '@/composables/useTimeFormat'
 import { taskReachedDesired } from '@/lib/statusMap'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import Signal from '@/components/detail/Signal.vue'
@@ -82,21 +83,34 @@ const reading = computed(() => containerStatus({
   taskDesiredState: props.container.taskDesiredState ?? props.swarmTask?.desiredState,
 }))
 
+const desiredRunning = computed(() => (props.container.taskDesiredState ?? props.swarmTask?.desiredState) === 'running')
+
+// When the run ended, in local time: the container's own record first, its Swarm task's otherwise.
+const finished = computed(() => {
+  const at = props.container.finishedAt ?? props.swarmTask?.finishedAt
+  return at ? formatDateTime(at) : null
+})
+
 // fallow-ignore-next-line complexity
 function readingSignal(code: number | string): StateSignal | null {
-  const { status, error } = props.container
+  const { status, error, startedAt } = props.container
   if (status === 'created' && error) {
     return { variant: 'danger', title: t('containers.detail.signals.startFailed.title'), body: t('containers.detail.signals.startFailed.body', { error }) }
   }
+  const time = finished.value
   switch (reading.value) {
     case 'failed':
-      return { variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code }) }
+      return { variant: 'danger', title: t('containers.detail.signals.failed.title'), body: time ? t('containers.detail.signals.failed.bodyFinished', { code, time }) : t('containers.detail.signals.failed.body', { code }) }
     case 'stopped':
-      return { variant: 'info', title: t('containers.detail.signals.stopped.title'), body: t('containers.detail.signals.stopped.body', { code }) }
+      return { variant: 'info', title: t('containers.detail.signals.stopped.title'), body: time ? t('containers.detail.signals.stopped.bodyFinished', { code, time }) : t('containers.detail.signals.stopped.body', { code }) }
     case 'replaced':
       return { variant: 'info', title: t('containers.detail.signals.replaced.title'), body: t('containers.detail.signals.replaced.body') }
     case 'pending':
-      return { variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') }
+      // A created container that never ran, with no Swarm task bringing it up, is not starting:
+      // nothing is on its way until someone starts it.
+      return startedAt || desiredRunning.value
+        ? { variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') }
+        : { variant: 'info', title: t('containers.detail.signals.notStarted.title'), body: t('containers.detail.signals.notStarted.body') }
     default:
       return null
   }
@@ -118,6 +132,11 @@ const signals = computed(() => {
   }
   const banner = readingSignal(code)
   if (banner) result.push(banner)
+  // The payload carries no healthcheck output (containers.md), so the signal names the state and
+  // sends the operator to the container's own logs.
+  if (isUnhealthy(props.container)) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.unhealthy.title'), body: t('containers.detail.signals.unhealthy.body') })
+  }
   const task = props.swarmTask
   if (task && !taskReachedDesired(task.currentState, task.desiredState)) {
     result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: task.currentState, desired: task.desiredState }) })

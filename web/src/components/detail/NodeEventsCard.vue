@@ -25,7 +25,7 @@ import { History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { eventKind, fmtEventTime } from '@/lib/eventFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
-import { useAuditDetailText } from '@/composables/useAuditOutcomePhrase'
+import { useAuditEventSummary } from '@/composables/useAuditOutcomePhrase'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 import { NO_VALUE } from '@/lib/statsFormat'
 import Section from '@/components/detail/Section.vue'
@@ -39,15 +39,17 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const auditResultLabel = useAuditResultLabel()
-// The phrase Activity shows for the same event: an action name alone cannot tell a prune from its
-// dry-run preview, or say what either reclaimed.
-const detailText = useAuditDetailText()
+// The phrase Activity shows for the same event, as the workload's Recent activity reads it: an
+// action name alone cannot tell a prune from its dry-run preview, or say what either reclaimed.
+const summary = useAuditEventSummary()
 
 const EVENT_LIMIT = 10
 
+// Every event recorded on this node, not only those that target it: a container restart, a
+// terminal session or a network removal here is this node's history as much as a prune is.
 const { data: auditData } = useQuery({
-  queryKey: computed(() => auditKeys.list({ targetId: props.nodeId, limit: EVENT_LIMIT })),
-  queryFn: ({ signal }) => listAuditEvents({ targetId: props.nodeId, limit: EVENT_LIMIT }, signal),
+  queryKey: computed(() => auditKeys.list({ nodeId: props.nodeId, limit: EVENT_LIMIT })),
+  queryFn: ({ signal }) => listAuditEvents({ nodeId: props.nodeId, limit: EVENT_LIMIT }, signal),
 })
 
 const auditEvents = computed(() => auditData.value?.events ?? [])
@@ -90,7 +92,7 @@ const lastSeenAgo = useRelativeTime(() => props.lastSeenAt, { seconds: true })
             :title="auditResultLabel(event.result)"
             :aria-label="auditResultLabel(event.result)"
           />
-          <span class="tx">{{ [event.action, detailText(event)].filter(Boolean).join(' · ') }}</span>
+          <span class="tx">{{ summary(event) }}</span>
         </div>
       </div>
       <p

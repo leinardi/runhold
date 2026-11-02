@@ -37,6 +37,7 @@ const ROUTE_PARENT: Record<string, string> = {
   'workload-detail': 'workloads',
   'container-detail': 'containers',
   'node-detail': 'nodes',
+  'maintenance-detail': 'maintenance',
 }
 
 function isActive(routeName: string): boolean {
@@ -189,11 +190,6 @@ const DemoStateSwitch = import.meta.env.VITE_DEMO === '1'
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tight);
-}
-
-.sidebar--collapsed .sidebar__logo {
-  opacity: 0;
-  pointer-events: none;
 }
 
 .sidebar__logo-run {
@@ -371,15 +367,9 @@ kbd {
   }
 }
 
-/* Mobile: hide entirely (off-canvas handled by AppShell) */
+/* Mobile: the sidebar only renders inside MobileNavDrawer's sheet, at full width with labels. */
 @media (max-width: 768px) {
   .sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 50;
-    transform: translateX(-100%);
-    transition: transform var(--dur-base) var(--ease-out);
     width: 236px !important;
     padding: var(--space-3-5) var(--space-3);
   }
@@ -397,9 +387,5 @@ kbd {
   .sidebar__link {
     min-height: 44px;
   }
-}
-
-.sidebar--mobile-open {
-  transform: translateX(0) !important;
 }
 </style>

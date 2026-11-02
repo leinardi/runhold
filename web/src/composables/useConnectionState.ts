@@ -95,6 +95,35 @@ export function heartbeatDeadlineMs(): number {
 }
 
 /**
+ * streamGracePending covers the page's first moments (QA-104). Before the stream's first connect
+ * nothing has failed yet: reading the closed socket as "live updates paused" flashed the Degraded
+ * pill and banner on every load. So until the first connect, a first failure (isReconnecting) or
+ * STREAM_GRACE_MS, the not-yet-open stream does not degrade. Off unless begun, so every later drop
+ * reads exactly as it did.
+ */
+const STREAM_GRACE_MS = 3000
+const streamGracePending = ref(false)
+let streamGraceBegun = false
+
+/** beginStreamGrace is the event stream's, once, as its first consumer mounts. */
+export function beginStreamGrace(): void {
+  if (streamGraceBegun) return
+  streamGraceBegun = true
+  streamGracePending.value = true
+  setTimeout(() => { streamGracePending.value = false }, STREAM_GRACE_MS)
+}
+
+/** Test-only: the grace is once per page load, and module state outlives a test. */
+export function __resetStreamGrace(): void {
+  streamGraceBegun = false
+  streamGracePending.value = false
+}
+
+/** streamDown is a stream that is not open, unless it simply has not opened yet. */
+const streamDown = computed(() => !streamConnected.value
+  && !(streamGracePending.value && !isReconnecting.value))
+
+/**
  * restErroredSinceSuccess reports a REST call that failed with something other than unreachability
  * — a 500 on one endpoint while the rest of the app loads. It degrades rather than disconnects.
  */
@@ -111,7 +140,7 @@ export const connectionState = computed<ConnectionState>(() => {
   if (!restReachable.value) return 'unreachable'
   if (authRequired.value) return 'unauthenticated'
 
-  const degraded = !streamConnected.value
+  const degraded = streamDown.value
     || isReconnecting.value
     || heartbeatOverdue.value
     || !controllerHealthy.value
@@ -129,7 +158,7 @@ export const isUnreachable = computed(() => connectionState.value === 'unreachab
  */
 export const streamDegraded = computed(
   () => connectionState.value === 'degraded'
-    && (!streamConnected.value || isReconnecting.value || heartbeatOverdue.value),
+    && (streamDown.value || isReconnecting.value || heartbeatOverdue.value),
 )
 
 /**
