@@ -350,8 +350,15 @@ func wait(
 	stderr *boundedBuffer,
 ) *Execution {
 	done := make(chan error, 1)
+	// exited closes once Wait returns. A forced termination only needs to know the process is gone,
+	// not the error of a process it killed, so terminate watches this rather than done.
+	exited := make(chan struct{})
 
-	go func() { done <- cmd.Wait() }()
+	go func() {
+		done <- cmd.Wait()
+
+		close(exited)
+	}()
 
 	select {
 	case err := <-done:
@@ -364,7 +371,7 @@ func wait(
 		}
 
 	case <-ctx.Done():
-		terminate(inv, cmd, done)
+		terminate(inv, cmd, exited)
 
 		failure := FailureTimeout
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -388,11 +395,11 @@ func wait(
 // Every step is bounded because none of them is guaranteed: a process in uninterruptible sleep will
 // not die on SIGKILL either, and an agent that waited forever for it would have turned one stuck
 // refresh into a stuck agent.
-func terminate(inv *Invocation, cmd *exec.Cmd, done <-chan error) {
+func terminate(inv *Invocation, cmd *exec.Cmd, exited <-chan struct{}) {
 	signalGroup(cmd, syscall.SIGTERM)
 
 	select {
-	case <-done:
+	case <-exited:
 		return
 	case <-time.After(inv.grace()):
 	}
@@ -400,7 +407,7 @@ func terminate(inv *Invocation, cmd *exec.Cmd, done <-chan error) {
 	signalGroup(cmd, syscall.SIGKILL)
 
 	select {
-	case <-done:
+	case <-exited:
 	case <-time.After(inv.reap()):
 	}
 }

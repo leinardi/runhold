@@ -383,5 +383,8 @@ func TestAttach_ClosingIsRefused(t *testing.T) {
 		t.Errorf("Attach error = %v, want ErrClosing, ErrSessionEnding or ErrSessionNotFound", err)
 	}
 
-	<-closed
+	closeErr := <-closed
+	if closeErr != nil {
+		t.Errorf("Close: %v", closeErr)
+	}
 }

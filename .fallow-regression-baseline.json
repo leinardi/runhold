@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "fallow_version": "3.33.1",
-  "timestamp": "2026-10-22T20:06:10Z",
-  "git_sha": "dd766a5dd3aa5668514c48dd25adabc04e09712d",
+  "fallow_version": "3.36.0",
+  "timestamp": "2026-11-02T19:07:55Z",
+  "git_sha": "e09b4cdd48a2798614cf0291647069d26a475fdb",
   "analysis_identity": {
     "mode": "syntactic",
     "semantic_schema_version": 1,
@@ -30,6 +30,9 @@
     "unused_component_inputs": 0,
     "unused_component_outputs": 0,
     "unused_svelte_events": 0,
+    "unused_effect_layers": 0,
+    "unused_tagged_errors": 0,
+    "unproduced_catch_tags": 0,
     "unused_server_actions": 0,
     "unused_load_data_keys": 0,
     "unresolved_imports": 0,
