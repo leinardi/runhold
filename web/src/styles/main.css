@@ -875,11 +875,6 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   font-family: var(--font-mono);
 }
 
-.am-action {
-  flex: none;
-  color: var(--fg);
-}
-
 .am-detail {
   flex: 1;
   min-width: 0;

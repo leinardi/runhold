@@ -442,7 +442,7 @@ empty page.
 | Runtime resources | CPU and memory usage when metrics exist; published ports, networks, mounts | CPU and memory when metrics exist; ports, networks, mounts from backing containers | CPU and memory when metrics exist; ports, networks, mounts |
 | Configuration metadata | Service labels, environment variable names with values redacted, configs, secret metadata by name/ID only | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
 | Recent activity | Docker service/task events, Runhold actions, notifications, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
-| Last action | Most recent Runhold action and result | Most recent Runhold action and result | Most recent Runhold action and result |
+| Last action | Most recent Runhold action and result: the outcome phrase Activity shows for it, else the error it reported, else its action name, then its result and when ("rolling restart · Succeeded · 14m ago"). Recent activity rows read the same way | Same | Same |
 
 A Swarm service's status follows these rules:
 

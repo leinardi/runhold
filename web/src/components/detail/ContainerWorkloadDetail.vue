@@ -294,7 +294,11 @@ function openInstance(containerId: string) {
           :driver="logDriver"
           blocked
         />
-        <p class="spec-note">
+        <!-- Only with several instances: a sole one's logs open from the action bar (workloads.md). -->
+        <p
+          v-if="instances.length > 1"
+          class="spec-note"
+        >
           {{ t('workloads.detail.logsFromInstance') }}
         </p>
       </Section>
@@ -384,7 +388,15 @@ function openInstance(containerId: string) {
   margin-top: var(--space-2);
 }
 
-.ids .k,
+/* The KV keys' caps caption (KV.vue), so the id reads as one more key of the card. */
+.ids .k {
+  font-family: var(--font-cond);
+  font-size: var(--text-micro);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+}
+
 .faint {
   font-size: var(--text-caption);
   color: var(--fg-faint);

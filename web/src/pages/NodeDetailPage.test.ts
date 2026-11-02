@@ -876,8 +876,10 @@ describe('NodeDetailPage recent node events', () => {
     const wrapper = mountPage()
     await flushPromises()
 
+    // QA-100: the phrase alone, as the workload's Recent activity reads it, not the audit key.
     const row = wrapper.get('.tl-row .tx').text()
-    expect(row).toContain('node.prune · would reclaim')
+    expect(row).toMatch(/^would reclaim/)
+    expect(row).not.toContain('node.prune')
     expect(row).toContain('would remove 687')
     expect(row).not.toMatch(/\d removed/)
   })

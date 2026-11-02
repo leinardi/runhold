@@ -77,4 +77,12 @@ describe('ImageUpdatePanel', () => {
 
     expect(wrapper.findAll('.digline .tag').map(tag => tag.text())).toEqual(['Image 1 of 2', 'Image 2 of 2'])
   })
+
+  // QA-100: with no task running the digest is the service spec's, so it is not called Running.
+  it('labels the digest Spec when it comes from the service spec, Running otherwise', () => {
+    expect(mountPanel({ updateState: 'current', digestSource: 'spec' }).findAll('.digline .tag').map(tag => tag.text()))
+      .toEqual(['Declared', 'Spec'])
+    expect(mountPanel({ updateState: 'current', digestSource: 'running' }).findAll('.digline .tag').map(tag => tag.text()))
+      .toEqual(['Declared', 'Running'])
+  })
 })

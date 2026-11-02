@@ -20,7 +20,7 @@
 import { useI18n } from 'vue-i18n'
 
 import type { AuditEvent } from '@/api/audit'
-import { auditDetailText } from '@/lib/auditOutcome'
+import { auditDetailText, auditOutcomePhrase } from '@/lib/auditOutcome'
 
 /**
  * useAuditDetailText binds the Activity detail formatter to the live translator.
@@ -35,4 +35,18 @@ export function useAuditDetailText(): (event: AuditEvent) => string {
   const { t } = useI18n()
 
   return (event: AuditEvent): string => auditDetailText(t, event)
+}
+
+/**
+ * useAuditEventSummary says what an event did, in words, for a surface with room for one phrase: the
+ * outcome phrase Activity's Detail column shows, else the error it reported, else its action name.
+ *
+ * A detail-page list has no Action column beside it, so the bare target-type rung of the Detail
+ * chain would read as a raw key there (QA-100), and the action name is the better last resort.
+ */
+export function useAuditEventSummary(): (event: AuditEvent) => string {
+  const { t } = useI18n()
+
+  return (event: AuditEvent): string =>
+    auditOutcomePhrase(t, event.outcome, event.result) || event.errorDetails || event.action
 }

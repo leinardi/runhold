@@ -69,6 +69,20 @@ describe('ContainerActionDialog', () => {
     expect(confirmButton().textContent?.trim()).toBe('Restart container')
   })
 
+  // A standalone container has no Compose files or IaC, so its scope line names none, as the
+  // instance confirmation for the same container does (QA-100).
+  it('words the scope line for a standalone container without Compose files', async () => {
+    const wrapper = await mountDialog('restart', standalone)
+
+    expect(document.querySelector('.modal .scope')?.textContent).toContain('nothing declares a standalone container')
+    expect(document.querySelector('.modal .scope')?.textContent).not.toContain('Compose files')
+    wrapper.unmount()
+
+    const composeWrapper = await mountDialog('restart', compose, { workloadName: 'web' })
+    expect(document.querySelector('.modal .scope')?.textContent).toContain('Compose files')
+    composeWrapper.unmount()
+  })
+
   it.each(['stop', 'remove'] as const)('%s is a danger preflight', async (action) => {
     await mountDialog(action, compose, { workloadName: 'web' })
 

@@ -47,8 +47,9 @@ describe('detail grid tracks', () => {
     for (const track of tracks) expect(track).toContain('minmax(0, 1fr)')
   })
 
-  it('keeps an activity row action label whole, so only its detail ellipsises', () => {
-    expect(mainCss).toMatch(/\.am-action \{\s*flex: none;/)
+  it('lets an activity row detail ellipsise beside the time it keeps whole', () => {
+    expect(mainCss).toMatch(/\.am-t \{[^}]*flex: none;/)
+    expect(mainCss).toMatch(/\.am-detail \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/)
   })
 })
 
@@ -104,5 +105,15 @@ describe('resource table cells', () => {
     const dg = /\.imgtbl \.dg \{([^}]*)\}/.exec(imagesTable)?.[1] ?? ''
     expect(dg).toContain('overflow-wrap: anywhere')
     expect(dg).not.toContain('nowrap')
+  })
+})
+
+// QA-100: the ids caption under the identity card reads as one more KV key, in the keys' caps.
+describe('container workload ids caption', () => {
+  const sfc = read('src/components/detail/ContainerWorkloadDetail.vue')
+
+  it('sets the Container ID key in the KV keys\' uppercase caption', () => {
+    expect(sfc).toMatch(/\.ids \.k \{[^}]*text-transform: uppercase;[^}]*\}/)
+    expect(sfc).toMatch(/\.ids \.k \{[^}]*font-family: var\(--font-cond\);/)
   })
 })

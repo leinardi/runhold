@@ -32,6 +32,7 @@ import { workloadKeys } from '@/api/workloads'
 import InstanceActionDialog from '@/components/detail/InstanceActionDialog.vue'
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
+import { formatDateTime } from '@/composables/useTimeFormat'
 import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
@@ -1541,7 +1542,20 @@ describe('WorkloadDetailPage Swarm creation time', () => {
     vi.mocked(getService).mockResolvedValue(serviceFixture)
   })
 
-  it('shows the UTC date the service was created', async () => {
+  // QA-100: with no task running, the digest shown is the service spec's, so it is not called Running.
+  it.each([[0, 'Spec'], [2, 'Running']])('labels the digest by where it was read with %i running', async (replicasRunning, label) => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({ ...workloadFixture, replicasRunning })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    expect(wrapper.findAll('.digline .tag').map((tag) => tag.text())).toContain(label)
+  })
+
+  // QA-100: the page's absolute times read one way, so Created reads as Refresh history's Started.
+  it('shows when the service was created, in the local format Refresh history uses', async () => {
     await serviceCreatedAt('2026-04-02T09:30:00Z')
 
     const wrapper = mountPage()
@@ -1549,7 +1563,7 @@ describe('WorkloadDetailPage Swarm creation time', () => {
 
     const row = createdRow(wrapper)
     expect(row, 'the identity card must carry a Created row').toBeDefined()
-    expect(row!.element.nextElementSibling?.textContent).toBe('2026-04-02')
+    expect(row!.element.nextElementSibling?.textContent).toBe(formatDateTime('2026-04-02T09:30:00Z'))
     expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleString())
     expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleDateString())
   })

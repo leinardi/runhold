@@ -259,6 +259,23 @@ describe('ContainerWorkloadDetail logs support', () => {
     // .ls-open is LogsSupport's own "open logs" control, asserted by class so the check does not
     // depend on the label's wording.
     expect(wrapper.find('.logsupport .ls-open').exists()).toBe(false)
+    // A sole instance's logs open from the action bar, so no hint points at instance rows (QA-100).
+    expect(wrapper.text()).not.toContain('Instances section')
+  })
+
+  it('points at the instance rows only when there are several', async () => {
+    api.listContainers.mockResolvedValue({
+      items: [container({ containerId: 'ctr-1' }), container({ containerId: 'ctr-2', name: '/media-web-2' })], total: 2,
+    })
+    const wrapper = mountWithQuery(ContainerWorkloadDetail, {
+      props: { workload: workload(), identity: composeIdentity, blocked: false },
+      stubs: {
+        ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true,
+        InstancesSection: true,
+      },
+    })
+    await flushPromises()
+
     expect(wrapper.text()).toContain('Instances section')
   })
 })

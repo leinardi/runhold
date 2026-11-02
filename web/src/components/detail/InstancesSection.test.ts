@@ -346,6 +346,36 @@ describe('InstancesSection instance-scoped actions', () => {
   })
 })
 
+// QA-100: a standalone container is its own workload, so its restart names no other instances and
+// no Compose files, as the container's own confirmation reads.
+describe('InstancesSection standalone restart confirmation', () => {
+  it('speaks of the container alone, with no other instances or Compose files', async () => {
+    const wrapper = mountSection([container({ name: '/solo' })], undefined, false)
+    await flushPromises()
+
+    await rowAction(wrapper, 0, 'Restart this instance').trigger('click')
+    await flushPromises()
+
+    const text = dialogText()
+    expect(text).toContain('Nothing reconciles it back — it is standalone.')
+    expect(text).not.toContain('Other instances')
+    expect(text).not.toContain('Compose files')
+    wrapper.unmount()
+  })
+
+  it('keeps the Compose wording for a Compose instance', async () => {
+    const wrapper = mountSection([container()])
+    await flushPromises()
+
+    await rowAction(wrapper, 0, 'Restart this instance').trigger('click')
+    await flushPromises()
+
+    expect(dialogText()).toContain('Other instances of the workload are untouched.')
+    expect(dialogText()).toContain('Compose files')
+    wrapper.unmount()
+  })
+})
+
 describe('InstancesSection all-instances runs', () => {
   // Known-ineligible members block the run up front. Starting it anyway would leave the operator
   // working out which half of the workload was touched.

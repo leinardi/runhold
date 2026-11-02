@@ -38,8 +38,30 @@ describe('ActivitySection', () => {
   it('leads with the last action and lists what each event did, not who ran it', () => {
     const wrapper = mountWithI18n(ActivitySection, { props: { title: 'Recent activity', events: [restart], emptyText: 'none' } })
 
-    expect(wrapper.find('.la-v').text()).toBe('service.restart · 14m ago')
+    expect(wrapper.find('.la-v').text()).toBe('rolling restart · Succeeded · 14m ago')
     expect(wrapper.find('.am-detail').text()).not.toBe('roberto')
+  })
+
+  // QA-100: the rows and Last action read the outcome in Activity's words, not the audit key, and
+  // Last action carries the result.
+  it('reads an event by its outcome phrase and Last action by its result, not by audit key', () => {
+    const refresh = {
+      ...restart, operationId: 'op-2', action: 'compose.image_digest_refresh', result: 'failure', errorDetails: undefined,
+      outcome: { kind: 'error', error: { code: 'timeout' } },
+    } as unknown as AuditEvent
+    const wrapper = mountWithI18n(ActivitySection, { props: { title: 'Recent activity', events: [refresh, restart], emptyText: 'none' } })
+
+    expect(wrapper.text()).not.toContain('compose.image_digest_refresh')
+    expect(wrapper.text()).not.toContain('service.restart')
+    expect(wrapper.find('.la-v').text()).toContain('Failed')
+    expect(wrapper.findAll('.am-detail')[1]!.text()).toBe('rolling restart')
+  })
+
+  it('falls back to the action name when an event has no phrase and no error', () => {
+    const bare = { ...restart, errorDetails: undefined } as unknown as AuditEvent
+    const wrapper = mountWithI18n(ActivitySection, { props: { title: 'Recent activity', events: [bare], emptyText: 'none' } })
+
+    expect(wrapper.find('.am-detail').text()).toBe('service.restart')
   })
 
   it('says no action is recorded when there is none', () => {

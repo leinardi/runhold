@@ -206,6 +206,7 @@ const override = computed(() => (isRemoveProtected.value && props.canOverride
     :protect-block="protectBlock"
     :override="override"
     note-kind="warn"
+    :scope="owner === 'Standalone' ? 'standalone' : 'runtime'"
     @confirm="(overridden) => emit('confirm', overridden)"
     @cancel="emit('cancel')"
   >
