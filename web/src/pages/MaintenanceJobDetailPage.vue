@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
@@ -79,6 +80,7 @@ const { data: jobsData, isPending: jobsPending, isError: jobsErrored } = useQuer
 })
 
 const job = computed<Job | undefined>(() => jobsData.value?.items.find(j => j.name === jobName.value))
+useDocumentTitle(() => job.value?.name)
 // A job the list does not hold is not found; a list that could not be read says nothing either way.
 const missing = computed(() => (jobsErrored.value && !jobsData.value ? 'failed' : 'notFound'))
 

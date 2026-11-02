@@ -19,6 +19,7 @@
 
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from '@/router/routes'
+import { installDocumentTitle } from '@/router/documentTitle'
 import { rememberListReturns } from '@/router/listReturn'
 import { watchNavigations } from '@/lib/chunkRecovery'
 
@@ -36,12 +37,8 @@ export const router = createRouter({
   },
 })
 
-// Navigation guard following Vue Router 4 best practices (no deprecated next())
-router.beforeEach((to) => {
-  const name = to.name ? String(to.name) : ''
-  const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : ''
-  document.title = formattedName ? `Runhold - ${formattedName}` : 'Runhold'
-})
+// The tab title: the route's page, and the object a detail page names (router/documentTitle.ts).
+installDocumentTitle(router)
 
 // A route's chunk that fails to load is usually one an upgrade replaced: load the route afresh, so
 // the operator lands where they were going on the new build.

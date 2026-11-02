@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Trash2 } from '@lucide/vue'
@@ -55,6 +56,7 @@ const {
   diskTotalBytes,
   reclaimableBytes,
 } = useNodeDetailQueries(nodeId)
+useDocumentTitle(() => (nodeNotFound.value ? null : node.value?.hostname))
 
 // "Not found" only for a 404, which also replaces a page already shown: the node is gone. Any other
 // failure leaves open whether it still exists, and only blanks a page that has nothing to show.

@@ -116,6 +116,16 @@ describe('Topbar refresh button', () => {
     connectionState.value = 'connected'
   })
 
+  // The configs and secrets resync is by design (QA round 2): the tooltip says what Refresh reads,
+  // and when objects made outside Runhold arrive.
+  it('says it re-reads the controller, and when outside configs and secrets appear', () => {
+    const wrapper = mountWithI18n(Topbar, { stubs })
+
+    const title = wrapper.get('button[aria-label*="Refresh backend data"]').attributes('title')
+    expect(title).toContain('Re-read the controller')
+    expect(title).toContain('Configs and secrets made outside Runhold appear within about 5 minutes')
+  })
+
   it('invalidates all queries on refresh', async () => {
     const wrapper = mountWithI18n(Topbar, { stubs })
 

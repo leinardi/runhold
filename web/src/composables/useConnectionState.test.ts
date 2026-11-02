@@ -17,10 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  __resetStreamGrace,
   authScheme,
+  beginStreamGrace,
   clearAuthRequired,
   connectionState,
   controllerHealthy,
@@ -178,6 +180,61 @@ describe('connectionState', () => {
     recordRestAnswered()
 
     expect(connectionState.value).toBe('connected')
+  })
+})
+
+// QA-104: a page that has not opened its stream yet has lost nothing, so the first moments of a load
+// do not flash Degraded. The grace ends at the first connect, the first failure, or after 3 s.
+describe('connectionState before the stream first connects', () => {
+  beforeEach(() => {
+    reset()
+    vi.useFakeTimers()
+    __resetStreamGrace()
+    streamConnected.value = false
+    beginStreamGrace()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    __resetStreamGrace()
+  })
+
+  it('stays connected inside the grace', () => {
+    vi.advanceTimersByTime(2_999)
+
+    expect(connectionState.value).toBe('connected')
+    expect(streamDegraded.value).toBe(false)
+  })
+
+  it('degrades as soon as the first attempt fails', () => {
+    isReconnecting.value = true
+
+    expect(connectionState.value).toBe('degraded')
+    expect(streamDegraded.value).toBe(true)
+  })
+
+  it('degrades once 3 s pass with no connect', () => {
+    vi.advanceTimersByTime(3_000)
+
+    expect(connectionState.value).toBe('degraded')
+    expect(streamDegraded.value).toBe(true)
+  })
+
+  it('reads a drop after a connect as degraded at once', () => {
+    streamConnected.value = true
+    expect(connectionState.value).toBe('connected')
+
+    streamConnected.value = false
+    isReconnecting.value = true
+
+    expect(connectionState.value).toBe('degraded')
+  })
+
+  it('is begun once per page load', () => {
+    vi.advanceTimersByTime(3_000)
+    beginStreamGrace()
+
+    expect(connectionState.value).toBe('degraded')
   })
 })
 

@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute, useRouter } from 'vue-router'
 import { returnToList } from '@/router/listReturn'
 import { useI18n } from 'vue-i18n'
@@ -52,6 +53,7 @@ const {
 // offering actions on a workload that is gone.
 const shownWorkload = computed(() => (workloadNotFound.value ? null : workload.value ?? null))
 const shownService = computed(() => (workloadNotFound.value ? null : service.value ?? null))
+useDocumentTitle(() => shownWorkload.value?.name)
 
 const actions = useWorkloadDetailActions(queries, workloadId)
 const {

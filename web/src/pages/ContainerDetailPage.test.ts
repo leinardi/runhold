@@ -202,6 +202,23 @@ describe('ContainerDetailPage context cards', () => {
     ])
   })
 
+  // QA-113: the tab names the container once it loads.
+  it('titles the tab with the container name', async () => {
+    const { createRouter, createMemoryHistory } = await vi.importActual<typeof import('vue-router')>('vue-router')
+    const { routes } = await import('@/router/routes')
+    const { installDocumentTitle, __resetDocumentTitle } = await import('@/router/documentTitle')
+    const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ({ ...r, component: { template: '<div/>' } }) as typeof r) })
+    installDocumentTitle(router)
+    await router.push('/containers/c1')
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(document.title).toBe(`${containerFixture.name} · Containers — Runhold`)
+    wrapper.unmount()
+    __resetDocumentTitle()
+  })
+
   it('opens the node from the Node context card and from the header chip', async () => {
     const wrapper = mountPage()
     await flushPromises()

@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { returnToList } from '@/router/listReturn'
@@ -55,6 +56,7 @@ const missing = computed(() => (containerNotFound.value
 // A 404 on a refetch leaves the last container in the cache: the header and dialog must not keep
 // offering actions on a container that is gone.
 const shown = computed(() => (containerNotFound.value ? null : container.value ?? null))
+useDocumentTitle(() => shown.value?.name)
 
 const actions = useContainerDetailActions(queries, containerId)
 const {

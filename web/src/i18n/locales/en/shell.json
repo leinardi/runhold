@@ -1,5 +1,9 @@
 {
   "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
     "topbar": {
       "openNav": "Open navigation",
       "closeNav": "Close navigation",
@@ -53,7 +57,7 @@
         },
         "unknown": "unknown"
       },
-      "refreshTitle": "Refresh backend data (updated {freshness})",
+      "refreshTitle": "Re-read the controller (updated {freshness}). Configs and secrets made outside Runhold appear within about 5 minutes.",
       "refreshAriaLabel": "Refresh backend data, last updated {freshness}",
       "refreshing": "Refreshing…",
       "refreshingAriaLabel": "Refreshing data",
