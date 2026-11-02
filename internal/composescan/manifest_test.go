@@ -104,7 +104,7 @@ var denyFixtures = map[string]string{
 
 // schemaPath is the checked-in key list of the pinned plugin's schema — the other half of the
 // classification contract, which the manifest is diffed against.
-const schemaPath = "testdata/plugin-schema-v5.6.0.yaml"
+const schemaPath = "testdata/plugin-schema-v5.6.1.yaml"
 
 // TestManifestClassifiesEveryKeyOfThePinnedSchema is the test that makes "every other key is
 // inert" an assertion rather than an assumption.
