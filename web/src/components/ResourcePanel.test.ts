@@ -126,7 +126,7 @@ describe('ResourcePanel', () => {
 
   // The controller attributes a Swarm task's container to its service, so a network that service's
   // task is attached to arrives as one consumer. The heading counts what the list shows — one
-  // workload, linked to the service rather than to its task.
+  // consumer, linked to the service rather than to its task.
   it('counts a service and its task container as the one workload they are', async () => {
     mountDrawer({
       target: target({ consumers: [{ type: 'service', id: 'svc-1', name: 'api' }] }),
@@ -134,7 +134,7 @@ describe('ResourcePanel', () => {
     })
     await flushPromises()
 
-    expect(text()).toContain('1 workload declares this network')
+    expect(text()).toContain('1 consumer uses this network')
     const links = [...document.querySelectorAll<HTMLAnchorElement>('.rescon__row')]
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/workloads/svc-1'])
   })
@@ -234,5 +234,21 @@ describe('ResourcePanel', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
 
     wrapper.unmount()
+  })
+
+  // QA-129: the list holds containers, services and Compose projects alike, so the heading counts
+  // consumers rather than calling them all workloads that declare the object.
+  it('counts the rows as consumers, whatever kind each is', async () => {
+    mountDrawer({
+      target: target({ consumers: [
+        { type: 'service', id: 'svc-1', name: 'api' },
+        { type: 'container', id: 'ctr-1', name: 'scratch' },
+      ] }),
+      mode: 'consumers',
+    })
+    await flushPromises()
+
+    expect(text()).toContain('2 consumers use this network')
+    expect(document.querySelector('.rescon__head')!.textContent).not.toContain('declare')
   })
 })

@@ -222,6 +222,33 @@ describe('NodeDetailPage prune preview on demand', () => {
     expect(wrapper.text()).not.toContain('No preview yet.')
   })
 
+  // QA-91: the footer's figure leaves volumes out unless the policy prunes them, and says which.
+  it.each([
+    [false, 'Reclaimable: 2.0 GB · volumes excluded by default · dry-run estimate'],
+    [true, 'Reclaimable: 7.0 GB · volumes included · dry-run estimate'],
+  ])('totals the reclaimable space with volumes %s', async (volumes, footer) => {
+    sessionMocks.isAdmin.value = true
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'would_prune',
+      prune: {
+        containers: { count: 3, spaceReclaimed: 1_500_000_000 },
+        images: { count: 2, spaceReclaimed: 500_000_000 },
+        volumes: { count: 1, spaceReclaimed: 5_000_000_000 },
+      },
+      prunePolicy: { volumes, allImages: false },
+    } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune preview').vm.$emit('click')
+    await flushPromises()
+
+    expect(wrapper.find('.prune-foot').text()).toContain(footer)
+    expect(wrapper.find('.prune-foot').text()).not.toContain('never touched')
+    expect(wrapper.find('.prune-note').text()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
+  })
+
   it('shows a viewer the preview button, disabled, with the reason', async () => {
     const { prunePlanForNode } = await import('@/api/mutations')
     const wrapper = mountPage()
@@ -649,6 +676,28 @@ describe('NodeDetailPage navigation and capacity', () => {
 
     expect(routerMocks.push).toHaveBeenCalledTimes(3)
     expect(routerMocks.push).toHaveBeenCalledWith('/workloads/cmp_web')
+  })
+
+  // QA-93: a Compose service's name is only unique within its project, so the row carries it, in
+  // the cell and in what a screen reader hears. A Swarm stack name is already in the service name.
+  it('prefixes a Compose workload with its project, and not a Swarm one', async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [
+        makeWorkload({ id: 'cmp_web', type: 'compose', name: 'web', project: 'media' }),
+        makeWorkload({ id: 'svc_api', type: 'swarm', name: 'core_api', project: 'core' }),
+      ],
+      total: 2,
+    } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const [compose, swarm] = wrapper.findAll('tr.rowlink')
+    expect(compose!.get('td[data-label="Workload"]').text()).toBe('media/web')
+    expect(compose!.find('.proj').exists()).toBe(true)
+    expect(compose!.attributes('aria-label')).toBe('Open workload media/web')
+    expect(swarm!.get('td[data-label="Workload"]').text()).toBe('core_api')
+    expect(swarm!.attributes('aria-label')).toBe('Open workload core_api')
   })
 
   // Every kind of workload runs on a node, and only the server knows which ones without fetching

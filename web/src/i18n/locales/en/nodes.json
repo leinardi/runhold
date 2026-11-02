@@ -117,10 +117,14 @@
       "pruneOffline": "Prune preview is unavailable while {hostname}’s agent is offline.",
       "pruneNotRun": "No preview yet. Runhold asks {hostname}’s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
       "pruneAdminOnly": "Prune preview requires the admin role.",
-      "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Running resources are never touched. Review before you run.",
+      "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Review before you run.",
       "prunePending": "Computing against live runtime state…",
       "pruneError": "Failed to compute the prune preview.",
       "pruneNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Reclaimable: {size} · volumes excluded by default · dry-run estimate",
+        "volumesIncluded": "Reclaimable: {size} · volumes included · dry-run estimate"
+      },
       "noEventsOffline": "No events since the agent went offline at {relative}.",
       "noEvents": "No events recorded for this node.",
       "action": {

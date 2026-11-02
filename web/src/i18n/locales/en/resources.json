@@ -192,7 +192,7 @@
         "image": "Image"
       },
       "consumers": {
-        "heading": "{count} workload declares this {kind} | {count} workloads declare this {kind}",
+        "heading": "{count} consumer uses this {kind} | {count} consumers use this {kind}",
         "emptyTitle": "No consumers.",
         "emptyBody": "No workload declares {name}. Removing it affects nothing that is running.",
         "footer": "Derived from the declared workload specs — removal stays blocked while any consumer exists.",

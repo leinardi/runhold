@@ -143,7 +143,8 @@ one. Collapses to 2 columns at ≤ 1024 px.
   always matches the behaviour, plus `role="button"`, `tabIndex`, and Enter/Space — the same pattern
   as the Maintenance recent-runs rows. A row naming a resource that has a detail page must be able
   to reach it; the alternative is a dead end on the one screen an operator lands on while diagnosing
-  that node.
+  that node. A Compose service's name carries its project, `media / web`, as on the Workloads card
+  and in the row's accessible name, since a service name is only unique within its project.
 - "Prune preview" — the **result surface** for the action-bar dry run: five category tiles in a
   5-column grid (containers, images, networks, volumes, build cache) showing item counts and sizes,
   with the time the dry run was taken. Volumes are opt-in (unchecked by default) and excluded from
@@ -159,9 +160,13 @@ one. Collapses to 2 columns at ≤ 1024 px.
     non-admin it renders visible-but-disabled with the role reason, never a live control that fails
     on click. An offline agent shows the unavailable state instead, so the two conditions never
     stack into a doubly-disabled button.
-  - **Result** — the tiles, stamped with the run time. A reclaimable figure with no timestamp cannot
-    be judged stale. Re-running is the action-bar button; the card carries no second control for the
-    same verb (the not-run CTA is the standard empty-state affordance, not a duplicate disclosure).
+  - **Result** — the tiles, stamped with the run time, under an intro that says running
+    containers, named volumes (unless enabled) and tagged images are never touched. A reclaimable
+    figure with no timestamp cannot be judged stale. The footer reads "Reclaimable: 2.0 GB · volumes
+    excluded by default · dry-run estimate", the total leaving the volume category out; when the
+    node's policy prunes volumes it counts them and reads "volumes included" instead. Re-running is
+    the action-bar button; the card carries no second control for the same verb (the not-run CTA is
+    the standard empty-state affordance, not a duplicate disclosure).
   - **Agent offline** — the unavailable message, since the dry run cannot reach the Docker engine.
 
 **Right column (sidebar, 320px):**

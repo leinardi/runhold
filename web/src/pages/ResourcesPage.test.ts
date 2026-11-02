@@ -368,12 +368,26 @@ describe('ResourcesPage consumer safety', () => {
   // only it can answer instead: the rows whose last check failed.
   it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {
     startTab = 'images'
-    queryItems.images = resourceFixtures.images
+    queryItems.images = [...resourceFixtures.images, { ...resourceFixtures.images[0], imageRef: 'registry.example/broken:1', failureClass: 'auth' }]
 
     const chips = (await mountPage()).findAll('button.filter-chip')
 
     expect(chips).toHaveLength(1)
     expect(chips[0]!.text()).toContain('Check failed')
+  })
+
+  // QA-92: a chip that can only empty the tab is not offered. It stays while it is on, so a link
+  // with ?failed=1 can still be switched off.
+  it('hides Check failed when no check failed, unless the URL turned it on', async () => {
+    startTab = 'images'
+    queryItems.images = resourceFixtures.images
+
+    expect((await mountPage()).findAll('button.filter-chip')).toHaveLength(0)
+
+    const linked = await mountPage(false, '/resources/images?failed=1')
+    const chip = linked.get('button.filter-chip')
+    expect(chip.text()).toContain('Check failed')
+    expect(chip.attributes('aria-pressed')).toBe('true')
   })
 
   // A decided "in use" blocks at the button, with its consumers in the tooltip: a preflight that
@@ -1401,15 +1415,14 @@ describe('ResourcesPage empty state', () => {
     expect(empty.props('ctaLabel')).toBeUndefined()
   })
 
-  // Search is not the only narrowing on Images: the Check failed chip is always offered there, and
-  // with no failed check it empties the tab on its own. That must read as filtered, not as a table
-  // with no rows, and Clear filters must bring the rows back.
+  // Search is not the only narrowing on Images: a link can arrive with Check failed on and no failed
+  // check, which empties the tab on its own. That must read as filtered, not as a table with no
+  // rows, and Clear filters must bring the rows back.
   it('offers Clear filters when Check failed alone empties the Images tab', async () => {
     startTab = 'images'
     queryItems.images = resourceFixtures.images
 
-    const wrapper = await mountPage()
-    await wrapper.get('button.filter-chip').trigger('click')
+    const wrapper = await mountPage(false, '/resources/images?failed=1')
 
     const empty = wrapper.getComponent(EmptyState)
     expect(empty.props('heading')).toBe('No items match this filter.')

@@ -25,6 +25,7 @@ import type { NodePrunePlan } from '@/api/maintenance'
 import { usePruneCopy } from '@/composables/usePruneCopy'
 import { targetResultToOutcome } from '@/lib/maintenanceOutcome'
 import { formatDateTime } from '@/composables/useTimeFormat'
+import { formatBytes, totalReclaimed } from '@/lib/pruneFormat'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import Section from '@/components/detail/Section.vue'
 import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
@@ -51,6 +52,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { prunePolicyNote } = usePruneCopy()
+
+// The footer's figure (QA-91): what the dry run would reclaim, without volumes unless this node's
+// policy prunes them. A total that counted them under a footer saying volumes are kept read as a
+// promise the run would not keep.
+function reclaimable(plan: NodePrunePlan): string {
+  if (plan.prunePolicy?.volumes) {
+    return t('nodes.detail.pruneReclaimable.volumesIncluded', { size: formatBytes(totalReclaimed(plan.prune ?? {})) })
+  }
+
+  return t('nodes.detail.pruneReclaimable.volumesExcluded', { size: formatBytes(totalReclaimed({ ...plan.prune, volumes: undefined })) })
+}
 </script>
 
 <template>
@@ -128,6 +140,7 @@ const { prunePolicyNote } = usePruneCopy()
              figure with no timestamp cannot be judged stale. -->
         <div class="subtle prune-note">
           {{ t('nodes.detail.pruneDryRun', { hostname, ranAt: formatDateTime(prunePlanAt) }) }}
+          {{ t('nodes.detail.pruneNeverTouched') }}
         </div>
         <div
           v-if="prunePlan.result === 'failed'"
@@ -145,7 +158,7 @@ const { prunePolicyNote } = usePruneCopy()
               :outcome="targetResultToOutcome(prunePlan.result)"
               :label="t('maintenance.outcome.wouldPrune')"
             />
-            <span class="subtle">{{ t('nodes.detail.pruneNeverTouched') }}</span>
+            <span class="subtle">{{ reclaimable(prunePlan) }}</span>
           </div>
         </template>
       </template>

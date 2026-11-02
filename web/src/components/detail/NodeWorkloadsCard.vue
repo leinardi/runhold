@@ -86,6 +86,11 @@ function imageLabel(workload: Workload): string {
     ? t('workloads.card.mixedImages', { count: workload.imageRefs?.length ?? 0 })
     : workload.imageRef
 }
+
+// What a screen reader hears for the row: the project with a Compose service, as the cell shows it.
+function qualifiedName(workload: Workload): string {
+  return workload.type === 'compose' && workload.project ? `${workload.project}/${workload.name}` : workload.name
+}
 </script>
 
 <template>
@@ -121,7 +126,7 @@ function imageLabel(workload: Workload): string {
             class="rowlink"
             tabindex="0"
             role="button"
-            :aria-label="t('nodes.detail.openWorkload', { name: workload.name })"
+            :aria-label="t('nodes.detail.openWorkload', { name: qualifiedName(workload) })"
             @click="emit('openWorkload', workload.id)"
             @keydown.enter.prevent="emit('openWorkload', workload.id)"
             @keydown.space.prevent="emit('openWorkload', workload.id)"
@@ -130,7 +135,15 @@ function imageLabel(workload: Workload): string {
               data-label="Workload"
               class="table-strong"
             >
-              {{ workload.name }}
+              <!-- A Compose service's name is only unique in its project (QA-93): the project leads,
+                   recessive, as on the Workloads card. -->
+              <span
+                v-if="workload.type === 'compose' && workload.project"
+                class="proj"
+              >{{ workload.project }}<span
+                class="psep"
+                aria-hidden="true"
+              >/</span></span>{{ workload.name }}
             </td>
             <td
               data-label="Image"
@@ -176,6 +189,17 @@ function imageLabel(workload: Workload): string {
 <style scoped>
 .subtle {
   color: var(--fg-subtle);
+}
+
+/* WorkloadCard.vue's .proj/.psep, inline in a table cell. */
+.proj {
+  color: var(--fg-subtle);
+  font-weight: var(--weight-regular);
+}
+
+.psep {
+  color: var(--fg-faint);
+  margin-inline: var(--space-1);
 }
 
 .faint {

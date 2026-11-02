@@ -446,7 +446,7 @@ function kindNoun(kind: ResourceKind): string {
         {{ t('resources.safety.filterChip') }}
       </FilterChip>
       <FilterChip
-        v-if="activeTab === 'images'"
+        v-if="activeTab === 'images' && (failedCount > 0 || failedOnly)"
         :active="failedOnly"
         :count="failedCount"
         @click="failedOnly = !failedOnly"
