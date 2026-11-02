@@ -196,17 +196,21 @@ Function contract:
   on. For a service target each line starts with the task that wrote it, as `docker service logs`
   shows it: `<service>.<slot>@<node> | <timestamp> [<stream>] <text>`. A task with no slot (a global
   service's) is named by the first 12 characters of its task ID instead. Search and download use
-  exactly this text.
+  exactly this text, and a search match is marked wherever it falls, the prefix included.
 - `<text>` is the line with its escape sequences removed. Its ANSI colour and style are shown (see
   [Logs](../observability/logs.md)), and search and download use that text.
-- The stream header ends with the order the lines are shown in: `· oldest first` or
-  `· newest first`.
+- The stream header names the target as the operator knows it, the container or service name (or
+  the picked task), never its ID, and ends with the order the lines are shown in: `· oldest first`
+  or `· newest first`.
+- A retrieval that may have stopped short says how many lines it kept: "Showing the last 1000 lines
+  retrieved from the engine — choose “All available” or a wider time range to see more."
 - When the Docker logging driver does not support readable logs, or a service has no container to
   read, the tab must render a clear unsupported state instead of an empty viewer. When lines arrived
   before the stream was refused, they stay, and the reason appears at the live edge: below them when
   oldest first, above them when newest first. The line that says a stream has ended sits at the live
   edge in the same way.
-- Download writes the lines in the order they are shown.
+- Download writes the lines in the order they are shown, to a file named after the same name the
+  header shows, made safe for a filename (`media-web-1-logs.txt`).
 - Historical retrieval controls must not imply the backend can always return the full history;
   rotation and driver limits still apply.
 

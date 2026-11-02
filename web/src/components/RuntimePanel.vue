@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
+import { fileNameSafe } from '@/lib/fileName'
 import { useI18n } from 'vue-i18n'
 import { FileJson, ScrollText, SquareTerminal } from '@lucide/vue'
 import type { ShortcutEntityType } from '@/composables/useShortcutContext'
@@ -144,13 +145,11 @@ const logsStreamHeader = computed(() => {
   const shared = { cap: logsCapLabel.value, order: logsOrderLabel.value }
   return isNodeTarget.value
     ? t('drawer.logs.agentStreamHeader', { ...shared, targetId: props.target.title })
-    : t('drawer.logs.streamHeader', { ...shared, range: logsRangeLabel.value, targetId: logsTaskContainerId.value ? logsSourceLabel.value : targetId.value })
+    : t('drawer.logs.streamHeader', { ...shared, range: logsRangeLabel.value, name: logsTaskContainerId.value ? logsSourceLabel.value : props.target.title })
 })
 
 const logsTruncatedNote = computed(() => (
-  isNodeTarget.value
-    ? t('drawer.logs.agentTruncatedNote', { cap: logsCapLabel.value })
-    : t('drawer.logs.truncatedNote', { cap: logsCapLabel.value })
+  isNodeTarget.value ? t('drawer.logs.agentTruncatedNote', { count: logsLineCap.value }) : t('drawer.logs.truncatedNote', { count: logsLineCap.value })
 ))
 
 const isNodeTarget = computed(() => targetType.value === 'node')
@@ -518,7 +517,7 @@ onUnmounted(() => {
       :logs-cap-label="logsCapLabel"
       :shown-log-lines="shownLogLines"
       :format-log-line-prefix="formatLogLinePrefix"
-      :download-name="`${logsTaskContainerId ? 'container' : targetType}-${logsTaskContainerId ?? targetId}-logs.txt`"
+      :download-name="`${fileNameSafe(logsTaskContainerId ? logsSourceLabel : target.title)}-logs.txt`"
       :sources="logsSources"
       :sources-loading="logsSourcesLoading"
       :sources-error="logsSourcesError"
