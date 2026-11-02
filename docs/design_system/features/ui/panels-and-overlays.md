@@ -141,7 +141,9 @@ All three tabs of the unified runtime panel are live.
   custom-command fallback for shell-less and distroless images. v0.8 made the session outlive the
   socket: closing the panel detaches, reopening offers Resume, idle timeout and session ownership
   are enforced, and the session bar carries an End session action — see [Terminal
-  observability](../observability/terminal.md).
+  observability](../observability/terminal.md). Reopening a service's terminal with several
+  running tasks returns to the task holding the operator's resumable session, so Resume is offered
+  without picking it again; with none, the operator picks one.
 
 ## Runtime Panel Tabs
 
@@ -228,7 +230,10 @@ Toolbar contents:
   `/busybox/sh`, plus a custom command entry point.
 - **Session status** — a pill in the session bar reading live, reconnecting, detached or closed,
   beside the idle-timeout line ("idle timeout 30m · resumable", or "no idle timeout") and the audit
-  disclosure.
+  disclosure. The timeout is remembered with the session, so a resumed one states it before the
+  server re-attaches. While it is unknown (a session that never started, or a failed start), and
+  once the session is gone (ended, or forgotten by the server), the line is left out rather than
+  reading "no idle timeout" or offering a resume there is no session for.
 - **End session action** — a danger action in the session bar, behind a confirm that states what it
   does: Runhold ends the session and its shell. The node agent sends end-of-input, then a hangup to
   whatever the session still runs. An image with no `sh` cannot be sent the hangup, so a program

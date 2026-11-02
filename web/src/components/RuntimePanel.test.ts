@@ -19,6 +19,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { useSession } from '@/composables/useSession'
 import RuntimePanel from './RuntimePanel.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
@@ -882,6 +883,32 @@ describe('RuntimePanel terminal', () => {
     await select.setValue('ctr-b')
     await flushPromises()
     expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+  })
+
+  // QA-121: reopening a workload terminal returns to the task holding this operator's resumable
+  // session, so Resume is offered without picking the task again.
+  it('preselects the task with a remembered session among several', async () => {
+    const { user } = useSession()
+    user.value = { subject: 'alice', displayName: 'Alice', role: 'admin', source: 'basic' } as typeof user.value
+    window.sessionStorage.setItem('runhold.terminal.session:basic:alice:ctr-b', JSON.stringify({ sessionId: 'sess-9', attachmentId: '' }))
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 },
+        { taskId: 'task-2', serviceId: 'svc-1', containerId: 'ctr-b', currentState: 'running', desiredState: 'running', image: 'img', slot: 2 },
+      ],
+      total: 2,
+    })
+
+    try {
+      const wrapper = mountRuntimePanel({ initialTab: 'terminal', targetId: 'svc-1', targetType: 'service', title: 'my-service' })
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+      expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('ctr-b')
+    } finally {
+      window.sessionStorage.clear()
+      user.value = null
+    }
   })
 
   // A global service's tasks have no slot: the host is what tells them apart.

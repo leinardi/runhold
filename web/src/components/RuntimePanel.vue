@@ -44,7 +44,7 @@ import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
 import { ApiError } from '@/api/errors'
 import { agentServesOwnLogs } from '@/composables/useAgentReachability'
 import { listTasks, type Task } from '@/api/tasks'
-import { useTerminalTaskOptions } from '@/composables/useTerminalTaskOptions'
+import { useTerminalTaskOptions, useTerminalTaskPreselection } from '@/composables/useTerminalTaskOptions'
 import InspectTab from '@/components/runtime/InspectTab.vue'
 import LogsTab from '@/components/runtime/LogsTab.vue'
 import TerminalTab from '@/components/runtime/TerminalTab.vue'
@@ -117,6 +117,7 @@ const logsTaskContainerId = computed(() => (logsSource.value === ALL_LOG_SOURCES
 // that names it may answer after the tasks did.
 const terminalTasks = ref<Task[]>([])
 const terminalTaskOptions = useTerminalTaskOptions()
+const preselectTerminalTask = useTerminalTaskPreselection()
 const terminalContainers = computed(() => terminalTaskOptions(terminalTasks.value, props.target.title))
 const terminalContainerId = ref<string | null>(null)
 const terminalTasksLoading = ref(false)
@@ -339,11 +340,9 @@ async function loadTerminalTasks() {
     if (request !== terminalTasksRequest) return
     terminalTasks.value = res.items
     if (!terminalContainers.value.some((c) => c.containerId === terminalContainerId.value)) {
-      // Auto-attach only when there is a single running task — with multiple replicas the
-      // operator must explicitly pick one via the task selector rather than silently attaching.
-      terminalContainerId.value = terminalContainers.value.length === 1
-        ? terminalContainers.value[0].containerId
-        : null
+      // A single running task, or the one holding this operator's resumable session; otherwise the
+      // operator picks a replica rather than being attached to one silently.
+      terminalContainerId.value = preselectTerminalTask(terminalContainers.value)
     }
   } catch (err) {
     if (request !== terminalTasksRequest) return
