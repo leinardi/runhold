@@ -74,3 +74,35 @@ describe('runtime panel header on a phone', () => {
     expect(runtimePanelCss).toMatch(/@container rpanel \(max-width: 440px\) \{[\s\S]*?\.runtime-header \.dh-note \{\s*display: none;/)
   })
 })
+
+const overflowCss = read('src/styles/overflow.css')
+const resourceTable = read('src/components/resources/ResourceTable.vue')
+const imagesTable = read('src/components/resources/ImagesTable.vue')
+
+// QA-127: a card's overflow menu was 482 px wide at x=0 on a phone, cutting off the disabled
+// reasons on its right. It is clamped to the screen, and a reason wraps under its label.
+describe('overflow menu width', () => {
+  it('never grows wider than the screen', () => {
+    expect(overflowCss).toMatch(/\.ovf-menu \{[^}]*max-width: calc\(100vw - var\(--space-4\)\);/)
+  })
+
+  it('lets a disabled reason wrap, and an item grow with it', () => {
+    expect(overflowCss).toMatch(/\.ovf-item \.ovf-hint \{[^}]*white-space: normal;/)
+    expect(overflowCss).toMatch(/\.ovf-item \{[^}]*min-height: 32px;/)
+    expect(overflowCss).not.toMatch(/\.ovf-item \{[^}]*(?<![-\w])height: 32px;/)
+  })
+})
+
+// QA-94: 64-hex volume names, long mountpoints and digests have no space to break at, and
+// unwrapped they pushed the Volumes and Images tables past a 1440 px screen.
+describe('resource table cells', () => {
+  it('wraps a volume name and its mountpoint', () => {
+    expect(resourceTable).toMatch(/\.res-path,\s*\.rowhead \{\s*overflow-wrap: anywhere;/)
+  })
+
+  it('wraps an image digest instead of holding it on one line', () => {
+    const dg = /\.imgtbl \.dg \{([^}]*)\}/.exec(imagesTable)?.[1] ?? ''
+    expect(dg).toContain('overflow-wrap: anywhere')
+    expect(dg).not.toContain('nowrap')
+  })
+})

@@ -19,6 +19,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
@@ -954,5 +955,17 @@ describe('WorkloadCard health', () => {
 
   it('shows no pill without a health check', () => {
     expect(mountCard({ ...workload, health: null }).find('.health-pill').exists()).toBe(false)
+  })
+})
+
+// QA-127: reka keeps the overflow menu off the viewport edge only when given a collision padding;
+// without one it clamped the menu flush against the left edge of a phone and a tablet.
+describe('WorkloadCard overflow menu placement', () => {
+  it('keeps the menu a margin away from the viewport edge', () => {
+    const wrapper = mountCard()
+
+    const menu = wrapper.get('.ovf-menu')
+    expect(menu.attributes('collision-padding')).toBe(String(MENU_COLLISION_PADDING))
+    expect(MENU_COLLISION_PADDING).toBeGreaterThan(0)
   })
 })

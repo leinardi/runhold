@@ -34,6 +34,7 @@ import {
 import type { Workload } from '@/api/workloads'
 import { forceRefreshBlockedReason, forceRefreshEligible } from '@/lib/forceRefresh'
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { useActionGate } from '@/composables/useActionGate'
 import { useCopyId } from '@/composables/useCopyId'
 import { useWorkloadCardActions } from '@/composables/useWorkloadCardActions'
@@ -79,15 +80,13 @@ const isStandalone = computed(() => props.workload.type === 'standalone')
 const isCompose = computed(() => props.workload.type === 'compose')
 
 const stale = computed(() => props.workload.stale)
-
 const isProtected = computed(() => props.workload.protected)
 
 // Replicas only. The CPU figure that used to follow is not planned for the card
 // (ui/workloads.md § Progressive enrichment): it is sampled on demand from the open detail page, so
 // on the card it was a permanent —.
 const subLine = computed(() => t('workloads.card.replicas', {
-  running: props.workload.replicasRunning ?? 0,
-  desired: props.workload.replicasDesired ?? 0,
+  running: props.workload.replicasRunning ?? 0, desired: props.workload.replicasDesired ?? 0,
 }))
 
 // The rollout in flight over the replica-derived status, agreeing with the tier the card sorts in.
@@ -383,6 +382,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
               class="ovf-menu"
               align="end"
               :side-offset="6"
+              :collision-padding="MENU_COLLISION_PADDING"
               @click.stop
               @close-auto-focus="keepRuntimePanelFocus"
             >

@@ -441,7 +441,7 @@ function releasePillClass(status: string): string {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .imgtbl .dg.diff { color: var(--warn-fg); }

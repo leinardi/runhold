@@ -31,8 +31,12 @@
   }
 }
 
+/* Never wider than the screen, with the same margin reka's collision padding keeps
+   (lib/menu.ts): a long disabled reason wraps under its label instead of widening the menu off
+   the edge (QA-127). */
 .ovf-menu {
   min-width: 210px;
+  max-width: calc(100vw - var(--space-4));
   background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -49,8 +53,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  height: 32px;
-  padding: 0 var(--space-2-5);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2-5);
   width: 100%;
   border: none;
   background: none;
@@ -82,7 +86,10 @@
 }
 
 .ovf-item .ovf-hint {
+  min-width: 0;
   margin-left: auto;
+  text-align: right;
+  white-space: normal;
   font-size: var(--text-micro);
   font-family: var(--font-cond);
   text-transform: uppercase;

@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { useI18n } from 'vue-i18n'
 import {
   Copy,
@@ -209,7 +210,7 @@ const imageLabel = computed(() =>
         />
         <DropdownMenu>
           <DetailMoreBtn :label="t('workloads.detail.action.moreActions', { name: workload.name })" />
-          <DropdownMenuContent>
+          <DropdownMenuContent :collision-padding="MENU_COLLISION_PADDING">
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
             </DropdownMenuItem>

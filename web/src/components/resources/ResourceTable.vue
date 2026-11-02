@@ -367,4 +367,11 @@ function canAttemptRemoval(row: RemovableRow): boolean {
 .res-age {
   font-size: var(--text-caption);
 }
+
+/* A mountpoint, like a 64-hex volume name, has no space to break at; unwrapped, one row pushed
+   Used by, Protected and Reclaim candidate past a 1440 px screen (QA-94). */
+.res-path,
+.rowhead {
+  overflow-wrap: anywhere;
+}
 </style>
