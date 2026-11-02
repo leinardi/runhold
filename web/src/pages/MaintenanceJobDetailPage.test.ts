@@ -356,6 +356,68 @@ describe('MaintenanceJobDetailPage', () => {
     expect(wrapper.findComponent(DryRunSheet).props('open')).toBe(false)
   })
 
+  // QA-95: a scan runs from its Run now with no confirm, but a link never starts one (Palette Safety).
+  describe('a scan job', () => {
+    beforeEach(() => {
+      jobsFixture = [scanJob]
+      routeMocks.params = { jobName: 'image-scan' }
+    })
+
+    it('runs from Run now with no dialog', async () => {
+      const wrapper = mountPage()
+      await flushPromises()
+
+      await wrapper.findComponent(ActionBtn).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+      expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('image-scan', { override: false })
+    })
+
+    it.each(['confirm', 'focus'])('?%s=run focuses Run now and sends no request', async (param) => {
+      routeMocks.query = { [param]: 'run' }
+      const wrapper = mountWithQuery(MaintenanceJobDetailPage, { stubs: globalStubs, attach: true })
+      await flushPromises()
+
+      expect(document.activeElement).toBe(wrapper.findComponent(ActionBtn).element)
+      expect(document.activeElement?.textContent).toContain('Run now')
+      expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+      expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+      expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+    })
+
+    it.each([
+      ['a viewer', () => { sessionMocks.isAdmin = false }],
+      // A scan reads registries from the controller, so only a node-targeting job can be all-offline.
+      ['an all-offline job', () => {
+        routeMocks.params = { jobName: 'digest-refresh' }
+        jobsFixture = [{ ...digestJob, targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }] }]
+      }],
+    ])('?focus=run focuses nothing and runs nothing for %s', async (_label, arrange) => {
+      arrange()
+      routeMocks.query = { focus: 'run' }
+      const wrapper = mountWithQuery(MaintenanceJobDetailPage, { stubs: globalStubs, attach: true })
+      await flushPromises()
+
+      expect(wrapper.find('[data-run-now]').exists()).toBe(false)
+      expect(document.activeElement).toBe(document.body)
+      expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+    })
+  })
+
+  it("a prune's ?confirm=run still opens its danger confirmation", async () => {
+    routeMocks.params = { jobName: 'prune' }
+    jobsFixture = [pruneJob]
+    routeMocks.query = { confirm: 'run' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('kind')).toBe('danger')
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+  })
+
   it('confirming the Run now dialog triggers runJobNow for this job', async () => {
     const wrapper = mountPage()
     await flushPromises()

@@ -44,7 +44,7 @@ import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages, type Image } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
-import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
+import { allTargetNodesUnreachable, jobNeedsConfirm } from '@/lib/maintenanceOutcome'
 import { navigationCandidates } from './commandNavigation'
 import { swarmWorkloadCandidate, useCommandWorkloads } from './commandWorkloads'
 import { isAgentUnreachable } from './useAgentReachability'
@@ -208,9 +208,9 @@ function jobRunCandidate(job: Job, offlineReason: string | undefined, t: Transla
     label: t('shell.commandPalette.maintenanceJob.runNow', { name: job.name }),
     icon: Play,
   }
-  return offlineReason
-    ? { ...base, blockedReason: offlineReason }
-    : { ...base, danger: true, route: `/maintenance/${job.name}?confirm=run` }
+  // A scan runs on its click, so the palette only opens the job with Run now focused (Palette Safety).
+  if (offlineReason) return { ...base, blockedReason: offlineReason }
+  return jobNeedsConfirm(job) ? { ...base, danger: true, route: `/maintenance/${job.name}?confirm=run` } : { ...base, route: `/maintenance/${job.name}?focus=run` }
 }
 
 function jobDryRunCandidate(job: Job, offlineReason: string | undefined, t: Translate): CommandCandidate {

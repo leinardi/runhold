@@ -144,7 +144,7 @@
         "nodes": "Nodes",
         "policyExclusions": "Policy exclusions",
         "policyExclusionsRefresh": "Pinned and monitor-only workloads are skipped",
-        "policyExclusionsScan": "None — a scan only reads registries and reports",
+        "policyExclusionsScan": "Pinned and monitor-only workloads are skipped",
         "whatRefresh": "What a refresh is",
         "whatRun": "What a run does",
         "whatRunRefresh": "Pulls the new digest for the same declared reference and rolls affected tasks. Never a version upgrade — majors are informational and adopted via IaC.",

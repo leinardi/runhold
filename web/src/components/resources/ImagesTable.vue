@@ -77,9 +77,8 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
     return {
       text: '—',
       cls: 'dg none',
-      title: img.failureDetail
-        ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail })
-        : t('resources.images.remoteNotResolved'),
+      // The check's own failure first, then the policy's reason it did not check (QA-95).
+      title: (img.failureDetail || img.reason) ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail || img.reason }) : t('resources.images.remoteNotResolved'),
     }
   }
 

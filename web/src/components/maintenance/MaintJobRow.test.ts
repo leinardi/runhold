@@ -142,6 +142,17 @@ describe('MaintJobRow', () => {
     vi.useRealTimers()
   })
 
+  // QA-95: a scan reads registries and changes nothing, so Run now starts it on the click.
+  it('runs a scan on the click, with no confirmation', async () => {
+    const wrapper = mountRow(digestJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *' }), ScanSearch)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('image-scan', { override: false })
+    expect(wrapper.findComponent(ConfirmDialog).exists() && wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+  })
+
   it('cancelling the confirmation never runs the job', async () => {
     const job = digestJob()
     const wrapper = mountRow(job)

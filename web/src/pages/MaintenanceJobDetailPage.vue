@@ -36,10 +36,8 @@ import {
   Server,
 } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, getMaintenanceRun, type Job } from '@/api/maintenance'
-import { useSession } from '@/composables/useSession'
-import { useJobRun } from '@/composables/useJobRun'
+import { RUN_NOW_ATTR, useJobDetailRun } from '@/composables/useJobDetailRun'
 import { useJobSignals } from '@/composables/useJobSignals'
-import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
@@ -59,7 +57,6 @@ import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
-import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useCopyId } from '@/composables/useCopyId'
 
 const HISTORY_PAGE_SIZE = 3
@@ -68,9 +65,6 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const copyId = useCopyId()
-const { isAdmin } = useSession()
-const { runJobNow } = useJobRun()
-const { watchQueryAction } = useDeepLinkActions()
 
 const jobName = computed(() => route.params['jobName'] as string)
 
@@ -134,61 +128,8 @@ const displayRuns = computed(() => (pinnedRun.value ? [pinnedRun.value, ...histo
 
 const signals = useJobSignals(job, lastRunFull)
 
-// Run now / dry run / admin gating
-const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
-const allJobTargetsOffline = computed(() => allTargetNodesUnreachable(job.value))
-const offlineBlockedReason = computed(() =>
-  allJobTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
-)
-const runBlockedReason = computed(() => runReason.value ?? offlineBlockedReason.value)
-type RunPhase = 'idle' | 'running' | 'done'
-const runPhase = ref<RunPhase>('idle')
-const showRunConfirm = ref(false)
-const showDryRun = ref(false)
-
-// Command palette deep link (?confirm=run|dryrun) — opens the same confirmation
-// surface as the action bar buttons, never executes directly (command-search.md).
-function parseConfirmAction(raw: string): 'run' | 'dryrun' | null {
-  if (raw === 'run') return 'run'
-  if (raw === 'dryrun' && job.value?.type !== 'scan') return 'dryrun'
-  return null
-}
-
-watchQueryAction('confirm', parseConfirmAction, () => !!job.value && isAdmin.value, (action) => {
-  // Mirrors the action bar's own gating (runBlockedReason) — a deep link must never open a
-  // confirmation the bar itself would show as BlockedBtn (admin-only or all-targets-offline).
-  if (runBlockedReason.value) return
-  if (action === 'run') showRunConfirm.value = true
-  if (action === 'dryrun') showDryRun.value = true
-})
-
-function requestRun() {
-  showRunConfirm.value = true
-}
-
-async function performRun(target: Job, override: boolean) {
-  runPhase.value = 'running'
-  try {
-    await runJobNow(target.name, { override })
-    runPhase.value = 'done'
-    setTimeout(() => { runPhase.value = 'idle' }, 3000)
-  } catch {
-    runPhase.value = 'idle'
-  }
-}
-
-async function confirmRun(optIn: boolean) {
-  showRunConfirm.value = false
-  if (job.value) await performRun(job.value, optIn)
-}
-
-// DryRunSheet's "Run now…" must land on the same confirmation as the action bar's Run now
-// button, not execute directly — it previews are not a substitute for confirming a real run
-// (and this is what makes the override toggle reachable from the sheet too).
-function runNowFromSheet() {
-  showDryRun.value = false
-  showRunConfirm.value = true
-}
+// Run now / dry run: gates, confirmations and the palette's deep links.
+const { runBlockedReason, runPhase, showRunConfirm, showDryRun, requestRun, confirmRun, runNowFromSheet } = useJobDetailRun(job)
 
 async function handleCopyId() {
   if (!job.value) return
@@ -243,6 +184,7 @@ function goBack() {
             :label="runPhase === 'running' ? t('common.running') : runPhase === 'done' ? t('common.done') : t('maintenance.action.runNow')"
             primary
             :disabled="runPhase === 'running'"
+            v-bind="{ [RUN_NOW_ATTR]: '' }"
             @click="requestRun"
           />
 

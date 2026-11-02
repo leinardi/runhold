@@ -26,7 +26,7 @@ import type { Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
-import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
+import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable, jobNeedsConfirm } from '@/lib/maintenanceOutcome'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import { Button } from '@/components/ui/button'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
@@ -76,8 +76,10 @@ function openDetail() {
   void router.push(`/maintenance/${props.job.name}`)
 }
 
+// A scan changes nothing on a node, so it starts on the click; a refresh or a prune confirms first.
 function requestRun() {
-  showRunConfirm.value = true
+  if (jobNeedsConfirm(props.job)) showRunConfirm.value = true
+  else void confirmRun(false)
 }
 
 async function confirmRun(optIn: boolean) {

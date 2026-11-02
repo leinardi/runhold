@@ -88,4 +88,13 @@ describe('TargetResultsTable', () => {
     expect(target!.classes()).toContain('mono')
     expect(detail!.classes()).toContain('mono')
   })
+
+  // QA-95: a row with no node (a scan's) says so with a dash, rather than leaving the cell blank.
+  it('shows a dash in the Node cell of a row with no node', () => {
+    const wrapper = mountTable([
+      { serviceId: 's1', service: 'traefik', node: '', image: 'traefik:v3', result: 'skipped', detail: 'pinned', durationMs: 0 },
+    ])
+
+    expect(wrapper.get('td[data-label="Node"]').text()).toBe('—')
+  })
 })

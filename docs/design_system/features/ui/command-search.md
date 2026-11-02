@@ -91,6 +91,10 @@ The palette navigates the user to the relevant preflight panel; see [Actions and
 Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Bypassing the
 preflight from the palette is not allowed.
 
+A scan's **Run now** has no confirmation to open, so its palette entry opens the job with Run now
+focused and runs nothing; the click stays with the operator. A `?confirm=run` link to a scan does
+the same. The admin and offline gates apply to the link as to the button.
+
 See [Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the
 chord-style global navigation and row-action keys.
 

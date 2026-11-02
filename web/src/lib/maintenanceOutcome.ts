@@ -24,6 +24,14 @@ import { elapsedClock } from '@/lib/duration'
 // icon+label always, never color alone (design_system/ui_kits/console/Maintenance.jsx).
 export type Outcome = 'ok' | 'warn' | 'skip' | 'fail' | 'would'
 
+/**
+ * Whether Run now asks first. A refresh or a prune changes nodes, so it confirms; a scan reads
+ * registries and changes nothing, so it starts on the click (maintenance.md, QA-95).
+ */
+export function jobNeedsConfirm(job: Pick<Job, 'type'>): boolean {
+  return job.type !== 'scan'
+}
+
 // `running` has no terminal outcome — callers render a dedicated "Running…" state instead.
 // fallow-ignore-next-line complexity
 export function runStatusToOutcome(status: Exclude<MaintenanceRun['status'], 'running'>): Outcome {

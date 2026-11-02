@@ -262,6 +262,17 @@ describe('useCommandRegistry', () => {
     expect(run!.route).toBe('/maintenance/digest-refresh?confirm=run')
   })
 
+  // QA-95: a scan runs on its click, so the palette never starts one; it opens the job with Run now focused.
+  it("routes a scan's Run now to its job with Run now focused, not danger and never a confirm", () => {
+    sessionMocks.isAdmin.value = true
+    dataByKey.maintenance = { items: [scanJobFixture] }
+    const { candidates } = mountRegistry(ref(true))
+    const run = candidates.find((c) => c.id === 'job-run-image-scan')
+
+    expect(run!.danger).toBeUndefined()
+    expect(run!.route).toBe('/maintenance/image-scan?focus=run')
+  })
+
   it('blocks the scan job dry-run candidate as monitor-only regardless of agent health', () => {
     sessionMocks.isAdmin.value = true
     dataByKey.maintenance = { items: [scanJobFixture] }

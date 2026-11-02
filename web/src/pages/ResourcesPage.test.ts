@@ -1200,6 +1200,19 @@ describe('ResourcesPage image check evidence', () => {
     expect(cell.attributes('title')).toContain('registry authentication failed')
   })
 
+  // QA-95: an image the policy never checked says why, not a bare "not resolved".
+  it("reads an unchecked remote digest's reason in its tooltip when there is no failure", async () => {
+    queryItems.images = [{
+      ...imageRows[2]!, failureClass: undefined, failureDetail: undefined, updateState: 'unknown',
+      reason: 'pinned by policy', lastCheckAt: null,
+    }]
+
+    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+
+    expect(cell.text()).toBe('—')
+    expect(cell.attributes('title')).toContain('pinned by policy')
+  })
+
   // An age, as every row time is: prefixed "failed" when the last check failed, and "not checked"
   // when no check has happened at all.
   it('reads the last check as an age, failed or not checked', async () => {
