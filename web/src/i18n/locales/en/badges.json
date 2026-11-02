@@ -21,6 +21,7 @@
       "shutdown": "Shutdown",
       "exited": "Exited",
       "stopped": "Stopped",
+      "scaledDown": "Scaled to 0",
       "replaced": "Replaced"
     },
     "condition": {

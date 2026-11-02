@@ -19,11 +19,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Trash2 } from '@lucide/vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import DetailBackBtn from '@/components/detail/DetailBackBtn.vue'
+import DetailMissing from '@/components/detail/DetailMissing.vue'
 import NodeDetailHeader from '@/components/detail/NodeDetailHeader.vue'
 import NodeSummaryTiles from '@/components/detail/NodeSummaryTiles.vue'
 import NodeWorkloadsCard from '@/components/detail/NodeWorkloadsCard.vue'
@@ -42,6 +44,8 @@ const nodeId = computed(() => route.params['nodeId'] as string)
 const {
   node,
   isPending,
+  nodeErrored,
+  nodeNotFound,
   isOffline,
   isLeader,
   agentLogsUnavailable,
@@ -52,6 +56,13 @@ const {
   diskTotalBytes,
   reclaimableBytes,
 } = useNodeDetailQueries(nodeId)
+useDocumentTitle(() => (nodeNotFound.value ? null : node.value?.hostname))
+
+// "Not found" only for a 404, which also replaces a page already shown: the node is gone. Any other
+// failure leaves open whether it still exists, and only blanks a page that has nothing to show.
+const missing = computed(() => (nodeNotFound.value
+  ? { heading: t('nodes.detail.missing.notFound.heading'), body: t('nodes.detail.missing.notFound.body') }
+  : { heading: t('nodes.detail.missing.failed.heading'), body: t('nodes.detail.missing.failed.body') }))
 
 const {
   isAdmin,
@@ -98,7 +109,14 @@ function openRuntime(tab: RuntimeTab) {
       @click="back"
     />
 
-    <template v-if="isPending">
+    <DetailMissing
+      v-if="nodeNotFound || (nodeErrored && !node)"
+      :heading="missing.heading"
+      :body="missing.body"
+      :cta-label="t('nodes.detail.missing.cta')"
+      cta-to="/nodes"
+    />
+    <template v-else-if="isPending">
       <div class="title-skel" />
     </template>
     <template v-else-if="node">

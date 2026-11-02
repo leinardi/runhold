@@ -94,16 +94,15 @@ const exitReason = ref('')
 const errorText = ref('')
 const sessionId = ref('')
 const attachmentId = ref('')
-const idleTimeoutMs = ref(0)
+const idleTimeoutMs = ref<number | null>(null) // Unknown until the server says; no label till then (QA-120).
 const replayTruncated = ref(false)
 const inputDropped = ref(false)
 const manualCode = ref('')
 const endDialogOpen = ref(false)
 const endPending = ref(false)
 
-// The on-screen key row viewports.md asks for on a phone: "on-screen toolbar exposes Esc, Tab,
-// Ctrl, arrow keys". A soft keyboard has none of them, and a shell without Esc, Tab or Ctrl-C is
-// not a shell anyone can work in.
+// The on-screen key row viewports.md asks for on a phone (Esc, Tab, Ctrl, arrow keys): a soft
+// keyboard has none of them, and a shell without Esc, Tab or Ctrl-C is not one anyone can work in.
 const isCompact = useIsCompact()
 
 // Sticky, not held: there is no chord to press on a touch screen, so Ctrl arms the next key and
@@ -112,7 +111,8 @@ const ctrlArmed = ref(false)
 
 let handle: TerminalStreamHandle | null = null
 
-const { remembered, readRemembered, remember, forgetSession } = useRememberedSession(user, () => props.containerId)
+const { remembered, readRemembered, remember, forgetSession: forgetRemembered } = useRememberedSession(user, () => props.containerId)
+const forgetSession = () => { forgetRemembered(); idleTimeoutMs.value = null } // A forgotten session's timeout is no one's.
 const { clearRetryTimer, cancelRetries, resetAttempts, exhausted, schedule } = useTerminalRetry()
 
 // Armed Ctrl applies to the next key from any source, the soft keyboard included — which is the
@@ -148,15 +148,11 @@ const isDetached = computed(() => phase.value === 'detached' || phase.value === 
 const isClosed = computed(() =>
   phase.value === 'exited' || phase.value === 'error' || phase.value === 'shell_not_found',
 )
-const showSessionBar = computed(
-  () => isLive.value || phase.value === 'reconnecting' || isDetached.value || isClosed.value,
-)
+const showSessionBar = computed(() => isLive.value || phase.value === 'reconnecting' || isDetached.value || isClosed.value)
 
-const idleLabel = computed(() =>
-  idleTimeoutMs.value > 0
-    ? t('drawer.terminal.idleTimeout', { duration: compactDuration(idleTimeoutMs.value) })
-    : t('drawer.terminal.idleDisabled'),
-)
+const idleLabel = computed(() => (idleTimeoutMs.value === null ? ''
+  : idleTimeoutMs.value > 0 ? t('drawer.terminal.idleTimeout', { duration: compactDuration(idleTimeoutMs.value) })
+  : t('drawer.terminal.idleDisabled')))
 
 // The manual prompt names why this tab is not attached, so "resume here" is a decision rather than
 // a guess. The codes are the server's, and each has its own line.
@@ -296,8 +292,8 @@ function adoptSession(info: TerminalAttachInfo, conn: Connection) {
   phase.value = 'running'
 
   cancelRetries()
-  remember({ sessionId: info.sessionId, attachmentId: info.attachmentId })
-  remembered.value = { sessionId: info.sessionId, attachmentId: info.attachmentId }
+  remember({ sessionId: info.sessionId, attachmentId: info.attachmentId, idleTimeoutMs: info.idleTimeoutMs })
+  remembered.value = { sessionId: info.sessionId, attachmentId: info.attachmentId, idleTimeoutMs: info.idleTimeoutMs }
 
   // The size may have changed while this tab was away, and the server sizes the PTY from what the
   // attach asked for.
@@ -327,8 +323,8 @@ function handleExit(code: number | null, reason: string) {
     // has recorded as aborted and would answer with the abort reason. A takeover resume does not
     // need it, and a fresh mount would otherwise waste its first Resume click rediscovering that.
     attachmentId.value = ''
-    remember({ sessionId: sessionId.value, attachmentId: '' })
-    remembered.value = { sessionId: sessionId.value, attachmentId: '' }
+    remember({ sessionId: sessionId.value, attachmentId: '', idleTimeoutMs: idleTimeoutMs.value ?? undefined })
+    remembered.value = { sessionId: sessionId.value, attachmentId: '', idleTimeoutMs: idleTimeoutMs.value ?? undefined }
 
     return
   }
@@ -631,6 +627,7 @@ function beginWithIdentity() {
   }
 
   remembered.value = readRemembered()
+  idleTimeoutMs.value = remembered.value?.idleTimeoutMs ?? null
 
   if (remembered.value) {
     // Deliberately not an automatic attach: a remembered ID may belong to a session another tab is
@@ -686,7 +683,10 @@ onBeforeUnmount(() => {
         :busy="endPending"
       />
 
-      <span class="sess-note">
+      <span
+        v-if="idleLabel"
+        class="sess-note"
+      >
         <Clock
           :size="13"
           aria-hidden="true"
@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
         :size="18"
         aria-hidden="true"
       />
-      <span>{{ t('drawer.terminal.adminRequired') }}</span>
+      <span>{{ t('common.adminRequired') }}</span>
     </div>
     <div
       v-else-if="phase === 'prompt'"

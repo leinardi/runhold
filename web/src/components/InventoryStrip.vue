@@ -79,6 +79,7 @@ const tiles = computed(() => [
 <template>
   <div
     class="inv-strip"
+    role="group"
     :aria-label="t('dashboard.inventory.label')"
   >
     <RouterLink
@@ -115,7 +116,7 @@ const tiles = computed(() => [
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: var(--space-2-5);
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--density-section-gap);
   max-width: 680px;
 }
 
@@ -128,7 +129,7 @@ const tiles = computed(() => [
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-3-5);
+  padding: var(--density-cell-padding-y) var(--space-3-5);
   transition:
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);

@@ -92,11 +92,18 @@ const searchRows = computed<ShortcutRow[]>(() => [
   { keys: '?', description: t('shell.shortcuts.description.showOverlay') },
 ])
 
+// Enter is listed only where it does something, in the words of what it does (QA-115).
+const enterRows = computed<ShortcutRow[]>(() => {
+  if (context.value.openLabel === 'expand') return [{ keys: 'Enter', description: t('shell.shortcuts.description.expandRow') }]
+  if (context.value.openLabel === 'open') return [{ keys: 'Enter', description: t('shell.shortcuts.description.openRow') }]
+  return []
+})
+
 const listRows = computed<ShortcutRow[]>(() => context.value.hasListNav
   ? [
       { keys: 'j', description: t('shell.shortcuts.description.nextRow') },
       { keys: 'k', description: t('shell.shortcuts.description.prevRow') },
-      { keys: 'Enter', description: t('shell.shortcuts.description.openRow') },
+      ...enterRows.value,
       { keys: 'Esc', description: t('shell.shortcuts.description.clearFocus') },
     ]
   : [])

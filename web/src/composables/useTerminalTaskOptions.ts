@@ -20,6 +20,8 @@
 import { useI18n } from 'vue-i18n'
 import type { Task } from '@/api/tasks'
 import { useNodeNames } from './useNodeNames'
+import { hasRememberedSession } from './useRememberedSession'
+import { useSession } from './useSession'
 
 /** One running task the Terminal tab can attach to. */
 export interface TerminalTaskOption {
@@ -53,4 +55,19 @@ export function useTerminalTaskOptions() {
   return (tasks: readonly Task[], service: string): TerminalTaskOption[] => tasks
     .filter((task): task is Task & { containerId: string } => !!task.containerId && task.currentState === 'running')
     .map((task) => ({ containerId: task.containerId, label: label(task, service) }))
+}
+
+/**
+ * Which task the picker starts on. One running task is attached to at once. With several, the
+ * operator chooses, unless one of them holds a session this operator can resume: reopening the
+ * panel then returns to it, so Resume is offered without picking the task again (QA-121).
+ */
+export function useTerminalTaskPreselection() {
+  const { user } = useSession()
+
+  return (options: readonly TerminalTaskOption[]): string | null => {
+    if (options.length === 1) return options[0].containerId
+
+    return options.find((option) => hasRememberedSession(user.value, option.containerId))?.containerId ?? null
+  }
 }

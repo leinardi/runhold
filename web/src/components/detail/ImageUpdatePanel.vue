@@ -36,6 +36,8 @@ const props = defineProps<{
   /** The declared reference; several when the instances disagree, and then no single digest. */
   imageRefs: string[]
   runningDigest?: string | null
+  /** Where that digest was read: a running task's image, or the service spec when no task runs. */
+  digestSource?: 'running' | 'spec'
   remoteDigest?: string | null
   updateState?: string | null
   decision?: string | null
@@ -119,7 +121,7 @@ const candidates = computed(() =>
       v-if="runningDigest"
       class="digline"
     >
-      <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
+      <span class="tag">{{ digestSource === 'spec' ? t('workloads.detail.fields.specDigest') : t('workloads.detail.fields.running') }}</span>
       <span class="hash same">{{ formatDigest(runningDigest) }}</span>
     </div>
     <div

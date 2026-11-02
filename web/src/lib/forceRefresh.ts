@@ -18,6 +18,7 @@
  */
 
 import type { Workload } from '@/api/workloads'
+import { rolloutHold } from './workloadStatus'
 
 // Force refresh against policy — ONE definition for the card overflow and the detail overflow, so
 // both surfaces offer the same action for the same reasons (ui/workloads.md § Progressive
@@ -46,26 +47,38 @@ export type Reachability = 'reachable' | 'degraded' | 'offline' | 'unknown'
 export interface ForceRefreshBlockInput {
   reachability: Reachability
   isAdmin: boolean
-  inFlight: boolean
+  /** Docker's Swarm rollout state, verbatim: a moving rollout clears on its own, a paused one never does. */
+  rolloutState: string | null | undefined
 }
 
 export type ForceRefreshBlockedKey =
   | 'workloads.detail.actionReason.agentOffline'
   | 'workloads.detail.actionReason.reachabilityUnknown'
-  | 'workloads.detail.actionReason.adminOnlyAction'
+  | 'common.adminRequired'
   | 'workloads.detail.actionReason.inFlight'
+  | 'workloads.detail.actionReason.refreshUpdatePaused'
+  | 'workloads.detail.actionReason.refreshRollbackPaused'
 
 // Why an eligible force refresh cannot run right now, as an i18n key, or null when it can.
 // Reachability is checked first — an unreachable agent blocks the action for everyone. A degraded
 // agent (connected, Docker unreachable) cannot run it either and reads as offline; unknown is only
-// "unconfirmed" and must not claim the agent is offline.
+// "unconfirmed" and must not claim the agent is offline. A paused rollout is named as Refresh digest
+// names it (QA-128): waiting never clears it, so "wait for completion" would be wrong.
 export function forceRefreshBlockedReason(input: ForceRefreshBlockInput): ForceRefreshBlockedKey | null {
   if (input.reachability === 'offline' || input.reachability === 'degraded') {
     return 'workloads.detail.actionReason.agentOffline'
   }
   if (input.reachability === 'unknown') return 'workloads.detail.actionReason.reachabilityUnknown'
-  if (!input.isAdmin) return 'workloads.detail.actionReason.adminOnlyAction'
-  if (input.inFlight) return 'workloads.detail.actionReason.inFlight'
+  if (!input.isAdmin) return 'common.adminRequired'
 
-  return null
+  switch (rolloutHold(input.rolloutState)) {
+    case 'moving':
+      return 'workloads.detail.actionReason.inFlight'
+    case 'updatePaused':
+      return 'workloads.detail.actionReason.refreshUpdatePaused'
+    case 'rollbackPaused':
+      return 'workloads.detail.actionReason.refreshRollbackPaused'
+    default:
+      return null
+  }
 }

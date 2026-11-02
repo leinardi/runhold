@@ -40,7 +40,6 @@ const { t } = useI18n()
     <EmptyState
       variant="plain"
       :heading="t('settings.maintenance.emptyHeading')"
-      :body="t('settings.maintenance.futureNote')"
     >
       <template #icon>
         <GitBranch :size="20" />

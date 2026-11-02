@@ -32,7 +32,13 @@ canonical discoverability surface for keyboard users.
   `Enter` never confirms a destructive action; a primary dialog focuses its confirm button. A
   blocked confirm stays focusable with `aria-disabled` and points at the reason with
   `aria-describedby`. Closing a dialog returns focus to the control that opened it.
-- Skip-to-content link on every page for screen readers and keyboard users.
+- Skip-to-content link on every page for screen readers and keyboard users. It is the first
+  focusable element and moves focus to the main content.
+- The phone navigation drawer is a modal sheet. Opening it moves focus in, focus is trapped
+  inside, and the page behind is inert. `Esc`, its Close button, the scrim and any navigation
+  close it, and focus returns to the hamburger. While closed it is not rendered, so `Tab` never
+  reaches its links. The hamburger carries `aria-expanded` and `aria-controls`, and its label
+  reads Open navigation or Close navigation.
 
 Focus ring visual spec (2px teal outline, ~55% alpha):
 [`docs/design_system/tokens.md`](../../design_system/tokens.md#focus-token).

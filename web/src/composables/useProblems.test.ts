@@ -119,7 +119,8 @@ describe('useProblems', () => {
     ['container', { targetId: 'ctr-1' }, '/containers/ctr-1'],
     ['node', { targetId: 'node-1' }, '/nodes/node-1'],
     ['job', { targetId: 'nightly prune' }, '/maintenance/nightly%20prune'],
-    ['image', { targetId: 'nginx:1.27' }, '/resources/images'],
+    // QA-114: an image row opens Images filtered to that image.
+    ['image', { targetId: 'registry.example/nginx:1.27' }, '/resources/images?q=registry.example%2Fnginx%3A1.27'],
   ])('navigates a %s problem to the surface that shows it', (targetType, overrides, route) => {
     const { problems } = mountProblems([problem({ targetType, ...overrides })])
 

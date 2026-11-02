@@ -54,6 +54,7 @@ vi.mock('@/api/logEvents', () => ({
   dispatchLogChunk: mockDispatchLogChunk,
   dispatchLogEnd: mockDispatchLogEnd,
 }))
+const mockBeginStreamGrace = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useConnectionState', () => ({
   streamConnected: mockIsConnected,
   isReconnecting: mockIsReconnecting,
@@ -62,6 +63,7 @@ vi.mock('@/composables/useConnectionState', () => ({
   recordHeartbeat: mockRecordHeartbeat,
   scheduleRetry: vi.fn().mockReturnValue(1000),
   resetRetry: vi.fn(),
+  beginStreamGrace: mockBeginStreamGrace,
 }))
 const mockRefreshControllerStatus = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useControllerProbe', () => ({ refreshControllerStatus: mockRefreshControllerStatus }))
@@ -149,6 +151,11 @@ describe('useEventStream / onmessage dispatch', () => {
   it('creates WebSocket on mount', () => {
     expect(lastWs).not.toBeNull()
     expect(lastWs!.url).toContain('/api/stream/events')
+  })
+
+  // QA-104: the first consumer starts the load's grace, so a not-yet-open stream reads as pending.
+  it('begins the connection grace as it first mounts', () => {
+    expect(mockBeginStreamGrace).toHaveBeenCalled()
   })
 
   it('sets streamConnected=true on open', () => {

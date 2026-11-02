@@ -65,4 +65,27 @@ describe('useLogsDisplay', () => {
 
     expect(display.shownLines.value.map((shown) => shown.seq)).toEqual([1])
   })
+
+  // QA-117: the filter is unchanged. It searches the text the line is shown and downloaded as, so a
+  // match in the stream prefix keeps the line, and LogsBody marks it there; what the prefix reads is
+  // exactly what the body renders before the line.
+  it('keeps a line whose only match is its prefix, and renders that prefix', () => {
+    const display = mountComposable()
+    display.appendLines([{ line: 'hello', stream: 'stderr' }, { line: 'world', stream: 'stdout' }])
+
+    display.search.value = 'stderr'
+
+    expect(display.shownLines.value.map((shown) => shown.line.line)).toEqual(['hello'])
+    expect(display.formatLogLinePrefix(display.shownLines.value[0]!.line)).toContain('stderr')
+  })
+
+  // QA-119: the note counts lines; the cap label is for the header, and reads "all lines" there.
+  it('labels the all-lines cap and reports no truncation for it', () => {
+    const display = mountComposable()
+    display.lineCap.value = 'all'
+    display.appendLines(Array.from({ length: 5000 }, (_, idx) => ({ line: `l${idx}` })))
+
+    expect(display.capLabel.value).toBe('all lines')
+    expect(display.truncated.value).toBe(false)
+  })
 })

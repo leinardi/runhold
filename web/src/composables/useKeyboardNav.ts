@@ -24,7 +24,7 @@ import { useCommandPalette } from './useCommandPalette'
 import { isTypingTarget } from '@/lib/shortcuts'
 import { useShortcutContext, type ShortcutActionKey } from './useShortcutContext'
 
-const G_CHORD_TIMEOUT = 1500
+const G_CHORD_TIMEOUT = 1000
 
 const CHORD_ROUTES: Record<string, string> = {
   d: '/',

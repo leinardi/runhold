@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { flushPromises } from '@vue/test-utils'
@@ -94,5 +96,62 @@ describe('CommandPalette', () => {
     await openWith('web')
 
     expect(shownLabels()).toHaveLength(9)
+  })
+
+  // QA-107: on a phone the palette is a full-screen sheet over the backdrop, so a touch user needs
+  // a way out that is not Esc — above all when the query matches nothing and there is no row to
+  // pick. Close dismisses it and hands focus back to whatever opened it, as Esc does.
+  it('closes from its Close button with nothing matched, and returns focus to the opener', async () => {
+    mocks.candidates = [candidate('workload-api', 'workloads', 'api')]
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    await openWith('zzz-matches-nothing')
+    expect(shownLabels()).toEqual([])
+
+    const close = document.querySelector<HTMLButtonElement>('button.pal-close')!
+    expect(close.getAttribute('aria-label')).toBe('Close command palette')
+    close.click()
+    await flushPromises()
+
+    expect(useCommandPalette().isOpen.value).toBe(false)
+    expect(document.querySelector('.palette')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  // Enter on a focused Close closes the palette; it never runs the highlighted command instead.
+  it('closes on Enter from Close without running the highlighted command', async () => {
+    mocks.candidates = [candidate('workload-api', 'workloads', 'api')]
+    await openWith('api')
+    expect(shownLabels()).toEqual(['api'])
+
+    const close = document.querySelector<HTMLButtonElement>('button.pal-close')!
+    close.focus()
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    close.dispatchEvent(enter)
+    // jsdom does not turn Enter on a button into a click; a browser does, unless it was prevented.
+    if (!enter.defaultPrevented) close.click()
+    await flushPromises()
+
+    expect(mocks.push).not.toHaveBeenCalled()
+    expect(useCommandPalette().isOpen.value).toBe(false)
+  })
+})
+
+// QA-107: jsdom applies no stylesheet, so the phone sheet is pinned by its rules (measured in
+// Chromium at 390 px when written).
+describe('CommandPalette phone sheet', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/palette.css'), 'utf8')
+  const phone = css.slice(css.indexOf('@media (max-width: 768px)'))
+
+  it('fills the screen with no radius and no top offset', () => {
+    expect(phone).toMatch(/\.palette \{[^}]*top: 0;[^}]*width: 100%;[^}]*max-width: 100%;[^}]*height: 100%;[^}]*border-radius: 0;/)
+  })
+
+  it('hides the key hints but keeps the Close button and its 44px target', () => {
+    expect(phone).toMatch(/\.pal-input > kbd,\s*\.pal-foot \.pal-kbd-hint \{\s*display: none;/)
+    expect(phone).toMatch(/\.pal-close \{\s*display: inline-flex;/)
+    expect(css).toMatch(/\.pal-close \{[^}]*min-width: 44px;[^}]*min-height: 44px;/)
   })
 })

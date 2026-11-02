@@ -19,18 +19,22 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { returnToList } from '@/router/listReturn'
 import { useSession } from '@/composables/useSession'
 import { useContainerDetailQueries } from '@/composables/useContainerDetailQueries'
 import { useContainerDetailActions } from '@/composables/useContainerDetailActions'
 import ContainerDetailHeader from '@/components/detail/ContainerDetailHeader.vue'
 import ContainerDetailSections from '@/components/detail/ContainerDetailSections.vue'
+import DetailMissing from '@/components/detail/DetailMissing.vue'
 import ContainerActionDialog, { type ContainerAction } from '@/components/confirm/ContainerActionDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const { isAdmin } = useSession()
+const { t } = useI18n()
 
 const containerId = computed(() => route.params['containerId'] as string)
 
@@ -38,9 +42,21 @@ const containerId = computed(() => route.params['containerId'] as string)
 // to it and what that does (actions), and the header and grid that render both.
 const queries = useContainerDetailQueries(containerId)
 const {
-  container, isPending, parentService, parentWorkloadId, parentWorkloadName, parentWorkloadProject,
+  container, isPending, containerErrored, containerNotFound, parentService, parentWorkloadId, parentWorkloadName, parentWorkloadProject,
   agentStatus, nodeName, isProtected,
 } = queries
+
+// "Not found" only for a 404, which also replaces a page already shown: the container is gone.
+// Any other failure leaves open whether it still exists, and only blanks a page with nothing to
+// show.
+const missing = computed(() => (containerNotFound.value
+  ? { heading: t('containers.detail.missing.notFound.heading'), body: t('containers.detail.missing.notFound.body') }
+  : { heading: t('containers.detail.missing.failed.heading'), body: t('containers.detail.missing.failed.body') }))
+
+// A 404 on a refetch leaves the last container in the cache: the header and dialog must not keep
+// offering actions on a container that is gone.
+const shown = computed(() => (containerNotFound.value ? null : container.value ?? null))
+useDocumentTitle(() => shown.value?.name)
 
 const actions = useContainerDetailActions(queries, containerId)
 const {
@@ -55,9 +71,9 @@ function openParentWorkload() {
 }
 
 // The breadcrumb and the overflow entry reach the same workload the ownership signal links to, so a
-// Compose container has a way back as a Swarm task does.
+// Compose container has a way back as a Swarm task does. A container that is gone has no parent.
 const parentWorkload = computed(() =>
-  parentWorkloadId.value && parentWorkloadName.value
+  shown.value && parentWorkloadId.value && parentWorkloadName.value
     ? { name: parentWorkloadName.value, project: parentWorkloadProject.value }
     : null,
 )
@@ -92,7 +108,7 @@ async function onConfirm(overridden: boolean) {
   <div class="detail-page">
     <!-- Sticky identity + action band -->
     <ContainerDetailHeader
-      :container="container ?? null"
+      :container="shown"
       :parent-workload="parentWorkload"
       :pending="isPending"
       :agent-status="agentStatus"
@@ -109,8 +125,16 @@ async function onConfirm(overridden: boolean) {
       @remove="showRemoveConfirm = true"
     />
 
+    <DetailMissing
+      v-if="containerNotFound || (containerErrored && !container)"
+      :heading="missing.heading"
+      :body="missing.body"
+      :cta-label="t('containers.detail.missing.cta')"
+      cta-to="/containers"
+    />
+
     <div
-      v-if="isPending"
+      v-else-if="isPending"
       class="skel-page"
     />
 
@@ -132,7 +156,7 @@ async function onConfirm(overridden: boolean) {
   <ContainerActionDialog
     :open="confirmOpen"
     :action="pendingAction"
-    :container="container ?? null"
+    :container="shown"
     :workload-name="parentWorkloadName"
     :node-name="nodeName"
     :protected="isProtected"

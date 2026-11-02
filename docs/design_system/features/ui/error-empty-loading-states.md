@@ -65,6 +65,22 @@ A list's "filtered" state applies only while a filter is actually set. With noth
 list shows its unfiltered empty state and no `Clear filters` CTA: a button that clears nothing is
 worse than none at all (the same rule the filter bar follows for its own Clear filters).
 
+### A detail page with nothing to show
+
+Every detail page (workload, container, node and maintenance job) renders one empty state, never
+a back link over a blank page, when what its link names cannot be shown. The copy tells the two
+cases apart, because only one of them is known:
+
+| Case | When | Recommended copy | CTA |
+| --- | --- | --- | --- |
+| Not found | The API answers 404, or the job list holds no job of that name | `Container not found` — `This container no longer exists. It may have been removed, or replaced by a new one.` | `Back to Containers` |
+| Could not load | Any other failure, with nothing already loaded | `Couldn't load this container` — `The controller did not return this container just now. It may still exist; try again shortly.` | `Back to Containers` |
+
+A 404 also replaces a page that was already showing the object: it is gone. Any other failure
+leaves a loaded page in place, and never says "not found", since it says nothing about whether
+the object still exists. The workload page adds a third case, a link that names no workload at
+all.
+
 Empty CTAs must never imply Runhold can author IaC. CTAs link to docs, filters, or runtime-only
 actions.
 
@@ -153,9 +169,10 @@ Detach or remove those services before removing the volume.
 
 Some runtime conditions are neither errors nor empty states — Docker simply does not expose the
 capability the action implies. These must be shown honestly so they don't read as a Runhold failure
-or as missing data. Both surface as a disabled action with a reason (see [Actions and edge cases —
-Disabled-with-reason tooltip](actions-and-edge-cases.md#disabled-with-reason-tooltip)) and an inline
-explanatory block.
+or as missing data. An unsupported logging driver surfaces as a disabled action with a reason (see
+[Actions and edge cases — Disabled-with-reason
+tooltip](actions-and-edge-cases.md#disabled-with-reason-tooltip)) and an inline explanatory block. A
+missing shell is only known once the terminal has looked, so it surfaces in the terminal panel.
 
 ### Unsupported logging driver
 
@@ -174,19 +191,22 @@ The Logs action stays visible-but-disabled with the tooltip
 `warn` signal banner for this condition, and Container Detail renders a Logs-support section stating
 driver name and availability.
 
-### Distroless / no shell
+### No shell in the image
 
-When a container image has no shell to attach (e.g. distroless images), the Terminal action explains
-the expected condition rather than reporting a failed exec:
+Runhold cannot know an image has no shell until it looks, so the Terminal action stays enabled on a
+running container. Opening it probes the terminal policy's shell candidates in order. When none
+exists in the image (a distroless or scratch image), the panel explains the expected condition
+rather than reporting a failed exec:
 
 ```text
-No shell to attach
-This image does not include a shell, so a terminal session cannot be opened.
-This is expected for distroless images and is not a Runhold failure.
+No shell could be attached
+Runhold probed this container for the shell candidates in the terminal policy, in order. None of
+them exist in this image. This is an image property, not a Runhold or agent failure.
 ```
 
-The Terminal action stays visible-but-disabled with the tooltip `No shell to attach`, accompanied by
-an `info` signal — never a `danger` state.
+It lists the candidates it tried and offers a custom command, so an image that ships a static shell
+at a non-standard path, or a debug entrypoint, can still be reached; the attempt is audited. Never a
+`danger` state, and no detail-page signal: nothing is known before the probe runs.
 
 ## Related
 

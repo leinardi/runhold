@@ -24,7 +24,7 @@ import { mountWithI18n } from '@/test/mount'
 
 const CONTENT = 1000
 
-function mountBody(highlight = '') {
+function mountBody(highlight = '', prefix = '') {
   const wrapper = mountWithI18n(LogsBody, {
     props: {
       lines: [{ line: { line: 'hello' }, seq: 0 }, { line: { line: 'world' }, seq: 1 }],
@@ -42,7 +42,7 @@ function mountBody(highlight = '') {
       endCode: null,
       endMessage: null,
       endReason: null,
-      formatLogLinePrefix: () => '',
+      formatLogLinePrefix: () => prefix,
     },
   })
   const view = wrapper.get('.logs-view').element as HTMLElement
@@ -70,5 +70,20 @@ describe('LogsBody', () => {
 
     expect(wrapper.findAll('.ln mark.hl').map((mark) => mark.text())).toEqual(['lo'])
     expect(wrapper.findAll('.ln').map((line) => line.text())).toEqual(expect.arrayContaining(['hello', 'world']))
+  })
+
+  // QA-117: the search keeps a line for a match in its prefix, so the prefix carries the mark too,
+  // including a match that runs from the prefix into the line.
+  it('marks a match in the timestamp prefix', () => {
+    const { wrapper } = mountBody('09:14', '2026-06-01T09:14:03Z ')
+
+    expect(wrapper.findAll('.ln mark.hl').map((mark) => mark.text())).toEqual(['09:14', '09:14'])
+    expect(wrapper.findAll('.ln').map((line) => line.text())).toContain('2026-06-01T09:14:03Z hello')
+  })
+
+  it('marks a match that spans the prefix and the line', () => {
+    const { wrapper } = mountBody('03Z he', '2026-06-01T09:14:03Z ')
+
+    expect(wrapper.findAll('.ln mark.hl').map((mark) => mark.text())).toEqual(['03Z he'])
   })
 })

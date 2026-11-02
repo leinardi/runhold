@@ -241,6 +241,22 @@ func seedOpenAPIWorkloadFixtures(
 		t.Fatalf("seed service: %v", err)
 	}
 
+	// A replicated service scaled to zero, so the Workload list carries the scaled-down status and
+	// the enum is held to it (QA-132).
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:       "svc-fixture-zero",
+		AgentID:         agentRef,
+		Name:            "fixture-zero",
+		Mode:            "replicated",
+		ImageRef:        "nginx:1.27",
+		ReplicasDesired: sql.NullInt64{Int64: 0, Valid: true},
+		ReplicasRunning: sql.NullInt64{Int64: 0, Valid: true},
+		CollectedAt:     now,
+	})
+	if err != nil {
+		t.Fatalf("seed scaled-to-zero service: %v", err)
+	}
+
 	// A release row for the fixture service's reference, so the release object on Service and
 	// Workload is actually validated against ReleaseInfo rather than being absent from every
 	// response this test looks at.

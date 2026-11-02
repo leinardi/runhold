@@ -310,7 +310,7 @@ func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 	// The wait is for the agent's own answer, not merely for the workload: before its first
 	// capability report lands the projection says "not reported yet", which is a different state
 	// from "this agent has no such project" and would make the assertion below race the heartbeat.
-	const unconfigured = "the agent has no Compose configuration for this project"
+	const unconfigured = "The agent has no Compose configuration for this project"
 
 	var target composeWorkloadJSON
 

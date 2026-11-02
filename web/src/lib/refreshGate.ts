@@ -25,12 +25,12 @@
  * eventually enable on one what the other disables — or, worse, dispatch a Compose workload to the
  * Swarm endpoint, which does not know its id.
  *
- * The ordering is the point. The server's own sentence wins over everything derived here, because
- * the server is what would refuse the request: `refreshBlockedReason` already covers mixed images,
- * an offline agent, a policy pin, a node with no Compose CLI, a missing credential and a workload
- * kind that has no refresh at all. Only when the server has no objection do the client-side gates
- * apply, and they are ordered by permanence: a viewer's role does not change by waiting, a rollout
- * in flight does.
+ * The ordering is the point. A viewer's role comes first: no reason after it is one a viewer can act
+ * on. Then the server's own sentence wins over everything derived here, because the server is what
+ * would refuse the request: `refreshBlockedReason` already covers mixed images, an offline agent, a
+ * policy pin, a node with no Compose CLI, a missing credential and a workload kind that has no
+ * refresh at all. Only when the server has no objection do the remaining client-side gates apply,
+ * ordered by permanence: a kind does not change by waiting, a rollout in flight does.
  */
 
 import type { Workload } from '@/api/workloads'
@@ -92,15 +92,16 @@ export function refreshGate(input: RefreshGateInput): RefreshGate {
     serverReason,
   })
 
+  // Both refresh endpoints sit in the admin router, so without this a viewer sees an enabled button
+  // that answers 403 on click. Checked before the server's sentence too (QA-89): a viewer can act on
+  // none of its reasons, and a pin's would describe an override only an admin can make.
+  if (!input.isAdmin) return blocked('adminOnly')
+
   if (workload.refreshBlockedReason) return blocked('server', workload.refreshBlockedReason)
 
-  // Checked before the role and the rollout, because it is the only one of the three that is about
-  // the workload rather than about this moment: a kind with no refresh operation never gains one.
+  // Checked before the rollout, because it is about the workload rather than about this moment: a
+  // kind with no refresh operation never gains one.
   if (kind === null) return blocked('unsupportedType')
-
-  // Both refresh endpoints sit in the admin router, so without this a viewer sees an enabled button
-  // that answers 403 on click.
-  if (!input.isAdmin) return blocked('adminOnly')
 
   switch (rolloutHold(input.rolloutState)) {
     case 'moving':

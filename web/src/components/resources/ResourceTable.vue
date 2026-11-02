@@ -71,7 +71,7 @@ const NAMED_CONSUMERS = 3
 // preflight explains what overriding it would mean.
 function removeBlockedReason(row: RemovableRow): string {
   // Role first: a viewer cannot remove anything, whatever the resource's own state says.
-  if (!isAdmin.value) return t('resources.action.removeAdminOnly')
+  if (!isAdmin.value) return t('common.adminRequired')
 
   if (!row.removalEligible) {
     return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
@@ -366,5 +366,12 @@ function canAttemptRemoval(row: RemovableRow): boolean {
 .res-path,
 .res-age {
   font-size: var(--text-caption);
+}
+
+/* A mountpoint, like a 64-hex volume name, has no space to break at; unwrapped, one row pushed
+   Used by, Protected and Reclaim candidate past a 1440 px screen (QA-94). */
+.res-path,
+.rowhead {
+  overflow-wrap: anywhere;
 }
 </style>

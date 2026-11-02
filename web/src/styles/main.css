@@ -19,6 +19,7 @@
 
 @import "./tokens.css";
 @import "./overflow.css";
+@import "./palette.css";
 @import "tailwindcss";
 @import "./badges.css";
 @import "./surfaces.css";
@@ -101,6 +102,18 @@ html {
 
 [data-sonner-toaster].toaster[data-y-position="bottom"] {
   bottom: var(--space-5) !important;
+}
+
+/* The fixed bottom action bar's height, read by everything that must end above it: the page's own
+   padding and the toasts. Set by DetailActionBar while it is showing that bar; the height is the
+   bar's own — a 44px tap target plus its padding and the safe-area inset — so none can drift. */
+body.has-fixed-actionbar {
+  --fixed-actionbar-height: calc(44px + var(--space-2-5) * 2 + env(safe-area-inset-bottom, 0px));
+}
+
+/* A toast stacks above the fixed action bar rather than covering it (QA-116). */
+body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"] {
+  bottom: calc(var(--fixed-actionbar-height) + var(--space-3)) !important;
 }
 
 .toaster [data-sonner-toast] {
@@ -450,9 +463,11 @@ html {
   }
 }
 
+/* minmax(0, …), never a bare 1fr: a bare track's minimum is its content's min-content, so one
+   unbreakable line (a digest in an activity row) would widen every card past a phone's edge. */
 @media (max-width: 860px) {
   .wd-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .wd-grid > .col-12,
@@ -860,10 +875,6 @@ html {
   font-family: var(--font-mono);
 }
 
-.am-action {
-  color: var(--fg);
-}
-
 .am-detail {
   flex: 1;
   min-width: 0;
@@ -954,10 +965,9 @@ html {
   }
 
   /* A detail page whose action bar is fixed to the bottom of the screen ends above it rather than
-     under it. Set by DetailActionBar while it is showing that bar; the height is the bar's own —
-     a 44px tap target plus its padding — so the two cannot drift. */
+     under it. */
   body.has-fixed-actionbar .shell__content {
-    padding-bottom: calc(44px + var(--space-2-5) * 2 + env(safe-area-inset-bottom, 0px) + var(--space-4));
+    padding-bottom: calc(var(--fixed-actionbar-height) + var(--space-4));
   }
 
   .rt-summary {

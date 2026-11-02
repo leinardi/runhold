@@ -89,12 +89,13 @@ func TestRunner_ComposeTargets(t *testing.T) {
 			wantResult: "would_refresh",
 		},
 		{
-			// The node's own answer about itself, and the reason it gave.
+			// The node's own answer about itself, and the reason it gave, embedded mid-line and so
+			// left lower-case: only the workload API capitalises a reason, as a sentence of its own.
 			name:       "a project the node cannot refresh",
 			capability: composeCapabilityFixture(false),
 			session:    "session-1",
 			wantResult: "skipped",
-			wantDetail: "the pinned Compose plugin is not usable",
+			wantDetail: "skipped: the pinned Compose plugin is not usable",
 		},
 		{
 			// A report belonging to a connection that no longer exists is not evidence about now.
@@ -102,7 +103,7 @@ func TestRunner_ComposeTargets(t *testing.T) {
 			capability: composeCapabilityFixture(true),
 			session:    "session-old",
 			wantResult: "skipped",
-			wantDetail: "has not reported its Compose capability yet",
+			wantDetail: "skipped: this node's agent has not reported its Compose capability yet",
 		},
 		{
 			// The agent looked and declined: a refusal is not "already current", and a report that

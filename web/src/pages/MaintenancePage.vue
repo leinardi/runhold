@@ -32,7 +32,7 @@ import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import PageHead from '@/components/PageHead.vue'
-import { durationLabel, runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
+import { durationLabel, jobNeedsConfirm, runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -80,7 +80,9 @@ const showRunConfirm = ref(false)
 function runNowFromSheet(job: Job) {
   closeDryRun()
   pendingRunJob.value = job
-  showRunConfirm.value = true
+  // A scan changes nothing on a node and starts on the click (QA-95); everything else confirms.
+  if (jobNeedsConfirm(job)) showRunConfirm.value = true
+  else void confirmRun(false)
 }
 
 async function confirmRun(optIn: boolean) {

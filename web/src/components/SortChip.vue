@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpDown, Check, ChevronDown } from '@lucide/vue'
 import {
@@ -93,6 +94,7 @@ const selectedLabel = computed(
       <DropdownMenuContent
         class="ovf-menu fc-menu"
         align="end"
+        :collision-padding="MENU_COLLISION_PADDING"
         :side-offset="6"
       >
         <DropdownMenuRadioGroup v-model="model">

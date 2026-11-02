@@ -156,8 +156,10 @@ function unsupportedText(): string {
         :key="shown.seq"
         class="ln"
       >
-        {{ formatLogLinePrefix(shown.line) }}<AnsiText
-          :text="shown.line.line"
+        <!-- The prefix goes through the highlight with the line (QA-117): the search keeps a line for
+             a match in its timestamp, stream or task prefix too, and a kept line must show why. -->
+        <AnsiText
+          :text="formatLogLinePrefix(shown.line) + shown.line.line"
           :highlight="highlight"
         />
       </div>

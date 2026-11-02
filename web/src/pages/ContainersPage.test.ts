@@ -26,7 +26,7 @@ import ContainerCard from '@/components/ContainerCard.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { mountWithI18n } from '@/test/mount'
 import { routerAt, urlOf } from '@/test/router'
-import { makeContainer } from '@/test/fixtures'
+import { makeContainer, makeNode } from '@/test/fixtures'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { stubViewport } from '@/test/viewport'
 
@@ -37,6 +37,7 @@ const queryData = vi.hoisted(() => ({
   runContainersQuery: false,
   agents: [] as Record<string, unknown>[],
   workloads: { items: [] as Record<string, unknown>[] },
+  nodes: [] as Record<string, unknown>[],
   apiFetch: vi.fn(),
 }))
 
@@ -62,7 +63,8 @@ vi.mock('@tanstack/vue-query', () => ({
       ? queryData.containers
       : kind === 'services' ? { items: [] }
         : kind === 'workloads' ? queryData.workloads
-          : kind === 'agents' ? queryData.agents : []
+          : kind === 'agents' ? queryData.agents
+            : kind === 'nodes' ? queryData.nodes : []
 
     return { data: ref(data), isPending: ref(false), isError: ref(false) }
   },
@@ -449,6 +451,46 @@ describe('ContainersPage empty state', () => {
     const empty = wrapper.getComponent(EmptyState)
     expect(empty.props('heading')).toBe('No containers match these filters.')
     expect(empty.props('ctaLabel')).toBe('Clear filters')
+  })
+})
+
+// QA-79: the search matches what a card shows: the node's name rather than its ID, the owning
+// workload whatever its kind, and the container ID by prefix, the way Docker accepts one.
+describe('ContainersPage search', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    queryData.nodes = [makeNode({ nodeId: 'node-1', hostname: 'castor' }), makeNode({ nodeId: 'node-2', hostname: 'pollux' })]
+    queryData.containers = { items: [
+      { ...container('3f9a0c1d2e3f', 'alpha'), nodeId: 'node-1' },
+      { ...container('7b2c4d6e8f00', 'media-web-1'), nodeId: 'node-2', composeProject: 'media', composeService: 'frontend' },
+    ] }
+  })
+
+  afterEach(() => {
+    queryData.nodes = []
+  })
+
+  async function shownFor(query: string) {
+    const wrapper = await mountPage()
+    await flushPromises()
+    await wrapper.find('input[type="search"]').setValue(query)
+    await flushPromises()
+
+    return wrapper.findAll('[data-shortcut-row]').map((row) => row.attributes('data-shortcut-row'))
+  }
+
+  it('matches the node by its name, not its ID', async () => {
+    expect(await shownFor('POLLUX')).toEqual(['7b2c4d6e8f00'])
+    expect(await shownFor('node-2')).toEqual([])
+  })
+
+  it('matches the container ID by prefix only', async () => {
+    expect(await shownFor('3f9a')).toEqual(['3f9a0c1d2e3f'])
+    expect(await shownFor('0c1d')).toEqual([])
+  })
+
+  it('matches a Compose container by its owning service', async () => {
+    expect(await shownFor('frontend')).toEqual(['7b2c4d6e8f00'])
   })
 })
 

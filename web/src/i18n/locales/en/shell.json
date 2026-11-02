@@ -1,7 +1,12 @@
 {
   "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
     "topbar": {
       "openNav": "Open navigation",
+      "closeNav": "Close navigation",
       "searchOrCommand": "Search or run a command…",
       "searchAriaLabel": "Search or run a command",
       "connected": "Connected",
@@ -52,7 +57,7 @@
         },
         "unknown": "unknown"
       },
-      "refreshTitle": "Refresh backend data (updated {freshness})",
+      "refreshTitle": "Re-read the controller (updated {freshness}). Configs and secrets made outside Runhold appear within about 5 minutes.",
       "refreshAriaLabel": "Refresh backend data, last updated {freshness}",
       "refreshing": "Refreshing…",
       "refreshingAriaLabel": "Refreshing data",
@@ -80,6 +85,7 @@
         "authSettings": "Authentication settings"
       }
     },
+    "skipToContent": "Skip to content",
     "auth": {
       "heading": "Sign-in required",
       "basic": "The controller no longer accepts this session. Sign in to continue; this page reconnects without a reload.",
@@ -129,6 +135,7 @@
       "ariaLabel": "Command palette",
       "searchPlaceholder": "Search workloads, nodes, resources · or type a command…",
       "searchAriaLabel": "Search commands",
+      "close": "Close command palette",
       "destructiveNote": "Destructive commands open a confirmation — they never run on Enter.",
       "noMatches": "No matches for \"{query}\"",
       "confirm": "confirm",
@@ -179,7 +186,6 @@
       "actionReason": {
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable",
-        "adminOnly": "Admin role required",
         "notRunning": "Container is not running",
         "updateInFlight": "Update in progress — wait for completion",
         "updatePaused": "Update paused — resume or roll back the service before restarting",
@@ -211,6 +217,7 @@
         "nextRow": "Next row",
         "prevRow": "Previous row",
         "openRow": "Open the focused row",
+        "expandRow": "Expand the focused row",
         "clearFocus": "Leave the focused row",
         "toggleFullScreen": "Expand the panel to full screen",
         "logs": "Logs",

@@ -88,7 +88,8 @@ const since = computed(() => {
   display: flex;
   align-items: center;
   gap: var(--space-3-5);
-  padding: var(--space-3-5) var(--space-4);
+  /* Density-aware, as every list row is (theming-and-i18n.md): 14px comfortable, 10px compact. */
+  padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4);
   background: none;
   border: none;
   border-bottom: 1px solid var(--border-subtle);
@@ -148,13 +149,12 @@ const since = computed(() => {
   min-width: 0;
 }
 
+/* Wraps at every width: an ellipsised title on a phone hid which object the problem is about. */
 .prob-main__nm {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* Wraps rather than truncating: the actionable end of an error is usually its last words. */

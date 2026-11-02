@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { RefreshRun } from '@/api/services'
 import { makeTestI18n } from '@/test/i18n'
+import { formatDateTime } from '@/composables/useTimeFormat'
 import RefreshHistoryTable from './RefreshHistoryTable.vue'
 
 describe('RefreshHistoryTable', () => {
@@ -65,5 +66,16 @@ describe('RefreshHistoryTable', () => {
     expect(chip.text()).toBe(outcome)
     expect(chip.classes()).toContain(cls)
     expect(chip.attributes('title')).toBeTruthy()
+  })
+
+  // QA-100: Started reads in the one local format the detail page's absolute times share.
+  it('shows when a run started in the local date-time format', () => {
+    const run = {
+      id: 'run-1', serviceId: 'svc-1', imageRef: 'api:latest', outcome: 'applied', decision: 'applied',
+      actor: 'admin', startedAt: '2026-08-16T12:00:00Z',
+    } as RefreshRun
+    const wrapper = mount(RefreshHistoryTable, { props: { runs: [run] }, global: { plugins: [makeTestI18n()] } })
+
+    expect(wrapper.text()).toContain(formatDateTime('2026-08-16T12:00:00Z'))
   })
 })

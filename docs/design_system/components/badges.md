@@ -30,6 +30,7 @@ never colour alone.
 | `Update paused` | ⏸ | `--warn` | No |
 | `Failed` | ✕ | `--danger` | No |
 | `Stopped` | ■ | neutral (`--fg-muted` on `--surface-3`) | No |
+| `Scaled to 0` | ■ | neutral (`--fg-muted` on `--surface-3`) | No |
 | `Replaced` | ⇄ | neutral (`--fg-muted` on `--surface-3`) | No |
 
 > **Two kinds of "paused".** `Paused` is an intentional state (docker pause) —
@@ -40,7 +41,8 @@ never colour alone.
 > **Ended is not failed.** `Stopped` is a container that ended the way `docker stop` ends one
 > (SIGTERM or SIGKILL, with no OOM kill and no Engine error). `Replaced` is a Swarm task the
 > scheduler shut down to put a newer one in its place. Both are neutral; an OOM kill, a failed or
-> rejected task, or any other exit code is `Failed`.
+> rejected task, or any other exit code is `Failed`. `Scaled to 0` is a replicated Swarm service an
+> operator scaled to zero: nothing exited, so it is neither `Exited` nor `Failed`.
 
 The compact form — a coloured dot + short text label — is the **status pill**
 for glanceable contexts (node cards, sidebar badge). The running dot pulses

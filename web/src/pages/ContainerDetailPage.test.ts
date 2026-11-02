@@ -23,16 +23,18 @@ import ContainerDetailPage from './ContainerDetailPage.vue'
 import ContainerActionDialog from '@/components/confirm/ContainerActionDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeContainer, makeService } from '@/test/fixtures'
-import { mountWithQuery, type QueryMountOptions } from '@/test/mountQuery'
+import { makeQueryClient, mountWithQuery, type QueryMountOptions } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import { containerStatus } from '@/lib/containerStatus'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
-import type { Container } from '@/api/containers'
+import { containerKeys, type Container } from '@/api/containers'
 import { agentReadKeys } from '@/api/agentReads'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
@@ -200,6 +202,23 @@ describe('ContainerDetailPage context cards', () => {
     ])
   })
 
+  // QA-113: the tab names the container once it loads.
+  it('titles the tab with the container name', async () => {
+    const { createRouter, createMemoryHistory } = await vi.importActual<typeof import('vue-router')>('vue-router')
+    const { routes } = await import('@/router/routes')
+    const { installDocumentTitle, __resetDocumentTitle } = await import('@/router/documentTitle')
+    const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ({ ...r, component: { template: '<div/>' } }) as typeof r) })
+    installDocumentTitle(router)
+    await router.push('/containers/c1')
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(document.title).toBe(`${containerFixture.name} · Containers — Runhold`)
+    wrapper.unmount()
+    __resetDocumentTitle()
+  })
+
   it('opens the node from the Node context card and from the header chip', async () => {
     const wrapper = mountPage()
     await flushPromises()
@@ -227,7 +246,7 @@ describe('ContainerDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Admin role required for terminal access')
+    expectActionDisabled(wrapper, 'Terminal', 'Admin role required')
   })
 
   it('enables the Terminal action for an admin on a running container with an online agent', async () => {
@@ -421,13 +440,19 @@ describe('ContainerDetailPage restart/stop/remove admin gating', () => {
     expectActionEnabled(wrapper, 'Stop')
   })
 
-  it('disables the Remove menu item for a viewer', async () => {
+  // QA-88: Remove says why, as Restart and Stop do, and inline, since the disabled item's
+  // pointer-events-none would hide a title.
+  it('disables the Remove menu item for a viewer, saying why inline', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage()
+    // A leaf stub that renders its slot, so the item's inline reason is there to read.
+    const wrapper = mountWithQuery(ContainerDetailPage, {
+      stubs: { ...globalStubs, DropdownMenuItem: { props: ['disabled'], template: '<div><slot /></div>' } },
+    })
     await flushPromises()
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(true)
+    expect(items[items.length - 1]!.find('.ovf-hint').text()).toBe('Admin role required')
   })
 
   it('enables the Remove menu item for an admin on an unprotected container', async () => {
@@ -741,5 +766,61 @@ describe('ContainerDetailPage back', () => {
     wrapper.findComponent({ name: 'ContainerDetailHeader' }).vm.$emit('back')
 
     expect(listReturnMocks.returnToList).toHaveBeenCalledWith(routerMocks, 'containers', '/containers')
+  })
+})
+
+// QA-66: a container the API cannot return gets its own empty state, not a back link over a blank
+// page. "Not found" only on a 404; any other failure says nothing about whether it still exists.
+describe('ContainerDetailPage missing container', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+  })
+
+  it.each([
+    [404, 'Container not found', "Couldn't load this container"],
+    [500, "Couldn't load this container", 'Container not found'],
+  ])('reads a %i as its own empty state', async (status, heading, notHeading) => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockRejectedValueOnce(new ApiError(status, status === 404 ? 'not_found' : 'internal_error', 'nope'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.exists()).toBe(true)
+    expect(empty.props('heading')).toBe(heading)
+    expect(empty.props('ctaTo')).toBe('/containers')
+    expect(wrapper.text()).not.toContain(notHeading)
+  })
+  // A 404 on a refetch replaces a page already shown: the cache still holds the last container, and
+  // the header must not keep offering Restart, Stop and Remove on one that is gone.
+  it('replaces a loaded page when a refetch answers 404', async () => {
+    const queryClient = makeQueryClient()
+    const { getContainer } = await import('@/api/containers')
+    const wrapper = mountWithQuery(ContainerDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+    expect(wrapper.findAllComponents(ActionBtn).length).toBeGreaterThan(0)
+
+    vi.mocked(getContainer).mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+    await queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).props('heading')).toBe('Container not found')
+    expect(wrapper.findAllComponents(ActionBtn)).toHaveLength(0)
+    expect(wrapper.text()).not.toContain(containerFixture.name)
+  })
+
+  it('keeps a loaded page when a refetch fails for another reason', async () => {
+    const queryClient = makeQueryClient()
+    const { getContainer } = await import('@/api/containers')
+    const wrapper = mountWithQuery(ContainerDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+
+    vi.mocked(getContainer).mockRejectedValueOnce(new ApiError(500, 'internal_error', 'hiccup'))
+    await queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).exists()).toBe(false)
+    expect(wrapper.text()).toContain(containerFixture.name)
   })
 })

@@ -59,8 +59,9 @@ detail page** (click / Enter / Space, with a trailing chevron affordance). A row
 
 **Run now is inline progress, never a modal:** `Run now → Running… → Done ✓` on the button itself
 (resets after ~3 s). Mutating job types confirm first — digest refresh gets a standard confirmation
-(it rolls tasks), prune gets the dangerous-action preflight — but the *run* itself always reports
-inline plus a completion toast with a "View in activity" action.
+(it rolls tasks), prune gets the dangerous-action preflight. An image scan reads registries and
+changes nothing on a node, so its Run now starts it with no confirmation. The *run* itself always
+reports inline plus a completion toast with a "View in activity" action.
 
 Below the three job cards, a fourth card shows **Recent runs** as a `.tbl.flip` table with columns:
 When, Job, Result, Detail, Duration, plus a per-row jump (`arrow-up-right`) to the run's audit

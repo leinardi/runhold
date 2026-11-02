@@ -337,9 +337,9 @@ const { focusedId, rowTabIndex } = useListRowFocus({
   // These rows were not focusable before, so the tables stay one tab stop apiece rather than adding
   // one per row to the console's densest surfaces.
   singleTabStop: true,
+  // Declined, and left out of the ? overlay, on every tab but Images: Enter stays with the browser.
+  openLabel: () => (activeTab.value === 'images' ? 'expand' : null),
   open: (id) => {
-    // Declined on every tab but Images, so Enter stays with the browser there instead of being
-    // consumed by a handler with nothing to do.
     if (activeTab.value !== 'images') return false
 
     toggleImageExpand(id)
@@ -446,7 +446,7 @@ function kindNoun(kind: ResourceKind): string {
         {{ t('resources.safety.filterChip') }}
       </FilterChip>
       <FilterChip
-        v-if="activeTab === 'images'"
+        v-if="activeTab === 'images' && (failedCount > 0 || failedOnly)"
         :active="failedOnly"
         :count="failedCount"
         @click="failedOnly = !failedOnly"

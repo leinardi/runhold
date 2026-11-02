@@ -177,12 +177,13 @@ the action becomes available.
 | No running task/container to attach to | `Container is not running` / `No running task to attach to` |
 | Refresh digest not applicable | Matrix reason — e.g. `Already current`, `Semver-pinned tag`. A workload on `major-available` reads `Already current · major upgrade needs an IaC change`. |
 | Unsupported logging driver | `This driver doesn't expose logs to the Docker API` |
-| No shell in image (distroless) | `No shell to attach` |
 | Digest-pinned, nothing to refresh to | `No same-reference digest to refresh to` |
-| Permission denied | `Required role: <role>` (rendered inline, see error states) |
+| Permission denied | `Admin role required` — one reading on every surface, the palette included. For Refresh digest it comes ahead of the server's reason, which may describe an override a viewer cannot make (rendered inline, see error states) |
 
 The disabled state is presentational only — it must not look like a failure or a missing feature.
-Logs/terminal driver and shell reasons are framed as expected conditions, not Runhold errors. See
+A shell-less image is not a disabled reason: Terminal stays enabled, and the panel's probe reports
+"No shell could be attached" with a custom-command fallback. Logs-driver and shell conditions are
+framed as expected conditions, not Runhold errors. See
 [Error, empty, and loading
 states](error-empty-loading-states.md#logs-support-and-shell-availability).
 

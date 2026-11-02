@@ -23,9 +23,12 @@ import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import { makeNode, makeWorkload } from '@/test/fixtures'
-import { mountWithQuery } from '@/test/mountQuery'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { listAuditEvents } from '@/api/audit'
+import { nodeKeys } from '@/api/nodes'
 
 const { route: routeMocks, router: routerMocks } = await vi.hoisted(async () => {
   const { routerHandles } = await import('@/test/mocks')
@@ -53,7 +56,8 @@ vi.mock('@/composables/useToast', async () => {
   return { useToast: () => toastSpies() }
 })
 
-vi.mock('@/api/errors', () => ({
+vi.mock('@/api/errors', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/errors')>()),
   errorMessage: (_err: unknown, fallback: string) => fallback,
 }))
 
@@ -218,6 +222,33 @@ describe('NodeDetailPage prune preview on demand', () => {
     expect(wrapper.text()).not.toContain('No preview yet.')
   })
 
+  // QA-91: the footer's figure leaves volumes out unless the policy prunes them, and says which.
+  it.each([
+    [false, 'Reclaimable: 2.0 GB · volumes excluded by default · dry-run estimate'],
+    [true, 'Reclaimable: 7.0 GB · volumes included · dry-run estimate'],
+  ])('totals the reclaimable space with volumes %s', async (volumes, footer) => {
+    sessionMocks.isAdmin.value = true
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'would_prune',
+      prune: {
+        containers: { count: 3, spaceReclaimed: 1_500_000_000 },
+        images: { count: 2, spaceReclaimed: 500_000_000 },
+        volumes: { count: 1, spaceReclaimed: 5_000_000_000 },
+      },
+      prunePolicy: { volumes, allImages: false },
+    } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    findActionBtn(wrapper, 'Run prune preview').vm.$emit('click')
+    await flushPromises()
+
+    expect(wrapper.find('.prune-foot').text()).toContain(footer)
+    expect(wrapper.find('.prune-foot').text()).not.toContain('never touched')
+    expect(wrapper.find('.prune-note').text()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
+  })
+
   it('shows a viewer the preview button, disabled, with the reason', async () => {
     const { prunePlanForNode } = await import('@/api/mutations')
     const wrapper = mountPage()
@@ -225,7 +256,7 @@ describe('NodeDetailPage prune preview on demand', () => {
 
     const cta = findActionBtn(wrapper, 'Run prune preview')
     expect(cta.props('disabled')).toBe(true)
-    expect(wrapper.text()).toContain('Prune preview requires the admin role.')
+    expect(wrapper.text()).toContain('Admin role required')
 
     cta.vm.$emit('click')
     await flushPromises()
@@ -487,7 +518,7 @@ describe('NodeDetailPage run prune', () => {
     const runPrune = wrapper.findAllComponents(ActionBtn)
       .find((btn) => btn.props('label') === 'Run prune')
 
-    expect(runPrune?.props('reason')).toBe('Running a prune requires the admin role.')
+    expect(runPrune?.props('reason')).toBe('Admin role required')
   })
 
   it('starts the run and reports it, carrying the protect override the operator opted into', async () => {
@@ -645,6 +676,28 @@ describe('NodeDetailPage navigation and capacity', () => {
 
     expect(routerMocks.push).toHaveBeenCalledTimes(3)
     expect(routerMocks.push).toHaveBeenCalledWith('/workloads/cmp_web')
+  })
+
+  // QA-93: a Compose service's name is only unique within its project, so the row carries it, in
+  // the cell and in what a screen reader hears. A Swarm stack name is already in the service name.
+  it('prefixes a Compose workload with its project, and not a Swarm one', async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [
+        makeWorkload({ id: 'cmp_web', type: 'compose', name: 'web', project: 'media' }),
+        makeWorkload({ id: 'svc_api', type: 'swarm', name: 'core_api', project: 'core' }),
+      ],
+      total: 2,
+    } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const [compose, swarm] = wrapper.findAll('tr.rowlink')
+    expect(compose!.get('td[data-label="Workload"]').text()).toBe('media/web')
+    expect(compose!.find('.proj').exists()).toBe(true)
+    expect(compose!.attributes('aria-label')).toBe('Open workload media/web')
+    expect(swarm!.get('td[data-label="Workload"]').text()).toBe('core_api')
+    expect(swarm!.attributes('aria-label')).toBe('Open workload core_api')
   })
 
   // Every kind of workload runs on a node, and only the server knows which ones without fetching
@@ -823,10 +876,38 @@ describe('NodeDetailPage recent node events', () => {
     const wrapper = mountPage()
     await flushPromises()
 
+    // QA-100: the phrase alone, as the workload's Recent activity reads it, not the audit key.
     const row = wrapper.get('.tl-row .tx').text()
-    expect(row).toContain('node.prune · would reclaim')
+    expect(row).toMatch(/^would reclaim/)
+    expect(row).not.toContain('node.prune')
     expect(row).toContain('would remove 687')
     expect(row).not.toMatch(/\d removed/)
+  })
+
+  // QA-70: the card asks for every event recorded on the node (the node_id filter), not only the
+  // ones that target it, so a container restarted here is in its history.
+  it('asks for the events recorded on the node and lists one that targets a container on it', async () => {
+    vi.mocked(listAuditEvents).mockResolvedValue({
+      events: [{
+        operationId: 'op-restart',
+        trigger: 'manual',
+        actor: 'admin',
+        targetType: 'container',
+        targetId: 'ctr-on-node-1',
+        nodeId: 'node-1',
+        action: 'container.restart',
+        result: 'success',
+        startedAt: '2026-10-17T09:00:00Z',
+      }],
+      meta: { total: 1, limit: 10, offset: 0 },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(listAuditEvents).toHaveBeenCalledWith({ nodeId: 'node-1', limit: 10 }, expect.anything())
+    expect(listAuditEvents).not.toHaveBeenCalledWith(expect.objectContaining({ targetId: 'node-1' }), expect.anything())
+    expect(wrapper.get('.tl-row .tx').text()).toContain('container.restart')
   })
 })
 
@@ -873,5 +954,46 @@ describe('NodeDetailPage relative times', () => {
       events: expect.stringContaining('went offline at 15s ago'),
     })
     expect(getNode).toHaveBeenCalledTimes(1)
+  })
+})
+
+// QA-66: a node the API cannot return gets its own empty state, not a back link over a blank page.
+// "Not found" only on a 404; any other failure says nothing about whether the node still exists.
+describe('NodeDetailPage missing node', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+  })
+
+  it.each([
+    [404, 'Node not found', "Couldn't load this node"],
+    [500, "Couldn't load this node", 'Node not found'],
+  ])('reads a %i as its own empty state', async (status, heading, notHeading) => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockRejectedValueOnce(new ApiError(status, status === 404 ? 'not_found' : 'internal_error', 'nope'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.exists()).toBe(true)
+    expect(empty.props('heading')).toBe(heading)
+    expect(empty.props('ctaTo')).toBe('/nodes')
+    expect(wrapper.text()).not.toContain(notHeading)
+  })
+  // A 404 on a refetch replaces a page already shown, though the cache still holds the last node.
+  it('replaces a loaded page when a refetch answers 404', async () => {
+    const queryClient = makeQueryClient()
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+    const wrapper = mountWithQuery(NodeDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+    expect(wrapper.text()).toContain('castor')
+
+    vi.mocked(getNode).mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+    await queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).props('heading')).toBe('Node not found')
+    expect(wrapper.findAllComponents(ActionBtn)).toHaveLength(0)
   })
 })

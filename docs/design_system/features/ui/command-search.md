@@ -45,8 +45,10 @@ current navigation model, loaded runtime inventory, user permissions, and featur
 Candidate groups:
 
 - `Go to` — generated from the canonical navigation items, not duplicated by hand.
-- `Workloads` — services, standalone containers, and later Compose workloads; labels include the
-  workload name, with image or status context as a hint when available.
+- `Workloads` — every kind: Swarm services, Compose services and standalone containers. Labels
+  are the workload name, with image context as a hint; a Compose service's hint leads with its
+  project, which is also a keyword, so `media web` finds that project's `web`. Palette actions on
+  a workload stay Swarm only.
 - `Containers` — concrete container/task instances when instance-level logs, inspect, terminal, or
   remove actions are available.
 - `Nodes` — nodes with address, role, availability, and agent-state hints.
@@ -56,7 +58,8 @@ Candidate groups:
   card, and detail-page action bars.
 - `Recent events` — audit and runtime events once event data is loaded.
 - `Maintenance` — configured jobs, manual triggers, prune previews, and digest-refresh opportunities
-  once scheduler and maintenance reports exist.
+  once scheduler and maintenance reports exist. A refresh opportunity is a Swarm service or a
+  Compose service with an available update; it opens that workload's refresh confirmation.
 
 Candidate rules:
 
@@ -87,6 +90,10 @@ review and confirmation surfaces as the action-bar buttons — they never execut
 The palette navigates the user to the relevant preflight panel; see [Actions and edge cases —
 Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Bypassing the
 preflight from the palette is not allowed.
+
+A scan's **Run now** has no confirmation to open, so its palette entry opens the job with Run now
+focused and runs nothing; the click stays with the operator. A `?confirm=run` link to a scan does
+the same. The admin and offline gates apply to the link as to the button.
 
 See [Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the
 chord-style global navigation and row-action keys.

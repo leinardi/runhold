@@ -246,6 +246,12 @@ visible on that surface.
 | cyan | `--ansi-cyan` → `--teal-5` | `--ansi-bright-cyan` → `--teal-4` |
 | white | `--ansi-white` → `--slate-3` | `--ansi-bright-white` → `--slate-0` |
 
+## Shell tokens
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--topbar-h` | 54px | Height of the top bar; the phone navigation scrim starts below it |
+
 ## Modal tokens
 
 The confirmation modal's widths and its header icon tile.

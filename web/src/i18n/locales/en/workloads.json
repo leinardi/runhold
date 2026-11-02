@@ -67,7 +67,6 @@
       "mixedImages": "{count} different images",
       "hint": {
         "agentOffline": "Agent offline",
-        "adminOnly": "Admin role required",
         "inFlight": "Update in progress — wait for completion",
         "updatePaused": "Update paused — resume or roll back the service before restarting",
         "rollbackPaused": "Rollback paused — resolve it before restarting",
@@ -151,6 +150,7 @@
         "declaredRef": "Declared",
         "noDeclaredRef": "— (no declared reference)",
         "running": "Running",
+        "specDigest": "Spec",
         "remote": "Remote",
         "serviceName": "Service name",
         "serviceId": "Service ID",
@@ -192,7 +192,6 @@
         "remove": "Remove"
       },
       "actionReason": {
-        "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
         "agentOfflineLogs": "Agent offline — log stream unavailable",
         "agentOfflineTerminal": "Agent offline — terminal unavailable",
@@ -309,7 +308,9 @@
         "exitCode": "exit {code}",
         "openHint": "open an instance for full runtime detail →",
         "openContainer": "Open container detail for {name}",
-        "openTask": "Open task details for {name}"
+        "openTask": "Open task details for {name}",
+        "historyFinished": "{open} — {state}, finished {time}",
+        "historyStarted": "{open} — {state}, started {time}"
       },
       "updateNote": {
         "current": "Running digest matches the declared reference.",
@@ -345,6 +346,7 @@
       "confirm": {
         "description": "This acts on every instance of the workload, one at a time.",
         "descriptionOne": "This acts on this instance only. Other instances of the workload are untouched.",
+        "descriptionStandalone": "This acts on this container directly. It is standalone, so nothing else is part of it.",
         "sequential": "Instances are acted on one at a time, in the order shown.",
         "transient": "This run happens in your browser. Closing or reloading this tab stops it where it is — instances already acted on stay as they are.",
         "noRollback": "Nothing is undone if a later instance fails. Completed actions stay completed.",

@@ -508,7 +508,7 @@ describe('TerminalSession resume', () => {
     await wrapper.vm.$nextTick()
 
     lastHandlers!.onClose()
-    await vi.waitFor(() => expect(wrapper.text()).toContain('admin role'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Admin role required'))
   })
 
   // A close after a definitive frame is the socket finishing, not a drop worth reconnecting.
@@ -954,6 +954,78 @@ describe('TerminalSession resume', () => {
       expect(wrapper.find('.sess-shell .how').text()).toBe('custom')
       expect(buttonNamed(wrapper, 'Use auto-detected')).toBeTruthy()
     })
+  })
+
+  // QA-120: a session resumed from memory can land detached (attached in another tab) without the
+  // server re-sending its timeout. The bar then reads the timeout remembered with the session, and
+  // with none remembered (an entry from before it was stored) it says nothing rather than "no idle
+  // timeout".
+  async function resumeIntoAnotherTab(wrapper: ReturnType<typeof mountSession>) {
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button').find((b) => b.text().includes('Resume'))!.trigger('click')
+    lastHandlers!.onError('already_attached', 'server message')
+    lastHandlers!.onClose()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('attached in another tab')
+  }
+
+  it('shows a remembered session\'s idle timeout when it resumes detached', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    const second = mountSession()
+    await resumeIntoAnotherTab(second)
+
+    expect(second.text()).toContain('idle timeout 30m · resumable')
+  })
+
+  it('shows no idle-timeout label while the timeout is unknown', async () => {
+    window.sessionStorage.setItem(storageKeyFor('ctr-1'), JSON.stringify({ sessionId: 'sess-old', attachmentId: 'att-old' }))
+    const wrapper = mountSession()
+    await resumeIntoAnotherTab(wrapper)
+
+    expect(wrapper.text()).not.toContain('idle timeout')
+  })
+
+  it('shows no idle-timeout label for a session that never started', async () => {
+    const wrapper = mountSession()
+    lastHandlers!.onError('internal', 'failed to start terminal session')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('failed to start terminal session')
+    expect(wrapper.text()).not.toContain('idle timeout')
+  })
+
+  // The remembered timeout belongs to the remembered session: a new session started instead, which
+  // then fails, never ran, and a resume the server refuses as gone has nothing left to time out.
+  it('drops the remembered timeout when a new session is started instead and fails', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+    await second.findAll('button').find((b) => b.text().includes('New session'))!.trigger('click')
+    lastHandlers!.onError('internal', 'failed to start terminal session')
+    await second.vm.$nextTick()
+
+    expect(second.text()).toContain('failed to start terminal session')
+    expect(second.text()).not.toContain('idle timeout')
+  })
+
+  it('drops the remembered timeout when the server no longer knows the resumed session', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+    await second.findAll('button').find((b) => b.text().includes('Resume'))!.trigger('click')
+    lastHandlers!.onError('session_not_found', 'gone')
+    await second.vm.$nextTick()
+
+    expect(second.text()).not.toContain('idle timeout')
   })
 
   it('shows the idle timeout the server reported', async () => {

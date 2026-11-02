@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { getNode, nodeKeys } from '@/api/nodes'
 import { agentServesOwnLogs, isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useNodeDiskPressure } from '@/composables/useProblems'
+import { isNotFoundError } from '@/api/errors'
 
 const PERCENT = 100
 
@@ -38,7 +39,7 @@ export function useNodeDetailQueries(nodeId: MaybeRefOrGetter<string>) {
   const { t } = useI18n()
   const id = computed(() => toValue(nodeId))
 
-  const { data: node, isPending } = useQuery({
+  const { data: node, isPending, isError: nodeErrored, error: nodeError } = useQuery({
     queryKey: computed(() => nodeKeys.detail(id.value)),
     queryFn: ({ signal }) => getNode(id.value, signal),
   })
@@ -87,6 +88,8 @@ export function useNodeDetailQueries(nodeId: MaybeRefOrGetter<string>) {
   return {
     node,
     isPending,
+    nodeErrored,
+    nodeNotFound: computed(() => isNotFoundError(nodeError.value)),
     isOffline,
     isLeader,
     agentLogsUnavailable,

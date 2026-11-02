@@ -17,8 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick, reactive, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import AppShell from './AppShell.vue'
 import {
   __resetRuntimePanel,
@@ -29,6 +30,11 @@ import {
 import { mountWithI18n } from '@/test/mount'
 import type { Agent } from '@/api/agents'
 import { makeAgent } from '@/test/fixtures'
+import { stubViewport } from '@/test/viewport'
+import { useSidebar } from '@/composables/useSidebar'
+import drawerSource from './MobileNavDrawer.vue?raw'
+import topbarSource from './Topbar.vue?raw'
+import sidebarSource from './Sidebar.vue?raw'
 
 // Mutable refs controlled per test
 const mockOfflineAgents = ref<Agent[]>([])
@@ -49,22 +55,21 @@ vi.mock('@/composables/useOfflineAgents', () => ({
     degradedAgentCount: { value: mockDegradedAgents.value.length },
   }),
 }))
-vi.mock('@/composables/useSidebar', () => ({
-  useSidebar: () => ({ collapsed: ref(false), mobileOpen: ref(false), closeMobile: vi.fn() }),
-}))
 vi.mock('@/composables/useKeyboardNav', () => ({ useKeyboardNav: vi.fn() }))
 vi.mock('@/composables/useEventStream', () => ({ useEventStream: vi.fn(), suspendEventStream: vi.fn() }))
 const mockIsUnreachable = ref(false)
 const mockIsReconnecting = ref(false)
 const mockRetryAt = ref<number | null>(null)
 const authMocks = vi.hoisted(() => ({ required: { value: false } }))
+// The real streamDegraded, for the one describe that asks what a fresh load shows (QA-104).
+const streamMocks = vi.hoisted(() => ({ degraded: null as { value: boolean } | null }))
 vi.mock('@/composables/useConnectionState', () => ({
   isAuthRequired: authMocks.required,
   useConnectionState: () => ({
     isAuthRequired: authMocks.required,
     authScheme: { value: 'basic' },
     isUnreachable: mockIsUnreachable,
-    streamDegraded: ref(false),
+    streamDegraded: streamMocks.degraded ?? ref(false),
     isReconnecting: mockIsReconnecting,
     retryAt: mockRetryAt,
     retryAttempt: ref(2),
@@ -74,7 +79,7 @@ vi.mock('@/composables/useControllerProbe', () => ({ useControllerProbe: () => u
 vi.mock('@/composables/useTimeFormat', () => ({
   formatRelative: (ts: string) => `${ts}-rel`,
 }))
-const mockRoute = reactive({ path: '/workloads' })
+const mockRoute = reactive({ path: '/workloads', fullPath: '/workloads' })
 vi.mock('vue-router', async () => {
   const { routerLinkStub } = await import('@/test/stubs')
   return {
@@ -321,5 +326,162 @@ describe('AppShell / runtime panel', () => {
 
     expect(document.activeElement).toBe(wrapper.get('main.shell__content').element)
     wrapper.element.remove()
+  })
+})
+
+// QA-102: every page starts with a skip link (accessibility.md) that lands on the content.
+describe('AppShell / skip link', () => {
+  it('is the first focusable element and moves focus to main', async () => {
+    const wrapper = mountWithI18n(AppShell, { stubs, slots: { default: '<div class="content"/>' }, attach: true })
+    const link = wrapper.get('a.skip-link')
+
+    expect(wrapper.element.querySelector('a, button, [tabindex]:not([tabindex="-1"])')).toBe(link.element)
+    expect(link.text()).toBe('Skip to content')
+    expect(link.attributes('href')).toBe('#main-content')
+
+    await link.trigger('click')
+
+    expect(document.activeElement).toBe(wrapper.get('main#main-content').element)
+    wrapper.unmount()
+  })
+})
+
+// QA-76: on a phone the navigation is a modal sheet. Closed, it is not rendered, so Tab never walks
+// its links off-screen; open, Esc closes it and hands focus back; a navigation closes it.
+describe('AppShell / mobile navigation', () => {
+  const { mobileOpen } = useSidebar()
+
+  beforeEach(() => {
+    stubViewport(true)
+    mobileOpen.value = false
+    mockRoute.fullPath = '/workloads'
+    authMocks.required.value = false
+    mockIsUnreachable.value = false
+  })
+
+  afterEach(() => {
+    mobileOpen.value = false
+    vi.unstubAllGlobals()
+  })
+
+  // A sidebar with one link, so focus has a nav item to land on and a link can be picked.
+  const SidebarStub = { name: 'Sidebar', template: '<nav><a class="sidebar__link" href="/workloads">Workloads</a></nav>' }
+
+  function mountPhone() {
+    return mountWithI18n(AppShell, {
+      stubs: { ...stubs, Sidebar: SidebarStub },
+      slots: { default: '<div class="content"/>' },
+      attach: true,
+    })
+  }
+
+  it('renders no navigation while the sheet is closed', () => {
+    const wrapper = mountPhone()
+
+    expect(wrapper.findComponent(SidebarStub).exists()).toBe(false)
+    expect(document.querySelector('#mobile-nav')).toBeNull()
+  })
+
+  it('opens as a labelled sheet with a Close button, and Esc closes it and returns focus', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    mountPhone()
+
+    mobileOpen.value = true
+    await flushPromises()
+    const sheet = document.querySelector<HTMLElement>('#mobile-nav')!
+    expect(sheet.getAttribute('role')).toBe('dialog')
+    expect(sheet.querySelector('.mobile-nav__close')!.getAttribute('aria-label')).toBe('Close navigation')
+    expect(document.activeElement).toBe(sheet.querySelector('a.sidebar__link'))
+
+    sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(mobileOpen.value).toBe(false)
+    expect(document.querySelector('#mobile-nav')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  it('closes from its Close button', async () => {
+    mountPhone()
+    mobileOpen.value = true
+    await flushPromises()
+
+    document.querySelector<HTMLButtonElement>('.mobile-nav__close')!.click()
+    await flushPromises()
+
+    expect(mobileOpen.value).toBe(false)
+  })
+
+  it('closes when a link to the page already open is picked', async () => {
+    mountPhone()
+    mobileOpen.value = true
+    await flushPromises()
+
+    document.querySelector<HTMLAnchorElement>('#mobile-nav a.sidebar__link')!.click()
+    await flushPromises()
+
+    expect(mockRoute.fullPath).toBe('/workloads')
+    expect(mobileOpen.value).toBe(false)
+  })
+
+  it('closes when the route changes', async () => {
+    mountPhone()
+    mobileOpen.value = true
+    await flushPromises()
+
+    mockRoute.fullPath = '/containers'
+    await flushPromises()
+
+    expect(mobileOpen.value).toBe(false)
+  })
+})
+
+// jsdom has no layout. A position: fixed sidebar would leave the sheet zero wide and its Close button
+// off-screen, so on a phone the sidebar flows inside the sheet. The scrim covers the sticky detail band
+// and the fixed action bar, and starts below the top bar, which stays visible.
+describe('MobileNavDrawer / layout', () => {
+  it('lets the sidebar give the sheet its width, below the Close button', () => {
+    const phone = sidebarSource.slice(sidebarSource.indexOf('@media (max-width: 768px)'))
+    expect(phone).not.toMatch(/position: fixed|translateX/)
+  })
+
+  it('dims every page layer but leaves the top bar uncovered', () => {
+    const scrim = /\.mobile-nav__scrim \{([^}]*)\}/.exec(drawerSource)![1]
+    expect(scrim).toContain('inset: var(--topbar-h) 0 0;')
+    expect(scrim).toContain('z-index: var(--z-overlay);')
+    expect(topbarSource).toMatch(/\.topbar \{[^}]*height: var\(--topbar-h\);/)
+  })
+})
+
+// QA-104: before the stream's first connect nothing has been lost, so a fresh load shows no "live
+// updates paused" banner. It appears if 3 s pass with no connect.
+describe('AppShell / first load', () => {
+  afterEach(async () => {
+    const actual = await vi.importActual<typeof import('@/composables/useConnectionState')>('@/composables/useConnectionState')
+    actual.__resetStreamGrace()
+    streamMocks.degraded = null
+    vi.useRealTimers()
+  })
+
+  it('shows no stream banner on first render, and shows it once the grace runs out', async () => {
+    vi.useFakeTimers()
+    const actual = await vi.importActual<typeof import('@/composables/useConnectionState')>('@/composables/useConnectionState')
+    actual.streamConnected.value = false
+    actual.__resetStreamGrace()
+    actual.beginStreamGrace()
+    streamMocks.degraded = actual.streamDegraded
+    authMocks.required.value = false
+    mockIsUnreachable.value = false
+
+    const wrapper = mountShell()
+    await nextTick()
+    expect(wrapper.find('.error-banner-stub').exists()).toBe(false)
+
+    vi.advanceTimersByTime(3_000)
+    await nextTick()
+    expect(wrapper.find('.error-banner-stub').exists()).toBe(true)
   })
 })
