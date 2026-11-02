@@ -399,7 +399,7 @@ its own grid, built from its backing containers rather than from a service:
 | Configuration metadata | Container labels and environment variable **names** |
 | Logs support | The instance's log driver |
 | Instances | One row per backing container; a row opens Container Detail |
-| Recent activity | Runhold actions recorded against the backing containers |
+| Recent activity | Runhold actions recorded against the workload itself (a digest refresh is) and against its backing containers, newest first; a refresh stays listed after it replaced the container |
 
 **Update & rollback forensics, digest refresh history and placement constraints are absent, not
 empty.** None of them exists for a Compose service or a standalone container, and an empty panel

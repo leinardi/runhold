@@ -832,6 +832,32 @@ describe('NodeDetailPage recent node events', () => {
     expect(row).toContain('would remove 687')
     expect(row).not.toMatch(/\d removed/)
   })
+
+  // QA-70: the card asks for every event recorded on the node (the node_id filter), not only the
+  // ones that target it, so a container restarted here is in its history.
+  it('asks for the events recorded on the node and lists one that targets a container on it', async () => {
+    vi.mocked(listAuditEvents).mockResolvedValue({
+      events: [{
+        operationId: 'op-restart',
+        trigger: 'manual',
+        actor: 'admin',
+        targetType: 'container',
+        targetId: 'ctr-on-node-1',
+        nodeId: 'node-1',
+        action: 'container.restart',
+        result: 'success',
+        startedAt: '2026-10-17T09:00:00Z',
+      }],
+      meta: { total: 1, limit: 10, offset: 0 },
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(listAuditEvents).toHaveBeenCalledWith({ nodeId: 'node-1', limit: 10 }, expect.anything())
+    expect(listAuditEvents).not.toHaveBeenCalledWith(expect.objectContaining({ targetId: 'node-1' }), expect.anything())
+    expect(wrapper.get('.tl-row .tx').text()).toContain('container.restart')
+  })
 })
 
 // The node is refetched far less often than a seconds-counted age moves, so each of these ages runs

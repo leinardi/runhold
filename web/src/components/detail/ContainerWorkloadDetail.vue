@@ -36,10 +36,10 @@ import { useQuery } from '@tanstack/vue-query'
 import { Boxes, Layers, MapPin, ScrollText, Settings2 } from '@lucide/vue'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectContainer, type Container } from '@/api/containers'
-import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
 import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
+import { useWorkloadAuditEvents } from '@/composables/useWorkloadAuditEvents'
 import { inspectEnvNames, inspectLogDriver, inspectMounts, inspectNetworks, inspectPorts } from '@/lib/containerInspect'
 import Section from './Section.vue'
 import InstancesSection from './InstancesSection.vue'
@@ -104,31 +104,7 @@ const { data: inspectData } = useQuery({
   enabled: computed(() => !!representative.value),
 })
 
-// Audit is per target, and these workloads' actions are recorded against the container they ran
-// against. Capped so a large project does not turn one page load into a request per instance.
-const AUDIT_INSTANCE_CAP = 5
-
-const auditTargets = computed(() =>
-  instances.value.slice(0, AUDIT_INSTANCE_CAP).map((c) => c.containerId),
-)
-
-const { data: auditData } = useQuery({
-  queryKey: computed(() => auditKeys.workloadInstances(auditTargets.value)),
-  queryFn: async ({ signal }) => {
-    const pages = await Promise.all(
-      auditTargets.value.map((id) => listAuditEvents({ targetId: id, limit: 5 }, signal)),
-    )
-
-    return pages.flatMap((page) => page.events)
-  },
-  enabled: computed(() => auditTargets.value.length > 0),
-})
-
-const activityEvents = computed<AuditEvent[]>(() =>
-  [...(auditData.value ?? [])]
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .slice(0, 5),
-)
+const activityEvents = useWorkloadAuditEvents(() => props.workload.id, instances)
 
 const envNames = computed(() => inspectEnvNames(inspectData.value))
 const mounts = computed(() => inspectMounts(inspectData.value))

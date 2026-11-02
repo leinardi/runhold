@@ -45,9 +45,11 @@ const detailText = useAuditDetailText()
 
 const EVENT_LIMIT = 10
 
+// Every event recorded on this node, not only those that target it: a container restart, a
+// terminal session or a network removal here is this node's history as much as a prune is.
 const { data: auditData } = useQuery({
-  queryKey: computed(() => auditKeys.list({ targetId: props.nodeId, limit: EVENT_LIMIT })),
-  queryFn: ({ signal }) => listAuditEvents({ targetId: props.nodeId, limit: EVENT_LIMIT }, signal),
+  queryKey: computed(() => auditKeys.list({ nodeId: props.nodeId, limit: EVENT_LIMIT })),
+  queryFn: ({ signal }) => listAuditEvents({ nodeId: props.nodeId, limit: EVENT_LIMIT }, signal),
 })
 
 const auditEvents = computed(() => auditData.value?.events ?? [])
