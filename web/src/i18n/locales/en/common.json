@@ -8,6 +8,7 @@
     "done": "Done",
     "loading": "Loading…",
     "close": "Close",
+    "adminRequired": "Admin role required",
     "action": {
       "viewInActivity": "View in activity",
       "clearSearch": "Clear search"

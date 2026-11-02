@@ -305,12 +305,12 @@ Right side action bar (`role="toolbar"`), in render order:
 | Action | State | Notes |
 | --- | --- | --- |
 | Logs | Agent-gated | Opens the runtime panel on Logs; disabled-with-reason when the agent is offline. |
-| Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task (`No running task to attach to`, whenever the workload reports zero running — on the card, the detail page and the palette alike). A terminal opened into a container that stopped meanwhile says the container is not running, never that the image has no shell. Not a milestone stub. |
+| Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), or there is no running task (`No running task to attach to`, whenever the workload reports zero running — on the card, the detail page and the palette alike). A shell-less image does not disable it: the panel probes for a shell and, finding none, says "No shell could be attached" and offers a custom command. A terminal opened into a container that stopped meanwhile says the container is not running, never that the image has no shell. Not a milestone stub. |
 | Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. A moving rollout reads "Update in progress — wait for completion"; a paused one never completes on its own, so it reads "Update paused — resume or roll back the service before restarting", or "Rollback paused — resolve it before restarting" for a paused rollback. Refresh digest names a paused rollout the same way, "before refreshing". |
-| Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
+| Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh operation, so the button stays visible and disabled with the server's type reason ("Unavailable — nothing declares a standalone container"), which the server gives before any pin. |
 | Inspect | Enabled | Opens `RuntimePanel`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
-| ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned, `major`, and registry-failure states do not show this action — see `forceRefreshEligible()` and the eligibility rationale in the progressive-enrichment table. |
+| ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned, `major`, and registry-failure states do not show this action — see `forceRefreshEligible()` and the eligibility rationale in the progressive-enrichment table. Like Restart, it waits for a moving rollout ("Update in progress — wait for completion") and asks a paused one to resume or roll back first ("Update paused — resume or roll back the service before refreshing", or "Rollback paused — resolve it before refreshing"). |
 | ⋯ Stop | Conditional | Standalone / Compose workloads only; agent-gated. |
 | ⋯ Remove | Agent + protect-label-gated | Dangerous-action confirmation. |
 
@@ -327,7 +327,6 @@ so the state is never conveyed by color alone:
 | Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
 | Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |
 | Job completed | `info` | `mode === 'job' && status === 'complete'`. No auto restart/update. |
-| Distroless / no shell | `info` | `service.noShell` — terminal cannot attach; expected, not a failure. |
 | Unsupported log driver | `warn` | `logsAvailable === false` (LogDriver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
@@ -399,7 +398,7 @@ its own grid, built from its backing containers rather than from a service:
 | Configuration metadata | Container labels and environment variable **names** |
 | Logs support | The instance's log driver |
 | Instances | One row per backing container; a row opens Container Detail |
-| Recent activity | Runhold actions recorded against the backing containers |
+| Recent activity | Runhold actions recorded against the workload itself (a digest refresh is) and against its backing containers, newest first; a refresh stays listed after it replaced the container |
 
 **Update & rollback forensics, digest refresh history and placement constraints are absent, not
 empty.** None of them exists for a Compose service or a standalone container, and an empty panel
@@ -443,10 +442,13 @@ empty page.
 | Runtime resources | CPU and memory usage when metrics exist; published ports, networks, mounts | CPU and memory when metrics exist; ports, networks, mounts from backing containers | CPU and memory when metrics exist; ports, networks, mounts |
 | Configuration metadata | Service labels, environment variable names with values redacted, configs, secret metadata by name/ID only | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
 | Recent activity | Docker service/task events, Runhold actions, notifications, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
-| Last action | Most recent Runhold action and result | Most recent Runhold action and result | Most recent Runhold action and result |
+| Last action | Most recent Runhold action and result: the outcome phrase Activity shows for it, else the error it reported, else its action name, then its result and when ("rolling restart · Succeeded · 14m ago"). Recent activity rows read the same way | Same | Same |
 
 A Swarm service's status follows these rules:
 
+- **A replicated service scaled to zero.** It desires no replicas and runs none, so it is
+  `scaled-down` ("Scaled to 0"), in the neutral tone: no task exited and nothing failed, an
+  operator chose zero. It sorts with the steady workloads and is never in Needs attention.
 - **A service with nothing running.** It is `pending` while every live task is still on its way:
   new, pending, assigned, accepted, ready, preparing or starting. A task that failed or was
   rejected in the last 30 minutes makes it `failed`. That is the crash-loop window the problems
@@ -475,7 +477,8 @@ A Compose or standalone workload's status reads each instance the way the contai
 - **Every instance stopped deliberately** (exit 137 or 143 with no OOM kill and no engine error)
   makes it `stopped`, in the neutral tone. It is not a failure and is not in Needs attention.
 - **Nothing running, and the instances ended in a mix of deliberate stops and clean exits** reads
-  `exited`, as does a Swarm service scaled to zero.
+  `exited`, as does a global Swarm service no node is eligible for. A replicated service scaled to
+  zero is `scaled-down` instead (above).
 
 Do not show secret values, registry credentials, terminal session contents, or environment variable
 values. Secret/config references are metadata only. Any field that is unavailable from the Docker
@@ -517,7 +520,7 @@ remains visible and marked stale.
 | Registry auth/rate-limit/platform failure | Show the classified image-check failure and the policy outcome rather than a generic `unknown`. |
 | Digest-pinned image | Explain that the image is immutable or monitor-only and that refresh is unavailable unless policy explicitly allows otherwise. |
 | Unsupported logging driver | Logs action opens or explains the unsupported-driver state; it must not look like an empty log stream. |
-| Distroless/no shell | Terminal failure explains that no shell exists and is not treated as a Runhold failure. |
+| Distroless/no shell | Terminal stays enabled. Its probe finds no shell candidate and the panel says "No shell could be attached", as an image property and not a Runhold failure, and offers a custom command. |
 
 ### Instances
 
@@ -535,6 +538,10 @@ Recommended columns:
 | Health / error | Health, task error, or exit code summary | The most telling fact first: the engine error, an OOM kill, the live health verdict, the exit code once the container has ended (never while it runs), then restarts | The same as a Compose service's |
 | Age | Uptime, started age, or finished age | Uptime or started age | Uptime or started age |
 | Image | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary |
+
+A Compose service's `docker compose run` one-offs (`com.docker.compose.oneoff=True`) are not its
+instances: they are listed on Containers only, and the Instances section, its count and a
+multi-instance run's before-and-after membership check all leave them out.
 
 Instances interaction rules:
 

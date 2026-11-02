@@ -24,7 +24,9 @@ workload row is focused, the overlay shows `L` Logs, `T` Terminal, etc.).
 ## Conflict Rule
 
 Shortcuts must never fire while a text input, textarea, code editor, or terminal pane is focused.
-Use the standard `Esc` to drop focus before issuing a shortcut.
+`Esc` in a search field takes two steps: in a field with text it clears the search and keeps focus;
+in an empty field it leaves the field, so `j`/`k` and the action letters reach the list again.
+Neither press also gives up the list's focused row.
 
 Two further cases follow from the same principle — a shortcut may not take a key its target already
 owns:
@@ -72,7 +74,7 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 | --- | --- |
 | `j` | Move focus to the next row. |
 | `k` | Move focus to the previous row. |
-| `Enter` | Open the focused row's detail view. |
+| `Enter` | Open the focused row's detail view. On Resources only an Images row responds, by expanding; the `?` overlay lists `Enter` only where it does something, with what it does. |
 | `Esc` | Close the runtime panel (full screen → docked → closed); or back to list — leaving the focused row. Each panel, drawer and dialog dismisses itself on `Esc`; the global handler only gives up row focus, and it is inert while any dialog is open, so one keypress never closes two things. |
 
 ## Row and Detail Actions

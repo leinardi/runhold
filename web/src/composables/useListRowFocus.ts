@@ -18,7 +18,7 @@
  */
 
 import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { useShortcutContext } from './useShortcutContext'
+import { useShortcutContext, type ShortcutOpenLabel } from './useShortcutContext'
 import { useRowShortcuts, type RowActions } from './useRowShortcuts'
 
 // The list half of the shortcut contract (docs/features/ui/keyboard-shortcuts.md): j/k move between
@@ -52,6 +52,8 @@ interface ListRowFocusOptions<TTarget, TCtx> {
   // destination that can disagree with the card's own. Returning false declines a particular row,
   // for a list where only some rows open anything.
   open?: (id: string) => boolean | void
+  // How the `?` overlay describes Enter here; see ShortcutListNav.
+  openLabel?: MaybeRefOrGetter<ShortcutOpenLabel | null>
   // The letter actions (L/T/I/R/X) of the focused row, for a list whose rows are entities with an
   // action bar of their own. Omitted by a list whose rows have none.
   actions?: RowActions<TTarget, TCtx>
@@ -75,7 +77,7 @@ export function useListRowFocus<TTarget = never, TCtx = never>(options: ListRowF
   const focusedId = ref<string | null>(null)
   const { registerListNav } = useShortcutContext()
 
-  registerListNav({ rows: options.rows, focusedId, open: options.open })
+  registerListNav({ rows: options.rows, focusedId, open: options.open, openLabel: options.openLabel })
   if (options.actions) useRowShortcuts(options.actions, focusedId)
 
   const rowIds = computed(() => toValue(options.rows))

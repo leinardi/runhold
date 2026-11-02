@@ -92,6 +92,25 @@ describe('useKeyboardNav / onKeyDown', () => {
     expect(mockPush).toHaveBeenCalledWith('/')
   })
 
+  // QA-109: the spec gives the second key one second (keyboard-shortcuts.md).
+  it('lets the g chord expire after 1 s', () => {
+    vi.useFakeTimers()
+    try {
+      fireKey({ key: 'g' })
+      vi.advanceTimersByTime(999)
+      fireKey({ key: 'w' })
+      expect(mockPush).toHaveBeenCalledWith('/workloads')
+
+      mockPush.mockClear()
+      fireKey({ key: 'g' })
+      vi.advanceTimersByTime(1000)
+      fireKey({ key: 'w' })
+      expect(mockPush).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('g then w navigates to /workloads', () => {
     fireKey({ key: 'g' })
     fireKey({ key: 'w' })

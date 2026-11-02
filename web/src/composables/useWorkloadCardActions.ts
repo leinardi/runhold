@@ -143,7 +143,6 @@ export function useWorkloadCardActions(workloadSource: MaybeRefOrGetter<Workload
     dialog,
     isSwarm,
     serviceId,
-    inFlight,
     gate,
     handleRestart,
     confirmRestart,

@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { useI18n } from 'vue-i18n'
 import {
   Copy,
@@ -209,35 +210,44 @@ const imageLabel = computed(() =>
         />
         <DropdownMenu>
           <DetailMoreBtn :label="t('workloads.detail.action.moreActions', { name: workload.name })" />
-          <DropdownMenuContent>
+          <DropdownMenuContent :collision-padding="MENU_COLLISION_PADDING">
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
             </DropdownMenuItem>
             <DropdownMenuItem
               v-if="actions.forceRefreshOffered"
               :disabled="actions.forceRefresh.disabled"
-              :title="actions.forceRefresh.reason"
               @click="emit('forceRefresh')"
             >
               <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
+              <span
+                v-if="actions.forceRefresh.disabled && actions.forceRefresh.reason"
+                class="ovf-hint"
+              >{{ actions.forceRefresh.reason }}</span>
             </DropdownMenuItem>
             <!-- A container can be stopped; a Swarm service has no stopped state to put it in. -->
             <DropdownMenuItem
               v-if="actions.stopOffered"
               :disabled="actions.stop.disabled"
-              :title="actions.stop.reason"
               @click="emit('stop')"
             >
               <Square :size="15" /> {{ t('workloads.detail.action.stop') }}
+              <span
+                v-if="actions.stop.disabled && actions.stop.reason"
+                class="ovf-hint"
+              >{{ actions.stop.reason }}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               class="item-danger"
               :disabled="actions.remove.disabled"
-              :title="actions.remove.reason"
               @click="emit('remove')"
             >
               <Trash2 :size="15" /> {{ t('workloads.detail.action.remove') }}
+              <span
+                v-if="actions.remove.disabled && actions.remove.reason"
+                class="ovf-hint"
+              >{{ actions.remove.reason }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -22,6 +22,7 @@ import { XCircle } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '@/api/types.gen'
+import { NO_VALUE } from '@/lib/statsFormat'
 import ConditionBadge from './ConditionBadge.vue'
 import RelTime from './RelTime.vue'
 import StatusBadge from './StatusBadge.vue'
@@ -96,7 +97,7 @@ const rollbackStatus = computed(() => {
       <span class="v mono">{{ forensics!.resolvedDigest }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.previousSpec') }}</span>
-      <span class="v mono faint">{{ forensics!.previousImage }}</span>
+      <span class="v mono faint">{{ forensics!.previousImage || NO_VALUE }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.updateState') }}</span>
       <span class="v update-state-cell">

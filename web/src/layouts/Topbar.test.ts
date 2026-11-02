@@ -17,10 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { ref } from 'vue'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
+import { MOBILE_NAV_ID, useSidebar } from '@/composables/useSidebar'
 import { mountWithI18n } from '@/test/mount'
 import { __resetRuntimePanel, openRuntimePanel } from '@/composables/useRuntimePanel'
 
@@ -50,10 +53,6 @@ vi.mock('@/composables/useConnectionState', () => ({
     retryAt: ref(null),
     retryAttempt: ref(0),
   }),
-}))
-
-vi.mock('@/composables/useSidebar', () => ({
-  useSidebar: () => ({ toggleMobile: vi.fn() }),
 }))
 
 vi.mock('@/composables/useCommandPalette', () => ({
@@ -115,6 +114,16 @@ describe('Topbar refresh button', () => {
     invalidateQueries.mockClear()
     isUnreachable.value = false
     connectionState.value = 'connected'
+  })
+
+  // The configs and secrets resync is by design (QA round 2): the tooltip says what Refresh reads,
+  // and when objects made outside Runhold arrive.
+  it('says it re-reads the controller, and when outside configs and secrets appear', () => {
+    const wrapper = mountWithI18n(Topbar, { stubs })
+
+    const title = wrapper.get('button[aria-label*="Refresh backend data"]').attributes('title')
+    expect(title).toContain('Re-read the controller')
+    expect(title).toContain('Configs and secrets made outside Runhold appear within about 5 minutes')
   })
 
   it('invalidates all queries on refresh', async () => {
@@ -334,5 +343,38 @@ describe('Topbar account chip', () => {
 
     expect(popoverText()).toContain('oidc')
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+  })
+})
+
+// QA-103: at 768 px and below every top-bar control is a 44px touch target (viewports.md). jsdom
+// applies no stylesheet, so the rule is what is pinned here; measured in Chromium at 390 px.
+describe('Topbar touch targets on a phone', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/layouts/Topbar.vue'), 'utf8')
+  const phone = source.slice(source.indexOf('@media (max-width: 768px)'))
+
+  it('makes the hamburger, refresh, theme and health controls 44px', () => {
+    expect(phone).toMatch(/\.topbar__health,\s*\.topbar__hamburger,\s*\.topbar__icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/)
+  })
+})
+
+// QA-76: the hamburger says whether the navigation sheet is open, which sheet it controls, and what
+// a press will do.
+describe('Topbar hamburger', () => {
+  it('reports the navigation sheet closed, then open, and names the action a press takes', async () => {
+    const { mobileOpen } = useSidebar()
+    mobileOpen.value = false
+    const wrapper = mountWithI18n(Topbar, { stubs })
+    const hamburger = wrapper.get('.topbar__hamburger')
+
+    expect(hamburger.attributes('aria-expanded')).toBe('false')
+    expect(hamburger.attributes('aria-controls')).toBe(MOBILE_NAV_ID)
+    expect(hamburger.attributes('aria-label')).toBe('Open navigation')
+
+    await hamburger.trigger('click')
+
+    expect(mobileOpen.value).toBe(true)
+    expect(hamburger.attributes('aria-expanded')).toBe('true')
+    expect(hamburger.attributes('aria-label')).toBe('Close navigation')
+    mobileOpen.value = false
   })
 })

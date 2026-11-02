@@ -160,6 +160,31 @@ describe('ContainerCard', () => {
     expect(wrapper.get('.ccard-id .sub').text()).toMatch(/Uptime 3[89]s$/)
   })
 
+  // QA-118: a stopped container keeps its last StartedAt, which read as a running uptime. Only a live
+  // container has one; every other state shows a dash.
+  it.each([
+    ['failed', { status: 'exited', exitCode: 1 }],
+    ['stopped', { status: 'exited', exitCode: 137 }],
+    ['complete', { status: 'exited', exitCode: 0 }],
+    ['pending', { status: 'created', exitCode: null }],
+  ])('shows no uptime for a %s container', (_, facts) => {
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container: { ...container, ...facts, startedAt: new Date(Date.now() - 38_000).toISOString() }, workload: { id: 'api', type: 'swarm' } },
+      stubs,
+    })
+
+    expect(wrapper.get('.ccard-id .sub').text()).toMatch(/Uptime —$/)
+  })
+
+  it.each(['paused', 'restarting'])('shows the uptime of a %s container', (status) => {
+    const wrapper = mountWithI18n(ContainerCard, {
+      props: { container: { ...container, status, startedAt: new Date(Date.now() - 38_000).toISOString() }, workload: { id: 'api', type: 'swarm' } },
+      stubs,
+    })
+
+    expect(wrapper.get('.ccard-id .sub').text()).toMatch(/Uptime 3[89]s$/)
+  })
+
   it('opens container detail on Enter', async () => {
     mocks.push.mockClear()
 
@@ -243,7 +268,7 @@ describe('ContainerCard terminal action gating', () => {
 
     const btn = terminalButton(wrapper)
     expect(btn.attributes('aria-disabled')).toBeDefined()
-    expect(reasonOf(wrapper, btn)).toBe('Admin role required for terminal access')
+    expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
   it('enables Terminal for an admin on a running container', () => {

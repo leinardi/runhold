@@ -64,6 +64,9 @@ const config = computed(() => {
     // scheduler shut down to replace. Neutral, like exited.
     case 'stopped':
       return { icon: Square, cls: 'status--muted', label: t('badges.status.stopped'), pulse: false }
+    // A replicated service scaled to zero: chosen, not exited (QA-132). Neutral, like exited.
+    case 'scaled-down':
+      return { icon: Square, cls: 'status--muted', label: t('badges.status.scaledDown'), pulse: false }
     case 'replaced':
       return { icon: ArrowLeftRight, cls: 'status--muted', label: t('badges.status.replaced'), pulse: false }
     default:

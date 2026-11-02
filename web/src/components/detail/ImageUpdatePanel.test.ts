@@ -59,10 +59,10 @@ describe('ImageUpdatePanel', () => {
   })
 
   it('ends with the server sentence when a digest refresh is unavailable', () => {
-    const wrapper = mountPanel({ updateState: 'monitor', refreshUnavailable: 'digest refresh is not available for this workload type' })
+    const wrapper = mountPanel({ updateState: 'monitor', refreshUnavailable: 'Unavailable — nothing declares a standalone container' })
 
     expect(wrapper.find('.um').text()).toBe('Runhold observes this workload but will not act on it.')
-    expect(wrapper.find('.spec-note').text()).toBe('digest refresh is not available for this workload type')
+    expect(wrapper.find('.spec-note').text()).toBe('Unavailable — nothing declares a standalone container')
   })
 
   it('says a registry failure in its own words, not as a missing state', () => {
@@ -76,5 +76,13 @@ describe('ImageUpdatePanel', () => {
     const wrapper = mountPanel({ imageRefs: ['nginx:1.26', 'nginx:1.27'], runningDigest: null })
 
     expect(wrapper.findAll('.digline .tag').map(tag => tag.text())).toEqual(['Image 1 of 2', 'Image 2 of 2'])
+  })
+
+  // QA-100: with no task running the digest is the service spec's, so it is not called Running.
+  it('labels the digest Spec when it comes from the service spec, Running otherwise', () => {
+    expect(mountPanel({ updateState: 'current', digestSource: 'spec' }).findAll('.digline .tag').map(tag => tag.text()))
+      .toEqual(['Declared', 'Spec'])
+    expect(mountPanel({ updateState: 'current', digestSource: 'running' }).findAll('.digline .tag').map(tag => tag.text()))
+      .toEqual(['Declared', 'Running'])
   })
 })

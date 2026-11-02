@@ -79,20 +79,27 @@ const { t } = useI18n()
           {{ memText }}
         </div>
       </div>
-      <div class="rt-stat">
+      <!-- A count only when there is one: with none, the table below already says so (QA-100). -->
+      <div
+        v-if="ports.length"
+        class="rt-stat"
+      >
         <div class="rk">
           {{ t('workloads.detail.fields.ports') }}
         </div>
         <div class="rv mono">
-          {{ ports.length || '—' }}
+          {{ ports.length }}
         </div>
       </div>
-      <div class="rt-stat">
+      <div
+        v-if="mounts.length"
+        class="rt-stat"
+      >
         <div class="rk">
           {{ t('workloads.detail.fields.mounts') }}
         </div>
         <div class="rv mono">
-          {{ mounts.length || '—' }}
+          {{ mounts.length }}
         </div>
       </div>
     </div>

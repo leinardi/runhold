@@ -62,6 +62,7 @@ const policySourceLabel = computed(() => {
     <ImageUpdatePanel
       :image-refs="[service.imageRef]"
       :running-digest="service.imageDigest"
+      :digest-source="workload.replicasRunning ? 'running' : 'spec'"
       :remote-digest="service.remoteDigest"
       :update-state="service.updateState"
       :decision="service.decision"

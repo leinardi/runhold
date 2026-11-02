@@ -56,7 +56,7 @@ describe('forceRefreshEligible', () => {
 })
 
 describe('forceRefreshBlockedReason', () => {
-  const base = { isAdmin: true, inFlight: false }
+  const base = { isAdmin: true, rolloutState: null }
 
   it.each<[Reachability, string | null]>([
     ['reachable', null],
@@ -67,18 +67,25 @@ describe('forceRefreshBlockedReason', () => {
     expect(forceRefreshBlockedReason({ ...base, reachability })).toBe(key)
   })
 
-  it('reports reachability before role and in-flight', () => {
-    expect(forceRefreshBlockedReason({ reachability: 'unknown', isAdmin: false, inFlight: true }))
+  it('reports reachability before role and rollout', () => {
+    expect(forceRefreshBlockedReason({ reachability: 'unknown', isAdmin: false, rolloutState: 'updating' }))
       .toBe('workloads.detail.actionReason.reachabilityUnknown')
   })
 
-  it('reports admin-only before in-flight', () => {
-    expect(forceRefreshBlockedReason({ reachability: 'reachable', isAdmin: false, inFlight: true }))
-      .toBe('workloads.detail.actionReason.adminOnlyAction')
+  it('reports admin-only before the rollout', () => {
+    expect(forceRefreshBlockedReason({ reachability: 'reachable', isAdmin: false, rolloutState: 'updating' }))
+      .toBe('common.adminRequired')
   })
 
-  it('reports an update in flight', () => {
-    expect(forceRefreshBlockedReason({ reachability: 'reachable', isAdmin: true, inFlight: true }))
-      .toBe('workloads.detail.actionReason.inFlight')
+  // QA-128: a moving rollout clears on its own; a paused one never does, so it is never told to wait.
+  it.each([
+    ['updating', 'workloads.detail.actionReason.inFlight'],
+    ['rollback_started', 'workloads.detail.actionReason.inFlight'],
+    ['paused', 'workloads.detail.actionReason.refreshUpdatePaused'],
+    ['rollback_paused', 'workloads.detail.actionReason.refreshRollbackPaused'],
+    ['completed', null],
+    [null, null],
+  ])('a %s rollout → %s', (rolloutState, key) => {
+    expect(forceRefreshBlockedReason({ reachability: 'reachable', isAdmin: true, rolloutState })).toBe(key)
   })
 })

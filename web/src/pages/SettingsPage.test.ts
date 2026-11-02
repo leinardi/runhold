@@ -349,6 +349,15 @@ describe('SettingsPage — viewer', () => {
     expect(nav).toEqual(['Appearance'])
   })
 
+  // QA-89: a viewer sees no cluster-wide configuration, so the subtitle does not promise any.
+  it('subtitles a viewer\'s page as their appearance preferences', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Your appearance preferences')
+    expect(wrapper.text()).not.toContain('Cluster-wide configuration')
+  })
+
   it('never asks the admin-only reads behind the other sections', async () => {
     const { getServerInfo } = await import('@/api/server')
     const { listAgents } = await import('@/api/agents')

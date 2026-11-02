@@ -92,7 +92,7 @@ export function useNodeDetailActions(input: {
   // agent, the admin role this action needs, or a prune already on its way.
   const runPruneDisabledReason = computed(() => {
     if (input.isOffline.value) return t('nodes.detail.action.actionsOfflineTitle')
-    if (pruneNotAdmin.value) return t('nodes.detail.prune.adminOnly')
+    if (pruneNotAdmin.value) return t('common.adminRequired')
 
     return t('nodes.detail.prune.inProgress')
   })

@@ -28,10 +28,12 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { ApiError } from '@/api/errors'
+import { workloadKeys } from '@/api/workloads'
 import InstanceActionDialog from '@/components/detail/InstanceActionDialog.vue'
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
-import { mountWithQuery } from '@/test/mountQuery'
+import { formatDateTime } from '@/composables/useTimeFormat'
+import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, dropdownStubs } from '@/test/stubs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
@@ -566,7 +568,7 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Agent offline — action unavailable')
+    expect(item.find('.ovf-hint').text()).toBe('Agent offline — action unavailable')
   })
 
   it('keeps the reachability-unknown reason when the tasks query fails', async () => {
@@ -576,7 +578,7 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'monitor' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Node reachability unknown — action unavailable')
+    expect(item.find('.ovf-hint').text()).toBe('Node reachability unknown — action unavailable')
   })
 
   it('blocks it for a viewer', async () => {
@@ -585,7 +587,23 @@ describe('WorkloadDetailPage force refresh override', () => {
     const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))!
 
     expect(item.props('disabled')).toBe(true)
-    expect(item.attributes('title')).toBe('Admin role required')
+    expect(item.find('.ovf-hint').text()).toBe('Admin role required')
+  })
+
+  // QA-128: a paused rollout never completes, so the override asks for a resume or a rollback.
+  it.each([
+    ['updating', 'Update in progress — wait for completion'],
+    ['paused', 'Update paused — resume or roll back the service before refreshing'],
+    ['rollback_paused', 'Rollback paused — resolve it before refreshing'],
+  ])('names a %s rollout as Refresh digest does', async (updateState, reason) => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, forensics: { ...serviceFixture.forensics, updateState } } as never)
+
+    const item = forceRefreshItem(await mountWith({ updateState: 'semver-pinned' }))!
+
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+    expect(item.props('disabled')).toBe(true)
+    expect(item.find('.ovf-hint').text()).toBe(reason)
   })
 })
 
@@ -642,13 +660,33 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
     expect(restartDialog(wrapper).props('open')).toBe(false)
   })
 
-  it('disables the Remove menu item for a viewer', async () => {
+  // QA-88: the reason is inline, since the disabled item's pointer-events-none would hide a title.
+  it('disables the Remove menu item for a viewer, saying why inline', async () => {
     sessionMocks.isAdmin.value = false
-    const wrapper = mountPage()
+    // A leaf stub that renders its slot, so the item's inline reason is there to read.
+    const wrapper = mountWithQuery(WorkloadDetailPage, {
+      stubs: { ...globalStubs, DropdownMenuItem: { props: ['disabled'], template: '<div><slot /></div>' } },
+    })
     await flushPromises()
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(true)
+    expect(items[items.length - 1]!.find('.ovf-hint').text()).toBe('Admin role required')
+  })
+
+  // QA-89: a pin's way out is an override a viewer cannot make, so a viewer is told the role.
+  it('tells a viewer on a pinned workload the role, not the override', async () => {
+    sessionMocks.isAdmin.value = false
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture, updateState: 'semver-pinned',
+      refreshBlockedReason: 'The image is semver-pinned; a refresh needs an explicit override',
+    })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    expectActionDisabled(wrapper, 'Refresh digest', 'Admin role required')
   })
 
   it('enables the Remove menu item for an admin', async () => {
@@ -930,7 +968,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
       name: 'web',
       project: 'media',
       updateState: null,
-      refreshBlockedReason: 'this node cannot refresh this Compose project',
+      refreshBlockedReason: 'This node cannot refresh this Compose project',
     })
   })
 
@@ -1254,7 +1292,27 @@ describe('WorkloadDetailPage per-type rendering', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Refresh digest', 'this node cannot refresh this Compose project')
+    expectActionDisabled(wrapper, 'Refresh digest', 'This node cannot refresh this Compose project')
+  })
+
+  // QA-98: a pinned standalone container is refused for what it is, not for its pin, and the button
+  // stays in the bar, disabled with that reason.
+  it.each(['semver-pinned', 'monitor', 'pinned', 'major-available'])('keeps Refresh digest visible on a %s standalone container, disabled with the type reason', async (updateState) => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.params = { workloadId: standaloneId }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture, id: standaloneId, type: 'standalone', name: 'solo', project: null,
+      updateState, refreshBlockedReason: 'Unavailable — nothing declares a standalone container',
+    } as never)
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(container({ containerId: 'ctr-solo', name: '/solo' }) as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Refresh digest', 'Unavailable — nothing declares a standalone container')
   })
 
   // The refresh that does exist goes to the workload endpoint, behind the confirmation that shows
@@ -1341,6 +1399,25 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(empty.props('heading')).toBe(heading)
     expect(wrapper.text()).not.toContain(notHeading)
     expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
+  })
+
+  // A 404 on a refetch leaves the last workload in the cache; the header must stop naming it and
+  // offering actions on it (QA-66).
+  it('drops the header of a loaded workload when a refetch answers 404', async () => {
+    const queryClient = makeQueryClient()
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    const wrapper = mountWithQuery(WorkloadDetailPage, { stubs: globalStubs, queryClient })
+    await flushPromises()
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('workload')).not.toBeNull()
+
+    vi.mocked(getWorkload).mockRejectedValueOnce(new ApiError(404, 'not_found', 'gone'))
+    await queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+    await flushPromises()
+
+    expect(wrapper.findComponent(EmptyState).props('heading')).toBe('Workload not found')
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('workload')).toBeNull()
+    expect(wrapper.findComponent(WorkloadDetailHeader).props('service')).toBeNull()
   })
 
   it('keeps the Swarm grid for a Swarm id', async () => {
@@ -1465,7 +1542,20 @@ describe('WorkloadDetailPage Swarm creation time', () => {
     vi.mocked(getService).mockResolvedValue(serviceFixture)
   })
 
-  it('shows the UTC date the service was created', async () => {
+  // QA-100: with no task running, the digest shown is the service spec's, so it is not called Running.
+  it.each([[0, 'Spec'], [2, 'Running']])('labels the digest by where it was read with %i running', async (replicasRunning, label) => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({ ...workloadFixture, replicasRunning })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+    expect(wrapper.findAll('.digline .tag').map((tag) => tag.text())).toContain(label)
+  })
+
+  // QA-100: the page's absolute times read one way, so Created reads as Refresh history's Started.
+  it('shows when the service was created, in the local format Refresh history uses', async () => {
     await serviceCreatedAt('2026-04-02T09:30:00Z')
 
     const wrapper = mountPage()
@@ -1473,7 +1563,7 @@ describe('WorkloadDetailPage Swarm creation time', () => {
 
     const row = createdRow(wrapper)
     expect(row, 'the identity card must carry a Created row').toBeDefined()
-    expect(row!.element.nextElementSibling?.textContent).toBe('2026-04-02')
+    expect(row!.element.nextElementSibling?.textContent).toBe(formatDateTime('2026-04-02T09:30:00Z'))
     expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleString())
     expect(wrapper.text()).not.toContain(new Date(collectedAt).toLocaleDateString())
   })
@@ -1517,7 +1607,7 @@ describe('WorkloadDetailPage release panel', () => {
       ...workloadFixture,
       updateState,
       refreshBlockedReason: updateState === 'major-available'
-        ? 'already current on its reference; the newer major is informational — adopting it is an IaC change'
+        ? 'Already current on its reference; the newer major is informational — adopting it is an IaC change'
         : null,
     })
 
@@ -1616,12 +1706,12 @@ describe('WorkloadDetailPage release panel', () => {
     [
       'an offline agent',
       { stale: true },
-      'an agent backing this workload is offline',
+      'An agent backing this workload is offline',
     ],
     [
       'instances running different images',
       { imageState: 'mixed' as const },
-      'the backing instances run different images; there is no single current digest to refresh',
+      'The backing instances run different images; there is no single current digest to refresh',
     ],
   ])('keeps the server sentence when %s outranks the major', async (_name, extra, serverReason) => {
     const { getService } = await import('@/api/services')

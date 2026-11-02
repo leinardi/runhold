@@ -71,7 +71,14 @@ function detailText(row: TargetResult): string {
             {{ row.targetName || row.service || row.targetId }}
           </td>
           <td :data-label="t('maintenance.targets.col.node')">
-            <NodeChip :node-id="row.node" />
+            <NodeChip
+              v-if="row.node"
+              :node-id="row.node"
+            />
+            <span
+              v-else
+              class="faint"
+            >—</span>
           </td>
           <td :data-label="t('maintenance.targets.col.result')">
             <RunOutcome
@@ -106,6 +113,11 @@ function detailText(row: TargetResult): string {
 </template>
 
 <style scoped>
+/* A row with no node (a scan's registry-wide row) says so, as a placement with none does. */
+.faint {
+  color: var(--fg-faint);
+}
+
 /* A compact monospace record (maintenance.md, per-target results): tighter cells and a caption
    size than the console's standard table, inside its own bordered frame. */
 .tgt-wrap {

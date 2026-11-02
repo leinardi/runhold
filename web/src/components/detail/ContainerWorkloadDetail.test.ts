@@ -26,6 +26,8 @@ import { makeQueryClient, mountWithQuery } from '@/test/mountQuery'
 import type { QueryClient } from '@tanstack/vue-query'
 import { containerKeys, type Container } from '@/api/containers'
 import type { Workload } from '@/api/workloads'
+import type { AuditEvent } from '@/api/audit'
+import ActivitySection from './ActivitySection.vue'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
 
 const routerMocks = vi.hoisted(() => ({ push: vi.fn() }))
@@ -257,6 +259,23 @@ describe('ContainerWorkloadDetail logs support', () => {
     // .ls-open is LogsSupport's own "open logs" control, asserted by class so the check does not
     // depend on the label's wording.
     expect(wrapper.find('.logsupport .ls-open').exists()).toBe(false)
+    // A sole instance's logs open from the action bar, so no hint points at instance rows (QA-100).
+    expect(wrapper.text()).not.toContain('Instances section')
+  })
+
+  it('points at the instance rows only when there are several', async () => {
+    api.listContainers.mockResolvedValue({
+      items: [container({ containerId: 'ctr-1' }), container({ containerId: 'ctr-2', name: '/media-web-2' })], total: 2,
+    })
+    const wrapper = mountWithQuery(ContainerWorkloadDetail, {
+      props: { workload: workload(), identity: composeIdentity, blocked: false },
+      stubs: {
+        ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true,
+        InstancesSection: true,
+      },
+    })
+    await flushPromises()
+
     expect(wrapper.text()).toContain('Instances section')
   })
 })
@@ -289,10 +308,63 @@ describe('ContainerWorkloadDetail image reporting', () => {
   it('shows the server refusal reason when a refresh is unavailable', async () => {
     const wrapper = mountDetail(
       composeIdentity,
-      workload({ refreshBlockedReason: 'digest refresh is not available for this workload type' }),
+      workload({ refreshBlockedReason: 'Unavailable — nothing declares a standalone container' }),
     )
     await flushPromises()
 
-    expect(wrapper.text()).toContain('digest refresh is not available for this workload type')
+    expect(wrapper.text()).toContain('Unavailable — nothing declares a standalone container')
+  })
+})
+
+// QA-74: a digest refresh is recorded against the workload id (cmp_…), not a container, so the
+// activity reads the workload's own events too, and keeps them once the refresh replaced the
+// container it was recorded next to.
+describe('ContainerWorkloadDetail recent activity', () => {
+  const refreshEvent: AuditEvent = {
+    operationId: 'op-refresh',
+    trigger: 'manual',
+    actor: 'admin',
+    targetType: 'compose_service',
+    targetId: 'cmp_abc',
+    action: 'compose_service.image_digest_refresh',
+    result: 'success',
+    startedAt: '2026-10-17T09:00:00Z',
+  }
+
+  beforeEach(() => {
+    api.listAuditEvents.mockImplementation((params: { targetId?: string }) => Promise.resolve(
+      params.targetId === 'cmp_abc' ? { events: [refreshEvent], total: 1 } : { events: [], total: 0 },
+    ))
+  })
+
+  it("shows the workload's own refresh in Recent activity and Last action", async () => {
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(api.listAuditEvents).toHaveBeenCalledWith({ targetId: 'cmp_abc', limit: 5 }, expect.anything())
+    const activity = wrapper.findComponent(ActivitySection)
+    expect(activity.props('events')).toEqual([refreshEvent])
+    expect(activity.text()).toContain('compose_service.image_digest_refresh')
+  })
+
+  it('keeps the refresh after the instance it replaced is gone', async () => {
+    const queryClient = makeQueryClient()
+    const wrapper = mountDetail(composeIdentity, workload(), queryClient)
+    await flushPromises()
+
+    api.listContainers.mockResolvedValue({ items: [container({ containerId: 'ctr-new', name: '/media-web-1' })], total: 1 })
+    await queryClient.invalidateQueries()
+    await flushPromises()
+
+    expect(api.listAuditEvents).toHaveBeenCalledWith({ targetId: 'ctr-new', limit: 5 }, expect.anything())
+    expect(wrapper.findComponent(ActivitySection).props('events')).toEqual([refreshEvent])
+  })
+
+  it('lists an event once though two reads return it', async () => {
+    api.listAuditEvents.mockResolvedValue({ events: [refreshEvent], total: 1 })
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ActivitySection).props('events')).toEqual([refreshEvent])
   })
 })

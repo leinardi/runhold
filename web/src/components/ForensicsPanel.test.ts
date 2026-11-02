@@ -150,4 +150,13 @@ describe('ForensicsPanel', () => {
 
     expect(wrapper.find('.transitions').exists()).toBe(false)
   })
+
+  // QA-100: no previous image reads as the absent-value dash, not as an empty cell.
+  it('shows a dash for the previous spec when there is none', () => {
+    const wrapper = mountPanel({ declaredRef: 'nginx:1.27', resolvedDigest: 'sha256:abc', updateState: 'completed' })
+
+    const keys = wrapper.findAll('.forensic .k')
+    const idx = keys.findIndex((k) => k.text() === 'Previous spec')
+    expect(wrapper.findAll('.forensic > .v')[idx]!.text()).toBe('—')
+  })
 })

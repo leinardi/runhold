@@ -23,7 +23,7 @@ import { defineComponent, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { matchCommands } from '@/lib/commandMatch'
 import { useCommandRegistry, type CommandCandidate } from '@/composables/useCommandRegistry'
-import { makeContainer, makeJob, makeNode, makeService } from '@/test/fixtures'
+import { makeContainer, makeJob, makeNode, makeService, makeWorkload } from '@/test/fixtures'
 import { makeTestI18n } from '@/test/i18n'
 import type { Image } from '@/api/images'
 
@@ -162,10 +162,27 @@ describe('useCommandRegistry', () => {
     expect(candidates.find((c) => c.id === 'action-workload-logs-svc-1')!.keywords).toEqual(['logs', 'api'])
   })
 
+  // QA-106: Compose workloads join the Workloads group, and their refresh opportunities sit with the
+  // Swarm ones in Maintenance, for an admin only. (The mock answers both workload lists alike.)
+  it('lists a Compose workload and, for an admin, its refresh opportunity', () => {
+    dataByKey.services = { items: [serviceFixture] }
+    dataByKey.workloads = { items: [makeWorkload({ id: 'cmp_x', type: 'compose', name: 'web', project: 'media', updateState: 'update-available', refreshBlockedReason: null })] }
+    sessionMocks.isAdmin.value = true
+    const { candidates } = mountRegistry(ref(true))
+
+    const workloads = candidates.filter((c) => c.group === 'workloads').map((c) => c.route)
+    expect(workloads).toContain('/workloads/svc-1')
+    expect(workloads).toContain('/workloads/cmp_x')
+    expect(candidates.find((c) => c.id === 'refresh-opportunity-cmp_x')).toMatchObject({ group: 'maintenance', route: '/workloads/cmp_x?confirm=refresh-digest' })
+
+    sessionMocks.isAdmin.value = false
+    expect(mountRegistry(ref(true)).candidates.some((c) => c.id === 'refresh-opportunity-cmp_x')).toBe(false)
+  })
+
   it('gates every list query on the active ref so idle pages pay no fetches', () => {
     const active = ref(false)
     mountRegistry(active)
-    for (const key of ['services', 'containers', 'nodes', 'networks', 'volumes', 'configs', 'secrets', 'images', 'audit', 'maintenance']) {
+    for (const key of ['services', 'containers', 'nodes', 'networks', 'volumes', 'configs', 'secrets', 'images', 'audit', 'maintenance', 'workloads']) {
       expect(enabledByKey[key]).toBe(active)
     }
   })
@@ -243,6 +260,17 @@ describe('useCommandRegistry', () => {
 
     expect(run!.blockedReason).toBeUndefined()
     expect(run!.route).toBe('/maintenance/digest-refresh?confirm=run')
+  })
+
+  // QA-95: a scan runs on its click, so the palette never starts one; it opens the job with Run now focused.
+  it("routes a scan's Run now to its job with Run now focused, not danger and never a confirm", () => {
+    sessionMocks.isAdmin.value = true
+    dataByKey.maintenance = { items: [scanJobFixture] }
+    const { candidates } = mountRegistry(ref(true))
+    const run = candidates.find((c) => c.id === 'job-run-image-scan')
+
+    expect(run!.danger).toBeUndefined()
+    expect(run!.route).toBe('/maintenance/image-scan?focus=run')
   })
 
   it('blocks the scan job dry-run candidate as monitor-only regardless of agent health', () => {

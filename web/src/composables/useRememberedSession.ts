@@ -26,11 +26,45 @@ const STORAGE_PREFIX = 'runhold.terminal.session'
 
 /**
  * The only thing ever persisted about a terminal session: which session and attachment to offer
- * resuming. Never the session's output or input.
+ * resuming, and the idle timeout the server gave it, so a resume prompt can say it (QA-120). Never
+ * the session's output or input.
  */
 interface RememberedSession {
   sessionId: string
   attachmentId: string
+  idleTimeoutMs?: number
+}
+
+function storageKeyFor(me: Me, containerId: string): string {
+  return `${STORAGE_PREFIX}:${me.source}:${me.subject}:${containerId}`
+}
+
+function parse(raw: string | null): RememberedSession | null {
+  if (!raw) return null
+
+  const parsed = JSON.parse(raw) as Partial<RememberedSession>
+  if (!parsed.sessionId) return null
+
+  // An empty attachment is meaningful: the session is still there, but the attachment it was last
+  // held with was taken away, so resuming has to claim it rather than reclaim it.
+  const session: RememberedSession = { sessionId: parsed.sessionId, attachmentId: parsed.attachmentId ?? '' }
+  if (typeof parsed.idleTimeoutMs === 'number') session.idleTimeoutMs = parsed.idleTimeoutMs
+
+  return session
+}
+
+/**
+ * Whether this identity has a session to resume on a container, for a picker that must choose
+ * between several (QA-121) before any terminal for them is mounted.
+ */
+export function hasRememberedSession(me: Me | null | undefined, containerId: string): boolean {
+  if (!me) return false
+
+  try {
+    return parse(window.sessionStorage.getItem(storageKeyFor(me, containerId))) !== null
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -49,7 +83,7 @@ export function useRememberedSession(
     const me = toValue(user)
     if (!me) return null
 
-    return `${STORAGE_PREFIX}:${me.source}:${me.subject}:${toValue(containerId)}`
+    return storageKeyFor(me, toValue(containerId))
   }
 
   function readRemembered(): RememberedSession | null {
@@ -57,15 +91,7 @@ export function useRememberedSession(
     if (!key) return null
 
     try {
-      const raw = window.sessionStorage.getItem(key)
-      if (!raw) return null
-
-      const parsed = JSON.parse(raw) as Partial<RememberedSession>
-      if (!parsed.sessionId) return null
-
-      // An empty attachment is meaningful: the session is still there, but the attachment it was
-      // last held with was taken away, so resuming has to claim it rather than reclaim it.
-      return { sessionId: parsed.sessionId, attachmentId: parsed.attachmentId ?? '' }
+      return parse(window.sessionStorage.getItem(key))
     } catch {
       return null
     }

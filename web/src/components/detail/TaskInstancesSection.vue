@@ -24,7 +24,7 @@ import type { Task } from '@/api/tasks'
 import { formatDigest } from '@/lib/digest'
 import { isTerminalTaskState, taskReachedDesired } from '@/lib/statusMap'
 import { taskStatus } from '@/lib/containerStatus'
-import { formatUptime } from '@/composables/useTimeFormat'
+import { formatDateTime, formatUptime } from '@/composables/useTimeFormat'
 import Section from '@/components/detail/Section.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -39,11 +39,21 @@ const emit = defineEmits<{ open: [task: Task] }>()
 const { t } = useI18n()
 
 // A row with a container opens Container Detail; one without opens the task's own details.
+//
+// A slot's history rows share its name, so a task that is not the slot's current one also says
+// its state and when (QA-130): a screen reader's list of rows otherwise repeats one name per
+// replacement. That includes a task still draining (desired shutdown, still running) beside the
+// one replacing it.
 function openLabel(task: Task): string {
   const name = `${props.serviceName}.${task.slot ?? '?'}`
-  return task.containerId
+  const open = task.containerId
     ? t('workloads.detail.instances.openContainer', { name })
     : t('workloads.detail.instances.openTask', { name })
+  if (!isTerminalTaskState(task.currentState) && task.desiredState === 'running') return open
+
+  return task.finishedAt
+    ? t('workloads.detail.instances.historyFinished', { open, state: task.currentState, time: formatDateTime(task.finishedAt) })
+    : t('workloads.detail.instances.historyStarted', { open, state: task.currentState, time: formatDateTime(task.startedAt ?? task.createdAt) })
 }
 </script>
 

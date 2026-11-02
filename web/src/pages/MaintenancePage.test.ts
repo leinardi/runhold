@@ -226,6 +226,21 @@ describe('MaintenancePage', () => {
     expect(dialog.props('title')).toBe('Run digest-refresh now?')
   })
 
+  // QA-95: a scan changes nothing, so a Run now that reaches the page for one starts it on the
+  // click, with no confirmation; a refresh still confirms (the test above).
+  it('runs a scan the sheet hands over with no confirmation', async () => {
+    jobsFixture = [scanJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', scanJob)
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('image-scan', { override: false })
+    expect(wrapper.findAllComponents(ConfirmDialog).some((d) => d.props('open'))).toBe(false)
+  })
+
   it('confirming after a sheet-triggered run calls runJobNow for that job', async () => {
     jobsFixture = [digestJob]
     runsFixture = []

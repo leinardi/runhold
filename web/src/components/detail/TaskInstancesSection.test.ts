@@ -90,4 +90,42 @@ describe('TaskInstancesSection', () => {
       .toEqual(['running', 'replaced', 'failed'])
     expect(rows.map((row) => row.find('.desired-diff').exists())).toEqual([false, false, false])
   })
+
+  // QA-130: a slot's history rows share its name, so each says how it ended and when.
+  it('gives two history rows of one slot distinct names', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'traefik',
+        instances: [
+          task({ containerId: 'c-1' }),
+          task({ taskId: 'task-old-1', containerId: 'c-0', desiredState: 'shutdown', currentState: 'failed', finishedAt: '2026-10-30T16:56:05Z' }),
+          task({ taskId: 'task-old-2', containerId: 'c-00', desiredState: 'shutdown', currentState: 'shutdown', finishedAt: '2026-10-30T15:10:00Z' }),
+        ],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    const names = wrapper.findAll('tbody tr').map((row) => row.attributes('aria-label'))
+    expect(names[0]).toBe('Open container detail for traefik.1')
+    expect(names[1]).toContain('failed, finished')
+    expect(names[2]).toContain('shutdown, finished')
+    expect(new Set(names).size).toBe(3)
+  })
+
+  it('tells a draining task apart from the one replacing it in its slot', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'traefik',
+        instances: [
+          task({ containerId: 'c-new' }),
+          task({ taskId: 'task-old', containerId: 'c-old', desiredState: 'shutdown', currentState: 'running', startedAt: '2026-10-30T16:56:05Z' }),
+        ],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    const names = wrapper.findAll('tbody tr').map((row) => row.attributes('aria-label'))
+    expect(names[1]).toContain('running, started')
+    expect(new Set(names).size).toBe(2)
+  })
 })

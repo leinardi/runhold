@@ -148,7 +148,7 @@ function ineligibleReason(
   const unreachable = unreachableReason(instance)
   if (unreachable) return unreachable
 
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+  if (!isAdmin.value) return t('common.adminRequired')
 
   if (action === 'remove' && isProtected(instance) && !overridable) {
     return t('workloads.instances.reason.protected', { label: PROTECT_LABEL })
@@ -166,7 +166,7 @@ function terminalReason(instance: Container): string | undefined {
   const unreachable = unreachableReason(instance)
   if (unreachable) return unreachable
 
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+  if (!isAdmin.value) return t('common.adminRequired')
 
   if (instance.status !== 'running') return t('workloads.instances.reason.notRunning')
 
@@ -367,7 +367,7 @@ const busy = computed(() => run.running.value)
         type="button"
         :class="['allbtn', { 'allbtn--danger': action === 'remove' }]"
         :disabled="!isAdmin || !instances.length || busy"
-        :title="isAdmin ? undefined : t('workloads.detail.actionReason.adminOnlyAction')"
+        :title="isAdmin ? undefined : t('common.adminRequired')"
         @click="askAll(action)"
       >
         {{ actionLabel(action, 'all') }}

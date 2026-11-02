@@ -27,6 +27,8 @@ import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import Signal from '@/components/detail/Signal.vue'
 import Pager from '@/components/Pager.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { ApiError } from '@/api/errors'
 import { mountWithQuery } from '@/test/mountQuery'
 import { baseStubs, routerLinkStub } from '@/test/stubs'
 import { makeJob, makeRun } from '@/test/fixtures'
@@ -135,12 +137,27 @@ describe('MaintenanceJobDetailPage', () => {
     runByIdFixture = {}
   })
 
+  // QA-66: the same empty state the other detail pages show, with a way back. A job the list does
+  // not hold is not found; a list that could not be read is a failure, not a missing job.
   it('shows the not-found state when no job matches the route param', async () => {
     routeMocks.params = { jobName: 'does-not-exist' }
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Job not found.')
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.props('heading')).toBe('Job not found')
+    expect(empty.props('ctaTo')).toBe('/maintenance')
+    expect(wrapper.text()).not.toContain("Couldn't load this job")
+  })
+
+  it('says the jobs could not be read when the list fails, not that the job is missing', async () => {
+    listJobsMock.mockRejectedValueOnce(new ApiError(500, 'internal_error', 'nope'))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const empty = wrapper.findComponent(EmptyState)
+    expect(empty.props('heading')).toBe("Couldn't load this job")
+    expect(wrapper.text()).not.toContain('Job not found')
   })
 
   it('blocks Run now and Dry run for a viewer with the admin-required reason', async () => {
@@ -149,7 +166,7 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     const reasons = wrapper.findAllComponents(BlockedBtn).map((b) => b.props('reason'))
-    expect(reasons.filter((r) => r === 'Admin role required to trigger maintenance jobs')).toHaveLength(2)
+    expect(reasons.filter((r) => r === 'Admin role required')).toHaveLength(2)
   })
 
   it('blocks Dry run for a scan job regardless of role, with the monitor-only reason', async () => {
@@ -337,6 +354,68 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(DryRunSheet).props('open')).toBe(false)
+  })
+
+  // QA-95: a scan runs from its Run now with no confirm, but a link never starts one (Palette Safety).
+  describe('a scan job', () => {
+    beforeEach(() => {
+      jobsFixture = [scanJob]
+      routeMocks.params = { jobName: 'image-scan' }
+    })
+
+    it('runs from Run now with no dialog', async () => {
+      const wrapper = mountPage()
+      await flushPromises()
+
+      await wrapper.findComponent(ActionBtn).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+      expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('image-scan', { override: false })
+    })
+
+    it.each(['confirm', 'focus'])('?%s=run focuses Run now and sends no request', async (param) => {
+      routeMocks.query = { [param]: 'run' }
+      const wrapper = mountWithQuery(MaintenanceJobDetailPage, { stubs: globalStubs, attach: true })
+      await flushPromises()
+
+      expect(document.activeElement).toBe(wrapper.findComponent(ActionBtn).element)
+      expect(document.activeElement?.textContent).toContain('Run now')
+      expect(wrapper.findComponent(ConfirmDialog).props('open')).toBe(false)
+      expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+      expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+    })
+
+    it.each([
+      ['a viewer', () => { sessionMocks.isAdmin = false }],
+      // A scan reads registries from the controller, so only a node-targeting job can be all-offline.
+      ['an all-offline job', () => {
+        routeMocks.params = { jobName: 'digest-refresh' }
+        jobsFixture = [{ ...digestJob, targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }] }]
+      }],
+    ])('?focus=run focuses nothing and runs nothing for %s', async (_label, arrange) => {
+      arrange()
+      routeMocks.query = { focus: 'run' }
+      const wrapper = mountWithQuery(MaintenanceJobDetailPage, { stubs: globalStubs, attach: true })
+      await flushPromises()
+
+      expect(wrapper.find('[data-run-now]').exists()).toBe(false)
+      expect(document.activeElement).toBe(document.body)
+      expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+    })
+  })
+
+  it("a prune's ?confirm=run still opens its danger confirmation", async () => {
+    routeMocks.params = { jobName: 'prune' }
+    jobsFixture = [pruneJob]
+    routeMocks.query = { confirm: 'run' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialog = wrapper.findComponent(ConfirmDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('kind')).toBe('danger')
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
   })
 
   it('confirming the Run now dialog triggers runJobNow for this job', async () => {

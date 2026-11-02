@@ -98,9 +98,16 @@ const title = computed(() => {
   return t('containers.dialog.remove.title', { name: subject.value })
 })
 
-const description = computed(() => (isAll.value
-  ? t('workloads.instances.confirm.description', { count: count.value })
-  : t('workloads.instances.confirm.descriptionOne')))
+// A standalone container is its own workload, so there are no other instances to leave untouched,
+// and its restart reads as the container's own confirmation does (QA-100).
+const description = computed(() => {
+  if (isAll.value) return t('workloads.instances.confirm.description', { count: count.value })
+  if (props.isCompose) return t('workloads.instances.confirm.descriptionOne')
+
+  return action.value === 'restart'
+    ? t('containers.dialog.restart.bodyStandalone')
+    : t('workloads.instances.confirm.descriptionStandalone')
+})
 
 // What a stop or a remove leaves behind, by what declared the instances — the same sentences the
 // container's own confirmation uses, so the two never describe one container differently.
@@ -162,6 +169,7 @@ const override = computed(() => (isProtectedRemove.value && props.canOverride
     :protect-block="protectBlock"
     :override="override"
     :note="isAll ? t('workloads.instances.confirm.transient') : undefined"
+    :scope="isCompose ? 'runtime' : 'standalone'"
     @confirm="(overridden) => emit('confirm', overridden)"
     @cancel="emit('cancel')"
   >

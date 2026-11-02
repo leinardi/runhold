@@ -36,6 +36,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { MENU_COLLISION_PADDING } from '@/lib/menu'
 import { Check, ChevronDown } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -99,6 +100,7 @@ const selectedLabel = computed(() =>
       <DropdownMenuContent
         class="ovf-menu fc-menu"
         align="start"
+        :collision-padding="MENU_COLLISION_PADDING"
         :side-offset="6"
       >
         <DropdownMenuRadioGroup v-model="model">

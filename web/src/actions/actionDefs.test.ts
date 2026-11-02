@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, it, expect } from 'vitest'
-import { actionRoute, workloadActions, containerActions, nodeActions } from './actionDefs'
+import { actionReasonText, actionRoute, workloadActions, containerActions, nodeActions } from './actionDefs'
 import {
   recordProbeFailure,
   recordRestSuccess,
@@ -239,5 +239,19 @@ describe('actions while the controller is unreachable', () => {
       { serviceId: 'svc-1', name: 'api' } as never,
       { isBlocked: true, isAdmin: false } as never,
     )).toBe('controllerUnreachable')
+  })
+})
+
+// QA-89: the role gate reads one way on every surface, the palette and row letters included.
+describe('actionReasonText', () => {
+  const t = (key: string) => key
+
+  it('maps the role gate to the one shared string', () => {
+    expect(actionReasonText('adminOnly', t)).toBe('common.adminRequired')
+  })
+
+  it('keeps every other reason in the palette namespace', () => {
+    expect(actionReasonText('agentOffline', t)).toBe('shell.commandPalette.actionReason.agentOffline')
+    expect(actionReasonText(undefined, t)).toBeUndefined()
   })
 })

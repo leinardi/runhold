@@ -60,8 +60,11 @@ export interface ActionDef<TTarget, TCtx> {
 // (shell.commandPalette.actionReason.*), for the surfaces that have no wording of their own: the
 // command palette and a list row's letter shortcuts.
 export function actionReasonText(code: ActionReasonCode | undefined, t: (key: string) => string): string | undefined {
+  if (!code) return undefined
+  // The role gate reads one way on every surface (QA-89).
+  if (code === 'adminOnly') return t('common.adminRequired')
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return code ? t(`shell.commandPalette.actionReason.${code}`) : undefined
+  return t(`shell.commandPalette.actionReason.${code}`)
 }
 
 export function actionRoute<TTarget, TCtx>(basePath: string, def: ActionDef<TTarget, TCtx>): string {

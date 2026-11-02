@@ -36,3 +36,15 @@ describe('toast close button', () => {
     )
   })
 })
+
+// QA-116: on a phone a detail page's action bar is fixed to the bottom, and a toast covered it.
+// Toasts end above the bar, measured by the same height the page's own padding uses.
+describe('toasts over the fixed action bar', () => {
+  it('lifts the toaster above the bar by the bar height', () => {
+    expect(mainCss).toMatch(/body\.has-fixed-actionbar \{\s*--fixed-actionbar-height: calc\(44px/)
+    expect(mainCss).toMatch(
+      /body\.has-fixed-actionbar \[data-sonner-toaster\]\.toaster\[data-y-position="bottom"\] \{\s*bottom: calc\(var\(--fixed-actionbar-height\) \+ var\(--space-3\)\) !important;/,
+    )
+    expect(mainCss).toMatch(/body\.has-fixed-actionbar \.shell__content \{\s*padding-bottom: calc\(var\(--fixed-actionbar-height\)/)
+  })
+})

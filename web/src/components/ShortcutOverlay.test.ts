@@ -85,6 +85,8 @@ describe('ShortcutOverlay', () => {
     const text = document.body.textContent ?? ''
     expect(text).toContain('Focus search')
     expect(text).toContain('Next row')
+    // No open label given: Enter keeps its default description.
+    expect(text).toContain('Open the focused row')
     expect(text).toContain('Expand the panel to full screen')
     expect(text).toContain('Actions on the focused workload')
     expect(text).toContain('Logs')
@@ -92,6 +94,28 @@ describe('ShortcutOverlay', () => {
 
     // Registered actions only: Terminal was not offered here, so it is not listed.
     expect(text).not.toContain('Terminal')
+
+    wrapper.unmount()
+  })
+
+  // QA-115: Enter is listed only where it does something, in the words of what it does.
+  it('describes Enter by the surface\'s open label, and leaves it out when Enter does nothing', async () => {
+    const label = ref<'open' | 'expand' | null>('expand')
+    useShortcutContext().registerListNav({ rows: ['a'], focusedId: ref<string | null>(null), open: vi.fn(), openLabel: label })
+    const wrapper = mountOverlay()
+
+    await openOverlay()
+    expect(document.body.textContent).toContain('Expand the focused row')
+    expect(document.body.textContent).not.toContain('Open the focused row')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+
+    label.value = null
+    await openOverlay()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('Next row')
+    expect(text).not.toContain('Expand the focused row')
+    expect(text).not.toContain('Open the focused row')
 
     wrapper.unmount()
   })

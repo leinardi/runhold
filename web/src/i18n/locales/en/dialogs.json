@@ -37,7 +37,8 @@
       },
       "scopeLine": {
         "runtime": "Runtime action — Runhold won't change your Compose files or IaC.",
-        "runhold": "Runhold-side change — your Compose files, IaC and running workloads are not touched."
+        "runhold": "Runhold-side change — your Compose files, IaC and running workloads are not touched.",
+        "standalone": "Runtime action — nothing declares a standalone container, so there is no IaC for Runhold to change."
       },
       "protect": {
         "reason": "protected by the runhold.prune.protect label",

@@ -158,7 +158,7 @@ function toggleReducedMotion() {
   <div class="settings">
     <PageHead
       :heading="t('settings.page.heading')"
-      :sub="t('settings.page.sub')"
+      :sub="visibleSections.length === 1 ? t('settings.page.subViewer') : t('settings.page.sub')"
     />
 
     <div class="settings-grid">

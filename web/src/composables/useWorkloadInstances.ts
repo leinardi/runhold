@@ -21,6 +21,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { containerKeys, getContainer, listContainers, type Container } from '@/api/containers'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
+import { isComposeOneOff } from '@/lib/composeOneOff'
 
 /**
  * The containers backing a container-backed workload — a Compose service's members, or the one
@@ -36,6 +37,14 @@ import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
  * `identity` is null for a Swarm workload, which has no backing-container list — neither query
  * runs and the list is empty.
  */
+// A `docker compose run` container shares its service's labels without being one of its instances
+// (QA-105): it stays on the Containers page, and is left out here, of the read the page shows and of
+// the re-read a run compares against. Filtering only the first would report an existing one-off as
+// an instance that appeared during every run.
+function members(containers: Container[]): Container[] {
+  return containers.filter((container) => !isComposeOneOff(container))
+}
+
 export function useWorkloadInstances(
   identity: MaybeRefOrGetter<ComposeIdentity | StandaloneIdentity | null>,
 ) {
@@ -80,7 +89,7 @@ export function useWorkloadInstances(
 
   const instances = computed<Container[]>(() => {
     if (!current.value) return []
-    if (isCompose.value) return composeInstances.value?.items ?? []
+    if (isCompose.value) return members(composeInstances.value?.items ?? [])
 
     return standaloneInstance.value ? [standaloneInstance.value] : []
   })
@@ -95,7 +104,7 @@ export function useWorkloadInstances(
     if (id.kind === 'compose') {
       const page = await listContainers(listParams.value)
 
-      return page.items
+      return members(page.items)
     }
 
     const one = await getContainer(id.containerId)

@@ -368,12 +368,26 @@ describe('ResourcesPage consumer safety', () => {
   // only it can answer instead: the rows whose last check failed.
   it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {
     startTab = 'images'
-    queryItems.images = resourceFixtures.images
+    queryItems.images = [...resourceFixtures.images, { ...resourceFixtures.images[0], imageRef: 'registry.example/broken:1', failureClass: 'auth' }]
 
     const chips = (await mountPage()).findAll('button.filter-chip')
 
     expect(chips).toHaveLength(1)
     expect(chips[0]!.text()).toContain('Check failed')
+  })
+
+  // QA-92: a chip that can only empty the tab is not offered. It stays while it is on, so a link
+  // with ?failed=1 can still be switched off.
+  it('hides Check failed when no check failed, unless the URL turned it on', async () => {
+    startTab = 'images'
+    queryItems.images = resourceFixtures.images
+
+    expect((await mountPage()).findAll('button.filter-chip')).toHaveLength(0)
+
+    const linked = await mountPage(false, '/resources/images?failed=1')
+    const chip = linked.get('button.filter-chip')
+    expect(chip.text()).toContain('Check failed')
+    expect(chip.attributes('aria-pressed')).toBe('true')
   })
 
   // A decided "in use" blocks at the button, with its consumers in the tooltip: a preflight that
@@ -416,7 +430,7 @@ describe('ResourcesPage consumer safety', () => {
 
     expect(cells.some((cell) => cell.find('button.iconact--danger').exists())).toBe(false)
     expect(cells[0].findComponent({ name: 'BlockedBtn' }).props('reason'))
-      .toBe('Requires the admin role')
+      .toBe('Admin role required')
   })
 
   // QA-10: the server's "not removable" outranks the consumer answer. An unused predefined network
@@ -1186,6 +1200,19 @@ describe('ResourcesPage image check evidence', () => {
     expect(cell.attributes('title')).toContain('registry authentication failed')
   })
 
+  // QA-95: an image the policy never checked says why, not a bare "not resolved".
+  it("reads an unchecked remote digest's reason in its tooltip when there is no failure", async () => {
+    queryItems.images = [{
+      ...imageRows[2]!, failureClass: undefined, failureDetail: undefined, updateState: 'unknown',
+      reason: 'pinned by policy', lastCheckAt: null,
+    }]
+
+    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+
+    expect(cell.text()).toBe('—')
+    expect(cell.attributes('title')).toContain('pinned by policy')
+  })
+
   // An age, as every row time is: prefixed "failed" when the last check failed, and "not checked"
   // when no check has happened at all.
   it('reads the last check as an age, failed or not checked', async () => {
@@ -1306,6 +1333,24 @@ describe('ResourcesPage keyboard list navigation', () => {
     wrapper.unmount()
   })
 
+  // QA-115: the ? overlay lists Enter only where it does something. Volumes opens nothing; Images
+  // expands the focused row, and says so.
+  it('describes Enter to the overlay by tab', async () => {
+    startTab = 'volumes'
+    queryItems.volumes = resourceFixtures.volumes
+    const wrapper = await mountPage(true)
+    await flushPromises()
+
+    expect(useShortcutContext().activeContext()).toMatchObject({ hasListNav: true, openLabel: null })
+
+    await router.push('/resources/images')
+    await flushPromises()
+
+    expect(useShortcutContext().activeContext().openLabel).toBe('expand')
+
+    wrapper.unmount()
+  })
+
   it('declines Enter on a tab whose rows open nothing, and expands an image row', async () => {
     startTab = 'volumes'
     queryItems.volumes = resourceFixtures.volumes
@@ -1383,15 +1428,14 @@ describe('ResourcesPage empty state', () => {
     expect(empty.props('ctaLabel')).toBeUndefined()
   })
 
-  // Search is not the only narrowing on Images: the Check failed chip is always offered there, and
-  // with no failed check it empties the tab on its own. That must read as filtered, not as a table
-  // with no rows, and Clear filters must bring the rows back.
+  // Search is not the only narrowing on Images: a link can arrive with Check failed on and no failed
+  // check, which empties the tab on its own. That must read as filtered, not as a table with no
+  // rows, and Clear filters must bring the rows back.
   it('offers Clear filters when Check failed alone empties the Images tab', async () => {
     startTab = 'images'
     queryItems.images = resourceFixtures.images
 
-    const wrapper = await mountPage()
-    await wrapper.get('button.filter-chip').trigger('click')
+    const wrapper = await mountPage(false, '/resources/images?failed=1')
 
     const empty = wrapper.getComponent(EmptyState)
     expect(empty.props('heading')).toBe('No items match this filter.')

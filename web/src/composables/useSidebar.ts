@@ -17,7 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 const collapsed = ref(false)
 const mobileOpen = ref(false)
@@ -33,4 +34,18 @@ export function useSidebar() {
     mobileOpen.value = false
   }
   return { collapsed, mobileOpen, toggle, toggleMobile, closeMobile }
+}
+
+/** The id the hamburger's aria-controls names: the phone navigation sheet (MobileNavDrawer). */
+export const MOBILE_NAV_ID = 'mobile-nav'
+
+/**
+ * Closes the phone navigation when the route changes: a link picked in the drawer has done its job,
+ * and leaving the drawer over the page it opened would hide that page (accessibility.md).
+ */
+export function useCloseMobileOnNavigation() {
+  const route = useRoute()
+  watch(() => route.fullPath, () => {
+    mobileOpen.value = false
+  })
 }

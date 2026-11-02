@@ -22,10 +22,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { History } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
-import { auditDetailText } from '@/lib/auditOutcome'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatRelative } from '@/composables/useTimeFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
+import { useAuditEventSummary } from '@/composables/useAuditOutcomePhrase'
 import Section from '@/components/detail/Section.vue'
 
 const props = defineProps<{
@@ -36,12 +36,14 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const auditResultLabel = useAuditResultLabel()
+const summary = useAuditEventSummary()
 
-// The most recent Runhold action and when, before the list (workloads.md § Required Information).
+// The most recent Runhold action, its result and when, before the list (workloads.md § Required
+// Information), in the words Activity uses rather than as an audit key (QA-100).
 const lastAction = computed(() => {
   const latest = props.events[0]
   return latest
-    ? `${latest.action} · ${formatRelative(latest.startedAt)}`
+    ? [summary(latest), auditResultLabel(latest.result), formatRelative(latest.startedAt)].join(' · ')
     : t('detail.activity.noneRecorded')
 })
 </script>
@@ -72,9 +74,8 @@ const lastAction = computed(() => {
           :aria-label="auditResultLabel(event.result)"
         />
         <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
-        <span class="am-action">{{ event.action }}</span>
-        <!-- What happened, in the words the Activity page's Detail column uses. -->
-        <span class="am-detail">{{ auditDetailText(t, event) }}</span>
+        <!-- What happened, in the words the Activity page's Detail column uses; the dot is the result. -->
+        <span class="am-detail">{{ summary(event) }}</span>
       </div>
     </div>
     <p

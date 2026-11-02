@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDocumentTitle } from '@/router/documentTitle'
 import { useRoute, useRouter } from 'vue-router'
 import { returnToList } from '@/router/listReturn'
 import { useI18n } from 'vue-i18n'
@@ -27,8 +28,8 @@ import { useWorkloadDetailActions } from '@/composables/useWorkloadDetailActions
 import WorkloadDetailHeader from '@/components/detail/WorkloadDetailHeader.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import SwarmWorkloadDetail from '@/components/detail/SwarmWorkloadDetail.vue'
-import { RotateCw, SearchX } from '@lucide/vue'
-import EmptyState from '@/components/EmptyState.vue'
+import { RotateCw } from '@lucide/vue'
+import DetailMissing from '@/components/detail/DetailMissing.vue'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import ServiceRemoveDialog from '@/components/confirm/ServiceRemoveDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
@@ -47,6 +48,12 @@ const {
   identity, containerIdentity, workload, workloadPending, workloadErrored, workloadNotFound, service,
   confirmedOffline, reachabilityUnknown, isBlocked, reachableTaskNodeNames,
 } = queries
+
+// A 404 on a refetch leaves the last workload in the cache: the header and dialogs must not keep
+// offering actions on a workload that is gone.
+const shownWorkload = computed(() => (workloadNotFound.value ? null : workload.value ?? null))
+const shownService = computed(() => (workloadNotFound.value ? null : service.value ?? null))
+useDocumentTitle(() => shownWorkload.value?.name)
 
 const actions = useWorkloadDetailActions(queries, workloadId)
 const {
@@ -71,8 +78,8 @@ const missing = computed(() => {
   <div class="detail-page">
     <!-- Sticky identity + action band -->
     <WorkloadDetailHeader
-      :workload="workload ?? null"
-      :service="service ?? null"
+      :workload="shownWorkload"
+      :service="shownService"
       :pending="workloadPending"
       :blocked="isBlocked"
       :actions="actionStates"
@@ -91,20 +98,13 @@ const missing = computed(() => {
     <!-- An id that does not decode, or one no workload answers to any more. Checked before the
          loading state: a malformed id never starts a request, so its query stays "pending" forever
          and would leave a skeleton spinning at a page that is never going to load. -->
-    <EmptyState
+    <DetailMissing
       v-if="!identity || workloadErrored"
       :heading="missing.heading"
       :body="missing.body"
       :cta-label="t('workloads.detail.missing.cta')"
       cta-to="/workloads"
-    >
-      <template #icon>
-        <SearchX
-          :size="24"
-          :stroke-width="1.75"
-        />
-      </template>
-    </EmptyState>
+    />
 
     <!-- Loading -->
     <div
@@ -154,14 +154,14 @@ const missing = computed(() => {
 
   <ComposeRefreshDialog
     :open="showComposeRefresh"
-    :workload="workload ?? null"
+    :workload="shownWorkload"
     @confirm="confirmComposeRefresh"
     @cancel="showComposeRefresh = false"
   />
 
   <DigestRefreshDialog
     :open="showRefreshConfirm"
-    :service="service ?? null"
+    :service="shownService"
     :node-names="reachableTaskNodeNames"
     @confirm="handleRefreshDigest(false)"
     @cancel="showRefreshConfirm = false"
@@ -169,7 +169,7 @@ const missing = computed(() => {
 
   <DigestRefreshDialog
     :open="showForceRefreshConfirm"
-    :service="service ?? null"
+    :service="shownService"
     :node-names="reachableTaskNodeNames"
     force
     @confirm="handleRefreshDigest(true)"

@@ -115,7 +115,9 @@ describe('JobScopeSection', () => {
     const wrapper = mountWithI18n(JobScopeSection, { props: { job: makeJob({ type: 'scan', scope: {}, targetNodes: [] }) } })
 
     expect(Object.keys(kv(wrapper))).toEqual(['Scope', 'Policy exclusions', 'What a run does'])
-    expect(kv(wrapper)['Policy exclusions']).toBe('None — a scan only reads registries and reports')
+    // QA-95: a scan skips what policy pins or marks monitor-only (internal/maintenance/outcome.go),
+    // so "None" was wrong.
+    expect(kv(wrapper)['Policy exclusions']).toBe('Pinned and monitor-only workloads are skipped')
   })
 
   it('states a prune job\'s nodes and policy', () => {

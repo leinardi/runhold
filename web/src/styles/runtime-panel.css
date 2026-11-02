@@ -224,6 +224,12 @@
     display: none;
   }
 
+  /* The forced full-screen note goes last but one: the toggle's own tip still says why, and the
+     note stays the toggle's accessible description, which a hidden element can still give. */
+  .runtime-header .dh-note {
+    display: none;
+  }
+
   .runtime-header {
     gap: var(--space-1-5);
     padding: var(--space-2-5) var(--space-3);
@@ -314,32 +320,14 @@
   transform: none;
 }
 
-/* Phone: the panel is always full screen here, and the tab strip gets a row of its own under the
-   identity rather than squeezing it. 768px is viewports.md's mobile breakpoint, written literally
-   because a custom property cannot be read in a media condition. */
+/* Phone: the panel is always full screen here, and the header stays one row, as it does at every
+   width: the container drop-outs above take the least load-bearing parts away, and the identity
+   truncates, so Close is never wrapped onto a row of its own or pushed off the edge
+   (panels-and-overlays.md). 768px is viewports.md's mobile breakpoint, written literally because
+   a custom property cannot be read in a media condition. */
 @media (max-width: 768px) {
-  .runtime-header {
-    flex-wrap: wrap;
-  }
-
-  /* Wraps rather than scrolls: a scroll container clips on both axes, and would cut off the
-     forced-full reason tip that opens below the toggle — on the one viewport where it is always
-     forced. */
-  .runtime-header__actions {
-    flex-wrap: wrap;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .runtime-tabs {
-    flex: 1;
-    min-width: max-content;
-  }
-
   .runtime-tab {
-    flex: 1;
-    justify-content: center;
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
   }
 }
 
