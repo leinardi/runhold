@@ -527,6 +527,33 @@ func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
 	}
 }
 
+// TestWorkloads_ReplicatedScaledToZeroIsScaledDown: a replicated service an operator scaled to zero
+// has no task that exited, so it reads scaled-down rather than exited, and never needs attention
+// (QA-132). A global service with no eligible node is the other zero, and keeps exited (above).
+func TestWorkloads_ReplicatedScaledToZeroIsScaledDown(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	seedAgent(t, queries, "online")
+	seedService(t, queries, &serviceSeed{
+		id: "svc-zero", name: "scaled-zero", mode: "replicated", image: "nginx:1", desired: 0,
+	})
+
+	list := listWorkloads(t, queries, "")
+	item := list.Items[0]
+
+	if item.Status != "scaled-down" {
+		t.Errorf("status = %q, want scaled-down", item.Status)
+	}
+
+	if list.Counts.NeedsAttention != 0 {
+		t.Errorf(
+			"needsAttention = %d, want 0 for a service scaled to zero",
+			list.Counts.NeedsAttention,
+		)
+	}
+}
+
 // TestWorkloads_JobStateComesFromItsTasks: a run-to-completion job runs nothing once it is done, so
 // its replica counts say "0 of 1" for a job that succeeded. Swarm schedules a job's tasks towards
 // "complete", not "running", so they are its live tasks — and the job is placed on their nodes.

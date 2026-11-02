@@ -446,6 +446,9 @@ empty page.
 
 A Swarm service's status follows these rules:
 
+- **A replicated service scaled to zero.** It desires no replicas and runs none, so it is
+  `scaled-down` ("Scaled to 0"), in the neutral tone: no task exited and nothing failed, an
+  operator chose zero. It sorts with the steady workloads and is never in Needs attention.
 - **A service with nothing running.** It is `pending` while every live task is still on its way:
   new, pending, assigned, accepted, ready, preparing or starting. A task that failed or was
   rejected in the last 30 minutes makes it `failed`. That is the crash-loop window the problems
@@ -474,7 +477,8 @@ A Compose or standalone workload's status reads each instance the way the contai
 - **Every instance stopped deliberately** (exit 137 or 143 with no OOM kill and no engine error)
   makes it `stopped`, in the neutral tone. It is not a failure and is not in Needs attention.
 - **Nothing running, and the instances ended in a mix of deliberate stops and clean exits** reads
-  `exited`, as does a Swarm service scaled to zero.
+  `exited`, as does a global Swarm service no node is eligible for. A replicated service scaled to
+  zero is `scaled-down` instead (above).
 
 Do not show secret values, registry credentials, terminal session contents, or environment variable
 values. Secret/config references are metadata only. Any field that is unavailable from the Docker

@@ -950,6 +950,18 @@ describe('WorkloadCard status badge', () => {
 
     expect(wrapper.findComponent({ name: 'StatusBadge' }).props('status')).toBe('update-paused')
   })
+
+  // QA-132: a replicated service scaled to zero reads "Scaled to 0", in the neutral tone, not Exited.
+  it('badges a service scaled to zero as Scaled to 0', () => {
+    const wrapper = mountWithI18n(WorkloadCard, {
+      props: { workload: withWorkload({ status: 'scaled-down', replicasDesired: 0, replicasRunning: 0 }) },
+      stubs: { ...stubs, StatusBadge: false },
+    })
+
+    const badge = wrapper.find('.status-badge')
+    expect(badge.text()).toBe('Scaled to 0')
+    expect(badge.classes()).toContain('status--muted')
+  })
 })
 
 // QA-63: the card shows its workload's health beside the status, as a container's header does, and

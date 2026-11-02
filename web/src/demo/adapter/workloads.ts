@@ -61,7 +61,8 @@ function serviceWorkloadStatus(svc: Service): Workload['status'] {
   const desired = svc.replicasDesired ?? 0
   const running = svc.replicasRunning ?? 0
   if (svc.mode === 'global') return running === 0 ? 'exited' : 'running'
-  if (desired === 0) return 'exited'
+  // Scaled to zero on purpose: nothing exited (QA-132), as derive.go reads it.
+  if (desired === 0) return running > 0 ? 'running' : 'scaled-down'
   if (running === 0) return 'failed'
 
   return running < desired ? 'pending' : 'running'

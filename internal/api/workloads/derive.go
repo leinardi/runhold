@@ -63,8 +63,8 @@ const (
 	statusPending    = "pending"
 	statusExited     = "exited"
 	// statusStopped is a container-backed workload whose every instance was stopped deliberately
-	// (exit 137 or 143 with no OOM kill and no Engine error). A Swarm service scaled to zero stays
-	// exited.
+	// (exit 137 or 143 with no OOM kill and no Engine error). A Swarm service scaled to zero is
+	// scaled-down instead.
 	statusStopped = "stopped"
 	statusFailed  = "failed"
 	// statusComplete is a run-to-completion job whose tasks have all finished: done, not stopped
@@ -73,6 +73,9 @@ const (
 	// statusUpdatePaused is a Swarm service whose rollout, forward or back, Docker paused. It never
 	// completes on its own: it waits for an operator to resume or roll back.
 	statusUpdatePaused = "update-paused"
+	// statusScaledDown is a replicated Swarm service scaled to zero: none of its tasks exited, an
+	// operator asked for none (QA-132). A steady state, never one that needs attention.
+	statusScaledDown = "scaled-down"
 )
 
 // taskStateComplete is Docker's task state for a task that ran to completion, and the desired
@@ -788,9 +791,7 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 		// or a scale-down still draining. What runs is running.
 		return statusRunning
 	case desired == 0:
-		// Scaled to zero deliberately, or a global service no node is eligible for. Not a
-		// failure: it is a state an operator chose.
-		return statusExited
+		return zeroDesiredStatus(svc)
 	case running == 0 && startingUp(live) &&
 		!failedRecently(lkp.allTasksByService[svc.ServiceID], lkp.now):
 		// Every task is still on its way — waiting for a node, a pull, a start. That is pending,
@@ -804,6 +805,19 @@ func swarmStatus(svc *db.Service, lkp *lookups) string {
 	default:
 		return statusRunning
 	}
+}
+
+// zeroDesiredStatus reads a service that desires nothing and runs nothing.
+//
+// A replicated one was scaled to zero deliberately: a state an operator chose, not a failure, and
+// not an exit either, since no task exited (QA-132). A global one has no node eligible for it:
+// nothing failed, but nobody chose zero either, so it stays exited.
+func zeroDesiredStatus(svc *db.Service) string {
+	if isGlobalMode(svc) {
+		return statusExited
+	}
+
+	return statusScaledDown
 }
 
 // startingUp reports whether a service has live tasks and every one is still before running.
