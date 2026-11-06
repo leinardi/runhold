@@ -258,8 +258,8 @@
         },
         "registryAuth": {
           "title": "Image check failed — registry authentication.",
-          "fallback": "Couldn’t authenticate to the registry.",
-          "body": "{reason} Runhold can’t determine whether an update exists, so the update state is shown as registry auth failed rather than a misleading “current”."
+          "fallback": "Couldn't authenticate to the registry.",
+          "body": "{reason} Runhold can't determine whether an update exists, so the update state is shown as registry auth failed rather than a misleading “current”."
         },
         "jobCompleted": {
           "title": "Job completed.",
@@ -267,7 +267,7 @@
         },
         "unsupportedLogDriver": {
           "title": "Unsupported logging driver.",
-          "body": "The {driver} driver doesn’t expose logs to the Docker API. Opening Logs explains this rather than showing an empty stream."
+          "body": "The {driver} driver doesn't expose logs to the Docker API. Logs opens with this explanation instead of an empty stream."
         }
       },
       "stats": {
@@ -319,7 +319,7 @@
         "semverPinned": "Semver-pinned tag; automatic refresh disabled by policy.",
         "pinned": "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it.",
         "monitor": "Runhold observes this workload but will not act on it.",
-        "checkFailed": "Couldn’t authenticate to the registry to check for updates."
+        "checkFailed": "Couldn't authenticate to the registry to check for updates."
       }
     },
     "instances": {
@@ -388,8 +388,8 @@
       "remove": {
         "title": "Remove {name}?",
         "body": "Removing {name} affects running state. Review what depends on it before continuing.",
-        "usedBy": "{tasks} task(s) on {nodes}",
-        "usedByNoNodes": "{tasks} task(s)",
+        "usedBy": "{tasks} task on {nodes} | {tasks} tasks on {nodes}",
+        "usedByNoNodes": "{tasks} task | {tasks} tasks",
         "lastSeen": "last task started {relative}",
         "willHappen": "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
         "confirm": "Remove"

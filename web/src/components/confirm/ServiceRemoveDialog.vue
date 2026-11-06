@@ -65,8 +65,8 @@ const preflight = computed<PreflightRows>(() => {
 
   return {
     usedBy: props.nodes.length
-      ? t('workloads.dialog.remove.usedBy', { tasks: props.taskCount, nodes: props.nodes.join(', ') })
-      : t('workloads.dialog.remove.usedByNoNodes', { tasks: props.taskCount }),
+      ? t('workloads.dialog.remove.usedBy', { tasks: props.taskCount, nodes: props.nodes.join(', ') }, props.taskCount)
+      : t('workloads.dialog.remove.usedByNoNodes', { tasks: props.taskCount }, props.taskCount),
     protectedLabels: labels.length ? labels.join(', ') : '—',
     lastSeen: props.lastSeen ? t('workloads.dialog.remove.lastSeen', { relative: props.lastSeen }) : undefined,
     willHappen: t('workloads.dialog.remove.willHappen'),

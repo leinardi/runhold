@@ -45,7 +45,7 @@ describe('ServiceRemoveDialog', () => {
 
     expect(modal.dataset.variant).toBe('preflight')
     expect(modal.textContent).toContain('Remove api?')
-    expect(modal.textContent).toContain('3 task(s) on pollux, castor')
+    expect(modal.textContent).toContain('3 tasks on pollux, castor')
     expect(modal.textContent).toContain('com.docker.stack.namespace')
     expect(modal.textContent).toContain('last task started 3 hours ago')
     expect(confirmButton().getAttribute('aria-disabled')).toBeNull()

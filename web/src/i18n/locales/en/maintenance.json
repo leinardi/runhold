@@ -201,9 +201,9 @@
         },
         "registryAuthFailing": {
           "title": "Registry authentication is failing.",
-          "body": "Runhold can’t authenticate to {registry} ({error}), so {targets} can’t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.",
-          "bodyNoError": "Runhold can’t authenticate to {registry}, so {targets} can’t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.",
-          "bodyNoRegistry": "Runhold can’t authenticate to the registry, so {targets} can’t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries."
+          "body": "Runhold can't authenticate to {registry} ({error}), so {targets} can't be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.",
+          "bodyNoError": "Runhold can't authenticate to {registry}, so {targets} can't be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.",
+          "bodyNoRegistry": "Runhold can't authenticate to the registry, so {targets} can't be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries."
         },
         "nodeUnreachable": {
           "title": "Node unreachable",

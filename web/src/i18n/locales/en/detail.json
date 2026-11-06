@@ -29,7 +29,7 @@
       "yes": "Supported",
       "no": "Not supported by this driver",
       "open": "Open logs",
-      "unsupportedNote": "The {driver} driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure."
+      "unsupportedNote": "The {driver} driver doesn't expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure."
     },
     "siblings": {
       "current": "this instance",

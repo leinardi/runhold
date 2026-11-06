@@ -67,7 +67,7 @@ describe('ImageUpdatePanel', () => {
 
   it('says a registry failure in its own words, not as a missing state', () => {
     expect(mountPanel({ updateState: 'auth-failed', reason: null }).find('.um').text())
-      .toBe('Couldn’t authenticate to the registry to check for updates.')
+      .toBe('Couldn\'t authenticate to the registry to check for updates.')
     expect(mountPanel({ updateState: 'auth-failed', reason: 'denied: token expired' }).find('.um').text())
       .toBe('denied: token expired')
   })

@@ -941,7 +941,7 @@ describe('NodeDetailPage relative times', () => {
       header: '10s ago',
       banner: expect.stringContaining('Last contact 10s ago.'),
       tile: 'last seen 10s ago',
-      events: expect.stringContaining('went offline at 10s ago'),
+      events: expect.stringContaining('went offline 10s ago'),
     })
 
     vi.advanceTimersByTime(5000)
@@ -951,7 +951,7 @@ describe('NodeDetailPage relative times', () => {
       header: '15s ago',
       banner: expect.stringContaining('Last contact 15s ago.'),
       tile: 'last seen 15s ago',
-      events: expect.stringContaining('went offline at 15s ago'),
+      events: expect.stringContaining('went offline 15s ago'),
     })
     expect(getNode).toHaveBeenCalledTimes(1)
   })

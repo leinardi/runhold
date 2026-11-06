@@ -120,17 +120,16 @@
       }
     },
     "banner": {
-      "agentSingleOffline": "is offline. Some actions are unavailable.",
-      "agentMultiOffline": "are offline. Some actions are unavailable.",
-      "agentSingleDegraded": "cannot reach its local Docker daemon. Node-local actions are unavailable.",
-      "agentMultiDegraded": "agents cannot reach their local Docker daemon. Node-local actions are unavailable.",
+      "agentSingleOffline": "Agent on {subject} is offline. Some actions are unavailable.",
+      "agentMultiOffline": "{subject} are offline. Some actions are unavailable.",
+      "agentSingleDegraded": "Agent on {subject} cannot reach its local Docker daemon. Node-local actions are unavailable.",
+      "agentMultiDegraded": "{subject} cannot reach their local Docker daemon. Node-local actions are unavailable.",
       "lastContact": "Last contact: {time}.",
       "viewNode": "View node",
       "viewAgent": "View agent",
       "connectionLost": "Lost connection to the controller. Reconnecting…",
       "connectionLostDetail": "cached data shown · mutating actions disabled",
-      "agentOnNode": "Agent on",
-      "agentCount": "{count} agents",
+      "agentCount": "{count} agent | {count} agents",
       "lastContactUnknown": "unknown"
     },
     "commandPalette": {

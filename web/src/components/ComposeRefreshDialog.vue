@@ -64,8 +64,8 @@ const instances = computed(() => (nodes.value.length
   ? t('dialogs.composeRefresh.instancesOnNodes', {
     count: instanceCount.value,
     nodes: nodes.value.join(', '),
-  })
-  : t('dialogs.composeRefresh.instances', { count: instanceCount.value })))
+  }, instanceCount.value)
+  : t('dialogs.composeRefresh.instances', { count: instanceCount.value }, instanceCount.value)))
 
 // Kept as argv elements rather than joined into one string: each element is one argument the child
 // process receives, and a joined line would read as a shell command — which this is not, and which
@@ -106,7 +106,7 @@ const command = computed(() => props.workload?.refreshCommand ?? [])
       />
       <PreflightRow
         :label="t('dialogs.confirm.preflight.willHappen')"
-        :value="t('dialogs.composeRefresh.willHappen', { count: instanceCount })"
+        :value="t('dialogs.composeRefresh.willHappen', { count: instanceCount }, instanceCount)"
       />
       <PreflightRow :label="t('dialogs.composeRefresh.commandLabel')">
         <code

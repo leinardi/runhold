@@ -91,8 +91,8 @@ describe('useJobSignals', () => {
     const run = makeRun({ status: 'partial', targets: [AUTH_FAILED] })
 
     expect(await signalsOf(makeJob(), run)).toEqual([
-      'Registry authentication is failing. Runhold can’t authenticate to ghcr.io/acme (401 — token expired for ghcr.io/acme), '
-      + 'so internal-api can’t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in '
+      'Registry authentication is failing. Runhold can\'t authenticate to ghcr.io/acme (401 — token expired for ghcr.io/acme), '
+      + 'so internal-api can\'t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in '
       + 'Settings → Registries.',
     ])
   })
@@ -104,7 +104,7 @@ describe('useJobSignals', () => {
     const run = makeRun({ status: 'partial', targets: [AUTH_FAILED] })
 
     expect(await signalsOf(makeJob(), run)).toEqual([
-      'Registry authentication is failing. Runhold can’t authenticate to the registry, so internal-api can’t be checked or '
+      'Registry authentication is failing. Runhold can\'t authenticate to the registry, so internal-api can\'t be checked or '
       + 'refreshed. Runs will keep reporting it as failed until the token is rotated in Settings → Registries.',
     ])
   })
@@ -123,8 +123,8 @@ describe('useJobSignals', () => {
     const signals = await signalsOf(makeJob(), run)
 
     expect(signals).toHaveLength(2)
-    expect(signals[0]).toContain('so internal-api, billing can’t be checked')
-    expect(signals[1]).toContain('Runhold can’t authenticate to dhi.io, so traefik can’t be checked')
+    expect(signals[0]).toContain('so internal-api, billing can\'t be checked')
+    expect(signals[1]).toContain('Runhold can\'t authenticate to dhi.io, so traefik can\'t be checked')
   })
 
   it('raises nothing for a job whose last run completed', async () => {

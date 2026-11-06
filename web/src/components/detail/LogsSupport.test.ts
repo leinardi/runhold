@@ -62,7 +62,7 @@ describe('LogsSupport availability', () => {
     expect(wrapper.get('.ls-no').text()).toBe('Not supported by this driver')
     expect(wrapper.get('.ls-note .mono').text()).toBe('syslog')
     expect(wrapper.get('.ls-note').text()).toBe(
-      'The syslog driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or '
+      'The syslog driver doesn\'t expose container logs to the Docker API. Historical lines may be rotated or '
       + 'shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure.',
     )
   })

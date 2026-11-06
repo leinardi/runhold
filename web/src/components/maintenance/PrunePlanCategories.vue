@@ -89,7 +89,7 @@ const tiles = computed(() => CATEGORIES.map(cat => ({
           v-if="tile.entry.protectedSkipped"
           class="pt-protected"
         >
-          {{ t('maintenance.prune.category.protectedSkipped', { n: tile.entry.protectedSkipped }) }}
+          {{ t('maintenance.prune.category.protectedSkipped', { n: tile.entry.protectedSkipped }, tile.entry.protectedSkipped) }}
         </span>
       </div>
       <div

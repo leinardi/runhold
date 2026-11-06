@@ -51,10 +51,10 @@
       "reference": "reference",
       "unchanged": "— unchanged",
       "resolvedAtExecution": "Latest target digest will be resolved from the registry at execution.",
-      "taskCount": "{count} task(s)",
-      "taskCountOnNodes": "{count} task(s) on {nodes}",
-      "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task(s).",
-      "forceWillHappen": "Runhold resolves the latest digest and rolls {count}/{count} task(s), overriding the policy for this run only.",
+      "taskCount": "{count} task | {count} tasks",
+      "taskCountOnNodes": "{count} task on {nodes} | {count} tasks on {nodes}",
+      "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task. | Runhold applies the resolved digest and performs a rolling restart of {count} tasks.",
+      "forceWillHappen": "Runhold resolves the latest digest and rolls {count}/{count} task, overriding the policy for this run only. | Runhold resolves the latest digest and rolls {count}/{count} tasks, overriding the policy for this run only.",
       "policy": {
         "pinned": "policy: pinned tag",
         "monitor": "policy: monitor-only",
@@ -68,10 +68,10 @@
       "description": "Runhold runs the pinned Compose plugin on the node that owns this project, re-resolving the same image tag against its registry. Your Compose files are not edited.",
       "project": "Project",
       "instancesLabel": "Instances",
-      "instances": "{count} running instance(s)",
-      "instancesOnNodes": "{count} running instance(s) on {nodes}",
+      "instances": "{count} running instance | {count} running instances",
+      "instancesOnNodes": "{count} running instance on {nodes} | {count} running instances on {nodes}",
       "image": "Image",
-      "willHappen": "Compose pulls the tag again and recreates the service at {count} instance(s). Dependencies and builds stay off, so only the resolved digest changes.",
+      "willHappen": "Compose pulls the tag again and recreates the service at {count} instance. Dependencies and builds stay off, so only the resolved digest changes. | Compose pulls the tag again and recreates the service at {count} instances. Dependencies and builds stay off, so only the resolved digest changes.",
       "commandLabel": "Command the node will run",
       "confirm": "Refresh digest"
     }

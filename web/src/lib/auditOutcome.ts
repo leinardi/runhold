@@ -29,7 +29,7 @@ import { formatBytes } from '@/lib/pruneFormat'
  * sentence and can be tested without mounting anything. The composable in
  * `composables/useAuditOutcomePhrase.ts` is the thin binding to the live translator.
  */
-export type Translate = (key: string, named?: Record<string, unknown>) => string
+export type Translate = (key: string, named?: Record<string, unknown>, plural?: number) => string
 
 /**
  * auditOutcomePhrase renders an audit event's structured outcome as the sentence its Activity row
@@ -285,9 +285,9 @@ function prunePhrase(t: Translate, arm: NonNullable<AuditOutcome['prune']>): str
   const bytes = formatBytes(arm.reclaimedBytes)
   const head = arm.dryRun
     ? join([t('activity.outcome.prune.wouldReclaim', { bytes }), t('activity.outcome.prune.wouldRemove', { count: arm.removed })])
-    : join([t('activity.outcome.prune.reclaimed', { bytes }), t('activity.outcome.prune.removed', { count: arm.removed })])
+    : join([t('activity.outcome.prune.reclaimed', { bytes }), t('activity.outcome.prune.removed', { count: arm.removed }, arm.removed)])
   const protectedSkipped = arm.protectedSkipped
-    ? t('activity.outcome.prune.protectedSkipped', { count: arm.protectedSkipped })
+    ? t('activity.outcome.prune.protectedSkipped', { count: arm.protectedSkipped }, arm.protectedSkipped)
     : ''
 
   return join([head, protectedSkipped])

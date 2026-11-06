@@ -17,7 +17,7 @@
       "image": "Image",
       "update": "Update",
       "node": "Node",
-      "nodes": "Node(s)",
+      "nodes": "Node | Nodes",
       "uptime": "Uptime",
       "agents": "Agents"
     },

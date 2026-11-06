@@ -74,7 +74,7 @@
       },
       "authFailed": {
         "label": "Registry auth failed",
-        "title": "Cannot reach registry; digest check skipped."
+        "title": "Registry rejected the configured credential; digest check skipped."
       },
       "noCredential": {
         "label": "No credential",

@@ -170,9 +170,9 @@
       "prune": {
         "reclaimed": "recuperati {bytes}",
         "wouldReclaim": "recupererebbe {bytes}",
-        "removed": "{count} rimossi",
+        "removed": "{count} rimosso | {count} rimossi",
         "wouldRemove": "rimuoverebbe {count}",
-        "protectedSkipped": "{count} protetti",
+        "protectedSkipped": "{count} protetto | {count} protetti",
         "nothingToPrune": "niente da ripulire",
         "nothingRemoved": "niente rimosso"
       },

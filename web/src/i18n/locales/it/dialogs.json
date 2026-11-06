@@ -68,10 +68,10 @@
       "description": "Runhold esegue il plugin Compose con versione fissata sul nodo che possiede questo progetto, risolvendo di nuovo lo stesso tag dell'immagine sul suo registry. I tuoi file Compose non vengono modificati.",
       "project": "Progetto",
       "instancesLabel": "Istanze",
-      "instances": "{count} istanza/e in esecuzione",
-      "instancesOnNodes": "{count} istanza/e in esecuzione su {nodes}",
+      "instances": "{count} istanza in esecuzione | {count} istanze in esecuzione",
+      "instancesOnNodes": "{count} istanza in esecuzione su {nodes} | {count} istanze in esecuzione su {nodes}",
       "image": "Immagine",
-      "willHappen": "Compose esegue di nuovo il pull del tag e ricrea il servizio con {count} istanza/e. Dipendenze e build restano disattivate, quindi cambia solo il digest risolto.",
+      "willHappen": "Compose esegue di nuovo il pull del tag e ricrea il servizio con {count} istanza. Dipendenze e build restano disattivate, quindi cambia solo il digest risolto. | Compose esegue di nuovo il pull del tag e ricrea il servizio con {count} istanze. Dipendenze e build restano disattivate, quindi cambia solo il digest risolto.",
       "commandLabel": "Comando che il nodo eseguirà",
       "confirm": "Aggiorna digest"
     }

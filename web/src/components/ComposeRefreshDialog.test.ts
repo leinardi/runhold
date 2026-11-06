@@ -102,7 +102,7 @@ describe('ComposeRefreshDialog', () => {
 
     expect(text()).toContain('Refresh digest for web?')
     expect(text()).toContain('media')
-    expect(text()).toContain('2 running instance(s) on pollux')
+    expect(text()).toContain('2 running instances on pollux')
     expect(text()).toContain('jellyfin/jellyfin:10.9')
     expect(text()).toContain('sha256:aaaaaaaaa…aaaa')
   })

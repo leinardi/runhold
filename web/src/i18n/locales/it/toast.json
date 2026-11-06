@@ -34,7 +34,7 @@
       "inSync": "In sincronia con il controller."
     },
     "images": {
-      "recheckDone": "Controllo immagini completato: servizi controllati: {count}",
+      "recheckDone": "Controllo immagini completato — {count} servizio controllato | Controllo immagini completato — {count} servizi controllati",
       "recheckError": "Controllo immagini non riuscito",
       "recheckFailedFor": "Controllo non riuscito per {ref}",
       "recheckFailedDetail": "{reason} — Runhold non può sapere se esiste un aggiornamento.",

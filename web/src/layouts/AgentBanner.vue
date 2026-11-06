@@ -41,12 +41,39 @@ const { t } = useI18n()
       class="agent-banner__icon"
     />
     <span class="agent-banner__message">
-      <template v-if="banner.kind === 'single'">
-        {{ t('shell.banner.agentOnNode') }} <span class="agent-banner__node">{{ banner.nodeName }}</span> {{ banner.message }}
-      </template>
-      <template v-else>
-        <span class="agent-banner__node">{{ banner.nodeName }}</span> {{ banner.message }}
-      </template>
+      <!-- One static keypath per sentence, so the catalog lint sees each key in use. -->
+      <i18n-t
+        v-if="banner.messageKey === 'shell.banner.agentSingleOffline'"
+        keypath="shell.banner.agentSingleOffline"
+      >
+        <template #subject>
+          <span class="agent-banner__node">{{ banner.subject }}</span>
+        </template>
+      </i18n-t>
+      <i18n-t
+        v-else-if="banner.messageKey === 'shell.banner.agentMultiOffline'"
+        keypath="shell.banner.agentMultiOffline"
+      >
+        <template #subject>
+          <span class="agent-banner__node">{{ banner.subject }}</span>
+        </template>
+      </i18n-t>
+      <i18n-t
+        v-else-if="banner.messageKey === 'shell.banner.agentSingleDegraded'"
+        keypath="shell.banner.agentSingleDegraded"
+      >
+        <template #subject>
+          <span class="agent-banner__node">{{ banner.subject }}</span>
+        </template>
+      </i18n-t>
+      <i18n-t
+        v-else
+        keypath="shell.banner.agentMultiDegraded"
+      >
+        <template #subject>
+          <span class="agent-banner__node">{{ banner.subject }}</span>
+        </template>
+      </i18n-t>
       <span
         v-if="banner.lastError"
         class="agent-banner__faint agent-banner__last-error"

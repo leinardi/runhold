@@ -1,7 +1,7 @@
 {
   "pickers": {
     "date": {
-      "placeholder": "Select date...",
+      "placeholder": "Select date…",
       "clearAriaLabel": "Clear date",
       "chooseAriaLabel": "Choose date",
       "prevMonthAriaLabel": "Previous month",
@@ -21,7 +21,7 @@
       "placeholder24h": "HH:mm"
     },
     "range": {
-      "placeholder": "Select range...",
+      "placeholder": "Select range…",
       "popoverAriaLabel": "Custom range",
       "presetsAriaLabel": "Presets",
       "from": "From",

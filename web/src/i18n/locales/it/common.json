@@ -17,7 +17,7 @@
       "image": "Immagine",
       "update": "Aggiornamento",
       "node": "Nodo",
-      "nodes": "Nodi",
+      "nodes": "Nodo | Nodi",
       "uptime": "Tempo di attività",
       "agents": "Agent"
     },

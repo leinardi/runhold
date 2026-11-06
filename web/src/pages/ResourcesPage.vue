@@ -182,7 +182,7 @@ async function handleRecheckImage(imageRef: string) {
       })
     } else {
       settleCheck(imageRef, true)
-      toast.success(t('toast.images.recheckDone', { count: results.length }))
+      toast.success(t('toast.images.recheckDone', { count: results.length }, results.length))
     }
   } catch {
     settleCheck(imageRef, false)

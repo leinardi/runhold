@@ -316,7 +316,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
           :release="workload.release"
         />
       </span>
-      <span class="fk">{{ t('common.field.nodes') }}</span>
+      <span class="fk">{{ t('common.field.nodes', workload.nodes.length) }}</span>
       <span class="fv">
         <span
           v-if="workload.nodes.length"

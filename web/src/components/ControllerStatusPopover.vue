@@ -94,7 +94,7 @@ const sinkLabel = computed(() => {
   if (!status.value) return t('shell.topbar.status.unknown')
   if (sinks.value.length === 0) return t('shell.topbar.status.sinksNone')
   if (failingSinks.value.length === 0) {
-    return t('shell.topbar.status.sinksHealthy', { n: sinks.value.length })
+    return t('shell.topbar.status.sinksHealthy', { n: sinks.value.length }, sinks.value.length)
   }
 
   return t('shell.topbar.status.sinksFailing', {

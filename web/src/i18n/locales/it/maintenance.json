@@ -255,7 +255,7 @@
         "volumes": "Volumi",
         "buildCache": "Cache di build",
         "excluded": "Escluso dalla policy",
-        "protectedSkipped": "{n} protetti saltati"
+        "protectedSkipped": "{n} protetto saltato | {n} protetti saltati"
       },
       "blast": {
         "label": {

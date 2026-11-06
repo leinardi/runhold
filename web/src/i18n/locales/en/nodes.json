@@ -83,7 +83,7 @@
         "failed": "Could not start the prune on this node.",
         "inProgress": "A prune is already starting on this node."
       },
-      "offlineBanner": "This node’s agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
+      "offlineBanner": "This node's agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
       "sumcard": {
         "agent": "Agent",
         "dockerEngine": "Docker engine",
@@ -113,8 +113,8 @@
       "heartbeat": "heartbeat",
       "noWorkloads": "No workloads on this node.",
       "openWorkload": "Open workload {name}",
-      "pruneOffline": "Prune preview is unavailable while {hostname}’s agent is offline.",
-      "pruneNotRun": "No preview yet. Runhold asks {hostname}’s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
+      "pruneOffline": "Prune preview is unavailable while {hostname}'s agent is offline.",
+      "pruneNotRun": "No preview yet. Runhold asks {hostname}'s agent for a dry run of docker system prune — nothing is deleted, and running resources are never touched.",
       "pruneDryRun": "Dry-run of docker system prune on {hostname}, ran at {ranAt}. Review before you run.",
       "prunePending": "Computing against live runtime state…",
       "pruneError": "Failed to compute the prune preview.",
@@ -123,7 +123,7 @@
         "volumesExcluded": "Reclaimable: {size} · volumes excluded by default · dry-run estimate",
         "volumesIncluded": "Reclaimable: {size} · volumes included · dry-run estimate"
       },
-      "noEventsOffline": "No events since the agent went offline at {relative}.",
+      "noEventsOffline": "No events since the agent went offline {relative}.",
       "noEvents": "No events recorded for this node.",
       "action": {
         "inspect": "Inspect",

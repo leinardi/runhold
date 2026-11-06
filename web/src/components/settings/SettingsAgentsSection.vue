@@ -89,8 +89,8 @@ function toggleError(agentId: string) {
           {{ t('settings.agents.desc') }}
           <template v-if="agentsData?.length">
             {{ targetVersion
-              ? t('settings.agents.summaryWithTarget', { n: agents.length, version: targetVersion })
-              : t('settings.agents.summary', { n: agents.length }) }}
+              ? t('settings.agents.summaryWithTarget', { n: agents.length, version: targetVersion }, agents.length)
+              : t('settings.agents.summary', { n: agents.length }, agents.length) }}
           </template>
         </div>
       </div>

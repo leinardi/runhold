@@ -267,7 +267,7 @@
         },
         "unsupportedLogDriver": {
           "title": "Driver di logging non supportato.",
-          "body": "Il driver {driver} non espone i log all'API Docker. Aprendo Log viene spiegato il motivo invece di mostrare un flusso vuoto."
+          "body": "Il driver {driver} non espone i log all'API Docker. Log si apre con questa spiegazione invece di un flusso vuoto."
         }
       },
       "stats": {

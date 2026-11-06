@@ -27,11 +27,19 @@ import type { Agent } from '@/api/agents'
 
 type BannerSeverity = 'offline' | 'degraded'
 
+/** The banner's sentence, which places its subject itself so each locale can choose the order. */
+export type BannerMessageKey =
+  | 'shell.banner.agentSingleOffline'
+  | 'shell.banner.agentMultiOffline'
+  | 'shell.banner.agentSingleDegraded'
+  | 'shell.banner.agentMultiDegraded'
+
 export interface AgentBannerState {
   kind: 'single' | 'multiple'
   severity: BannerSeverity
-  nodeName: string
-  message: string
+  /** The one agent's name, or how many agents: the {subject} of messageKey. */
+  subject: string
+  messageKey: BannerMessageKey
   lastContact: string | null
   lastError: string | null
   /** Where the banner's link goes, or null when there is nowhere this reader may follow it to. */
@@ -39,15 +47,19 @@ export interface AgentBannerState {
   linkLabel: string
 }
 
-// bannerSubject is who the banner names: the one agent, or how many. Offline's plural copy ("are
-// offline") needs the noun; degraded's ("agents cannot reach…") already carries it.
-function bannerSubject(first: Agent, count: number, severity: BannerSeverity): string {
+// bannerSubject is who the banner names: the one agent, or how many.
+function bannerSubject(first: Agent, count: number): string {
   if (count === 1) return first.displayName || first.hostname
-  return severity === 'offline' ? i18n.global.t('shell.banner.agentCount', { count }) : `${count}`
+  return i18n.global.t('shell.banner.agentCount', { count }, count)
 }
 
 // bannerLastContact is only stated for offline agents. A degraded agent is still heartbeating, so a
 // "last contact" beside "cannot reach its Docker daemon" would read as a contradiction.
+function bannerMessageKey(severity: BannerSeverity, single: boolean): BannerMessageKey {
+  if (severity === 'offline') return single ? 'shell.banner.agentSingleOffline' : 'shell.banner.agentMultiOffline'
+  return single ? 'shell.banner.agentSingleDegraded' : 'shell.banner.agentMultiDegraded'
+}
+
 function bannerLastContact(first: Agent, severity: BannerSeverity): string | null {
   if (severity !== 'offline') return null
   return first.lastSeenAt ? formatRelative(first.lastSeenAt) : i18n.global.t('shell.banner.lastContactUnknown')
@@ -58,13 +70,6 @@ export function useAgentBanner(): ComputedRef<AgentBannerState | null> {
   const { t } = useI18n()
   const { offlineAgents, offlineAgentCount, degradedAgents, degradedAgentCount } = useOfflineAgents()
   const { isAdmin } = useSession()
-
-  function bannerMessage(severity: BannerSeverity, single: boolean): string {
-    if (severity === 'offline') {
-      return single ? t('shell.banner.agentSingleOffline') : t('shell.banner.agentMultiOffline')
-    }
-    return single ? t('shell.banner.agentSingleDegraded') : t('shell.banner.agentMultiDegraded')
-  }
 
   // bannerLink goes to the first agent's node when it is bound to one. An agent that never bound
   // (Docker unreachable from its first start) has no node page, so it goes to Settings > Agents, the
@@ -86,8 +91,8 @@ export function useAgentBanner(): ComputedRef<AgentBannerState | null> {
     return {
       kind: single ? 'single' : 'multiple',
       severity,
-      nodeName: bannerSubject(first, count, severity),
-      message: bannerMessage(severity, single),
+      subject: bannerSubject(first, count),
+      messageKey: bannerMessageKey(severity, single),
       lastContact: bannerLastContact(first, severity),
       lastError: severity === 'degraded' && single ? (first.lastError ?? null) : null,
       ...bannerLink(first),

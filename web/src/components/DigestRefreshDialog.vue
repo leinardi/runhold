@@ -59,8 +59,8 @@ const resolvedDigest = computed(() => props.service?.remoteDigest ?? props.servi
 const digestsMatch = computed(() => resolvedCached.value && !!props.service?.imageDigest
   && props.service.imageDigest === resolvedDigest.value)
 const usedBy = computed(() => props.nodeNames.length
-  ? t('dialogs.digestRefresh.taskCountOnNodes', { count: taskCount.value, nodes: props.nodeNames.join(', ') })
-  : t('dialogs.digestRefresh.taskCount', { count: taskCount.value }))
+  ? t('dialogs.digestRefresh.taskCountOnNodes', { count: taskCount.value, nodes: props.nodeNames.join(', ') }, taskCount.value)
+  : t('dialogs.digestRefresh.taskCount', { count: taskCount.value }, taskCount.value))
 const protectedLabels = computed(() => {
   if (!props.force) return props.service?.stackName ? 'com.docker.stack.namespace' : '—'
   if (props.service?.updateState === 'semver-pinned') return t('dialogs.digestRefresh.policy.pinned')
@@ -68,8 +68,8 @@ const protectedLabels = computed(() => {
   return t('dialogs.digestRefresh.policy.monitor')
 })
 const willHappen = computed(() => props.force
-  ? t('dialogs.digestRefresh.forceWillHappen', { count: taskCount.value })
-  : t('dialogs.digestRefresh.willHappen', { count: taskCount.value }))
+  ? t('dialogs.digestRefresh.forceWillHappen', { count: taskCount.value }, taskCount.value)
+  : t('dialogs.digestRefresh.willHappen', { count: taskCount.value }, taskCount.value))
 
 // A service has no structured last-action timestamp, so Last seen is omitted rather than invented.
 const preflight = computed<PreflightRows>(() => ({
