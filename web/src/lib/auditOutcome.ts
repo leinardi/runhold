@@ -232,12 +232,13 @@ function lifecyclePhrase(t: Translate, arm: NonNullable<AuditOutcome['lifecycle'
 
 // A removal reads differently depending on what was removed: "removed stopped container" says
 // something "removed container" does not. The prior state is prefixed only where it is known and
-// worth saying — "removed unknown container" would be noise.
+// worth saying — "removed unknown container" would be noise. One message, so a locale can put the
+// state after the noun.
 function statefulObject(t: Translate, arm: NonNullable<AuditOutcome['lifecycle']>): string {
   const object = objectLabel(t, arm.objectKind)
   const state = priorStateLabel(t, arm.priorState)
 
-  return state ? `${state} ${object}` : object
+  return state ? t('activity.outcome.lifecycle.statefulObject', { state, object }) : object
 }
 
 function digestPhrase(t: Translate, arm: NonNullable<AuditOutcome['digest']>): string {

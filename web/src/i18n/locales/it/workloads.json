@@ -1,0 +1,418 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "Workload",
+      "sub": "Applicazioni in esecuzione nel cluster · raggruppate da servizi Swarm, servizi Compose e container standalone",
+      "filterAriaLabel": "Filtra i workload",
+      "filtersSheetTitle": "Filtra i workload per stato, tipo, progetto e gruppo",
+      "searchPlaceholder": "Filtra per nome, immagine, nodo…",
+      "listAriaLabel": "Workload",
+      "filter": {
+        "all": "Tutti",
+        "attention": "Da controllare",
+        "updates": "Aggiornamenti disponibili",
+        "newRelease": "Nuove versioni"
+      },
+      "typeFacet": "Tipo",
+      "projectFacet": "Progetto",
+      "groupFacet": "Gruppo",
+      "type": {
+        "all": "Tutti i tipi",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "Standalone"
+      },
+      "project": {
+        "all": "Tutti i progetti"
+      },
+      "group": {
+        "all": "Tutti i gruppi"
+      },
+      "loadMore": "Carica altri",
+      "error": "Impossibile caricare i workload.",
+      "empty": {
+        "noMatch": {
+          "heading": "Nessun workload corrisponde a questo filtro.",
+          "cta": "Cancella filtri"
+        },
+        "none": {
+          "heading": "Ancora nessun workload.",
+          "body": "I workload compaiono quando sono in esecuzione servizi, stack Compose o container standalone."
+        }
+      },
+      "stateAxisAriaLabel": "Stato del workload",
+      "sort": {
+        "ariaLabel": "Ordina i workload",
+        "attention": "Prima i problemi",
+        "name": "Nome A–Z",
+        "project": "Progetto",
+        "lastAction": "Ultima azione"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Apri {name}",
+      "actionsAriaLabel": "Azioni per {name}",
+      "replicas": "{running}/{desired} repliche",
+      "action": {
+        "logs": "Log",
+        "restart": "Riavvia",
+        "terminal": "Terminale",
+        "inspect": "Ispeziona",
+        "copyId": "Copia l'ID del workload",
+        "forceRefresh": "Forza l'aggiornamento ignorando la policy",
+        "remove": "Rimuovi",
+        "refreshDigest": "Aggiorna digest",
+        "moreActions": "Altre azioni per {name}"
+      },
+      "mixedImages": "{count} immagini diverse",
+      "hint": {
+        "agentOffline": "Agent offline",
+        "inFlight": "Aggiornamento in corso: attendi il completamento",
+        "updatePaused": "Aggiornamento in pausa: riprendi il servizio o esegui il rollback prima di riavviarlo",
+        "rollbackPaused": "Rollback in pausa: risolvilo prima di riavviare",
+        "refreshUpdatePaused": "Aggiornamento in pausa: riprendi il servizio o esegui il rollback prima di aggiornarlo",
+        "refreshRollbackPaused": "Rollback in pausa: risolvilo prima di aggiornare",
+        "swarmOnly": "Disponibile solo per i servizi Swarm",
+        "refreshUnsupported": "L'aggiornamento del digest non è disponibile per questo tipo di workload",
+        "refreshNoCommand": "Questo nodo non ha segnalato il comando che l'aggiornamento eseguirebbe",
+        "protected": "Protetto da runhold.prune.protect",
+        "noRunningTask": "Nessun task in esecuzione a cui collegarsi"
+      }
+    },
+    "detail": {
+      "back": "Workload",
+      "actionsAriaLabel": "Azioni per {name}",
+      "noTasks": "Nessun task trovato.",
+      "noChanges": "Ancora nessuna azione di Runhold o voce di audit per questo workload.",
+      "noTimeline": "Nessun evento Docker, modifica dei task o operazione Runhold in questa finestra.",
+      "timelineError": "Impossibile caricare la cronologia degli eventi. Riprova tra poco.",
+      "timelineLoading": "Caricamento cronologia eventi…",
+      "timelineSource": {
+        "audit": "audit",
+        "task": "task",
+        "docker": "evento",
+        "swarm": "swarm",
+        "notify": "notifica"
+      },
+      "timelineAction": {
+        "updating": "Aggiornamento avviato",
+        "paused": "Aggiornamento in pausa",
+        "completed": "Aggiornamento completato",
+        "rollbackStarted": "Rollback avviato",
+        "rollbackPaused": "Rollback in pausa",
+        "rollbackCompleted": "Rollback completato"
+      },
+      "sections": {
+        "imageUpdate": "Immagine e aggiornamento",
+        "identity": "Identità e proprietà",
+        "forensics": "Analisi di aggiornamenti e rollback",
+        "placement": "Posizionamento",
+        "runtime": "Risorse di runtime",
+        "configuration": "Metadati di configurazione",
+        "logs": "Supporto ai log",
+        "instances": "Istanze",
+        "activity": "Attività recente",
+        "timeline": "Cronologia degli eventi"
+      },
+      "missing": {
+        "malformed": {
+          "heading": "Workload inesistente",
+          "body": "Questo link non indica un workload. Potrebbe essere stato troncato o digitato male."
+        },
+        "notFound": {
+          "heading": "Workload non trovato",
+          "body": "Questo workload non esiste più. Potrebbe essere stato rimosso, oppure il suo stack o progetto è stato smantellato."
+        },
+        "failed": {
+          "heading": "Impossibile caricare questo workload",
+          "body": "Il controller non ha restituito questo workload. Potrebbe esistere ancora; riprova tra poco."
+        },
+        "cta": "Torna ai workload"
+      },
+      "logsFromInstance": "I log di questo workload si leggono da un'istanza: aprili da una riga nella sezione Istanze.",
+      "noInstances": "Nessuna istanza trovata.",
+      "runtimeFromInstance": "Dall'istanza {name}. Le altre istanze di questo workload potrebbero differire.",
+      "emptyPorts": "Nessuna porta pubblicata.",
+      "emptyNetworks": "Nessuna rete segnalata.",
+      "emptyMounts": "Nessun mount.",
+      "ownership": {
+        "swarm": "Servizio Swarm",
+        "compose": "Servizio Compose",
+        "standalone": "Container standalone"
+      },
+      "fields": {
+        "imageNth": "Immagine {n} di {total}",
+        "networks": "Reti",
+        "containerId": "ID del container",
+        "containerName": "Nome del container",
+        "instanceCount": "Istanze",
+        "ownership": "Proprietà",
+        "declaredRef": "Dichiarato",
+        "noDeclaredRef": "— (nessun riferimento dichiarato)",
+        "running": "In esecuzione",
+        "specDigest": "Spec",
+        "remote": "Remoto",
+        "serviceName": "Nome del servizio",
+        "serviceId": "ID del servizio",
+        "source": "Origine",
+        "composeService": "Servizio Compose",
+        "composeProject": "Progetto Compose",
+        "stack": "Stack",
+        "group": "Gruppo",
+        "created": "Creato",
+        "replicas": "Repliche",
+        "mode": "Modalità",
+        "nodes": "Nodi",
+        "placementConstraints": "Vincoli di posizionamento",
+        "policySource": "Origine della policy",
+        "cpuPct": "CPU",
+        "memUsage": "Memoria",
+        "ports": "Porte",
+        "publishedPorts": "Porte pubblicate",
+        "mounts": "Mount"
+      },
+      "tableHeaders": {
+        "instance": "Istanza",
+        "node": "Nodo",
+        "state": "Stato",
+        "health": "Health / errore",
+        "age": "Età",
+        "digest": "Digest"
+      },
+      "action": {
+        "logs": "Log",
+        "terminal": "Terminale",
+        "restart": "Riavvia",
+        "refreshDigest": "Aggiorna digest",
+        "forceRefresh": "Forza l'aggiornamento ignorando la policy",
+        "inspect": "Ispeziona",
+        "moreActions": "Altre azioni per {name}",
+        "copyId": "Copia l'ID del workload",
+        "stop": "Arresta",
+        "remove": "Rimuovi"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline: azione non disponibile",
+        "agentOfflineLogs": "Agent offline: flusso dei log non disponibile",
+        "agentOfflineTerminal": "Agent offline: terminale non disponibile",
+        "noRunningTask": "Nessun task in esecuzione a cui collegarsi",
+        "agentOfflineRuntime": "Agent offline: azioni di runtime disabilitate",
+        "monitorOnly": "Solo monitoraggio: Runhold non interverrà su questo workload.",
+        "controllerUnreachable": "Controller irraggiungibile: azioni non disponibili",
+        "reachabilityUnknown": "Raggiungibilità del nodo sconosciuta: azione non disponibile",
+        "inFlight": "Aggiornamento in corso: attendi il completamento",
+        "updatePaused": "Aggiornamento in pausa: riprendi il servizio o esegui il rollback prima di riavviarlo",
+        "rollbackPaused": "Rollback in pausa: risolvilo prima di riavviare",
+        "refreshUpdatePaused": "Aggiornamento in pausa: riprendi il servizio o esegui il rollback prima di aggiornarlo",
+        "refreshRollbackPaused": "Rollback in pausa: risolvilo prima di aggiornare",
+        "useInstanceActions": "Aprilo da un'istanza nella sezione Istanze",
+        "inspectFromInstance": "Apri un'istanza dalla sezione Istanze, poi usa Ispeziona da lì",
+        "workloadLevelOnly": "Non disponibile per questo tipo di workload",
+        "noCheckYet": "Nessun controllo dell'immagine è ancora stato eseguito per questo servizio",
+        "alreadyCurrent": "Il digest in esecuzione coincide con quello remoto: nessun aggiornamento disponibile",
+        "authFailed": "Autenticazione al registry non riuscita: correggi le credenziali per abilitare l'aggiornamento",
+        "policyPin": "Pin della policy attivo: usa Forza l'aggiornamento per ignorarlo",
+        "digestPinned": "Fissato al solo digest: aggiornamento non consentito per questo servizio",
+        "notOverrideEligible": "Registry in errore: risolvi il problema del registry per abilitare l'aggiornamento",
+        "refreshNoCommand": "Questo nodo non ha segnalato il comando che l'aggiornamento eseguirebbe",
+        "notLoaded": "Caricamento del workload in corso",
+        "majorAvailable": "Già aggiornato · l'upgrade major richiede una modifica all'IaC"
+      },
+      "release": {
+        "title": "Versione più recente visibile",
+        "available": "{tag} disponibile",
+        "majorNote": "{tag} disponibile: l'upgrade major richiede una modifica all'IaC",
+        "none": "Il repository non pubblica nulla di più recente del tag in esecuzione.",
+        "schemeNotUnderstood": "Il tag in esecuzione non è una versione che Runhold sa interpretare, quindi non è stato confrontato nulla.",
+        "checkFailed": "Runhold non è riuscito a elencare i tag di questo repository, quindi non sa se esiste una versione più recente.",
+        "digestPinned": "Il riferimento indica un digest e nessun tag, quindi non c'è alcuna versione da confrontare.",
+        "disabled": "Il rilevamento delle versioni è disattivato dalla policy per questo workload.",
+        "upstream": "Upstream ha pubblicato {latest} · in esecuzione {running} — solo informativo; adottalo nel tuo IaC.",
+        "unanswered": "{label} — {note}",
+        "visible": "Versioni più recenti visibili (solo informativo — adottale tramite IaC):",
+        "majorChip": "{tag} major"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Questo workload è in esecuzione su un nodo il cui agent non è raggiungibile.",
+          "lastContact": "Ultimo contatto {relative}.",
+          "body": "Lo stato qui sotto è l'ultimo noto e potrebbe essere obsoleto: log, terminale, riavvio, aggiornamento, arresto e rimozione non sono disponibili finché l'agent non si riconnette. L'inventario in sola lettura resta visibile.",
+          "viewNode": "Visualizza nodo"
+        },
+        "reachabilityUnknown": {
+          "title": "Raggiungibilità sconosciuta",
+          "body": "Impossibile confermare se il nodo {node} è raggiungibile. Lo stato potrebbe essere obsoleto."
+        },
+        "failed": {
+          "title": "Il workload è in errore.",
+          "body": "{running}/{desired} repliche in esecuzione. Esamina le istanze non riuscite e la cronologia qui sotto per fare la diagnosi senza aprire il JSON grezzo."
+        },
+        "updating": {
+          "title": "Aggiornamento in corso.",
+          "body": "È in corso la ricreazione progressiva dei task. Evita di avviare un altro riavvio o aggiornamento finché non si stabilizza: le azioni che modificano il runtime sono sospese qui sotto."
+        },
+        "rollback": {
+          "detected": "Rilevato rollback.",
+          "paused": "Rollback in pausa.",
+          "completed": "Rollback completato."
+        },
+        "registryAuth": {
+          "title": "Controllo dell'immagine non riuscito: autenticazione al registry.",
+          "fallback": "Impossibile autenticarsi al registry.",
+          "body": "{reason} Runhold non può stabilire se esiste un aggiornamento, quindi lo stato dell'aggiornamento è mostrato come autenticazione al registry non riuscita anziché come un fuorviante \"aggiornato\"."
+        },
+        "jobCompleted": {
+          "title": "Job completato.",
+          "body": "Questo è un job Swarm (eseguito fino al completamento). Runhold non lo riavvierà né lo aggiornerà automaticamente; rieseguirlo è un'azione esplicita."
+        },
+        "unsupportedLogDriver": {
+          "title": "Driver di logging non supportato.",
+          "body": "Il driver {driver} non espone i log all'API Docker. Aprendo Log viene spiegato il motivo invece di mostrare un flusso vuoto."
+        }
+      },
+      "stats": {
+        "noRunning": "Nessuna replica in esecuzione da cui campionare CPU e memoria.",
+        "partial": "CPU e memoria coprono {sampled} di {total} repliche in esecuzione: non è stato possibile campionare le altre.",
+        "unavailable": "CPU e memoria non sono al momento disponibili: l'ultimo tentativo di campionamento non è riuscito.",
+        "unconfirmed": "{count} delle repliche campionate è in esecuzione su un engine che non può confermare l'accounting per container, quindi questi totali potrebbero includere l'utilizzo dell'intero engine. | {count} delle repliche campionate sono in esecuzione su engine che non possono confermare l'accounting per container, quindi questi totali potrebbero includere l'utilizzo dell'intero engine."
+      },
+      "forensicsEmpty": "Ancora nessuno storico di aggiornamenti o rollback per questo workload.",
+      "forensics": {
+        "requestedRef": "Riferimento richiesto",
+        "resolvedDigest": "Digest risolto",
+        "previousSpec": "Spec precedente",
+        "updateState": "Stato dell'aggiornamento",
+        "detail": "Dettaglio",
+        "window": "Finestra",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "Cronologia degli errori dei task",
+        "transitionsTitle": "Storico dei rollout",
+        "transitionStep": "{from} → {to}",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "Osservabilità, non authoring del deploy. Runhold mostra lo storico di aggiornamenti e rollback: non espone controlli arbitrari di aggiornamento del servizio e non modifica il tuo IaC."
+      },
+      "config": {
+        "noLabels": "Nessuna etichetta.",
+        "noEnv": "Nessuna variabile d'ambiente.",
+        "labelsHeading": "Etichette",
+        "envHeading": "Variabili d'ambiente",
+        "envRedactedNote": "· valori oscurati",
+        "configsSecretsHeading": "Config e secret",
+        "configsSecretsNote": "· solo nome/ID"
+      },
+      "instances": {
+        "restarts": "{count} riavvii",
+        "oomKilled": "Terminato per OOM",
+        "taskBadge": "task",
+        "desiredDiff": "→ {state}",
+        "exitCode": "uscita {code}",
+        "openHint": "apri un'istanza per i dettagli completi del runtime →",
+        "openContainer": "Apri il dettaglio del container {name}",
+        "openTask": "Apri il dettaglio del task {name}",
+        "historyFinished": "{open} — {state}, terminato {time}",
+        "historyStarted": "{open} — {state}, avviato {time}"
+      },
+      "updateNote": {
+        "current": "Il digest in esecuzione coincide con il riferimento dichiarato.",
+        "available": "Aggiornamento del digest disponibile · stesso riferimento, nuovo digest. Runhold può applicarlo.",
+        "majorAvailable": "Solo informativo: gli upgrade major automatici sono disabilitati. Aggiorna il tuo IaC per adottarlo.",
+        "semverPinned": "Tag con semver fissato; aggiornamento automatico disabilitato dalla policy.",
+        "pinned": "Immagine fissata a un digest immutabile: non esiste un digest con lo stesso riferimento a cui aggiornare. Modifica il digest fissato nel tuo IaC per cambiarlo.",
+        "monitor": "Runhold osserva questo workload ma non interviene.",
+        "checkFailed": "Impossibile autenticarsi al registry per verificare gli aggiornamenti."
+      }
+    },
+    "instances": {
+      "allInstances": "Tutte le istanze",
+      "actionsHeader": "Azioni",
+      "staleTag": "obsoleto",
+      "running": "In esecuzione…",
+      "abortedBy": "Interrotto in anticipo: {reason}. Le restanti istanze non sono state toccate.",
+      "driftUnknown": "Impossibile rileggere l'elenco delle istanze dopo questa esecuzione, quindi non è noto se l'appartenenza sia cambiata.",
+      "drift": "Istanze comparse durante questa esecuzione: {added}. Istanze scomparse: {removed}. Su nessuna è stato eseguito un intervento.",
+      "blocked": "Non tutte le istanze possono eseguire questa azione. Agisci invece sulle istanze idonee una alla volta.",
+      "action": {
+        "restart": "Riavvia tutte",
+        "stop": "Arresta tutte",
+        "remove": "Rimuovi tutte",
+        "restartOne": "Riavvia questa istanza",
+        "stopOne": "Arresta questa istanza",
+        "removeOne": "Rimuovi questa istanza"
+      },
+      "reason": {
+        "protected": "Protetto da {label}",
+        "notRunning": "Il container non è in esecuzione"
+      },
+      "confirm": {
+        "description": "L'azione si applica a ogni istanza del workload, una alla volta.",
+        "descriptionOne": "L'azione si applica solo a questa istanza. Le altre istanze del workload restano intatte.",
+        "descriptionStandalone": "L'azione si applica direttamente a questo container. È standalone, quindi non comprende nient'altro.",
+        "sequential": "Le istanze vengono elaborate una alla volta, nell'ordine mostrato.",
+        "transient": "Questa esecuzione avviene nel tuo browser. Chiudere o ricaricare questa scheda la interrompe al punto in cui si trova: le istanze già elaborate restano come sono.",
+        "noRollback": "Se un'istanza successiva non riesce, non viene annullato nulla. Le azioni completate restano tali.",
+        "titleAll": {
+          "restart": "Riavviare {count} istanza di {name}? | Riavviare tutte le {count} istanze di {name}?",
+          "stop": "Arrestare {count} istanza di {name}? | Arrestare tutte le {count} istanze di {name}?",
+          "remove": "Rimuovere {count} istanza di {name}? | Rimuovere tutte le {count} istanze di {name}?"
+        },
+        "targetsLabel": "Destinazioni, in ordine",
+        "targetsLead": "Destinazioni, in ordine:"
+      },
+      "outcome": {
+        "pending": "In attesa",
+        "succeeded": "Riuscito",
+        "failed": "Non riuscito",
+        "vanished": "Scomparso",
+        "skipped": "Saltato",
+        "aborted": "Non tentato"
+      },
+      "aggregate": {
+        "allSucceeded": "Tutte le istanze sono riuscite",
+        "partial": "Alcune istanze sono riuscite",
+        "allFailed": "Nessuna istanza è riuscita",
+        "aborted": "Esecuzione interrotta in anticipo"
+      }
+    },
+    "dialog": {
+      "refreshTitle": "Aggiornare il digest di {name}?",
+      "refreshDescription": "Risolve il digest più recente per il tag dichiarato e lo applica. Il riferimento dichiarato resta invariato.",
+      "refreshConfirm": "Aggiorna digest",
+      "forceRefreshTitle": "Forzare l'aggiornamento del digest di {name}?",
+      "forceRefreshDescription": "Questo servizio è soggetto a una policy che di norma blocca l'aggiornamento automatico. Forzarlo ignora la policy solo per questa esecuzione.",
+      "forceRefreshConfirm": "Forza l'aggiornamento",
+      "restart": {
+        "title": "Riavviare {name}?",
+        "body": "Verrà forzata la ricreazione progressiva dei task usando la definizione del servizio esistente. Non modifica l'immagine dichiarata, le repliche, i mount, le label o le reti.",
+        "confirm": "Riavvia"
+      },
+      "remove": {
+        "title": "Rimuovere {name}?",
+        "body": "La rimozione di {name} modifica lo stato di runtime. Verifica cosa ne dipende prima di continuare.",
+        "usedBy": "{tasks} task su {nodes}",
+        "usedByNoNodes": "{tasks} task",
+        "lastSeen": "ultimo task avviato {relative}",
+        "willHappen": "Il servizio viene rimosso e i suoi task si arrestano. Swarm non ricreerà un servizio rimosso, ma il tuo IaC potrebbe ricrearlo al prossimo apply.",
+        "confirm": "Rimuovi"
+      }
+    },
+    "refreshHistory": {
+      "sectionTitle": "Storico degli aggiornamenti",
+      "empty": "Ancora nessun aggiornamento del digest registrato.",
+      "col": {
+        "startedAt": "Avviato",
+        "outcome": "Risultato",
+        "actor": "Autore",
+        "oldDigest": "Digest precedente",
+        "newDigest": "Nuovo digest",
+        "detail": "Dettaglio"
+      },
+      "outcome": {
+        "applied": "Ogni istanza esegue il nuovo digest.",
+        "skipped": "Niente da fare: il tag risolve già a ciò che è in deploy.",
+        "failed": "L'aggiornamento non è avvenuto; il workload è invariato.",
+        "partial": "Alcune istanze sono ripartite con il nuovo digest e altre no.",
+        "timeout": "Runhold non è riuscito a stabilire cosa sia successo. Il prossimo ciclo di inventario mostrerà lo stato reale."
+      }
+    }
+  }
+}

@@ -83,8 +83,9 @@ Independent of theme, the frontend honours `prefers-reduced-motion`. See
 
 ## Internationalisation
 
-The product ships in English only. i18n localisation is unscheduled; see [Roadmap
-§16.9](../roadmap.md#169-beyond-v08--unscheduled).
+The product ships in English and Italian. The reader chooses the interface language in Settings →
+Appearance; that browser-local preference controls both copy and date/time formatting. Further
+localisation remains unscheduled; see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
 
 Frontend code must still wrap every user-visible string in the project's i18n helper from day one
 (v0.1). This means a future i18n rollout is a string-table swap, not a codebase-wide refactor.
@@ -94,13 +95,13 @@ Frontend code must still wrap every user-visible string in the project's i18n he
 - Every user-visible string goes through `t('key')` (or the project's equivalent helper).
 - Keys are namespaced by surface: `workloads.list.columns.name`, `actions.preflight.confirm`,
   `errors.connection.lost`, etc.
-- Date, time, and number formatting goes through the i18n helper as well, even though the default
-  locale is `en` — this prevents `toLocaleString()` drift between components. Dates are printed in
-  the UI's locale, never the browser's: an English console in an Italian browser reads "Oct 16",
-  not "16 ott". The named formats (`short`, `dateTime`, `time`, `withZone`) are the i18n
-  `datetimeFormats`, applied through `formatDateAs` (`web/src/lib/dateFormat.ts`); the timezone
-  stays the viewer's own. An ESLint rule refuses `toLocale*String` with no locale, or an empty
-  list, in production code.
+- Date, time, and number formatting goes through the i18n helper as well — this prevents
+  `toLocaleString()` drift between components. Dates are printed in the UI's chosen locale, never
+  the browser's: an English console in an Italian browser reads "Oct 16", while Italian selected
+  in an English browser reads "16 ott". The named formats (`short`, `dateTime`, `time`,
+  `withZone`) are the i18n `datetimeFormats`, applied through `formatDateAs`
+  (`web/src/lib/dateFormat.ts`); the timezone stays the viewer's own. An ESLint rule refuses
+  `toLocale*String` with no locale, or an empty list, in production code.
 - Pluralisation and gender are handled by the helper; do not concatenate strings.
 
 ### What does **not** need wrapping

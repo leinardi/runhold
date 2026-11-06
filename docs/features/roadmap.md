@@ -76,8 +76,8 @@
 - Mobile / tablet viewports: full-feature parity across desktop (≥1280 px), tablet (768–1279 px),
   mobile (<768 px). See [UI — Viewports](ui/viewports.md).
 - WCAG 2.2 AA accessibility target. See [UI — Accessibility](ui/accessibility.md).
-- i18n helper wrapping all user-visible strings from day one (English-only ships; localisation
-  rollout unscheduled — see §16.9). See [UI — Theming](ui/theming-and-i18n.md).
+- i18n helper wrapping all user-visible strings, with English and Italian available; additional
+  locales remain unscheduled. See [UI — Theming](ui/theming-and-i18n.md).
 
 **Frontend detail screens (ported to Vue 3 with v0.1 data):**
 
@@ -434,8 +434,9 @@ Items that sibling docs acknowledge as future work, with no committed version:
   v0.3 / v0.8 admin-role gate. See [Open items](README.md#open-items).
 - **Service rollback as a recovery action** — re-evaluate after v0.5 forensics establishes the
   rollback-state data model. See [Open items](README.md#open-items).
-- **i18n / localisation rollout** — English-only ships; i18n helper wired from day one (v0.1) so
-  localisation is a string-table swap when prioritised. See [UI — Theming](ui/theming-and-i18n.md).
+- **Additional i18n / localisation** — English and Italian ship. The i18n helper keeps further
+  language support a catalog-and-locale-preference addition. See
+  [UI — Theming](ui/theming-and-i18n.md).
 
 ## Related
 

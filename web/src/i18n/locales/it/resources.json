@@ -1,0 +1,209 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Risorse",
+      "sub": "Reti, volumi, config, secret e immagini · osservazione e azioni insieme",
+      "filterAriaLabel": "Filtra {tab}",
+      "searchPlaceholder": "Filtra {tab} per nome…",
+      "tabs": {
+        "networks": "Reti",
+        "volumes": "Volumi",
+        "configs": "Config",
+        "secrets": "Secret",
+        "images": "Immagini"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Nome",
+        "driver": "Driver",
+        "scope": "Ambito",
+        "attachable": "Collegabile",
+        "internal": "Interna",
+        "usedBy": "Usata da",
+        "safeToRemove": "Rimovibile in sicurezza?",
+        "actions": "Azioni"
+      },
+      "volumes": {
+        "name": "Nome",
+        "driver": "Driver",
+        "mountpoint": "Mountpoint",
+        "usedBy": "Usato da",
+        "lastSeenUsed": "Ultimo utilizzo rilevato",
+        "protected": "Protetto?",
+        "reclaimCandidate": "Recuperabile?",
+        "protectedYes": "Protetto",
+        "reclaimCandidateYes": "candidato",
+        "actions": "Azioni"
+      },
+      "configs": {
+        "name": "Nome",
+        "created": "Creato",
+        "usedBy": "Usato dai servizi",
+        "labels": "Etichette",
+        "safeToRemove": "Rimovibile in sicurezza?",
+        "actions": "Azioni"
+      },
+      "secrets": {
+        "name": "Nome",
+        "created": "Creato",
+        "usedBy": "Usato dai servizi",
+        "labels": "Etichette",
+        "safeToRemove": "Rimovibile in sicurezza?",
+        "metadataOnly": "Solo metadati — i valori dei secret non vengono mai mostrati.",
+        "actions": "Azioni"
+      }
+    },
+    "images": {
+      "col": {
+        "imageRef": "Riferimento",
+        "registry": "Registry",
+        "updateState": "Stato aggiornamento",
+        "release": "Release",
+        "size": "Dimensione",
+        "failureClass": "Errore",
+        "policySource": "Origine della policy",
+        "runningDigest": "Digest in esecuzione",
+        "remoteDigest": "Digest remoto",
+        "lastCheckAt": "Ultimo controllo",
+        "usedBy": "Usata da",
+        "actions": "Azioni"
+      },
+      "recheck": "Ricontrolla gli aggiornamenti",
+      "recheckTitle": "Ricontrolla gli aggiornamenti",
+      "anonymousLabel": "anon",
+      "anonymousTooltip": "Risolto in modo anonimo — nessuna credenziale configurata per questo registry.",
+      "release": {
+        "none": "Aggiornata",
+        "patchAvailable": "Patch disponibile",
+        "minorAvailable": "Minor disponibile",
+        "majorAvailable": "Major disponibile",
+        "schemeNotUnderstood": "Senza versione",
+        "checkFailed": "Controllo non riuscito",
+        "digestPinned": "Digest fissato",
+        "disabled": "Rilevamento disattivato"
+      },
+      "lastCheckFailed": "non riuscito {time}",
+      "notChecked": "non controllata",
+      "multiArchTitle": "Multi-arch: {n} piattaforme",
+      "multiArchExpand": "+ {n} piattaforme",
+      "multiArchCollapse": "- {n} piattaforme",
+      "indexDigest": "indice",
+      "platform": "Piattaforma",
+      "platforms": "Piattaforme",
+      "digest": "Digest",
+      "node": "Nodo",
+      "recheckPinnedTitle": "Ricontrolla gli aggiornamenti — la policy salta questo tag; un controllo indica comunque a cosa si risolve",
+      "recheckRunning": "Controllo del registry…",
+      "recheckRunningLabel": "Controllo del registry",
+      "recheckDone": "Controllo completato",
+      "checking": "controllo…",
+      "monitorOnly": "I controlli sono di solo monitoraggio — ricontrollare legge il registry e non modifica mai ciò che è in esecuzione.",
+      "remoteSame": "uguale",
+      "remoteSameTitle": "Il registry risolve al digest già in esecuzione.",
+      "remoteDiffTitle": "Il registry risolve questo riferimento a un digest diverso — un aggiornamento passerebbe a quel digest.",
+      "remoteNoneTitle": "Nessuna risposta — {reason}",
+      "remoteNotResolved": "Non risolto",
+      "checkFailedChip": "Controllo non riuscito"
+    },
+    "action": {
+      "inspect": "Ispeziona",
+      "remove": "Rimuovi",
+      "showConsumers": "Mostra gli utilizzatori",
+      "removeNotYetAvailable": "La rimozione non è disponibile per questa risorsa",
+      "removeBlockedInUse": "In uso — rimozione bloccata",
+      "removeBlockedUnknown": "Utilizzatori sconosciuti — rimozione bloccata",
+      "removeBlockedInUseNamed": "In uso da {names} — rimozione bloccata"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Nessuna rete corrisponde a questo filtro.",
+        "none": "Nessuna rete rilevata."
+      },
+      "volumes": {
+        "noMatch": "Nessun volume corrisponde a questo filtro.",
+        "none": "Nessun volume rilevato."
+      },
+      "configs": {
+        "noMatch": "Nessun config corrisponde a questo filtro.",
+        "none": "Nessun config rilevato."
+      },
+      "secrets": {
+        "noMatch": "Nessun secret corrisponde a questo filtro.",
+        "none": "Nessun secret rilevato."
+      },
+      "clearFilters": "Cancella i filtri",
+      "noMatch": "Nessun elemento corrisponde a questo filtro.",
+      "images": {
+        "heading": "Ancora nessuna immagine monitorata.",
+        "body": "Le immagini compaiono qui dopo il rilevamento di servizi o container e l'esecuzione dei controlli delle immagini."
+      }
+    },
+    "safety": {
+      "safe": "Rimovibile in sicurezza",
+      "inUse": "In uso",
+      "unknown": "Sconosciuto",
+      "notRemovable": "Non rimovibile",
+      "unknownFallback": "L'inventario degli utilizzatori di questa risorsa è incompleto",
+      "filterChip": "Rimovibile in sicurezza"
+    },
+    "consumers": {
+      "typeContainer": "container",
+      "typeService": "servizio",
+      "typeComposeProject": "progetto Compose",
+      "andMore": "{names} +{count} altri"
+    },
+    "removal": {
+      "title": "Rimuovere {kind} “{name}”?",
+      "description": "Runhold non può ripristinare {kind} “{name}” dopo la rimozione.",
+      "confirm": "Rimuovi",
+      "accepted": "Rimozione di {name} accettata.",
+      "failed": "Impossibile completare la rimozione.",
+      "kind": {
+        "network": "la rete",
+        "volume": "il volume",
+        "config": "il config",
+        "secret": "il secret"
+      },
+      "happens": {
+        "removed": "Docker elimina {kind} “{name}”.",
+        "volumeData": "Tutti i dati contenuti nel volume vengono distrutti insieme a esso.",
+        "mayRecreate": "Se un deployment lo dichiara, il deploy successivo potrebbe ricrearlo."
+      },
+      "blocked": {
+        "inUse": "Ancora in uso dagli utilizzatori elencati sopra — rimuovili o scollegali prima."
+      },
+      "usedByUnknown": "sconosciuto — i dati sugli utilizzatori sono incompleti",
+      "noConsumers": "nessun utilizzatore attivo"
+    },
+    "actionsForAriaLabel": "Azioni per {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Schede del pannello della risorsa",
+        "consumers": "Utilizzatori",
+        "inspect": "Ispeziona"
+      },
+      "kind": {
+        "network": "Rete",
+        "volume": "Volume",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Immagine"
+      },
+      "consumers": {
+        "heading": "{count} utilizzatore usa questa risorsa ({kind}) | {count} utilizzatori usano questa risorsa ({kind})",
+        "emptyTitle": "Nessun utilizzatore.",
+        "emptyBody": "Nessun workload dichiara {name}. Rimuoverlo non ha effetto su nulla di ciò che è in esecuzione.",
+        "footer": "Derivato dalle specifiche dichiarate dei workload — la rimozione resta bloccata finché esiste almeno un utilizzatore.",
+        "imageFooter": "I servizi e i container che usano questo riferimento, una voce per workload. Runhold non rimuove immagini da questa vista.",
+        "openWorkload": "Apri {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Solo metadati — Docker non restituisce mai il valore di un secret, quindi qui non c'è nulla che possa trapelare.",
+        "imageNote": "Il record di Runhold per questo riferimento. Docker non offre un inspect delle immagini a livello di cluster, quindi questo non è un documento del daemon.",
+        "error": "Impossibile leggere questo oggetto dal suo nodo."
+      }
+    }
+  }
+}

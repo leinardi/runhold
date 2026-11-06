@@ -1,0 +1,51 @@
+{
+  "toast": {
+    "staleChunk": "Runhold è stato aggiornato: ricarica la pagina",
+    "release": {
+      "title": "Nuova versione disponibile · informativa",
+      "body": "{ref} {tag} è stato pubblicato. Runhold non esegue l'upgrade: aggiorna il tuo IaC per adottarlo."
+    },
+    "instances": {
+      "succeeded": "Azione inviata per {name}",
+      "failed": "L'azione non è stata completata per {name}: vedi i risultati per istanza"
+    },
+    "workload": {
+      "restartStarted": "Riavvio di {name} in corso",
+      "restartError": "Impossibile riavviare {name}",
+      "removeSuccess": "{name} rimosso",
+      "removeError": "Impossibile rimuovere {name}",
+      "idCopied": "ID del workload copiato",
+      "idCopyError": "Impossibile copiare l'ID del workload",
+      "digestRefresh": {
+        "success": "Aggiornamento del digest inviato per {name}",
+        "failed": "Aggiornamento del digest non riuscito per {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Riavvio di {name} in corso",
+      "restartError": "Impossibile riavviare {name}",
+      "stopSuccess": "{name} arrestato",
+      "stopError": "Impossibile arrestare {name}",
+      "removeSuccess": "{name} rimosso",
+      "removeError": "Impossibile rimuovere {name}"
+    },
+    "data": {
+      "refreshed": "Dati aggiornati",
+      "inSync": "In sincronia con il controller."
+    },
+    "images": {
+      "recheckDone": "Controllo immagini completato: servizi controllati: {count}",
+      "recheckError": "Controllo immagini non riuscito",
+      "recheckFailedFor": "Controllo non riuscito per {ref}",
+      "recheckFailedDetail": "{reason} — Runhold non può sapere se esiste un aggiornamento.",
+      "registrySettings": "Impostazioni dei registry"
+    },
+    "node": {
+      "pruneStarted": "Prune di {name} in corso"
+    },
+    "terminalSessionEnded": "Chiusura della sessione del terminale richiesta",
+    "terminalSessionEndFailed": "Impossibile chiudere la sessione del terminale",
+    "agentRevoked": "Credenziale di {hostname} revocata",
+    "agentRevokeFailed": "Impossibile revocare la credenziale dell'agent"
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "badges": {
+    "agent": {
+      "online": "Online",
+      "degraded": "Degradato",
+      "offline": "Offline",
+      "unknown": "Sconosciuto"
+    },
+    "status": {
+      "running": "In esecuzione",
+      "healthy": "Integro",
+      "complete": "Completato",
+      "restarting": "In riavvio",
+      "starting": "In avvio",
+      "updating": "In aggiornamento",
+      "pending": "In attesa",
+      "paused": "In pausa",
+      "updatePaused": "Aggiornamento in pausa",
+      "failed": "Non riuscito",
+      "rejected": "Rifiutato",
+      "shutdown": "Arrestato",
+      "exited": "Terminato",
+      "stopped": "Fermato",
+      "scaledDown": "Scalato a 0",
+      "replaced": "Sostituito"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Digest disallineato",
+        "title": "Il digest in esecuzione è diverso dal riferimento dichiarato."
+      },
+      "rollback": {
+        "label": "Rilevato rollback",
+        "title": "Un aggiornamento è stato annullato con un rollback alla spec precedente."
+      },
+      "unmanaged": {
+        "label": "Non gestito",
+        "title": "Non dichiarato nell'IaC. Runhold lo osserva ma non lo gestisce."
+      },
+      "agentOffline": {
+        "label": "Agent offline",
+        "title": "L'agent del nodo non è raggiungibile; lo stato potrebbe non essere aggiornato."
+      },
+      "orphaned": {
+        "label": "Container orfano",
+        "title": "Il progetto Compose configurato per il container non dichiara più il suo servizio."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Aggiornato",
+        "title": "Il digest in esecuzione corrisponde al riferimento dichiarato."
+      },
+      "available": {
+        "label": "Aggiornamento disponibile",
+        "title": "Stesso riferimento, nuovo digest. Runhold può applicarlo."
+      },
+      "majorAvailable": {
+        "label": "Major disponibile",
+        "title": "Esiste una major più recente — solo informativo; adottala tramite l'IaC.",
+        "range": "{label} — {from} → {to}"
+      },
+      "pinned": {
+        "label": "Fissato",
+        "title": "Fissato solo per digest; nessun tag mutabile da risolvere. Non è possibile forzare l'aggiornamento."
+      },
+      "semverPinned": {
+        "label": "Semver fissato",
+        "title": "Tag con semver fissato; aggiornamento automatico disattivato dalla policy. Aggiornamento forzato disponibile."
+      },
+      "monitor": {
+        "label": "Solo monitoraggio",
+        "title": "Policy: osserva ma non aggiornare mai."
+      },
+      "authFailed": {
+        "label": "Autenticazione al registry non riuscita",
+        "title": "Registry non raggiungibile; controllo del digest saltato."
+      },
+      "noCredential": {
+        "label": "Nessuna credenziale",
+        "title": "Il registry ha rifiutato una richiesta anonima e non ha credenziali configurate. Aggiungi una voce registries[] per questo host."
+      },
+      "forbidden": {
+        "label": "Accesso negato",
+        "title": "Il registry ha negato l'accesso (403); verifica le credenziali o la visibilità del repository."
+      },
+      "registryError": {
+        "label": "Errore del registry",
+        "title": "Il registry ha restituito un errore; impossibile completare il controllo del digest."
+      },
+      "staleTooltip": "{base} Agent offline — il controllo del digest potrebbe non essere aggiornato."
+    },
+    "release": {
+      "none": {
+        "label": "Nessuna release più recente",
+        "title": "Il repository non pubblica versioni più recenti del tag in esecuzione."
+      },
+      "patchAvailable": {
+        "label": "Patch disponibile",
+        "title": "Esiste una versione patch più recente — solo informativo; adottala tramite l'IaC."
+      },
+      "minorAvailable": {
+        "label": "Minor disponibile",
+        "title": "Esiste una versione minor più recente — solo informativo; adottala tramite l'IaC."
+      },
+      "majorAvailable": {
+        "label": "Major disponibile",
+        "title": "Esiste una versione major più recente — solo informativo; adottala tramite l'IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Schema di versione non riconosciuto",
+        "title": "Il tag in esecuzione non è una versione che Runhold sa leggere, quindi non è stato confrontato nulla."
+      },
+      "checkFailed": {
+        "label": "Controllo delle release non riuscito",
+        "title": "Runhold non è riuscito a elencare i tag del repository, quindi non sa se esiste una versione più recente."
+      },
+      "digestPinned": {
+        "label": "Digest fissato",
+        "title": "Il riferimento indica un digest e nessun tag, quindi non c'è una versione da confrontare."
+      },
+      "disabled": {
+        "label": "Controllo release disattivato",
+        "title": "Il rilevamento delle release è disattivato dalla policy per questo target."
+      },
+      "kind": {
+        "patch": "Patch",
+        "minor": "Minor",
+        "major": "Major"
+      },
+      "badgeTitle": "Upstream ha pubblicato {version} — solo informativo; adottala nel tuo IaC. Runhold non cambierà il tag.",
+      "badgeTitleNoVersion": "Upstream ha pubblicato una release {kind} più recente — solo informativo; adottala nel tuo IaC. Runhold non cambierà il tag."
+    },
+    "stale": {
+      "label": "non aggiornato",
+      "noLastSeen": "I dati potrebbero non essere aggiornati.",
+      "lastSeen": "Ultimo contatto {relative}"
+    },
+    "decision": {
+      "applied": "Applicato",
+      "allowed": "Consentito",
+      "blocked": "Bloccato",
+      "informational": "Informativo",
+      "unknown": "Sconosciuto",
+      "skipped": "Saltato",
+      "unsafe": "Non sicuro"
+    }
+  }
+}

@@ -17,6 +17,6 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { messages } from './locales/en'
+import { enMessages } from './locales/en'
 
-export type MessageSchema = typeof messages
+export type MessageSchema = typeof enMessages

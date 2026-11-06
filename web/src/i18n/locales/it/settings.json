@@ -1,0 +1,165 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Impostazioni",
+      "sub": "Configurazione a livello di cluster · la maggior parte degli operatori raramente ne ha bisogno",
+      "subViewer": "Le tue preferenze di aspetto",
+      "navAriaLabel": "Sezioni delle impostazioni",
+      "sections": {
+        "authentication": "Autenticazione",
+        "rbac": "RBAC",
+        "agents": "Agent",
+        "registries": "Registry",
+        "notifications": "Notifiche",
+        "maintenance": "Origine della configurazione di manutenzione",
+        "terminal": "Policy del terminale",
+        "audit": "Destinazioni dell'audit",
+        "appearance": "Aspetto"
+      },
+      "placeholderBody": "Questa sezione fa parte dell'architettura informativa delle impostazioni prevista dalla specifica — un segnaposto per la vera superficie di configurazione.",
+      "loadError": "Impossibile caricare la configurazione del server."
+    },
+    "authentication": {
+      "desc": "Come il controller autentica le richieste in arrivo.",
+      "modeLabel": "Modalità di autenticazione",
+      "modeHelp": "Si imposta nel file di configurazione del controller. Non c'è un editor nella console.",
+      "modes": {
+        "reverse_proxy": "Reverse proxy (header attendibile)",
+        "local_admin": "Admin locale (file di password bcrypt)",
+        "api_tokens": "Token API (file di bearer token)",
+        "none": "Nessuna — senza autenticazione (solo sviluppo)"
+      },
+      "headerUser": "Header attendibile",
+      "headerUserHelp": "Il reverse proxy a monte imposta questo header con il nome dell'utente autenticato.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Assegnazioni di ruolo derivate dalla modalità di autenticazione configurata.",
+      "tableActor": "Attore / nome del token",
+      "tableRole": "Ruolo",
+      "empty": "Nessuna assegnazione di ruolo configurata.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "desc": "Registrazione e ciclo di vita degli agent dei nodi.",
+      "help": "La {health} degli agent si legge in {nodes} — questa pagina è la flotta: chi è registrato, con quale build e associato a quale nodo.",
+      "helpHealth": "salute",
+      "helpNodes": "Nodi",
+      "summary": "Registrati: {n}.",
+      "summaryWithTarget": "Registrati: {n} · build di riferimento {version}.",
+      "tableHostname": "Hostname",
+      "tableNode": "Nodo",
+      "tableStatus": "Stato",
+      "tableBuild": "Build",
+      "tableError": "Ultimo errore",
+      "tableActions": "Azioni",
+      "tableEnrolled": "Registrato",
+      "tableSeen": "Ultimo contatto",
+      "notBound": "non associato",
+      "versionDiffers": "diversa",
+      "versionDiffersTitle": "La build del controller è {version}",
+      "revoked": "revocato",
+      "revokedTitle": "Un admin ha ritirato la credenziale di questo agent. La sua sessione è stata chiusa e il suo token non ne apre più.",
+      "revokedAt": "Revocato {time}",
+      "unboundCount": "{n} agent registrato non associato ad alcun nodo. | {n} agent registrati non associati ad alcun nodo.",
+      "unboundWhy": "Un agent può essere registrato prima di entrare nello Swarm, o sopravvivere al nodo su cui girava. In entrambi i casi conserva una credenziale, quindi viene conteggiato ed elencato qui invece che nascosto.",
+      "differingCount": "{n} agent con una build diversa da quella del controller. | {n} agent con una build diversa da quella del controller.",
+      "differingWhy": "Una build diversa non è un errore. Runhold non aggiorna gli agent; aggiornarne uno è una modifica al deploy fatta al di fuori di Runhold.",
+      "revokedCount": "{n} agent con la credenziale revocata. | {n} agent con le credenziali revocate.",
+      "revokedWhy": "Un agent revocato viene conservato perché la cronologia associata resti leggibile. Non può connettersi, e registrare di nuovo il suo hostname riusa lo stesso agent ed emette un nuovo token.",
+      "showError": "Mostra l'ultimo errore di {hostname}",
+      "hideError": "Nascondi l'ultimo errore di {hostname}",
+      "errorReportedBy": "Ultimo errore segnalato da {hostname}",
+      "errorWhat": "messaggio di errore",
+      "verbatimNote": "Gli errori sono riportati alla lettera, così come l'agent li ha ricevuti — Runhold non riscrive i messaggi del daemon o del trasporto, perché il testo esatto è la diagnosi. Revocare la credenziale di un agent è un'azione da admin, soggetta a conferma; registrare di nuovo lo stesso hostname emette un nuovo token.",
+      "empty": "Nessun agent ancora registrato.",
+      "revokeAction": "Revoca la credenziale di {hostname}",
+      "revokeButton": "Revoca",
+      "revokeTitle": "Revocare la credenziale di questo agent?",
+      "revokeDescription": "{hostname} non potrà più connettersi a questo controller.",
+      "revokeConfirm": "Revoca credenziale",
+      "revokeNoteSession": "La sessione dell'agent termina subito e il suo token smette di funzionare. Log, terminali e azioni locali al nodo su quell'host non saranno più disponibili.",
+      "revokeNoteStale": "Quanto riportato per ultimo dall'agent resta elencato ma non viene più aggiornato, quindi invecchia come per qualsiasi altro agent scomparso.",
+      "revokeNoteIacLead": "Sull'host non cambia nulla.",
+      "revokeNoteIac": "I suoi container e servizi continuano a funzionare esattamente come dichiarato; viene ritirata solo la fiducia del controller in ciò che riporta.",
+      "revokeNoteReenroll": "Registrare di nuovo lo stesso hostname riusa questo agent ed emette un nuovo token, così la sua cronologia resta associata.",
+      "revokeNoteAudit": "La revoca viene registrata nell'audit log.",
+      "revokeNodeScopedLead": "Limitato al nodo:",
+      "revokeNodeScoped": "{lead} revoca solo la credenziale di {hostname}. Gli agent degli altri nodi non vengono toccati."
+    },
+    "registries": {
+      "desc": "I registry privati presso cui Runhold si autentica quando cerca aggiornamenti dei digest, configurati nel file di configurazione del controller — non c'è un editor nella console. Un registry non elencato qui viene interrogato in forma anonima.",
+      "tableHost": "Host",
+      "note": "Le credenziali vengono lette da file di secret o variabili d'ambiente e non vengono mai mostrate. Un registry in errore blocca solo i controlli degli aggiornamenti per le proprie immagini.",
+      "empty": "Nessun registry privato configurato."
+    },
+    "audit": {
+      "desc": "Ogni azione che modifica lo stato viene scritta nell'audit log.",
+      "heading": "Audit log",
+      "body": "Tutte le azioni che modificano lo stato vengono scritte nell'audit log. Consulta la cronologia completa nella pagina Attività.",
+      "activityLink": "Vai ad Attività"
+    },
+    "notifications": {
+      "desc": "Dove Runhold invia gli avvisi operativi. Canali e routing sono configurazione definita da file — non c'è un editor nella console.",
+      "emptyHeading": "Configurazione definita da file",
+      "futureNote": "Si configura nella sezione YAML notifications: del controller — canali Email, Webhook, Gotify e Apprise, con deduplica e routing per job."
+    },
+    "maintenance": {
+      "desc": "Dove sono definiti i job di manutenzione pianificata.",
+      "emptyHeading": "Configurazione definita da file"
+    },
+    "terminal": {
+      "desc": "Regola l'accesso alla shell dei container dal browser. Solo per admin.",
+      "attachNote": "Solo l'identità che ha avviato una sessione può collegarsi a essa; qualsiasi admin può vederla qui e terminarla. Terminarla chiude la sessione e la sua shell; il container continua a funzionare. Il contenuto delle sessioni non viene mai registrato.",
+      "policyNote": "La policy delle sessioni — shell candidate, timeout di inattività, durata e limiti — è definita da file e letta all'avvio. Questa pagina elenca ciò che è in esecuzione ora.",
+      "empty": "Nessuna sessione del terminale in esecuzione",
+      "emptyBody": "Una sessione aperta da un container o da un workload resta qui finché non viene terminata, scade o l'agent del suo nodo scompare.",
+      "tableContainer": "Container",
+      "tableNode": "Nodo",
+      "tableOwner": "Proprietario",
+      "tableShell": "Shell",
+      "tableState": "Stato",
+      "tableStarted": "Avviata",
+      "tableLastInput": "Ultimo input",
+      "tableActions": "Azioni",
+      "stateStarting": "in avvio",
+      "stateAttached": "collegata",
+      "stateDetached": "scollegata",
+      "stateEnding": "in chiusura",
+      "stateEnded": "terminata",
+      "endAction": "Termina sessione",
+      "endActionFor": "Termina la sessione su {container}",
+      "sessionEnded": "Sessione terminata",
+      "adminOnly": "Le sessioni del terminale sono riservate agli admin",
+      "adminOnlyBody": "Aprire un terminale, vedere quali sessioni sono in esecuzione e terminarne una richiedono il ruolo admin.",
+      "loadError": "Impossibile caricare le sessioni del terminale."
+    },
+    "appearance": {
+      "desc": "Preferenze di visualizzazione personali, salvate per browser — non modificano mai la configurazione del cluster.",
+      "theme": {
+        "label": "Tema",
+        "help": "Sistema segue l'aspetto del dispositivo; Chiaro e Scuro lo ignorano.",
+        "system": "Sistema",
+        "light": "Chiaro",
+        "dark": "Scuro"
+      },
+      "density": {
+        "label": "Densità",
+        "help": "La spaziatura comoda va bene per la maggior parte degli operatori; quella compatta mostra più righe sullo schermo.",
+        "comfortable": "Comoda",
+        "compact": "Compatta"
+      },
+      "reduceMotion": {
+        "label": "Riduci animazioni",
+        "help": "L'effetto shimmer degli skeleton e le transizioni diventano dissolvenze; il pannello runtime compare all'istante. Il valore predefinito segue la preferenza di sistema."
+      },
+      "language": {
+        "label": "Lingua",
+        "help": "La lingua dell'interfaccia e il formato di data e ora vengono salvati in questo browser.",
+        "english": "English",
+        "italian": "Italiano"
+      }
+    }
+  }
+}

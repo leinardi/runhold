@@ -153,6 +153,12 @@
       "reduceMotion": {
         "label": "Reduce motion",
         "help": "Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference."
+      },
+      "language": {
+        "label": "Language",
+        "help": "The interface language and date and time formatting are saved in this browser.",
+        "english": "English",
+        "italian": "Italiano"
       }
     }
   }

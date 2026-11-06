@@ -105,7 +105,8 @@ const label = computed(() => {
   return t('badges.update.majorAvailable.range', { label: config.value.label, from, to })
 })
 
-const decisionLabels: Record<string, string> = {
+// Computed so a mounted badge follows a locale change.
+const decisionLabels = computed<Record<string, string>>(() => ({
   applied: t('badges.decision.applied'),
   allowed: t('badges.decision.allowed'),
   blocked: t('badges.decision.blocked'),
@@ -113,9 +114,9 @@ const decisionLabels: Record<string, string> = {
   unknown: t('badges.decision.unknown'),
   skipped: t('badges.decision.skipped'),
   unsafe: t('badges.decision.unsafe'),
-}
+}))
 
-const decisionLabel = computed(() => (props.decision ? (decisionLabels[props.decision] ?? props.decision) : ''))
+const decisionLabel = computed(() => (props.decision ? (decisionLabels.value[props.decision] ?? props.decision) : ''))
 
 const title = computed(() => {
   if (!config.value) return undefined

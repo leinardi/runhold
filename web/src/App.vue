@@ -23,11 +23,16 @@ import AppShell from '@/layouts/AppShell.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
+import { useLocale } from '@/composables/useLocale'
 import { useSession } from '@/composables/useSession'
 
 const { initTheme } = useTheme()
 const { initDensity } = useDensity()
+const { initLocale } = useLocale()
 const { loadSession } = useSession()
+
+// Before the first render, not on mount, so a stored Italian never paints a frame in English.
+initLocale()
 
 onMounted(() => {
   initTheme()

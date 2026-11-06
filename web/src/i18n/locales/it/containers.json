@@ -1,0 +1,267 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Container",
+      "sub": "Le istanze di runtime dietro i workload · da usare quando emerge un problema a livello di singola istanza",
+      "filterAriaLabel": "Filtra i container",
+      "filtersSheetTitle": "Filtra i container per stato",
+      "searchPlaceholder": "Filtra per container, workload, nodo, immagine…",
+      "listAriaLabel": "Container",
+      "filter": {
+        "all": "Tutti",
+        "running": "In esecuzione",
+        "notRunning": "Non in esecuzione"
+      },
+      "error": "Impossibile caricare i container.",
+      "empty": {
+        "noMatch": {
+          "heading": "Nessun container corrisponde a questi filtri.",
+          "cta": "Cancella filtri"
+        },
+        "none": {
+          "heading": "Ancora nessun container.",
+          "body": "I container compaiono qui non appena un agent li segnala dal proprio nodo."
+        }
+      },
+      "stateAxisAriaLabel": "Stato del container",
+      "nodeFacet": "Nodo",
+      "nodeFacetAll": "Tutti i nodi",
+      "sort": {
+        "ariaLabel": "Ordina i container",
+        "attention": "Prima quelli da verificare",
+        "name": "Nome A–Z",
+        "workload": "Workload",
+        "node": "Nodo",
+        "restarts": "Riavvii decrescenti",
+        "newest": "Prima i più recenti"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Apri il dettaglio del container {name}",
+      "actionsAriaLabel": "Azioni per {name}",
+      "action": {
+        "logs": "Log",
+        "terminal": "Terminale",
+        "restart": "Riavvia",
+        "inspect": "Ispeziona"
+      },
+      "actionReason": {
+        "notRunning": "Il Container non è in esecuzione",
+        "agentOffline": "Agent offline — azione non disponibile",
+        "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili",
+        "actionPending": "Azione in sospeso"
+      }
+    },
+    "detail": {
+      "back": "Container",
+      "actionsAriaLabel": "Azioni per {name}",
+      "noActivity": "Nessun evento di container/task né azione Runhold ancora registrati per questa istanza.",
+      "sections": {
+        "identity": "Identità",
+        "ownership": "Proprietà / origine",
+        "node": "Contesto del nodo",
+        "runtime": "Stato di runtime",
+        "timing": "Tempistica",
+        "image": "Immagine",
+        "network": "Rete",
+        "storage": "Storage",
+        "process": "Processo",
+        "limits": "Limiti delle risorse",
+        "logs": "Supporto log",
+        "siblings": "Istanze sorelle",
+        "metadata": "Metadati",
+        "activity": "Attività recente"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Gestito da Swarm",
+          "body": "Questo container è l'istanza di un task di un servizio Swarm. Riavviarlo o fermarlo qui riguarda solo questa istanza: per le modifiche a livello di servizio usa il workload padre."
+        },
+        "compose": {
+          "title": "Container gestito da Compose.",
+          "body": "Riavviarlo, fermarlo o rimuoverlo direttamente è accettabile, ma Compose / IaC potrebbe ricreare questo container al prossimo apply. La definizione dichiarata resta invariata."
+        },
+        "standalone": {
+          "title": "Container autonomo.",
+          "body": "Nessun metadato di proprietà Swarm o Compose: le azioni si applicano direttamente a questo container e nulla lo riporta allo stato dichiarato."
+        }
+      },
+      "fields": {
+        "status": "Stato",
+        "health": "Salute",
+        "name": "Nome",
+        "shortId": "ID breve",
+        "fullId": "ID completo",
+        "reference": "Riferimento",
+        "imageId": "ID immagine",
+        "platform": "Piattaforma",
+        "repoDigests": "Digest del repository",
+        "digestDrift": "Il digest del container differisce da quello dichiarato dal servizio: potrebbe essere in corso un aggiornamento del workload.",
+        "node": "Nodo",
+        "agent": "Agent",
+        "lastContact": "Ultimo contatto",
+        "engine": "Docker Engine",
+        "owner": "Proprietario",
+        "parentWorkload": "Workload padre",
+        "taskId": "ID task",
+        "slot": "Slot",
+        "composeProject": "Progetto Compose",
+        "composeService": "Servizio Compose",
+        "restartCount": "Numero di riavvii",
+        "desiredState": "Stato desiderato",
+        "exitCode": "Codice di uscita",
+        "taskError": "Errore del task",
+        "error": "Errore",
+        "oomKilled": "Terminato per OOM",
+        "oomKilledYes": "Sì",
+        "cpuPct": "CPU",
+        "memUsage": "Memoria",
+        "created": "Creato",
+        "started": "Avviato",
+        "finished": "Terminato",
+        "uptime": "Uptime",
+        "entrypoint": "Entrypoint",
+        "command": "Comando",
+        "workdir": "Directory di lavoro",
+        "cpuLimit": "Limite CPU",
+        "memLimit": "Limite memoria",
+        "cpuReservation": "Riserva CPU",
+        "memReservation": "Riserva memoria",
+        "labels": "Etichette",
+        "envVars": "Variabili d'ambiente",
+        "envRedacted": "· valori oscurati"
+      },
+      "ownerLabel": {
+        "task": "task",
+        "container": "container"
+      },
+      "action": {
+        "logs": "Log",
+        "terminal": "Terminale",
+        "restart": "Riavvia",
+        "stop": "Ferma",
+        "inspect": "Ispeziona",
+        "remove": "Rimuovi",
+        "moreActions": "Altre azioni per {name}",
+        "copyId": "Copia l'ID del container",
+        "openWorkload": "Apri il workload padre",
+        "openNamedWorkload": "Apri {name}",
+        "openNode": "Apri il nodo"
+      },
+      "actionReason": {
+        "notRunning": "Il Container non è in esecuzione",
+        "agentOffline": "Agent offline — azione non disponibile",
+        "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili"
+      },
+      "stats": {
+        "unavailable": "Impossibile rilevare CPU e memoria di questo container.",
+        "accounting": {
+          "cgroup_driver_none": "Questi valori potrebbero riferirsi all'intero engine anziché a questo container: l'engine non riporta alcun driver cgroup (rootless senza systemd), quindi la misurazione per container non può essere confermata.",
+          "cgroup_driver_unknown": "Questi valori potrebbero riferirsi all'intero engine anziché a questo container: l'engine riporta un driver cgroup che Runhold non riconosce, quindi la misurazione per container non può essere confermata.",
+          "engine_info_failed": "Questi valori potrebbero riferirsi all'intero engine anziché a questo container: l'agent non è riuscito a leggere il driver cgroup dell'engine, quindi la misurazione per container non può essere confermata.",
+          "agent_unchecked": "Questi valori potrebbero riferirsi all'intero engine anziché a questo container: l'agent di questo nodo è precedente al controllo della misurazione per container. Aggiorna l'agent per confermarli."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Il nodo {node} non è raggiungibile. Lo stato mostrato potrebbe non essere aggiornato."
+        },
+        "agentDegraded": {
+          "title": "Agent degradato",
+          "body": "L'agent del nodo {node} sta segnalando errori."
+        },
+        "failed": {
+          "title": "Container non riuscito",
+          "body": "Codice di uscita {code}.",
+          "bodyFinished": "Codice di uscita {code} · terminato {time}."
+        },
+        "oomKilled": {
+          "title": "Terminato: memoria esaurita",
+          "body": "Il kernel ha interrotto l'ultima esecuzione di questo container perché ha superato il limite di memoria."
+        },
+        "startFailed": {
+          "title": "Impossibile avviare il Container",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Container fermato",
+          "body": "Si è chiuso con codice di uscita {code}, come accade con un arresto volontario. Non è un errore.",
+          "bodyFinished": "Codice di uscita {code} · terminato {time}. Un arresto volontario chiude un container in questo modo; non è un errore."
+        },
+        "replaced": {
+          "title": "Task sostituito",
+          "body": "Swarm ha arrestato questo task per eseguirne uno più recente al suo posto. Non è un errore."
+        },
+        "starting": {
+          "title": "Container in avvio",
+          "body": "Il container è in fase di avvio."
+        },
+        "notStarted": {
+          "title": "Container creato — non ancora avviato",
+          "body": "Non è mai stato eseguito. Log, stato di salute e terminale saranno disponibili una volta avviato."
+        },
+        "unhealthy": {
+          "title": "Container non integro",
+          "body": "L'health check non va a buon fine. L'output del controllo non viene riportato qui; apri i log per vedere cosa dice il container."
+        },
+        "desiredMismatch": {
+          "title": "Stato desiderato non corrispondente",
+          "body": "Lo stato attuale è {current}, quello desiderato è {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Driver di log non supportato",
+          "body": "Il driver \"{driver}\" non supporta lo streaming."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Container non trovato",
+          "body": "Questo container non esiste più. Potrebbe essere stato rimosso o sostituito da uno nuovo."
+        },
+        "failed": {
+          "heading": "Impossibile caricare questo container",
+          "body": "Il controller non ha restituito questo container. Potrebbe esistere ancora; riprova tra poco."
+        },
+        "cta": "Torna ai container"
+      }
+    },
+    "dialog": {
+      "restart": {
+        "title": "Riavviare {name}?",
+        "bodySwarm": "Riavvia questo container sul posto. Swarm mantiene il task e il servizio {service} non viene riconciliato né ridistribuito.",
+        "bodyCompose": "Il container viene riavviato direttamente. Compose o la tua IaC potrebbero ricrearlo in seguito, ma la definizione dichiarata resta invariata.",
+        "bodyStandalone": "Il container viene riavviato direttamente. Nulla lo riporta allo stato dichiarato: è autonomo.",
+        "noteLead": "Di solito non è l'azione giusta.",
+        "note": "Riavvia invece il servizio {service}: riavvia tutti i task in sequenza.",
+        "confirm": "Riavvia container"
+      },
+      "stop": {
+        "title": "Fermare {name}?",
+        "bodySwarm": "Fermare un task di {service} arresta solo questo container.",
+        "body": "Fermare {name} arresta il container.",
+        "willHappenSwarm": "Il task viene fermato, poi Swarm lo ricrea per mantenere il servizio al numero di repliche desiderato.",
+        "willHappenCompose": "Il container viene fermato. Compose o la tua IaC potrebbero ricrearlo al prossimo apply.",
+        "willHappenStandalone": "Il container viene fermato. Non viene rimosso e può essere avviato di nuovo.",
+        "noteLead": "Sconsigliato.",
+        "note": "Swarm ricrea subito il task per mantenere {service} al numero di repliche desiderato. Scala o ferma invece il servizio.",
+        "confirm": "Ferma"
+      },
+      "remove": {
+        "title": "Rimuovere {name}?",
+        "bodySwarm": "Rimuovere {name} elimina il container di questo task.",
+        "body": "Rimuovere {name} elimina il container.",
+        "willHappenSwarm": "Swarm riconcilia subito il servizio e ricrea questo task.",
+        "willHappenCompose": "Il container viene rimosso. Compose o la tua IaC potrebbero ricrearlo al prossimo apply.",
+        "willHappenStandalone": "Il container viene rimosso. Nulla ricrea un container autonomo.",
+        "noteLead": "Raramente utile.",
+        "note": "Swarm ricrea subito il task. Se vuoi fermarlo definitivamente, rimuovi il servizio dal dettaglio del workload.",
+        "confirm": "Rimuovi"
+      },
+      "usedBy": "{workload} · nodo {node}",
+      "usedByNode": "nodo {node}",
+      "lastSeenRunning": "in esecuzione ora",
+      "lastSeenStarted": "ultimo avvio {relative}"
+    }
+  }
+}

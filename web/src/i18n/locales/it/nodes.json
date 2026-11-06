@@ -1,0 +1,155 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Nodi",
+      "sub": "Salute dei nodi Swarm e connettività degli agent · il multi-nodo è nativo",
+      "filterAriaLabel": "Filtra i nodi",
+      "searchPlaceholder": "Filtra per nodo, indirizzo, ruolo…",
+      "listAriaLabel": "Nodi",
+      "error": "Impossibile caricare i nodi.",
+      "filter": {
+        "all": "Tutti",
+        "online": "Online",
+        "offline": "Offline / degradati"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Nessun nodo corrisponde a questi filtri.",
+          "cta": "Cancella i filtri"
+        },
+        "none": {
+          "heading": "Ancora nessun nodo.",
+          "body": "I nodi compaiono qui quando un agent si registra e si connette al controller."
+        }
+      },
+      "stateAxisAriaLabel": "Connettività dell'agent",
+      "roleFacet": "Ruolo",
+      "roleFacetAll": "Tutti i ruoli",
+      "sort": {
+        "ariaLabel": "Ordina i nodi",
+        "attention": "Prima quelli da verificare",
+        "name": "Nome A–Z",
+        "disk": "Disco usato decrescente",
+        "reclaim": "Recuperabile decrescente",
+        "containers": "Container decrescente"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Apri il nodo {name}",
+      "actionsAriaLabel": "Azioni per {name}",
+      "leader": "leader",
+      "disk": "Disco",
+      "diskUnknown": "sconosciuto",
+      "diskUsedPercent": "{percent}% usato",
+      "diskOfflineStale": "agent offline · non aggiornato",
+      "diskReclaimable": "recuperabile",
+      "diskPressure": {
+        "warn": "pressione",
+        "warnTitle": "Sopra la soglia di avviso per la pressione del disco",
+        "danger": "critico",
+        "dangerTitle": "Sopra la soglia critica per la pressione del disco"
+      },
+      "services": "servizi",
+      "containers": "container",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Ispeziona {name}",
+        "inspectTitle": "Ispeziona",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune disabilitato"
+      }
+    },
+    "detail": {
+      "back": "Nodi",
+      "role": {
+        "manager": "Manager Swarm",
+        "worker": "Worker Swarm",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "diskPressure": "Pressione del disco",
+      "prune": {
+        "confirm": {
+          "title": "Eseguire il prune su {name}?",
+          "description": "Elimina gli oggetti Docker inutilizzati su questo nodo, secondo la policy configurata nel job di prune. Runhold non cambia mai ciò che è in deploy — solo ciò che resta inutilizzato.",
+          "plan": "{detail}",
+          "planUnknown": "Al momento non è disponibile un'anteprima per questo nodo, quindi non si sa cosa eliminerebbe qui un prune. La policy qui sotto si applica comunque.",
+          "neverTouches": "Non tocca mai le definizioni dei servizi, i file Compose, le immagini in uso o qualsiasi cosa dichiarata da un deploy.",
+          "auditRecorded": "Registrato nella cronologia dei prune e nel log di audit, sotto il job di prune con avvio manuale."
+        },
+        "failed": "Impossibile avviare il prune su questo nodo.",
+        "inProgress": "Un prune è già in fase di avvio su questo nodo."
+      },
+      "offlineBanner": "L'agent di questo nodo è irraggiungibile. Ultimo contatto {relative}. L'inventario in sola lettura qui sotto potrebbe non essere aggiornato — log, terminale, prune, riavvio e rimozione non sono disponibili su questo nodo.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Docker Engine",
+        "swarmRole": "Ruolo Swarm",
+        "capacity": "Capacità",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} di RAM",
+        "diskReclaimable": "Disco recuperabile",
+        "lastSeen": "visto l'ultima volta {relative}",
+        "diskPending": "nessuna lettura ancora ricevuta",
+        "diskUsed": "{used} di {total} usati",
+        "diskUnknown": "sconosciuto · non aggiornato",
+        "availability": "disponibilità {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workload su questo nodo",
+        "workloadCount": "{n} workload · {containers} container",
+        "prunePreview": "Anteprima del prune",
+        "recentNodeEvents": "Eventi recenti del nodo"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Immagine",
+        "state": "Stato",
+        "replicas": "Repliche"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Nessun workload su questo nodo.",
+      "openWorkload": "Apri il workload {name}",
+      "pruneOffline": "L'anteprima del prune non è disponibile mentre l'agent di {hostname} è offline.",
+      "pruneNotRun": "Ancora nessuna anteprima. Runhold chiede all'agent di {hostname} una simulazione di docker system prune — non viene eliminato nulla e le risorse in esecuzione non vengono mai toccate.",
+      "pruneDryRun": "Simulazione di docker system prune su {hostname}, eseguita il {ranAt}. Controlla prima di eseguire.",
+      "prunePending": "Calcolo sullo stato di runtime attuale…",
+      "pruneError": "Impossibile calcolare l'anteprima del prune.",
+      "pruneNeverTouched": "I container in esecuzione, i volumi con nome (se non abilitati) e le immagini con tag non vengono mai toccati.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Recuperabile: {size} · volumi esclusi per impostazione predefinita · stima da simulazione",
+        "volumesIncluded": "Recuperabile: {size} · volumi inclusi · stima da simulazione"
+      },
+      "noEventsOffline": "Nessun evento da quando l'agent è andato offline {relative}.",
+      "noEvents": "Nessun evento registrato per questo nodo.",
+      "action": {
+        "inspect": "Ispeziona",
+        "inspectTitle": "Ispeziona",
+        "prunePreview": "Anteprima del prune",
+        "runPrunePreview": "Calcola l'anteprima del prune",
+        "inspectOfflineTitle": "Agent offline — impossibile raggiungere il Docker Engine",
+        "actionsOfflineTitle": "Agent offline — le azioni sono disabilitate su questo nodo",
+        "runPrune": "Esegui prune",
+        "pruneRetry": "Riprova",
+        "viewContainers": "Visualizza i container",
+        "viewAgentLogs": "Visualizza i log dell'agent",
+        "agentLogsOffline": "Agent offline — nessuno stream di log in tempo reale",
+        "agentLogsNoAgent": "Nessun agent è associato a questo nodo — nessuno stream di log"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nodo non trovato",
+          "body": "Questo nodo non esiste più. Potrebbe aver lasciato il cluster, o il suo agent potrebbe essere stato rimosso."
+        },
+        "failed": {
+          "heading": "Impossibile caricare questo nodo",
+          "body": "Il controller non ha restituito questo nodo. Potrebbe esistere ancora; riprova tra poco."
+        },
+        "cta": "Torna a Nodi"
+      }
+    }
+  }
+}

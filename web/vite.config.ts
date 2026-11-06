@@ -100,7 +100,7 @@ export default defineConfig({
     demoDataPlugin(),
     keepOutDirPlugin(),
     VueI18nPlugin({
-      include: [fileURLToPath(new URL('./src/i18n/locales/en/', import.meta.url)) + '*.json'],
+      include: [fileURLToPath(new URL('./src/i18n/locales/', import.meta.url)) + '*/*.json'],
       strictMessage: false,
     }),
   ],
@@ -118,7 +118,7 @@ export default defineConfig({
   test: {
     // The parity harness's own unit tests run with it (vitest.parity.config.ts), not on every
     // web change.
-    exclude: [...configDefaults.exclude, 'parity/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'parity/**'],
     environment: 'jsdom',
     globals: true,
     maxWorkers: testWorkers,

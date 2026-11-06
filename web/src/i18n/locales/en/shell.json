@@ -129,7 +129,9 @@
       "viewAgent": "View agent",
       "connectionLost": "Lost connection to the controller. Reconnecting…",
       "connectionLostDetail": "cached data shown · mutating actions disabled",
-      "agentOnNode": "Agent on"
+      "agentOnNode": "Agent on",
+      "agentCount": "{count} agents",
+      "lastContactUnknown": "unknown"
     },
     "commandPalette": {
       "ariaLabel": "Command palette",

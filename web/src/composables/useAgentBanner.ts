@@ -22,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import { useSession } from '@/composables/useSession'
 import { formatRelative } from '@/composables/useTimeFormat'
+import { i18n } from '@/i18n'
 import type { Agent } from '@/api/agents'
 
 type BannerSeverity = 'offline' | 'degraded'
@@ -42,14 +43,14 @@ export interface AgentBannerState {
 // offline") needs the noun; degraded's ("agents cannot reach…") already carries it.
 function bannerSubject(first: Agent, count: number, severity: BannerSeverity): string {
   if (count === 1) return first.displayName || first.hostname
-  return severity === 'offline' ? `${count} agents` : `${count}`
+  return severity === 'offline' ? i18n.global.t('shell.banner.agentCount', { count }) : `${count}`
 }
 
 // bannerLastContact is only stated for offline agents. A degraded agent is still heartbeating, so a
 // "last contact" beside "cannot reach its Docker daemon" would read as a contradiction.
 function bannerLastContact(first: Agent, severity: BannerSeverity): string | null {
   if (severity !== 'offline') return null
-  return first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown'
+  return first.lastSeenAt ? formatRelative(first.lastSeenAt) : i18n.global.t('shell.banner.lastContactUnknown')
 }
 
 /** The shell's agent banner: which agents need attention, stated once, or null when none do. */

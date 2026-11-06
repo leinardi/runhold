@@ -18,7 +18,8 @@
  */
 
 import { createI18n } from 'vue-i18n'
-import { messages as en } from './locales/en'
+import { enMessages as en } from './locales/en'
+import { itMessages as it } from './locales/it'
 import type { MessageSchema } from './schema'
 
 // Every date the console prints is formatted in the UI's locale through one of these, never in the
@@ -37,13 +38,21 @@ export const datetimeFormats = {
       year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
     },
   },
+  it: {
+    short: { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
+    dateTime: { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' },
+    time: { hour: '2-digit', minute: '2-digit' },
+    withZone: {
+      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+    },
+  },
 } as const
 
-export const i18n = createI18n<[MessageSchema], 'en'>({
+export const i18n = createI18n<[MessageSchema], 'en' | 'it', false>({
   legacy: false,
   locale: 'en',
   fallbackLocale: 'en',
-  messages: { en },
+  messages: { en, it },
   datetimeFormats,
   missingWarn: import.meta.env.DEV,
   fallbackWarn: import.meta.env.DEV,

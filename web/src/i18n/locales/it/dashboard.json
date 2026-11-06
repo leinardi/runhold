@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Dashboard",
+      "sub": "Cosa richiede la tua attenzione",
+      "lastChecked": "· ultimo controllo {relative}",
+      "problems": "Problemi",
+      "problemSince": "· {time}",
+      "problemLastContact": "· ultimo contatto {time}",
+      "problemsError": {
+        "message": "Problemi non disponibili.",
+        "detail": "Impossibile leggere l'elenco dei problemi attuali — non significa che vada tutto bene."
+      },
+      "problemKind": {
+        "replicaDeficit": "Repliche mancanti",
+        "taskFailed": "Task non riusciti",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Container non integro",
+        "containerRestarting": "Container in riavvio",
+        "agentOffline": "Agent offline",
+        "agentDegraded": "Docker irraggiungibile",
+        "imageRefreshFailed": "Aggiornamento immagine",
+        "registryAuthFailed": "Autenticazione registry",
+        "registryCheckFailed": "Controllo registry",
+        "pruneFailed": "Prune non riuscito",
+        "nodeDiskPressure": "Pressione sul disco"
+      },
+      "availableMaintenance": "Manutenzione disponibile",
+      "recentActivity": "Attività recente",
+      "viewAll": "Vedi tutto",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Anteprima del prune disponibile",
+          "description": "Controlla i target configurati e le risorse protette prima di eseguire il prune.",
+          "reclaimable": "≈ {size} recuperabili su {count} nodo | ≈ {size} recuperabili su {count} nodi",
+          "action": "Anteprima ed esegui prune"
+        },
+        "digestUpdate": {
+          "name": "{name} · Aggiornamento del digest disponibile",
+          "inProject": "{project} / {name}",
+          "description": "Stesso riferimento, nuovo digest — Runhold può applicarlo.",
+          "action": "Aggiorna digest",
+          "viewAction": "Vedi workload"
+        },
+        "newMajor": {
+          "title": "{name} · Nuova major disponibile — {from} → {to}",
+          "detail": "Solo informativo: Runhold non effettuerà l'upgrade. Aggiorna il tuo IaC per adottarla.",
+          "howToAdopt": "Come adottarla"
+        },
+        "error": {
+          "message": "Opportunità di manutenzione non disponibili.",
+          "detail": "Impossibile caricare i servizi o i job di manutenzione."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Nulla richiede la tua attenzione.",
+          "body": "Nessuna replica mancante, nessun rollback attivo, container non integri o in riavvio, agent offline, errori di immagine, pressione sul disco o esecuzioni di manutenzione non riuscite."
+        },
+        "noMaintenance": {
+          "heading": "Nessuna opportunità di manutenzione in questo momento.",
+          "body": "Qui compariranno gli aggiornamenti dei digest e le anteprime dei prune abilitati."
+        },
+        "noActivity": {
+          "heading": "Nessuna attività recente.",
+          "body": "Gli eventi di audit compariranno qui man mano che vengono eseguite azioni."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inventario",
+      "hint": {
+        "nodes": "Vedi tutti i nodi",
+        "workloads": "Vedi tutti i workload",
+        "containers": "Vedi tutti i container",
+        "agents": "Vedi tutti gli agent",
+        "agentsOnNodes": "Vedi gli agent per nodo"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
+    }
+  }
+}

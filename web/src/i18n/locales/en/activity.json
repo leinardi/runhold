@@ -135,7 +135,8 @@
         "rollingRestart": "rolling restart",
         "restarted": "restarted {object}",
         "stopped": "stopped {object}",
-        "removed": "removed {object}"
+        "removed": "removed {object}",
+        "statefulObject": "{state} {object}"
       },
       "priorState": {
         "created": "created",

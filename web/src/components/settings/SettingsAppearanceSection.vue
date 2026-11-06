@@ -22,6 +22,7 @@ import { Monitor, Sun, Moon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
+import { useLocale } from '@/composables/useLocale'
 
 // The reduced-motion preference is owned by the page, which follows the OS setting for as long as
 // Settings is open whichever section is showing; this section only shows and toggles it.
@@ -31,6 +32,7 @@ const emit = defineEmits<{ toggleReducedMotion: [] }>()
 const { t } = useI18n()
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
+const { locale, setLocale } = useLocale()
 </script>
 
 <template>
@@ -86,6 +88,44 @@ const { density, setDensity } = useDensity()
           @click="setTheme('dark')"
         >
           <Moon :size="14" />{{ t('settings.appearance.theme.dark') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Language -->
+    <div class="set-row">
+      <div>
+        <div class="set-label">
+          {{ t('settings.appearance.language.label') }}
+        </div>
+        <div class="set-help">
+          {{ t('settings.appearance.language.help') }}
+        </div>
+      </div>
+      <div
+        class="seg"
+        role="radiogroup"
+        :aria-label="t('settings.appearance.language.label')"
+      >
+        <button
+          role="radio"
+          lang="en"
+          :aria-checked="locale === 'en'"
+          class="seg-btn"
+          :class="{ on: locale === 'en' }"
+          @click="setLocale('en')"
+        >
+          {{ t('settings.appearance.language.english') }}
+        </button>
+        <button
+          role="radio"
+          lang="it"
+          :aria-checked="locale === 'it'"
+          class="seg-btn"
+          :class="{ on: locale === 'it' }"
+          @click="setLocale('it')"
+        >
+          {{ t('settings.appearance.language.italian') }}
         </button>
       </div>
     </div>

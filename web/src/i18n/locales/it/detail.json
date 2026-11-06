@@ -1,0 +1,56 @@
+{
+  "detail": {
+    "copy": "Copia",
+    "copyWhat": "Copia {what}",
+    "copied": "Copiato: {what}",
+    "ports": {
+      "published": "Pubblicate",
+      "exposed": "Porte esposte",
+      "bindings": "Binding pubblicati",
+      "target": "Target",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Reti",
+      "name": "Rete",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Tipo",
+      "source": "Origine",
+      "dest": "Destinazione",
+      "mode": "Modalità",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Driver di logging",
+      "available": "Lettura dei log tramite API Docker",
+      "yes": "Supportata",
+      "no": "Non supportata da questo driver",
+      "open": "Apri i log",
+      "unsupportedNote": "Il driver {driver} non espone i log del container all'API Docker. Le righe storiche potrebbero essere ruotate o inviate altrove: cambia il driver nel tuo IaC per leggere i log qui. Non è un errore di Runhold."
+    },
+    "siblings": {
+      "current": "questa istanza",
+      "taskOnly": "task",
+      "empty": "Questa è l'unica istanza del suo workload."
+    },
+    "empty": {
+      "noPorts": "Nessuna porta pubblicata.",
+      "noNetworks": "Nessuna rete.",
+      "noMounts": "Nessun mount.",
+      "noItems": "Nessuno.",
+      "noLabels": "Nessuna etichetta.",
+      "noEnv": "Nessuna variabile d'ambiente."
+    },
+    "overflow": "+{n} altri",
+    "activity": {
+      "lastAction": "Ultima azione",
+      "noneRecorded": "Nessuna azione di Runhold registrata."
+    },
+    "actions": {
+      "more": "Altre azioni"
+    }
+  }
+}

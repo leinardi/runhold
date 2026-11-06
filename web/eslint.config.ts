@@ -82,7 +82,7 @@ export default [
     settings: {
       'vue-i18n': {
         localeDir: {
-          pattern: 'src/i18n/locales/en/*.json',
+          pattern: 'src/i18n/locales/*/*.json',
           localeKey: 'path',
         },
         messageSyntaxVersion: '^11.0.0',

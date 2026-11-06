@@ -144,6 +144,13 @@ Use a pragmatic frontend testing setup:
 - Component tests for critical UI states.
 - E2E tests for key workflows.
 
+### Localisation smoke coverage
+
+**Additional languages get smoke coverage only.** The full flow, accessibility, theme and viewport
+matrices run in English, not once per locale. Add one quick smoke test per additional language in
+each configured browser: open a localised page, check a translated heading and `<html lang>`, then
+switch back to English.
+
 Important UI workflows:
 
 - Service details page.

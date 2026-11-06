@@ -53,7 +53,7 @@ describe('auditOutcomePhrase', () => {
         lifecycle: { op: 'remove', objectKind: 'container', priorState: 'exited' },
       }),
     ).toBe(
-      'activity.outcome.lifecycle.removed(object=activity.outcome.priorState.stopped activity.outcome.object.container)',
+      'activity.outcome.lifecycle.removed(object=activity.outcome.lifecycle.statefulObject(state=activity.outcome.priorState.stopped,object=activity.outcome.object.container))',
     )
   })
 

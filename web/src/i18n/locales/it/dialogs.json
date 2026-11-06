@@ -1,0 +1,79 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Annulla",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Elimina gli oggetti runtime inutilizzati sui nodi target, secondo la policy di questo job — in modo permanente per quanto elencato",
+          "neverTouches": "I container in esecuzione, i volumi con nome (salvo se abilitato) e le immagini con tag non vengono mai toccati",
+          "auditRecorded": "Voce di audit registrata con i risultati per nodo"
+        }
+      },
+      "scope": {
+        "cluster": "A livello di cluster: rimuove la risorsa per tutti i nodi dello Swarm.",
+        "node": "Limitato al nodo: rimuove la risorsa solo su {node}. Altri nodi possono avere una risorsa diversa con lo stesso nome.",
+        "thisNode": "questo nodo"
+      },
+      "removal": {
+        "overrideLabel": "Ignora la label di protezione",
+        "overrideDescription": "Rimuove una risorsa che il proprietario ha contrassegnato come protetta. Registrato come evento di audit prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Utilizzato da",
+        "protectedLabels": "Label protette",
+        "lastSeen": "Ultimo utilizzo rilevato",
+        "willHappen": "Cosa accadrà",
+        "blocked": "Bloccato?",
+        "overrideDetail": "Solo admin · registrato nell'audit log"
+      },
+      "verdict": {
+        "ok": "No — consentito con conferma",
+        "blocked": "Sì — {reason}",
+        "overridden": "Protezione ignorata per questa azione — consentito con conferma"
+      },
+      "hint": {
+        "override": "Bloccato — un admin può ignorare la protezione qui sopra.",
+        "resolve": "Bloccato — risolvi il verdetto qui sopra per continuare."
+      },
+      "scopeLine": {
+        "runtime": "Azione runtime — Runhold non modificherà i tuoi file Compose né l'IaC.",
+        "runhold": "Modifica lato Runhold — i tuoi file Compose, l'IaC e i workload in esecuzione non vengono toccati.",
+        "standalone": "Azione runtime — nessuna definizione dichiara un container standalone, quindi non c'è IaC che Runhold possa modificare."
+      },
+      "protect": {
+        "reason": "protetto dalla label runhold.prune.protect",
+        "remedy": "Rimuovi la label dalla definizione del deploy per consentire la rimozione."
+      }
+    },
+    "digestRefresh": {
+      "running": "In esecuzione",
+      "resolved": "Risolto",
+      "reference": "riferimento",
+      "unchanged": "— invariato",
+      "resolvedAtExecution": "Il digest target più recente verrà risolto dal registry al momento dell'esecuzione.",
+      "taskCount": "{count} task",
+      "taskCountOnNodes": "{count} task su {nodes}",
+      "willHappen": "Runhold applica il digest risolto ed esegue un riavvio progressivo di {count} task.",
+      "forceWillHappen": "Runhold risolve il digest più recente e aggiorna {count}/{count} task, ignorando la policy solo per questa esecuzione.",
+      "policy": {
+        "pinned": "policy: tag fissato",
+        "monitor": "policy: solo monitoraggio",
+        "disabled": "policy: nessun aggiornamento automatico"
+      },
+      "forceNoteLead": "Solo questa esecuzione:",
+      "forceNote": "la policy in vigore non cambia — il prossimo controllo pianificato si comporta esattamente come prima."
+    },
+    "composeRefresh": {
+      "title": "Aggiornare il digest di {name}?",
+      "description": "Runhold esegue il plugin Compose con versione fissata sul nodo che possiede questo progetto, risolvendo di nuovo lo stesso tag dell'immagine sul suo registry. I tuoi file Compose non vengono modificati.",
+      "project": "Progetto",
+      "instancesLabel": "Istanze",
+      "instances": "{count} istanza/e in esecuzione",
+      "instancesOnNodes": "{count} istanza/e in esecuzione su {nodes}",
+      "image": "Immagine",
+      "willHappen": "Compose esegue di nuovo il pull del tag e ricrea il servizio con {count} istanza/e. Dipendenze e build restano disattivate, quindi cambia solo il digest risolto.",
+      "commandLabel": "Comando che il nodo eseguirà",
+      "confirm": "Aggiorna digest"
+    }
+  }
+}

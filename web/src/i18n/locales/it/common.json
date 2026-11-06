@@ -1,0 +1,39 @@
+{
+  "common": {
+    "of": "di",
+    "utc": "UTC",
+    "yes": "Sì",
+    "no": "No",
+    "running": "In esecuzione…",
+    "done": "Fatto",
+    "loading": "Caricamento…",
+    "close": "Chiudi",
+    "adminRequired": "Richiesto il ruolo Admin",
+    "action": {
+      "viewInActivity": "Vedi in Attività",
+      "clearSearch": "Cancella ricerca"
+    },
+    "field": {
+      "image": "Immagine",
+      "update": "Aggiornamento",
+      "node": "Nodo",
+      "nodes": "Nodi",
+      "uptime": "Tempo di attività",
+      "agents": "Agent"
+    },
+    "filters": {
+      "trigger": "Filtri",
+      "triggerActive": "Filtri ({count})",
+      "done": "Fatto",
+      "clear": "Cancella filtri"
+    },
+    "sort": {
+      "label": "Ordina"
+    },
+    "ahead": {
+      "minutes": "tra {n} min",
+      "hours": "tra {n} h",
+      "days": "tra {n} g"
+    }
+  }
+}

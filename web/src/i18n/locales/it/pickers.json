@@ -1,0 +1,53 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Seleziona una data…",
+      "clearAriaLabel": "Cancella la data",
+      "chooseAriaLabel": "Scegli la data",
+      "prevMonthAriaLabel": "Mese precedente",
+      "nextMonthAriaLabel": "Mese successivo",
+      "calendarAriaLabel": "Calendario",
+      "invalidDate": "Data non riconosciuta."
+    },
+    "time": {
+      "clearAriaLabel": "Cancella l'orario",
+      "chooseAriaLabel": "Scegli l'orario",
+      "hourAriaLabel": "Ora",
+      "minuteAriaLabel": "Minuto",
+      "secondAriaLabel": "Secondo",
+      "periodAriaLabel": "AM/PM",
+      "invalidTime": "Orario non riconosciuto.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Seleziona un intervallo…",
+      "popoverAriaLabel": "Intervallo personalizzato",
+      "presetsAriaLabel": "Preimpostazioni",
+      "from": "Da",
+      "to": "A",
+      "startDate": "Data di inizio",
+      "startTime": "Ora di inizio",
+      "endDate": "Data di fine",
+      "endTime": "Ora di fine",
+      "clear": "Cancella",
+      "cancel": "Annulla",
+      "apply": "Applica",
+      "validation": {
+        "bothRequired": "Seleziona sia l'inizio sia la fine.",
+        "startBeforeEnd": "L'inizio deve essere uguale o precedente alla fine.",
+        "startTooEarly": "L'inizio è precedente alla prima data consentita.",
+        "endTooLate": "La fine è successiva all'ultima data consentita.",
+        "tooShort": "L'intervallo è più breve della durata minima.",
+        "tooLong": "L'intervallo supera la durata massima."
+      },
+      "presets": {
+        "15m": "Ultimi 15 minuti",
+        "1h": "Ultima ora",
+        "6h": "Ultime 6 ore",
+        "24h": "Ultime 24 ore",
+        "7d": "Ultimi 7 giorni"
+      }
+    }
+  }
+}
