@@ -117,14 +117,13 @@ See [`docs/release.md`](docs/release.md).
   exceptions, and only for advisories that production dependencies cannot reach.
 - **govulncheck** reports standard-library findings against the locally installed Go. If it flags
   the standard library, upgrade Go rather than changing the repository.
-- **fallow** is pinned exactly in `web/package.json`. When a dead-code finding is right to keep, or
-  after a version bump, regenerate both baselines, in this order:
+- **fallow** is pinned exactly in `web/package.json`; Dependabot bumps it and the hook runs that
+  exact binary. `.fallow-baseline.json` holds only reviewed, accepted findings; any other finding
+  fails. To accept one, regenerate the file:
 
 ```bash
 npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
   --save-baseline .fallow-baseline.json
-npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
-  --baseline .fallow-baseline.json --save-regression-baseline .fallow-regression-baseline.json
 ```
 
 ## Validation
