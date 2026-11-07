@@ -12,7 +12,7 @@ re-export has to carry them or have them reapplied before `make check` passes:
   hand-maintained page; the export wraps at about 150.
 - Relative links that pointed at headings or files that no longer exist were repaired (the
   `security.md`, `roadmap.md` and `accessibility.md` anchors from `features/ui/`, and the deleted
-  `ui_kits/console/REDESIGN-NOTES.md`), which `go test ./test/docs/` checks; and a bold label in
+  `ui_kits/console/REDESIGN-NOTES.md`), which the `lychee` hook checks; and a bold label in
   `features/ui/resources.md` that a stray line break kept from rendering now renders.
 
 | Change | Where in the repository | What the export does today |

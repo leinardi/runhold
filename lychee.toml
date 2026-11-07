@@ -1,0 +1,13 @@
+# Link check config for the lychee pre-commit hook (offline: relative links and #fragments only).
+
+# The vendored skills are pinned byte for byte in skills-lock.json, so their links are not ours to
+# fix; this mirrors the top-level `exclude:` in .pre-commit-config.yaml. docs/features reaches the
+# design system through symlinks and its pages are checked under that path, which the link
+# targets are written relative to, so the tree behind the symlinks is skipped here.
+exclude_path = [
+  ".agents/skills/fallow",
+  ".agents/skills/vue-best-practices",
+  ".agents/skills/vue-router-best-practices",
+  ".agents/skills/vue-testing-best-practices",
+  "docs/design_system/features",
+]

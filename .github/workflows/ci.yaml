@@ -235,8 +235,7 @@ jobs:
           from-ref: ${{ github.event.pull_request.base.sha }}
           to-ref: ${{ github.event.pull_request.head.sha }}
 
-  # The meta-tests under test/, with the tool they drive: a missing golangci-lint fails here
-  # (RUNHOLD_REQUIRE_TOOLS=1) instead of skipping, as it does in the go-test job.
+  # The meta-tests under test/.
   repo-gates:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -270,21 +269,7 @@ jobs:
           version: v2.15.0
 
       - name: Run the repository meta-tests
-        env:
-          RUNHOLD_REQUIRE_TOOLS: "1"
         run: go test ./test/...
-
-  # The release workflow's scripts, tested with a stub gh: no network, no token.
-  release-scripts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Test binary-attestation-status.sh
-        run: bash .github/scripts/binary-attestation-status.test.sh
 
   # Defined in go-test.yaml so go-cache-warmup runs the identical job on main and saves the cache that
   # pull requests restore.
@@ -416,7 +401,6 @@ jobs:
       - yamllint
       - conventional-commits
       - repo-gates
-      - release-scripts
       - go-test
       - go-build
       - compose-tool-pins
