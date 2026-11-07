@@ -27,8 +27,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/leinardi/runhold/test/internal/toolgate"
 )
 
@@ -49,47 +47,4 @@ func readRepoFile(t *testing.T, segments ...string) string {
 	}
 
 	return string(data)
-}
-
-// preCommitHook is one hook's mapping as written; its keys are pre-commit's own snake_case names.
-type preCommitHook map[string]any
-
-// preCommitHooks parses .pre-commit-config.yaml and returns its hooks by id; an id with aliases
-// (the actionlint and shellcheck variants) appears more than once.
-func preCommitHooks(t *testing.T) map[string][]preCommitHook {
-	t.Helper()
-
-	var config struct {
-		Repos []struct {
-			Hooks []preCommitHook `yaml:"hooks"`
-		} `yaml:"repos"`
-	}
-
-	err := yaml.Unmarshal([]byte(readRepoFile(t, ".pre-commit-config.yaml")), &config)
-	if err != nil {
-		t.Fatalf("parse .pre-commit-config.yaml: %v", err)
-	}
-
-	hooks := map[string][]preCommitHook{}
-
-	for _, repo := range config.Repos {
-		for _, hook := range repo.Hooks {
-			id, _ := hook["id"].(string)
-			hooks[id] = append(hooks[id], hook)
-		}
-	}
-
-	return hooks
-}
-
-// singleHook returns the one hook with the given id, failing when it is missing or defined twice.
-func singleHook(t *testing.T, id string) preCommitHook {
-	t.Helper()
-
-	hooks := preCommitHooks(t)[id]
-	if len(hooks) != 1 {
-		t.Fatalf(".pre-commit-config.yaml defines the %s hook %d times, want once", id, len(hooks))
-	}
-
-	return hooks[0]
 }

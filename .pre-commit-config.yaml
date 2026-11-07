@@ -33,6 +33,36 @@ repos:
         files: ^\.github/workflows/.*\.(yml|yaml)$
         args: ["-oneline", "-shellcheck", "shellcheck -S error"]
         stages: [manual]
+  # Relative links and #fragments in the Markdown, checked offline: nothing is fetched. A whole-tree
+  # check, so it always runs (deleting a linked page passes no file to the hook at all) and takes
+  # its inputs from args rather than from the file list. --hidden reaches .github, .agents and
+  # .claude, which the glob skips otherwise; .gitignore still applies. lychee.toml holds the
+  # exclusions the top-level `exclude:` above cannot express to a hook that is passed no files.
+  # The pages docs/features reaches through symlinks are listed one by one: the walk of "." does not
+  # follow symlinks, and they are checked under the docs/features path their links are written for.
+  - repo: https://github.com/lycheeverse/lychee
+    rev: lychee-v0.24.2
+    hooks:
+      - id: lychee
+        name: lychee
+        args:
+          [
+            "--offline",
+            "--include-fragments",
+            "--no-progress",
+            "--hidden",
+            "--extensions",
+            "md",
+            ".",
+            "docs/features/principles.md",
+            "docs/features/product.md",
+            "docs/features/observability/*.md",
+            "docs/features/ui/*.md",
+          ]
+        types: [markdown]
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.24.0
     hooks:
@@ -170,9 +200,8 @@ repos:
         pass_filenames: false
         types: [file]
         files: (\.go$|^go\.(mod|sum)$)
-      # The meta-tests under test/, strictly, with the pinned golangci-lint (make meta-tests). Their
-      # inputs are spread over dotfiles, baselines, workflows, Dockerfiles, .mk fragments and every
-      # tracked Markdown file (the link check), so no file pattern would cover them, and a
+      # The meta-tests under test/, (make meta-tests). Their inputs are spread over
+      # dotfiles, baselines, workflows, Dockerfiles and .mk fragments, so no file pattern would cover them, and a
       # deletion-only commit passes no file at all: always_run. Pinned to one stage because
       # always_run makes a hook eligible at every installed stage, and commit-msg is one of them.
       - id: meta-tests

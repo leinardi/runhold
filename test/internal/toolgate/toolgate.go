@@ -17,46 +17,14 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package toolgate finds the external tools that the behavioral meta-tests drive.
-//
-// A behavioral test that skips when its tool is missing passes in exactly the place it is meant to
-// guard. So a missing tool is a skip in a plain go test run and a failure wherever
-// RUNHOLD_REQUIRE_TOOLS=1 is set, which `make meta-tests` (and through it the meta-tests commit
-// hook) does. Docker is deliberately not a gated tool: every Docker-dependent test sits behind the
-// integration or image build tag and never runs untagged.
+// Package toolgate locates the repository root for the meta-tests.
 package toolgate
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 )
-
-// RequireEnv is the variable that turns a missing tool from a skip into a failure.
-const RequireEnv = "RUNHOLD_REQUIRE_TOOLS"
-
-// GolangciLint is the one tool a meta-test drives.
-const GolangciLint = "golangci-lint"
-
-// Lookup returns the path of tool on PATH, or skips the test when it is missing and fails it when
-// RequireEnv is set to 1.
-func Lookup(t *testing.T, tool string) string {
-	t.Helper()
-
-	path, err := exec.LookPath(tool)
-	if err == nil {
-		return path
-	}
-
-	if os.Getenv(RequireEnv) == "1" {
-		t.Fatalf("%s is required (%s=1) but was not found on PATH: %v", tool, RequireEnv, err)
-	}
-
-	t.Skipf("%s not found on PATH (%v); set %s=1 to make this a failure", tool, err, RequireEnv)
-
-	return ""
-}
 
 // RepoRoot returns the repository root, found as the nearest ancestor of the working directory
 // that holds go.mod.

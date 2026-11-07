@@ -194,21 +194,3 @@ func Tag(image string) string {
 
 	return ""
 }
-
-// Labels returns the LABEL key/value pairs of a stage, with the quotes around values removed.
-func Labels(stage Stage) map[string]string {
-	labels := map[string]string{}
-	pair := regexp.MustCompile(`([A-Za-z0-9._\-]+)=("(?:[^"\\]|\\.)*"|\S+)`)
-
-	for _, instruction := range stage.Instructions {
-		if instruction.Keyword != "LABEL" {
-			continue
-		}
-
-		for _, match := range pair.FindAllStringSubmatch(instruction.Args, -1) {
-			labels[match[1]] = strings.Trim(match[2], `"`)
-		}
-	}
-
-	return labels
-}

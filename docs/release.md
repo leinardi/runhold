@@ -256,7 +256,7 @@ only once it is proven to be this run's**, never because something with the righ
 - **The binary attestations.** An attestation an earlier run made for a binary is reused, not
   duplicated: `.github/scripts/binary-attestation-status.sh` looks up each binary's sha256 and fails
   closed on any answer it cannot classify. The script is the same, byte for byte, as in
-  swarm-scheduler-exporter, gotilert and awtrix-controller; its tests run in CI (`release-scripts`).
+  swarm-scheduler-exporter, gotilert and awtrix-controller.
 - **The latest pointers.** `:latest` and `:<major>` on the three images, and the GitHub "Latest"
   marker, move only if the version is still the highest when that pointer is moved: the highest
   remote tag is read again immediately before retagging the images, and again immediately before the
