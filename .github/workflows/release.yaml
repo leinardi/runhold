@@ -129,7 +129,7 @@ jobs:
 
     steps:
       - name: Require CI green on this commit
-        uses: leinardi/gh-composite-actions/require-ci-green@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           accepted-events: push
 
@@ -137,7 +137,7 @@ jobs:
       # which ci.yaml does not: it must have passed on the same push to main too. Untested until CI
       # is enabled (docs/engineering/going-public.md).
       - name: Require the integration suite green on this commit
-        uses: leinardi/gh-composite-actions/require-ci-green@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           workflow: .github/workflows/integration.yaml
           job: integration
@@ -209,7 +209,7 @@ jobs:
       # an explicit tag, deliberately not by digest (dhi.io rebuilds them too
       # often to follow by digest), anything else and the frontend by digest.
       - name: Check the Dockerfile pins
-        uses: leinardi/gh-composite-actions/check-pinned-bases@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/check-pinned-bases@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           dockerfiles: deployments/docker/*.Dockerfile
           tag-only-images: dhi.io
@@ -237,14 +237,14 @@ jobs:
       # GitHub's release downloads fail.
       - name: Install svu
         if: inputs.version == ''
-        uses: leinardi/gh-composite-actions/setup-svu@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/setup-svu@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
 
       # Explicit, or derived by svu from the Conventional Commits since the last
       # release tag, and in both cases higher than every release, unless it is the
       # recovery of this exact tag on this commit.
       - name: Resolve the version to release
         id: resolve
-        uses: leinardi/gh-composite-actions/release-version@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/release-version@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           version: ${{ inputs.version }}
 
@@ -287,7 +287,7 @@ jobs:
       # and NODE_LINE name a line, not a patch. A fresh release has no tag yet,
       # and this is a no-op.
       - name: Recover the recorded toolchains
-        uses: leinardi/gh-composite-actions/toolchain-recover@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/toolchain-recover@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           toolchains: go,node
           tag: ${{ steps.resolve.outputs.recovery == 'true' && steps.resolve.outputs.tag || '' }}
@@ -295,7 +295,7 @@ jobs:
       # The toolchains this run builds with, as the tag annotation records them.
       - name: Record the toolchains
         id: toolchains
-        uses: leinardi/gh-composite-actions/toolchain-record@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/toolchain-record@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           toolchains: go,node
 
@@ -671,42 +671,42 @@ jobs:
       # statement and an expiry date. Trivy is its latest release, never pinned.
       - name: Scan the controller linux/amd64 image
         if: contains(steps.built.outputs.publish, ',controller,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}controller@${{ steps.scan.outputs['controller-amd64'] }}
           platform: linux/amd64
 
       - name: Scan the controller linux/arm64 image
         if: contains(steps.built.outputs.publish, ',controller,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}controller@${{ steps.scan.outputs['controller-arm64'] }}
           platform: linux/arm64
 
       - name: Scan the agent linux/amd64 image
         if: contains(steps.built.outputs.publish, ',agent,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}agent@${{ steps.scan.outputs['agent-amd64'] }}
           platform: linux/amd64
 
       - name: Scan the agent linux/arm64 image
         if: contains(steps.built.outputs.publish, ',agent,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}agent@${{ steps.scan.outputs['agent-arm64'] }}
           platform: linux/arm64
 
       - name: Scan the agent-compose linux/amd64 image
         if: contains(steps.built.outputs.publish, ',agent-compose,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}agent-compose@${{ steps.scan.outputs['agent-compose-amd64'] }}
           platform: linux/amd64
 
       - name: Scan the agent-compose linux/arm64 image
         if: contains(steps.built.outputs.publish, ',agent-compose,')
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.LOCAL_PREFIX }}agent-compose@${{ steps.scan.outputs['agent-compose-arm64'] }}
           platform: linux/arm64
@@ -806,7 +806,7 @@ jobs:
       # uses "Re-run all jobs" - docs/release.md). A dry run waits for it too, so
       # it reports the audit a real run would face.
       - name: Require the audit to have passed
-        uses: leinardi/gh-composite-actions/require-job-success@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/require-job-success@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           job: audit
 
@@ -976,7 +976,7 @@ jobs:
       - name: Scan the reused controller linux/amd64 image
         if: steps.reused.outputs['controller-amd64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}controller@${{ steps.reused.outputs['controller-amd64'] }}
           platform: linux/amd64
@@ -984,7 +984,7 @@ jobs:
       - name: Scan the reused controller linux/arm64 image
         if: steps.reused.outputs['controller-arm64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}controller@${{ steps.reused.outputs['controller-arm64'] }}
           platform: linux/arm64
@@ -992,7 +992,7 @@ jobs:
       - name: Scan the reused agent linux/amd64 image
         if: steps.reused.outputs['agent-amd64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}agent@${{ steps.reused.outputs['agent-amd64'] }}
           platform: linux/amd64
@@ -1000,7 +1000,7 @@ jobs:
       - name: Scan the reused agent linux/arm64 image
         if: steps.reused.outputs['agent-arm64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}agent@${{ steps.reused.outputs['agent-arm64'] }}
           platform: linux/arm64
@@ -1008,7 +1008,7 @@ jobs:
       - name: Scan the reused agent-compose linux/amd64 image
         if: steps.reused.outputs['agent-compose-amd64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}agent-compose@${{ steps.reused.outputs['agent-compose-amd64'] }}
           platform: linux/amd64
@@ -1016,7 +1016,7 @@ jobs:
       - name: Scan the reused agent-compose linux/arm64 image
         if: steps.reused.outputs['agent-compose-arm64'] != ''
         continue-on-error: true
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}agent-compose@${{ steps.reused.outputs['agent-compose-arm64'] }}
           platform: linux/arm64
@@ -1052,7 +1052,7 @@ jobs:
       # A dry run runs it too, as a rehearsal; only the attestation itself is skipped.
       - name: Check which binaries need an attestation
         id: binattest
-        uses: leinardi/gh-composite-actions/binary-attestation-status@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/binary-attestation-status@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           files: |
             dist/controller-linux-amd64

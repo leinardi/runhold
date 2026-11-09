@@ -72,7 +72,7 @@ jobs:
       # upstream fails, unless .trivyignore.yaml accepts it. Trivy is its latest
       # release, never pinned.
       - name: Scan the linux/amd64 image
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}@${{ steps.platform.outputs.amd64 }}
           platform: linux/amd64
@@ -80,7 +80,7 @@ jobs:
       - name: Scan the linux/arm64 image
         # One platform's findings must not hide the other's.
         if: ${{ !cancelled() && steps.platform.outcome == 'success' }}
-        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        uses: leinardi/gh-composite-actions/trivy-gate@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           image: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}@${{ steps.platform.outputs.arm64 }}
           platform: linux/arm64
