@@ -77,22 +77,11 @@ var vacuousAllowed = []vacuousAllowance{
 		reason: "docker-run-clean removes what may not exist; absence is the goal, not an error",
 	},
 	{
-		file:   ".github/workflows/release.yaml",
-		flag:   "|| true",
-		line:   `{ grep -E "$RELEASE_TAG_REGEX" || true; } | sort -V | tail -n1`,
-		reason: "grep exits 1 when no tag matches, which is the no-release-yet answer",
-	},
-	{
-		file:   ".github/workflows/release.yaml",
-		flag:   "|| true",
-		line:   `git tag --points-at HEAD | { grep -E "$RELEASE_TAG_REGEX" || true; } | grep -qxF "$1"`,
-		reason: "grep exits 1 when no tag matches; the grep -q after it decides",
-	},
-	{
-		file:   ".github/workflows/release.yaml",
-		flag:   "|| true",
-		line:   `PREVIOUS=$({ git tag --merged "HEAD^" 2>/dev/null || true; } | highest_release)`,
-		reason: "the first commit has no HEAD^, and then there is no previous release",
+		file: ".github/workflows/release.yaml",
+		flag: "continue-on-error",
+		line: "continue-on-error: true",
+		reason: "the scans of reused images: those are already published and immutable, so a " +
+			"finding shows as a failed step for a human and cannot stop the release",
 	},
 	{
 		file:   ".github/workflows/release.yaml",

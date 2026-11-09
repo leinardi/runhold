@@ -60,21 +60,14 @@ type pinsActionStep struct {
 }
 
 const (
-	pinsSetupNode    = "actions/setup-node"
-	pinsSetupGo      = "actions/setup-go"
-	pinsGolangciLint = "golangci/golangci-lint-action"
-	pinsReleaseYAML  = ".github/workflows/release.yaml"
+	pinsSetupNode       = "actions/setup-node"
+	pinsSetupGo         = "actions/setup-go"
+	pinsGolangciLint    = "golangci/golangci-lint-action"
+	pinsSetupShellCheck = "leinardi/gh-composite-actions/setup-shellcheck"
+	pinsReleaseYAML     = ".github/workflows/release.yaml"
 	// pinsNodeLineRef is how the release workflow writes its Node line into a step.
 	pinsNodeLineRef = "${{ env.NODE_LINE }}"
 )
-
-// The release workflow's recovery rebuilds a tag with the exact Go and Node it was first built
-// with, which the tag message records: those two steps take a patch version on purpose, and only
-// those two (docs/release.md).
-var pinsRecoveryInputs = map[string]string{
-	pinsSetupGo:   "${{ steps.tag.outputs.go_version }}",
-	pinsSetupNode: "${{ steps.tag.outputs.node_version }}",
-}
 
 var (
 	pinsGolangLine = regexp.MustCompile(`dhi\.io/golang:(\d+\.\d+)-`)
@@ -91,7 +84,8 @@ var (
 
 // TestGoLineIsOneValue: .go-version, the go directive and the Go builder of every Dockerfile name
 // the same Go line, so an image cannot build with a different Go than CI tests with; every setup-go
-// step reads .go-version rather than writing a version, the release recovery aside.
+// step reads .go-version rather than writing a version. A release recovery switches to the patch
+// the tag records with toolchain-recover, not with a second setup-go.
 func TestGoLineIsOneValue(t *testing.T) {
 	t.Parallel()
 
@@ -191,10 +185,32 @@ func TestGolangciLintIsOneVersion(t *testing.T) {
 }
 
 // TestShellCheckIsOneVersion: droast's ShellCheck bridge runs the shellcheck on PATH, which CI
-// installs with setup-shellcheck; it must be the release the shellcheck-py hook wraps (its rev adds
-// a fourth component for the wrapper), which Dependabot moves.
+// installs with setup-shellcheck; every such step must name the release the shellcheck-py hook
+// wraps (its rev adds a fourth component for the wrapper), which Dependabot moves. A step without
+// a version would take the action's default, which a bump of the action can move.
 func TestShellCheckIsOneVersion(t *testing.T) {
 	t.Parallel()
+
+	var steps []pinValue
+
+	for _, step := range pinsGitHubActionSteps(t) {
+		if step.action != pinsSetupShellCheck {
+			continue
+		}
+
+		version := step.with["version"]
+		if version == "" {
+			t.Errorf("%s: setup-shellcheck must name its version", step.file)
+
+			continue
+		}
+
+		steps = append(steps, pinValue{version, step.file})
+	}
+
+	if len(steps) == 0 {
+		t.Fatal("no step under .github uses setup-shellcheck; the check would compare nothing")
+	}
 
 	pinsExpectOneValue(t, "ShellCheck", []pinSource{
 		{
@@ -203,11 +219,7 @@ func TestShellCheckIsOneVersion(t *testing.T) {
 				`repo: https://github\.com/shellcheck-py/shellcheck-py\s+rev:\s*(v\d+\.\d+\.\d+)`,
 			),
 		},
-		{
-			file:    ".github/actions/setup-shellcheck/action.yaml",
-			pattern: regexp.MustCompile(`SHELLCHECK_VERSION:\s*["']?(v[\d.]+)`),
-		},
-	}, nil)
+	}, steps)
 }
 
 // TestActionsArePinnedBySHA: every action and reusable workflow from another repository is pinned
@@ -288,7 +300,7 @@ func TestActionPinRules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// NODE_LINE and the recovery inputs are accepted only in the release workflow.
+	// NODE_LINE is accepted only in the release workflow.
 	values, problems = pinsActionValues(steps, "24")
 	if count := len(slices.Concat(slices.Collect(maps.Values(problems))...)); count != 7 ||
 		len(values) != 0 {
@@ -313,16 +325,12 @@ func pinsActionValues(
 	problems = map[string][]string{}
 
 	for _, step := range steps {
-		recovery := step.file == pinsReleaseYAML
+		release := step.file == pinsReleaseYAML
 
 		switch step.action {
 		case pinsSetupNode:
 			version := step.with["node-version"]
-			if recovery && version == pinsRecoveryInputs[pinsSetupNode] {
-				continue
-			}
-
-			if recovery && version == pinsNodeLineRef && nodeLine != "" {
+			if release && version == pinsNodeLineRef && nodeLine != "" {
 				version = nodeLine
 			}
 
@@ -336,10 +344,6 @@ func pinsActionValues(
 
 			values[pinsSetupNode] = append(values[pinsSetupNode], pinValue{version, step.file})
 		case pinsSetupGo:
-			if recovery && step.with["go-version"] == pinsRecoveryInputs[pinsSetupGo] {
-				continue
-			}
-
 			if step.with["go-version"] != "" || step.with["go-version-file"] != ".go-version" {
 				problems[step.action] = append(problems[step.action], fmt.Sprintf(
 					"%s: setup-go must read go-version-file: .go-version, got %v",

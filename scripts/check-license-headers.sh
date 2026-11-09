@@ -71,10 +71,7 @@ EXEMPT_PREFIXES=(
 	"internal/db/sqlcgen/"
 	"web/src/components/ui/"
 )
-# The release helper is shared with sibling repositories and carries its own MIT
-# notice, so it is another project's file as much as the make-common fetches are.
 EXEMPT_PATHS=(
-	".github/scripts/binary-attestation-status.sh"
 	"scripts/bootstrap-mk-common.sh"
 	"web/src/api/types.gen.ts"
 )

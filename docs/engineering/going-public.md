@@ -120,10 +120,16 @@ off pull requests and nothing else.
 
 While the repository is private, the push-triggered workflows are disabled to save Actions minutes:
 `CI`, `Go Cache Warm-up`, `Web Cache Warm-up` and `Pre-commit Cache Warm-up` (`Integration tests`
-was already off). The strict `meta-tests` commit hook stands in for `repo-gates` meanwhile. `Go
-unit tests` and `Web checks` stay enabled because `release.yaml` calls them.
+was already off). The strict `meta-tests` commit hook stands in for `repo-gates` meanwhile. No
+release can run in that state: `release.yaml` no longer runs the Go tests and web checks itself, it
+requires `ci-result` and `Integration tests`' `integration` job to have passed on the push of the
+commit it releases (`require-ci-green`), so `CI` and `Integration tests` must be enabled, and green
+on that push, before the first release. `Go unit tests` and `Web
+checks` are reusable workflows that only `ci.yaml` and the warm-ups call.
 
-- [ ] `gh workflow enable` each of them, and confirm a push to `main` runs `ci-result` green.
+- [ ] `gh workflow enable` each of them and `Integration tests`, and confirm a push to `main` runs
+  `ci-result` and `integration` green; then dry-run the release, whose integration gate has never
+  run.
 - [ ] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
       no path filter, `audit` repeats a network scan a schedule could run, and on a push to `main`
       the warm-ups run `go-test` and `web` a second time.

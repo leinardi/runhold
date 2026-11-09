@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Track the newest patch of the Go line in .go-version rather than go.mod, whose directive is
       # a language floor that dependencies raise to an exact patch (goose 3.28 requires go 1.26.0)

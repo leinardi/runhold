@@ -51,8 +51,6 @@ permissions:
   contents: read
 
 env:
-  # Pinned by hand: dependabot does not track a `go install` argument.
-  SVU_VERSION: v3.4.1
   # The one definition of a release tag: vMAJOR.MINOR.PATCH, strict SemVer core
   # with no leading zeros, no pre-release and no build metadata. Every lookup
   # below filters the full tag list through this with grep -E, never through a
@@ -84,9 +82,6 @@ env:
   # Copies the scanned index to GHCR with its digest. skopeo v1.24.1 is
   # released on GitHub but has no image on quay.io, so this is v1.22.3.
   SKOPEO_IMAGE: quay.io/skopeo/stable:v1.22.3-immutable@sha256:c0ee1f4edca5c01cb8d5611124f92f3cc47196ecab68aee5d0f90834e00574d5
-  # Pinned by hand, like SVU_VERSION: setup-trivy installs whatever it is given.
-  # scheduled-scan.yaml scans with the same version; bump both together.
-  TRIVY_VERSION: v0.74.0
   # The Node line the web UI is built with, as in web.yaml and the
   # controller Dockerfile's web stage.
   NODE_LINE: "24"
@@ -96,7 +91,7 @@ jobs:
   # contents: write, packages: write and an OIDC identity. Dispatched from a side
   # branch it would tag that branch's tree and publish it as a release and as the
   # images. This fails rather than skips, so such a run is red and not a green
-  # no-op, and every other job waits on it.
+  # no-op, and every other job but audit, which only reads, waits on it.
   #
   # The ruleset cannot express this: tag protection stops a tag moving, not a tag
   # being created from the wrong commit. The second line of defence is the
@@ -104,6 +99,7 @@ jobs:
   # docs/release.md.
   guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Refuse to release anything but main
@@ -116,36 +112,57 @@ jobs:
             exit 1
           fi
 
-  # The verify jobs are the ones ci.yaml runs, called again rather than trusted
-  # from whichever pull request last ran CI: the Go tests with the race detector,
-  # and the web UI's lint, typecheck and tests.
-  go-test:
+  # The release-time Go tests and web checks are replaced by this gate: CI
+  # (ci.yaml) must have passed on this exact commit, on its push to main. Its
+  # ci-result needs the same go-test.yaml and web.yaml jobs the release used to
+  # call again (the Go tests with the race detector, the web UI's lint,
+  # typecheck, tests and build), plus pre-commit, the meta-tests, the binary
+  # build, the Dockerfile pins and the audit, and integration.yaml's
+  # integration job must have passed on the same push. The images are not built
+  # by CI: the release job below still builds and scans them.
+  ci-green:
     needs: guard
-    uses: ./.github/workflows/go-test.yaml
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
-      contents: read
+      actions: read
 
-  web:
-    needs: guard
-    uses: ./.github/workflows/web.yaml
-    permissions:
-      contents: read
+    steps:
+      - name: Require CI green on this commit
+        uses: leinardi/gh-composite-actions/require-ci-green@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          accepted-events: push
 
+      # The integration suite (integration.yaml) runs the binaries against a real Docker Engine,
+      # which ci.yaml does not: it must have passed on the same push to main too. Untested until CI
+      # is enabled (docs/engineering/going-public.md).
+      - name: Require the integration suite green on this commit
+        uses: leinardi/gh-composite-actions/require-ci-green@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          workflow: .github/workflows/integration.yaml
+          job: integration
+          accepted-events: push
+
+  # The time-sensitive check: advisories are published every day, so the
+  # dependencies CI passed are audited again now. It needs nothing and runs
+  # alongside guard, ci-green and the release job's build; the release job waits
+  # for it to pass before its first step that publishes anything.
   audit:
-    needs: guard
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: .go-version
           check-latest: true
-          cache: true
+          cache: false
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -161,9 +178,7 @@ jobs:
   release:
     needs:
       - guard
-      - go-test
-      - web
-      - audit
+      - ci-green
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Created on first run with no protection rules, which changes nothing by
@@ -177,18 +192,31 @@ jobs:
       packages: write # push the images to GHCR
       id-token: write # cosign keyless signing and provenance via GitHub OIDC
       attestations: write # provenance attestation upload
+      actions: read # require-job-success reads the audit job of this run
 
     steps:
+      # Credentials stay persisted: the repository is private, so the tag checks'
+      # git ls-remote and the tag push need the token.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # svu reads the tags and the commits since the last one.
+          # release-version and toolchain-recover read the tags, the commits since
+          # the last one and the tag annotation from the clone.
           fetch-depth: 0
           fetch-tags: true
 
+      # Every external image pinned (the same check CI runs): the dhi.io bases by
+      # an explicit tag, deliberately not by digest (dhi.io rebuilds them too
+      # often to follow by digest), anything else and the frontend by digest.
+      - name: Check the Dockerfile pins
+        uses: leinardi/gh-composite-actions/check-pinned-bases@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          dockerfiles: deployments/docker/*.Dockerfile
+          tag-only-images: dhi.io
+
       # The newest patch of the Go line in .go-version, as every other job uses.
-      # A recovery switches to the exact version recorded in the tag below, before
-      # anything is built.
+      # A recovery switches to the exact version recorded in the tag below
+      # (toolchain-recover), before anything is built.
       - name: Set up Go
         id: go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -205,140 +233,71 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      # Only to derive a version: a version typed by hand releases even while
+      # GitHub's release downloads fail.
       - name: Install svu
-        run: go install "github.com/caarlos0/svu/v3@${SVU_VERSION}"
+        if: inputs.version == ''
+        uses: leinardi/gh-composite-actions/setup-svu@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
 
+      # Explicit, or derived by svu from the Conventional Commits since the last
+      # release tag, and in both cases higher than every release, unless it is the
+      # recovery of this exact tag on this commit.
       - name: Resolve the version to release
+        id: resolve
+        uses: leinardi/gh-composite-actions/release-version@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          version: ${{ inputs.version }}
+
+      # The outputs the steps below read: the tag (vX.Y.Z) as the version, the
+      # image's moving major tag as the bare number, and everything stamped into
+      # an artifact, which comes from the commit, never from the clock or the
+      # clone, so a recovery re-run rebuilds the same bytes. A fixed-length
+      # prefix rather than `git rev-parse --short`, whose length grows with the
+      # repository.
+      - name: Read the version and the stamps
         id: version
         env:
-          RAW: ${{ inputs.version }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          PREVIOUS: ${{ steps.resolve.outputs.previous }}
+          EXPLICIT: ${{ steps.resolve.outputs.explicit }}
+          RECOVERY: ${{ steps.resolve.outputs.recovery }}
         run: |
           set -euo pipefail
-
-          # Only strict vX.Y.Z tags are releases (RELEASE_TAG_REGEX). `latest`,
-          # `v1`, pre-releases and malformed tags are not, so every lookup below
-          # filters the full tag list through the regex rather than taking "the
-          # nearest tag". Prints the highest release tag in its input, or nothing.
-          highest_release() {
-            { grep -E "$RELEASE_TAG_REGEX" || true; } | sort -V | tail -n1
-          }
-          # Whether the release tag $1 sits on HEAD.
-          on_head() {
-            git tag --points-at HEAD | { grep -E "$RELEASE_TAG_REGEX" || true; } | grep -qxF "$1"
-          }
-
-          if [ -n "$RAW" ]; then
-            VERSION="v${RAW#v}"
-            if ! [[ "$VERSION" =~ $RELEASE_TAG_REGEX ]]; then
-              echo "Version must be X.Y.Z or vX.Y.Z with no leading zeros, no pre-release and no build metadata (got '$RAW')" >&2
-              exit 1
-            fi
-            EXPLICIT=true
-          else
-            # svu is given the exact tag to count from, never a glob. It matches
-            # --tag.pattern with a glob library against every tag, so a pattern
-            # would let a stray tag like v1.9.0-rc.1 become the current version.
-            # A strict tag holds only `v`, digits and dots, so as a glob it
-            # matches that one tag literally, and svu counts the commits since
-            # exactly that tag.
-            CURRENT=$(git tag --merged HEAD | highest_release)
-            if [ -z "$CURRENT" ]; then
-              echo "No vX.Y.Z release tag is reachable from this commit, so there is nothing to derive a version from. Re-run with an explicit version." >&2
-              exit 1
-            fi
-            VERSION=$(svu next --tag.pattern "$CURRENT")
-            if ! [[ "$VERSION" =~ $RELEASE_TAG_REGEX ]]; then
-              echo "svu derived '$VERSION' from $CURRENT, which is not a vX.Y.Z release tag." >&2
-              exit 1
-            fi
-            # svu prints the current version unchanged, and exits 0, when no
-            # feat/fix/breaking commit exists since the last tag. That is not a
-            # release: say so rather than tagging the same tree twice - unless
-            # that tag is on HEAD itself. Then this is "Re-run failed jobs" on a
-            # run that derived its version and pushed the tag before failing, and
-            # it must be able to finish what that run started.
-            if [ "$VERSION" = "$CURRENT" ] && ! on_head "$VERSION"; then
-              echo "No feat/fix or breaking-change commit since ${CURRENT}, so there is nothing to bump. Re-run with an explicit version to force one." >&2
-              exit 1
-            fi
-            EXPLICIT=false
-          fi
-
-          # A recovery re-run is this exact version already sitting on HEAD -
-          # nothing wider. Treating "HEAD carries some tag" as recovery would
-          # misread a release cut from a commit that is already tagged with the
-          # previous version.
-          RECOVERY=false
-          if on_head "$VERSION"; then
-            RECOVERY=true
-          fi
-
-          # The previous release, for the summary. On a recovery the tag being
-          # released is on HEAD already, so looking from HEAD would answer with
-          # that tag. HEAD^ does not exist on a root commit, hence the fallback.
-          if [ "$RECOVERY" = "true" ]; then
-            PREVIOUS=$({ git tag --merged "HEAD^" 2>/dev/null || true; } | highest_release)
-          else
-            PREVIOUS=$(git tag --merged HEAD | highest_release)
-          fi
-
-          # A version must be higher than every version already released.
-          # Without this, an explicit v0.9.9 typed after v0.10.0 would create a
-          # lower immutable tag. The one exception is the recovery re-run, which
-          # reuses the version it failed on.
-          LATEST=$(git tag --list | highest_release)
-          # A derived version counts from the highest release reachable from
-          # this commit. When the highest release overall is tagged on a commit
-          # outside this branch, that base is older: name it, so the failure
-          # explains itself.
-          off_branch_hint() {
-            if [ "$EXPLICIT" != "true" ] && ! git merge-base --is-ancestor "$LATEST" HEAD; then
-              echo "$LATEST is tagged on a commit that is not in this branch's history, so the version was derived from $CURRENT instead. Re-run with an explicit version higher than $LATEST." >&2
-            fi
-          }
-          if [ -n "$LATEST" ]; then
-            if [ "$VERSION" = "$LATEST" ]; then
-              if [ "$RECOVERY" != "true" ]; then
-                echo "$VERSION is already released and does not point at this commit. Release a higher version." >&2
-                off_branch_hint
-                exit 1
-              fi
-              echo "Re-running the release of $VERSION, which already points at this commit."
-            elif [ "$RECOVERY" != "true" ]; then
-              HIGHEST=$(printf '%s\n%s\n' "$VERSION" "$LATEST" | sort -V | tail -n1)
-              if [ "$HIGHEST" != "$VERSION" ]; then
-                echo "$VERSION is lower than the latest release $LATEST. Tags here are immutable, so only a higher version may be published." >&2
-                off_branch_hint
-                exit 1
-              fi
-            else
-              echo "Re-running the release of $VERSION, which already points at this commit; $LATEST has been released since, so $VERSION will not become latest."
-            fi
-          fi
-
-          MAJOR="${VERSION#v}"
+          MAJOR="${TAG#v}"
           MAJOR="${MAJOR%%.*}"
-          # Everything stamped into an artifact comes from the commit, never from
-          # the clock or the clone, so a recovery re-run rebuilds the same bytes.
-          # A fixed-length prefix rather than `git rev-parse --short`, whose
-          # length grows with the repository.
-          SHORT_SHA=$(git rev-parse HEAD | cut -c1-7)
+          # Each its own assignment, so a failed git stops the step under set -e.
+          HEAD_SHA=$(git rev-parse HEAD)
           BUILD_DATE=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-
-          echo "Resolved $VERSION (previous: ${PREVIOUS:-none}, explicit: $EXPLICIT, recovery: $RECOVERY)"
-          # Outputs, not exports: an exported variable does not survive into the
-          # next step.
+          echo "Resolved $TAG (previous: ${PREVIOUS:-none}, explicit: $EXPLICIT, recovery: $RECOVERY)"
           {
-            echo "version=$VERSION"
+            echo "version=$TAG"
             echo "previous=$PREVIOUS"
             echo "explicit=$EXPLICIT"
             echo "recovery=$RECOVERY"
             echo "major=$MAJOR"
-            echo "short_sha=$SHORT_SHA"
+            echo "short_sha=${HEAD_SHA:0:7}"
             echo "build_date=$BUILD_DATE"
             echo "source_date_epoch=$SOURCE_DATE_EPOCH"
           } >> "$GITHUB_OUTPUT"
+
+      # A recovery rebuilds with the Go and Node the tag records, and fails closed
+      # when it cannot switch to them or the switch does not take, so a rebuilt
+      # binary is byte-identical to one the first attempt published. .go-version
+      # and NODE_LINE name a line, not a patch. A fresh release has no tag yet,
+      # and this is a no-op.
+      - name: Recover the recorded toolchains
+        uses: leinardi/gh-composite-actions/toolchain-recover@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          toolchains: go,node
+          tag: ${{ steps.resolve.outputs.recovery == 'true' && steps.resolve.outputs.tag || '' }}
+
+      # The toolchains this run builds with, as the tag annotation records them.
+      - name: Record the toolchains
+        id: toolchains
+        uses: leinardi/gh-composite-actions/toolchain-record@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          toolchains: go,node
 
       # A tag that already exists is either a re-run recovering a failed publish
       # - it points at this commit, and the run continues without pushing it
@@ -346,14 +305,14 @@ jobs:
       # this repository are immutable, on purpose.
       #
       # The tag message records the exact Go and Node versions the binaries are
-      # built with. .go-version and NODE_LINE name a line, not a patch, so a
-      # recovery days later would otherwise build with a newer patch and produce
-      # different bytes than the assets the first run published. A recovery reads
-      # them back here and the next two steps switch to them.
+      # built with (toolchain-record), which a recovery switched back to above.
       - name: Check the tag
         id: tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          TOOLCHAINS: ${{ steps.toolchains.outputs.lines }}
+          GO_VERSION: ${{ steps.toolchains.outputs.go-version }}
+          NODE_VERSION: ${{ steps.toolchains.outputs.node-version }}
         run: |
           set -euo pipefail
 
@@ -373,53 +332,22 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-          GO_VERSION=$(go env GOVERSION)
-          NODE_VERSION=$(node --version)
           if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
             LOCAL=$(git rev-list -n1 "$VERSION")
             if [ "$LOCAL" != "$HEAD_SHA" ]; then
               echo "The local tag $VERSION points at $LOCAL, not at $HEAD_SHA." >&2
               exit 1
             fi
-            MESSAGE=$(git tag -l --format='%(contents)' "$VERSION")
-            RECORDED_GO=$(sed -n 's/^Go: \(go[0-9][0-9.]*\)$/\1/p' <<<"$MESSAGE")
-            RECORDED_NODE=$(sed -n 's/^Node: \(v[0-9][0-9.]*\)$/\1/p' <<<"$MESSAGE")
-            if [ -z "$RECORDED_GO" ] || [ -z "$RECORDED_NODE" ]; then
-              echo "::warning::The tag $VERSION does not record its Go and Node versions, so the binaries are rebuilt with $GO_VERSION and Node $NODE_VERSION. If they differ from what was published, the asset check fails and needs a human - docs/release.md."
-            else
-              GO_VERSION="$RECORDED_GO"
-              NODE_VERSION="$RECORDED_NODE"
-            fi
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$VERSION" -F - <<EOF
-          runhold $VERSION
-
-          Go: $GO_VERSION
-          Node: $NODE_VERSION
-          EOF
+            printf 'runhold %s\n\n%s\n' "$VERSION" "$TOOLCHAINS" | git tag -a "$VERSION" -F -
           fi
           echo "Building with $GO_VERSION and Node $NODE_VERSION."
           {
             echo "go_version=${GO_VERSION#go}"
             echo "node_version=${NODE_VERSION#v}"
           } >> "$GITHUB_OUTPUT"
-
-      # No-ops unless a recovery found older versions in the tag.
-      - name: Switch to the tag's Go version
-        if: steps.tag.outputs.go_version != steps.go.outputs.go-version
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: ${{ steps.tag.outputs.go_version }}
-          cache: true
-
-      - name: Switch to the tag's Node version
-        # setup-node reports its version with the leading v; the tag output has none.
-        if: format('v{0}', steps.tag.outputs.node_version) != steps.node.outputs.node-version
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ steps.tag.outputs.node_version }}
 
       - name: Log in to GHCR
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
@@ -709,17 +637,9 @@ jobs:
             echo "agent-compose=$AGENT_COMPOSE"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
-        with:
-          version: ${{ env.TRIVY_VERSION }}
-
       # Both platform images of every index this run publishes, each by its own
-      # digest: three images, six scans. A HIGH or CRITICAL finding, fixed
-      # upstream or not, fails the run here, before any tag exists. The only
-      # exceptions are the ones committed in .trivyignore, each with a reason and
-      # an expiry date.
-      - name: Scan both platform images of each image
+      # digest: three images, six scans, each by trivy-gate below.
+      - name: Resolve the platform images of each image
         id: scan
         if: steps.mode.outputs.build == 'true'
         env:
@@ -739,12 +659,57 @@ jobs:
                 echo "The $image index $DIGEST has no single $platform image." >&2
                 exit 1
               fi
-              echo "Scanning $image $platform: $PLATFORM_DIGEST"
-              trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --platform "$platform" "$LOCAL@$PLATFORM_DIGEST"
+              echo "$image-${platform#*/}=$PLATFORM_DIGEST" >> "$GITHUB_OUTPUT"
               SCANNED+=("$image:$platform=$PLATFORM_DIGEST")
             done
           done
           echo "platforms=${SCANNED[*]}" >> "$GITHUB_OUTPUT"
+
+      # A HIGH or CRITICAL finding with a fix upstream fails the run here, before
+      # any tag exists, the base's own included. Unfixed findings do not. The only
+      # exceptions are the ones committed in .trivyignore.yaml, each with a
+      # statement and an expiry date. Trivy is its latest release, never pinned.
+      - name: Scan the controller linux/amd64 image
+        if: contains(steps.built.outputs.publish, ',controller,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}controller@${{ steps.scan.outputs['controller-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the controller linux/arm64 image
+        if: contains(steps.built.outputs.publish, ',controller,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}controller@${{ steps.scan.outputs['controller-arm64'] }}
+          platform: linux/arm64
+
+      - name: Scan the agent linux/amd64 image
+        if: contains(steps.built.outputs.publish, ',agent,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}agent@${{ steps.scan.outputs['agent-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the agent linux/arm64 image
+        if: contains(steps.built.outputs.publish, ',agent,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}agent@${{ steps.scan.outputs['agent-arm64'] }}
+          platform: linux/arm64
+
+      - name: Scan the agent-compose linux/amd64 image
+        if: contains(steps.built.outputs.publish, ',agent-compose,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}agent-compose@${{ steps.scan.outputs['agent-compose-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the agent-compose linux/arm64 image
+        if: contains(steps.built.outputs.publish, ',agent-compose,')
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.LOCAL_PREFIX }}agent-compose@${{ steps.scan.outputs['agent-compose-arm64'] }}
+          platform: linux/arm64
 
       # The last look at the tags before the point of no return. Concurrency
       # serializes the workflow, but a tag can also arrive from outside it, and
@@ -834,6 +799,16 @@ jobs:
             fi
             echo "Copied $image $DIGEST with its digest and $ATTESTATIONS attestation manifests intact."
           done < "$RUNNER_TEMP/built.tsv"
+
+      # The audit runs alongside this job rather than before it, so the build does
+      # not wait for the advisories; nothing is published until it has passed in
+      # this run attempt (an earlier attempt's pass never counts, so a recovery
+      # uses "Re-run all jobs" - docs/release.md). A dry run waits for it too, so
+      # it reports the audit a real run would face.
+      - name: Require the audit to have passed
+        uses: leinardi/gh-composite-actions/require-job-success@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          job: audit
 
       - name: Report what a real run would publish
         if: inputs.dry_run
@@ -973,9 +948,11 @@ jobs:
           done < "$RUNNER_TEMP/images.tsv"
 
       # A reused image is already immutable and published, so its scan cannot
-      # stop anything: findings are reported as warnings, for a human to judge
-      # whether the next version should follow sooner.
-      - name: Scan the reused images
+      # stop anything: each scan below may fail without failing the run, and shows
+      # as a failed step with the findings, for a human to judge whether the next
+      # version should follow sooner.
+      - name: Resolve the platform images of the reused images
+        id: reused
         if: ${{ !inputs.dry_run && steps.mode.outputs.mode != 'fresh' }}
         run: |
           set -euo pipefail
@@ -983,12 +960,66 @@ jobs:
             if [ "$STATE" != "reuse" ]; then
               continue
             fi
+            INDEX=$(docker buildx imagetools inspect "$IMAGE_PREFIX$image@$DIGEST" --format '{{json .Manifest}}')
             for platform in ${PLATFORMS//,/ }; do
-              if ! trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --platform "$platform" "$IMAGE_PREFIX$image@$DIGEST"; then
-                echo "::warning::The reused $IMAGE_PREFIX$image@$DIGEST ($platform) has HIGH or CRITICAL findings, or could not be scanned. It is already published and was not changed; consider releasing a new version."
+              PLATFORM_DIGEST=$(jq -r --arg os "${platform%%/*}" --arg arch "${platform#*/}" \
+                '[.manifests[] | select(.platform.os == $os and .platform.architecture == $arch) | .digest] | if length == 1 then .[0] else empty end' \
+                <<<"$INDEX")
+              if [ -z "$PLATFORM_DIGEST" ]; then
+                echo "::warning::The reused $IMAGE_PREFIX$image@$DIGEST has no single $platform image, so it was not scanned."
+                continue
               fi
+              echo "$image-${platform#*/}=$PLATFORM_DIGEST" >> "$GITHUB_OUTPUT"
             done
           done < "$RUNNER_TEMP/final.tsv"
+
+      - name: Scan the reused controller linux/amd64 image
+        if: steps.reused.outputs['controller-amd64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}controller@${{ steps.reused.outputs['controller-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the reused controller linux/arm64 image
+        if: steps.reused.outputs['controller-arm64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}controller@${{ steps.reused.outputs['controller-arm64'] }}
+          platform: linux/arm64
+
+      - name: Scan the reused agent linux/amd64 image
+        if: steps.reused.outputs['agent-amd64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}agent@${{ steps.reused.outputs['agent-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the reused agent linux/arm64 image
+        if: steps.reused.outputs['agent-arm64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}agent@${{ steps.reused.outputs['agent-arm64'] }}
+          platform: linux/arm64
+
+      - name: Scan the reused agent-compose linux/amd64 image
+        if: steps.reused.outputs['agent-compose-amd64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}agent-compose@${{ steps.reused.outputs['agent-compose-amd64'] }}
+          platform: linux/amd64
+
+      - name: Scan the reused agent-compose linux/arm64 image
+        if: steps.reused.outputs['agent-compose-arm64'] != ''
+        continue-on-error: true
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}agent-compose@${{ steps.reused.outputs['agent-compose-arm64'] }}
+          platform: linux/arm64
 
       - name: Tag the new images with the version
         if: ${{ !inputs.dry_run }}
@@ -1016,33 +1047,20 @@ jobs:
       # The binaries are rebuilt byte-identically on every run, a recovery included, so a
       # binary an earlier run of this commit attested keeps that attestation: only the ones
       # still missing one are attested, and a partial recovery never duplicates one. The
-      # script decides per binary and fails closed: an answer it cannot classify, or an
+      # action decides per binary and fails closed: an answer it cannot classify, or an
       # attestation this workflow did not produce, stops the run before anything is drafted.
       # A dry run runs it too, as a rehearsal; only the attestation itself is skipped.
       - name: Check which binaries need an attestation
         id: binattest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          FILES=()
-          for binary in $BINARIES; do
-            FILES+=("dist/$binary-linux-amd64" "dist/$binary-linux-arm64")
-          done
-          MISSING=$(.github/scripts/binary-attestation-status.sh \
-            leinardi/runhold \
-            "$SIGNER_WORKFLOW" \
-            refs/heads/main \
-            "$GITHUB_SHA" \
-            "${FILES[@]}")
-          echo "Binaries without an attestation: ${MISSING:-none}"
-          {
-            echo "missing<<EOF"
-            if [ -n "$MISSING" ]; then
-              echo "$MISSING"
-            fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+        uses: leinardi/gh-composite-actions/binary-attestation-status@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          files: |
+            dist/controller-linux-amd64
+            dist/controller-linux-arm64
+            dist/agent-linux-amd64
+            dist/agent-linux-arm64
+          signer-workflow: ${{ env.SIGNER_WORKFLOW }}
+          source-ref: refs/heads/main
 
       - name: Attest the release binaries
         if: ${{ !inputs.dry_run && steps.binattest.outputs.missing != '' }}

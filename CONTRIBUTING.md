@@ -8,8 +8,9 @@
 - [`pre-commit`](https://pre-commit.com/) — install hooks once with `make pre-commit-install`
 - A Rust toolchain (`cargo`): pre-commit builds the Dockerfile linter,
   [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
-- [ShellCheck](https://www.shellcheck.net/) on PATH, at the release
-  `.github/actions/setup-shellcheck` pins: droast's required ShellCheck bridge runs it
+- [ShellCheck](https://www.shellcheck.net/) on PATH, at the release the shellcheck-py hook in
+  `.pre-commit-config.yaml` wraps (CI installs it with `setup-shellcheck` from
+  leinardi/gh-composite-actions): droast's required ShellCheck bridge runs it
 
 ## Building
 

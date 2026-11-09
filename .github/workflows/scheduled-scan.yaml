@@ -26,8 +26,6 @@ permissions:
 env:
   IMAGE_PREFIX: ghcr.io/leinardi/runhold-
   PLATFORMS: linux/amd64,linux/arm64
-  # Same pin as release.yaml, bumped by hand together with it.
-  TRIVY_VERSION: v0.74.0
 
 jobs:
   # Every image the release publishes, each on both platforms: six scans.
@@ -41,19 +39,17 @@ jobs:
         image: [controller, agent, agent-compose]
 
     steps:
-      # For .trivyignore, the same exceptions the release scan accepts.
+      # For .trivyignore.yaml, the same exceptions the release scan accepts.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          persist-credentials: false
 
       # :latest is resolved once, to its index digest, and both platform images
       # are scanned by their own digests: a :latest that moves during the run
       # cannot mix two releases into one result.
-      - name: Scan both platform images of the latest release
+      - name: Resolve both platform images of the latest release
+        id: platform
         env:
           IMAGE_REPO: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}
         run: |
@@ -68,9 +64,26 @@ jobs:
               echo "$IMAGE_REPO:latest has no single $platform image." >&2
               exit 1
             fi
-            echo "Scanning $platform: $PLATFORM_DIGEST"
-            trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --platform "$platform" "$IMAGE_REPO@$PLATFORM_DIGEST"
+            echo "$platform: $PLATFORM_DIGEST"
+            echo "${platform#*/}=$PLATFORM_DIGEST" >> "$GITHUB_OUTPUT"
           done
+
+      # The release's gate and settings: a HIGH or CRITICAL finding with a fix
+      # upstream fails, unless .trivyignore.yaml accepts it. Trivy is its latest
+      # release, never pinned.
+      - name: Scan the linux/amd64 image
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}@${{ steps.platform.outputs.amd64 }}
+          platform: linux/amd64
+
+      - name: Scan the linux/arm64 image
+        # One platform's findings must not hide the other's.
+        if: ${{ !cancelled() && steps.platform.outcome == 'success' }}
+        uses: leinardi/gh-composite-actions/trivy-gate@2115c9766c690e2e98afdeb64425c761aa86b072 # v1.4.0
+        with:
+          image: ${{ env.IMAGE_PREFIX }}${{ matrix.image }}@${{ steps.platform.outputs.arm64 }}
+          platform: linux/arm64
 
   dependencies:
     runs-on: ubuntu-latest
@@ -79,12 +92,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: .go-version
           check-latest: true
+          cache: false
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
