@@ -9,7 +9,7 @@ assignees: []
 
 * [ ] I have checked the existing issues and discussions to see if this has already been answered.
 * [ ] My question is specifically about this project (usage, configuration, behavior, roadmap,
-      etc.).
+  etc.).
 
 ---
 
@@ -42,11 +42,17 @@ assignees: []
 ## 4. Environment (if relevant)
 
 <!-- Fill in what makes sense for your question, or remove fields that don't apply. -->
+<!-- The controller's version is in the status popover of the console's top bar and in
+`GET /api/controller/status`; each agent's is under Settings -> Agents. -->
 
-* Project version / commit SHA: `?`
-* Operating system and version: `?`
-* Runtime and version (e.g., Go): `?`
-* Any relevant tooling / dependencies and versions: `?`
+* Runhold version (controller and agents), or the image tags and digests: `?`
+* Which images and how they run (`runhold-controller`, `runhold-agent` or
+  `runhold-agent-compose`; release image tag and digest, or own build), and where (Docker Swarm
+  service, Docker Compose, other): `?`
+* Docker Engine version (`docker version`) and, for Swarm, the cluster size (managers and
+  workers): `?`
+* Host operating system and architecture: `?`
+* Browser and version, for a web console problem: `?`
 
 ---
 

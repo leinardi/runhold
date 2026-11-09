@@ -8,16 +8,24 @@ assignees: []
 ## Step 1: Are you in the right place?
 
 * [ ] I have checked that there are no duplicate active or recent issues (bugs, questions, or
-      feature requests) describing this problem.
-* [ ] I am using the latest released version of this project (or have tested on the main/default
-      branch).
+  feature requests) describing this problem.
+* [ ] I am using the latest Runhold release (the `ghcr.io/leinardi/runhold-*:latest` images), or
+  have tested a build of `main`.
+* [ ] This is not a security vulnerability (those go through the private process in SECURITY.md).
 
 ## Step 2: Describe your environment
 
-* Project version / commit SHA: `?`
-* Operating system and version: `?`
-* Runtime and version (e.g., Go): `?`
-* Any relevant tooling or dependencies and versions: `?`
+<!-- The controller's version is in the status popover of the console's top bar and in
+`GET /api/controller/status`; each agent's is under Settings -> Agents. -->
+
+* Runhold version (controller and agents), or the image tags and digests: `?`
+* Which images and how they run (`runhold-controller`, `runhold-agent` or
+  `runhold-agent-compose`; release image tag and digest, or own build), and where (Docker Swarm
+  service, Docker Compose, other): `?`
+* Docker Engine version (`docker version`) and, for Swarm, the cluster size (managers and
+  workers): `?`
+* Host operating system and architecture: `?`
+* Browser and version, for a web console problem: `?`
 
 ## Step 3: Describe the problem
 
@@ -41,10 +49,12 @@ assignees: []
 
 ### Relevant code, configuration, or data
 
-<!-- Paste the smallest possible code or config snippet that reproduces the issue. -->
+<!-- Paste the smallest service definition, Compose file or controller configuration that
+reproduces the issue. Never paste a secret, such as an agent token, a password or a registry
+credential. -->
 
-```text
-// Example snippet (replace with your own)
+```yaml
+# Example snippet (replace with your own)
 ```
 
 ### Error / log output
