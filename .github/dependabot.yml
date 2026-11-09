@@ -17,9 +17,9 @@ updates:
     # 3 days), so a broken or compromised release has time to be yanked.
     cooldown:
       default-days: 7
+    labels: ["dependencies", "ci"]
     commit-message:
       prefix: "chore(deps)"
-    labels: ["dependencies", "ci"]
     groups:
       github-actions:
         patterns:
@@ -31,14 +31,20 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
+    labels: ["dependencies", "ci"]
     commit-message:
       prefix: "chore(deps)"
-    labels: ["dependencies", "ci"]
     groups:
       pre-commit-hooks:
         patterns:
           - "*"
 
+  # The Dockerfiles' bases. The dhi.io ones are pinned by an explicit tag, deliberately not by
+  # digest (dhi.io rebuilds its tags too often to follow by digest); the docker.io ones by tag and
+  # digest, which Dependabot moves together. The runtime base, dhi.io/static, and the Docker CLI and
+  # Compose plugin copied into agent-compose are what the images ship, so these bumps are fix(deps)
+  # and release a patch. dhi.io needs a login: the dhi registry above reads the Dependabot secret
+  # DHI_TOKEN (docs/release.md, "One-time setup").
   - package-ecosystem: "docker"
     directory: "/deployments/docker"
     registries: ["dhi"]
@@ -46,24 +52,21 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
-    commit-message:
-      prefix: "chore(deps)"
-    open-pull-requests-limit: 5
     labels: ["dependencies", "ci"]
-    # The controller's web stage stays on a Node LTS line, in step with
-    # NODE_LINE in release.yaml, web.yaml and scheduled-scan.yaml, which
-    # Dependabot does not move. It cannot tell an LTS line from a Current one,
-    # so the line is capped here: once a newer even line reaches LTS, move all
-    # four by hand and raise this cap with them. The tag floats within its
-    # line, so patch releases still arrive on rebuild.
+    commit-message:
+      prefix: "fix(deps)"
+    open-pull-requests-limit: 5
+    # The controller's web stage stays on a Node LTS line, the one every setup-node step and
+    # release.yaml's NODE_LINE name (test/toolchain/pins_test.go holds them to one value), which
+    # Dependabot does not move. It cannot tell an LTS line from a Current one, so the line is capped
+    # here: once a newer even line reaches LTS, move them all by hand and raise this cap with them.
+    # The tag floats within its line, so patch releases still arrive on rebuild.
     ignore:
       - dependency-name: "node"
         versions: [">= 25"]
       # The Go builder stays on the Go line of .go-version (1.26), the one CI tests with. Take
       # updates within the current line only; move to a new minor by bumping .go-version, go.mod
-      # and every Dockerfile together, by hand. "golang" matches
-      # dhi.io/golang: in swarm-scheduler-exporter, whose dhi.io/golang builder carries the same
-      # cap, Dependabot has offered only 1.26 updates since, with 1.27 already released.
+      # and every Dockerfile together, by hand. "golang" matches dhi.io/golang.
       - dependency-name: "golang"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
@@ -77,16 +80,15 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
+    labels: ["dependencies", "ci"]
     # fix, not chore: the release version is derived from commit types, so a
     # Go dependency bump (security fixes included) produces a patch release.
-    # The same holds for web/ below, whose build ships inside the controller.
-    # The other ecosystems stay chore(deps) and bump nothing. That includes the
-    # docker one, whose base-image bumps do change the shipped images: when one
-    # carries a security fix that should ship, release with an explicit version.
+    # The same holds for the docker bases above and for web/ below, whose build
+    # ships inside the controller. The Actions and pre-commit pins ship nothing
+    # and stay chore(deps).
     commit-message:
       prefix: "fix(deps)"
     open-pull-requests-limit: 5
-    labels: ["dependencies", "ci"]
     groups:
       go-modules:
         patterns:
@@ -94,18 +96,20 @@ updates:
 
   # The web UI, built into the controller binary and image. Its runtime
   # dependencies ship, so they are fix(deps); devDependencies (lint, test and
-  # build tooling) are chore(deps) and bump nothing.
+  # build tooling) are chore(deps) and bump nothing. One grouped pull request
+  # carries a single prefix, so the two are grouped apart: mixed, they would
+  # release a controller that did not change.
   - package-ecosystem: "npm"
     directory: "/web"
     schedule:
       interval: "monthly"
     cooldown:
       default-days: 7
+    labels: ["dependencies", "ci"]
     commit-message:
       prefix: "fix(deps)"
       prefix-development: "chore(deps)"
     open-pull-requests-limit: 5
-    labels: ["dependencies", "ci"]
     # TypeScript stays on the 5.x line: openapi-typescript (make api-types)
     # peers on typescript ^5.x and typescript-eslint on <6.1.0, so a newer
     # major makes npm ci fail with ERESOLVE and blocks the whole web group.
@@ -122,5 +126,10 @@ updates:
         versions: [">= 25"]
     groups:
       web:
+        dependency-type: "production"
+        patterns:
+          - "*"
+      web-dev:
+        dependency-type: "development"
         patterns:
           - "*"
