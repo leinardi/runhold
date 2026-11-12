@@ -319,6 +319,26 @@ bugs, never into a guess.
   `CreateRequest` writes every non-`omitempty` field, `null` for a nil slice and `[]` for an
   empty one → write the body by hand and pin it against a Go-printed body and the captured
   create. (moby v0.6.0 source; `launcher.jsonl`, compared byte for byte)
+- **Attached streams and logs (bollard):** bollard 0.21.1's decoder for attach, exec start and logs
+  (`src/read.rs`) guesses the framing per chunk: a chunk whose first byte is 0, 1 or 2 is read as an
+  8-byte stdcopy header, so a TTY session or a log line starting with `\x01` or `\x02` stalls or is
+  cut, and in `logs` any other chunk is held until a newline or the end. moby's Go client never
+  guesses: the caller knows (the exec's TTY flag, `Multiplexed = !spec.TTY` for service logs) → send
+  both on your own hyper connection with a framing the caller passes (exec start asks for the
+  upgrade, `Connection: Upgrade`, `Upgrade: tcp`, `with_upgrades()`, and requires a `101`), and port
+  `stdcopy.StdCopy`'s edges (a partial frame at the end dropped, stream byte 3 the daemon's error
+  once its payload is in, an unknown byte refused at its header, stdin as stdout). (bollard 0.21.1
+  source; rust-common docker-client `exec` and `logs`; a TTY prompt `\x01PROMPT>` raw on Docker
+  29.9.3)
+- **moby client-side rewrites:** moby's client changes requests before sending them, where bollard
+  sends what it is given: no `tail` for `""` or `all`; `since` (and a container's `until`) turned
+  into `<seconds>.<nanoseconds>` against the wall clock and the local timezone; a service update's
+  image normalised to its familiar form (`TagNameOnly`, `FamiliarString`: `:latest` added,
+  `docker.io/library/` dropped) after `validateServiceSpec`; IDs trimmed and path-escaped. And a
+  stale service `version` is answered 500 `update out of sequence`, not 409 → drop `tail=all`,
+  convert the times through the injected clock, port the spec check and the normalisation before a
+  raw update, trim and escape IDs, and treat the 500 as a plain failure, as Go does. (moby client
+  v0.6.2 source; the 500 on Docker 29.8.1 in DinD)
 - **Wrapped `os.Open` errors and `bufio.Scanner`:** `fmt.Errorf("open %s: %w", path, err)` of an
   `os.Open` error names the path twice (`open <p>: open <p>: <errno>`), since the `PathError`
   already has it; a default `Scanner` fails a line of 64 KiB or more, its newline counted, with
