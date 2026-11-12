@@ -109,6 +109,10 @@ See [`docs/release.md`](docs/release.md).
   [console prototype](docs/design_system/ui_kits/console/) is the visual reference
   (`design-system-guard` skill). A production file stays under ESLint's 400-line `max-lines`.
   Tests never re-declare a query-key factory in a mock.
+- **Rust port.** While the port to Rust runs ([`docs/rust-port.md`](docs/rust-port.md) is its
+  record), load the `rust-port-go` skill for any Rust work, and record each new Go-to-Rust trap
+  in that skill as *trap → fix → evidence*. The skill moves back to the maintainer's user skills
+  after the port.
 
 ## Dependencies and dead code
 

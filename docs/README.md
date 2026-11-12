@@ -30,3 +30,6 @@ Editing via either path edits the same file. Windows checkouts need
 4. [`features/technical-stack/decisions.md`](features/technical-stack/decisions.md) — locked
    technical decisions.
 5. [`design_system/README.md`](design_system/README.md) — visual language, when touching UI.
+
+The port from Go to Rust keeps its record in [`rust-port.md`](rust-port.md): its decisions, the
+intended differences from Go, the reuse ledger and the milestone status.

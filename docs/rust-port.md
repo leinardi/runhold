@@ -1,0 +1,381 @@
+# Rust port: design and provenance record
+
+Runhold is being ported from Go to Rust: about 87k lines of Go production code (sqlcgen excluded)
+and 127k of tests, in two binaries (the controller and the agent). The Vue SPA (`web/`) stays and
+changes only where the API changes. This file is the permanent design and provenance record of the
+Rust code: the design decisions with their reasons, the workspace layout, the crates, the lint
+boundary, the intended differences from Go, the reuse policy and ledger, the Go fixtures, the
+cleanup ledger, the findings made along the way and the milestone status.
+
+- The port is **idiomatic, not literal**. Runhold is unreleased and private, so the Rust convention
+  or crate wins wherever Go behaviour is incidental, nothing already built in rust-common or a
+  maintained crate is re-implemented, and old databases, the old wire protocol and old agent
+  tokens are dropped.
+- The Go code stays the **behavioural authority** until the cutover (milestone M7 phase 1). Until
+  then the Rust code lands beside it, under non-release commit types, and the shipped binaries,
+  images and web UI do not change.
+- **Every observable behaviour difference not in the numbered
+  [differences table](#intended-differences-from-go) is a defect.** There is no exception for
+  improvements: a new difference needs the maintainer's approval, and its next number in the table
+  and its note in the owning spec page, before the change that introduces it lands.
+- What must hold throughout: the IaC-safety invariant, the audit policy per mutation class, the
+  never-log/store rules, fail-closed security code, the REST contract in `api/openapi.yaml` as the
+  SPA uses it, and every behaviour the integration suite proves.
+- The Go-to-Rust traps found along the way are recorded in the `rust-port-go` skill, kept in this
+  repository (`.agents/skills/rust-port-go/`) during the port and moved back to the maintainer's
+  user skills after it.
+- This file is the port's `PORTING.md`, the one the `rust-port` and `rust-port-go` skills ask for:
+  their "Deliberate differences" are rows of the differences table, each approved by the
+  maintainer before it lands, never a note an implementer writes alone; their "Open questions" and
+  "Preserved quirks" go under [Findings during the port](#findings-during-the-port); their API and
+  test mappings are the [API map](#api-map) and [test map](#test-map); its verification is each
+  commit body's gate list. No separate `PORTING.md` is written.
+- [`engineering/rust-port-conventions.md`](engineering/rust-port-conventions.md) lists the sibling
+  conventions the port must land on.
+
+## Contents
+
+- [Design decisions](#design-decisions)
+- [Workspace layout](#workspace-layout)
+- [Crates](#crates)
+- [Lint boundary](#lint-boundary)
+- [Intended differences from Go](#intended-differences-from-go)
+- [Reuse policy](#reuse-policy)
+- [Reuse ledger](#reuse-ledger)
+- [Go fixtures](#go-fixtures)
+- [Action coverage](#action-coverage)
+- [Cleanup ledger](#cleanup-ledger)
+- [Findings during the port](#findings-during-the-port)
+- [API map](#api-map)
+- [Test map](#test-map)
+- [Milestone status](#milestone-status)
+- [Follow-ups for sibling repositories](#follow-ups-for-sibling-repositories)
+
+## Design decisions
+
+| Area | Decision | Reason |
+| --- | --- | --- |
+| Persistence | sqlx (SQLite), `query!`/`query_as!` checked against a committed `.sqlx/` offline cache. The 44 goose migrations are squashed into **one baseline**, with no support for old databases; startup refuses a database that carries `goose_db_version`. The migration infrastructure stays, with a tested pattern for future data migrations (`db::testing::at_version(n, seed)`, then migrate, then assert). | Maintainer's decision (2026-11-12). Runhold is unreleased, so there is no installed base to migrate. Difference 11. |
+| Execution model | One roadmap in 8 milestones (M0–M7), each run from its own plan file with frozen phases, one commit per phase, and a maintainer review between milestones. The **agent is ported first** and proven against the Go controller. Before each commit, a fresh reviewer (a new non-fork subagent or a fresh session, carrying none of the implementer's context) runs the `adversarial-review` skill on the staged diff against the phase's frozen description; the loop repeats until no critical, high or medium finding is open, and after 3 rounds with blocking findings the maintainer is asked instead. The adversarial-review-loop (ARL) tool is not used. | Maintainer's decision (2026-11-12). A reviewer with no implementer context judges the diff, not the implementer's account of it. |
+| Plan premises | Every decision is made in the milestone's plan. Where a premise could prove false, the plan gives a **fixed fallback** instead of a question; the phase applies it, records it under [Findings during the port](#findings-during-the-port) and carries on. Only an environment failure, a new behaviour difference, or a review loop with blocking findings still open after 3 rounds stops a run. | A run never waits on a question its plan could have answered. |
+| CI shape | The Rust `ci.yaml`, `integration.yaml` and `release.yaml` are written in BitGauge's shape and validated locally (actionlint, the meta-tests). The workflows stay disabled until the repository goes public (`engineering/going-public.md` §9). Commits go straight to `main`. No release is dispatched before M7 is complete. | Maintainer's decision (2026-11-12). The repository is private and `main` is unprotected; the local gates are the check. |
+| Shared code | Code that two projects need goes to rust-common (or make-common) **first**, is released by tag and then pinned here; it is never copied back. Every improvement over a sibling's pattern gets a follow-up for the other repositories. Local work against unreleased rust-common uses an uncommitted `[patch."https://github.com/leinardi/rust-common"]` table. | Keeps the leinardi Rust projects from drifting. |
+| Commits | Scoped Conventional Commits; until the cutover only non-release types (`build`, `refactor`, `test`, `docs`, `chore`, `ci`). M7 phase 1 is the one atomic `feat(runtime)!`. Each commit builds alone, names the skills loaded, lists the Go tests ported (every Rust test carries ``/// Go: `TestX` ``) and justifies each Go test not ported. | `svu` derives the version from the commits: a non-release type keeps the port from shipping half done. |
+| Go reference values | Taken from Go runs, never from reasoning. Generators run as temporary package-local tests (`zz_portgen_test.go` behind `//go:build portgen`), deleted before `git add`; only their output is committed, and the commit body records each generator's source. See [Go fixtures](#go-fixtures). | A program outside the module cannot import `internal/...`. |
+| Go meta-tests | `test/toolchain`, `test/dockerfiles` and `test/sdkboundary` stay mandatory in `make verify-go` until M7. A phase that edits a file they read adapts the affected Go meta-test in the same commit; a Go check is never weakened, only moved to the new content or narrowed to the Go side when the Rust `meta` crate holds an equivalent check. | The tooling stays checked while both languages exist. |
+| Spec markers | Every spec note for post-cutover behaviour is a blockquote starting with exactly `> **Rust implementation (from the cutover):**`, placed directly after the Go text it qualifies; a section that exists only for Rust carries the marker as its first line. The Go text stays unchanged until the cutover. M7 phase 1 resolves the markers by `grep -rn 'Rust implementation (from the cutover)' docs/`; this row of `docs/rust-port.md` names the convention and is not a marker, so the resolution skips this file. | The spec describes what ships today and what ships after the cutover, without either hiding the other. |
+| Licence and provenance | Every Rust source carries Runhold's GPL-3.0-or-later header. A file adapted from a sibling adds `Adapted from <repo>/<path> at <commit>, originally <licence>, Copyright (c) <year> Roberto Leinardi.` below it, with the source's own licence (BitGauge GPL-3.0-or-later, SDA Apache-2.0, SSE and awtrix-controller MIT) and its year, and gets a [reuse ledger](#reuse-ledger) row. Only code the maintainer wrote is adapted: SDA's NVIDIA-derived files (`src/cgroup/{api,ebpf,v1,v2}.rs`) are not sources. rust-common is a dependency, never copied, so it needs no line. | The copyright holder may relicense their own code under GPL-3.0; the line keeps the origin and the original licence visible. `engineering/rust-port-conventions.md` says "originally MIT-licensed" for every source, which is wrong for BitGauge and SDA (finding 8). |
+
+## Workspace layout
+
+A virtual root manifest with six members. **This departs from BitGauge**, whose workspace has its
+one product package at the root (`members = [".", "meta", "testenv"]`): Runhold has two binaries
+with disjoint dependency graphs (the agent must not link SQLite or the HTTP server, the controller
+must not link the Docker SDK), and the crate graph is what enforces that. The multi-crate variant is
+recorded in `engineering/rust-port-conventions.md` in M7 phase 2, and in SDA's record template as a
+follow-up.
+
+| Crate | Contents | Must not link (checked) |
+| --- | --- | --- |
+| `crates/runhold-protocol` | The wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and the shared vocabulary: compose determinations and audit classes, prune and stats DTOs, accounting enums. Also `labels` (stack, compose and protect-override; replaces `labels`, `stacklabels` and `composelabels`), `image::reference` and `platform`, `redact` and workload ids. Depends on serde, serde_json, jiff, uuid, regex and thiserror. No tokio. | tokio, bollard, sqlx |
+| `crates/runhold-docker` | **The SDK boundary**, on `docker-client`: the read side, a closed list of mutations, exec, logs, stats and events. No bollard type appears in its public API. | sqlx, axum |
+| `crates/runhold-agent` (lib + bin `agent`) | `config`, `state`, `enroll`, `link` (WS client), `collector`, `executor`, `logstream`, `terminal`, `health`, `compose::{probe,scan,auth,cli,report,refresh}` | sqlx, libsqlite3-sys, axum, reqwest, lettre |
+| `crates/runhold-controller` (lib + bin `controller`) | Everything else (tree below) | bollard, docker-client, runhold-docker |
+| `meta` | repo-meta checks | — |
+| `testenv` | testenv-core harness, the DinD Swarm and the black-box integration suite | — |
+
+The Go controller links `dockerclient` and `composecli` only for **types**. Those types move to
+`runhold-protocol`, so the controller never links bollard.
+
+The controller module tree. These consolidations replace the Go cycle-breaker packages:
+
+- `config`
+- `db`: pool, `migrations/`, `repo::<table>`, the action-lifecycle transaction
+- `auth::{identity,admission,rbac,local_admin,api_token,agent_token,reverse_proxy}`
+- `http`
+  - `router`: the route table, the single source for both axum and the spec-parity test
+  - `csrf`, `client_ip`, `rate_limit`, `spa`
+  - `api::<area>`
+  - `api::common`: replaces `apierr`, `resourceremove`, `removedispatch` and `inspectdispatch`
+- `projections`: `serviceview`, `releaseview`, `consumerview`, `imageview` and workloads `derive`
+- `hub`: was `transport/hub`; includes intake and streams
+- `wsticket`, `eventbus`
+- `dispatcher`: absorbs `opctx`, `sessionsource` and `retryafter`
+- `audit` (+`sinks::{syslog,webhook}`)
+- `terminal`
+- `inventory`: `inventorystore`, `consumers`, `containerstate`, `taskfailure`, `rollout`,
+  `workloadid` and `runtimestats`
+- `image`: `imagecheck`, `checkmodel`, `imagestate`, `semvertag`, `registry`, `hostnorm` and
+  release detection, all in one tree
+- `maintenance` (+`scheduler`), `compose_plan` (`composeplan` + `composecap`), `notify`,
+  `problems`, `metrics`, `buildinfo`
+
+Go files above about 600 lines are split by responsibility, not carried over whole: `derive.go`,
+`collector.go`, `release.go`, `client.go`, `validate.go` and `dispatcher.go`.
+
+## Crates
+
+Each crate is added in the commit that first needs it, with its version pinned in `Cargo.toml` and
+`Cargo.lock` and checked by `cargo deny`. rust-common is pinned by its release tag (`v1.1.0` from
+M2, `v1.2.0` from M3) with `version` its `<major>.<minor>`.
+
+| Concern | Go | Rust |
+| --- | --- | --- |
+| HTTP server | chi | axum 0.8 (`default-features = false`) on `service_kit::http::serve`, with BitGauge's `ServerConfig` and `.with_upgrades()` |
+| WebSocket server | coder/websocket | tokio-tungstenite (`handshake`) on the hyper upgrade, with explicit frame and message caps (`wire.MaxMessageBytes`) |
+| WebSocket client (agent) | coder/websocket | tokio-tungstenite with `Connector::Rustls`. rustls uses **ring** (aws-lc needs cmake under zigbuild). Roots come from `rustls-native-certs` plus the `ca_file` PEM. `skip_verify` is one `#[expect]`ed function, ignored when `ca_file` is set, as today. |
+| Enrollment HTTP (agent) | net/http | hyper 1 client + hyper-util + tokio-rustls, on the same `ClientConfig`; no reqwest in the agent |
+| HTTP client (controller) | net/http | reqwest (`rustls-tls` on ring, no default features), for webhook, gotify, apprise and the audit webhook |
+| SQLite, queries, migrations | modernc + sqlc + goose | sqlx sqlite (`runtime-tokio`, `macros`, `migrate`). `query!`/`query_as!` everywhere; `QueryBuilder` only for the audit filter. The `.sqlx/` offline cache is committed, never hand-edited, and regenerated by a hook. `SQLX_OFFLINE=true` in `.cargo/config.toml`. |
+| Registry | go-containerregistry | **oci-client** (rustls): manifest and index GET, digest, `list_tags` paging, Basic/Bearer auth from per-host `file`/`env` credentials (no `config.json`, as today). Runhold keeps its per-host 429 backoff, its throttle and its error classes in a wrapper. **Fixed fallback:** if oci-client cannot surface the HTTP status or `Retry-After`, or cannot cap the body size, write `image::registry::client` on reqwest (manifest GET with the Accept list, the `WWW-Authenticate` challenge, `Link` paging, a streaming cap). |
+| SMTP | net/smtp STARTTLS | lettre (`tokio1-rustls`, ring), `Tls::Required`, TLS 1.2 minimum |
+| Cron | robfig/cron | **croner**, mapped at the boundary from jiff to chrono, with chrono-tz for the maintenance timezone. Standard 5 fields and `@` aliases; `@every` and `CRON_TZ=` refused with a config problem, since the timezone is a config key. The gate is a robfig next-fire table across DST transitions, generated from Go. **Fixed fallback:** if croner disagrees with any row, wrap it with that row's rule and record the finding. |
+| Timezones | Go tzdata | jiff `tzdb-bundle-always`; chrono-tz only behind cron |
+| Password file (local_admin) | bcrypt | `bcrypt` crate: same `$2a`/`$2b` file, cost check kept, HMAC-SHA256 verified-client cache (`hmac`, `sha2`, `subtle`) |
+| Agent tokens | bcrypt (cost 12) of a UUID | 256 random bits (`getrandom`), stored as SHA-256 hex, compared with `subtle` |
+| Metrics | client_golang | prometheus-client 0.25 + service-kit `process-metrics`, OpenMetrics |
+| Logging | slog wrapper | `tracing-setup`. The redacting writer and the agent's log ring become tracing layers. |
+| Config | koanf | rust-common **config-layer** (from M1) + serde, `RUNHOLD_` prefix, `__` separator, case-preserving map paths (`ROLE_MAP__Alice`), `*_file` secrets |
+| CLI | flag | clap 4 derive behind BitGauge's single-dash pre-scan |
+| SPA | embed.FS | include_dir + `build.rs`, as BitGauge |
+| OpenAPI tests | kin-openapi | the spec stays hand-written (OpenAPI 3.1). The route table is compared with the spec's paths and methods. `jsonschema` (2020-12) validates responses in-process and in the black-box suite. |
+| Child processes | os/exec + setpgid | `tokio::process::Command::process_group(0)` + `nix` `killpg`, in `compose::cli` only |
+| statfs, signals | x/sys | `nix` |
+| Clock | `time.Now` | rust-common `clock` (`Clock` injected; `TokioClock` in tests) |
+| Errors | errors | thiserror, one enum per module |
+| pprof | build tag | **dropped**, as SDA did; spec updated |
+
+The other fixed fallbacks:
+
+| Risk | Fallback | Where |
+| --- | --- | --- |
+| bollard's typed spec drops fields | raw-JSON inspect/update (docker-client `raw-spec`) | M1 phase 4 |
+| No service logs or exec stdin in bollard | raw request on docker-client's hyper path | M1 phases 2–3 |
+| cargo-deny cannot scope one package in a virtual workspace | `meta/tests/crate_graph.rs` walks `cargo metadata` normal and build edges per binary | M2 phase 3 |
+| libsqlite3-sys fails under zigbuild musl | build that C part in the musl build stage, recorded | M5 phase 6 (first musl controller build), M6 phase 2 |
+| A Go integration test asserts internals | a crate test plus a [test map](#test-map) row with the reason | M6 phase 1 |
+| Mixed-run JSON drift | Go's encoding is kept until the M7 phase 1 cutover | M3 phase 1 |
+| A tooling edit breaks a Go meta-test | adapt that Go meta-test in the same commit, never weaken it | every phase |
+
+## Lint boundary
+
+| Go rule | Rust |
+| --- | --- |
+| depguard Docker SDK boundary | **Crate graph.** Only `runhold-docker` and `testenv` depend on `docker-client`/bollard. The collector loses its direct read-only exemption and goes through `runhold-docker`. Proved by `deny-shipped-{agent,controller}.toml` (`exclude-dev`). **Fixed fallback** if cargo-deny cannot scope one package in a virtual workspace: `meta/tests/crate_graph.rs` walks `cargo metadata` normal and build edges per binary. |
+| IaC mutation review | In `runhold-docker`, `disallowed-methods` covers bollard's `update_service`, `create_*`, `update_*`, `remove_*`, `prune_*`, `kill_container`, `update_swarm` and `update_node`. Each operation in `ops/` gets one `#[expect(clippy::disallowed_methods, reason = "IaC-reviewed: …")]`. Service restart and digest re-pin use a **raw JSON** inspect→update round trip (docker-client `raw-spec`), so bollard's typed `ServiceSpec` cannot drop unknown fields. |
+| logging rules | `disallowed-macros`: `print*`, `eprint*`, `dbg`; tracing only |
+| (new) wall clock | `SystemTime::now`, `std::time::Instant::now`, `jiff::Timestamp::now` and `jiff::Zoned::now` are banned in product crates. `tokio::time::Instant::now` stays allowed, as in BitGauge. The `SystemClock` is constructed only in each `main` wiring, as awtrix does. |
+| (new) filesystem writes | Banned in both product crates. The agent's single exemption is `state.rs`. SQLite files are created by sqlx. Reads (`*_file`, CA PEM, compose files) are allowed. |
+| (new) processes | `std`/`tokio` `process::Command` are banned except in agent `compose::cli` |
+| workspace lints | BitGauge's set: `unsafe_code = "forbid"`, pedantic, no `unwrap`/`expect`, `allow_attributes(_without_reason)`, `wildcard_enum_match_arm`, `min_ident_chars`, `disallowed_*` |
+
+`meta/tests/lint_inheritance.rs` checks that each product crate's `clippy.toml` holds its required
+bans and that the test crates hold none, each with a scratch-crate negative control.
+
+## Intended differences from Go
+
+The numbers are stable: code and tests cite them. A difference not in this table is a defect (see
+the introduction).
+
+| # | Difference | Owning spec page |
+| --- | --- | --- |
+| 1 | Logs: tracing-setup's text and flat JSON, UTC. Messages, fields and levels are kept; the `plain` format is dropped. | `features/configuration.md` §13.3 |
+| 2 | CLI: `--` long flags only (single-dash long forms refused, exit 2), help on stdout | `features/configuration.md` §13.1 |
+| 3 | Durations: config-layer's (jiff friendly) syntax | `features/configuration.md` §13.1 |
+| 4 | Cron: 5 fields and `@` aliases; `@every` and `CRON_TZ=` refused | `features/technical-stack/backend.md`; pointers in `features/configuration.md` and `features/maintenance.md` |
+| 5 | Config errors: every problem, with its config path and its source (the file and line:col of a YAML span, the variable of an environment problem, the key and file path of a `*_file` problem, never its content, the required path of a missing setting; no line:col is invented where no span exists), in Rust wording; Runhold's own rule texts kept | `features/configuration.md` §13.1 |
+| 6 | `/metrics`: OpenMetrics; `process_*` from service-kit, no `go_*`; family names, types, labels and buckets kept | `features/observability/metrics.md` §7.8; `features/technical-stack/backend.md` |
+| 7 | Malformed HTTP: hyper's 400, 414 and 431 answers; header limits as in BitGauge | `features/security.md` §5.5 |
+| 8 | pprof removed (`RUNHOLD_PPROF_ADDR` refused as an unknown key, difference 13) | `features/configuration.md` §13.3 |
+| 9 | Wire protocol: v5-compatible until the cutover, then reset to 1 with no back-compat paths | `features/wire-protocol.md` |
+| 10 | Agent tokens: SHA-256 at rest; existing agents re-enroll | `features/wire-protocol.md`, `features/data-model.md`; summary in `features/security.md` §5.4 |
+| 11 | DB: one sqlx baseline; old databases are refused (start on a fresh volume); no custom SQL function, so audit search matches the stored text, which is already redacted at write (`internal/db/queries.go:175`) | `features/data-model.md` |
+| 12 | Images: musl static binaries, byte-identical between `dist/` and the image | `features/technical-stack/build-packaging.md` |
+| 13 | Unknown config keys: every unknown YAML key and every unknown `RUNHOLD_*` variable is a config problem and startup fails closed; Go dropped them silently. Deployments carrying stale keys must remove them at the cutover. | `features/configuration.md` |
+
+## Reuse policy
+
+Binding for every milestone, and for later changes to a reused component:
+
+- Before designing a component, read the existing Rust code and tests listed in the ledger. Copy
+  and adapt them; do not rewrite them independently. Keep their structure, naming, error handling
+  and dependency choices wherever Runhold's contract allows.
+- Every reused component gets a ledger row: source path and commit, the tests that came along,
+  the mode (planned, unchanged, adapted or new) and each adaptation with its reason. The commit
+  that lands it refines the row from *planned*. The source's tests come in the same commit;
+  Runhold's own tests are added on top.
+- No feature has two implementations unless this file records the technical reason. Each
+  milestone plan's reviewer brief must ask for this check: the `adversarial-review` skill's
+  cross-file duplication pass covers only the Go and web paths until M7 phase 2 extends it to the
+  Rust crates.
+- Shared code lives in [leinardi/rust-common](https://github.com/leinardi/rust-common) and
+  make-common. A behaviour difference between projects is a parameter of the shared crate, never a
+  fork here, and a fix to shared code lands upstream first and arrives by moving the pin.
+- Runhold's Go code stays the behavioural authority. A reference implementation never overrides
+  Runhold's contract, its security boundaries, its audit policy or the IaC-safety invariant.
+- Things BitGauge tried and then dropped are not recreated: go-compat formatting, an own accept
+  loop, the `production_graph` and `lint_exemptions` meta-tests, docs-facts and harness-of-scripts
+  tests, and a transition stub.
+
+## Reuse ledger
+
+Sources are pinned at the revision read when the record was written: BitGauge `9be3b0d20765`
+(`main`), SDA `d603e59e23b8` (branch `build/rust-common-v1.1.0`), SSE `2b6846a0f521` (`master`),
+awtrix-controller `99e54d3d3d09` (branch `build/rust-common-v1.1.0`), and rust-common by tag
+`v1.1.0`. A later upstream revision is taken only by updating its row. The SDA and awtrix rows
+move to the merge commit once that branch lands on their default branch, in the next Runhold
+commit that touches the ledger.
+
+| Component | Source at commit | Tests | Mode | Adaptation |
+| --- | --- | --- | --- | --- |
+| Workspace lints, `rustfmt.toml`, `rust-toolchain.toml` | BitGauge `Cargo.toml`, `rustfmt.toml`, `rust-toolchain.toml` at `9be3b0d20765` | — | planned (M2 phase 1) | Virtual workspace; lints in `[workspace.lints]`, inherited by every member |
+| Per-crate `clippy.toml`, `deny.toml`, `deny-shipped.toml` | BitGauge `clippy.toml`, `deny.toml`, `deny-shipped.toml` at `9be3b0d20765` | — | planned (M2 phase 1) | One `clippy.toml` per product crate with the new bans; `deny-shipped-{agent,controller}.toml` per binary |
+| Make, hooks, rustfmt-on-edit | make-common `rust.mk` (`v1`; `.mk/.mk-common-version` records a commit that predates `rust.mk`, so M2 phase 2 first moves that pin with `make mk-common-update`); BitGauge `.pre-commit-config.yaml`, `scripts/hooks/`, `.claude/settings.json` (the allowlist) at `9be3b0d20765` | — | planned (M2 phase 2) | Plus `sqlx-prepare-check` through `scripts/sqlx-prepare.sh` |
+| `meta` crate | BitGauge `meta/tests/{toolchain,lint_inheritance,vacuous_flags,install_scripts,dockerfiles}.rs` at `9be3b0d20765`; SSE `meta/tests/{docker_boundary,rust_common_pins}.rs` at `2b6846a0f521` and SDA's at `d603e59e23b8` (the Rust form of depguard's Docker SDK boundary and Go `test/sdkboundary`, and the `git_pins` wrapper); rust-common `repo-meta` `v1.1.0` | their negative controls | planned (M2 phase 3, M6 phase 2) | Crate-graph check and `git_pins` added |
+| Black-box harness | BitGauge `testenv/` at `9be3b0d20765`; SDA `testenv/` identity check at `d603e59e23b8`; SSE `testenv/src/{dind,cluster}.rs` (the DinD Swarm, 1 manager and 2 workers, itself cut down from Runhold's Go harness) at `2b6846a0f521`; rust-common `testenv-core` `v1.1.0` | the runner and identity tests | planned (M2 phases 5–6) | DinD Swarm adapted from SSE's, checked against Go `internal/testenv/dind.go` (finding 9); `{controller, agent} × {go, rust}` launcher |
+| Config loader | BitGauge `src/config/{raw,load,report,text}.rs` at `9be3b0d20765`, extracted to rust-common `config-layer` | the loader tests | planned (M1a phase 1, then M3 phase 4 and M4 phase 1) | Taken from rust-common, not copied; case-preserving map paths, `*_file` secrets |
+| CLI pre-scan | BitGauge `src/cli.rs` at `9be3b0d20765` | the CLI tests | planned (M3 phase 4, M4 phase 1) | Two binaries, `--config` only |
+| HTTP server wiring | BitGauge `src/server/` at `9be3b0d20765` on rust-common `service-kit` `http` | the server tests | planned (M4 phase 4) | Runhold's route table, CSRF, body limits |
+| WebSocket server | BitGauge `src/handlers/ws.rs` at `9be3b0d20765` | the WS tests | planned (M4 phase 5) | The agent hub and `/api/stream/events`; `wire.MaxMessageBytes` caps |
+| Logging wiring | BitGauge `src/logger.rs` at `9be3b0d20765`; SDA `src/logging.rs` at `d603e59e23b8`; rust-common `tracing-setup` `v1.1.0` | their capture tests | planned (M3 phase 4, M4 phase 1) | The redacting layer and the agent's log ring (difference 1) |
+| Startup and shutdown skeleton | BitGauge `src/main.rs` at `9be3b0d20765`; SDA `src/run.rs` at `d603e59e23b8`; SSE `src/run.rs` at `2b6846a0f521`; rust-common `service-kit` `v1.1.0` | their startup tests | planned (M3 phase 4, M4 phase 1) | Go's order from `cmd/controller/main.go` kept: terminal sessions first, on their own budget |
+| Docker read side and event listener | SSE `src/docker/{api,convert,query,error,types}.rs`, `src/collector/reconciler/listener.rs`, `src/test_support/fake_docker.rs` at `2b6846a0f521`; SDA `src/docker/`, `src/daemon/events.rs` at `d603e59e23b8`; rust-common `docker-client` `v1.1.0` (exec, logs and stats from `v1.2.0`) | their FakeEngine tests | planned (M3 phases 2 and 4) | `runhold-docker`'s read side with no bollard type in its API; the collector's reconnecting event stream |
+| Client IP and rate limit | BitGauge `src/clientip.rs` + `src/clientip/tests.rs`, `src/ratelimit.rs` + `src/ratelimit/tests.rs` at `9be3b0d20765` | their tests | planned (M4 phase 3) | Runhold's trusted proxies and the bounded failed-auth limiter |
+| Maintenance scheduler and timezone | awtrix-controller `src/scheduler/mod.rs`, `src/config/timezone.rs` at `99e54d3d3d09` | their paused-clock tests | planned (M5 phase 4) | croner behind the scheduler; the maintenance timezone key |
+| Metrics | SDA `src/metrics/{mod,recorder,testing}.rs` at `d603e59e23b8`; SSE `src/metrics.rs`, `src/test_support/openmetrics.rs`, `testenv/src/metrics_text.rs` at `2b6846a0f521`; BitGauge `src/metrics.rs` at `9be3b0d20765`; rust-common `service-kit` `process-metrics` `v1.1.0` | their OpenMetrics tests | planned (M5 phase 6) | Runhold's 13 families with names, types, labels and buckets kept (difference 6) |
+| SPA embedding | BitGauge `src/web.rs`, `build.rs`, `web/dist/.gitkeep` at `9be3b0d20765` | the SPA tests | planned (M5 phase 6) | — |
+| Wall-clock injection | awtrix-controller `src/clock/` and its `src/run/` wiring at `99e54d3d3d09`; rust-common `clock` `v1.1.0` | — | planned (M3 phase 4, M4 phase 1) | `SystemClock` built only in each binary's `main` wiring |
+| Release make files | BitGauge `.mk/rust-release.mk`, `.mk/image.mk` at `9be3b0d20765`; SDA's at `d603e59e23b8`; extracted to make-common | — | planned (M1b, then M6 phase 2) | `RUST_RELEASE_BINS = controller agent`, three images |
+| Dockerfiles and image tests | BitGauge `deployments/docker/Dockerfile`, `scripts/image-test.sh` at `9be3b0d20765` | the three tiers | planned (M6 phases 2–3) | Three images; the controller's `web` stage; agent-compose's pinned docker CLI and compose plugin |
+| Workflows | BitGauge `.github/workflows/{ci,release}.yaml` at `9be3b0d20765`; SSE `.github/workflows/integration.yaml` at `2b6846a0f521` (BitGauge has none) | actionlint, the meta-tests | planned (M6 phase 4) | Disabled; Go jobs kept beside the Rust ones until M7 phase 1 |
+| Release doc | SSE `docs/release.md` at `2b6846a0f521` | — | planned (M6 phase 5) | Runhold's workflow names |
+| This record | SDA `docs/rust-port.md` at `d603e59e23b8` | — | adapted (M0 phase 1) | Numbered differences in this file rather than a README section; action coverage, cleanup ledger, API and test maps added |
+
+## Go fixtures
+
+Go reference values come from Go runs, never from reasoning. A program outside the module cannot
+import `internal/...`, so each generator is a **temporary package-local test**: a
+`zz_portgen_test.go` behind `//go:build portgen`, in the package whose types it needs, run with
+`go test -tags portgen -run TestPortGen ./internal/...` and writing into `testenv/fixtures/`. The
+build tag keeps it out of `go test ./...`, golangci-lint and the hooks. It is deleted before
+`git add`; only its output is committed, and the commit body records its source as a fenced block
+so the fixture can be regenerated. A generator that needs no internal package can be a scratchpad
+program instead.
+
+| Fixture | Files (planned) | Source | What it pins | Landed |
+| --- | --- | --- | --- | --- |
+| Wire corpus | `testenv/fixtures/wire/<type>.json` | portgen in `internal/transport/wire` | One representative value per message and payload, with a fixed id and ts |  |
+| Cron next-fire table | under `testenv/fixtures/`, named in M2 phase 4 | portgen over robfig/cron (`internal/scheduler`) | Next-fire instants across DST transitions, the gate for croner |  |
+| Redact table | under `testenv/fixtures/`, named in M2 phase 4 | portgen in `internal/redact` | Input → redacted output of `redact.Credentials` |  |
+| Service-spec round trip | under `testenv/fixtures/`, named in M2 phase 4 | copied from `internal/dockerclient/testdata` | The service specs the raw-JSON inspect→update must keep unchanged |  |
+
+## Action coverage
+
+Every `wire.ActionType` in `internal/transport/wire/wire.go`, the Go executor case that serves it
+(`internal/agent/executor/executor.go`) and its Rust home. In Rust, `ActionType` is an enum and the
+executor matches it exhaustively; with `wildcard_enum_match_arm` denied, a missing arm fails to
+compile. Each row also needs a black-box test in the M3 phase 7 suite, or in M5 for
+controller-only paths. M3's plan re-lists the constants when it is written, and its phase 1 adds any
+missing row here.
+
+| Action | Rust operation | Phase |
+| --- | --- | --- |
+| `container.restart`, `container.stop`, `container.remove` | `runhold-docker` ops | M3 phase 3 |
+| `service.restart` (ForceUpdate++), `service.image_digest_refresh` (re-pin) | ops through `raw-spec` | M3 phase 3 |
+| `service.remove` | `ops::remove_service` | M3 phase 3 |
+| `network.remove`, `volume.remove`, `config.remove`, `secret.remove` | ops (per-network removal kept) | M3 phase 3 |
+| `node.prune` | prune ops (no NetworksPrune) | M3 phase 3 |
+| `inventory.refresh` | collector | M3 phase 4 |
+| `inspect.{container,service,node,network,volume,config,secret}` | read side + redaction | M3 phases 2, 5 |
+| `stats.containers` | stats | M3 phase 5 |
+| `logs.start`, `logs.stop`, `agentlogs.start`, `servicelogs.start` | `logstream` (not the executor, as in Go) | M3 phase 5 |
+| `terminal.start`, `terminal.stop` | `terminal` | M3 phase 5 |
+| `compose.image_digest_refresh` | `compose::refresh` | M3 phase 6 |
+
+## Cleanup ledger
+
+Changes collected during the port and made after the cutover. Rows owned by M7 phase 3 are made
+there, one commit per row, in ledger order. A docs row is owned by M7 phase 2, made in that phase's
+`docs` commit, and skipped by M7 phase 3. Each code row's type is fixed when the row is written, by
+AGENTS.md's rule (whether the change ships): a row that changes the binaries, the images, the API,
+the wire or the UI is `fix` or `feat` (with `!` and a footer if it breaks a contract); a row with no
+observable effect is `refactor`. Rows that change the API go spec-first, then `make api-types` and
+`make verify-web`.
+
+The drifted areas the roadmap names (the cycle-breaking leaf packages, the ten compose packages, the
+image packages and the label packages) are, as far as the roadmap places them, consolidated by the
+port's own module tree (see [Workspace layout](#workspace-layout)), with no observable effect, so
+they need no row here. Packages the tree does not place yet (for example `internal/composedecl` and
+`internal/removal`) are placed by the plan of the milestone that ports them; a placement with an
+observable effect gets a row.
+
+| Row | Change | Intended type | Owning milestone |
+| --- | --- | --- | --- |
+| 1 | Docs left Go-shaped by M0's scope rule: the Go source paths (`internal/...`) and goroutine wording across `docs/`, the Go behaviour Rust keeps (RFC 3339 nanosecond trimming, base64 `[]byte`, Go struct tags), and `features/technical-stack/{backend,build-packaging,testing}.md` rewritten for Rust. The profiling procedure in `engineering/health-audit.md` (the `pprof` build tag, `RUNHOLD_PPROF_ADDR`, `-config`) rewritten or removed, since differences 2, 8 and 13 break it. `engineering/rust-port-conventions.md` gains the multi-crate variant and loses the wrong "originally MIT-licensed" line (finding 8). `features/roadmap.md` is history and is not edited. | `docs`, inside M7 phase 2's `docs(agents)` commit | M7 phase 2 |
+
+## Findings during the port
+
+| # | Date | Finding | Resolution | Owner |
+| --- | --- | --- | --- | --- |
+| 1 | 2026-11-12 | Go's koanf drops unknown YAML keys and unknown `RUNHOLD_*` variables silently (`features/configuration.md` §13.1 "Keys that are planned, not read", and §13.5.1). Difference 8 assumed the Rust loader refuses unknown keys, which was itself an unlisted difference. | Maintainer's decision: refuse all unknown keys. Recorded as difference 13. | M0 phase 3 (spec); M3 phase 4 (agent loader, `internal/config/agent.go`); M4 phase 1 (controller loader) |
+| 2 | 2026-11-12 | No text in the features spec exists for the duration grammar, the log format key (`log.format`: `json\|text\|plain`, `internal/config/types.go:136`), pprof (`RUNHOLD_PPROF_ADDR`, the debug build tag), the `go_*`/`process_*` metrics or the exposition format. `engineering/health-audit.md` documents a pprof profiling procedure that the cutover breaks. | Their marker notes are new text at the owning section heads; the health-audit procedure is cleanup ledger row 1. | M0 phase 3 (spec notes); M7 phase 2 (health-audit procedure) |
+| 3 | 2026-11-12 | The cron dialect is specified in `features/technical-stack/backend.md` ("robfig/cron (5-field standard cron)"), not in `features/configuration.md`. | The difference 4 note goes in `backend.md`, with pointer notes in `configuration.md` and `maintenance.md`. | M0 phase 3 |
+| 4 | 2026-11-12 | The agent token at rest is specified in `features/wire-protocol.md` and `features/data-model.md` (bcrypt), not in `features/security.md`. | The difference 10 notes go there; `security.md` §5.4 gets a summary note. | M0 phase 3 |
+| 5 | 2026-11-12 | Go applies the custom SQLite function `runhold_redact_credentials` (`internal/db/functions.go`) at query time, so rows stored before write-time redaction still search redacted. With one fresh baseline every row is redacted at write (`internal/db/queries.go` `InsertAuditEvent`), so matching the stored text gives the same answer. | Part of difference 11; `features/ui/activity-settings.md` stays true and is not edited. | M5 phase 2 (audit search) |
+| 6 | 2026-11-12 | The Docker API range in `features/edge-cases.md` (the SDK speaks 1.40–1.56, negotiation, proxy variables ignored) is Go-SDK behaviour that bollard may not match. | Open: no M0 edit. M3 phase 2 verifies it against the FakeEngine and adds a difference row only if a test proves it unavoidable. | M3 phase 2 |
+| 7 | 2026-11-12 | `internal/transport/wire/wire.go` defines 27 `ActionType` constants, where the roadmap says 25; its action-coverage table already lists all 27. | Count corrected here; the table is unchanged. M3 phase 1 re-lists the constants. | M3 phase 1 |
+| 8 | 2026-11-12 | `engineering/rust-port-conventions.md` (Provenance) gives every adapted file the line "originally MIT-licensed", but BitGauge is GPL-3.0-or-later and SDA Apache-2.0; only SSE and awtrix-controller are MIT. | This record states each source's licence (Design decisions, Licence and provenance); the conventions page is corrected when it gets the multi-crate variant. | M2 phase 1 (header script); M7 phase 2 (conventions page, cleanup ledger row 1) |
+| 9 | 2026-11-12 | The roadmap says no sibling has a DinD Swarm helper, and that one stays in Runhold's testenv until a second project needs it. SSE already has one (`testenv/src/{dind,cluster}.rs` at `2b6846a0f521`, cut down from Runhold's Go harness). | M2 phase 5 adapts SSE's (reuse ledger, Black-box harness) rather than porting `dind.go` afresh. Whether it moves to rust-common `testenv-core` is a follow-up. | M2 phase 5 |
+
+## API map
+
+Each Go package or exported item and its Rust home, filled in by the commit that ports it.
+
+| Go | Rust | Milestone |
+| --- | --- | --- |
+
+## Test map
+
+Each Go test and the Rust test that replaces it, or the reason it is not ported, filled in by the
+commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX` ``.
+
+| Go test | Rust test | Reason if not ported |
+| --- | --- | --- |
+
+## Milestone status
+
+| Run | Repository | Scope | Status |
+| --- | --- | --- | --- |
+| M0 | runhold | Spec first and the port record (docs) | in progress |
+| M1a | rust-common | `config-layer`; docker-client `exec`, `logs`, `stats`, `raw-spec`; tag v1.2.0 | not started |
+| M1b | make-common | `rust-release.mk` and `image.mk`; tag | not started |
+| M2 | runhold | Workspace beside Go, and the black-box harness | not started |
+| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | not started |
+| M4 | runhold | Controller core | not started |
+| M5 | runhold | Controller domains | not started |
+| M6 | runhold | Integration completeness, images, CI and release | not started |
+| M7 | runhold | Cutover and cleanup | not started |
+| Follow-ups | each sibling | [Follow-ups for sibling repositories](#follow-ups-for-sibling-repositories) | not started |
+
+## Follow-ups for sibling repositories
+
+Each becomes a task in that repository after the milestone that introduces it.
+
+- **Shared crates and make files:**
+  - BitGauge moves to rust-common `config-layer` and deletes its local raw/load/report code. SDA
+    and awtrix are evaluated (their YAML loaders differ: strict two-pass, `serde_yaml_ng`).
+  - BitGauge, SDA and SSE move to make-common `rust-release.mk` and `image.mk`.
+  - Siblings that hand-roll exec, logs or stats adopt the new docker-client features.
+  - Evaluate moving the DinD Swarm helper, now in SSE and Runhold, to rust-common `testenv-core`
+    (finding 9).
+- **New conventions to spread:**
+  - The clippy bans new to Runhold (process spawn, and the wall-clock jiff `Zoned::now` wherever a
+    sibling lacks it) go to BitGauge, SDA, SSE and awtrix where they apply.
+  - The per-binary `deny-shipped-*.toml` and virtual-workspace layout are recorded in SDA's record
+    template (Runhold's own `rust-port-conventions.md` gets them in M7 phase 2).
+  - The route-table + OpenAPI 3.1 `jsonschema` parity pattern goes to BitGauge's `api/`.
+- **After the port, the maintainer:**
+  - copies `.agents/skills/rust-port-go/` back over `~/.claude/skills/rust-port-go/` and removes
+    the repo copy;
+  - updates the memories `verify-in-clean-worktree`, `commit-directly-to-main` and
+    `audit-hook-skip-braces` for the Rust toolchain.
