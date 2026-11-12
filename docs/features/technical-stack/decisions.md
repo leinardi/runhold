@@ -28,6 +28,11 @@ ConnectRPC and protobuf are not used.
 **Not chosen:** ConnectRPC + Buf (adds codegen toolchain; less browser-friendly for ad-hoc
 use; overkill when REST + WS is sufficient for the v0.1 scope).
 
+> **Rust implementation (from the cutover):** axum 0.8 on rust-common's `service_kit::http::serve`
+> replaces chi. The route table is the single source for both the axum router and the test that
+> compares the routes with `api/openapi.yaml`'s paths and methods. The OpenAPI spec stays
+> hand-written, in OpenAPI 3.1. "Not chosen" is unchanged.
+
 ### 2. SQLite migration tool — `pressly/goose`
 
 Plain `.sql` up/down files embedded via `embed.FS`; goose runs at controller startup.
@@ -35,6 +40,12 @@ No external CLI binary required in production images.
 
 **Not chosen:** `ariga/atlas` (richer planning/diffing, but external binary needed; heavier
 for SQLite-only v0.1 scope).
+
+> **Rust implementation (from the cutover):** `sqlx::migrate!` with the `.sql` files embedded in the
+> binary, applied at startup; no external CLI. The goose history is squashed into **one baseline**
+> migration, and a database migrated by the Go controller is refused at startup (see
+> [§15](#15-single-migration-baseline-rust-port)). goose has no Rust port; atlas stays not chosen
+> for the reason above.
 
 ### 3. Default agent connectivity direction — Reverse (agent dials controller)
 
@@ -59,6 +70,15 @@ consistent with the AGENTS.md constraint. `sqlc.yaml` config at repo root.
 **Not chosen:** `sqlx` (less type-safe, requires manual scanning); heavy ORM (excluded by
 policy).
 
+> **Rust implementation (from the cutover):** sqlx's `query!` and `query_as!` macros, checked at
+> compile time against the migrated schema through the committed `.sqlx/` offline cache, which a
+> hook regenerates from that schema and nobody hand-edits. `QueryBuilder` is used only for the audit
+> filter. No raw SQL strings in business logic, as before.
+>
+> This **reverses** "Not chosen: `sqlx`". That reason (less type-safe, manual scanning) held for
+> Go's sqlx. Rust's sqlx macros type-check each query against the schema and map rows into structs,
+> which is what sqlc gave, and sqlc has no Rust target. No ORM, as before.
+
 ### 6. Logging — `internal/logger` package (slog wrapper)
 
 Ported from the sibling project `swarm-device-access/internal/logger/`. API:
@@ -69,12 +89,33 @@ Ported from the sibling project `swarm-device-access/internal/logger/`. API:
 
 No third-party logging library dependency; built on `log/slog` (stdlib).
 
+> **Rust implementation (from the cutover):** rust-common's `tracing-setup`: tracing-subscriber's
+> text lines or flat JSON, with UTC timestamps. Messages, fields and levels are kept. The redacting
+> writer and the agent's log ring become tracing layers. The `plain` format is dropped.
+
 ### 7. Config — `knadh/koanf`
 
 Modular config loader supporting: YAML file → environment variable overrides → Docker secrets
 file provider. Struct tags for binding. Consistent with `configuration.md` requirements.
 
 **Not chosen:** `spf13/viper` (larger, less modular, mixed community maintenance signal).
+
+> **Rust implementation (from the cutover):** rust-common's `config-layer` with serde: the YAML
+> file, then `RUNHOLD_`-prefixed environment variables with `__` as the section separator and map
+> keys kept in their case (`RUNHOLD_AUTH__REVERSE_PROXY__ROLE_MAP__Alice`), then `*_file` secrets.
+> Every config problem is collected and reported together with its config path and its source:
+>
+> - a YAML problem adds the file and the line:col of its span;
+> - an environment problem names the variable;
+> - a `*_file` problem names the key and the file path, never the file's content;
+> - a missing required setting names its required config path.
+>
+> No line:col is invented where no span exists. Unknown keys and unknown `RUNHOLD_*` variables are
+> config problems, and startup fails closed (Go dropped them silently). Two kinds of `RUNHOLD_*`
+> variable are not config and stay allowed: a variable that a `*_env` key of the loaded config names
+> (a registry credential, for example `password_env: RUNHOLD_GHCR_TOKEN`, where the operator picks
+> the name), and a fixed list of known non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`, the
+> test-only debug gate).
 
 ### 8. Registry client (v0.2) — `google/go-containerregistry`
 
@@ -83,6 +124,11 @@ Decision locked now to avoid re-evaluating at v0.2 implementation time.
 
 **Not chosen:** `oras-go` (OCI-push focused; better for artifact push, not pull-only digest
 inspection).
+
+> **Rust implementation (from the cutover):** `oci-client` (rustls on ring) behind Runhold's own
+> throttle, per-host 429 backoff and error classes. Fixed fallback: if `oci-client` cannot surface
+> the HTTP status or `Retry-After`, or cannot cap a body's size, Runhold's own registry client on
+> `reqwest` replaces it. go-containerregistry has no Rust port.
 
 ### 9. Frontend component system — `shadcn-vue` + Reka UI
 
@@ -146,9 +192,63 @@ process itself is Docker's business, not Runhold's.
 session ownership across reconnects (the agent has no way to hand a PTY back), and browser-driven
 auto-takeover from a session list (a second tab silently stealing a live shell).
 
+### 12. Profiling — pprof dropped (Rust port)
+
+> **Rust implementation (from the cutover):** there is no profiling listener and no debug build.
+> `RUNHOLD_PPROF_ADDR` is an unknown `RUNHOLD_*` variable, so a controller or agent started with it
+> refuses to start, like any other unknown key ([§7](#7-config--knadhkoanf)).
+
+### 13. Cron dialect — standard 5 fields (Rust port)
+
+> **Rust implementation (from the cutover):** maintenance schedules are parsed by `croner`: the
+> standard 5 fields and the `@` aliases. `@every` and a `CRON_TZ=` or `TZ=` prefix (both accepted by
+> robfig/cron's `ParseStandard`) are refused as config problems, because the maintenance timezone is
+> a config key of its own. A table of next-fire times across DST transitions, generated by a
+> temporary Go test over the scheduler's robfig/cron, gates the parser; the refused forms are in it
+> as expected refusals.
+
+### 14. Agent token at rest — SHA-256 (Rust port)
+
+> **Rust implementation (from the cutover):** the persistent agent token is 256 random bits, stored
+> as its SHA-256 hex digest and compared in constant time. bcrypt is unnecessary for a high-entropy
+> token: it slows down guessing a low-entropy secret, and a 256-bit random token cannot be guessed.
+> Agents enrolled by the Go controller re-enroll. `local_admin` passwords stay bcrypt.
+
+### 15. Single migration baseline (Rust port)
+
+> **Rust implementation (from the cutover):** the Go migration history is squashed into one baseline
+> migration. Runhold is unreleased, so there is no installed base to migrate. A database that
+> carries goose's `goose_db_version` table is refused at startup, with a message naming the fix
+> (start on a fresh volume). The migration machinery stays: a future data migration is tested with
+> the `at_version(n, seed)` pattern (migrate to version n, seed rows, apply the rest, assert). The
+> baseline has no down step, since there is nothing older to return to; whether later migrations
+> carry one, as every goose migration does today, is an open finding of the port record.
+
+### 16. Crate layout (Rust port)
+
+> **Rust implementation (from the cutover):** a virtual Cargo workspace with six crates:
+>
+> | Crate | Holds | Must not link |
+> | --- | --- | --- |
+> | `runhold-protocol` | the wire messages and the shared vocabulary | tokio, bollard, sqlx |
+> | `runhold-docker` | the Docker SDK boundary: reads and a closed list of mutations | sqlx, axum |
+> | `runhold-agent` | the agent library and binary | sqlx, libsqlite3-sys, axum, reqwest, lettre |
+> | `runhold-controller` | the controller library and binary | bollard, docker-client, runhold-docker |
+> | `meta` | repository checks | — |
+> | `testenv` | the integration harness and black-box suite | — |
+>
+> The Docker SDK boundary becomes a rule of the crate graph, replacing depguard: only
+> `runhold-docker` and `testenv` depend on the SDK. The binary crates' "must not link" rules are
+> checked on each binary's shipped dependency graph, by cargo-deny or, as the fixed fallback, by a
+> crate-graph test in the `meta` crate; the check for the two library crates' rules is still to be
+> chosen (an open finding of the port record). The crate table and its reasons are in the [port
+> record](../../rust-port.md#workspace-layout), and its checks in its [lint
+> boundary](../../rust-port.md#lint-boundary).
+
 ## Related
 
 - [Roadmap](../roadmap.md)
 - [Open items](../README.md#open-items)
 - [Data model](../data-model.md)
 - [Wire protocol](../wire-protocol.md)
+- [Rust port record](../../rust-port.md)
