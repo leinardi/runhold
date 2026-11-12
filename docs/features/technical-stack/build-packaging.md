@@ -35,6 +35,11 @@ Preferred deployment artifact:
   assets.
 - Agent image containing the Go agent binary.
 
+> **Rust implementation (from the cutover):** the controller and the agent are static musl
+> executables for amd64 and arm64, built once into `dist/` with cargo-zigbuild. Each image's
+> `prebuilt` target, which releases ship, copies them, so the binary in a released image is
+> byte-identical to the release asset (difference 12).
+
 Alternative:
 
 - Single image with two entrypoints:

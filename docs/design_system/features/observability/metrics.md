@@ -24,6 +24,12 @@ runhold_service_removals_total
 runhold_rollback_detected_total
 ```
 
+> **Rust implementation (from the cutover):** the endpoint is written in the OpenMetrics text
+> format, with the `process_*` families from service-kit's process collector and no Go runtime
+> families (`go_*`) or `promhttp_metric_handler_*` families. The families above keep their names,
+> types, labels and buckets (difference 6 in the [port
+> record](../../rust-port.md#intended-differences-from-go)).
+
 Requirements:
 
 - Metrics endpoint should be disabled or protected unless explicitly configured.

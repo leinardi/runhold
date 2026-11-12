@@ -36,6 +36,11 @@ Required:
 - Per-job enable/disable from config.
 - Notifications on change/failure.
 
+> **Rust implementation (from the cutover):** cron expressions are the standard 5 fields and the `@`
+> aliases; `@every` and the `CRON_TZ=` and `TZ=` prefixes are refused, and the zone is
+> `maintenance.timezone`. The dialect is specified in [Backend Design §
+> Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+
 Recommended:
 
 - Optional jitter.

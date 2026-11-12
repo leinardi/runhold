@@ -66,6 +66,11 @@ Response `201 Created`:
 exactly once. The agent stores it in its config directory. The controller stores only a bcrypt
 hash. Lost tokens require re-enrollment.
 
+> **Rust implementation (from the cutover):** the token is 256 random bits, and the controller
+> stores only its SHA-256 hex digest, compared in constant time. A token issued by the Go controller
+> does not verify: such an agent is refused with `401` and backs off, and enrolls again only once
+> its stored token is removed, which every agent needs once at the cutover (difference 10).
+
 An agent with no stored token enrolls at start, so the order in which the controller and its
 agents come up does not matter: while the controller cannot be reached the agent retries, backing
 off from one second to sixty, until it can or it is stopped. It retries only failures that prove
@@ -1259,6 +1264,13 @@ which the controller reads to decide what an *absence* means. Five behaviors dep
 
 A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
 "this agent predates the field", never "this agent is faulty".
+
+> **Rust implementation (from the cutover):** until the cutover, the Rust agent and controller speak
+> this protocol at version 5, so either runs against the other's Go build. At the cutover
+> `PROTOCOL_VERSION` resets to 1 and every version gate above is removed with its tests: both ends
+> speak only the current protocol, and there is no compatibility path for an agent built before the
+> cutover; whether the controller refuses a `hello` carrying any other version is settled in M7
+> phase 1 (difference 9).
 
 ## Related
 

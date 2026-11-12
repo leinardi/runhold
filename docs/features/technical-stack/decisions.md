@@ -91,7 +91,8 @@ No third-party logging library dependency; built on `log/slog` (stdlib).
 
 > **Rust implementation (from the cutover):** rust-common's `tracing-setup`: tracing-subscriber's
 > text lines or flat JSON, with UTC timestamps. Messages, fields and levels are kept. The redacting
-> writer and the agent's log ring become tracing layers. The `plain` format is dropped.
+> writer and the agent's log ring become tracing layers. The `plain` format, Go's default, is
+> dropped: `text` becomes the default, and `log.format: plain` is a config problem.
 
 ### 7. Config — `knadh/koanf`
 
@@ -111,11 +112,12 @@ file provider. Struct tags for binding. Consistent with `configuration.md` requi
 > - a missing required setting names its required config path.
 >
 > No line:col is invented where no span exists. Unknown keys and unknown `RUNHOLD_*` variables are
-> config problems, and startup fails closed (Go dropped them silently). Two kinds of `RUNHOLD_*`
-> variable are not config and stay allowed: a variable that a `*_env` key of the loaded config names
-> (a registry credential, for example `password_env: RUNHOLD_GHCR_TOKEN`, where the operator picks
-> the name), and a fixed list of known non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`, the
-> test-only debug gate).
+> config problems, and startup fails closed (Go dropped them silently). YAML scalars are typed as
+> written, with the conversions Go's loader made kept or refused case by case as `configuration.md`
+> §13.1 lists them (difference 14). Two kinds of `RUNHOLD_*` variable are not config and stay
+> allowed: a variable that a `*_env` key of the loaded config names (a registry credential, for
+> example `password_env: RUNHOLD_GHCR_TOKEN`, where the operator picks the name), and a fixed list
+> of known non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`, the test-only debug gate).
 
 ### 8. Registry client (v0.2) — `google/go-containerregistry`
 

@@ -87,6 +87,13 @@ Reasons:
 
 The scheduler uses robfig/cron (5-field standard cron) and runs inside the controller process.
 
+> **Rust implementation (from the cutover):** the scheduler parses schedules with `croner`: the
+> standard 5 fields and the `@` aliases. `@every` and a `CRON_TZ=` or `TZ=` prefix, which
+> robfig/cron's `ParseStandard` accepts, are refused as config problems, because the zone is
+> `maintenance.timezone`, and so are croner's extensions that robfig refuses (a seconds field, `L`,
+> `W`, `#`). A table of robfig next-fire times across DST transitions, generated from Go, gates the
+> parser, with the refused forms in it as expected refusals (difference 4).
+
 See [Maintenance](../maintenance.md) for the canonical scheduler configuration schema, job types,
 and YAML examples. The backend wires `maintenance.digest_refresh`, `maintenance.prune`, and the
 generic `maintenance.jobs` list into this runner.
@@ -112,6 +119,11 @@ runhold_service_restarts_total
 runhold_service_removals_total
 runhold_rollback_detected_total
 ```
+
+> **Rust implementation (from the cutover):** `/metrics` is written in the OpenMetrics text format
+> by `prometheus-client`, with the `process_*` families from service-kit's process collector. Go's
+> `go_*` and `promhttp_metric_handler_*` families are gone. Runhold's own families keep their names,
+> types, labels and buckets (difference 6).
 
 ## Related
 

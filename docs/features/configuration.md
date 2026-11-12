@@ -8,6 +8,28 @@
 
 Runhold should be configurable via a mounted file so IaC remains authoritative.
 
+> **Rust implementation (from the cutover):** durations (`30s`, `10s`, `168h`, `1h`, `30m` and `4h`
+> in the example below, and every other duration key) are read in config-layer's duration syntax,
+> jiff's friendly format, rather than with Go's loader, which expanded a day unit (`d`, 24 hours)
+> and then called `time.ParseDuration`; config-layer keeps the day unit. The example's durations
+> stay valid, and so does a bare `0` where this page gives it a meaning (a disabled bound or
+> sampler), which jiff's friendly format alone refuses (requirements in the [port
+> record](../rust-port.md#findings-during-the-port)); any other spelling only Go accepted is a
+> config problem naming its key (difference 3).
+>
+> **Rust implementation (from the cutover):** YAML scalars are typed as written. Kept from Go's
+> loader: a scalar where a list is expected is a one-element list (`nodes: all`, a single
+> `trusted_proxies` entry), an integer where text is expected is its decimal text, and a duration,
+> which is text, may be a bare `0` or use the day unit (`d`, 24 hours). Refused as config problems
+> naming their key, where Go converted them silently: a quoted number or boolean (`max_sessions:
+> "32"`, `enabled: "true"`), an integer duration (Go read it as nanoseconds), a boolean or a
+> fraction where text is expected (Go wrote `true` as `"1"`, so quote a label value such as
+> `"true"`), a number where a boolean is expected or a boolean where a number is expected, an empty
+> string where either is expected, and a fraction where an integer is expected (Go truncated it).
+> Environment variables, which are always text, are read into their key's type; a boolean takes Go's
+> `strconv.ParseBool` spellings (`1`, `t`, `T`, `TRUE`, `true`, `True` and their false forms). A
+> table generated from the Go loader pins every case (difference 14).
+
 Example:
 
 ```yaml
@@ -101,6 +123,11 @@ terminal:
   record_metadata: false
 ```
 
+> **Rust implementation (from the cutover):** the `maintenance.*.schedule` values are read as
+> standard 5-field cron with the `@` aliases; `@every` and a `CRON_TZ=` or `TZ=` prefix are refused
+> as config problems, since `maintenance.timezone` sets the zone. The dialect is specified in
+> [Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+
 `terminal.enabled`, `terminal.default_shells`, `terminal.max_idle`, `terminal.max_session_lifetime`
 and the three session limits are enforced. `require_reauth` and `record_metadata` remain
 unenforced and are deferred to the separate v0.8 terminal security policy work (see
@@ -142,6 +169,22 @@ are listed here rather than in a sample somebody would copy:
 | `auth.oidc.*` | **Planned.** `auth.mode` accepts `none`, `local_admin`, `api_tokens` and `reverse_proxy`; OIDC is a future mode with no configuration surface yet. Until then, put an identity provider in front of the controller and use `reverse_proxy`. |
 | `agents.mode` | **Planned.** There is one connectivity model today — the agent dials the controller — so there is nothing to choose. `agents` carries only `ping_interval` and `ping_timeout` (§13.6). |
 | `agents.auth` (`mtls`) | **Deferred, not decided.** [Open items](README.md#open-items) revisits mTLS as an alternative agent authentication at v0.8 — that is when the question is reopened, not when it ships. Agents authenticate with tokens today: a bootstrap token at enrollment, then a persistent token hashed at rest. |
+
+> **Rust implementation (from the cutover):** an unknown key is not dropped. Every YAML key and
+> every `RUNHOLD_*` variable the configuration does not declare is a config problem, and startup
+> fails closed, so setting a key from this table stops the controller, and so do the example's
+> `server.public_url` and `server.timezone` at the top of this page, which no Go release declares
+> either (finding 20 in the [port record](../rust-port.md#findings-during-the-port)). Two kinds of
+> `RUNHOLD_*` variable are not config and stay allowed: one that a `*_env` key of the loaded config
+> names, and a fixed list of known non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`). A deployment
+> carrying a stale key removes it at the cutover (difference 13).
+>
+> **Rust implementation (from the cutover):** every config problem is reported, not only the first,
+> each with its config path and its source: a YAML problem adds the file and the line:col of its
+> span; an environment problem names the variable; a `*_file` problem names the key and the file
+> path, never the file's content; a missing required setting names its required config path. No
+> line:col is invented where no span exists. Runhold's own rule texts, such as the validation tables
+> on this page, are kept; the rest of the wording is Rust's (difference 5).
 
 ### 13.1.1 Authentication Mode (`auth.mode`)
 
@@ -218,6 +261,10 @@ Use env vars for bootstrap and container deployment convenience. Every config ke
 `RUNHOLD_` followed by its path, with nested keys joined by a double underscore; env vars override
 the config file. The config file itself is passed with the controller's `-config` flag.
 
+> **Rust implementation (from the cutover):** the flag is `--config <path>`. Both binaries take only
+> `--` long flags: a single-dash long form such as `-config` is refused with exit status 2, naming
+> the `--` spelling, and `--help` prints the usage on stdout (difference 2).
+
 Path segments are case-insensitive, but a map key keeps the case it is written in: the actor in
 `auth.reverse_proxy.role_map`, a label key under any `include_labels` or `exclude_labels`, and a
 project name under the agent's `compose_projects`. `RUNHOLD_AUTH__REVERSE_PROXY__ROLE_MAP__Alice`
@@ -231,6 +278,16 @@ RUNHOLD_AUTH__MODE=local_admin
 RUNHOLD_LOG__LEVEL=info
 RUNHOLD_DB__PATH=/data/runhold.db
 ```
+
+> **Rust implementation (from the cutover):** `log.format` takes `text`, the default, or `json`:
+> tracing-setup's text lines or flat JSON, with UTC timestamps. Messages, fields and levels are
+> kept, and so is `log.include_time`. Go's `plain` format, the Go default, is dropped, and
+> `log.format: plain` is a config problem (difference 1).
+>
+> **Rust implementation (from the cutover):** there is no profiling listener. Go reads
+> `RUNHOLD_PPROF_ADDR` in a binary built with the `pprof` build tag; the Rust binaries have no such
+> build, and the variable is an unknown `RUNHOLD_*` variable that stops startup (differences 8 and
+> 13).
 
 `db.path` defaults to the relative `runhold.db`, which resolves against the controller's working
 directory — right for a local build, wrong for a container, where that directory is read-only. The
@@ -350,6 +407,9 @@ Environment variable overrides: `RUNHOLD_IMAGE__RELEASE_CHECK`,
 `RUNHOLD_IMAGE__RELEASE_CHECK_INTERVAL`, `RUNHOLD_IMAGE__RELEASE_TAG_HARD_LIMIT` — the double
 underscore separates config sections, so a single one would name a top-level key that does not
 exist and would be dropped without a diagnostic.
+
+> **Rust implementation (from the cutover):** such a variable is not dropped: it is an unknown
+> `RUNHOLD_*` variable, and startup fails naming it (difference 13).
 
 ### 13.6 Agent Liveness (v0.7+)
 

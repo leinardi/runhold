@@ -18,6 +18,16 @@ Security expectations:
 - Mutating actions must be audited.
 - Terminal sessions must be explicitly treated as privileged.
 
+> **Rust implementation (from the cutover):** the Rust code's dependency and code rules are checked
+> by the build's lint and dependency gates. The dependency gates (cargo-deny, or the `meta`
+> crate-graph test as its fallback) ban, in each shipped binary's dependency graph, the crates it
+> must not link: the controller never links the Docker SDK, and the agent never links SQLite, the
+> axum HTTP server, reqwest or the mail client (its enrollment uses a plain hyper client). clippy
+> bans, in the product crates, wall-clock reads outside the injected clock, filesystem writes (the
+> agent's state file excepted) and spawning processes (the agent's Compose CLI excepted), and, in
+> the Docker crate, the SDK's mutating calls, each allowed only in one reviewed operation. The port
+> record's [lint boundary](../rust-port.md#lint-boundary) lists the rules and their checks.
+
 ### 5.2 Authentication
 
 Recommended options:
@@ -216,6 +226,11 @@ Recommended:
   upgrade is accepted. It is also the only way to free a hostname for re-enrollment — see
   [wire-protocol.md](wire-protocol.md#revocation).
 
+> **Rust implementation (from the cutover):** the persistent agent token is 256 random bits, stored
+> as its SHA-256 hex digest and compared in constant time, rather than a bcrypt hash of a UUID. A
+> token issued by the Go controller does not verify, and an agent enrolls again only once its stored
+> token is removed (difference 10; [wire protocol § Enrollment](wire-protocol.md#enrollment)).
+
 ### 5.5 Network Exposure
 
 Runhold should be documented as an internal administrative tool.
@@ -236,6 +251,17 @@ no inline script; inline styles stay allowed because Vue's style bindings and th
 them. Every `/api` answer is `Cache-Control: no-store`; the hashed files under `/assets/` are
 `public, max-age=31536000, immutable`, and the HTML naming them is `no-cache`. A directory path
 serves the console rather than a listing of the build.
+
+> **Rust implementation (from the cutover):** a malformed request is answered by hyper: `400` for a
+> bad request line or header, and `431` for a request head (request line and headers together) over
+> 16 KiB or with more than 100 headers, where Go allowed net/http's 1 MiB of headers; a URI too long
+> also reads `431`, since it cannot pass the head limit to reach hyper's `414`. The controller keeps
+> Go's 5 s header-read limit. Go's 30 s write deadline bounds a whole response; the Rust server's 30
+> s limit is a write stall, closing a connection only when no byte has left for 30 s, so a slow but
+> steady response, such as a large Activity export, is no longer cut. The 5 s header-read limit also
+> bounds an idle keep-alive connection's wait for its next request, where Go allowed 2 min. These,
+> and Go's 30 s whole-request read limit, are an open finding of the [port
+> record](../rust-port.md#findings-during-the-port) (difference 7).
 
 ### 5.6 Auditability
 

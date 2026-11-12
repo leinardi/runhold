@@ -11,6 +11,12 @@ Goose manages all schema migrations. Migration files live under
 `internal/db/migrations/`. Naming convention: `NNN_description.{up,down}.sql` (zero-padded
 to 3 digits).
 
+> **Rust implementation (from the cutover):** sqlx manages the schema, from `.sql` migrations
+> embedded in the controller. The goose history is squashed into one baseline migration. A database
+> that carries goose's `goose_db_version` table is refused at startup; the fix is a fresh volume
+> (difference 11; [decisions
+> §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)).
+
 ---
 
 ## agents
@@ -38,6 +44,10 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
 | `agent_version` | TEXT | NOT NULL DEFAULT `''` | Migration 039. The Runhold build the agent reported in its last hello (`internal/buildinfo`), shown in Settings → Agents and compared with the controller's own build. Written on every hello, an empty version included, so a build that no longer reports one clears what an earlier build said. Empty means the agent did not say, and the API answers null. |
 | `revoked_at` | TEXT |  | Migration 041. When an admin withdrew this agent's credential (`POST /api/agents/{agentId}/revoke`), NULL while it is enrolled. Revocation also overwrites `token_hash` with a sentinel that is not a bcrypt hash, so no token can verify against it even if a reader forgot to check this column. The row is kept rather than deleted: audit, history and inventory all reference `agent_id`. |
+
+> **Rust implementation (from the cutover):** `token_hash` holds the SHA-256 hex digest of the
+> persistent token, not a bcrypt hash, and the revocation sentinel is a value no digest can equal
+> (difference 10).
 
 Indexes: `CREATE UNIQUE INDEX ON agents(agent_id)`, `CREATE UNIQUE INDEX ON agents(hostname)`
 (migration 041 — a hostname belongs to one agent, which is what makes concurrent first enrollments
@@ -450,6 +460,12 @@ stats, log streams — are not audited; the one read that is, as a stated except
 maintenance preview (the prune dry run), because a preview of a destructive operation is worth
 recording.
 External sink delivery (v0.5: webhook, syslog) reads from this table.
+
+> **Rust implementation (from the cutover):** the audit log's text search matches the stored text
+> directly. Go applies the SQL function `runhold_redact_credentials` at query time, for rows stored
+> before write-time redaction; the baseline has no custom SQL function, and every row is redacted
+> when it is written (`error_details` passes through the credential redactor at insert), so the
+> search gives the same answer (difference 11).
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
@@ -1138,6 +1154,10 @@ enumerate, so a stopped project the operator has not configured still reads as u
 rows the narrower CHECKs cannot represent** (any `indeterminate` result, any of the five new target
 types). That is deliberate — coercing them to some other value would put a false outcome in an
 immutable log — but it is unrecoverable, so take a database copy before rolling back.
+
+> **Rust implementation (from the cutover):** this list is history. The Rust controller ships one
+> baseline migration that creates the schema these migrations reach, and runs none of them
+> (difference 11).
 
 ---
 

@@ -21,6 +21,15 @@ Use Go tests for:
 Integration tests use a two-tier harness that provisions real multi-node Docker
 Swarm clusters from Go test code (`test/integration/`, `//go:build integration`).
 
+> **Rust implementation (from the cutover):** the integration suite is a Rust black-box suite in the
+> `testenv` crate. It runs the controller and agent binaries as processes against a DinD Swarm (one
+> manager, two workers) and talks to them only through the API, the wire protocol and Docker. Until
+> the cutover it runs on the `{controller, agent} × {go, rust}` matrix, the implementation chosen by
+> `RUNHOLD_TEST_IMPL_CONTROLLER` and `RUNHOLD_TEST_IMPL_AGENT` (`go` or `rust`, no default). Before
+> any test it proves each binary is the implementation asked for, by an answer the two builds must
+> differ on (`-help`: Go exits 0, Rust refuses it with exit 2); a mismatch fails the run, never
+> skips it. Each binary starts with a clean environment.
+
 ### Layout
 
 One flat `integration_test` package sharing a single cluster brought up by
