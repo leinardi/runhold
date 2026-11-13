@@ -15,7 +15,13 @@ Runhold should be configurable via a mounted file so IaC remains authoritative.
 > stay valid, and so does a bare `0` where this page gives it a meaning (a disabled bound or
 > sampler), which jiff's friendly format alone refuses (requirements in the [port
 > record](../rust-port.md#findings-during-the-port)); any other spelling only Go accepted is a
-> config problem naming its key (difference 3).
+> config problem naming its key (difference 3). A leading day part reads as in Go, a fraction
+> included (`1.5d12h`), and jiff's grammar decides the rest. For example, a unit that repeats or
+> comes after a smaller one (`1d1d`, `1h1d`; Go read 48h and 25h), a fraction on a unit that is
+> not the last (`1.5h30m`; Go read 2h) and more than nine fraction digits (Go cut them) are
+> refused. After the day part, spaces and commas between parts (`7d 12h`, `1h, 30m`), a comma as
+> the decimal point (`1,5h`), unit words (`2 hours`) and `ago` (`2h ago`, a negative duration that
+> the key's own bound then refuses), all of which Go refused, are accepted.
 >
 > **Rust implementation (from the cutover):** YAML scalars are typed as written. Kept from Go's
 > loader: a scalar where a list is expected is a one-element list (`nodes: all`, a single
@@ -26,9 +32,18 @@ Runhold should be configurable via a mounted file so IaC remains authoritative.
 > fraction where text is expected (Go wrote `true` as `"1"`, so quote a label value such as
 > `"true"`), a number where a boolean is expected or a boolean where a number is expected, an empty
 > string where either is expected, and a fraction where an integer is expected (Go truncated it).
-> Environment variables, which are always text, are read into their key's type; a boolean takes Go's
-> `strconv.ParseBool` spellings (`1`, `t`, `T`, `TRUE`, `true`, `True` and their false forms). A
-> table generated from the Go loader pins every case (difference 14).
+> Environment variables, which are always text, are read into their key's type; a boolean takes
+> Go's `strconv.ParseBool` spellings (`1`, `t`, `T`, `TRUE`, `true`, `True` and their false forms),
+> and an integer is decimal with no leading zero (`0x10`, `010`, `00` and `1_000`, which Go read in
+> base 0, are refused). In YAML only `true`, `True`, `TRUE` and their false forms are booleans, as
+> in Go. Also refused: a whole float where text is expected (`8.0`; Go wrote `8`), an integer beyond
+> the 64-bit range where text is expected (Go wrote the digits of its rounded float value), a
+> secret file (`*_file`) that is not UTF-8 (Go kept the bytes), a mapping key that is not text
+> (`true:`, `010:`, `null:`; Go took it as text), and an alias key that repeats a key (Go let the
+> last win). Read differently: `1__0` and `1_0.5` are text (Go read numbers), `!!bool` on another
+> case of `true` or `false` (`!!bool tRuE`) is text (Go refused it), and a scalar with a custom tag
+> (`!x TRUE`) keeps its typed value (Go read text). A table generated from the Go loader pins every
+> case (difference 14).
 
 Example:
 
