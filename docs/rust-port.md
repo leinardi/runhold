@@ -400,7 +400,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M0 | runhold | Spec first and the port record (docs) | done |
 | M1a | rust-common | `config-layer`; docker-client `exec`, `logs`, `stats`, `raw-spec`; tag v1.2.0 | done, released as rust-common `v1.2.0` |
 | M1b | make-common | `rust-release.mk` and `image.mk`; tag | done, released as make-common `v1.14.0` (`v1.14.1` fixes `rust-dist`'s copy source and refuses an empty `DOCKER_TARGETS`) |
-| M2 | runhold | Workspace beside Go, and the black-box harness | not started |
+| M2 | runhold | Workspace beside Go, and the black-box harness | done (rust-common `v1.3.0`; findings 40–44, 41 and 42 open for the maintainer) |
 | M3 | runhold | Protocol and agent, the Rust agent against the Go controller | not started |
 | M4 | runhold | Controller core | not started |
 | M5 | runhold | Controller domains | not started |
@@ -422,6 +422,9 @@ Each becomes a task in that repository after the milestone that introduces it.
     the explicit framing too (swarm-rootless-docker and swarm-device-access use it).
   - Evaluate moving the DinD Swarm helper, now in SSE and Runhold, to rust-common `testenv-core`
     (finding 9).
+  - rust-common `testenv-core`'s `TestHandle` gains a per-test temporary directory removed at
+    cleanup (Go's `t.TempDir`); Runhold's suite keeps a `tempfile::TempDir` alive in each
+    process's cleanup until then.
   - SSE and SDA adopt rust-common `v1.3.0`'s keep-aware sweep (`HostSweep::sweep_keeping`,
     `SweepRules::decide_kept`) for their `*_KEEP_ON_FAILURE` runs, which a later run's sweep
     removes today once stale.

@@ -55,6 +55,13 @@ bugs, never into a guess.
 - For a drop-in replacement, diff the whole output surface (an exporter's `/metrics`, a CLI's
   help, the logs) against the Go binary before the cutover, masking only what varies, each mask
   with its own assertion. Any difference not under "Deliberate differences" is a defect.
+- A Go integration suite that a black-box suite replaces often reaches internals: it runs a
+  component in-process on credentials the test minted, or reads state through the package's own
+  client (`dockerclient.ListContainers`) right after acting. Neither exists across a process
+  boundary → drive the same state through config and the public API (let the binary enroll
+  itself, read back through the list endpoint), poll where Go read once, and record each such
+  test; order the setup so the binary cannot have observed the state before the change (start
+  the agent after the retag). (runhold M2: 3 of 7 Go tests)
 
 ## 2. Semantic traps
 
@@ -89,6 +96,12 @@ bugs, never into a guess.
   outside (a Docker event time). (coordinator review)
 - go-solar computes sunrise/sunset for the **UTC** date of the instant; the `sunrise` crate 3
   matches it within ±1 s. (golden test against go-solar v1.0.1)
+- robfig/cron v3.0.1 skips days that exist around a half-hour DST shift (`Australia/Lord_Howe`):
+  `@daily` fires Apr 5 then Apr 7, `@weekly` jumps two weeks, and `0 3 * * *` from Apr 4 first
+  fires Apr 6. A Rust cron crate that does not skip them differs → generate the next-fire table
+  from Go across DST in a half-hour zone as well as Berlin and New York, and let the user decide
+  whether the skip is a difference or a rule to wrap; never "fix" it silently. (portgen table,
+  robfig v3.0.1)
 
 ### Strings and numbers
 
@@ -270,6 +283,11 @@ bugs, never into a guess.
   enough (about 18 KB for a create) that clippy's `large_futures` fires in every async caller →
   box the call once, in the harness's one call helper, not at each site. (bollard 0.21.1, clippy
   1.98; swarm-device-access testenv)
+- **A fake peer's heartbeat test:** a Go server that closes a session after N unanswered pings
+  (runhold's hub: `maxMissedPongs = 2`) still lists a fake that never answers as online through
+  N pings, so a test that waits for N passes against a broken pong → wait for N+1 pings within
+  a bound and check the peer is still online after them, and prove it by disabling the reply
+  (the test must fail at "N pings so far"). (runhold M2 phase 6 mutation run)
 - **Telling a Go build from a Rust one:** a test suite that runs "the image under test" can be
   handed the Go image by a shared variable and pass, since the Rust daemon reproduces Go's logs →
   give the Rust suite its own variable and prove identity first with an answer the two builds
