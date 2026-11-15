@@ -45,7 +45,11 @@ verify-go: go-build go-test go-vet go-vet-integration go-vet-image go-lint meta-
 .PHONY: verify-web
 verify-web: web-lint web-test ## Verify the web code (ESLint, vue-tsc, Vitest)
 
+.PHONY: rust-meta-tests
+rust-meta-tests: ## Run the Rust meta-tests (the meta crate)
+	$(CARGO) test --locked -p meta
+
 .PHONY: verify
-verify: verify-go verify-web ## Verify everything: backend + web
+verify: verify-go verify-rust verify-web ## Verify everything: Go, Rust and web
 
 endif  # MK_LOCAL_VERIFY_INCLUDED

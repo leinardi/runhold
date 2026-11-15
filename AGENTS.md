@@ -38,9 +38,12 @@ file.
 ```bash
 make run                   # dev stack (controller + agent) on :8080
 make check                 # every pre-commit hook on every file
+make verify                # verify-go, verify-rust and verify-web
 make verify-go             # build, go test -race, vet (untagged, integration, image), lint, meta-tests
+make verify-rust           # cargo build, fmt --check, clippy, test and doc over the Rust workspace
 make verify-web            # ESLint, vue-tsc, Vitest
-make meta-tests            # the test/ meta-tests
+make meta-tests            # the test/ meta-tests (Go)
+make rust-meta-tests       # the meta crate's meta-tests (Rust)
 make api-types             # regenerate web/src/api/types.gen.ts from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker; RUN=Test filters; tiers in testing.md)
 make go-test-image         # build the shipped images and smoke-test them (Docker)
@@ -133,8 +136,8 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 ## Validation
 
 1. `make check` runs on every commit through the hooks. It includes the Go product tests, the
-   meta-tests and the lychee link check. Run `make verify-go` or `make verify-web` for the side you
-   touched.
+   meta-tests and the lychee link check. Run `make verify-go`, `make verify-rust` or
+   `make verify-web` for the side you touched.
 2. After editing `api/openapi.yaml`, run `make api-types`, then `make verify-web`.
 3. After touching `internal/dockerclient`, `internal/agent` or `internal/transport`, run
    `make go-test-integration`.
