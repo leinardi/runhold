@@ -366,6 +366,7 @@ observable effect gets a row.
 | 41 | 2026-11-15 | M2 phase 2 could not edit `.claude/settings.json`: the agent's auto-mode permission classifier refuses changes to the permission allowlist and hooks. So `scripts/hooks/rustfmt-on-edit.sh` is added but not yet run by any `PostToolUse` hook, and BitGauge's cargo and Rust allowlist entries are missing. | Open: the maintainer adds a second `PostToolUse` command, `"$CLAUDE_PROJECT_DIR"/scripts/hooks/rustfmt-on-edit.sh`, beside the gofmt one, and the allowlist entries `make verify-rust`, `make rust-{build,test,clippy,fmt,fmt-check,doc}`, `make rust-meta-tests`, `cargo {build,test,clippy,fmt,tree,doc} *` and `rustfmt *`; the ledger row "Make, hooks, rustfmt-on-edit" then drops its outstanding note. | Maintainer |
 | 42 | 2026-11-15 | The cron table (`testenv/fixtures/cron/next_fire.json`) records robfig/cron v3.0.1 skipping days that exist around `Australia/Lord_Howe`'s half-hour DST shift: `@daily`, `@midnight` and `0 0 ? * *` fire on Apr 5 and then Apr 7 (no Apr 6), and on Oct 4 and then Oct 6; `@weekly` goes from Apr 5 to Apr 19 and from Oct 4 to Oct 18; `0 3 * * *`, `5 4 * * *` and `0 6 * * SUN-SAT` from the Apr 4 and Oct 3 starts first fire on Apr 6 and Oct 5, skipping Apr 5 and Oct 4. The rows are `same`, since the plan writes `expect` from difference 4 only, so under the croner fallback (Design decisions, Cron) M5 would wrap croner to skip those maintenance runs too. | For the maintainer, before M5: whether these rows become a numbered difference (croner's fires, with `expect` changed) or a rule to wrap. The fixture keeps what Go does either way. | M5 |
 | 43 | 2026-11-15 | The harness library's unit controls (the launcher, identity, cluster and fake-agent tests the plan asks for) need its `integration` feature, and make-common's `rust-test` runs the default features only, so `make verify` would not run them. | `make rust-test-testenv` runs `cargo test -p testenv --features integration --lib` (no Docker); `make verify` and `make rust-test-integration` run it. | M2 phase 5 |
+| 44 | 2026-11-15 | Three tests of the first go/go slice seed or read state through internals: `TestInventory_ContainerState` and `TestInventory_MovedTagKeepsDeclaredReference` read the inventory through the agent's own Docker client (`dockerclient.ListContainers`), and `TestInventory_NodesAndAudit` enrolls the agent's credentials itself and runs the agent in-process with them. | Fixed fallback: the same state through config and the API. The agent under test runs on the manager, enrolling itself with the bootstrap token, and the containers are read back from `GET /api/containers`, polled until the agent reports them (Go read once, right after the retag). No test needed a crate test. | M2 phase 6 |
 
 ## API map
 
@@ -383,6 +384,14 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | --- | --- | --- |
 | `TestCluster_SwarmSmoke` (`test/integration/cluster_smoke_test.go`) | `testenv/tests/integration/cluster_smoke.rs` `swarm_smoke`, `TestCluster_SwarmSmoke` with its three subtests |  |
 | (none: decision 8's keep control) | `testenv/tests/integration/harness.rs` `sweep_keeps_retained`, `TestHarness_SweepKeepsRetained` |  |
+| `TestController_Healthz` (`test/integration/enrollment_test.go`) | `testenv/tests/integration/enrollment.rs` `controller_healthz` |  |
+| `TestAgent_Enrollment` (`enrollment_test.go`) | `enrollment.rs` `agent_enrollment`, with its three subtests |  |
+| `TestAuth_RolesAndTokens` (`auth_test.go`) | `testenv/tests/integration/auth.rs` `roles_and_tokens`, with its four subtests |  |
+| `TestInventory_NodesAndAudit` (`inventory_test.go`) | `testenv/tests/integration/inventory.rs` `nodes_and_audit`, with its five subtests; the agent enrolls itself with the bootstrap token (finding 44) |  |
+| `TestInventory_Read` (`inventory_test.go`) | `inventory.rs` `read`, with its eight subtests |  |
+| `TestInventory_ContainerState` (`inventory_test.go`) | `inventory.rs` `container_state`, read through `GET /api/containers` (finding 44) |  |
+| `TestInventory_MovedTagKeepsDeclaredReference` (`inventory_test.go`) | `inventory.rs` `moved_tag_keeps_declared_reference`, read through `GET /api/containers` (finding 44) |  |
+| (none: the fake agent's control) | `testenv/tests/integration/harness.rs` `fake_agent_hello`, `TestHarness_FakeAgentHello` |  |
 
 ## Milestone status
 

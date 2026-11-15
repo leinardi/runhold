@@ -27,7 +27,10 @@ use std::time::Duration;
 use testenv_core::context::Context;
 use testenv_core::redact::Secret;
 
-use super::{Binaries, Command, Implementation, Options, Process, Ready, Role, free_port, launch};
+use super::{
+    ApiToken, Auth, Binaries, Binary, Command, ControllerLaunch, Implementation, Options, Ping,
+    Process, Ready, Role, free_port, launch, local_addr,
+};
 use crate::wait::poll_until;
 
 const SHORT: Options = Options {
@@ -244,5 +247,48 @@ fn implementations_are_required_and_closed() {
     assert!(
         error.contains("RUNHOLD_TEST_IMPL_AGENT is required"),
         "{error}"
+    );
+}
+
+/// The controller's config says each auth mode and the liveness probe as Go's loader reads them,
+/// every value quoted.
+#[test]
+fn the_controller_config_carries_auth_and_ping() {
+    let binary = Binary {
+        role: Role::Controller,
+        implementation: Implementation::Go,
+        path: PathBuf::from("/dist/controller"),
+    };
+    let mut launch = ControllerLaunch {
+        binary: &binary,
+        bootstrap_token: Secret::new("boot\"strap"),
+        auth: Auth::None,
+        ping: None,
+        debug_endpoints: false,
+        options: Options::default(),
+    };
+    let addr = local_addr(8080);
+    assert_eq!(
+        launch.config(addr, Path::new("/tmp/runhold.db")),
+        "server:\n  addr: \"127.0.0.1:8080\"\ndb:\n  path: \"/tmp/runhold.db\"\nauth:\n  \
+         bootstrap_token: \"boot\\\"strap\"\n  mode: none\n"
+    );
+    launch.auth = Auth::ApiTokens(vec![ApiToken {
+        name: "viewer".to_owned(),
+        role: "viewer".to_owned(),
+        token_file: PathBuf::from("/tmp/viewer.token"),
+    }]);
+    launch.ping = Some(Ping {
+        interval: Duration::from_secs(5),
+        timeout: Duration::from_millis(1500),
+    });
+    let config = launch.config(addr, Path::new("/tmp/runhold.db"));
+    assert!(
+        config.ends_with(
+            "  mode: api_tokens\n  api_tokens:\n    - name: \"viewer\"\n      role: \"viewer\"\n      \
+             token_file: \"/tmp/viewer.token\"\nagents:\n  ping_interval: \"5000ms\"\n  \
+             ping_timeout: \"1500ms\"\n"
+        ),
+        "{config}"
     );
 }

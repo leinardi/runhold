@@ -33,8 +33,12 @@
 //! the run exits non-zero. Tests run one after another and keep their Go names; `--run <pattern>`
 //! selects them with Go's `-run` semantics, and a pattern that selects no test fails the run.
 
+mod auth;
 mod cluster_smoke;
+mod enrollment;
 mod harness;
+mod inventory;
+mod processes;
 mod swarm;
 mod testing;
 
@@ -74,6 +78,38 @@ const TESTS: &[Test] = &[
         name: "TestHarness_SweepKeepsRetained",
         run: |test| Box::pin(harness::sweep_keeps_retained(test)),
     },
+    Test {
+        name: "TestHarness_FakeAgentHello",
+        run: |test| Box::pin(harness::fake_agent_hello(test)),
+    },
+    Test {
+        name: "TestController_Healthz",
+        run: |test| Box::pin(enrollment::controller_healthz(test)),
+    },
+    Test {
+        name: "TestAgent_Enrollment",
+        run: |test| Box::pin(enrollment::agent_enrollment(test)),
+    },
+    Test {
+        name: "TestAuth_RolesAndTokens",
+        run: |test| Box::pin(auth::roles_and_tokens(test)),
+    },
+    Test {
+        name: "TestInventory_NodesAndAudit",
+        run: |test| Box::pin(inventory::nodes_and_audit(test)),
+    },
+    Test {
+        name: "TestInventory_Read",
+        run: |test| Box::pin(inventory::read(test)),
+    },
+    Test {
+        name: "TestInventory_ContainerState",
+        run: |test| Box::pin(inventory::container_state(test)),
+    },
+    Test {
+        name: "TestInventory_MovedTagKeepsDeclaredReference",
+        run: |test| Box::pin(inventory::moved_tag_keeps_declared_reference(test)),
+    },
 ];
 
 fn main() -> ExitCode {
@@ -100,8 +136,8 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
         Ok(ctx) => ctx,
         Err(code) => return ExitCode::from(code),
     };
-    let spec = match checked_spec(runner).await {
-        Ok(spec) => spec,
+    let (binaries, spec) = match checked_spec(runner).await {
+        Ok(checked) => checked,
         Err(code) => return code,
     };
     let env_id = spec.env_id.clone();
@@ -144,6 +180,7 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
     install(Suite {
         cluster: up_cluster,
         swarm,
+        binaries,
         ctx: ctx.clone(),
     });
 
@@ -179,9 +216,9 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
     code
 }
 
-/// The settings of the run, after the binaries under test have proved their identity: each one's
+/// The binaries and settings of the run, after the binaries under test have proved their identity: each one's
 /// implementation and sha256 is printed, and a mismatch fails the run.
-async fn checked_spec(runner: &Runner) -> Result<Spec, ExitCode> {
+async fn checked_spec(runner: &Runner) -> Result<(Binaries, Spec), ExitCode> {
     let binaries = match Binaries::from_lookup(|key| std::env::var(key).ok()) {
         Ok(binaries) => binaries,
         Err(error) => {
@@ -211,5 +248,5 @@ async fn checked_spec(runner: &Runner) -> Result<Spec, ExitCode> {
             }
         }
     }
-    Ok(spec)
+    Ok((binaries, spec))
 }

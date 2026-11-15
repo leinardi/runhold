@@ -613,6 +613,35 @@ pub struct Controller {
     pub dir: TempDir,
 }
 
+/// The controller's authentication.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Auth {
+    /// `auth.mode: none`: every request is the admin.
+    None,
+    /// `auth.mode: api_tokens`, with these tokens.
+    ApiTokens(Vec<ApiToken>),
+}
+
+/// One `auth.api_tokens` entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApiToken {
+    /// The actor it authenticates.
+    pub name: String,
+    /// `admin` or `viewer`.
+    pub role: String,
+    /// The file holding the token.
+    pub token_file: PathBuf,
+}
+
+/// `agents.ping_interval` and `agents.ping_timeout`, the controller's liveness probe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ping {
+    /// How often a session is probed.
+    pub interval: Duration,
+    /// How long a pong may take.
+    pub timeout: Duration,
+}
+
 /// How to start the controller.
 #[derive(Debug, Clone)]
 pub struct ControllerLaunch<'binary> {
@@ -620,6 +649,10 @@ pub struct ControllerLaunch<'binary> {
     pub binary: &'binary Binary,
     /// The token agents enroll with.
     pub bootstrap_token: Secret,
+    /// The authentication mode.
+    pub auth: Auth,
+    /// The liveness probe; `None` keeps the controller's defaults.
+    pub ping: Option<Ping>,
     /// Sets [`ENV_DEBUG_ENDPOINTS`].
     pub debug_endpoints: bool,
     /// The launcher's settings.
@@ -627,16 +660,40 @@ pub struct ControllerLaunch<'binary> {
 }
 
 impl ControllerLaunch<'_> {
-    /// The controller's config: its address, its database, no authentication and the bootstrap
-    /// token.
+    /// The controller's config: its address, its database, its authentication with the bootstrap
+    /// token, and the liveness probe when one is set.
     #[must_use]
     pub fn config(&self, addr: SocketAddr, db_path: &Path) -> String {
-        format!(
-            "server:\n  addr: {}\ndb:\n  path: {}\nauth:\n  mode: none\n  bootstrap_token: {}\n",
+        let mut config = format!(
+            "server:\n  addr: {}\ndb:\n  path: {}\nauth:\n  bootstrap_token: {}\n",
             quoted(&addr.to_string()),
             quoted(&db_path.to_string_lossy()),
             quoted(self.bootstrap_token.expose()),
-        )
+        );
+        match &self.auth {
+            Auth::None => config.push_str("  mode: none\n"),
+            Auth::ApiTokens(tokens) => {
+                config.push_str("  mode: api_tokens\n  api_tokens:\n");
+                for token in tokens {
+                    let _ = write!(
+                        config,
+                        "    - name: {}\n      role: {}\n      token_file: {}\n",
+                        quoted(&token.name),
+                        quoted(&token.role),
+                        quoted(&token.token_file.to_string_lossy()),
+                    );
+                }
+            }
+        }
+        if let Some(ping) = self.ping {
+            let _ = write!(
+                config,
+                "agents:\n  ping_interval: {}\n  ping_timeout: {}\n",
+                quoted(&format!("{}ms", ping.interval.as_millis())),
+                quoted(&format!("{}ms", ping.timeout.as_millis())),
+            );
+        }
+        config
     }
 
     /// Starts the controller and waits for `/readyz`.

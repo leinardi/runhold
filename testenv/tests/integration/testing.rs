@@ -25,6 +25,7 @@
 
 use bollard::Docker;
 use testenv::Cluster;
+use testenv::launcher::Binaries;
 use testenv_core::context::Context;
 use testenv_core::testing;
 pub use testenv_core::testing::{Fatal, OrFatal, TestHandle, TestResult};
@@ -35,6 +36,8 @@ pub struct Suite {
     pub cluster: Cluster,
     /// A client of the Swarm's manager.
     pub swarm: Docker,
+    /// The controller and agent under test, their identity already checked.
+    pub binaries: Binaries,
     /// Ends at the suite deadline or on SIGINT or SIGTERM; every test's context derives from it.
     pub ctx: Context,
 }

@@ -107,26 +107,41 @@ fn fixture_payload(fixture: &str) -> Result<Map<String, Value>, Error> {
     }
 }
 
-/// The `hello` a Go agent on `hostname` sends: the reference payload, with its identity fields
-/// set.
+/// The `hello` a Go agent on `hostname` sends: the reference payload (protocol 5, every field
+/// present), with the values a healthy Linux agent outside a Swarm reports in place of the
+/// generator's field names.
 ///
 /// # Errors
 ///
 /// The fixture does not parse.
 pub fn hello_payload(hostname: &str) -> Result<Value, Error> {
     let mut payload = fixture_payload(HELLO)?;
-    payload.insert("hostname".to_owned(), Value::from(hostname));
-    payload.insert("dockerError".to_owned(), Value::from(""));
+    for (key, value) in [
+        ("hostname", hostname),
+        ("os", "linux"),
+        ("arch", "amd64"),
+        ("engineVersion", "27.5.1"),
+        ("swarmRole", "none"),
+        ("dockerError", ""),
+        ("selfNodeId", ""),
+        ("version", "fake-agent"),
+    ] {
+        payload.insert(key.to_owned(), Value::from(value));
+    }
     Ok(Value::Object(payload))
 }
 
-/// The reference `heartbeat` payload.
+/// The reference `heartbeat` payload, healthy and without its optional report: the generator's
+/// placeholder report would describe Compose projects and a disk that do not exist.
 ///
 /// # Errors
 ///
 /// The fixture does not parse.
 pub fn heartbeat_payload() -> Result<Value, Error> {
-    fixture_payload(HEARTBEAT).map(Value::Object)
+    let mut payload = fixture_payload(HEARTBEAT)?;
+    payload.insert("dockerError".to_owned(), Value::from(""));
+    payload.remove("report");
+    Ok(Value::Object(payload))
 }
 
 /// The reference `inventory.snapshot` payload, collected now.

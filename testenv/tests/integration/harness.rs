@@ -19,21 +19,28 @@
  * Adapted from swarm-scheduler-exporter/testenv/tests/integration/harness.rs at 2b6846a0f521, originally MIT, Copyright (c) 2026 Roberto Leinardi.
  */
 
-//! The harness's own checks: nothing of a run is left after `down`, and the sweep keeps what a
-//! failed run kept.
+//! The harness's own checks: nothing of a run is left after `down`, the sweep keeps what a
+//! failed run kept, and the fake agent speaks the protocol the controller under test expects.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use bollard::models::NetworkCreateRequest;
 use bollard::query_parameters::{ListContainersOptions, ListNetworksOptions};
 use jiff::{SignedDuration, Timestamp};
 use testenv::Cluster;
+use testenv::api::{AgentStatus, EnrollRequest};
 use testenv::config::{ENV_IDS, KEEP_LABEL, KEEP_VALUE, LABELS};
+use testenv::fake_agent::FakeAgent;
+use testenv::launcher::Ping;
 use testenv_core::context::Context;
 use testenv_core::redact::Logger;
 use testenv_core::sweep_rules::{Owner, current_owner};
 
+use crate::processes::{
+    ControllerOpts, INVENTORY_WAIT, bootstrap_token, eventually, start_controller,
+};
 use crate::swarm::{op, teardown_ctx};
 use crate::testing::{OrFatal as _, TestHandle, TestResult, cluster};
 
@@ -173,4 +180,73 @@ fn dead_owner() -> Result<Owner, String> {
         pid: i64::from(pid),
         ..owner
     })
+}
+
+/// The fake agent against the controller under test: it enrolls, connects and says hello, and
+/// is listed online under its hostname; it answers the controller's pings: the controller closes
+/// a session after two unanswered ones (`maxMissedPongs`), so a third ping proves the pongs
+/// count, and the agent is still online after it, with a heartbeat sent in between.
+pub async fn fake_agent_hello(test: TestHandle) -> TestResult {
+    const HOSTNAME: &str = "fake-agent-hello";
+    let ping = Ping {
+        interval: Duration::from_secs(5),
+        timeout: Duration::from_secs(2),
+    };
+    let api = start_controller(
+        &test,
+        &ControllerOpts {
+            ping: Some(ping),
+            ..ControllerOpts::default()
+        },
+    )
+    .await?;
+    let request = EnrollRequest {
+        hostname: HOSTNAME.to_owned(),
+        os: "linux".to_owned(),
+        arch: "amd64".to_owned(),
+        engine_version: "27.5.1".to_owned(),
+        swarm_role: "none".to_owned(),
+    };
+    let agent = FakeAgent::enroll_and_connect(test.ctx(), &api, &bootstrap_token(), &request)
+        .await
+        .or_fatal(&test)?;
+    agent.hello(HOSTNAME).await.or_fatal(&test)?;
+    let online = async || {
+        let agents = api.agents(test.ctx()).await?;
+        if agents
+            .iter()
+            .any(|listed| listed.hostname == HOSTNAME && listed.status == AgentStatus::Online)
+        {
+            Ok(())
+        } else {
+            Err(format!("{HOSTNAME} not online in {agents:?}"))
+        }
+    };
+    eventually(&test, INVENTORY_WAIT, "the fake agent is online", online).await?;
+    agent.heartbeat().await.or_fatal(&test)?;
+
+    let pings = |agent: &FakeAgent| {
+        agent
+            .received()
+            .iter()
+            .filter(|envelope| envelope["type"] == "ping")
+            .count()
+    };
+    eventually(
+        &test,
+        ping.interval * 4,
+        "three pings received",
+        async || {
+            let seen = pings(&agent);
+            if seen >= 3 {
+                Ok(())
+            } else {
+                Err(format!("{seen} pings so far"))
+            }
+        },
+    )
+    .await?;
+    eventually(&test, INVENTORY_WAIT, "the fake agent stays online", online).await?;
+    agent.close().await;
+    Ok(())
 }

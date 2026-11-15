@@ -123,9 +123,27 @@ struct EnrollResponse {
     agent_token: String,
 }
 
-#[derive(Deserialize)]
-struct List<T> {
-    items: Vec<T>,
+/// The `{items, total}` envelope of the inventory lists.
+#[derive(Debug, Clone, Deserialize)]
+pub struct List<T> {
+    /// The page.
+    pub items: Vec<T>,
+}
+
+/// A container as `GET /api/containers` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Container {
+    /// Its ID.
+    pub container_id: String,
+    /// The reference it was declared with.
+    pub image_ref: String,
+    /// The ID of the image it runs.
+    pub image_id: Option<String>,
+    /// Its health verdict, when it has a healthcheck.
+    pub health_status: Option<String>,
+    /// How often the engine restarted it.
+    pub restart_count: i64,
 }
 
 impl Api {
@@ -210,20 +228,104 @@ impl Api {
         serde_json::from_str(&body).map_err(|error| format!("{what}: decode {body:?}: {error}"))
     }
 
+    /// `method path`, with `body` as JSON when given: the status and the body as text.
+    ///
+    /// # Errors
+    ///
+    /// The request failed or `ctx` ended.
+    pub async fn call(
+        &self,
+        ctx: &Context,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&serde_json::Value>,
+    ) -> Result<(u16, String), String> {
+        let what = format!("{method} {path}");
+        let mut builder = self.request(method, path);
+        if let Some(body) = body {
+            builder = builder.json(body);
+        }
+        let response = ctx
+            .run(builder.send())
+            .await
+            .map_err(|ended| format!("{what}: {ended}"))?
+            .map_err(|error| format!("{what}: {}", error_chain(&error)))?;
+        let status = response.status().as_u16();
+        let text = ctx
+            .run(response.text())
+            .await
+            .map_err(|ended| format!("{what}: {ended}"))?
+            .map_err(|error| format!("{what}: read body: {}", error_chain(&error)))?;
+        Ok((status, text))
+    }
+
+    /// The status `GET path` answers with.
+    ///
+    /// # Errors
+    ///
+    /// The request failed or `ctx` ended.
+    pub async fn get_status(&self, ctx: &Context, path: &str) -> Result<u16, String> {
+        self.call(ctx, reqwest::Method::GET, path, None)
+            .await
+            .map(|(status, _)| status)
+    }
+
+    /// `GET path`, which must answer 200, decoded as `T`.
+    ///
+    /// # Errors
+    ///
+    /// The request failed, answered other than 200, or its body did not decode.
+    pub async fn get_json<T: DeserializeOwned>(
+        &self,
+        ctx: &Context,
+        path: &str,
+    ) -> Result<T, String> {
+        Self::send(
+            ctx,
+            &format!("GET {path}"),
+            200,
+            self.request(reqwest::Method::GET, path),
+        )
+        .await
+    }
+
+    /// The status `POST /api/agents/enroll` answers with, `bearer` as the bootstrap token.
+    ///
+    /// # Errors
+    ///
+    /// The request failed or `ctx` ended.
+    pub async fn enroll_status(
+        &self,
+        ctx: &Context,
+        bearer: &Secret,
+        body: &EnrollRequest,
+    ) -> Result<u16, String> {
+        let builder = self
+            .client
+            .post(format!("{}/api/agents/enroll", self.base_url))
+            .bearer_auth(bearer.expose())
+            .json(body);
+        ctx.run(builder.send())
+            .await
+            .map_err(|ended| format!("POST /api/agents/enroll: {ended}"))?
+            .map(|response| response.status().as_u16())
+            .map_err(|error| format!("POST /api/agents/enroll: {}", error_chain(&error)))
+    }
+
     /// `GET /api/agents`.
     ///
     /// # Errors
     ///
     /// The request failed, answered other than 200, or its body did not decode.
     pub async fn agents(&self, ctx: &Context) -> Result<Vec<Agent>, String> {
-        let list: List<Agent> = Self::send(
+        // A bare array (`api/openapi.yaml`), not the `{items,total}` envelope of the other lists.
+        Self::send(
             ctx,
             "GET /api/agents",
             200,
             self.request(reqwest::Method::GET, "/api/agents"),
         )
-        .await?;
-        Ok(list.items)
+        .await
     }
 
     /// `POST /api/agents/enroll` with `bootstrap_token` as the bearer.
