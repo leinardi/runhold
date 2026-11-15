@@ -1,0 +1,127 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! Go's text functions where Rust's differ: `strconv.Quote` (the `%q` of an error text) and
+//! `strings.ToLower`.
+//!
+//! Both follow Go's Unicode 15 tables, generated from Go into `tables.rs`. Rust's own
+//! `to_lowercase` maps `İ` to two characters and lowercases a final sigma by context, and its
+//! `escape_debug` escapes by other rules than `strconv.IsPrint`.
+
+mod tables;
+
+use std::fmt::Write as _;
+
+/// Go's `strconv.Quote`: `text` in double quotes, with Go's escapes.
+#[must_use]
+pub fn quote(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{07}' => out.push_str("\\a"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{0b}' => out.push_str("\\v"),
+            printable if is_print(printable) => out.push(printable),
+            other => {
+                let code = u32::from(other);
+                // write! to a String cannot fail.
+                let _ = match code {
+                    0..0x80 => write!(out, "\\x{code:02x}"),
+                    0x80..0x1_0000 => write!(out, "\\u{code:04x}"),
+                    _ => write!(out, "\\U{code:08x}"),
+                };
+            }
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Go's `strconv.IsPrint`: letters, marks, numbers, punctuation, symbols and the ASCII space.
+#[must_use]
+pub fn is_print(character: char) -> bool {
+    let code = u32::from(character);
+    if code < 0x80 {
+        return (0x20..0x7f).contains(&code);
+    }
+    let index = tables::PRINTABLE.partition_point(|&(_, last)| last < code);
+    tables::PRINTABLE
+        .get(index)
+        .is_some_and(|&(first, _)| first <= code)
+}
+
+/// Go's `strings.ToLower`: each code point mapped on its own by `unicode.ToLower`.
+#[must_use]
+pub fn to_lower(text: &str) -> String {
+    text.chars().map(lower).collect()
+}
+
+fn lower(character: char) -> char {
+    let code = u32::from(character);
+    tables::TO_LOWER
+        .binary_search_by_key(&code, |&(upper, _)| upper)
+        .ok()
+        .and_then(|index| tables::TO_LOWER.get(index))
+        .and_then(|&(_, lowered)| char::from_u32(lowered))
+        .unwrap_or(character)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quote_escapes_as_go() {
+        // Go: strconv.Quote of each input (go1.26.11).
+        let cases = [
+            ("plain", "\"plain\""),
+            ("q\"b\\", "\"q\\\"b\\\\\""),
+            (
+                "\u{07}\u{08}\u{0c}\n\r\t\u{0b}",
+                "\"\\a\\b\\f\\n\\r\\t\\v\"",
+            ),
+            ("\u{01}\u{1f}\u{7f}", "\"\\x01\\x1f\\x7f\""),
+            ("é日本😀", "\"é日本😀\""),
+            (
+                "\u{a0}\u{200b}\u{2028}\u{e000}",
+                "\"\\u00a0\\u200b\\u2028\\ue000\"",
+            ),
+            ("\u{10ffff}\u{e0001}", "\"\\U0010ffff\\U000e0001\""),
+            (" ", "\" \""),
+        ];
+        for (input, want) in cases {
+            assert_eq!(quote(input), want, "input {input:?}");
+        }
+    }
+
+    #[test]
+    fn to_lower_maps_each_code_point_alone() {
+        assert_eq!(to_lower("ÉTOILE.IO"), "étoile.io");
+        assert_eq!(to_lower("İ"), "i", "Go maps U+0130 to a plain i");
+        assert_eq!(to_lower("ΣΑΣ"), "σασ", "no final sigma");
+        assert_eq!(to_lower("ﬁ"), "ﬁ");
+    }
+}

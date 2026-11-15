@@ -1,0 +1,335 @@
+{
+  "cases": [
+    {
+      "name": "zero hello",
+      "type": "hello",
+      "json": "{\"type\":\"hello\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"hostname\":\"\",\"os\":\"\",\"arch\":\"\",\"engineVersion\":\"\",\"swarmRole\":\"\",\"dockerAvailable\":false}}"
+    },
+    {
+      "name": "empty hello",
+      "type": "hello",
+      "json": "{\"type\":\"hello\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"hostname\":\"\",\"os\":\"\",\"arch\":\"\",\"engineVersion\":\"\",\"swarmRole\":\"\",\"dockerAvailable\":false}}"
+    },
+    {
+      "name": "zero heartbeat",
+      "type": "heartbeat",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"dockerAvailable\":false,\"report\":{\"version\":0}}}"
+    },
+    {
+      "name": "empty heartbeat",
+      "type": "heartbeat",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"dockerAvailable\":false,\"report\":{\"version\":0,\"compose\":{\"version\":0,\"capabilityComplete\":false,\"credentialsComplete\":false},\"disk\":{\"available\":false,\"reclaimable\":{\"images\":0,\"containers\":0,\"volumes\":0,\"buildCache\":0},\"collectedAt\":\"0001-01-01T00:00:00Z\"}}}}"
+    },
+    {
+      "name": "zero inventory.snapshot",
+      "type": "inventory.snapshot",
+      "json": "{\"type\":\"inventory.snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"collectedAt\":\"\",\"isLeader\":false,\"generation\":0,\"kinds\":null,\"nodes\":null,\"containers\":null,\"networks\":null,\"volumes\":null,\"services\":null,\"tasks\":null,\"configs\":null,\"secrets\":null}}"
+    },
+    {
+      "name": "empty inventory.snapshot",
+      "type": "inventory.snapshot",
+      "json": "{\"type\":\"inventory.snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"collectedAt\":\"\",\"isLeader\":false,\"generation\":0,\"kinds\":[],\"nodes\":[],\"containers\":[],\"networks\":[],\"volumes\":[],\"services\":[],\"tasks\":[],\"configs\":[],\"secrets\":[]}}"
+    },
+    {
+      "name": "zero inventory.delta",
+      "type": "inventory.delta",
+      "json": "{\"type\":\"inventory.delta\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"upsert\":null,\"remove\":null}}"
+    },
+    {
+      "name": "empty inventory.delta",
+      "type": "inventory.delta",
+      "json": "{\"type\":\"inventory.delta\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"upsert\":[],\"remove\":[]}}"
+    },
+    {
+      "name": "zero docker.event",
+      "type": "docker.event",
+      "json": "{\"type\":\"docker.event\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"type\":\"\",\"action\":\"\",\"actorId\":\"\",\"occurredAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "empty docker.event",
+      "type": "docker.event",
+      "json": "{\"type\":\"docker.event\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"type\":\"\",\"action\":\"\",\"actorId\":\"\",\"occurredAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "zero action.request",
+      "type": "action.request",
+      "json": "{\"type\":\"action.request\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"action\":\"\",\"targetId\":\"\"}}"
+    },
+    {
+      "name": "empty action.request",
+      "type": "action.request",
+      "json": "{\"type\":\"action.request\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"action\":\"\",\"targetId\":\"\",\"composeRefresh\":{\"version\":0,\"project\":\"\",\"service\":\"\",\"binding\":{\"imageRef\":\"\",\"platformOs\":\"\",\"platformArch\":\"\",\"registryHost\":\"\"}}}}"
+    },
+    {
+      "name": "zero action.result",
+      "type": "action.result",
+      "json": "{\"type\":\"action.result\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"status\":\"\"}}"
+    },
+    {
+      "name": "empty action.result",
+      "type": "action.result",
+      "json": "{\"type\":\"action.result\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"status\":\"\",\"error\":{\"code\":\"\",\"message\":\"\"},\"outputRef\":{},\"composeRefresh\":{\"version\":0,\"determination\":\"\",\"exitCode\":0}}}"
+    },
+    {
+      "name": "zero logs.chunk",
+      "type": "logs.chunk",
+      "json": "{\"type\":\"logs.chunk\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"streamId\":\"\",\"lines\":null}}"
+    },
+    {
+      "name": "empty logs.chunk",
+      "type": "logs.chunk",
+      "json": "{\"type\":\"logs.chunk\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"streamId\":\"\",\"lines\":[]}}"
+    },
+    {
+      "name": "zero logs.end",
+      "type": "logs.end",
+      "json": "{\"type\":\"logs.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"streamId\":\"\",\"reason\":\"\"}}"
+    },
+    {
+      "name": "empty logs.end",
+      "type": "logs.end",
+      "json": "{\"type\":\"logs.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"streamId\":\"\",\"reason\":\"\"}}"
+    },
+    {
+      "name": "zero terminal.output",
+      "type": "terminal.output",
+      "json": "{\"type\":\"terminal.output\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":null}}"
+    },
+    {
+      "name": "empty terminal.output",
+      "type": "terminal.output",
+      "json": "{\"type\":\"terminal.output\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":\"\"}}"
+    },
+    {
+      "name": "zero terminal.input",
+      "type": "terminal.input",
+      "json": "{\"type\":\"terminal.input\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":null}}"
+    },
+    {
+      "name": "empty terminal.input",
+      "type": "terminal.input",
+      "json": "{\"type\":\"terminal.input\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":\"\"}}"
+    },
+    {
+      "name": "zero terminal.resize",
+      "type": "terminal.resize",
+      "json": "{\"type\":\"terminal.resize\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"cols\":0,\"rows\":0}}"
+    },
+    {
+      "name": "empty terminal.resize",
+      "type": "terminal.resize",
+      "json": "{\"type\":\"terminal.resize\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"cols\":0,\"rows\":0}}"
+    },
+    {
+      "name": "zero terminal.started",
+      "type": "terminal.started",
+      "json": "{\"type\":\"terminal.started\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"shell\":\"\"}}"
+    },
+    {
+      "name": "empty terminal.started",
+      "type": "terminal.started",
+      "json": "{\"type\":\"terminal.started\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"shell\":\"\"}}"
+    },
+    {
+      "name": "zero terminal.end",
+      "type": "terminal.end",
+      "json": "{\"type\":\"terminal.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"reason\":\"\"}}"
+    },
+    {
+      "name": "empty terminal.end",
+      "type": "terminal.end",
+      "json": "{\"type\":\"terminal.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"reason\":\"\",\"exitCode\":0}}"
+    },
+    {
+      "name": "zero error",
+      "type": "error",
+      "json": "{\"type\":\"error\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"code\":\"\",\"message\":\"\"}}"
+    },
+    {
+      "name": "empty error",
+      "type": "error",
+      "json": "{\"type\":\"error\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"code\":\"\",\"message\":\"\"}}"
+    },
+    {
+      "name": "zero compose.projects_snapshot",
+      "type": "compose.projects_snapshot",
+      "json": "{\"type\":\"compose.projects_snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"version\":0,\"generation\":0,\"collectedAt\":\"0001-01-01T00:00:00Z\",\"complete\":false}}"
+    },
+    {
+      "name": "empty compose.projects_snapshot",
+      "type": "compose.projects_snapshot",
+      "json": "{\"type\":\"compose.projects_snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"version\":0,\"generation\":0,\"collectedAt\":\"0001-01-01T00:00:00Z\",\"complete\":false}}"
+    },
+    {
+      "name": "zero ping",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sentAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "empty ping",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sentAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "zero pong",
+      "type": "pong",
+      "json": "{\"type\":\"pong\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sentAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "empty pong",
+      "type": "pong",
+      "json": "{\"type\":\"pong\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sentAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "records zero and empty",
+      "type": "inventory.snapshot",
+      "json": "{\"type\":\"inventory.snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"collectedAt\":\"\",\"isLeader\":false,\"generation\":0,\"kinds\":null,\"nodes\":[{\"nodeId\":\"\",\"hostname\":\"\",\"role\":\"\",\"availability\":\"\",\"status\":\"\",\"managerStatus\":\"\",\"engineVersion\":\"\",\"os\":\"\",\"arch\":\"\",\"addr\":\"\",\"labels\":null,\"cpuCount\":0,\"memBytes\":0,\"collectedAt\":\"\",\"version\":0},{\"nodeId\":\"\",\"hostname\":\"\",\"role\":\"\",\"availability\":\"\",\"status\":\"\",\"managerStatus\":\"\",\"engineVersion\":\"\",\"os\":\"\",\"arch\":\"\",\"addr\":\"\",\"labels\":{},\"cpuCount\":0,\"memBytes\":0,\"collectedAt\":\"\",\"version\":0}],\"containers\":[{\"containerId\":\"\",\"name\":\"\",\"imageRef\":\"\",\"imageId\":\"\",\"imageDigest\":\"\",\"repoDigests\":null,\"status\":\"\",\"healthStatus\":\"\",\"restartCount\":0,\"ports\":null,\"labels\":null,\"nodeId\":\"\",\"composeProject\":\"\",\"composeService\":\"\",\"swarmTaskId\":\"\",\"swarmServiceId\":\"\",\"createdAt\":\"\",\"startedAt\":\"\",\"finishedAt\":\"\",\"collectedAt\":\"\",\"networks\":null,\"mounts\":null},{\"containerId\":\"\",\"name\":\"\",\"imageRef\":\"\",\"imageId\":\"\",\"imageDigest\":\"\",\"repoDigests\":[],\"status\":\"\",\"healthStatus\":\"\",\"restartCount\":0,\"ports\":[],\"labels\":{},\"nodeId\":\"\",\"composeProject\":\"\",\"composeService\":\"\",\"swarmTaskId\":\"\",\"swarmServiceId\":\"\",\"createdAt\":\"\",\"startedAt\":\"\",\"finishedAt\":\"\",\"collectedAt\":\"\",\"networks\":[],\"mounts\":[],\"exitCode\":0,\"oomKilled\":false,\"error\":\"\"}],\"networks\":[{\"networkId\":\"\",\"name\":\"\",\"driver\":\"\",\"scope\":\"\",\"ipam\":null,\"labels\":null,\"internal\":false,\"attachable\":false,\"ingress\":false,\"collectedAt\":\"\"},{\"networkId\":\"\",\"name\":\"\",\"driver\":\"\",\"scope\":\"\",\"ipam\":{},\"labels\":{},\"internal\":false,\"attachable\":false,\"ingress\":false,\"collectedAt\":\"\"}],\"volumes\":[{\"volumeName\":\"\",\"driver\":\"\",\"scope\":\"\",\"mountpoint\":\"\",\"labels\":null,\"options\":null,\"collectedAt\":\"\"},{\"volumeName\":\"\",\"driver\":\"\",\"scope\":\"\",\"mountpoint\":\"\",\"labels\":{},\"options\":{},\"collectedAt\":\"\"}],\"services\":[{\"serviceId\":\"\",\"name\":\"\",\"mode\":\"\",\"replicasDesired\":0,\"replicasRunning\":0,\"imageRef\":\"\",\"imageDigest\":\"\",\"stack\":\"\",\"ports\":null,\"labels\":null,\"collectedAt\":\"\",\"version\":0,\"updateState\":\"\",\"networkRefs\":null,\"configRefs\":null,\"secretRefs\":null},{\"serviceId\":\"\",\"name\":\"\",\"mode\":\"\",\"replicasDesired\":0,\"replicasRunning\":0,\"imageRef\":\"\",\"imageDigest\":\"\",\"stack\":\"\",\"ports\":[],\"labels\":{},\"collectedAt\":\"\",\"version\":0,\"updateState\":\"\",\"networkRefs\":[],\"configRefs\":[],\"secretRefs\":[]}],\"tasks\":[{\"taskId\":\"\",\"serviceId\":\"\",\"nodeId\":\"\",\"slot\":0,\"imageRef\":\"\",\"imageDigest\":\"\",\"currentState\":\"\",\"desiredState\":\"\",\"error\":\"\",\"exitCode\":null,\"containerId\":\"\",\"collectedAt\":\"\",\"createdAt\":\"\",\"startedAt\":\"\",\"finishedAt\":\"\",\"version\":0},{\"taskId\":\"\",\"serviceId\":\"\",\"nodeId\":\"\",\"slot\":0,\"imageRef\":\"\",\"imageDigest\":\"\",\"currentState\":\"\",\"desiredState\":\"\",\"error\":\"\",\"exitCode\":0,\"containerId\":\"\",\"collectedAt\":\"\",\"createdAt\":\"\",\"startedAt\":\"\",\"finishedAt\":\"\",\"version\":0}],\"configs\":[{\"configId\":\"\",\"name\":\"\",\"labels\":null,\"createdAt\":\"\",\"updatedAt\":\"\",\"collectedAt\":\"\",\"version\":0},{\"configId\":\"\",\"name\":\"\",\"labels\":{},\"createdAt\":\"\",\"updatedAt\":\"\",\"collectedAt\":\"\",\"version\":0}],\"secrets\":[{\"secretId\":\"\",\"name\":\"\",\"labels\":null,\"createdAt\":\"\",\"updatedAt\":\"\",\"collectedAt\":\"\",\"version\":0},{\"secretId\":\"\",\"name\":\"\",\"labels\":{},\"createdAt\":\"\",\"updatedAt\":\"\",\"collectedAt\":\"\",\"version\":0}]}}"
+    },
+    {
+      "name": "heartbeat nested zero",
+      "type": "heartbeat",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"dockerAvailable\":false,\"report\":{\"version\":0,\"compose\":{\"version\":0,\"projects\":[{\"projectName\":\"\",\"refreshEligible\":false},{\"projectName\":\"\",\"refreshEligible\":false,\"invocation\":{\"plugin\":\"\",\"workingDir\":\"\"}}],\"capabilityComplete\":false,\"credentialsComplete\":false},\"disk\":{\"available\":false,\"reclaimable\":{\"images\":0,\"containers\":0,\"volumes\":0,\"buildCache\":0},\"collectedAt\":\"0001-01-01T00:00:00Z\"}}}}"
+    },
+    {
+      "name": "compose declarations zero and empty",
+      "type": "compose.projects_snapshot",
+      "json": "{\"type\":\"compose.projects_snapshot\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"version\":0,\"generation\":0,\"collectedAt\":\"0001-01-01T00:00:00Z\",\"complete\":false,\"projects\":[{\"project\":\"\"},{\"project\":\"\"}]}}"
+    },
+    {
+      "name": "action result nested zero",
+      "type": "action.result",
+      "json": "{\"type\":\"action.result\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"status\":\"\",\"error\":{\"code\":\"\",\"message\":\"\"},\"outputRef\":{},\"composeRefresh\":{\"version\":0,\"determination\":\"\",\"exitCode\":0,\"instances\":[{\"containerId\":\"\",\"number\":0},{\"containerId\":\"\",\"number\":0}]}}}"
+    },
+    {
+      "name": "action request nested zero",
+      "type": "action.request",
+      "json": "{\"type\":\"action.request\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"action\":\"\",\"targetId\":\"\",\"composeRefresh\":{\"version\":0,\"project\":\"\",\"service\":\"\",\"binding\":{\"imageRef\":\"\",\"platformOs\":\"\",\"platformArch\":\"\",\"registryHost\":\"\"}}}}"
+    },
+    {
+      "name": "terminal probes",
+      "type": "terminal.started",
+      "json": "{\"type\":\"terminal.started\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"shell\":\"\",\"tried\":[{\"path\":\"\",\"found\":false},{\"path\":\"/bin/sh\",\"found\":true}]}}"
+    },
+    {
+      "name": "log lines",
+      "type": "logs.chunk",
+      "json": "{\"type\":\"logs.chunk\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"streamId\":\"\",\"lines\":[{\"ts\":\"\",\"stream\":\"\",\"line\":\"\"},{\"ts\":\"\",\"stream\":\"\",\"line\":\"\",\"task\":\"t\",\"slot\":2,\"node\":\"n\"}]}}"
+    },
+    {
+      "name": "delta upsert",
+      "type": "inventory.delta",
+      "json": "{\"type\":\"inventory.delta\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"upsert\":[{\"a\":\"x\",\"b\":1}],\"remove\":[{\"kind\":\"\",\"id\":\"\"}]}}"
+    },
+    {
+      "name": "disk extremes",
+      "type": "heartbeat",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"dockerAvailable\":false,\"report\":{\"version\":0,\"disk\":{\"available\":false,\"totalBytes\":-1,\"usedBytes\":9223372036854775807,\"collectedAt\":\"0001-01-01T00:00:00Z\"}}}}"
+    },
+    {
+      "name": "escaped text",
+      "type": "error",
+      "json": "{\"type\":\"error\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"code\":\"\\u003ca\\u003e\\u0026b \\u2028\\u2029 \\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u001b\\u001f \\\"q\\\" \\\\  é 日本 😀\",\"message\":\"\\u003ca\\u003e\\u0026b \\u2028\\u2029 \\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u001b\\u001f \\\"q\\\" \\\\  é 日本 😀\"}}"
+    },
+    {
+      "name": "escaped map keys",
+      "type": "action.request",
+      "json": "{\"type\":\"action.request\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"operationId\":\"\",\"action\":\"\",\"targetId\":\"\",\"params\":{\"\\u003ca\\u003e\\u0026b \\u2028\\u2029 \\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u001b\\u001f \\\"q\\\" \\\\  é 日本 😀\":\"\\u003ca\\u003e\\u0026b \\u2028\\u2029 \\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u001b\\u001f \\\"q\\\" \\\\  é 日本 😀\",\"B\":\"3\",\"a\":\"2\",\"b\":\"1\",\"é\":\"4\"}}}"
+    },
+    {
+      "name": "bytes",
+      "type": "terminal.output",
+      "json": "{\"type\":\"terminal.output\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":\"AAEC/v8=\"}}"
+    },
+    {
+      "name": "bytes one",
+      "type": "terminal.input",
+      "json": "{\"type\":\"terminal.input\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":\"YQ==\"}}"
+    },
+    {
+      "name": "bytes two",
+      "type": "terminal.input",
+      "json": "{\"type\":\"terminal.input\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"data\":\"YWI=\"}}"
+    },
+    {
+      "name": "zero exit code",
+      "type": "terminal.end",
+      "json": "{\"type\":\"terminal.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"reason\":\"\",\"exitCode\":0}}"
+    },
+    {
+      "name": "negative exit code",
+      "type": "terminal.end",
+      "json": "{\"type\":\"terminal.end\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"sessionId\":\"\",\"reason\":\"\",\"exitCode\":-1}}"
+    },
+    {
+      "name": "time 2026-01-02T03:04:05.12Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05.12Z\",\"payload\":{\"sentAt\":\"2026-01-02T03:04:05.12Z\"}}"
+    },
+    {
+      "name": "time 2026-01-02T03:04:05.000000001Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05.000000001Z\",\"payload\":{\"sentAt\":\"2026-01-02T03:04:05.000000001Z\"}}"
+    },
+    {
+      "name": "time 2026-01-02T03:04:05.0000001Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05.0000001Z\",\"payload\":{\"sentAt\":\"2026-01-02T03:04:05.0000001Z\"}}"
+    },
+    {
+      "name": "time 2026-01-02T03:04:05.999999999Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05.999999999Z\",\"payload\":{\"sentAt\":\"2026-01-02T03:04:05.999999999Z\"}}"
+    },
+    {
+      "name": "time 2026-06-30T23:59:59.5+05:30",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-06-30T23:59:59.5+05:30\",\"payload\":{\"sentAt\":\"2026-06-30T23:59:59.5+05:30\"}}"
+    },
+    {
+      "name": "time 2026-06-30T23:59:59-00:30",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"2026-06-30T23:59:59-00:30\",\"payload\":{\"sentAt\":\"2026-06-30T23:59:59-00:30\"}}"
+    },
+    {
+      "name": "time 1890-06-30T23:59:59+01:15",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"1890-06-30T23:59:59+01:15\",\"payload\":{\"sentAt\":\"1890-06-30T23:59:59+01:15\"}}"
+    },
+    {
+      "name": "time 0001-01-01T00:00:00Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"0001-01-01T00:00:00Z\",\"payload\":{\"sentAt\":\"0001-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "time 9999-12-31T23:59:59.999999999Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"9999-12-31T23:59:59.999999999Z\",\"payload\":{\"sentAt\":\"9999-12-31T23:59:59.999999999Z\"}}"
+    },
+    {
+      "name": "time 0000-01-01T00:00:00Z",
+      "type": "ping",
+      "json": "{\"type\":\"ping\",\"id\":\"id\",\"ts\":\"0000-01-01T00:00:00Z\",\"payload\":{\"sentAt\":\"0000-01-01T00:00:00Z\"}}"
+    },
+    {
+      "name": "raw payload compacted",
+      "type": "",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":{\"a\":\"\\u003cx\\u003e\\u0026\\u2028\",\"b\":[1,2.50]}}"
+    },
+    {
+      "name": "no payload",
+      "type": "",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\"}"
+    },
+    {
+      "name": "null payload",
+      "type": "",
+      "json": "{\"type\":\"heartbeat\",\"id\":\"id\",\"ts\":\"2026-01-02T03:04:05Z\",\"payload\":null}"
+    }
+  ],
+  "generator": "TestPortGenWireEncoding",
+  "go": "go1.26.11",
+  "refused": {
+    "offset +24:00": "json: error calling MarshalJSON for type time.Time: Time.MarshalJSON: timezone hour outside of range [0,23]",
+    "year 10000": "json: error calling MarshalJSON for type time.Time: Time.MarshalJSON: year outside of range [0,9999]"
+  }
+}

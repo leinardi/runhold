@@ -28,5 +28,23 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+# Go's []byte on the wire is padded standard base64.
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+# The wire timestamps.
+jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+# The image reference grammar (distribution/reference) and the redaction patterns, as Go's RE2
+# runs them: leftmost-first, ASCII classes spelled out.
+regex = { version = "1.13.1", default-features = false, features = ["perf", "std"] }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+# raw_value for the envelope payload (json.RawMessage); arbitrary_precision so that a number in an
+# inspect document keeps its exact spelling, as Go's Decoder.UseNumber does.
+serde_json = { version = "1.0.154", default-features = false, features = [
+    "arbitrary_precision",
+    "raw_value",
+    "std",
+] }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+
 [lints]
 workspace = true

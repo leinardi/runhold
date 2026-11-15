@@ -19,8 +19,19 @@
 
 //! The wire protocol and the shared vocabulary of both binaries.
 //!
-//! A stub until the milestone that ports it (docs/rust-port.md, Workspace layout). It will hold
-//! the wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and
-//! the vocabulary both binaries share: compose determinations and audit classes, prune and stats
-//! DTOs, accounting enums, the labels, image references and platforms, `redact` and workload ids.
-//! It links no async runtime, no Docker SDK and no database.
+//! It holds the wire envelope `{type,id,ts,payload}`, every message and payload and
+//! `PROTOCOL_VERSION` ([`wire`]), Go's JSON encoding of them ([`go_json`]), and the vocabulary both
+//! binaries share: the labels ([`labels`]), image references ([`image`]), platforms
+//! ([`platform`]), registry hosts ([`registry`]) and the redaction of free text and inspect
+//! documents ([`redact`]). It links no async runtime, no Docker SDK and no database.
+
+mod go_enum;
+pub mod go_json;
+pub mod go_text;
+pub mod image;
+pub mod labels;
+mod pattern;
+pub mod platform;
+pub mod redact;
+pub mod registry;
+pub mod wire;

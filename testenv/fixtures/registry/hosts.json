@@ -1,0 +1,319 @@
+{
+  "generator": "TestPortGenHostnorm",
+  "go": "go1.26.11",
+  "module": "github.com/google/go-containerregistry v0.22.1",
+  "rows": [
+    {
+      "input": "",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "   ",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "docker.io",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "index.docker.io",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "registry-1.docker.io",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "https://index.docker.io/v1/",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "https://index.docker.io/v1",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "GHCR.IO",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "https://ghcr.io/",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "http://ghcr.io//",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "registry.example.com:5000",
+      "output": "registry.example.com:5000"
+    },
+    {
+      "input": "not a host/with spaces",
+      "error": "registry host \"not a host/with spaces\": registries must be valid RFC 3986 URI authorities: not a host/with spaces"
+    },
+    {
+      "input": "https://",
+      "error": "registry host \"https://\": strips down to an empty authority"
+    },
+    {
+      "input": "http:///",
+      "error": "registry host \"http:///\": strips down to an empty authority"
+    },
+    {
+      "input": "/",
+      "error": "registry host \"/\": strips down to an empty authority"
+    },
+    {
+      "input": "//",
+      "error": "registry host \"//\": strips down to an empty authority"
+    },
+    {
+      "input": "HTTPS://GHCR.IO",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "https://https://x",
+      "error": "registry host \"https://https://x\": registries must be valid RFC 3986 URI authorities: https://x"
+    },
+    {
+      "input": " ghcr.io ",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "\tghcr.io\n",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "ghcr.io:",
+      "output": "ghcr.io:"
+    },
+    {
+      "input": "ghcr.io:abc",
+      "error": "registry host \"ghcr.io:abc\": registries must be valid RFC 3986 URI authorities: ghcr.io:abc"
+    },
+    {
+      "input": "ghcr.io:5000:6000",
+      "output": "ghcr.io:5000:6000"
+    },
+    {
+      "input": "a:1:2",
+      "output": "a:1:2"
+    },
+    {
+      "input": "[::1]",
+      "output": "[::1]"
+    },
+    {
+      "input": "[::1]:5000",
+      "output": "[::1]:5000"
+    },
+    {
+      "input": "[::1]:",
+      "output": "[::1]:"
+    },
+    {
+      "input": "[::1]x",
+      "error": "registry host \"[::1]x\": registries must be valid RFC 3986 URI authorities: [::1]x"
+    },
+    {
+      "input": "[::1",
+      "error": "registry host \"[::1\": registries must be valid RFC 3986 URI authorities: [::1"
+    },
+    {
+      "input": "::1",
+      "output": "::1"
+    },
+    {
+      "input": "[127.0.0.1]",
+      "error": "registry host \"[127.0.0.1]\": registries must be valid RFC 3986 URI authorities: [127.0.0.1]"
+    },
+    {
+      "input": "[::ffff:127.0.0.1]",
+      "output": "[::ffff:127.0.0.1]"
+    },
+    {
+      "input": "[fe80::1%25eth0]",
+      "error": "registry host \"[fe80::1%25eth0]\": registries must be valid RFC 3986 URI authorities: [fe80::1%25eth0]"
+    },
+    {
+      "input": "[fe80::1%eth0]",
+      "error": "registry host \"[fe80::1%eth0]\": registries must be valid RFC 3986 URI authorities: [fe80::1%eth0]"
+    },
+    {
+      "input": "a[b]",
+      "error": "registry host \"a[b]\": registries must be valid RFC 3986 URI authorities: a[b]"
+    },
+    {
+      "input": "[x]",
+      "error": "registry host \"[x]\": registries must be valid RFC 3986 URI authorities: [x]"
+    },
+    {
+      "input": "[1:2:3:4:5:6:7:8:9]",
+      "error": "registry host \"[1:2:3:4:5:6:7:8:9]\": registries must be valid RFC 3986 URI authorities: [1:2:3:4:5:6:7:8:9]"
+    },
+    {
+      "input": "user@ghcr.io",
+      "error": "registry host \"user@ghcr.io\": registries must be valid RFC 3986 URI authorities: user@ghcr.io"
+    },
+    {
+      "input": "ghcr.io?x",
+      "error": "registry host \"ghcr.io?x\": registries must be valid RFC 3986 URI authorities: ghcr.io?x"
+    },
+    {
+      "input": "ghcr.io#x",
+      "error": "registry host \"ghcr.io#x\": registries must be valid RFC 3986 URI authorities: ghcr.io#x"
+    },
+    {
+      "input": "ghcr.io/path",
+      "error": "registry host \"ghcr.io/path\": registries must be valid RFC 3986 URI authorities: ghcr.io/path"
+    },
+    {
+      "input": "gh%20cr.io",
+      "error": "registry host \"gh%20cr.io\": registries must be valid RFC 3986 URI authorities: gh%20cr.io"
+    },
+    {
+      "input": "gh%41cr.io",
+      "error": "registry host \"gh%41cr.io\": registries must be valid RFC 3986 URI authorities: gh%41cr.io"
+    },
+    {
+      "input": "gh%c3%a9.io",
+      "error": "registry host \"gh%c3%a9.io\": registries must be valid RFC 3986 URI authorities: gh%c3%a9.io"
+    },
+    {
+      "input": "gh%zz.io",
+      "error": "registry host \"gh%zz.io\": registries must be valid RFC 3986 URI authorities: gh%zz.io"
+    },
+    {
+      "input": "gh cr.io",
+      "error": "registry host \"gh cr.io\": registries must be valid RFC 3986 URI authorities: gh cr.io"
+    },
+    {
+      "input": "gh{cr}.io",
+      "error": "registry host \"gh{cr}.io\": registries must be valid RFC 3986 URI authorities: gh{cr}.io"
+    },
+    {
+      "input": "gh|cr.io",
+      "error": "registry host \"gh|cr.io\": registries must be valid RFC 3986 URI authorities: gh|cr.io"
+    },
+    {
+      "input": "gh\\cr.io",
+      "error": "registry host \"gh\\\\cr.io\": registries must be valid RFC 3986 URI authorities: gh\\cr.io"
+    },
+    {
+      "input": "gh^cr.io",
+      "error": "registry host \"gh^cr.io\": registries must be valid RFC 3986 URI authorities: gh^cr.io"
+    },
+    {
+      "input": "gh`cr.io",
+      "error": "registry host \"gh`cr.io\": registries must be valid RFC 3986 URI authorities: gh`cr.io"
+    },
+    {
+      "input": "gh!$\u0026'()*+,;=cr.io",
+      "output": "gh!$\u0026'()*+,;=cr.io"
+    },
+    {
+      "input": "gh\u003ccr\u003e\".io",
+      "output": "gh\u003ccr\u003e\".io"
+    },
+    {
+      "input": "gh~_-.io",
+      "output": "gh~_-.io"
+    },
+    {
+      "input": "gh\u0001.io",
+      "error": "registry host \"gh\\x01.io\": registries must be valid RFC 3986 URI authorities: gh\u0001.io"
+    },
+    {
+      "input": "gh.io",
+      "error": "registry host \"gh\\x7f.io\": registries must be valid RFC 3986 URI authorities: gh.io"
+    },
+    {
+      "input": "ÉTOILE.io",
+      "output": "étoile.io"
+    },
+    {
+      "input": "étoile.io",
+      "output": "étoile.io"
+    },
+    {
+      "input": "İ.io",
+      "output": "i.io"
+    },
+    {
+      "input": "ΣΑΣ.io",
+      "output": "σασ.io"
+    },
+    {
+      "input": "ﬁ.io",
+      "output": "ﬁ.io"
+    },
+    {
+      "input": " ghcr.io",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "ghcr.io ",
+      "output": "ghcr.io"
+    },
+    {
+      "input": "\u2028",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "​.io",
+      "output": "​.io"
+    },
+    {
+      "input": "😀.io",
+      "output": "😀.io"
+    },
+    {
+      "input": "localhost",
+      "output": "localhost"
+    },
+    {
+      "input": "LOCALHOST:5000",
+      "output": "localhost:5000"
+    },
+    {
+      "input": "127.0.0.1:5000",
+      "output": "127.0.0.1:5000"
+    },
+    {
+      "input": "Docker.IO",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "https://docker.io",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "http://registry-1.docker.io/",
+      "output": "index.docker.io"
+    },
+    {
+      "input": "index.docker.io/v2",
+      "error": "registry host \"index.docker.io/v2\": registries must be valid RFC 3986 URI authorities: index.docker.io/v2"
+    },
+    {
+      "input": "a@",
+      "error": "registry host \"a@\": registries must be valid RFC 3986 URI authorities: a@"
+    },
+    {
+      "input": "@",
+      "error": "registry host \"@\": registries must be valid RFC 3986 URI authorities: @"
+    },
+    {
+      "input": ":",
+      "output": ":"
+    },
+    {
+      "input": "[",
+      "error": "registry host \"[\": registries must be valid RFC 3986 URI authorities: ["
+    },
+    {
+      "input": "]",
+      "output": "]"
+    }
+  ]
+}
