@@ -237,8 +237,11 @@ pub(crate) fn sorted_map_opt<S: serde::Serializer>(
     }
 }
 
-/// A JSON value written with every object's keys in Go's sorted order.
-pub(crate) struct Sorted<'value>(pub(crate) &'value serde_json::Value);
+/// A JSON value written with every object's keys in Go's sorted order, whatever order the
+/// value holds them in (`serde_json` keeps insertion order once a crate in the graph enables
+/// `preserve_order`).
+#[derive(Clone, Copy, Debug)]
+pub struct Sorted<'value>(pub &'value serde_json::Value);
 
 impl Serialize for Sorted<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

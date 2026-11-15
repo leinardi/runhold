@@ -1,0 +1,46 @@
+[
+  {
+    "ID": "svc-current",
+    "Version": {"Index": 7},
+    "Spec": {
+      "Name": "current",
+      "TaskTemplate": {
+        "ContainerSpec": {"Image": "nginx:1.27"},
+        "Networks": [{"Target": "net-current"}]
+      },
+      "Mode": {"Replicated": {"Replicas": 1}}
+    },
+    "Endpoint": {"VirtualIPs": [{"NetworkID": "net-current", "Addr": "10.0.1.2/24"}]},
+    "ServiceStatus": {"RunningTasks": 1, "DesiredTasks": 1, "CompletedTasks": 0}
+  },
+  {
+    "ID": "svc-legacy",
+    "Version": {"Index": 8},
+    "Spec": {
+      "Name": "legacy",
+      "TaskTemplate": {"ContainerSpec": {"Image": "nginx:1.27"}},
+      "Mode": {"Replicated": {"Replicas": 1}},
+      "Networks": [{"Target": "net-legacy"}]
+    },
+    "Endpoint": {},
+    "ServiceStatus": {"RunningTasks": 1, "DesiredTasks": 1, "CompletedTasks": 0}
+  },
+  {
+    "ID": "svc-rolling",
+    "Version": {"Index": 9},
+    "Spec": {
+      "Name": "rolling",
+      "TaskTemplate": {"ContainerSpec": {"Image": "nginx:1.28"}},
+      "Mode": {"Replicated": {"Replicas": 2}}
+    },
+    "PreviousSpec": {
+      "Name": "rolling",
+      "TaskTemplate": {"ContainerSpec": {"Image": "nginx:1.27"}},
+      "Mode": {"Replicated": {"Replicas": 2}},
+      "Networks": [{"Target": "net-previous"}]
+    },
+    "Endpoint": {},
+    "UpdateStatus": {"State": "updating", "Message": "update in progress"},
+    "ServiceStatus": {"RunningTasks": 2, "DesiredTasks": 2, "CompletedTasks": 0}
+  }
+]

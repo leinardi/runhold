@@ -1,0 +1,161 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! A failed Docker call, with Go's text: the operation's prefix (`docker info: `), then what moby's
+//! client says (`Error response from daemon: <the engine's message>`, `context deadline exceeded`,
+//! `context canceled`), and the kind a caller acts on, which Go asks of `errdefs`.
+
+use std::fmt;
+
+use docker_client::bollard::errors::Error as BollardError;
+
+/// What a caller does with a failed call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ErrorKind {
+    /// The engine answered 404, or the ID could not name anything (`errdefs.IsNotFound`).
+    NotFound,
+    /// The engine answered 409 (`errdefs.IsConflict`).
+    Conflict,
+    /// The call's bound passed (`context.DeadlineExceeded`).
+    Timeout,
+    /// The engine could not be reached, or the connection broke.
+    Unavailable,
+    /// The caller cancelled the call (`context.Canceled`).
+    Cancelled,
+    /// The service's spec has no container, so it writes no log to read
+    /// (`ErrServiceLogsUnsupported`).
+    ServiceLogsUnsupported,
+    /// Anything else: another engine answer, an answer that does not decode, a setting refused.
+    Other,
+}
+
+/// A failed Docker call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error {
+    kind: ErrorKind,
+    message: String,
+}
+
+impl Error {
+    /// An error of `kind` with `message` as its whole text.
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    /// The failure of a call, `context: <moby's text>` (Go's `fmt.Errorf("context: %w", err)`).
+    pub(crate) fn call(context: &str, error: &docker_client::Error) -> Self {
+        Self::new(
+            kind_of(error.kind()),
+            format!("{context}: {}", moby_text(error)),
+        )
+    }
+
+    /// The failure of a call Go passes on unwrapped, moby's text alone.
+    pub(crate) fn bare(error: &docker_client::Error) -> Self {
+        Self::new(kind_of(error.kind()), moby_text(error))
+    }
+
+    /// An answer that does not decode as Go's types do.
+    pub(crate) fn decode(context: &str, error: &serde_json::Error) -> Self {
+        Self::new(ErrorKind::Other, format!("{context}: {error}"))
+    }
+
+    /// The same error under one more prefix, its kind kept.
+    #[must_use]
+    pub(crate) fn wrap(self, context: &str) -> Self {
+        Self::new(self.kind, format!("{context}: {}", self.message))
+    }
+
+    /// The kind of failure.
+    #[must_use]
+    pub const fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+
+    /// Whether the engine said the object is not there.
+    #[must_use]
+    pub fn is_not_found(&self) -> bool {
+        self.kind == ErrorKind::NotFound
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// moby's `checkResponseErr` for a refusal docker-client read as `message`: the body's `message`,
+/// or the body itself when it has none.
+fn refusal_text(status: u16, message: &str) -> String {
+    let reason = http::StatusCode::from_u16(status)
+        .ok()
+        .and_then(|code| code.canonical_reason())
+        .unwrap_or_default();
+    if message.is_empty() {
+        return format!(
+            "request returned {status} {reason}; check if the server supports the requested API \
+             version"
+        );
+    }
+    // A JSON object as the message is a JSON body without one, which docker-client passes on
+    // whole.
+    if serde_json::from_str::<serde_json::Value>(message).is_ok_and(|body| body.is_object()) {
+        return format!(
+            "Error response from daemon: API returned a {status} ({reason}) but provided no \
+             error-message"
+        );
+    }
+    format!("Error response from daemon: {}", message.trim())
+}
+
+const fn kind_of(kind: docker_client::ErrorKind) -> ErrorKind {
+    match kind {
+        docker_client::ErrorKind::NotFound => ErrorKind::NotFound,
+        docker_client::ErrorKind::Conflict => ErrorKind::Conflict,
+        docker_client::ErrorKind::Timeout => ErrorKind::Timeout,
+        docker_client::ErrorKind::Unavailable => ErrorKind::Unavailable,
+        docker_client::ErrorKind::Cancelled => ErrorKind::Cancelled,
+        docker_client::ErrorKind::Other => ErrorKind::Other,
+    }
+}
+
+/// What moby's client says for `error`: the engine's refusal as `Error response from daemon:
+/// <message>`, a passed bound as `context deadline exceeded`, a cancellation as `context
+/// canceled`, and docker-client's own text for the rest (the connection's failure is worded by
+/// hyper, not Go's `net` package).
+fn moby_text(error: &docker_client::Error) -> String {
+    match (error.kind(), error.engine()) {
+        (
+            _,
+            Some(BollardError::DockerResponseServerError {
+                status_code,
+                message,
+            }),
+        ) => refusal_text(*status_code, message),
+        (docker_client::ErrorKind::Timeout, _) => "context deadline exceeded".to_owned(),
+        (docker_client::ErrorKind::Cancelled, _) => "context canceled".to_owned(),
+        _ => error.to_string(),
+    }
+}

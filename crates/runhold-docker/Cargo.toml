@@ -28,5 +28,25 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+# Wall-clock stamps (collectedAt) through the injected clock.
+clock.workspace = true
+# The connection, negotiation, the raw reads, the event stream and, from M3 phase 3, exec, logs,
+# stats and the raw service spec. tcp and tls for DOCKER_HOST and DOCKER_TLS_VERIFY.
+docker-client = { workspace = true, features = ["raw-get", "tcp", "tls"] }
+futures-util = { version = "0.3.34", default-features = false }
+# The reason phrase moby's client writes for a refusal with no message.
+http = { version = "1.5.0", default-features = false, features = ["std"] }
+jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+runhold-protocol = { path = "../runhold-protocol" }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "sync", "time"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+docker-client = { workspace = true, features = ["raw-get", "tcp", "test-util", "tls"] }
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt", "sync", "time"] }
+
 [lints]
 workspace = true

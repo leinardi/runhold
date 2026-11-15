@@ -28,8 +28,14 @@
 //! - No source under a `src/` outside those two crates names `bollard` or `docker_client`, in code
 //!   or in a comment, `extern crate` included.
 //!
-//! M3 phase 2 adds the client-call rules inside `runhold-docker`. Each rule is a function over the
-//! files' text, so each has a negative control.
+//! - Inside `runhold-docker`, docker-client's transport (its raw reads, ping, connection, event
+//!   stream and streaming modules) is called in `client.rs` and `events.rs` alone, so every other
+//!   module reaches the engine through the client's methods; and no source builds a request or
+//!   names an HTTP method. How each module puts an ID into its path is not checked here: the
+//!   reads' tests pin each path on the wire. M3 phase 3 lists the mutations, each reviewed
+//!   against the IaC-safety invariant.
+//!
+//! Each rule is a function over the files' text, so each has a negative control.
 
 use std::sync::LazyLock;
 
@@ -45,6 +51,55 @@ const DEPENDENCY_TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-
 
 static SDK_NAMED: LazyLock<Regex> =
     LazyLock::new(|| repo_meta::pattern(r"\b(bollard|docker_client|docker-client)\b"));
+
+/// The Docker crate's sources, and its two that may call docker-client's transport.
+const DOCKER_SRC: &str = "crates/runhold-docker/src/";
+const TRANSPORT_FILES: &[&str] = &["client.rs", "events.rs"];
+
+/// A call into docker-client's transport: a raw read, the event stream, a connection or a
+/// negotiation, or one of the streaming modules.
+static TRANSPORT_CALL: LazyLock<Regex> = LazyLock::new(|| {
+    repo_meta::pattern(
+        r"\b(raw_get::get|events_established|connect|negotiate|exec::\w+|logs::\w+|stats::\w+|attach::\w+|raw_spec::\w+)\s*\(",
+    )
+});
+/// A request built by hand, or an HTTP method named.
+static REQUEST_BUILT: LazyLock<Regex> =
+    LazyLock::new(|| repo_meta::pattern(r"\b(Method::[A-Z]+|Request::builder|http::Request)\b"));
+
+/// The client-call rule over the Docker crate's non-test sources, `(path, text)` pairs: one
+/// message per line that breaks it.
+fn client_call_violations(sources: &[(&str, &str)]) -> Vec<String> {
+    let mut violations = Vec::new();
+    for (path, text) in sources {
+        let Some(file) = path.strip_prefix(DOCKER_SRC) else {
+            continue;
+        };
+        let transport_allowed = TRANSPORT_FILES.contains(&file);
+        for (index, line) in production_lines(text) {
+            let code = line.split("//").next().unwrap_or_default();
+            if !transport_allowed && TRANSPORT_CALL.is_match(code) {
+                violations.push(format!(
+                    "{path}:{index}: calls docker-client's transport outside {}",
+                    TRANSPORT_FILES.join(" and ")
+                ));
+            }
+            if REQUEST_BUILT.is_match(code) {
+                violations.push(format!("{path}:{index}: builds a request by hand"));
+            }
+        }
+    }
+    violations
+}
+
+/// The lines of `text` before its first `#[cfg(test)]`, numbered from 1: a module's tests close
+/// it, so what follows is test code.
+fn production_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.lines()
+        .take_while(|line| line.trim() != "#[cfg(test)]")
+        .enumerate()
+        .map(|(index, line)| (index + 1, line))
+}
 
 /// One dependency entry: the table it sits in, its key, the crate it names (its `package` if
 /// renamed) and whether it inherits the root's entry (`workspace = true`).
@@ -224,6 +279,93 @@ fn only_the_docker_crate_and_the_harness_depend_on_the_sdk() {
 fn no_other_source_names_the_sdk() {
     let violations = source_violations(&borrowed(&member_sources()));
     assert!(violations.is_empty(), "{}", violations.join("\n"));
+}
+
+/// The Docker crate's non-test sources (its `*_tests.rs` files are test modules).
+fn docker_sources() -> Vec<(String, String)> {
+    let repo = meta::repo();
+    let files: Vec<String> = repo
+        .files_under("crates/runhold-docker/src", &[".rs"])
+        .into_iter()
+        .filter(|path| !path.ends_with("_tests.rs") && !path.ends_with("test_support.rs"))
+        .collect();
+    assert!(
+        !files.is_empty() && files.iter().all(|path| path.starts_with(DOCKER_SRC)),
+        "the runhold-docker sources are not where the rule looks: {files:?}"
+    );
+    repo.read_all(&files)
+}
+
+#[test]
+fn the_docker_crate_calls_the_engine_only_through_its_client() {
+    let violations = client_call_violations(&borrowed(&docker_sources()));
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
+}
+
+/// Negative controls for the client-call rule: each line escapes it one way outside the transport
+/// files; the same transport calls inside them, in a comment, or in a test module pass.
+#[test]
+fn the_client_call_rule_rejects_each_escape() {
+    for (line, want) in [
+        (
+            "    let body = docker_client::raw_get::get(&config, \"/x\", \"\", t, &c).await?;",
+            "calls docker-client's transport outside client.rs and events.rs",
+        ),
+        (
+            "    let stream = events_established(&config, None, t, &c).await?;",
+            "calls docker-client's transport outside client.rs and events.rs",
+        ),
+        (
+            "    let docker = docker_client::connect(config)?;",
+            "calls docker-client's transport outside client.rs and events.rs",
+        ),
+        (
+            "    let output = exec::start(&config, id).await?;",
+            "calls docker-client's transport outside client.rs and events.rs",
+        ),
+        (
+            "    let request = Request::builder().method(Method::POST);",
+            "builds a request by hand",
+        ),
+    ] {
+        let violations = client_call_violations(&[("crates/runhold-docker/src/services.rs", line)]);
+        assert!(
+            violations.iter().any(|violation| violation
+                == &format!("crates/runhold-docker/src/services.rs:1: {want}")),
+            "{line}: {violations:?}"
+        );
+    }
+    let passes = [
+        (
+            "crates/runhold-docker/src/client.rs",
+            "    raw_get::get(&config, path, query, t, &c).await",
+        ),
+        (
+            "crates/runhold-docker/src/events.rs",
+            "    let stream = events_established(&c, None, t, &x).await?;",
+        ),
+        (
+            "crates/runhold-docker/src/services.rs",
+            "    // raw_get::get( is only called by the client",
+        ),
+        (
+            "crates/runhold-docker/src/services.rs",
+            "#[cfg(test)]\nmod tests {\n    let _ = raw_get::get(&c, \"/x\", \"\", t, &k);\n}",
+        ),
+        (
+            "crates/runhold-agent/src/lib.rs",
+            "    let _ = connect(config);",
+        ),
+    ];
+    assert_eq!(client_call_violations(&passes), Vec::<String>::new());
+    // A hand-built request is refused in the transport files too.
+    assert_eq!(
+        client_call_violations(&[(
+            "crates/runhold-docker/src/client.rs",
+            "let m = Method::GET;"
+        )]),
+        ["crates/runhold-docker/src/client.rs:1: builds a request by hand"]
+    );
 }
 
 const ROOT_OK: &str = "[workspace]\nmembers = []\n[workspace.dependencies]\n\

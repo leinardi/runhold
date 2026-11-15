@@ -1,0 +1,62 @@
+{
+  "LayersSize": 6000,
+  "Images": [
+    {"Containers": 1, "Created": 1700000000, "Id": "sha256:img1", "Labels": {}, "ParentId": "",
+     "RepoDigests": [], "RepoTags": ["a:1"], "SharedSize": 4000, "Size": 5000},
+    {"Containers": 0, "Created": 1700000000, "Id": "sha256:img2", "Labels": {}, "ParentId": "",
+     "RepoDigests": [], "RepoTags": ["b:1"], "SharedSize": 4000, "Size": 5000},
+    {"Containers": 2, "Created": 1700000000, "Id": "sha256:img3", "Labels": {}, "ParentId": "",
+     "RepoDigests": [], "RepoTags": ["c:1"], "SharedSize": -1, "Size": -1}
+  ],
+  "Containers": [
+    {"Id": "c-run", "Names": ["/a"], "Image": "a:1", "ImageID": "sha256:img1", "Command": "",
+     "Created": 1700000000, "Ports": [], "SizeRw": 100, "SizeRootFs": 5100, "Labels": {},
+     "State": "running", "Status": "Up", "HostConfig": {"NetworkMode": "bridge"},
+     "NetworkSettings": {"Networks": {}}, "Mounts": []},
+    {"Id": "c-old", "Names": ["/b"], "Image": "a:1", "ImageID": "sha256:img1", "Command": "",
+     "Created": 1700000000, "Ports": [], "SizeRw": 250, "SizeRootFs": 5250, "Labels": {},
+     "State": "exited", "Status": "Exited", "HostConfig": {"NetworkMode": "bridge"},
+     "NetworkSettings": {"Networks": {}}, "Mounts": []},
+    {"Id": "c-created", "Names": ["/c"], "Image": "a:1", "ImageID": "sha256:img1", "Command": "",
+     "Created": 1700000000, "Ports": [], "SizeRw": 37, "SizeRootFs": 5037, "Labels": {},
+     "State": "created", "Status": "Created", "HostConfig": {"NetworkMode": "bridge"},
+     "NetworkSettings": {"Networks": {}}, "Mounts": []}
+  ],
+  "Volumes": [
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": null, "Mountpoint": "/v/free",
+     "Name": "v-free", "Options": null, "Scope": "local", "UsageData": {"RefCount": 0, "Size": 700}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": null, "Mountpoint": "/v/used",
+     "Name": "v-used", "Options": null, "Scope": "local", "UsageData": {"RefCount": 1, "Size": 900}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": null,
+     "Mountpoint": "/v/unknown", "Name": "v-unknown", "Options": null, "Scope": "local",
+     "UsageData": {"RefCount": -1, "Size": -1}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": null, "Mountpoint": "/v/nfs",
+     "Name": "v-opts", "Options": {"type": "nfs"}, "Scope": "local",
+     "UsageData": {"RefCount": 0, "Size": 0}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": {"runhold.prune.protect": "true"},
+     "Mountpoint": "/v/prot", "Name": "v-prot", "Options": null, "Scope": "local",
+     "UsageData": {"RefCount": 0, "Size": 55}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "rexray", "Labels": null,
+     "Mountpoint": "/v/plugin", "Name": "v-plugin", "Options": null, "Scope": "global",
+     "UsageData": {"RefCount": 0, "Size": 11}},
+    {"CreatedAt": "2026-01-01T00:00:00Z", "Driver": "local", "Labels": null,
+     "Mountpoint": "/v/nousage", "Name": "v-nousage", "Options": null, "Scope": "local"}
+  ],
+  "BuildCache": [
+    {"ID": "b-free", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": false, "Size": 300, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-shared", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": true, "Size": 400, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-busy", "Parents": null, "Type": "regular", "Description": "", "InUse": true,
+     "Shared": false, "Size": 500, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-new", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": false, "Size": 60, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2099-01-01T00:00:00Z", "UsageCount": 3},
+    {"ID": "b-nolast", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": false, "Size": 20, "CreatedAt": "2026-01-01T00:00:00Z", "LastUsedAt": null,
+     "UsageCount": 0}
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "ID": "ENGINE-1", "Containers": 3, "ContainersRunning": 1, "ContainersPaused": 0,
+  "ContainersStopped": 2, "Images": 5, "Driver": "overlay2",
+  "DriverStatus": [["Backing Filesystem", "extfs"]],
+  "Plugins": {"Volume": ["local"], "Network": ["bridge", "host", "overlay"], "Authorization": null,
+    "Log": ["json-file", "local"]},
+  "MemoryLimit": true, "SwapLimit": true, "CpuCfsPeriod": true, "CpuCfsQuota": true,
+  "CPUShares": true, "CPUSet": true, "PidsLimit": true, "IPv4Forwarding": true,
+  "Debug": false, "NFd": 30, "OomKillDisable": false, "NGoroutines": 50,
+  "SystemTime": "2026-01-01T00:00:00Z", "LoggingDriver": "json-file", "CgroupDriver": "systemd",
+  "CgroupVersion": "2", "NEventsListener": 1, "KernelVersion": "6.1.0",
+  "OperatingSystem": "Debian GNU/Linux 12 (bookworm)", "OSVersion": "12", "OSType": "linux",
+  "Architecture": "x86_64", "IndexServerAddress": "https://index.docker.io/v1/",
+  "RegistryConfig": {
+    "AllowNondistributableArtifactsCIDRs": null, "AllowNondistributableArtifactsHostnames": null,
+    "InsecureRegistryCIDRs": ["127.0.0.0/8", "::1/128", "10.20.0.0/16"],
+    "IndexConfigs": {
+      "docker.io": {"Name": "docker.io", "Mirrors": [], "Secure": true, "Official": true},
+      "registry.example": {"Name": "registry.example", "Mirrors": [], "Secure": true, "Official": false}
+    },
+    "Mirrors": null
+  },
+  "NCPU": 4, "MemTotal": 8589934592, "GenericResources": null, "DockerRootDir": "/var/lib/docker",
+  "HttpProxy": "http://user:secret@proxy.example:3128", "HttpsProxy": "", "NoProxy": "",
+  "Name": "node-1", "Labels": [], "ExperimentalBuild": false, "ServerVersion": "27.5.1",
+  "Runtimes": {"io.containerd.runc.v2": {"path": "runc"}, "runc": {"path": "runc"}},
+  "DefaultRuntime": "runc",
+  "Swarm": {"NodeID": "node1id", "NodeAddr": "10.0.0.2", "LocalNodeState": "active",
+    "ControlAvailable": true, "Error": "", "RemoteManagers": [{"NodeID": "node1id",
+    "Addr": "10.0.0.2:2377"}], "Nodes": 2, "Managers": 1},
+  "LiveRestoreEnabled": false, "Isolation": "", "InitBinary": "docker-init",
+  "ContainerdCommit": {"ID": "abc"}, "RuncCommit": {"ID": "def"}, "InitCommit": {"ID": "ghi"},
+  "SecurityOptions": ["name=seccomp,profile=builtin", "name=cgroupns"], "Warnings": null
+}

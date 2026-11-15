@@ -35,6 +35,7 @@
 
 mod auth;
 mod cluster_smoke;
+mod docker_names;
 mod enrollment;
 mod harness;
 mod inventory;
@@ -109,6 +110,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestInventory_MovedTagKeepsDeclaredReference",
         run: |test| Box::pin(inventory::moved_tag_keeps_declared_reference(test)),
+    },
+    Test {
+        name: "TestDocker_NamesRefuseEscapedCharacters",
+        run: |test| Box::pin(docker_names::names_refuse_escaped_characters(test)),
     },
 ];
 

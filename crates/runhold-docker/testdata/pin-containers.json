@@ -1,0 +1,27 @@
+[
+  {"Id": "c-run", "Names": ["/shop-web-1"], "Image": "registry.example/shop/web:1.2",
+   "ImageID": "sha256:img-used", "Command": "nginx", "Created": 1700000000,
+   "Ports": [
+     {"IP": "0.0.0.0", "PrivatePort": 80, "PublicPort": 8080, "Type": "tcp"},
+     {"IP": "::", "PrivatePort": 80, "PublicPort": 8080, "Type": "tcp"},
+     {"PrivatePort": 443, "Type": "tcp"}
+   ],
+   "SizeRw": 100, "Labels": {}, "State": "running", "Status": "Up 2 hours",
+   "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+  {"Id": "c-old", "Names": ["/old"], "Image": "registry.example/shop/web:1.2",
+   "ImageID": "sha256:img-used", "Command": "true", "Created": 1700000000, "Ports": [],
+   "SizeRw": 250, "Labels": {}, "State": "exited", "Status": "Exited (0) 3 days ago",
+   "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+  {"Id": "c-prot", "Names": ["/prot"], "Image": "busybox", "ImageID": "sha256:img-busybox",
+   "Command": "true", "Created": 1700000000, "Ports": [], "SizeRw": 30,
+   "Labels": {"runhold.prune.protect": "true"}, "State": "exited", "Status": "Exited (0) 3 days ago",
+   "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+  {"Id": "c-new", "Names": ["/new"], "Image": "busybox", "ImageID": "sha256:img-busybox",
+   "Command": "true", "Created": 4102444800, "Ports": [], "SizeRw": 7, "Labels": {},
+   "State": "created", "Status": "Created",
+   "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []},
+  {"Id": "c-prot-run", "Names": ["/prot-run"], "Image": "busybox", "ImageID": "sha256:img-busybox",
+   "Command": "sleep", "Created": 1700000000, "Ports": [], "SizeRw": 5,
+   "Labels": {"runhold.prune.protect": "true"}, "State": "running", "Status": "Up 1 hour",
+   "HostConfig": {"NetworkMode": "bridge"}, "NetworkSettings": {"Networks": {}}, "Mounts": []}
+]

@@ -296,6 +296,13 @@ Behavior:
   every other call. An engine that is reachable only through such a proxy reports everything except
   its services.
 
+> **Rust implementation (from the cutover):** every request to the engine, the service list
+> included, goes out the same way: the version is negotiated with moby's ping, and the engine is
+> dialled directly, since `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` are not read (difference
+> 15). An engine reachable only through such a proxy is unavailable to the agent. A `DOCKER_HOST`
+> with a path (`tcp://host:2375/prefix`) is refused when the agent starts, with an error naming
+> the variable (difference 16).
+
 ### 15.17 Engines That Cannot Confirm Per-Container Accounting
 
 CPU and memory come from the Engine stats API, which reads the container's cgroup. A rootless

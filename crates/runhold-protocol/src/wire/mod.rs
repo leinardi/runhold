@@ -291,11 +291,15 @@ impl Envelope {
     /// # Errors
     ///
     /// When there is no payload, or it is not a `T`.
-    pub fn payload<T: DeserializeOwned>(&self) -> Result<T, PayloadError> {
+    pub fn payload<T: DeserializeOwned + Default>(&self) -> Result<T, PayloadError> {
         let raw = self
             .payload
             .as_ref()
             .ok_or_else(|| PayloadError::Missing(self.message_type.clone()))?;
+        // Go's json.Unmarshal of a JSON null leaves the payload at its zero value.
+        if raw.get() == "null" {
+            return Ok(T::default());
+        }
         Ok(serde_json::from_str(raw.get())?)
     }
 

@@ -200,3 +200,51 @@ fn times_go_cannot_write_are_refused() {
     let error = go_json::to_string(&offset).unwrap_err().to_string();
     assert_eq!(error, fixture["refused"]["offset +24:00"].as_str().unwrap());
 }
+
+/// A `"payload":null` decodes to the zero payload, as Go's `json.Unmarshal` of `null` into a
+/// fresh value leaves it (go1.26.11 run); a missing payload is still refused.
+#[test]
+fn null_payload_is_the_zero_payload() {
+    let null = r#"{"type":"hello","id":"x","ts":"2026-01-01T00:00:00Z","payload":null}"#;
+    let envelope: Envelope =
+        serde_json::from_str(null).unwrap_or_else(|error| panic!("decode {null}: {error}"));
+    let hello: runhold_protocol::wire::HelloPayload = envelope
+        .payload()
+        .unwrap_or_else(|error| panic!("payload of {null}: {error}"));
+    assert_eq!(hello, runhold_protocol::wire::HelloPayload::default());
+
+    let missing = r#"{"type":"hello","id":"x","ts":"2026-01-01T00:00:00Z"}"#;
+    let envelope: Envelope =
+        serde_json::from_str(missing).unwrap_or_else(|error| panic!("decode {missing}: {error}"));
+    assert!(
+        envelope
+            .payload::<runhold_protocol::wire::HelloPayload>()
+            .is_err()
+    );
+}
+
+/// An open string type compares, orders and hashes by its wire text, so an `Unknown` holding a
+/// named text is that value, as the same string is in Go.
+#[test]
+fn open_string_types_are_equal_by_text() {
+    use std::collections::HashSet;
+
+    let named = runhold_protocol::wire::InventoryKind::from_text("node");
+    let built = runhold_protocol::wire::InventoryKind::Unknown("node".to_owned());
+    assert_eq!(named, built);
+    assert_eq!(named.cmp(&built), std::cmp::Ordering::Equal);
+    assert_eq!(
+        BTreeSet::from([named.clone(), built.clone()]).len(),
+        1,
+        "one key in an ordered set"
+    );
+    assert_eq!(
+        HashSet::from([named, built]).len(),
+        1,
+        "one key in a hashed set"
+    );
+    assert_ne!(
+        MessageType::Hello,
+        MessageType::Unknown("hello.v2".to_owned())
+    );
+}

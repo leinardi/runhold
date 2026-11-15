@@ -30,7 +30,7 @@ macro_rules! go_string_enum {
         }
     ) => {
         $(#[$meta])*
-        #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+        #[derive(Clone, Debug)]
         pub enum $name {
             $($(#[$variant_meta])* $variant,)+
             /// A value this build does not name, kept as it was sent.
@@ -81,6 +81,22 @@ macro_rules! go_string_enum {
         impl From<&str> for $name {
             fn from(text: &str) -> Self {
                 Self::from_text(text)
+            }
+        }
+
+        /// Equal by the wire text, as Go compares two values of the type, so a hand-built
+        /// `Unknown` holding a named text equals the named value; `Ord` and `Hash` agree.
+        impl PartialEq for $name {
+            fn eq(&self, other: &Self) -> bool {
+                self.as_str() == other.as_str()
+            }
+        }
+
+        impl Eq for $name {}
+
+        impl ::std::hash::Hash for $name {
+            fn hash<H: ::std::hash::Hasher>(&self, state: &mut H) {
+                self.as_str().hash(state);
             }
         }
 
