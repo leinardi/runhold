@@ -23,4 +23,4 @@
 //! the wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and
 //! the vocabulary both binaries share: compose determinations and audit classes, prune and stats
 //! DTOs, accounting enums, the labels, image references and platforms, `redact` and workload ids.
-//! It links no runtime: no tokio, bollard or sqlx.
+//! It links no async runtime, no Docker SDK and no database.

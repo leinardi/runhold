@@ -16,6 +16,7 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
+# Adapted from bitgauge/meta/Cargo.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 
 [package]
 name = "meta"
@@ -31,6 +32,17 @@ publish = false
 [lints]
 workspace = true
 
-# The scratch repositories of the negative controls (repo-meta's ScratchRepo).
-[dev-dependencies]
+# The repository the meta-tests check (rust-common's repo-meta, which also gives the checks).
+[dependencies]
 repo-meta.workspace = true
+
+# What only the tests read: the TOML, JSON and patterns of the files they check, the scratch crates
+# and workspaces of the negative controls, and the tool gate the cargo-deny controls look cargo-deny
+# up through (testenv-core's toolgate, in its default build).
+[dev-dependencies]
+regex = "1.13.1"
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+tempfile = "3.27.0"
+testenv-core.workspace = true
+toml = "1.1.8"
