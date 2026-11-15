@@ -77,6 +77,27 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 	  $(if $(RUN),-run $(RUN),) \
 	  $(INTEGRATION_PKG)
 
+# The Rust black-box suite (testenv/tests/integration): the controller and agent binaries run as
+# processes, each go or rust. The implementations have no default in the suite itself, so a run
+# never tests a build it was not asked to; this target asks for the Go binaries go-build makes,
+# and says which it runs. RUN is the suite's --run, with Go's -run semantics.
+export RUNHOLD_TEST_IMPL_CONTROLLER   ?= go
+export RUNHOLD_TEST_IMPL_AGENT        ?= go
+export RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+export RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/agent
+
+.PHONY: rust-test-integration
+rust-test-integration: go-build rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
+	@echo "controller: $(RUNHOLD_TEST_IMPL_CONTROLLER) $(RUNHOLD_TEST_CONTROLLER_BINARY)"
+	@echo "agent: $(RUNHOLD_TEST_IMPL_AGENT) $(RUNHOLD_TEST_AGENT_BINARY)"
+	$(CARGO) test --locked -p testenv --features integration --test integration -- --run '$(RUN)'
+
+# The harness library's own tests (the launcher, identity, cluster and fake-agent controls) need
+# its integration feature but no Docker; rust-test takes the default features, so they run here.
+.PHONY: rust-test-testenv
+rust-test-testenv: ## Run the Rust harness library's unit tests (no Docker)
+	$(CARGO) test --locked -p testenv --features integration --lib
+
 # Up already sweeps on its own, but only what is provably abandoned: older than
 # RUNHOLD_TEST_STALE_AFTER (default 1h), not kept by RUNHOLD_TEST_KEEP_ON_FAILURE, and owned by a
 # process on this host that is gone. This target is the unconditional version: every labelled

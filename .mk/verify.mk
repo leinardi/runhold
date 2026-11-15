@@ -50,6 +50,6 @@ rust-meta-tests: ## Run the Rust meta-tests (the meta crate)
 	$(CARGO) test --locked -p meta
 
 .PHONY: verify
-verify: verify-go verify-rust verify-web ## Verify everything: Go, Rust and web
+verify: verify-go verify-rust rust-test-testenv verify-web ## Verify everything: Go, Rust (with the harness library's unit tests) and web
 
 endif  # MK_LOCAL_VERIFY_INCLUDED

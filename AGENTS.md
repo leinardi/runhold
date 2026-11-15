@@ -38,7 +38,7 @@ file.
 ```bash
 make run                   # dev stack (controller + agent) on :8080
 make check                 # every pre-commit hook on every file
-make verify                # verify-go, verify-rust and verify-web
+make verify                # verify-go, verify-rust, rust-test-testenv and verify-web
 make verify-go             # build, go test -race, vet (untagged, integration, image), lint, meta-tests
 make verify-rust           # cargo build, fmt --check, clippy, test and doc over the Rust workspace
 make verify-web            # ESLint, vue-tsc, Vitest
@@ -46,6 +46,8 @@ make meta-tests            # the test/ meta-tests (Go)
 make rust-meta-tests       # the meta crate's meta-tests (Rust)
 make api-types             # regenerate web/src/api/types.gen.ts from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker; RUN=Test filters; tiers in testing.md)
+make rust-test-integration # the Rust black-box suite on the dist/ binaries (Docker; go/go by default)
+make rust-test-testenv     # the Rust harness library's unit tests (no Docker)
 make go-test-image         # build the shipped images and smoke-test them (Docker)
 make audit-deps            # govulncheck + npm audit (network)
 make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
@@ -140,7 +142,7 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
    `make verify-web` for the side you touched.
 2. After editing `api/openapi.yaml`, run `make api-types`, then `make verify-web`.
 3. After touching `internal/dockerclient`, `internal/agent` or `internal/transport`, run
-   `make go-test-integration`.
+   `make go-test-integration`. After touching `testenv/`, run `make rust-test-integration`.
 4. After touching a Dockerfile, run `make go-test-image`.
 5. After a dependency change, run `make audit-deps`.
 6. Docs wrap at 100 columns.

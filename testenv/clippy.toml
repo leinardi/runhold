@@ -25,4 +25,4 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 
-doc-valid-idents = ["DinD", "OpenAPI", "OpenMetrics", "WebSocket", ".."]
+doc-valid-idents = ["BitGauge", "DinD", "OpenAPI", "OpenMetrics", "WebSocket", ".."]

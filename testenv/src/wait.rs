@@ -1,0 +1,106 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Adapted from swarm-scheduler-exporter/testenv/tests/integration/wait.rs at 2b6846a0f521, originally MIT, Copyright (c) 2026 Roberto Leinardi.
+ */
+
+//! Waiting for a condition: one poll loop for the harness, the launcher and the tests.
+
+use std::time::Duration;
+
+use testenv_core::context::Context;
+use tokio::time::{Instant, MissedTickBehavior};
+
+/// How often a wait re-checks its condition, as Go's `serviceReadyPoll` and `dindPollInterval`.
+pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
+
+/// A std duration as text (`30s`, `1.5s`).
+#[must_use]
+pub fn go_duration(value: Duration) -> String {
+    format!("{value:?}")
+}
+
+/// Calls `check` every [`POLL_INTERVAL`] until it succeeds, `timeout` elapses or `ctx` ends, and
+/// returns its last error otherwise, after what was awaited.
+///
+/// # Errors
+///
+/// `what`, then why the wait ended, then the check's last error.
+pub async fn poll_until(
+    ctx: &Context,
+    timeout: Duration,
+    what: &str,
+    mut check: impl AsyncFnMut() -> Result<(), String>,
+) -> Result<(), String> {
+    let deadline = Instant::now() + timeout;
+    let mut ticker = tokio::time::interval(POLL_INTERVAL);
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    // The first tick is immediate; Go's ticker first fires after one interval.
+    ticker.tick().await;
+    loop {
+        let Err(last) = check().await else {
+            return Ok(());
+        };
+        let tick = tokio::time::timeout_at(deadline, ticker.tick());
+        match ctx.run(tick).await {
+            Err(ended) => return Err(format!("{what}: {ended}: {last}")),
+            Ok(Err(_)) => {
+                return Err(format!(
+                    "{what}: not met within {}: {last}",
+                    go_duration(timeout)
+                ));
+            }
+            Ok(Ok(_)) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use testenv_core::context::Context;
+
+    use super::poll_until;
+
+    /// A check that passes on its third call ends the wait; one that never passes ends it at the
+    /// timeout with its last error.
+    #[tokio::test(start_paused = true)]
+    async fn polls_until_the_check_passes_or_time_runs_out() {
+        let ctx = Context::background();
+        let mut calls = 0;
+        poll_until(&ctx, Duration::from_secs(5), "third call", async || {
+            calls += 1;
+            if calls < 3 {
+                Err(format!("call {calls}"))
+            } else {
+                Ok(())
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(calls, 3);
+
+        let error = poll_until(&ctx, Duration::from_secs(2), "never", async || {
+            Err("still not".to_owned())
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error, "never: not met within 2s: still not");
+    }
+}

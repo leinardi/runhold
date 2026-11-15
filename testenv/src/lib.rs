@@ -17,6 +17,35 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The test environment: rust-common's `testenv-core` harness, the DinD Swarm and the black-box
-//! integration suite that runs the controller and agent binaries as processes. A stub until the
-//! harness lands (docs/rust-port.md, Reuse ledger, Black-box harness).
+//! The test environment: rust-common's `testenv-core` harness, the DinD Swarm, and what the
+//! black-box integration suite needs to run the controller and agent binaries as processes (the
+//! launcher, the identity check, the API client and a fake agent). Everything that reaches a
+//! daemon, a process or a socket sits behind the `integration` feature; the names and labels a
+//! run uses ([`config`]) need neither and always compile, so their test runs in a plain
+//! `cargo test`.
+
+#[cfg(feature = "integration")]
+pub mod api;
+#[cfg(feature = "integration")]
+mod cluster;
+pub mod config;
+#[cfg(feature = "integration")]
+mod dind;
+#[cfg(feature = "integration")]
+pub mod fake_agent;
+#[cfg(feature = "integration")]
+pub mod identity;
+#[cfg(feature = "integration")]
+pub mod launcher;
+#[cfg(feature = "integration")]
+pub mod wait;
+
+#[cfg(feature = "integration")]
+pub use cluster::{
+    Cluster, ENV_DIND_IMAGE, ENV_KEEP_ON_FAILURE, ENV_MANAGERS, ENV_WORKERS, Node, NodeRole,
+    OnFailure, Spec, new_logger, run_labels, spec_from_env,
+};
+pub use config::cleanup_command;
+#[cfg(feature = "integration")]
+pub use dind::{cleanup, sweep, up};
+pub use testenv_core::Error;

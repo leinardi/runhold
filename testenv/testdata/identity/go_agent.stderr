@@ -1,0 +1,3 @@
+Usage of agent:
+  -config string
+    	path to YAML config file

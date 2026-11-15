@@ -28,9 +28,96 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# The black-box suite and the library code it needs: the DinD Swarm, the process launcher, the
+# identity check, the API client and the fake agent. Each reaches a daemon, a process or a socket,
+# so a plain cargo test builds none of it; `make rust-test-testenv` runs this library's unit tests
+# with it, and `make rust-test-integration` the suite.
+integration = [
+    "testenv-core/async",
+    "testenv-core/bollard",
+    "testenv-core/redact",
+    "dep:bollard",
+    "dep:futures-util",
+    "dep:jiff",
+    "dep:reqwest",
+    "dep:rustix",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:tempfile",
+    "dep:tokio",
+    "dep:tokio-tungstenite",
+]
+
+[dependencies]
+# The generic half of the harness (rust-common): the envid, the sweep rules and owner labels, the
+# error type, and (with integration) Go's context and testing packages, the redacting logger, the
+# identity answers and the host daemon's keep-aware sweep and cleanup.
+testenv-core.workspace = true
+# The Docker SDK, for the harness only, which creates and removes containers, networks and a
+# Swarm on purpose. ring, not aws-lc-sys, behind ssl.
+bollard = { version = "=0.21.1", default-features = false, features = [
+    "http",
+    "pipe",
+    "ssl",
+], optional = true }
+# The image pull's progress stream and the WebSocket's sink and stream.
+futures-util = { version = "0.3.34", default-features = false, features = [
+    "sink",
+    "std",
+], optional = true }
+# The wall clock of the run labels and the fake agent's envelope timestamps.
+jiff = { version = "0.2.45", default-features = false, features = ["std"], optional = true }
+# The API client: the one HTTP client, rustls on ring.
+reqwest = { version = "0.12.28", default-features = false, features = [
+    "json",
+    "rustls-tls",
+], optional = true }
+# The signals the launcher sends a binary under test, without unsafe code.
+rustix = { version = "1.1.6", default-features = false, features = [
+    "process",
+    "std",
+], optional = true }
+serde = { version = "1.0.229", default-features = false, features = [
+    "derive",
+    "std",
+], optional = true }
+serde_json = { version = "1.0.154", default-features = false, features = [
+    "std",
+], optional = true }
+# Each binary's sha256, for the run log.
+sha2 = { version = "0.11.1", default-features = false, optional = true }
+# The binaries' configs, databases and data directories.
+tempfile = { version = "3.27.0", optional = true }
+tokio = { version = "1.54.1", default-features = false, features = [
+    "fs",
+    "io-util",
+    "macros",
+    "net",
+    "process",
+    "rt",
+    "signal",
+    "sync",
+    "time",
+], optional = true }
+# The fake agent's WebSocket client (ws:// on the loopback, no TLS).
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
+    "connect",
+], optional = true }
+
 [lints]
 workspace = true
+
+# The black-box suite: one process, Go's TestMain shape, with its own runner.
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+harness = false
+required-features = ["integration"]
 
 # The fixture checks read the Go reference data as JSON.
 [dev-dependencies]
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+# The unit tests' runtime, with the paused clock the poll test runs on.
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "test-util"] }
