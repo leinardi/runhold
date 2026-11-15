@@ -1,0 +1,48 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/deny-shipped.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# cargo-deny bans for the graph runhold-controller links (docs/rust-port.md, Workspace layout and Lint
+# boundary):
+#
+#   cargo deny --manifest-path crates/runhold-controller/Cargo.toml --config deny-shipped-controller.toml check bans
+#
+# (the cargo-deny-shipped-controller pre-commit hook). cargo-deny implies --workspace only for a virtual
+# manifest; a member's manifest roots the graph at that crate, and exclude-dev leaves its
+# dev-dependencies out, so what remains is what cargo builds for it. The deny list is the crate's
+# "must not link" cell of the layout table, plus the test crates.
+
+[graph]
+all-features = true
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    { name = "bollard", reason = "the controller never links the Docker SDK" },
+    { name = "docker-client", reason = "the controller never links the Docker SDK" },
+    { name = "runhold-docker", reason = "the controller never links the Docker SDK" },
+    # Test infrastructure never enters a product crate's graph.
+    { name = "meta", reason = "test infrastructure" },
+    { name = "testenv", reason = "test infrastructure" },
+    { name = "repo-meta", reason = "test infrastructure" },
+    { name = "testenv-core", reason = "test infrastructure" },
+]

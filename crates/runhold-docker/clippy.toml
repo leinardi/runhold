@@ -1,0 +1,97 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/clippy.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# The production half of the lint boundary (docs/rust-port.md, Lint boundary) for runhold-docker, the Docker SDK boundary.
+# clippy reads the clippy.toml nearest to each crate's manifest, so this file governs this crate
+# only; there is no root clippy.toml. An exemption is an
+# #[expect(clippy::disallowed_methods, reason = "...")] on one item, which clippy itself fails once
+# it matches nothing.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# Proper names the docs cite, never an identifier that should be in backticks; ".." keeps
+# clippy's default list.
+doc-valid-idents = ["DinD", "OpenAPI", "OpenMetrics", "WebSocket", ".."]
+
+# allow-invalid: a path is banned before the crate that defines it becomes a dependency, so the
+# ban is already in place the moment it does.
+disallowed-methods = [
+    # No file write (docs/rust-port.md, Lint boundary): the agent's one exemption is its state file,
+    # and SQLite files are created by sqlx. Reads stay allowed.
+    { path = "std::fs::write", reason = "no file write in a product crate" },
+    { path = "std::fs::File::create", reason = "no file write in a product crate" },
+    { path = "std::fs::File::create_new", reason = "no file write in a product crate" },
+    { path = "std::fs::create_dir", reason = "no file write in a product crate" },
+    { path = "std::fs::create_dir_all", reason = "no file write in a product crate" },
+    { path = "std::fs::remove_file", reason = "no file write in a product crate" },
+    { path = "std::fs::remove_dir", reason = "no file write in a product crate" },
+    { path = "std::fs::remove_dir_all", reason = "no file write in a product crate" },
+    { path = "std::fs::rename", reason = "no file write in a product crate" },
+    { path = "std::fs::OpenOptions::open", reason = "no file write in a product crate; read with std::fs::read or File::open" },
+    # No wall-clock read: time comes from the injected rust-common Clock; tokio::time::Instant
+    # follows the paused test clock and stays allowed.
+    { path = "std::time::SystemTime::now", reason = "read the time through the injected Clock" },
+    { path = "std::time::Instant::now", reason = "use tokio::time::Instant or the injected Clock" },
+    { path = "jiff::Timestamp::now", reason = "read the time through the injected Clock", allow-invalid = true },
+    { path = "jiff::Zoned::now", reason = "read the time through the injected Clock", allow-invalid = true },
+    # No process spawn: only the agent's compose::cli runs a child process.
+    { path = "std::process::Command::new", reason = "only the agent's compose::cli spawns a process" },
+    { path = "tokio::process::Command::new", reason = "only the agent's compose::cli spawns a process", allow-invalid = true },
+    # The IaC mutation review (docs/rust-port.md, Lint boundary): every bollard 0.21 call that
+    # creates, updates, removes, prunes or kills. Each operation that needs one carries an
+    # #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")].
+    { path = "bollard::Docker::update_service", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::update_swarm", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::update_node", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::update_config", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::update_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::update_secret", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_checkpoint", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_config", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_exec", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_image", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_network", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_plugin", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_secret", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_service", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::create_volume", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::remove_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::remove_image", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::remove_network", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::remove_plugin", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::remove_volume", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::prune_build", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::prune_containers", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::prune_images", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::prune_networks", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::prune_volumes", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::kill_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+]
+
+# Output goes through tracing, or an explicit writeln! to a handle (the CLI's help and refusals).
+disallowed-macros = [
+    { path = "std::print", reason = "log through tracing, or writeln! to a handle" },
+    { path = "std::println", reason = "log through tracing, or writeln! to a handle" },
+    { path = "std::eprint", reason = "log through tracing, or writeln! to a handle" },
+    { path = "std::eprintln", reason = "log through tracing, or writeln! to a handle" },
+    { path = "std::dbg", reason = "no debugging output in shipped code" },
+]

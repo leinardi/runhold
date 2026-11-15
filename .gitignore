@@ -61,3 +61,4 @@ runhold.db-wal
 .claude/*
 !.claude/settings.json
 !.claude/skills
+/target/

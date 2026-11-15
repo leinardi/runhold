@@ -1,0 +1,113 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/Cargo.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+
+# The Rust port (docs/rust-port.md): a virtual workspace beside the Go module, with the four
+# product crates and the two test crates. The Go code ships until the cutover (M7).
+
+[workspace]
+# Listed explicitly, never as a glob: the meta-tests check each member's manifest.
+members = [
+    "crates/runhold-protocol",
+    "crates/runhold-docker",
+    "crates/runhold-agent",
+    "crates/runhold-controller",
+    "meta",
+    "testenv",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+# One exact Rust release, the one rust-toolchain.toml pins.
+rust-version = "1.98.1"
+license = "GPL-3.0-or-later"
+authors = ["Roberto Leinardi"]
+repository = "https://github.com/leinardi/runhold"
+
+# The crates shared with the other Rust projects, from leinardi/rust-common: a git dependency
+# pinned by the release tag (`tag = "v1.3.0"`) with `version = "1.3"`, the tag's `<major>.<minor>`,
+# which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse a checkout
+# of another version. To move the pin, change the `tag` and `version` on every
+# rust-common line and run `cargo fetch` (not `cargo update -p`); `git diff Cargo.lock` must touch
+# only the rust-common packages' lines. Each member opts in with `<name>.workspace = true` and its
+# own features. Local work on both repositories: an uncommitted
+# `[patch."https://github.com/leinardi/rust-common"]` table naming each crate with
+# `path = "../rust-common/crates/<name>"`, never in a release or image build (its paths are not
+# remapped, and the image's build context does not hold them).
+[workspace.dependencies]
+repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v1.3.0", version = "1.3" }
+testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v1.3.0", version = "1.3" }
+
+# The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does
+# not inherit it otherwise).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Only `#[expect(lint, reason = "...")]` may silence a lint: it fails once the lint stops firing,
+# and the reason is mandatory.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# No panics outside tests; each clippy.toml allows both in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+# A match on an enum names every variant, so a new variant is a compile-time decision everywhere.
+wildcard_enum_match_arm = "deny"
+# Descriptive names; clippy's default allow-list applies.
+min_ident_chars = "deny"
+# The lint boundary (docs/rust-port.md): the lists live in each crate's own clippy.toml, and they
+# are enforced only because these lints are denied. The four product crates carry the bans; the
+# meta and testenv ones carry none. There is no root clippy.toml.
+disallowed_methods = "deny"
+disallowed_macros = "deny"
+disallowed_types = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# A local optimized build, without the release's fat LTO and single codegen unit, and
+# incremental, so a rebuild after an edit takes seconds. Never shipped.
+[profile.dist-local]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+# Line tables only for the workspace and no debug info for the dependencies: backtraces keep
+# their files and lines, and the debug and test binaries shrink to a fraction of their size.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The meta-tests scan the whole tree with regexes; unoptimized, regex compilation and matching
+# dominate their run time. Only the regex crates are optimized in dev and test builds.
+[profile.dev.package.regex]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.regex-syntax]
+opt-level = 3

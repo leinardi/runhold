@@ -1,0 +1,103 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/deny.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# cargo-deny: the dependency gate for the Rust workspace. `cargo deny --workspace check` runs every
+# section (the cargo-deny pre-commit hook on a manifest change).
+#
+# cargo-deny 0.20 leaves workspace members' dev-dependencies out of its graph (the rust-port-go
+# skill, section 5), so the licenses and advisories of the dev-only crates are not checked here;
+# the bans below still hold for every normal dependency of every member. Each product crate's
+# "must not link" rules (docs/rust-port.md, Workspace layout) live in its own
+# deny-shipped-<crate>.toml, run against that crate's graph alone.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every vulnerability and unsound advisory fails; "unmaintained" fails for direct and transitive
+# crates alike unless ignored here by advisory ID, with a reason. An ignore written as
+# `{ crate = "name" }` would only ignore yanked versions, so none is.
+version = 2
+unmaintained = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Only licences compatible with GPL-3.0-or-later, each with the crates expected to need it; an
+# entry no crate in the graph needs yet is reported as license-not-encountered, a warning. The
+# dual-licensed crates pick MIT.
+allow = [
+    "MIT",
+    # unicode-ident, (MIT OR Apache-2.0) AND Unicode-3.0: through proc-macro2 under any derive.
+    "Unicode-3.0",
+    # encoding_rs, (Apache-2.0 OR MIT) AND BSD-3-Clause: through encoding_rs_io, which
+    # serde-saphyr's deserialize feature (repo-meta, config-layer) always pulls in.
+    "BSD-3-Clause",
+    # sync_wrapper, Apache-2.0 only: through axum, axum-core and tower. Apache-2.0 is compatible
+    # with GPL-3.0.
+    "Apache-2.0",
+]
+confidence-threshold = 0.9
+
+# The workspace's own crates are GPL-3.0-or-later and unpublished (publish = false); they are
+# Runhold itself, not a dependency to license-check.
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # HTTP clients other than reqwest (docs/rust-port.md, Crates: the controller's one client).
+    { name = "ureq", reason = "reqwest is the one HTTP client" },
+    { name = "isahc", reason = "reqwest is the one HTTP client" },
+    { name = "surf", reason = "reqwest is the one HTTP client" },
+    { name = "attohttpc", reason = "reqwest is the one HTTP client" },
+    { name = "curl", reason = "reqwest is the one HTTP client" },
+    { name = "awc", reason = "reqwest is the one HTTP client" },
+    # Databases and stores other than sqlx's SQLite.
+    { name = "rusqlite", reason = "sqlx is the one database layer" },
+    { name = "diesel", reason = "sqlx is the one database layer" },
+    { name = "sea-orm", reason = "sqlx is the one database layer" },
+    { name = "postgres", reason = "sqlx is the one database layer" },
+    { name = "tokio-postgres", reason = "sqlx is the one database layer" },
+    { name = "mysql", reason = "sqlx is the one database layer" },
+    { name = "mongodb", reason = "sqlx is the one database layer" },
+    { name = "sled", reason = "sqlx is the one database layer" },
+    { name = "redb", reason = "sqlx is the one database layer" },
+    { name = "rocksdb", reason = "sqlx is the one database layer" },
+    { name = "redis", reason = "sqlx is the one database layer" },
+    # RPC frameworks: the API is REST and JSON, the agent link the WebSocket wire protocol.
+    { name = "tonic", reason = "the API is REST and JSON, the agent link the wire protocol" },
+    { name = "tarpc", reason = "the API is REST and JSON, the agent link the wire protocol" },
+    # The C TLS stacks: rustls on ring everywhere (docs/rust-port.md, Crates).
+    { name = "openssl", reason = "rustls on ring is the one TLS stack" },
+    { name = "openssl-sys", reason = "rustls on ring is the one TLS stack" },
+    { name = "native-tls", reason = "rustls on ring is the one TLS stack" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# The shared crates (Cargo.toml [workspace.dependencies]), pinned by release tag.
+allow-git = ["https://github.com/leinardi/rust-common"]

@@ -24,13 +24,23 @@
 # option) any later version" grant, so a header copied from a GPL-3.0-only project, or from another
 # project altogether, is caught as surely as a missing one.
 #
-# Governed: Go, shell, SQL, TypeScript, JavaScript and Vue sources, Dockerfiles, the Makefile and
-# the repo-local .mk fragments. Exempt, each for a stated reason: the make-common files the
-# bootstrap fetches (upstream, named in the Makefile's MK_COMMON_FILES) and the bootstrap script
-# itself, the MIT-licensed release helper shared with sibling repositories, generated code (sqlc's
-# internal/db/sqlcgen, the OpenAPI types), the shadcn-vue components (generated from upstream
-# templates), the six vendored skills pinned in skills-lock.json and the design-system export
+# Governed: Go, Rust, shell, SQL, TypeScript, JavaScript and Vue sources, Dockerfiles, the Makefile,
+# the repo-local .mk fragments, and the Rust configuration files by name (Cargo.toml, clippy.toml,
+# deny*.toml, rustfmt.toml, rust-toolchain.toml, .cargo/config.toml). Exempt, each for a stated
+# reason: the make-common files the bootstrap fetches (upstream, named in the Makefile's
+# MK_COMMON_FILES) and the bootstrap script itself (make-common's own header), generated code
+# (sqlc's internal/db/sqlcgen, the OpenAPI types), the shadcn-vue components (generated from
+# upstream templates), the vendored skills pinned in skills-lock.json and the design-system export
 # under docs/design_system. Runhold's own skills are governed like any source.
+#
+# A file adapted from a sibling project says so below the notice, in one line of a fixed shape
+# (docs/rust-port.md, Licence and provenance):
+#
+#   Adapted from <repo>/<path> at <commit>, originally <licence>, Copyright (c) <year> Roberto Leinardi.
+#
+# with the source's licence, GPL-3.0-or-later, Apache-2.0 or MIT. Any line in the header window
+# that starts with "Adapted from" must have that shape, so a provenance line without its commit or
+# with a licence the source does not carry fails like a missing header.
 
 set -euo pipefail
 
@@ -50,8 +60,12 @@ fi
 
 cd "$(git rev-parse --show-toplevel)"
 
-# How many leading lines the header must sit in: a shebang and a blank line may precede it.
-HEADER_WINDOW=25
+# How many leading lines the header and its provenance line must sit in: a shebang and a blank
+# line may precede the notice.
+HEADER_WINDOW=30
+
+# The provenance line, once its comment marker (#, //, //!, /* or *) is stripped.
+PROVENANCE_RE='^Adapted from [^[:space:]]+/[^[:space:]]+ at [0-9a-f]{7,40}, originally (GPL-3\.0-or-later|Apache-2\.0|MIT), Copyright \(c\) [0-9]{4} Roberto Leinardi\.$'
 
 REQUIRED_LINES=(
 	"This file is part of Runhold."
@@ -87,13 +101,19 @@ is_governed() {
 	base="${path##*/}"
 
 	case "${path}" in
-	*.go | *.sh | *.sql | *.ts | *.tsx | *.mts | *.cts | *.js | *.mjs | *.cjs | *.vue | .mk/*.mk)
+	*.go | *.rs | *.sh | *.sql | *.ts | *.tsx | *.mts | *.cts | *.js | *.mjs | *.cjs | *.vue | .mk/*.mk)
+		return 0
+		;;
+	.cargo/config.toml | */.cargo/config.toml)
 		return 0
 		;;
 	esac
 
 	case "${base}" in
 	Makefile | Dockerfile | *.Dockerfile)
+		return 0
+		;;
+	Cargo.toml | clippy.toml | deny*.toml | rustfmt.toml | rust-toolchain.toml)
 		return 0
 		;;
 	esac
@@ -138,8 +158,27 @@ has_header() {
 	return 0
 }
 
+# Prints each line of the header window that starts a provenance line ("Adapted from") without
+# the shape PROVENANCE_RE describes.
+bad_provenance() {
+	local path="$1" line text
+	while IFS= read -r line; do
+		text="${line#"${line%%[![:space:]]*}"}"
+		text="${text#/\*}"
+		text="${text#//!}"
+		text="${text#//}"
+		text="${text#\*}"
+		text="${text#\#}"
+		text="${text#"${text%%[![:space:]]*}"}"
+		if [[ ${text} == "Adapted from"* ]] && ! [[ ${text} =~ ${PROVENANCE_RE} ]]; then
+			printf '%s\n' "${text}"
+		fi
+	done < <(head -n "${HEADER_WINDOW}" -- "${path}")
+}
+
 COMMON_FILES="$(mk_common_files)"
 missing=()
+malformed=()
 checked=0
 
 while IFS= read -r -d '' path; do
@@ -157,12 +196,26 @@ while IFS= read -r -d '' path; do
 	if ! has_header "${path}"; then
 		missing+=("${path}")
 	fi
+
+	bad="$(bad_provenance "${path}")"
+	if [[ -n ${bad} ]]; then
+		malformed+=("${path}: ${bad}")
+	fi
 done < <(git ls-files -z)
+
+if [[ ${#malformed[@]} -gt 0 ]]; then
+	echo "These files carry a provenance line without the required shape:" >&2
+	printf '  %s\n' "${malformed[@]}" >&2
+	echo "Write it as: Adapted from <repo>/<path> at <commit>, originally <GPL-3.0-or-later|Apache-2.0|MIT>, Copyright (c) <year> Roberto Leinardi." >&2
+fi
 
 if [[ ${#missing[@]} -gt 0 ]]; then
 	echo "These files lack the Runhold GPL-3.0-or-later header:" >&2
 	printf '  %s\n' "${missing[@]}" >&2
 	echo "Copy the header from any Go or shell file (IntelliJ: the GNU GPLv3 copyright profile)." >&2
+fi
+
+if [[ ${#missing[@]} -gt 0 || ${#malformed[@]} -gt 0 ]]; then
 	exit 1
 fi
 
