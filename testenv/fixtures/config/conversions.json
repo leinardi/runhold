@@ -1,0 +1,2776 @@
+{
+  "go": "go1.26.11",
+  "loaders": {
+    "agent": "internal/config.LoadAgent",
+    "controller": "internal/config.Load"
+  },
+  "rows": [
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "/data",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "/data"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "12",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "12"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "-7",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "-7"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "010",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "8"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "0x10",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "16"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "1_000",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1000"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "1__0",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "10"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "1_0.5",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "10.5"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "8.0",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "8"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "1.5",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1.5"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "1e3",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1000"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "9223372036854775807",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "9223372036854775807"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "9223372036854775808",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "9223372036854775808"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "18446744073709551615",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "18446744073709551615"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "99999999999999999999",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "100000000000000000000"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "true",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "True",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "TRUE",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "tRuE",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "tRuE"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "false",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "0"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "yes",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "yes"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "on",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "on"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "null",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": ""
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "~",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": ""
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "\"\"",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": ""
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "\"12\"",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "12"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!!bool tRuE",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "error": "load agent config: load config file \"\u003cconfig.yaml\u003e\": yaml: cannot decode !!str `tRuE` as a !!bool"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!!bool yes",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "error": "load agent config: load config file \"\u003cconfig.yaml\u003e\": yaml: cannot decode !!str `yes` as a !!bool"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!!bool TRUE",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "1"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!x TRUE",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "TRUE"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!x 12",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "12"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "!!str 12",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "12"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": ".inf",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "+Inf"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": ".nan",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "NaN"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "data_dir",
+      "env": "RUNHOLD_DATA_DIR",
+      "raw": "/data",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "/data"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "data_dir",
+      "env": "RUNHOLD_DATA_DIR",
+      "raw": "12",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "12"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "data_dir",
+      "env": "RUNHOLD_DATA_DIR",
+      "raw": "8.0",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "8.0"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "data_dir",
+      "env": "RUNHOLD_DATA_DIR",
+      "raw": "true",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": "true"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "data_dir",
+      "env": "RUNHOLD_DATA_DIR",
+      "raw": "",
+      "read": "data_dir",
+      "type": "string",
+      "result": {
+        "value": ""
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "true",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "True",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "TRUE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "false",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "False",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "FALSE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "tRuE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "yes",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "on",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "y",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "1",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "0",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "2",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "1.5",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "\"true\"",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "\"false\"",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "\"1\"",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "\"\"",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "null",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "!!bool tRuE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "load agent config: load config file \"\u003cconfig.yaml\u003e\": yaml: cannot decode !!str `tRuE` as a !!bool"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "!!bool yes",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "load agent config: load config file \"\u003cconfig.yaml\u003e\": yaml: cannot decode !!str `yes` as a !!bool"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "controller.tls.skip_verify",
+      "raw": "!x TRUE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "1",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "t",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "T",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "TRUE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "true",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "True",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": true
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "0",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "f",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "F",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "FALSE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "false",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "False",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "tRuE",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "yes",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "on",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "2",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": "",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "value": false
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "controller.tls.skip_verify",
+      "env": "RUNHOLD_CONTROLLER__TLS__SKIP_VERIFY",
+      "raw": " true",
+      "read": "controller.tls.skip_verify",
+      "type": "bool",
+      "result": {
+        "error": "unmarshal agent config: decoding failed due to the following error(s):\n\n'controller.tls.skip_verify' cannot parse value as 'bool': strconv.ParseBool: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "45",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 45
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "-3",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": -3
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "0",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "00",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "010",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 8
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "0x10",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 16
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "0o17",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 15
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "0b11",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 3
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "1_000",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 1000
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "1__0",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 10
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "8.7",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 8
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "8.0",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 8
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "1e3",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 1000
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "true",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 1
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "false",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "\"45\"",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 45
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "\"\"",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "null",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "9223372036854775807",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 9223372036854775807
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "9223372036854775808",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": -9223372036854775808
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "server.shutdown_timeout",
+      "raw": "!x 12",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 12
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "45",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 45
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "-3",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": -3
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "+5",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 5
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "0",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "00",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "010",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 8
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "0x10",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 16
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "0o17",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 15
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "0b11",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 3
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "1_000",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 1000
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "_10",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "10_",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "8.7",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "8.0",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "true",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 0
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": " 45",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: invalid syntax"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "9223372036854775807",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "value": 9223372036854775807
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "server.shutdown_timeout",
+      "env": "RUNHOLD_SERVER__SHUTDOWN_TIMEOUT",
+      "raw": "9223372036854775808",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'server.shutdown_timeout' cannot parse value as 'int': strconv.ParseInt: value out of range"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "0",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "45m",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "45m0s",
+          "nanoseconds": 2700000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1h30m",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h30m0s",
+          "nanoseconds": 5400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1.5h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h30m0s",
+          "nanoseconds": 5400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "500ms",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "500ms",
+          "nanoseconds": 500000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1us",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1µs",
+          "nanoseconds": 1000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1µs",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1µs",
+          "nanoseconds": 1000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1h1m1s",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h1m1s",
+          "nanoseconds": 3661000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": ".5h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "30m0s",
+          "nanoseconds": 1800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "-1h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "error": "terminal.max_idle \"-1h0m0s\": must not be negative (0 disables the idle timeout)"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "0",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "45m",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "45m0s",
+          "nanoseconds": 2700000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "1h30m",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h30m0s",
+          "nanoseconds": 5400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "1.5h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h30m0s",
+          "nanoseconds": 5400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "500ms",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "500ms",
+          "nanoseconds": 500000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "1us",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1µs",
+          "nanoseconds": 1000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "1µs",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1µs",
+          "nanoseconds": 1000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "1h1m1s",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1h1m1s",
+          "nanoseconds": 3661000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": ".5h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "30m0s",
+          "nanoseconds": 1800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "-1h",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "error": "terminal.max_idle \"-1h0m0s\": must not be negative (0 disables the idle timeout)"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "\"0\"",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "60",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "60ns",
+          "nanoseconds": 60
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "1.5",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1ns",
+          "nanoseconds": 1
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "true",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1ns",
+          "nanoseconds": 1
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "\"\"",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'terminal.max_idle' time: invalid duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_idle",
+      "raw": "null",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'terminal.max_idle' time: invalid duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_idle",
+      "env": "RUNHOLD_TERMINAL__MAX_IDLE",
+      "raw": "60",
+      "read": "terminal.max_idle",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'terminal.max_idle' time: missing unit in duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_session_lifetime",
+      "raw": "0",
+      "read": "terminal.max_session_lifetime",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.max_session_lifetime",
+      "raw": "\"0\"",
+      "read": "terminal.max_session_lifetime",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.max_session_lifetime",
+      "env": "RUNHOLD_TERMINAL__MAX_SESSION_LIFETIME",
+      "raw": "0",
+      "read": "terminal.max_session_lifetime",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "telemetry.disk_interval",
+      "raw": "0",
+      "read": "telemetry.disk_interval",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "telemetry.disk_interval",
+      "raw": "\"0\"",
+      "read": "telemetry.disk_interval",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "telemetry.disk_interval",
+      "env": "RUNHOLD_TELEMETRY__DISK_INTERVAL",
+      "raw": "0",
+      "read": "telemetry.disk_interval",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "telemetry.volume_interval",
+      "raw": "0",
+      "read": "telemetry.volume_interval",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "env",
+      "key": "telemetry.volume_interval",
+      "env": "RUNHOLD_TELEMETRY__VOLUME_INTERVAL",
+      "raw": "0",
+      "read": "telemetry.volume_interval",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "0s",
+          "nanoseconds": 0
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "30d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "720h0m0s",
+          "nanoseconds": 2592000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1.5d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "36h0m0s",
+          "nanoseconds": 129600000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "7d12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "180h0m0s",
+          "nanoseconds": 648000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "24h0m0s",
+          "nanoseconds": 86400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "0d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "events.retention \"0s\": must be a positive duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1h1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "25h0m0s",
+          "nanoseconds": 90000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1d1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "48h0m0s",
+          "nanoseconds": 172800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1.5h30m",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "2h0m0s",
+          "nanoseconds": 7200000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1.0000000001s",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1s",
+          "nanoseconds": 1000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "7d 12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1h, 30m",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1,5h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "2 hours",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "2h ago",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1.5d12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "48h0m0s",
+          "nanoseconds": 172800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "-1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "events.retention \"-24h0m0s\": must be a positive duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "7d, 12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "2 days",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1d ago",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1D",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: invalid duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": "1.d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "24h0m0s",
+          "nanoseconds": 86400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "events.retention",
+      "raw": ".5d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "12h0m0s",
+          "nanoseconds": 43200000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "30d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "720h0m0s",
+          "nanoseconds": 2592000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1.5d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "36h0m0s",
+          "nanoseconds": 129600000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "7d12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "180h0m0s",
+          "nanoseconds": 648000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "24h0m0s",
+          "nanoseconds": 86400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "0d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "events.retention \"0s\": must be a positive duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1h1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "25h0m0s",
+          "nanoseconds": 90000000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1d1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "48h0m0s",
+          "nanoseconds": 172800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1.5h30m",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "2h0m0s",
+          "nanoseconds": 7200000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1.0000000001s",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "1s",
+          "nanoseconds": 1000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "7d 12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1h, 30m",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1,5h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "2 hours",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "2h ago",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1.5d12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "48h0m0s",
+          "nanoseconds": 172800000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "-1d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "events.retention \"-24h0m0s\": must be a positive duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "7d, 12h",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "2 days",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1d ago",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1D",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: unknown unit"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "error": "unmarshal controller config: decoding failed due to the following error(s):\n\n'events.retention' time: invalid duration"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": "1.d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "24h0m0s",
+          "nanoseconds": 86400000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "events.retention",
+      "env": "RUNHOLD_EVENTS__RETENTION",
+      "raw": ".5d",
+      "read": "events.retention",
+      "type": "time.Duration",
+      "result": {
+        "value": {
+          "duration": "12h0m0s",
+          "nanoseconds": 43200000000000
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.default_shells",
+      "raw": "/bin/zsh",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "/bin/zsh"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.default_shells",
+      "raw": "[/bin/zsh, /bin/sh]",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "/bin/zsh",
+          "/bin/sh"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.default_shells",
+      "raw": "12",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "12"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.default_shells",
+      "raw": "true",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "1"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "terminal.default_shells",
+      "raw": "\"\"",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "error": "terminal.default_shells[0]: must not be empty"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.default_shells",
+      "env": "RUNHOLD_TERMINAL__DEFAULT_SHELLS",
+      "raw": "/bin/zsh",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "/bin/zsh"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.default_shells",
+      "env": "RUNHOLD_TERMINAL__DEFAULT_SHELLS",
+      "raw": "/bin/zsh,/bin/sh",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "value": [
+          "/bin/zsh",
+          "/bin/sh"
+        ]
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "terminal.default_shells",
+      "env": "RUNHOLD_TERMINAL__DEFAULT_SHELLS",
+      "raw": "/bin/zsh,",
+      "read": "terminal.default_shells",
+      "type": "[]string",
+      "result": {
+        "error": "terminal.default_shells[1]: must not be empty"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{team: ops}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "team": "ops"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{team: 12}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "team": "12"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{team: true}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "team": "1"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{team: 1.5}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "team": "1.5"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{true: x}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "true": "x"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{010: x}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "8": "x"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{null: x}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "\u003cnil\u003e": "x"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{12: x}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "12": "x"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "{team: tRuE}",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "team": "tRuE"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels.team",
+      "env": "RUNHOLD_MAINTENANCE__DIGEST_REFRESH__TARGETS__SWARM_SERVICES__INCLUDE_LABELS__TEAM",
+      "raw": "ops",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "TEAM": "ops"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "env",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels.team",
+      "env": "RUNHOLD_MAINTENANCE__DIGEST_REFRESH__TARGETS__SWARM_SERVICES__INCLUDE_LABELS__TEAM",
+      "raw": "12",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "result": {
+        "value": {
+          "TEAM": "12"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "",
+      "doc": "maintenance:\n  digest_refresh:\n    targets:\n      swarm_services:\n        include_labels:\n          \u0026k team: a\n          *k : b\n",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "note": "an alias key that repeats a key",
+      "result": {
+        "value": {
+          "team": "b"
+        }
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "raw": "",
+      "doc": "maintenance:\n  digest_refresh:\n    targets:\n      swarm_services:\n        include_labels:\n          team: a\n          team: b\n",
+      "read": "maintenance.digest_refresh.targets.swarm_services.include_labels",
+      "type": "map[string]string",
+      "note": "a key that repeats a key",
+      "result": {
+        "error": "load controller config: load config file \"\u003cconfig.yaml\u003e\": yaml: unmarshal errors:\n  line 7: mapping key \"team\" already defined at line 6"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "",
+      "doc": "data_dir:\t/data\n",
+      "read": "data_dir",
+      "type": "string",
+      "note": "a tab between the colon and a plain value",
+      "result": {
+        "value": "/data"
+      }
+    },
+    {
+      "loader": "agent",
+      "source": "yaml",
+      "key": "data_dir",
+      "raw": "",
+      "doc": "data_dir: /first\n---\ndata_dir: /second\n",
+      "read": "data_dir",
+      "type": "string",
+      "note": "a second document",
+      "result": {
+        "value": "/first"
+      }
+    },
+    {
+      "loader": "controller",
+      "source": "yaml",
+      "key": "true",
+      "raw": "",
+      "doc": "true: x\n010: y\n",
+      "read": "server.shutdown_timeout",
+      "type": "int",
+      "note": "a top-level non-text key",
+      "result": {
+        "value": 30
+      }
+    }
+  ]
+}

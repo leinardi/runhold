@@ -1,0 +1,1 @@
+{"type":"action.request","id":"00000000-0000-4000-8000-000000000001","ts":"2026-01-02T03:04:05.123456789Z","payload":{"operationId":"OperationID","action":"container.restart","targetId":"TargetID","params":{"key":"Params"}}}

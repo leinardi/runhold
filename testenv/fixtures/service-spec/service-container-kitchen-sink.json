@@ -1,0 +1,354 @@
+{
+  "ID": "svc1",
+  "Version": {
+    "Index": 22
+  },
+  "CreatedAt": "2026-09-25T12:00:02.629655243Z",
+  "UpdatedAt": "2026-09-25T12:00:02.632478551Z",
+  "Spec": {
+    "Name": "ks_full",
+    "Labels": {
+      "com.docker.stack.namespace": "ks",
+      "tier": "front"
+    },
+    "TaskTemplate": {
+      "ContainerSpec": {
+        "Image": "registry.example/kitchen/sink:1.0@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "Labels": {
+          "clabel": "1"
+        },
+        "Command": [
+          "/bin/sh",
+          "-c"
+        ],
+        "Args": [
+          "echo",
+          "hi"
+        ],
+        "Hostname": "{{.Service.Name}}-{{.Task.Slot}}",
+        "Env": [
+          "A=1",
+          "B=2"
+        ],
+        "Dir": "/srv",
+        "User": "1000:1000",
+        "Groups": [
+          "2000"
+        ],
+        "Privileges": {
+          "CredentialSpec": {
+            "Config": "cfgks00000000000000000000",
+            "File": "",
+            "Registry": ""
+          },
+          "SELinuxContext": {
+            "Disable": false,
+            "User": "system_u",
+            "Role": "system_r",
+            "Type": "container_t",
+            "Level": "s0:c1,c2"
+          },
+          "Seccomp": {
+            "Mode": "custom",
+            "Profile": "e30="
+          },
+          "AppArmor": {
+            "Mode": "default"
+          },
+          "NoNewPrivileges": true
+        },
+        "Init": true,
+        "StopSignal": "SIGINT",
+        "TTY": true,
+        "OpenStdin": true,
+        "ReadOnly": true,
+        "Mounts": [
+          {
+            "Type": "volume",
+            "Source": "ks_data",
+            "Target": "/data",
+            "VolumeOptions": {
+              "NoCopy": true,
+              "Labels": {
+                "vl": "1"
+              },
+              "Subpath": "sub",
+              "DriverConfig": {
+                "Name": "local",
+                "Options": {
+                  "device": "tmpfs",
+                  "type": "tmpfs"
+                }
+              }
+            }
+          },
+          {
+            "Type": "tmpfs",
+            "Target": "/cache",
+            "TmpfsOptions": {
+              "SizeBytes": 65536,
+              "Mode": 1016,
+              "Options": [
+                [
+                  "noexec"
+                ],
+                [
+                  "uid",
+                  "1000"
+                ]
+              ]
+            }
+          },
+          {
+            "Type": "bind",
+            "Source": "/tmp",
+            "Target": "/hosttmp",
+            "ReadOnly": true,
+            "BindOptions": {
+              "Propagation": "rslave",
+              "NonRecursive": true
+            }
+          },
+          {
+            "Type": "bind",
+            "Source": "/srv/ro",
+            "Target": "/ro",
+            "ReadOnly": true
+          }
+        ],
+        "StopGracePeriod": 20000000000,
+        "Healthcheck": {
+          "Test": [
+            "CMD-SHELL",
+            "true"
+          ],
+          "Interval": 10000000000,
+          "Timeout": 3000000000,
+          "StartPeriod": 5000000000,
+          "StartInterval": 2000000000,
+          "Retries": 4
+        },
+        "Hosts": [
+          "10.0.0.5 db.local"
+        ],
+        "DNSConfig": {
+          "Nameservers": [
+            "1.1.1.1"
+          ],
+          "Search": [
+            "example.org"
+          ],
+          "Options": [
+            "ndots:2"
+          ]
+        },
+        "Secrets": [
+          {
+            "File": {
+              "Name": "ks_sec",
+              "UID": "1000",
+              "GID": "1000",
+              "Mode": 256
+            },
+            "SecretID": "secks00000000000000000000",
+            "SecretName": "ks_sec"
+          }
+        ],
+        "Configs": [
+          {
+            "File": {
+              "Name": "/etc/ks.cfg",
+              "UID": "0",
+              "GID": "0",
+              "Mode": 288
+            },
+            "ConfigID": "cfgks00000000000000000000",
+            "ConfigName": "ks_cfg"
+          },
+          {
+            "Runtime": {},
+            "ConfigID": "cfgks00000000000000000000",
+            "ConfigName": "ks_cfg"
+          }
+        ],
+        "Isolation": "default",
+        "Sysctls": {
+          "net.core.somaxconn": "1024"
+        },
+        "CapabilityAdd": [
+          "CAP_NET_ADMIN"
+        ],
+        "CapabilityDrop": [
+          "CAP_MKNOD"
+        ],
+        "Ulimits": [
+          {
+            "Name": "nofile",
+            "Hard": 2048,
+            "Soft": 1024
+          }
+        ],
+        "OomScoreAdj": 100
+      },
+      "Resources": {
+        "Limits": {
+          "NanoCPUs": 500000000,
+          "MemoryBytes": 268435456,
+          "Pids": 100
+        },
+        "Reservations": {
+          "NanoCPUs": 100000000,
+          "MemoryBytes": 67108864,
+          "GenericResources": [
+            {
+              "DiscreteResourceSpec": {
+                "Kind": "gpu",
+                "Value": 1
+              }
+            },
+            {
+              "NamedResourceSpec": {
+                "Kind": "ssd",
+                "Value": "disk0"
+              }
+            }
+          ]
+        },
+        "SwapBytes": 536870912,
+        "MemorySwappiness": 10
+      },
+      "RestartPolicy": {
+        "Condition": "on-failure",
+        "Delay": 5000000000,
+        "MaxAttempts": 3,
+        "Window": 60000000000
+      },
+      "Placement": {
+        "Constraints": [
+          "node.role==manager"
+        ],
+        "Preferences": [
+          {
+            "Spread": {
+              "SpreadDescriptor": "node.labels.zone"
+            }
+          }
+        ],
+        "MaxReplicas": 3,
+        "Platforms": [
+          {
+            "Architecture": "amd64",
+            "OS": "linux"
+          },
+          {
+            "Architecture": "arm64",
+            "OS": "linux"
+          }
+        ]
+      },
+      "Networks": [
+        {
+          "Target": "netks00000000000000000000",
+          "Aliases": [
+            "web"
+          ],
+          "DriverOpts": {
+            "com.docker.network.endpoint.ifname": "eth9"
+          }
+        }
+      ],
+      "LogDriver": {
+        "Name": "json-file",
+        "Options": {
+          "max-size": "10m"
+        }
+      },
+      "ForceUpdate": 0,
+      "Runtime": "container"
+    },
+    "Mode": {
+      "Replicated": {
+        "Replicas": 2
+      }
+    },
+    "UpdateConfig": {
+      "Parallelism": 2,
+      "Delay": 3000000000,
+      "FailureAction": "rollback",
+      "Monitor": 7000000000,
+      "MaxFailureRatio": 0.25,
+      "Order": "start-first"
+    },
+    "RollbackConfig": {
+      "Parallelism": 1,
+      "Delay": 2000000000,
+      "FailureAction": "continue",
+      "Monitor": 4000000000,
+      "MaxFailureRatio": 0.5,
+      "Order": "stop-first"
+    },
+    "EndpointSpec": {
+      "Mode": "vip",
+      "Ports": [
+        {
+          "Name": "http",
+          "Protocol": "tcp",
+          "TargetPort": 80,
+          "PublishedPort": 8081,
+          "PublishMode": "ingress"
+        },
+        {
+          "Protocol": "udp",
+          "TargetPort": 53,
+          "PublishedPort": 5354,
+          "PublishMode": "host"
+        }
+      ]
+    }
+  },
+  "Endpoint": {
+    "Spec": {
+      "Mode": "vip",
+      "Ports": [
+        {
+          "Name": "http",
+          "Protocol": "tcp",
+          "TargetPort": 80,
+          "PublishedPort": 8081,
+          "PublishMode": "ingress"
+        },
+        {
+          "Protocol": "udp",
+          "TargetPort": 53,
+          "PublishedPort": 5354,
+          "PublishMode": "host"
+        }
+      ]
+    },
+    "Ports": [
+      {
+        "Name": "http",
+        "Protocol": "tcp",
+        "TargetPort": 80,
+        "PublishedPort": 8081,
+        "PublishMode": "ingress"
+      },
+      {
+        "Protocol": "udp",
+        "TargetPort": 53,
+        "PublishedPort": 5354,
+        "PublishMode": "host"
+      }
+    ],
+    "VirtualIPs": [
+      {
+        "NetworkID": "ingress0000000000000000000",
+        "Addr": "10.0.0.6/24"
+      },
+      {
+        "NetworkID": "netks00000000000000000000",
+        "Addr": "10.0.1.5/24"
+      }
+    ]
+  }
+}

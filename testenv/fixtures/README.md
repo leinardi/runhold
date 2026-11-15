@@ -1,0 +1,33 @@
+# Go reference fixtures
+
+What the Go code does, recorded from Go runs, for the Rust port to be tested against
+([`docs/rust-port.md`](../../docs/rust-port.md#go-fixtures)). Nothing here is written by hand, with
+one exception: the `expect` field of each row of `cron/next_fire.json`.
+
+Each generator was a temporary package-local test, a `zz_portgen_test.go` behind
+`//go:build portgen`. It was deleted before the commit that added its output, and that commit's
+body holds its source as a fenced block. To regenerate a file:
+
+1. find the commit that added it, with `git log --diff-filter=A -- testenv/fixtures/<file>`;
+2. copy the generator from its body to the package named below, as `zz_portgen_test.go`;
+3. run `go test -tags portgen -run TestPortGen ./internal/<package>/` from the repository root;
+4. delete the generator again.
+
+`testenv/tests/fixtures.rs` checks that every file parses, that this table and the tree agree,
+that `wire/` matches its index and that the service specs equal their Go testdata.
+
+| File | Source | Generator | What it pins |
+| --- | --- | --- | --- |
+| `wire/index.json` | `internal/transport/wire` | `TestPortGenWire` | The `MessageType`, `ActionType` and `ActionStatus` constants, collected with `go/parser` from `wire*.go`, each with its sample file; the protocol version, id and ts every sample carries |
+| `wire/message/<type>.json` | `internal/transport/wire` | `TestPortGenWire` | One envelope per `MessageType`, as `json.Marshal` writes it, every payload field filled: a named string type with its first constant, other text with its field name, numbers 1, booleans true. Three exceptions follow what Go sends: `hello` carries `protocolVersion` 5 (`wire.ProtocolVersion`), `inventory.delta` has a null `upsert` (the Go agent sends removals only), and a network's `ipam` has the shape `dockerclient` writes |
+| `wire/action.request/<action>.json` | `internal/transport/wire` | `TestPortGenWire` | One `action.request` per `ActionType`; `composeRefresh` only on `compose.image_digest_refresh` |
+| `wire/action.result/<status>.json` | `internal/transport/wire` | `TestPortGenWire` | One `action.result` per `ActionStatus`; no `error` on `success` |
+| `cron/next_fire.json` | `internal/scheduler` | `TestPortGenCron` | robfig/cron v3.0.1 `ParseStandard` on each input: its error text, or its next five fires from two starts across DST in four zones. The Go version and the tzdata source are in the file. The `expect` field is written by hand from difference 4: `same` for every input but `@every`, `CRON_TZ=` and `TZ=`, which are `refuse` with `difference: 4` |
+| `redact/credentials.json` | `internal/redact` | `TestPortGenRedact` | `redact.Credentials` over the inputs of `TestURLUserinfo`, `TestQueryTicket` and `TestCredentials_AppliesEveryScrubber`, and edge cases: several userinfo URLs on one line, quotes, and `ticket=` at the end and before `#` |
+| `config/conversions.json` | `internal/config` | `TestPortGenConfig` | What `Load` and `LoadAgent` make of each form difference 14 names, and of the durations of findings 19, 23 and 32, the integers of finding 33, the forms of finding 34 and the booleans of finding 38, from a temporary YAML file and from the environment: the value read back, or Go's error text with the temporary path written as `<config.yaml>` |
+| `service-spec/service-container-kitchen-sink.json` | `internal/dockerclient/testdata` | copied | A container service spec the raw-JSON inspect-update round trip must keep unchanged |
+| `service-spec/service-plugin-runtime.json` | `internal/dockerclient/testdata` | copied | A plugin-runtime service spec, the same |
+
+A `wire/` row covers a directory; `wire/index.json` names each of its files. Finding 34's
+non-UTF-8 secret file has no row: `Load` and `LoadAgent` read no secret file, so the generator
+cannot reach it.

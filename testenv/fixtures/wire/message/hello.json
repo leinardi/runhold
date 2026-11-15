@@ -1,0 +1,1 @@
+{"type":"hello","id":"00000000-0000-4000-8000-000000000001","ts":"2026-01-02T03:04:05.123456789Z","payload":{"hostname":"Hostname","os":"OS","arch":"Arch","engineVersion":"EngineVersion","swarmRole":"SwarmRole","dockerAvailable":true,"dockerError":"DockerError","selfNodeId":"SelfNodeID","protocolVersion":5,"version":"Version"}}

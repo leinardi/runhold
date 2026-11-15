@@ -30,3 +30,7 @@ publish = false
 
 [lints]
 workspace = true
+
+# The fixture checks read the Go reference data as JSON.
+[dev-dependencies]
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
