@@ -17,56 +17,22 @@ bug, breaks an invariant, or drifts from a contract. Your job is to find the spe
 input, state, or path where it fails — not to praise it, not to restyle it. A review that
 finds nothing is only credible after you have actively tried to break the code and failed.
 
-This skill is the **entry point for reviewing any change in runhold, in any language**.
-It does not replace the domain skills — it routes to them. The domain skills own the rules;
-this skill owns the mindset, the routing, and the report.
+This skill routes to the domain skills rather than replacing them: they own the rules. Read
+`AGENTS.md` first and check the diff against it.
 
-Copy this checklist and tick items as you go:
+## Scope
 
-```text
-Review progress:
-- [ ] 1. Diff and stated intent read; every changed file read in full
-- [ ] 2. Domain skills loaded for the changed paths
-- [ ] 3. Repo invariants checked
-- [ ] 4. Adversarial passes run
-- [ ] 5. Always-on passes (a)–(e) run
-- [ ] 6. Validation gates run, or marked unverified
-- [ ] 7. Report written: ranked findings, verdict, gates run
-```
+When invoked directly: review the scope the user gives (`gh pr view <n>` for intent, then `gh pr
+diff <n>`); with none, the uncommitted work (`git diff HEAD` plus untracked files, which no diff
+shows); on a clean tree, `git diff main...HEAD`. Never review from a description of the change.
 
----
+Read the stated **intent** (`git log --oneline` for the range, any linked issue or PR body): a
+change that works but does something other than what it claims is a finding. Read every changed
+file in full, not just the hunks, and for non-trivial changes the callers, implementations,
+tests and docs of what changed, found with a reference search, not assumed from the diff: a
+signature or behavior change is only safe if every call site agrees.
 
-## 1. Establish the diff (what am I reviewing?)
-
-Never review from memory or from the user's description of the change — read the actual
-diff. Pick the scope from what the user said. With no scope given, review the uncommitted work;
-if the tree is clean, review the branch against `main`.
-
-| User intent | Command |
-| --- | --- |
-| "my work" / "before I commit" / uncommitted | `git status --short`, then `git diff HEAD`; read untracked files too, which no diff shows |
-| staged changes only | `git diff --staged` |
-| a branch / "this PR" / "ready to merge" | `git diff main...HEAD` (merge-base diff; `main` is this repo's default branch) |
-| a specific commit range | `git diff <base>..<head>` |
-| a GitHub PR number | `gh pr view <n>` for intent, then `gh pr diff <n>` |
-
-Also read `git log --oneline` for the range and any linked issue/PR body — the stated
-**intent** is what you check the code against. A change that works but does something other
-than what it claims is a finding.
-
-So is a commit type that ships the wrong version. `svu` derives the release from the Conventional
-Commits since the last tag (`AGENTS.md`, `docs/release.md`): a change to the binaries, images or
-web UI that users should receive typed `chore`, `docs` or `refactor` never ships, tooling typed
-`fix` cuts a release nobody needs, and a stray `!` cuts a major. A word ending in `feat` or `fix`
-right before a colon (`prefix:`) counts as that type wherever it sits in the subject.
-
-Read every changed file in full, not just the hunks. A hunk looks correct in isolation and
-wrong against the 40 lines above it that git didn't show you. For non-trivial changes, also
-read the callers, implementations, tests and docs of what changed — found with a reference
-search, not assumed from the diff: a signature or behavior change is only safe if every call
-site agrees.
-
-## 2. Load the domain skills for the changed paths
+## Authority (domain skills for the changed paths)
 
 Each project skill names the paths it owns in its description (`go-style-guide`,
 `mutating-action`, `api-contract`, `db-and-migrations`, `design-system-guard`, `vue-page-patterns`,
@@ -75,10 +41,10 @@ Each project skill names the paths it owns in its description (`go-style-guide`,
 there is a finding even when lint is green. For JS/TS at scale, `fallow` can surface structural
 risk on the changed set — evidence, not the review.
 
-No skill matches (bash, Makefile, plain YAML, Markdown)? Use §4 and §3. **Same rigor** — an
-unmatched language is not a lighter review.
+No skill matches (bash, Makefile, plain YAML, Markdown)? Use the invariants and passes below.
+**Same rigor** — an unmatched language is not a lighter review.
 
-## 3. Repo invariants — check these on every review, whatever changed
+## Repository invariants — check these on every review, whatever changed
 
 Check the diff against every item of the Rules section of `AGENTS.md`. A change to declared
 deployment intent (IaC safety) is top-severity regardless of how clean the code is; a Docker SDK
@@ -88,31 +54,29 @@ CI changes, [`docs/release.md`](../../../docs/release.md) is the contract that
 `.github/workflows/release.yaml` implements: tags are immutable, so the order of the release job
 is the safety property.
 
-## 4. Adversarial passes — language-agnostic
+- **Commit type matches whether it ships.** `svu` derives the release from the Conventional
+  Commits since the last tag (`AGENTS.md`, `docs/release.md`): a change to the binaries, images
+  or web UI that users should receive typed `chore`, `docs` or `refactor` never ships, tooling
+  typed `fix` cuts a release nobody needs, and a stray `!` cuts a major. A word ending in `feat`
+  or `fix` right before a colon (`prefix:`) counts as that type wherever it sits in the subject.
 
-Do not skim for style. Run these passes, each with a "how would I make this fail" framing:
+## Adversarial passes
 
-- **The generic passes**: correctness, boundaries and nil/empty, aliasing, errors, concurrency,
-  resources, security. Trace one concrete failing input end to end rather than asserting "looks
-  fine". Angles that bite in runhold: a mutation running under `req.Context()`, which a browser
-  disconnect cancels (use `opctx.Detach`); `%v` where `%w` was needed, so `errors.Is` and
-  `cerrdefs` stop matching; an authz check after the effect; input from outside with no size limit.
-- **Contract drift**: does the code do what the commit message / PR / issue claims? A public
-  signature, JSON field, DB column, error code, config key or environment variable changed
-  without updating every consumer and the docs/spec (§5 (e)).
-- **Tests**: does the diff add or change a test for the behavior it introduces? A test that
-  passes against the *old* code (asserts nothing new), that asserts on a fake's recorded calls
-  instead of the behavior they produced, or that was weakened/deleted to make the change pass —
-  all findings. A bug fix with no regression test is a gap worth flagging.
+Beyond the generic passes (logic, nil and empty input, aliasing, errors, concurrency, resources,
+security), run these with a "how would I make this fail" framing, and name one concrete failing
+input per candidate rather than asserting "looks fine". Angles that bite in runhold: a mutation
+running under `req.Context()`, which a browser disconnect cancels (use `opctx.Detach`); `%v`
+where `%w` was needed, so `errors.Is` and `cerrdefs` stop matching; an authz check after the
+effect; input from outside with no size limit.
 
-For every suspected defect, run this loop:
+- **Contract drift:** a public signature, JSON field, DB column, error code, config key or
+  environment variable changed without updating every consumer and the docs/spec (*Docs and spec
+  drift* below).
+- **Tests:** a test that passes against the *old* code, that asserts on a fake's recorded calls
+  instead of the behavior they produced, or that was weakened or deleted to make the change pass
+  is a finding. A bug fix with no regression test is a gap worth flagging.
 
-1. Reproduce it, or trace the concrete input through the code to the wrong result.
-2. Confirmed (you can name the input and the wrong behavior)? Report it.
-3. Not confirmed? Dig once more — read the caller, the test, or run the code. Still nothing? Drop
-   it; do not report a vague "consider".
-
-## 5. Always-on passes
+## Always-on passes
 
 The passes above are shaped by the diff. These six run on **every** review, whatever changed,
 because each names a way this repository has actually lost something without anyone noticing.
@@ -191,24 +155,23 @@ Try to make the guarded thing go wrong and see whether the test still notices. A
 because its input is empty, its rule never ran, or its cached result was replayed after the file
 it reads changed, is a false pass and a finding.
 
-## 6. Verify before you trust (don't hand-wave the gates)
+## Gates
 
-Static reading misses things. Run `make check` and the checks the Validation section of
-`AGENTS.md` names for the changed paths, and treat a failure as a confirmed finding with the output
-attached. Review-specific notes:
+Do not re-run the repository's gates (`make check` and the checks the Validation section of
+`AGENTS.md` names, `make api-types`). The implementer is expected to run them and CI runs them
+again, but do not assume either happened: report the verification evidence you actually have (under
+adversarial-review-loop, `verification.txt` when supplied, which is the implementer's claim and not
+proof; when invoked directly, the CI status or gate output in the PR or session) and what is
+missing, such as an `api/openapi.yaml` change with no `make api-types` run that left no diff, or a
+`.github/workflows/release.yaml` change, where a release dry run is the only end-to-end check, with
+no dry run reported. A failure in that evidence caused by the change is a confirmed finding. Never
+say that a check you did not see passed, and a skipped test (`SKIP` in `-v` output) is not a pass.
+Judge whether the change's tests prove it: a behavior change needs a test that fails on the old
+code. When invoked directly, one focused test (`go test ./internal/<pkg> -run <Name>`) may be run to
+confirm a single suspected finding, never a full suite or gate. A candidate that is neither
+reproduced nor traced end to end is dropped: a vague "consider" is not a finding.
 
-- `api/openapi.yaml`: `make api-types` must leave no diff.
-- `.github/workflows/release.yaml`: a release dry run is the only end-to-end check, so say which
-  steps you could not exercise.
-
-golangci-lint may not be on `PATH`; run it through pre-commit. Several hooks rewrite files
-(prettier, markdownlint, the golangci formatters): check `git status` afterwards and report a
-rewrite as a finding instead of reviewing the rewritten tree. A skipped test is not a pass —
-check the `-v` output for `SKIP`. If a gate is impractical here (no Docker, slow integration
-suite, no network for govulncheck), say so explicitly and mark that risk unverified rather
-than implying it passed.
-
-## 7. Report
+## Report
 
 Rank by severity, worst first. Nothing is more important than a genuine correctness or
 IaC-safety break: those are normally **critical**. Skip pure formatting the linters
@@ -221,7 +184,6 @@ already catch unless it changes meaning or breaks a required gate. For each find
 ```
 
 Findings first, then open questions or assumptions, then a one-line verdict: **block**,
-**approve with nits**, or **approve** — plus which verification gates you actually ran and which
-you couldn't. If you found nothing, state what you tried to break so the "no findings" is
-credible. Be blunt; do not soften a real defect to be polite, and do not invent findings to look
-thorough.
+**approve with nits**, or **approve**, and one line: `Verification evidence: seen … / missing …`.
+If you found nothing, state what you tried to break so the "no findings" is credible. Be blunt;
+do not soften a real defect to be polite, and do not invent findings to look thorough.
