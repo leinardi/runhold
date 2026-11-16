@@ -43,6 +43,17 @@ use crate::link::Sessions;
 use crate::logstream::{Chunks, LogSource, LogStreams};
 use crate::terminal::{ExecRunner, Started, Terminals};
 
+/// Held by every test that writes a script and runs it, across the crate. A fork in another test
+/// thread while a script is still open for writing would hold that descriptor until its exec, and
+/// running the script then fails with `ETXTBSY`; Go's tests share the hazard, but run fewer forks
+/// at once.
+static SPAWNING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Takes the crate's spawning lock; see [`SPAWNING`].
+pub(crate) async fn spawning() -> tokio::sync::MutexGuard<'static, ()> {
+    SPAWNING.lock().await
+}
+
 /// A self-signed CA certificate valid for `127.0.0.1`, with its key.
 pub(crate) struct SelfSigned {
     /// The certificate as PEM, for `controller.tls.ca_file`.

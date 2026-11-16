@@ -35,7 +35,7 @@ use tokio::task::JoinSet;
 
 pub use self::beat::DiskSampler;
 use self::beat::{Beat, Telemetry};
-pub use self::compose::{ComposeReporter, NoProjects};
+pub use self::compose::ComposeReporter;
 pub use self::executor::Executor;
 #[cfg(test)]
 pub use self::executor::NoActions;

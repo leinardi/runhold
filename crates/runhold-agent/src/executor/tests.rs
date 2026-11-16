@@ -31,11 +31,12 @@ use runhold_docker::{
 };
 use runhold_protocol::go_json;
 use runhold_protocol::wire::{
-    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ErrorCode,
+    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ComposeRefreshRequest,
+    ComposeRefreshResult, ErrorCode,
 };
 use tokio::sync::Notify;
 
-use super::{ActionExecutor, Document, Done, Operations};
+use super::{ActionExecutor, ComposeRefresher, Document, Done, Operations};
 use crate::engine::Failure;
 
 /// Go's `errDockerFail`.
@@ -847,4 +848,73 @@ async fn executor_resource_removal_daemon_refusal_is_a_failure() {
     let result = execute(&executor, &request(ActionType::NetworkRemove, "net-inuse")).await;
     assert_eq!(result.status, ActionStatus::Failure);
     assert_eq!(code(&result), Some(ErrorCode::Internal));
+}
+
+/// Answers every Compose refresh with `answer`, recording the request it was handed.
+struct FakeCompose {
+    answer: Result<ComposeRefreshResult, String>,
+    seen: Mutex<Vec<Option<ComposeRefreshRequest>>>,
+}
+
+impl ComposeRefresher for FakeCompose {
+    fn refresh<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        request: Option<&'call ComposeRefreshRequest>,
+    ) -> BoxFuture<'call, Result<ComposeRefreshResult, String>> {
+        self.seen.lock().expect("lock").push(request.cloned());
+        let answer = self.answer.clone();
+        Box::pin(async move { answer })
+    }
+}
+
+/// A wired refresher's result is carried as it is, its status read from its own determination
+/// (`dispatchComposeRefresh`, `composeStatus`): one this build cannot resolve is `partial`, and a
+/// refresher that could not run fails as `internal`, wrapped as Go wraps it.
+#[tokio::test]
+async fn executor_compose_refresh_reports_the_refreshers_terminal_state() {
+    let refused = ComposeRefreshResult {
+        determination: "refused".to_owned(),
+        ..ComposeRefreshResult::default()
+    };
+    let unknown = ComposeRefreshResult {
+        determination: "from-a-later-build".to_owned(),
+        ..ComposeRefreshResult::default()
+    };
+    let cases = [
+        (Ok(refused.clone()), ActionStatus::Failure, Some(refused)),
+        (Ok(unknown.clone()), ActionStatus::Partial, Some(unknown)),
+        (Err("boom".to_owned()), ActionStatus::Failure, None),
+    ];
+    for (answer, status, carried) in cases {
+        let compose = Arc::new(FakeCompose {
+            answer: answer.clone(),
+            seen: Mutex::new(Vec::new()),
+        });
+        let (executor, _) = executor(FakeOps::default());
+        let executor =
+            executor.with_compose_refresh(Arc::clone(&compose) as Arc<dyn ComposeRefresher>);
+        let mut action = request(ActionType::ComposeDigestRefresh, "");
+        action.compose_refresh = Some(ComposeRefreshRequest {
+            project: "media".to_owned(),
+            ..ComposeRefreshRequest::default()
+        });
+        let result = executor.run(&CallContext::new(), &action).await;
+        assert_eq!(result.status, status, "{answer:?}");
+        assert_eq!(result.compose_refresh, carried, "{answer:?}");
+        assert_eq!(result.operation_id, "op-1");
+        if answer.is_err() {
+            assert_eq!(
+                result.error.map(|error| (error.code, error.message)),
+                Some((
+                    ErrorCode::Internal,
+                    "compose digest refresh: boom".to_owned()
+                ))
+            );
+        }
+        assert_eq!(
+            compose.seen.lock().expect("lock").clone(),
+            vec![action.compose_refresh.clone()]
+        );
+    }
 }

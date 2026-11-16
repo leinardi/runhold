@@ -21,7 +21,9 @@
 //! then, on the runtime, Docker, enrollment, the collector and the controller link, in Go's
 //! order. The system clock is built here and only here.
 
+use std::ffi::OsString;
 use std::io::{self, Write as _};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,11 +35,15 @@ use runhold_protocol::wire::{HelloPayload, PROTOCOL_VERSION};
 
 use crate::cli::{self, CliError, Parsed};
 use crate::collector::Collector;
+use crate::compose::probe::{self as compose_probe, MountLookup};
+use crate::compose::refresh::{self as compose_refresh, Refresher};
+use crate::compose::report::{self as compose_report, Builder as ComposeBuilder};
+use crate::compose::scan::{Limits, gofs};
 use crate::config::{self, AgentConfig};
 use crate::enroll::{self, Attempt, EnrollBody};
 use crate::executor::{ActionExecutor, Operations};
 use crate::health::{EngineInfoSource, Probe};
-use crate::link::{DiskSampler, Endpoint, Link, NoProjects, Sessions};
+use crate::link::{DiskSampler, Endpoint, Link, Sessions};
 use crate::logger::{self, DEFAULT_RING_BYTES, Output, Ring};
 use crate::logstream::{LogSource, LogStreams};
 use crate::state::{self, State};
@@ -147,6 +153,7 @@ async fn run(config: AgentConfig, ring: Ring, clock: Arc<dyn Clock>) -> Result<(
             Arc::clone(&docker) as Arc<dyn Operations>,
             Arc::new(move || collector.trigger_refresh()),
         )
+        .with_compose_refresh(Arc::new(compose_refresher(&config, &docker)))
     };
     let terminals = Terminals::new(Arc::clone(&docker) as Arc<dyn ExecRunner>);
     let sessions = Sessions {
@@ -159,6 +166,11 @@ async fn run(config: AgentConfig, ring: Ring, clock: Arc<dyn Clock>) -> Result<(
         docker_available = engine.is_ok(),
         "starting agent"
     );
+    // One builder for both Compose reports: capability, on every heartbeat, and the declared
+    // project set, on its own slower cadence. They read the same configuration and run the same
+    // probes, so building them from two objects would let the two answers describe different
+    // configurations of the same agent.
+    let compose = compose_reporter(&config, &docker, Arc::clone(&clock));
     // Volume sizing is the expensive part of a disk sample, so it has its own slower cadence.
     collector.set_volume_interval(std_duration(config.telemetry.volume_interval));
     let link = Link::builder(
@@ -175,7 +187,7 @@ async fn run(config: AgentConfig, ring: Ring, clock: Arc<dyn Clock>) -> Result<(
         sessions,
         Arc::clone(&clock),
     )
-    .with_compose(Arc::new(NoProjects::new(Arc::clone(&clock))))
+    .with_compose(Arc::new(compose))
     .with_heartbeat_interval(std_duration(config.controller.heartbeat_interval))
     .with_disk_telemetry(
         Arc::new(collector) as Arc<dyn DiskSampler>,
@@ -216,6 +228,71 @@ async fn enroll_agent(
         Arc::clone(tls),
     )?;
     enroll::enroll(cx, &attempt, clock, |delay| enroll::sleep(cx, delay)).await
+}
+
+/// The agent's Compose reporter (`composeReporter`): capability once per heartbeat, and the
+/// declared project set on its own cadence.
+///
+/// The configuration is captured here, at startup, and never re-read, so an edited
+/// `compose_projects` takes effect on restart. What is re-evaluated every heartbeat is runtime
+/// capability against it: whether the CLI is there, whether the files are still readable, whether
+/// the mounts prove path identity. The agent's own mounts are read once per process: they are
+/// fixed when its container is created.
+fn compose_reporter(
+    config: &AgentConfig,
+    docker: &Arc<Client>,
+    clock: Arc<dyn Clock>,
+) -> ComposeBuilder {
+    ComposeBuilder::new(compose_report::Options {
+        projects: config.compose_projects.clone(),
+        runner: Arc::new(compose_probe::ExecRunner::new()),
+        plugin_path: String::new(),
+        root: PathBuf::from("/"),
+        mounts: Some(Arc::clone(docker) as Arc<dyn MountLookup>),
+        docker_config_dir: docker_config_dir(|name| std::env::var_os(name)),
+        // The endpoint this agent's own client resolved. A refresh pins its child process to it,
+        // so an endpoint no child can be pinned to is reported as a capability answer rather
+        // than discovered after a dispatch that then fails.
+        docker_host: docker.daemon_host().to_owned(),
+        limits: Limits::DEFAULT,
+        clock,
+    })
+}
+
+/// The agent's Compose refresher (`composeRefresher`): the same projects, runner, root, Docker
+/// config and endpoint as the reporter, and the engine observed through the agent's own client.
+fn compose_refresher(config: &AgentConfig, docker: &Arc<Client>) -> Refresher {
+    Refresher::new(compose_refresh::Options {
+        projects: config.compose_projects.clone(),
+        runner: Arc::new(compose_probe::ExecRunner::new()),
+        plugin_path: String::new(),
+        root: PathBuf::from("/"),
+        mounts: Some(Arc::clone(docker) as Arc<dyn MountLookup>),
+        docker_config_dir: docker_config_dir(|name| std::env::var_os(name)),
+        docker_host: docker.daemon_host().to_owned(),
+        limits: Limits::DEFAULT,
+        node: Arc::clone(docker) as Arc<dyn crate::compose::cli::Node>,
+    })
+}
+
+/// The operator's Docker config directory, resolved as the Docker CLI resolves it
+/// (`dockerConfigDir`): `DOCKER_CONFIG`, else `$HOME/.docker`, else none.
+///
+/// The directory, not the file: it is both what is read (for which registry hosts the agent holds
+/// an inline credential) and what a Compose invocation is handed as `DOCKER_CONFIG`, so the
+/// operator's credentials stay where the operator put them. A value that is not UTF-8 is read
+/// lossily, since the reporter takes the directory as text.
+fn docker_config_dir(lookup: impl Fn(&str) -> Option<OsString>) -> String {
+    let set = |name: &str| {
+        lookup(name)
+            .filter(|value| !value.is_empty())
+            .map(|value| value.to_string_lossy().into_owned())
+    };
+    if let Some(dir) = set("DOCKER_CONFIG") {
+        return dir;
+    }
+    // Go's os.UserHomeDir on Unix: $HOME, an error when it is empty.
+    set("HOME").map_or_else(String::new, |home| gofs::join(&home, ".docker"))
 }
 
 /// Cancels `cx` on SIGINT or SIGTERM.

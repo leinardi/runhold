@@ -33,12 +33,13 @@ use runhold_docker::{CallContext, ErrorKind};
 use runhold_protocol::go_json;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::wire::{
-    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ErrorCode, ErrorPayload,
-    OutputRef,
+    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ComposeRefreshRequest,
+    ComposeRefreshResult, ErrorCode, ErrorPayload, OutputRef,
 };
 use tokio::sync::Mutex;
 
 pub use self::operations::{Document, Done, Operations};
+use crate::compose::cli::terminal_state_of_result;
 use crate::engine::Failure;
 use crate::link::Executor;
 
@@ -52,10 +53,29 @@ const STATS_CONTAINER_IDS: &str = "container_ids";
 /// Asks the collector for an immediate inventory refresh, without waiting for it.
 pub type RefreshTrigger = Arc<dyn Fn() + Send + Sync>;
 
+/// Runs a dispatched Compose digest refresh (`ComposeRefresher`).
+///
+/// Not an [`Operations`] method, since it is not an engine call: it runs a bounded child process
+/// with its own preflight, postcondition and terminal state.
+pub trait ComposeRefresher: Send + Sync {
+    /// The refresh's terminal state, a refusal included.
+    ///
+    /// # Errors
+    ///
+    /// Why the operation could not be carried out at all.
+    fn refresh<'call>(
+        &'call self,
+        cx: &'call CallContext,
+        request: Option<&'call ComposeRefreshRequest>,
+    ) -> BoxFuture<'call, Result<ComposeRefreshResult, String>>;
+}
+
 /// Dispatches `action.request` payloads to the local engine (`executor.Executor`).
 pub struct ActionExecutor {
     ops: Arc<dyn Operations>,
     refresh: RefreshTrigger,
+    /// `None` refuses the action rather than pretending to have run it.
+    compose: Option<Arc<dyn ComposeRefresher>>,
     /// One action at a time reaches the engine (decision 4), except the two
     /// [`serialized`] names.
     serial: Mutex<()>,
@@ -76,8 +96,18 @@ impl ActionExecutor {
         Self {
             ops,
             refresh,
+            compose: None,
             serial: Mutex::new(()),
         }
+    }
+
+    /// Wires the Compose digest refresh (`WithComposeRefresh`). Production wires it on every
+    /// agent: whether Compose can run is the refresher's own answer, a missing plugin being a
+    /// refusal with that reason.
+    #[must_use]
+    pub fn with_compose_refresh(mut self, refresher: Arc<dyn ComposeRefresher>) -> Self {
+        self.compose = Some(refresher);
+        self
     }
 
     /// Runs `request` and says how it went, its operation ID echoed.
@@ -131,11 +161,7 @@ impl ActionExecutor {
                     "refresh service image digest",
                 )
             }
-            // Wired by the Compose port (M3 phase 6); until then the honest answer.
-            ActionType::ComposeDigestRefresh => Ok(failure(
-                ErrorCode::Internal,
-                "this agent cannot run Compose refreshes".to_owned(),
-            )),
+            ActionType::ComposeDigestRefresh => self.compose_refresh(cx, request).await,
             ActionType::NetworkRemove => {
                 removal(ops.remove_network(cx, target).await, "remove network")
             }
@@ -234,6 +260,37 @@ impl ActionExecutor {
         let encoded = go_json::to_vec(&prune::Envelope { plan, result })
             .map_err(|error| format!("marshal prune result: {error}"))?;
         Ok(success(Some(encoded)))
+    }
+}
+
+impl ActionExecutor {
+    /// Runs a Compose digest refresh (`dispatchComposeRefresh`). The status is read from the
+    /// result rather than decided here: `partial` is both "some instances refreshed" and "the
+    /// agent could not tell", and only the result can say which.
+    async fn compose_refresh(
+        &self,
+        cx: &CallContext,
+        request: &ActionRequestPayload,
+    ) -> Result<ActionResultPayload, String> {
+        let Some(compose) = &self.compose else {
+            return Ok(failure(
+                ErrorCode::Internal,
+                "this agent cannot run Compose refreshes".to_owned(),
+            ));
+        };
+        let result = compose
+            .refresh(cx, request.compose_refresh.as_ref())
+            .await
+            .map_err(|error| format!("compose digest refresh: {error}"))?;
+        // A determination this build cannot resolve is not a success: the controller records it
+        // as indeterminate, and `partial` claims no more than that.
+        let status =
+            terminal_state_of_result(&result).map_or(ActionStatus::Partial, |state| state.status);
+        Ok(ActionResultPayload {
+            status,
+            compose_refresh: Some(result),
+            ..ActionResultPayload::default()
+        })
     }
 }
 

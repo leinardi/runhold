@@ -1299,6 +1299,7 @@ dependencies = [
  "clock",
  "config-layer",
  "futures-util",
+ "granit-parser",
  "http-body-util",
  "httpdate",
  "hyper",

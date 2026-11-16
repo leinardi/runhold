@@ -179,6 +179,14 @@ Separately, and cheaper: the refresh preflight collapses every scan refusal into
 project's files are a shape this refresh cannot account for". Surfacing the specific scan reason
 there, as the capability report already does, would tell an operator which construct to change.
 
+> **Rust implementation (from the cutover):** the agent reads a Compose file with its own YAML
+> parser rather than yaml.v3. Two malformed shapes yaml.v3 accepts are refused: a tag URI holding
+> `]` or `:`, and content on the same line after a flow-mapping root (`{}services:`). When both
+> parsers refuse a malformed file, the refusal's wording or line number can differ from Go's
+> (difference 19). The Compose plugin's `version --short` answer must be UTF-8: one that is not is
+> refused as `` `<plugin> version --short` answered "<text>", which is not UTF-8 ``, where Go
+> reported the bytes as the version (difference 18).
+
 ### 15.9 Prune vs Active Updates
 
 Prune and image refresh can overlap badly.

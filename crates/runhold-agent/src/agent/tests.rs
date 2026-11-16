@@ -52,3 +52,32 @@ fn build_hello_reports_the_build() {
         ("pollux", "no engine", "none", false)
     );
 }
+
+/// The Docker config directory is resolved as the Docker CLI resolves it: `DOCKER_CONFIG`, then
+/// `$HOME/.docker` (cleaned, as `filepath.Join`), then none; an empty variable counts as unset.
+#[test]
+fn docker_config_dir_follows_the_cli() {
+    use std::ffi::OsString;
+
+    use super::docker_config_dir;
+
+    let lookup = |config: &'static str, home: &'static str| {
+        move |name: &str| {
+            let value = match name {
+                "DOCKER_CONFIG" => config,
+                "HOME" => home,
+                _ => "",
+            };
+            Some(OsString::from(value))
+        }
+    };
+    assert_eq!(
+        docker_config_dir(lookup("/etc/docker-cfg", "/root")),
+        "/etc/docker-cfg"
+    );
+    assert_eq!(
+        docker_config_dir(lookup("", "/home/op/")),
+        "/home/op/.docker"
+    );
+    assert_eq!(docker_config_dir(lookup("", "")), "");
+}

@@ -27,6 +27,7 @@ pub mod agent;
 pub mod buildinfo;
 pub mod cli;
 pub mod collector;
+pub mod compose;
 pub mod config;
 pub mod engine;
 pub mod enroll;

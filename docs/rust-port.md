@@ -197,6 +197,8 @@ the introduction).
 | 15 | Docker client: `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` are not read for a `tcp://` `DOCKER_HOST`; every request dials the engine directly (finding 6) | [`features/edge-cases.md`](features/edge-cases.md#1516-engine-api-floor) §15.16 |
 | 16 | Docker client: a `DOCKER_HOST` with a path (`tcp://host:2375/prefix`) is refused at start, naming the variable (finding 52) | [`features/edge-cases.md`](features/edge-cases.md#1516-engine-api-floor) §15.16 |
 | 17 | Enrollment: a `3xx` answer is not followed; it ends the agent as a refusal (`the controller refused this enrollment (HTTP 3xx)`), where Go's `http.Client` followed up to ten redirects (finding 69) | [`features/wire-protocol.md`](features/wire-protocol.md#enrollment) |
+| 18 | Compose probe: a `version --short` answer that is not UTF-8 is refused (`` `<plugin> version --short` answered "<text>", which is not UTF-8 ``), where Go reported its bytes as the version, and so is a plugin found through an agent `PATH` entry that is not UTF-8 (finding 79) | [`features/edge-cases.md`](features/edge-cases.md#158-compose-update-safety) §15.8 |
+| 19 | Compose scan YAML: two malformed shapes yaml.v3 accepts are refused (a tag URI holding `]` or `:`; content after a flow-mapping root on its line, `{}services:`), and where both refuse a malformed file the refusal's wording or line can differ from yaml.v3's (finding 81) | [`features/edge-cases.md`](features/edge-cases.md#158-compose-update-safety) §15.8 |
 
 ## Reuse policy
 
@@ -309,7 +311,7 @@ arms answer `internal` if one ever reaches it.
 | `stats.containers` | `StatsContainers` | `Client::container_stats` (M3 phase 3), the executor arm | M3 phase 5 |
 | `logs.start`, `logs.stop`, `agentlogs.start`, `servicelogs.start` | `LogsStart`, `LogsStop`, `AgentLogsStart`, `ServiceLogsStart` | `Client::{stream_container_logs, stream_service_logs}` (M3 phase 3), the `logstream` manager (not the executor, as in Go) | M3 phase 5 |
 | `terminal.start`, `terminal.stop` | `TerminalStart`, `TerminalStop` | `Client::container_exec_*` (M3 phase 3), `terminal` | M3 phase 5 |
-| `compose.image_digest_refresh` | `ComposeDigestRefresh` | `compose::refresh`; until then the arm answers `internal` (`this agent cannot run Compose refreshes`) | M3 phase 6 |
+| `compose.image_digest_refresh` | `ComposeDigestRefresh` | `compose::refresh` through `executor::ComposeRefresher`; an executor without one answers `internal` (`this agent cannot run Compose refreshes`), as Go's does | M3 phase 6 |
 
 ## Cleanup ledger
 
@@ -413,6 +415,14 @@ observable effect gets a row.
 | 75 | 2026-11-16 | `node.prune` reads `until` with `time.ParseDuration` and its flags with `strconv.ParseBool`, and their error texts reach the action's failure message; no crate writes either text. | Ported into `runhold_protocol::go_text` (`parse_duration`, `parse_bool`, with the `time` package's own quote), checked against a Go run: 43 durations and every boolean spelling. | M3 phase 5 |
 | 76 | 2026-11-16 | Go's `stats.containers` with no container ID marshals a nil slice, so its result is `null`, not `[]`; its CPU and memory figures are Go floats (`0`, not `0.0`). | Kept: the empty list is written as `null` and the figures go through `go_json`, checked against a Go run. | M3 phase 5 |
 | 77 | 2026-11-16 | Go's terminal session closes the hijacked exec stream with `Close()` and logs `termsession: close stream` or `termsession: close probe stream` when it fails. A Rust stream is closed by dropping it, which cannot fail. | Fixed fallback: the stream is dropped and the two warnings are never written. Go's first `Close` of a hijacked connection fails only when the connection is already closed, which this path never does; an explicit `shutdown` would warn where Go stays silent, on a peer that has gone. | M3 phase 5 |
+| 78 | 2026-11-16 | Go keeps invalid UTF-8 as raw bytes in the Compose probe's texts (a `DOCKER_HOST` cut at 64 bytes inside a character, a child's stderr, a path); a Rust `String` cannot hold them. | Fixed fallback: each invalid byte becomes one U+FFFD, the character Go's `encoding/json` writes for it on the wire (Go writes it escaped, `\ufffd`, and `go_json` raw; the decoded value is the same, finding 83); a `%q` refusal still writes Go's `\xNN`. Only a log line's bytes can differ. | M3 phase 6 |
+| 79 | 2026-11-16 | Go's `ProbeCLIAt` returns a `version --short` answer holding invalid UTF-8 as the version (`"2.40.0\xff"`), and `RequirePlugin` returns a plugin path found through a `PATH` entry that is not UTF-8. | Maintainer's decision (2026-11-16): refuse a version that is not UTF-8 (difference 18; `compose/probe/tests/go_values.rs` pins it against Go's row). The non-UTF-8 `PATH` match is refused on the same ground, since a lossy path would name another file. | M3 phase 6 |
+| 80 | 2026-11-16 | `internal/composeauth` reads `config.json` with `encoding/json`, which takes invalid UTF-8 and lone `\uD800` escapes (one U+FFFD per invalid byte) and nesting to 10,000 levels; serde_json refuses all three (its nesting stops at 128). | Fixed fallback: `compose/auth/json.rs` validates as Go's `checkValid` does, iteratively, then splits members: exact map keys, the last repeat wins, `null` empty at every level, trailing data refused. 93 inputs checked against a Go run, Go's two repeat quirks kept; no credential byte is copied out of the file buffer. | M3 phase 6 |
+| 81 | 2026-11-16 | `internal/composescan` walks a yaml.v3 node tree; no Rust parser reads YAML as libyaml does. | Fixed fallback: `granit-parser` `=2.0.0` events build yaml.v3's tree, with a token pre-pass for the libyaml rules granit lacks (`%YAML`/`%TAG`, a leading `...`, tabs after indicators, anchor characters, one token past the root), empty scalars detected by span, and two repairs where libyaml reads on (a `#` right after a token, an under-indented quoted continuation), as many as a file needs, bounded by the scan's deadline, which is checked before every reparse. A Go corpus of 1,550 cases (350 written, 1,200 seeded mutations) runs as a crate test: every written case and 1,059 mutations match; maintainer's decision (2026-11-16): the 2 acceptance differences, which fail closed, and 139 refusal-text differences are difference 19, listed in `testdata/corpus-differences.txt`. Also: reader errors are checked over the whole input (libyaml decodes in 512-byte chunks, so with several errors the first reported may differ), U+2028 and U+2029 are not line breaks, a non-UTF-8 symlink target is read lossily, limits are unsigned, and the manifest decoder tags a non-boolean scalar `!!str` in its type errors. `manifest.yaml` and the schema are copied into the crate, tied to the Go originals by a drift test until the Go package goes. | M3 phase 6 |
+| 82 | 2026-11-16 | `internal/composeprobe` relies on Go's runtime: `syscall.Faccessat` emulates `AT_EACCESS` with the owner and group bits, `exec.CommandContext` kills on cancel, RE2 regexps, and tests that set `PATH` and `DOCKER_CONFIG` with `t.Setenv`. | Fixed fallback: rustix `accessat(AT_EACCESS)`, falling back to the mode bits on `EPERM` as `findExecutable` does (only a non-root user under a seccomp filter blocking `faccessat2` can differ); `kill_on_drop` plus Go's cancel path (SIGKILL, `signal: killed`); hand-written matchers with RE2's semantics; the tests pass the agent's `PATH` in, since setting a variable is unsafe in Rust 2024. Go's errno and signal texts come from a Go run. A failed pipe read ends the read, where Go could report the copy error. | M3 phase 6 |
+| 83 | 2026-11-16 | Go's `encoding/json` writes an invalid byte of a Compose name as the escape `\ufffd` (6 bytes); the port holds it as U+FFFD (finding 78), which `go_json` writes raw (3 bytes), as Go writes a real U+FFFD. | Fixed fallback: the controller decodes the same value; only the encoded size differs, so `decl::fits_wire` counts such a name smaller than Go near the 1 MiB budget. `report/tests/go_values.rs` asserts the difference. | M3 phase 6 |
+| 84 | 2026-11-16 | Go takes `DOCKER_CONFIG` and `HOME` as raw bytes; the reporter and the refresher take the directory as text. | Fixed fallback: a value that is not UTF-8 is read lossily, so it names another directory and the agent holds no credential there: a refresh is refused, never wrongly allowed. | M3 phase 6 |
+| 85 | 2026-11-16 | `internal/composecli` and `internal/agent/composereport` rest on Go idioms with no Rust form: a zero duration or zero `Limits` meaning "the default", a nil gate or result, `singleflight`'s detached goroutine, a refresh that runs on after its caller returns, and a child environment in insertion order. | Fixed fallbacks: `Timings`, `Escalation` and `Limits` default to Go's constants and take a zero literally (a zero wait, poll or quiescence still means the default, as in Go); the gate is held by value (`TestRefreshNeedsAGate` is a compile-time check); the refresh runs on a spawned task that holds the gate's claim, so a dropped caller neither frees it nor abandons the kill escalation; a shared report computation whose caller is dropped is recomputed by the next waiter; a scan or refresh task ended by runtime shutdown reads as an interruption; the child's environment is written sorted (`DOCKER_CONFIG`, `DOCKER_HOST`, `PATH`), the same set. A fake runner returning the probe's own interruption prints it inside the wrapping text, which the real runner never does. | M3 phase 6 |
 
 ## API map
 
@@ -436,11 +446,18 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/agentstate` | `runhold_agent::state` (`load`, `save`, `State`) | M3 phase 4 |
 | `internal/agent/dockerhealth` | `runhold_agent::health` (`Probe`, `Snapshot`, `EngineInfoSource`) | M3 phase 4 |
 | `internal/agent/collector` | `runhold_agent::collector` (`Collector`, `DockerApi`, `EventStream`, `DiskUsageSource`); `collector.SendFn` is `runhold_agent::outbound::Outbound` | M3 phase 4 |
-| `internal/transport/agent`: `Client`, `CapabilityFunc`, `DeclarationsFunc`, `TelemetryFunc`, the executor it calls, and its log and terminal handlers (`handleLogsStart` to `handleTerminalResize`) | `runhold_agent::link` (`Link`, `LinkBuilder`, `Endpoint`, `ComposeReporter` with the phase 4 `NoProjects`, `DiskSampler`, `Executor`, `Sessions`) | M3 phases 4 and 5 |
+| `internal/transport/agent`: `Client`, `CapabilityFunc`, `DeclarationsFunc`, `TelemetryFunc`, the executor it calls, and its log and terminal handlers (`handleLogsStart` to `handleTerminalResize`) | `runhold_agent::link` (`Link`, `LinkBuilder`, `Endpoint`, `ComposeReporter`, `DiskSampler`, `Executor`, `Sessions`) | M3 phases 4 and 5 |
 | `time.ParseDuration`, `strconv.ParseBool` (go1.26.11) | `runhold_protocol::go_text::{parse_duration, parse_bool}` (`DurationError`, `BoolError`) | M3 phase 5 |
 | `internal/agent/executor` | `runhold_agent::executor` (`ActionExecutor`, `Operations`, `RefreshTrigger`); the engine's errors as `runhold_agent::engine::Failure` | M3 phase 5 |
 | `internal/agent/logstream` | `runhold_agent::logstream` (`LogStreams`, `LogSource`, `Chunks`) | M3 phase 5 |
 | `internal/agent/termsession` | `runhold_agent::terminal` (`Terminals`, `Timing`, `ExecRunner`, `ExecIo`, `Started`) | M3 phase 5 |
+| `internal/composeprobe` | `runhold_agent::compose::probe` (`Runner`, `ExecRunner`, `ProbeError`, `require_plugin`, `probe_cli`, `probe_cli_at`, `probe_readable`, `probe_daemon_endpoint`, `prove_path_identity`, `detect_environment`, `MountLookup`, `Environment`, `Mount`) | M3 phase 6 |
+| `internal/composescan` | `runhold_agent::compose::scan` (`scan`, `Limits`, `Project`, `Findings`, `Error`, the manifest) | M3 phase 6 |
+| `internal/composeauth` | `runhold_agent::compose::auth` (`Config`, `Refusal`, `PermitError`, `Resolution`) | M3 phase 6 |
+| `internal/composedecl` | `runhold_agent::compose::decl` (`sanitize`, `fits_wire`, `Snapshot`, the caps) | M3 phase 6 |
+| `internal/composecli` | `runhold_agent::compose::cli` (`bind`, `preflight`, `refresh`, `execute`, `Gate`, `Node`, `Outcome`, `Refusal`, `Reason`, `terminal_state_of_result`, the budgets) | M3 phase 6 |
+| `internal/agent/composereport` | `runhold_agent::compose::report` (`Builder`, `Options`), the link's `ComposeReporter` | M3 phase 6 |
+| `internal/agent/composerefresh`, the executor's `ComposeRefresher` | `runhold_agent::compose::refresh` (`Refresher`, `Options`), `runhold_agent::executor::ComposeRefresher` | M3 phase 6 |
 
 ## Test map
 
@@ -866,6 +883,192 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | (none: the session) | `crates/runhold-agent/src/link/tests.rs` `a_session_starts_with_the_hello_then_a_heartbeat`, `a_session_answers_pings_and_actions_with_the_request_id`, against a fake controller |  |
 | (none: finished action requests are reaped) | `crates/runhold-agent/src/link/tests.rs` `finished_action_requests_do_not_accumulate` |  |
 | (none: decision 6) | `testenv/src/launcher/tests.rs` `the_config_flag_follows_the_implementation` |  |
+| `TestProbeCLIReportsTheVersionOfTheBinaryARefreshWouldRun` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `probe_cli_reports_the_version_of_the_binary_a_refresh_would_run` |  |
+| `TestProbeCLIDoesNotCallATimeoutARefusal` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `probe_cli_does_not_call_a_timeout_a_refusal` |  |
+| `TestProbeCLIRefusesWhatIsNotAVersion` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `probe_cli_refuses_what_is_not_a_version` |  |
+| `TestExecRunnerWithholdsTheOperatorsDockerConfigFromTheChild` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/exec.rs` `exec_runner_withholds_the_operators_docker_config_from_the_child` |  |
+| `TestExecRunnerFindsACLIOutsideTheStandardDirectories` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/exec.rs` `exec_runner_finds_a_cli_outside_the_standard_directories` |  |
+| `TestExecRunnerRefusesACommandNothingCanResolve` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/exec.rs` `exec_runner_refuses_a_command_nothing_can_resolve` |  |
+| `TestProbeReadableFailsBeforeARefreshRatherThanDuringOne` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/identity.rs` `probe_readable_fails_before_a_refresh_rather_than_during_one` |  |
+| `TestProvePathIdentityAcceptsANativeAgent` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/identity.rs` `prove_path_identity_accepts_a_native_agent` |  |
+| `TestProvePathIdentityRefusesAnAgentThatCannotIdentifyItself` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/identity.rs` `prove_path_identity_refuses_an_agent_that_cannot_identify_itself` |  |
+| `TestProvePathIdentityRequiresABindMountedAtItsOwnPath` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/identity.rs` `prove_path_identity_requires_a_bind_mounted_at_its_own_path` |  |
+| `TestDetectContainerizedTakesPositiveEvidenceFromAnyRuntime` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_containerized_takes_positive_evidence_from_any_runtime` |  |
+| `TestDetectContainerIDReadsTheKernelsOwnBookkeeping` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_container_id_reads_the_kernels_own_bookkeeping` |  |
+| `TestRequirePluginInvokesThePinnedBinaryRatherThanLettingTheCLIChoose` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `require_plugin_invokes_the_pinned_binary_rather_than_letting_the_cli_choose` |  |
+| `TestProbeCLIAtNeverResolves` (`internal/composeprobe/composeprobe_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `probe_cli_at_never_resolves` |  |
+| `TestDetectEnvironmentNativeNeedsPositiveEvidence` (`internal/composeprobe/environment_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_environment_native_needs_positive_evidence` |  |
+| `TestDetectEnvironmentNative` (`internal/composeprobe/environment_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_environment_native` |  |
+| `TestDetectEnvironmentWithoutProcfsOffLinux` (`internal/composeprobe/environment_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_environment_without_procfs_off_linux` |  |
+| `TestDetectEnvironmentContainerSignalWins` (`internal/composeprobe/environment_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_environment_container_signal_wins` |  |
+| `TestDetectEnvironmentContainerFailures` (`internal/composeprobe/environment_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/environment.rs` `detect_environment_container_failures` |  |
+| `TestRequirePluginPrefersThePinnedPathOverEveryFallback` (`internal/composeprobe/plugin_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `require_plugin_prefers_the_pinned_path_over_every_fallback` |  |
+| `TestRequirePluginServesAnAgentThatInstalledComposeElsewhere` (`internal/composeprobe/plugin_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `require_plugin_serves_an_agent_that_installed_compose_elsewhere` |  |
+| `TestRequirePluginRefusesRatherThanFallingBackToPluginResolution` (`internal/composeprobe/plugin_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `require_plugin_refuses_rather_than_falling_back_to_plugin_resolution` |  |
+| `TestRequirePluginRefusesAPathWhoseMeaningDependsOnTheWorkingDirectory` (`internal/composeprobe/plugin_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `require_plugin_refuses_a_path_whose_meaning_depends_on_the_working_directory` |  |
+| `TestProbeCLIAnswersForTheSameBinaryARefreshWouldRun` (`internal/composeprobe/plugin_internal_test.go`) | `crates/runhold-agent/src/compose/probe/tests/cli.rs` `probe_cli_answers_for_the_same_binary_a_refresh_would_run` |  |
+| `TestScanCollectsTheConfiguredFilesThemselves` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_collects_the_configured_files_themselves` |  |
+| `TestScanReadsEveryAcceptedPathForm` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_reads_every_accepted_path_form` |  |
+| `TestScanRefusesShapesItCannotFollow` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_refuses_shapes_it_cannot_follow` |  |
+| `TestScanRefusesAmbiguousYAML` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_refuses_ambiguous_yaml` |  |
+| `TestScanEnforcesTheOnePathRootPolicy` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_enforces_the_one_path_root_policy` |  |
+| `TestScanRefusesADirectoryEscapeThroughASymlinkedWorkingDir` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_refuses_a_directory_escape_through_a_symlinked_working_dir` |  |
+| `TestEveryAcceptedServiceResolvesToExactlyOneImage` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `every_accepted_service_resolves_to_exactly_one_image` |  |
+| `TestScanTreatsAServiceRedeclaredByAnOverrideAsOneService` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_treats_a_service_redeclared_by_an_override_as_one_service` |  |
+| `TestScanProvesAnOptionalEnvFileOnlyWhenItIsThere` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_proves_an_optional_env_file_only_when_it_is_there` |  |
+| `TestScanReadsBooleansAsYAMLDoes` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_reads_booleans_as_yaml_does` |  |
+| `TestScanReportsACallerGoingAwayAsInterruptedRatherThanRefused` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_reports_a_caller_going_away_as_interrupted_rather_than_refused` |  |
+| `TestDefaultLimitsAreTheOnesTheMilestoneFixed` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `default_limits_are_the_ones_the_milestone_fixed` |  |
+| `TestEveryLimitRefusesAtItsBoundary` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `every_limit_refuses_at_its_boundary` |  |
+| `TestScanRefusesWhenItRunsOutOfTime` (`internal/composescan/composescan_test.go`) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_refuses_when_it_runs_out_of_time` |  |
+| `TestManifestClassifiesEveryKeyOfThePinnedSchema` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_classifies_every_key_of_the_pinned_schema` |  |
+| `TestManifestClassifiesEveryKeyTheScannerActsOn` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_classifies_every_key_the_scanner_acts_on` |  |
+| `TestManifestAcceptKeysAreActuallyRead` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_accept_keys_are_actually_read` |  |
+| `TestManifestDenyKeysAreActuallyRefused` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_deny_keys_are_actually_refused` |  |
+| `TestManifestInertKeysAreIgnoredEvenWhenTheyLookLikePaths` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_inert_keys_are_ignored_even_when_they_look_like_paths` |  |
+| `TestManifestPinsThePluginTheDockerfileInstalls` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `manifest_pins_the_plugin_the_dockerfile_installs` |  |
+| `TestParseManifestRejectsAClassItCannotAct` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `parse_manifest_rejects_a_class_it_cannot_act` |  |
+| `TestShippedManifestIsWellFormed` (`internal/composescan/manifest_test.go`) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `shipped_manifest_is_well_formed` |  |
+| `TestLoadAdvertisesOnlyRegistriesItCanAuthenticateTo` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_advertises_only_registries_it_can_authenticate_to` |  |
+| `TestLoadKeepsNoSecretMaterial` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_keeps_no_secret_material` |  |
+| `TestLoadRefusesAnythingButInlineAuths` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_refuses_anything_but_inline_auths` |  |
+| `TestLoadRefusesAConfigItCannotValidate` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_refuses_a_config_it_cannot_validate` |  |
+| `TestLoadRefusesAConfigItCannotRead` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_refuses_a_config_it_cannot_read` |  |
+| `TestLoadTreatsAnAbsentConfigAsACompleteAnswer` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_treats_an_absent_config_as_a_complete_answer` |  |
+| `TestLoadStopsBeingAuthoritativeRatherThanDroppingAHostSilently` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_stops_being_authoritative_rather_than_dropping_a_host_silently` |  |
+| `TestLoadCapsWhatItAdvertisesWithoutCappingWhatItDecidesWith` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `load_caps_what_it_advertises_without_capping_what_it_decides_with` |  |
+| `TestPermitRequiresACredentialOnlyWhereOneIsNeeded` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `permit_requires_a_credential_only_where_one_is_needed` |  |
+| `TestPermitNamesTheRegistryAnOperatorHasToConfigure` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `permit_names_the_registry_an_operator_has_to_configure` |  |
+| `TestRefusalsQuoteOperatorKeysWithoutLettingThemRunOn` (`internal/composeauth/composeauth_test.go`) | `crates/runhold-agent/src/compose/auth/tests.rs` `refusals_quote_operator_keys_without_letting_them_run_on` |  |
+| `TestSanitizeRefusesASchemaItCannotRead` (`internal/composedecl/composedecl_test.go`) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_refuses_a_schema_it_cannot_read` |  |
+| `TestSanitizeKeepsWhatItCanAndSortsIt` (`internal/composedecl/composedecl_test.go`) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_keeps_what_it_can_and_sorts_it` |  |
+| `TestSanitizeDegradesToUnknownRatherThanTruncatingQuietly` (`internal/composedecl/composedecl_test.go`) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_degrades_on_more_projects_than_fit`, `sanitize_degrades_on_more_names_than_fit`, `sanitize_degrades_on_a_name_nothing_could_match`, `sanitize_degrades_on_the_same_project_twice` |  |
+| `TestSanitizeNeverUpgradesAnIncompleteSnapshot` (`internal/composedecl/composedecl_test.go`) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_never_upgrades_an_incomplete_snapshot` |  |
+| `TestFitsWireGuardsTheConnectionItself` (`internal/composedecl/composedecl_test.go`) | `crates/runhold-agent/src/compose/decl/tests.rs` `fits_wire_guards_the_connection_itself` |  |
+| `TestPreflightPasses` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `preflight_passes` |  |
+| `TestPreflightRefusals` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `preflight_refusals` |  |
+| `TestPreflightCredentialBranch` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `preflight_credential_branch` |  |
+| `TestPreflightDoesNotTurnAnInterruptionIntoAVerdict` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `preflight_does_not_turn_an_interruption_into_a_verdict` |  |
+| `TestPreflightCLIInterruptionIsNotAVerdict` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `preflight_cli_interruption_is_not_a_verdict` |  |
+| `TestCheckDeclaredResourcesReRuns` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `check_declared_resources_re_runs` |  |
+| `TestBindRefusesWhatItCannotUnderstand` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `bind_refuses_what_it_cannot_understand` |  |
+| `TestBindCarriesTheControllersFacts` (`internal/composecli/composecli_test.go`) | `crates/runhold-agent/src/compose/cli/tests/preflight.rs` `bind_carries_the_controllers_facts` |  |
+| `TestGateRefusesADuplicateRatherThanQueueingIt` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `gate_refuses_a_duplicate_rather_than_queueing_it` |  |
+| `TestChildEnvironmentIsConstructedAndPinned` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `child_environment_is_constructed_and_pinned` |  |
+| `TestChildEnvironmentRefusesAnEndpointItCannotPin` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `child_environment_refuses_an_endpoint_it_cannot_pin` |  |
+| `TestExecuteBuildsTheOnlyCommandItMayRun` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_builds_the_only_command_it_may_run` |  |
+| `TestExecuteRefusesAnIncompleteInvocation` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_refuses_an_incomplete_invocation` |  |
+| `TestExecuteRefusesAServiceNameThatIsNotOne` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_refuses_a_service_name_that_is_not_one` |  |
+| `TestExecuteRefusesAPluginItDidNotResolve` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_refuses_a_plugin_it_did_not_resolve` |  |
+| `TestExecuteReportsACleanRun` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_reports_a_clean_run` |  |
+| `TestExecuteClassifiesAFailureWithoutKeepingItsText` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_classifies_a_failure_without_keeping_its_text` |  |
+| `TestExecuteKillsTheWholeProcessGroup` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_kills_the_whole_process_group` |  |
+| `TestExecuteEscalatesToSIGKILL` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_escalates_to_sigkill` |  |
+| `TestExecuteReportsAStartFailureAsKnowable` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `execute_reports_a_start_failure_as_knowable` |  |
+| `TestQuiescenceBoundsWaitingWithoutEstablishingAnything` (`internal/composecli/exec_test.go`) | `crates/runhold-agent/src/compose/cli/tests/exec.rs` `quiescence_bounds_waiting_without_establishing_anything` |  |
+| `TestTerminalStateMatrix` (`internal/composecli/outcome_test.go`) | `crates/runhold-agent/src/compose/cli/tests/outcome.rs` `terminal_state_matrix` |  |
+| `TestForcedKillIsNeverUpgradedByWhatIsSeenAfterwards` (`internal/composecli/outcome_test.go`) | `crates/runhold-agent/src/compose/cli/tests/outcome.rs` `forced_kill_is_never_upgraded_by_what_is_seen_afterwards` |  |
+| `TestCanceledIsItsOwnCause` (`internal/composecli/outcome_test.go`) | `crates/runhold-agent/src/compose/cli/tests/outcome.rs` `canceled_is_its_own_cause` |  |
+| `TestRefusedOutcome` (`internal/composecli/outcome_test.go`) | `crates/runhold-agent/src/compose/cli/tests/outcome.rs` `refused_outcome` |  |
+| `TestWireResultCarriesOnlyDerivedValues` (`internal/composecli/outcome_test.go`) | `crates/runhold-agent/src/compose/cli/tests/outcome.rs` `wire_result_carries_only_derived_values` |  |
+| `TestRefreshArgvIsTheOneCommand` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_argv_is_the_one_command` |  |
+| `TestQuiescenceFitsInsideTheAgentBudget` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `quiescence_fits_inside_the_agent_budget` |  |
+| `TestRefreshPostcondition` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_postcondition` |  |
+| `TestRefreshMixedInstances` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_mixed_instances` |  |
+| `TestRefreshForcedKillIsUnknown` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_forced_kill_is_unknown` |  |
+| `TestRefreshRefusesADuplicate` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_refuses_a_duplicate` |  |
+| `TestRefreshReportsAPreflightRefusalAsAnOutcome` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_reports_a_preflight_refusal_as_an_outcome` |  |
+| `TestRefreshRefusesWhenTheInstancesChangedUnderIt` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_refuses_when_the_instances_changed_under_it` |  |
+| `TestRefreshReportsAnInterruptionAsAnError` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_reports_an_interruption_as_an_error` |  |
+| `TestRefreshRefusesAnUnreadableDigestBeforeRunning` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_refuses_an_unreadable_digest_before_running` |  |
+| `TestRefreshRefusesAVolumeItCannotTellApartFromAReplacement` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_refuses_a_volume_it_cannot_tell_apart_from_a_replacement` |  |
+| `TestRefreshNeedsAGate` (`internal/composecli/refresh_test.go`) | (none) | `cli::Request` holds its `Gate` by value, so a refresh without one cannot be built: the compiler checks what the test checked at run time |
+| `TestRefreshWaitsForAHealthcheckToReport` (`internal/composecli/refresh_test.go`) | `crates/runhold-agent/src/compose/cli/tests/refresh.rs` `refresh_waits_for_a_healthcheck_to_report` |  |
+| `TestCLIVersionIsProbedOnceWhileThePluginIsUnchanged` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_is_probed_once_while_the_plugin_is_unchanged` |  |
+| `TestCLIVersionIsReprobedWhenThePluginChanges` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_is_reprobed_when_the_plugin_changes` |  |
+| `TestCLIVersionFollowsARetargetedSymlink` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_follows_a_retargeted_symlink` |  |
+| `TestCLIVersionIsNeverCachedFromAFailure` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_is_never_cached_from_a_failed_probe`, `cli_version_is_never_cached_from_an_interrupted_probe` |  |
+| `TestCLIVersionIsNotCachedFromARacyStamp` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_is_not_cached_from_a_racy_stamp` |  |
+| `TestCLIVersionIsReprobedAtLeastHourly` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_is_reprobed_at_least_hourly` |  |
+| `TestCLIVersionSharesAColdProbe` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_shares_a_cold_probe` |  |
+| `TestCLIVersionProbesThePluginItStamped` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_probes_the_plugin_it_stamped` |  |
+| `TestCLIVersionReprobesADifferentResolvedPath` (`internal/agent/composereport/cliversion_test.go`) | `crates/runhold-agent/src/compose/report/tests/cli_version.rs` `cli_version_reprobes_a_different_resolved_path` |  |
+| `TestBuildReportsAProjectItCanRefresh` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_reports_a_project_it_can_refresh` |  |
+| `TestBuildReportsWhyAProjectCannotBeRefreshed` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_reports_why_a_project_cannot_be_refreshed` |  |
+| `TestBuildReportsAnUnpinnableDaemonEndpoint` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_reports_an_unpinnable_daemon_endpoint` |  |
+| `TestBuildProvesPathIdentityForAContainerizedAgent` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_proves_path_identity_for_a_containerized_agent` |  |
+| `TestBuildDoesNotReportAnInterruptedEvaluationAsADecision` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_does_not_report_an_interrupted_evaluation_as_a_decision`, `build_does_not_report_an_interrupted_evaluation_while_a_refusal_stands`, `build_does_not_report_an_interrupted_evaluation_with_no_projects`, `build_does_not_report_a_project_it_could_not_evaluate` |  |
+| `TestBuildReportsAMissingCLIWhereAnAgentWithNoProjectsCanCarryIt` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_reports_a_missing_cli_where_an_agent_with_no_projects_can_carry_it` |  |
+| `TestBuildAlwaysAnswers` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_always_answers` |  |
+| `TestBuildAdvertisesOnlyRegistryHostsItCanActuallyAuthenticateTo` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_advertises_only_registry_hosts_it_can_actually_authenticate_to` |  |
+| `TestBuildRefusesEveryProjectWhenTheDockerConfigCarriesMoreThanAuths` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_refuses_every_project_when_the_docker_config_carries_more_than_auths` |  |
+| `TestBuildOnTheDefaultImageIsUnavailableAndNothingElse` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_on_the_default_image_is_unavailable_and_nothing_else` |  |
+| `TestBuildNeverMakesAMissingCredentialAProjectsProblem` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_never_makes_a_missing_credential_a_projects_problem` |  |
+| `TestBuildCarriesBothAgentRefusalsWhenBothHold` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_carries_both_agent_refusals_when_both_hold` |  |
+| `TestBuildStillAnswersAPermanentConfigRefusalWhenTheCLIProbeTimesOut` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_still_answers_a_permanent_config_refusal_when_the_cli_probe_times_out` |  |
+| `TestBuildDistinguishesNoCredentialsFromUnreadableOnes` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_distinguishes_no_credentials_from_unreadable_ones` |  |
+| `TestBuildBoundsWhatItReports` (`internal/agent/composereport/composereport_test.go`) | `crates/runhold-agent/src/compose/report/tests/capability.rs` `build_bounds_what_it_reports` |  |
+| `TestDeclarationsReportsWhatEachProjectDeclares` (`internal/agent/composereport/declarations_test.go`) | `crates/runhold-agent/src/compose/report/tests/declarations.rs` `declarations_reports_what_each_project_declares` |  |
+| `TestDeclarationsArgvCarriesTheProjectsOwnIdentity` (`internal/agent/composereport/declarations_test.go`) | `crates/runhold-agent/src/compose/report/tests/declarations.rs` `declarations_argv_carries_the_projects_own_identity` |  |
+| `TestDeclarationsFromAnAgentWithNoProjectsIsCompleteAndEmpty` (`internal/agent/composereport/declarations_test.go`) | `crates/runhold-agent/src/compose/report/tests/declarations.rs` `declarations_from_an_agent_with_no_projects_is_complete_and_empty` |  |
+| `TestDeclarationsNeverPassesOffAFailureAsAnEmptyProject` (`internal/agent/composereport/declarations_test.go`) | `crates/runhold-agent/src/compose/report/tests/declarations.rs` `declarations_never_passes_off_a_failure_as_an_empty_project` |  |
+| `TestDeclarationsRefusesToSendMoreThanTheWireAllows` (`internal/agent/composereport/declarations_test.go`) | `crates/runhold-agent/src/compose/report/tests/declarations.rs` `declarations_refuses_to_send_more_than_the_wire_allows` |  |
+| `TestDeclarationsAreEnumeratedOnceWhileInputsAreUnchanged` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_are_enumerated_once_while_inputs_are_unchanged` |  |
+| `TestDeclarationsAreReenumeratedWhenAnInputChanges` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_are_reenumerated_when_an_input_changes` |  |
+| `TestDeclarationsFollowAConfiguredEnvFile` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_follow_a_configured_env_file` |  |
+| `TestDeclarationsScanGate` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_scan_gate` |  |
+| `TestDeclarationsNotCachedWhenAnInputMovesDuringTheForks` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_not_cached_when_an_input_moves_during_the_forks` |  |
+| `TestDeclarationsDropAProjectThatChangedAfterItWasEnumerated` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_drop_a_project_that_changed_after_it_was_enumerated` |  |
+| `TestDeclarationsNeverCacheAFailure` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_never_cache_a_failure` |  |
+| `TestDeclarationsAreReenumeratedAtLeastHourly` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_are_reenumerated_at_least_hourly` |  |
+| `TestDeclarationsCollectedAtOrdering` (`internal/agent/composereport/declcache_test.go`) | `crates/runhold-agent/src/compose/report/tests/decl_cache.rs` `declarations_collected_at_ordering` |  |
+| `TestBuildEstablishesTheEnvironmentOnce` (`internal/agent/composereport/environment_test.go`) | `crates/runhold-agent/src/compose/report/tests/environment.rs` `build_establishes_the_environment_once` |  |
+| `TestBuildSharesAColdDetection` (`internal/agent/composereport/environment_test.go`) | `crates/runhold-agent/src/compose/report/tests/environment.rs` `build_shares_a_cold_detection` |  |
+| `TestBuildRetriesAFailedDetection` (`internal/agent/composereport/environment_test.go`) | `crates/runhold-agent/src/compose/report/tests/environment.rs` `build_retries_a_failed_detection` |  |
+| `TestBuildRefusesAnUndeterminedEnvironment` (`internal/agent/composereport/environment_test.go`) | `crates/runhold-agent/src/compose/report/tests/environment.rs` `build_refuses_an_undetermined_environment` |  |
+| `TestHandleRefusesWhatItWasNotConfiguredFor` (`internal/agent/composerefresh/composerefresh_test.go`) | `crates/runhold-agent/src/compose/refresh/tests.rs` `handle_refuses_what_it_was_not_configured_for` |  |
+| `TestHandleRefusesABindingItCannotUnderstand` (`internal/agent/composerefresh/composerefresh_test.go`) | `crates/runhold-agent/src/compose/refresh/tests.rs` `handle_refuses_a_binding_it_cannot_understand` |  |
+| `TestHandleRefusesAnUndeterminedEnvironment` (`internal/agent/composerefresh/composerefresh_test.go`) | `crates/runhold-agent/src/compose/refresh/tests.rs` `handle_refuses_an_undetermined_environment` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/auth/tests.rs` `resolution_reads_the_wire_flag` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/auth/tests/portgen.rs` `load_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/auth/tests/portgen.rs` `load_nests_as_deep_as_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/auth/tests/portgen.rs` `load_caps_as_go_does` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/auth/tests/portgen.rs` `permit_and_holds_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `safe_name_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `classify_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `sorted_unique_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `refresh_args_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `invocation_refusals_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `bind_and_gate_refusals_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `preflight_texts_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `preflight_interruptions_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `refresh_results_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `forced_refresh_result_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/cli/tests/go_values.rs` `terminal_states_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_matches_the_go_reasons` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_matches_the_go_names` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `sanitize_truncates_the_reason_as_go_does` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `fits_wire_measures_the_go_encoding` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `fits_wire_boundary_is_inclusive` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/decl/tests.rs` `fits_wire_refuses_what_cannot_be_encoded` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `errno_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `require_plugin_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `exec_runner_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `probe_cli_at_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `probe_readable_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `probe_daemon_endpoint_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `prove_path_identity_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `detection_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `cgroup_detection_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/probe/tests/go_values.rs` `mountinfo_detection_texts_are_gos` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/report/tests/go_values.rs` `capability_matches_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/report/tests/go_values.rs` `project_reasons_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/report/tests/go_values.rs` `declarations_match_go` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/report/tests/go_values.rs` `an_unestablished_environment_is_logged` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/scan/tests/corpus.rs` `scan_matches_the_go_corpus` |  |
+| (none: Go reference values from a portgen run) | `crates/runhold-agent/src/compose/scan/tests/manifest.rs` `copies_match_the_go_package` |  |
+| (none: as many YAML repairs as a file needs) | `crates/runhold-agent/src/compose/scan/tests/scan.rs` `scan_reads_a_file_needing_many_repairs` |  |
+| (none: the wired Compose refresh) | `crates/runhold-agent/src/executor/tests.rs` `executor_compose_refresh_reports_the_refreshers_terminal_state` |  |
 
 ## Milestone status
 
@@ -875,7 +1078,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M1a | rust-common | `config-layer`; docker-client `exec`, `logs`, `stats`, `raw-spec`; tag v1.2.0 | done, released as rust-common `v1.2.0` |
 | M1b | make-common | `rust-release.mk` and `image.mk`; tag | done, released as make-common `v1.14.0` (`v1.14.1` fixes `rust-dist`'s copy source and refuses an empty `DOCKER_TARGETS`) |
 | M2 | runhold | Workspace beside Go, and the black-box harness | done (rust-common `v1.3.0`; findings 40, 42, 43 and 44 open for the maintainer; 41 done by the maintainer) |
-| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | in progress (phases 0 to 5 done; rust-common `v1.5.0`) |
+| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | in progress (phases 0 to 6 done; rust-common `v1.5.0`) |
 | M4 | runhold | Controller core | not started |
 | M5 | runhold | Controller domains | not started |
 | M6 | runhold | Integration completeness, images, CI and release | not started |
