@@ -39,8 +39,9 @@ Runhold should be configurable via a mounted file so IaC remains authoritative.
 > in Go. Also refused: a whole float where text is expected (`8.0`; Go wrote `8`), an integer beyond
 > the 64-bit range where text is expected (Go wrote the digits of its rounded float value), a
 > secret file (`*_file`) that is not UTF-8 (Go kept the bytes), a mapping key that is not text
-> (`true:`, `010:`, `null:`; Go took it as text), and an alias key that repeats a key (Go let the
-> last win). Read differently: `1__0` and `1_0.5` are text (Go read numbers), `!!bool` on another
+> (`true:`, `010:`, `null:`; Go took it as text), an alias key that repeats a key (Go let the
+> last win), and a file holding a second YAML document (Go read the first and ignored the rest).
+> Read differently: `1__0` and `1_0.5` are text (Go read numbers), `!!bool` on another
 > case of `true` or `false` (`!!bool tRuE`) is text (Go refused it), and a scalar with a custom tag
 > (`!x TRUE`) keeps its typed value (Go read text). A table generated from the Go loader pins every
 > case (difference 14).

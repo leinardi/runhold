@@ -30,9 +30,9 @@
 //! - **The environment is cleared** (docs/rust-port.md, finding 11). A child gets only what its
 //!   launch sets: `DOCKER_HOST` for an agent, and `RUNHOLD_DEBUG_ENDPOINTS` when asked for. No
 //!   `RUNHOLD_TEST_*` variable ever reaches it, and none from the developer's shell.
-//! - **Configuration** is a YAML file in a temporary directory, passed with `-config`: the
-//!   controller's address, database, auth mode and bootstrap token; the agent's controller URL,
-//!   bootstrap token and data directory.
+//! - **Configuration** is a YAML file in a temporary directory, passed with `-config` to a Go
+//!   binary and `--config` to a Rust one (difference 2): the controller's address, database, auth
+//!   mode and bootstrap token; the agent's controller URL, bootstrap token and data directory.
 //! - **Readiness:** the controller answers 200 on `/readyz`; the agent is listed online, under its
 //!   node's hostname, by the controller's API.
 //! - **Retries.** A child that exits before it is ready (a lost port race ends that way) is
@@ -91,6 +91,16 @@ impl Implementation {
             "go" => Some(Self::Go),
             "rust" => Some(Self::Rust),
             _ => None,
+        }
+    }
+
+    /// The flag that names the configuration file: Go's `flag` reads `-config`, and the Rust
+    /// binaries take `--` long flags only (docs/rust-port.md, difference 2).
+    #[must_use]
+    pub const fn config_flag(self) -> &'static str {
+        match self {
+            Self::Go => "-config",
+            Self::Rust => "--config",
         }
     }
 
@@ -715,7 +725,7 @@ impl ControllerLaunch<'_> {
             std::fs::write(&config, self.config(addr, &db))
                 .map_err(|error| Error::new(format!("write {}: {error}", config.display())))?;
             let mut command = Command::new(&self.binary.path, Role::Controller.as_str())
-                .arg("-config")
+                .arg(self.binary.implementation.config_flag())
                 .arg(config.to_string_lossy())
                 .secret(&self.bootstrap_token);
             if self.debug_endpoints {
@@ -797,7 +807,7 @@ impl AgentLaunch<'_> {
             std::fs::write(&config, self.config(&data_dir))
                 .map_err(|error| Error::new(format!("write {}: {error}", config.display())))?;
             let command = Command::new(&self.binary.path, Role::Agent.as_str())
-                .arg("-config")
+                .arg(self.binary.implementation.config_flag())
                 .arg(config.to_string_lossy())
                 .env("DOCKER_HOST", &self.docker_host)?
                 .secret(&self.bootstrap_token);

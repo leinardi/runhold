@@ -55,6 +55,9 @@ disallowed-methods = [
     # No process spawn: only the agent's compose::cli runs a child process.
     { path = "std::process::Command::new", reason = "only the agent's compose::cli spawns a process" },
     { path = "tokio::process::Command::new", reason = "only the agent's compose::cli spawns a process", allow-invalid = true },
+    # Certificate checks: only controller.tls.skip_verify, the operator's explicit opt-in, turns
+    # them off.
+    { path = "rustls::ConfigBuilder::dangerous", reason = "only controller.tls.skip_verify skips certificate checks" },
 ]
 
 # Output goes through tracing, or an explicit writeln! to a handle (the CLI's help and refusals).

@@ -83,6 +83,11 @@ the request was sent — a dropped connection, a timeout waiting for the answer,
 followed a committed enrollment, and the error says so: revoke the agent in the controller, then
 restart it.
 
+> **Rust implementation (from the cutover):** a `3xx` answer to the enrollment request is not
+> followed: it ends the agent as a refusal (`the controller refused this enrollment (HTTP 307)`),
+> where Go's HTTP client followed up to ten redirects, re-sending the request body on `307` and
+> `308` (difference 17). Point `controller.url` at the controller itself.
+
 The endpoint is hardened because it is public:
 
 - The body is capped at 4 KiB (`413 body_too_large`), decoded strictly — unknown fields and

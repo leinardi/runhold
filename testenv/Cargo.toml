@@ -118,6 +118,8 @@ required-features = ["integration"]
 
 # The fixture checks read the Go reference data as JSON.
 [dev-dependencies]
+# Decision 5: the hard-coded Rust agent refusal is checked against the agent's own CLI.
+runhold-agent = { path = "../crates/runhold-agent" }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 # The unit tests' runtime, with the paused clock the poll test runs on.
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "test-util"] }

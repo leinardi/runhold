@@ -1,0 +1,253 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! The agent process (`cmd/agent/main.go`): the command line, the configuration and the logger,
+//! then, on the runtime, Docker, enrollment, the collector and the controller link, in Go's
+//! order. The system clock is built here and only here.
+
+use std::io::{self, Write as _};
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Duration;
+
+use clock::{Clock, SystemClock};
+use jiff::SignedDuration;
+use runhold_docker::{CallContext, Client, EngineInfo};
+use runhold_protocol::wire::{HelloPayload, PROTOCOL_VERSION};
+
+use crate::cli::{self, CliError, Parsed};
+use crate::collector::Collector;
+use crate::config::{self, AgentConfig};
+use crate::enroll::{self, Attempt, EnrollBody};
+use crate::health::{EngineInfoSource, Probe};
+use crate::link::{DiskSampler, Endpoint, Link, NoActions, NoProjects};
+use crate::logger::{self, DEFAULT_RING_BYTES, Output, Ring};
+use crate::state::{self, State};
+use crate::{buildinfo, tls};
+
+/// The exit status of a configuration that cannot run (difference 5).
+const CONFIG_EXIT_CODE: u8 = 2;
+
+/// Runs the agent with the process's arguments and environment.
+#[must_use]
+pub fn main() -> ExitCode {
+    let options = match cli::parse(std::env::args_os().skip(1)) {
+        Ok(Parsed::Run(options)) => options,
+        Ok(Parsed::Help(text)) => {
+            let _ = io::stdout().write_all(text.as_bytes());
+            return ExitCode::SUCCESS;
+        }
+        Err(error) => {
+            let _ = io::stderr().write_all(error.stderr().as_bytes());
+            return ExitCode::from(CliError::EXIT_CODE);
+        }
+    };
+    // Every variable, a non-UTF-8 one read lossily so that a RUNHOLD_ one is still checked.
+    let environment: Vec<(String, String)> = std::env::vars_os()
+        .map(|(name, value)| {
+            (
+                name.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    let config = match config::load(options.config.as_deref(), &environment) {
+        Ok(config) => config,
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "agent: load config: {error}");
+            return ExitCode::from(CONFIG_EXIT_CODE);
+        }
+    };
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    // The agent keeps its recent output in memory, redacted as stdout is, so the console can
+    // show it without shell access to the host.
+    let ring = Ring::new(DEFAULT_RING_BYTES, Arc::clone(&clock));
+    let dispatch = logger::build(config.log, Output::stdout(Some(ring)));
+    if let Err(error) = tracing::dispatcher::set_global_default(dispatch) {
+        let _ = writeln!(io::stderr(), "agent: install the logger: {error}");
+        return ExitCode::FAILURE;
+    }
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "agent: start the runtime: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match runtime.block_on(run(config, clock)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "agent: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The agent until SIGINT or SIGTERM, or the first error that stops it.
+async fn run(config: AgentConfig, clock: Arc<dyn Clock>) -> Result<(), String> {
+    tracing::info!("runhold agent starting");
+    let docker = Arc::new(
+        Client::from_env(|name| std::env::var(name).ok(), Arc::clone(&clock))
+            .map_err(|error| format!("connect docker: {error}"))?,
+    );
+    let cx = CallContext::new();
+    cancel_on_signal(&cx).map_err(|error| format!("watch signals: {error}"))?;
+
+    // The probe retries on its own and reports each transition; an unreachable daemon still
+    // enrolls and connects, so the console can show the agent as degraded.
+    let probe = Probe::new(Arc::clone(&docker) as Arc<dyn EngineInfoSource>);
+    let engine = docker.info(&cx).await.map_err(|error| error.to_string());
+    let hello = build_hello(&engine, hostname);
+    // Built once, so enrollment and the WebSocket honour the same controller.tls.
+    let tls = tls::client_config(&config.controller.tls)
+        .map_err(|error| format!("build TLS config: {error}"))?;
+    let state = match state::load(&config.data_dir) {
+        Ok(state) => state,
+        Err(state::LoadError::NotFound) => {
+            let state = enroll_agent(&cx, &config, engine.as_ref().ok(), &tls, &*clock)
+                .await
+                .map_err(|error| format!("enroll: {error}"))?;
+            state::save(&config.data_dir, &state)
+                .map_err(|error| format!("save agent state: {error}"))?;
+            state
+        }
+        Err(error) => return Err(format!("load agent state: {error}")),
+    };
+
+    let collector = Collector::new(Arc::clone(&docker), probe.clone(), Arc::clone(&clock));
+    tracing::info!(
+        agent_id = state.agent_id,
+        docker_available = engine.is_ok(),
+        "starting agent"
+    );
+    // Volume sizing is the expensive part of a disk sample, so it has its own slower cadence.
+    collector.set_volume_interval(std_duration(config.telemetry.volume_interval));
+    let link = Link::builder(
+        Endpoint {
+            controller_url: config.controller.url.clone(),
+            agent_id: state.agent_id,
+            token: state.token,
+            tls,
+        },
+        hello,
+        probe.clone(),
+        collector.clone(),
+        Arc::new(NoActions),
+        Arc::clone(&clock),
+    )
+    .with_compose(Arc::new(NoProjects::new(Arc::clone(&clock))))
+    .with_heartbeat_interval(std_duration(config.controller.heartbeat_interval))
+    .with_disk_telemetry(
+        Arc::new(collector) as Arc<dyn DiskSampler>,
+        std_duration(config.telemetry.disk_interval),
+    )
+    .build();
+
+    let probing = {
+        let (probe, cx) = (probe, cx.clone());
+        tokio::spawn(async move { probe.run(&cx).await })
+    };
+    link.run(&cx).await;
+    let _ = probing.await;
+    Ok(())
+}
+
+/// Enrolls with the bootstrap token, describing this node as the engine did.
+async fn enroll_agent(
+    cx: &CallContext,
+    config: &AgentConfig,
+    engine: Option<&EngineInfo>,
+    tls: &Arc<rustls::ClientConfig>,
+    clock: &dyn Clock,
+) -> Result<State, enroll::EnrollError> {
+    let body = EnrollBody::new(engine, hostname);
+    let attempt = Attempt::new(
+        &config.controller.url,
+        config.controller.bootstrap_token.clone(),
+        &body,
+        Arc::clone(tls),
+    )?;
+    enroll::enroll(cx, &attempt, clock, |delay| enroll::sleep(cx, delay)).await
+}
+
+/// Cancels `cx` on SIGINT or SIGTERM.
+fn cancel_on_signal(cx: &CallContext) -> io::Result<()> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    let cx = cx.clone();
+    tokio::spawn(async move {
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = terminate.recv() => {}
+        }
+        cx.cancel();
+    });
+    Ok(())
+}
+
+/// A validated configuration duration, which is never negative.
+fn std_duration(duration: SignedDuration) -> Duration {
+    Duration::try_from(duration).unwrap_or(Duration::ZERO)
+}
+
+/// This host's name (Go's `os.Hostname`), empty when it cannot be read.
+fn hostname() -> String {
+    rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The first hello: the engine's own description, or this host's name and why the engine did not
+/// answer. It says its protocol version and its build, so the controller can tell "will never
+/// report Compose capability" from "has not yet", and the console can mark a differing build.
+fn build_hello(
+    engine: &Result<EngineInfo, String>,
+    hostname: impl FnOnce() -> String,
+) -> HelloPayload {
+    let mut hello = HelloPayload {
+        docker_available: engine.is_ok(),
+        swarm_role: "none".to_owned(),
+        protocol_version: PROTOCOL_VERSION,
+        version: buildinfo::version().to_owned(),
+        ..HelloPayload::default()
+    };
+    match engine {
+        Ok(info) => {
+            hello.hostname.clone_from(&info.hostname);
+            hello.os.clone_from(&info.os);
+            hello.arch.clone_from(&info.arch);
+            hello.engine_version.clone_from(&info.engine_version);
+            hello.swarm_role.clone_from(&info.swarm_role);
+            hello.self_node_id.clone_from(&info.swarm_node_id);
+        }
+        Err(error) => {
+            hello.hostname = hostname();
+            hello.docker_error.clone_from(error);
+        }
+    }
+    hello
+}
+
+#[cfg(test)]
+mod tests;

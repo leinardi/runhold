@@ -79,15 +79,27 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 
 # The Rust black-box suite (testenv/tests/integration): the controller and agent binaries run as
 # processes, each go or rust. The implementations have no default in the suite itself, so a run
-# never tests a build it was not asked to; this target asks for the Go binaries go-build makes,
-# and says which it runs. RUN is the suite's --run, with Go's -run semantics.
+# never tests a build it was not asked to; this target asks for the Go binaries go-build makes
+# unless RUNHOLD_TEST_IMPL_AGENT=rust, which builds the Rust agent in release and runs that, and
+# says which it runs. RUN is the suite's --run, with Go's -run semantics.
 export RUNHOLD_TEST_IMPL_CONTROLLER   ?= go
 export RUNHOLD_TEST_IMPL_AGENT        ?= go
 export RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+ifeq ($(RUNHOLD_TEST_IMPL_AGENT),rust)
+export RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/target/release/agent
+RUST_TEST_AGENT_BUILD                 := rust-test-agent-build
+else
 export RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/agent
+RUST_TEST_AGENT_BUILD                 :=
+endif
+
+# The Rust agent the suite runs when RUNHOLD_TEST_IMPL_AGENT=rust.
+.PHONY: rust-test-agent-build
+rust-test-agent-build:
+	$(CARGO) build --locked --release -p runhold-agent
 
 .PHONY: rust-test-integration
-rust-test-integration: go-build rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
+rust-test-integration: go-build $(RUST_TEST_AGENT_BUILD) rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
 	@echo "controller: $(RUNHOLD_TEST_IMPL_CONTROLLER) $(RUNHOLD_TEST_CONTROLLER_BINARY)"
 	@echo "agent: $(RUNHOLD_TEST_IMPL_AGENT) $(RUNHOLD_TEST_AGENT_BINARY)"
 	$(CARGO) test --locked -p testenv --features integration --test integration -- --run '$(RUN)'

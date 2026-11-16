@@ -94,6 +94,11 @@ bugs, never into a guess.
   wall time only, and a backward NTP step delays every retry by its size → keep deadlines and
   ages as `tokio::time::Instant`, and a `Timestamp` only where Go compares with a wall time from
   outside (a Docker event time). (coordinator review)
+- `t.UTC()`, `t.In(loc)` and `t.Local()` strip the monotonic reading, so `time.Since(x)` of an
+  `x` stored as `time.Now().UTC()` (a sample's `CollectedAt`) is a wall-clock age, while one of a
+  bare `time.Now()` is monotonic → read each stored time's origin: an `Instant` for the bare one,
+  the injected `Clock` against the stamp for the `UTC()` one. (Go `time` docs; runhold's disk
+  sampler holds one of each)
 - go-solar computes sunrise/sunset for the **UTC** date of the instant; the `sunrise` crate 3
   matches it within ±1 s. (golden test against go-solar v1.0.1)
 - robfig/cron v3.0.1 skips days that exist around a half-hour DST shift (`Australia/Lord_Howe`):
@@ -192,6 +197,11 @@ bugs, never into a guess.
   `DuplicateKeyPolicy::Error` and `NonFiniteFloatPolicy::PassThrough`, read into an untyped tree,
   and list the rest as differences. (serde-saphyr 2.0.0 probes; 165-case differential run
   against the Go loader)
+- serde-saphyr 2.1.1 with granit-parser 2.1.0 reads booleans differently from 2.0.0 (`!!bool tRuE`
+  and the mixed-case forms config-layer's `GoYamlV3` rules rely on), and a fresh lock resolves
+  them → pin both at 2.0.0 (`cargo update --precise`) until config-layer adapts; run
+  config-layer's own tests against the lock the binary ships. (5 config-layer tests, runhold
+  M3 phase 4)
 
 ### Logging
 
@@ -370,6 +380,24 @@ bugs, never into a guess.
 - **TLS:** rustls PEM via `rustls_pki_types::pem::PemObject`, which skips unknown sections (an
   encrypted key is invisible) → mirror go-connections' checks on the text; Go trusts the system
   pool **plus** `ca.pem` → `rustls-native-certs` plus the file. (rustls-pki-types 1.15)
+- **TLS, a pinned self-signed leaf:** Go's `crypto/x509` accepts a server certificate that is
+  itself in `RootCAs`, `CA:TRUE` included; webpki 0.103 refuses it with `CaUsedAsEndEntity`, and
+  `tls.Config.RootCAs = pool` replaces the system roots where the go-connections case adds to
+  them → a verifier that runs webpki first and, on that one refusal, accepts a leaf byte-equal to
+  a configured certificate after checking its name with `EndEntityCert::
+  verify_is_valid_for_subject_name` (webpki already checked validity). (rcgen `IsCa::Ca`
+  certificates against Go's `TestEnroll_SucceedsWithConfiguredCA`)
+- **HTTP client redirects:** Go's `http.Client` follows up to ten redirects, re-sending a `POST`
+  body on 307 and 308 and turning 301, 302 and 303 into a `GET`; hyper's connection follows
+  none → decide per call whether a 3xx is an answer or a hop, and list it. (runhold
+  difference 17)
+- **WebSocket (coder/websocket):** `wsjson.Write` encodes with `json.NewEncoder`, so every text
+  message ends in `\n`; `wsjson.Read` ends the reader on a binary message or JSON it cannot
+  decode, and `CloseStatus(err) != -1` is the clean end; `SetReadLimit` caps a whole message →
+  tungstenite with `max_message_size` and `max_frame_size`, the newline appended, and a
+  malformed envelope ending the session. The handshake alone needs only `handshake`: dial TCP and
+  rustls yourself and call `client_async_with_config`. (coder/websocket v1.8 `wsjson`; runhold's
+  link tests)
 - **HTTP server (net/http):** hyper 1.12 + hyper-util reproduce Go's wire, axum 0.8 does not. Go's
   `ServeMux` answers unclean paths with **307** re-escaping the escaped path, writes sorted headers
   then `Date`, `Content-Length`, `Connection` → `title_case_headers(true)`,

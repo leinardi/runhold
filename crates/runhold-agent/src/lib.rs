@@ -23,3 +23,18 @@
 //! `config`, `state`, `enroll`, `link` (the WebSocket client), `collector`, `executor`,
 //! `logstream`, `terminal`, `health` and `compose`. It must not link SQLite, the HTTP server,
 //! reqwest or lettre.
+
+pub mod agent;
+pub mod buildinfo;
+pub mod cli;
+pub mod collector;
+pub mod config;
+pub mod enroll;
+pub mod health;
+pub mod link;
+pub mod logger;
+pub mod outbound;
+pub mod state;
+#[cfg(test)]
+mod test_support;
+pub mod tls;

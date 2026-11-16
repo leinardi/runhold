@@ -53,8 +53,10 @@ repository = "https://github.com/leinardi/runhold"
 # remapped, and the image's build context does not hold them).
 [workspace.dependencies]
 clock = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
+config-layer = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
 docker-client = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
 repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
+tracing-setup = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
 testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
 
 # The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does

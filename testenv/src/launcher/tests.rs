@@ -292,3 +292,10 @@ fn the_controller_config_carries_auth_and_ping() {
         "{config}"
     );
 }
+
+/// Go's `flag` reads `-config`; the Rust binaries refuse a single-dash long flag (difference 2).
+#[test]
+fn the_config_flag_follows_the_implementation() {
+    assert_eq!(Implementation::Go.config_flag(), "-config");
+    assert_eq!(Implementation::Rust.config_flag(), "--config");
+}

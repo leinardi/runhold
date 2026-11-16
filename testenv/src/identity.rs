@@ -28,8 +28,8 @@
 //! The Rust binaries' argument pre-scan refuses a single-dash long option, as BitGauge's does:
 //! [`RUST_CONTROLLER_REFUSAL`] or [`RUST_AGENT_REFUSAL`] on stderr, nothing on stdout, exit 2.
 //! Each answer is matched whole ([`judge`]), so neither build can stand in for the other. The
-//! Rust answer is fixed here before the binaries exist; M3 phase 4 and M4 phase 1 bind it to the
-//! real CLI.
+//! Rust answers are fixed here; `identity::tests::the_agent_refusal_is_the_agents` binds the
+//! agent's to `runhold_agent::cli`, and M4 phase 1 binds the controller's to its CLI.
 //!
 //! The check does not tell the controller from the agent: the Go binaries answer the same text
 //! for the same `argv[0]`, and the role is the one the launcher passes. A swapped binary fails at

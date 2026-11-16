@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{
-    GO_AGENT_STDERR, GO_CONTROLLER_STDERR, RUST_AGENT_REFUSAL, RUST_CONTROLLER_REFUSAL, Reply, ask,
-    check, judge, sha256,
+    GO_AGENT_STDERR, GO_CONTROLLER_STDERR, IDENTITY_FLAG, RUST_AGENT_REFUSAL,
+    RUST_CONTROLLER_REFUSAL, RUST_REFUSAL_EXIT_CODE, Reply, ask, check, judge, sha256,
 };
 use crate::launcher::{Binary, Implementation, Role};
 
@@ -178,4 +178,18 @@ async fn a_rust_stub_is_refused_by_the_go_expectation() {
         error.contains("is not the go controller: -help exited 2"),
         "{error}"
     );
+}
+
+/// Decision 5: the agent refusal fixed here is the one `runhold_agent::cli` writes, so the
+/// identity check cannot drift from the binary.
+#[test]
+fn the_agent_refusal_is_the_agents() {
+    let Err(refused) = runhold_agent::cli::parse([std::ffi::OsString::from(IDENTITY_FLAG)]) else {
+        panic!("the agent accepted {IDENTITY_FLAG}");
+    };
+    assert_eq!(
+        i64::from(runhold_agent::cli::CliError::EXIT_CODE),
+        RUST_REFUSAL_EXIT_CODE
+    );
+    assert_eq!(refused.stderr(), RUST_AGENT_REFUSAL);
 }

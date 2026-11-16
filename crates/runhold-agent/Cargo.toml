@@ -28,5 +28,56 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[[bin]]
+name = "agent"
+path = "src/main.rs"
+
+[dependencies]
+# The command line, behind the single-dash pre-scan (difference 2).
+clap = { version = "4.6.7", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
+# The ring's line stamps through the injected clock.
+clock.workspace = true
+# The layered loader: the YAML file and the environment merged and typed key by key.
+config-layer.workspace = true
+jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+# Enrollment: one POST on hyper's one-connection HTTP/1 client, over TCP or rustls.
+bytes = "1.12.1"
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+http-body-util = "0.1.5"
+httpdate = "1.0.3"
+hyper = { version = "1.12.0", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+runhold-docker = { path = "../runhold-docker" }
+runhold-protocol = { path = "../runhold-protocol" }
+# statfs on Docker's data root for disk telemetry, and the hostname, without unsafe code.
+rustix = { version = "1.1.6", default-features = false, features = ["fs", "std", "system"] }
+# The controller connection's TLS: the system's roots or controller.tls.ca_file (ring, as
+# docker-client's).
+rustls = { version = "0.23.46", default-features = false, features = ["std", "ring", "tls12"] }
+rustls-native-certs = "0.8.5"
+# A pinned leaf's name check, and the refusal it answers (CaUsedAsEndEntity).
+webpki = { package = "rustls-webpki", version = "0.103.16", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+# The runtime, SIGTERM, and the ring's bounded reader channels.
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+# The subscriber: text or flat JSON, the redacting writer underneath.
+tracing-setup.workspace = true
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
+# The link's envelope IDs (Go's uuid.New, version 4).
+uuid = { version = "1.29.2", default-features = false, features = ["v4", "std"] }
+# The controller link: the client handshake over the stream the agent dials itself.
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+
+[dev-dependencies]
+# Self-signed controller certificates for the TLS tests.
+rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
+tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
+tracing-setup = { workspace = true, features = ["testing"] }
+tempfile = "3.27.0"
+
 [lints]
 workspace = true
