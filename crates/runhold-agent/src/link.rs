@@ -36,7 +36,10 @@ use tokio::task::JoinSet;
 pub use self::beat::DiskSampler;
 use self::beat::{Beat, Telemetry};
 pub use self::compose::{ComposeReporter, NoProjects};
-pub use self::executor::{Executor, NoActions};
+pub use self::executor::Executor;
+#[cfg(test)]
+pub use self::executor::NoActions;
+pub use self::routes::Sessions;
 use self::socket::{Bearer, Dial, Read, Writer};
 use crate::collector::Collector;
 use crate::health::Probe;
@@ -45,6 +48,7 @@ use crate::outbound::Outbound;
 mod beat;
 mod compose;
 mod executor;
+mod routes;
 mod socket;
 
 const BACKOFF_MIN: Duration = Duration::from_secs(1);
@@ -96,6 +100,7 @@ struct Shared {
     beat: Beat,
     collector: Collector,
     executor: Arc<dyn Executor>,
+    sessions: Sessions,
     clock: Arc<dyn Clock>,
 }
 
@@ -105,6 +110,7 @@ pub struct LinkBuilder {
     beat: Beat,
     collector: Collector,
     executor: Arc<dyn Executor>,
+    sessions: Sessions,
     clock: Arc<dyn Clock>,
 }
 
@@ -166,6 +172,7 @@ impl LinkBuilder {
                 beat: self.beat,
                 collector: self.collector,
                 executor: self.executor,
+                sessions: self.sessions,
                 clock: self.clock,
             }),
         }
@@ -182,6 +189,7 @@ impl Link {
         probe: Probe,
         collector: Collector,
         executor: Arc<dyn Executor>,
+        sessions: Sessions,
         clock: Arc<dyn Clock>,
     ) -> LinkBuilder {
         LinkBuilder {
@@ -189,6 +197,7 @@ impl Link {
             beat: Beat::new(probe, hello, Arc::clone(&clock)),
             collector,
             executor,
+            sessions,
             clock,
         }
     }
@@ -239,6 +248,9 @@ impl Link {
                 .await
         };
         session.cancel();
+        // The connection going away ends every terminal session: no process may outlive the
+        // controller's ability to reach it. Their teardowns run on; the shutdown drain waits.
+        shared.sessions.terminals.stop_all();
         while tasks.join_next().await.is_some() {}
         actions.wait().await;
         ended
@@ -293,6 +305,7 @@ impl Link {
         writer: &Arc<Writer>,
         actions: &mut InFlight,
     ) {
+        let sessions = &self.shared.sessions;
         match envelope.message_type {
             MessageType::ActionRequest => {
                 let request: ActionRequestPayload = match envelope.payload() {
@@ -302,6 +315,9 @@ impl Link {
                         return;
                     }
                 };
+                if sessions.serve(session, &request, &writer.outbound()).await {
+                    return;
+                }
                 // Off the read loop, its result in an envelope carrying the request's ID.
                 let (link, session, reply) =
                     (self.clone(), session.clone(), writer.reply_to(&envelope.id));
@@ -313,12 +329,11 @@ impl Link {
                     }
                 });
             }
+            MessageType::TerminalInput => sessions.terminal_input(envelope).await,
+            MessageType::TerminalResize => sessions.terminal_resize(session, envelope).await,
             MessageType::Ping => handle_ping(envelope, &writer.reply_to(&envelope.id)).await,
-            // No terminal session runs yet for a terminal frame to reach, and the controller
-            // never sends the agent-originated types.
-            MessageType::TerminalInput
-            | MessageType::TerminalResize
-            | MessageType::Hello
+            // The controller never sends the agent-originated types.
+            MessageType::Hello
             | MessageType::Heartbeat
             | MessageType::InventorySnapshot
             | MessageType::InventoryDelta

@@ -110,10 +110,14 @@ impl Ring {
     /// A ring retaining up to `max_bytes` of line text, stamping each line with `clock`.
     #[must_use]
     pub fn new(max_bytes: usize, clock: Arc<dyn Clock>) -> Self {
+        Self::with_limits(max_bytes, DEFAULT_MAX_SUBSCRIBERS, clock)
+    }
+
+    fn with_limits(max_bytes: usize, max_subscribers: usize, clock: Arc<dyn Clock>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 clock,
-                max_subscribers: DEFAULT_MAX_SUBSCRIBERS,
+                max_subscribers,
                 state: Mutex::new(State {
                     lines: VecDeque::new(),
                     bytes: 0,
@@ -211,6 +215,16 @@ impl Ring {
         })
     }
 
+    /// The same ring feeding at most `max_subscribers` readers (Go's `MaxSubscribers`).
+    #[cfg(test)]
+    pub(crate) fn with_max_subscribers(
+        max_bytes: usize,
+        max_subscribers: usize,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        Self::with_limits(max_bytes, max_subscribers, clock)
+    }
+
     #[cfg(test)]
     fn subscriber_count(&self) -> usize {
         self.state().readers.len()
@@ -221,16 +235,40 @@ impl Subscription {
     /// Ends the subscription and closes its channel; safe to call more than once and after the
     /// reader was dropped for falling behind.
     pub fn cancel(&self) {
-        self.ring
-            .state()
-            .readers
-            .retain(|reader| reader.id != self.id);
+        self.canceller().cancel();
+    }
+
+    /// What ends this subscription from elsewhere, while its reader owns the lines: a stopped
+    /// stream frees its reader slot at once, not when its task gets round to it.
+    #[must_use]
+    pub fn canceller(&self) -> Canceller {
+        Canceller {
+            ring: self.ring.clone(),
+            id: self.id,
+        }
     }
 
     /// Whether the reader was dropped for falling behind; read it after the lines end.
     #[must_use]
     pub fn overflowed(&self) -> bool {
         self.overflowed.load(Ordering::Acquire)
+    }
+}
+
+/// Ends one subscription ([`Subscription::canceller`]).
+#[derive(Debug, Clone)]
+pub struct Canceller {
+    ring: Ring,
+    id: u64,
+}
+
+impl Canceller {
+    /// Ends the subscription and closes its channel; safe to call more than once.
+    pub fn cancel(&self) {
+        self.ring
+            .state()
+            .readers
+            .retain(|reader| reader.id != self.id);
     }
 }
 

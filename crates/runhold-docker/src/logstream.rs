@@ -109,13 +109,18 @@ impl Client {
     /// [`LogStreamError::Chunk`] with the handler's error; [`LogStreamError::Docker`] with
     /// `container logs "<id>": …` when the request fails, and `scan stdout: …` when the stream
     /// does, the context's own error when it ended first.
-    pub async fn stream_container_logs<E>(
+    pub async fn stream_container_logs<E, F, Fut>(
         &self,
         cx: &CallContext,
         id: &str,
         options: &LogStreamOptions,
-        mut chunk: impl AsyncFnMut(Vec<LogLine>) -> Result<(), E>,
-    ) -> Result<(), LogStreamError<E>> {
+        chunk: F,
+    ) -> Result<(), LogStreamError<E>>
+    where
+        E: Send + 'static,
+        F: FnMut(Vec<LogLine>) -> Fut + Send,
+        Fut: Future<Output = Result<(), E>> + Send + 'static,
+    {
         let context = format!("container logs {}", quote(id));
         let refused =
             |message: String| Error::new(ErrorKind::Other, format!("{context}: {message}"));
@@ -146,10 +151,7 @@ impl Client {
         let parse = move |text: &str, stream: &str| -> Result<Vec<LogLine>, Error> {
             Ok(vec![container_line(text, stream, timestamps)])
         };
-        deliver_lines(cx, items, &parse, async |lines| {
-            chunk(lines).await.map_err(LogStreamError::Chunk)
-        })
-        .await
+        deliver_lines(cx, items, &parse, Chunked(chunk)).await
     }
 }
 
@@ -312,7 +314,8 @@ const fn stream_name(pipe: Pipe) -> &'static str {
 
 /// A line parser: one scanned line into the lines that are sent (none to drop it, several when it
 /// held more than one message), or the end of the stream.
-pub(crate) type LineParser<'parse> = dyn Fn(&str, &str) -> Result<Vec<LogLine>, Error> + 'parse;
+pub(crate) type LineParser<'parse> =
+    dyn Fn(&str, &str) -> Result<Vec<LogLine>, Error> + Sync + 'parse;
 
 /// Reads `items` to their end, scanning each pipe into lines through `parse` and handing them to
 /// `chunk` in batches (`demuxLogs`, `rawLogs` and `deliverLines` together). Every line scanned
@@ -324,7 +327,7 @@ pub(crate) async fn deliver_lines<E>(
     cx: &CallContext,
     mut items: mpsc::Receiver<LogItem>,
     parse: &LineParser<'_>,
-    mut chunk: impl AsyncFnMut(Vec<LogLine>) -> Result<(), LogStreamError<E>>,
+    mut chunk: impl Deliver<E>,
 ) -> Result<(), LogStreamError<E>> {
     let mut stdout = Scanner::default();
     let mut stderr = Scanner::default();
@@ -407,12 +410,54 @@ fn finish(
 
 async fn flush<E>(
     batch: &mut Vec<LogLine>,
-    chunk: &mut impl AsyncFnMut(Vec<LogLine>) -> Result<(), LogStreamError<E>>,
+    chunk: &mut impl Deliver<E>,
 ) -> Result<(), LogStreamError<E>> {
     if batch.is_empty() {
         return Ok(());
     }
-    chunk(std::mem::take(batch)).await
+    chunk.deliver(std::mem::take(batch)).await
+}
+
+/// Where the scanned batches go (Go's `chunkFn`). Its future is declared `Send`, so a stream can
+/// run on a spawned task: the compiler cannot prove an `async` closure's borrowing future `Send`
+/// for every lifetime, so the handlers are closures returning an owned future, or this trait.
+pub(crate) trait Deliver<E>: Send {
+    /// Hands one batch on.
+    fn deliver(
+        &mut self,
+        lines: Vec<LogLine>,
+    ) -> impl Future<Output = Result<(), LogStreamError<E>>> + Send + '_;
+}
+
+impl<E, F, Fut> Deliver<E> for F
+where
+    F: FnMut(Vec<LogLine>) -> Fut + Send,
+    Fut: Future<Output = Result<(), LogStreamError<E>>> + Send + 'static,
+{
+    fn deliver(
+        &mut self,
+        lines: Vec<LogLine>,
+    ) -> impl Future<Output = Result<(), LogStreamError<E>>> + Send + '_ {
+        self(lines)
+    }
+}
+
+/// A caller's handler, its refusal the stream's [`LogStreamError::Chunk`].
+pub(crate) struct Chunked<F>(pub(crate) F);
+
+impl<E, F, Fut> Deliver<E> for Chunked<F>
+where
+    E: Send + 'static,
+    F: FnMut(Vec<LogLine>) -> Fut + Send,
+    Fut: Future<Output = Result<(), E>> + Send + 'static,
+{
+    fn deliver(
+        &mut self,
+        lines: Vec<LogLine>,
+    ) -> impl Future<Output = Result<(), LogStreamError<E>>> + Send + '_ {
+        let sent = (self.0)(lines);
+        async move { sent.await.map_err(LogStreamError::Chunk) }
+    }
 }
 
 /// A stream the context ended: the context's own error, as the scanner reports it.

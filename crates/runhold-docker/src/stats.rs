@@ -90,8 +90,14 @@ impl Client {
             return Ok(Vec::new());
         }
         let accounting = self.cgroup_accounting(cx).await;
-        let samples: Vec<ContainerStats> = futures_util::stream::iter(container_ids)
+        // The futures built by an iterator rather than by a stream combinator's closure: a
+        // closure there makes the whole call's future fail the compiler's `Send` check for every
+        // lifetime, so it could not be boxed for a caller's trait object.
+        let sampling: Vec<_> = container_ids
+            .iter()
             .map(|id| self.sample_container(cx, id, accounting))
+            .collect();
+        let samples: Vec<ContainerStats> = futures_util::stream::iter(sampling)
             .buffered(MAX_CONCURRENT_STATS_SAMPLES)
             .collect()
             .await;

@@ -289,15 +289,17 @@ async fn run(
     stream_service_logs(
         cx,
         Stream {
-            source: async |follow: bool, stream: &CallContext| Ok(source.open(follow, stream)),
+            source: |follow: bool, stream: CallContext| {
+                std::future::ready(Ok(source.open(follow, &stream)))
+            },
             resolver,
             options,
             now: now(),
             grace: Duration::from_millis(10),
         },
-        async |lines| {
+        |lines| {
             collected.batches.push(lines);
-            Ok(())
+            std::future::ready(Ok(()))
         },
     )
     .await
@@ -1179,9 +1181,9 @@ async fn stream_service_logs_through_the_engine() {
                 readable: true,
                 ..ServiceLogInfo::default()
             },
-            async |batch: Vec<LogLine>| -> Result<(), Infallible> {
+            |batch: Vec<LogLine>| {
                 lines.extend(batch);
-                Ok(())
+                std::future::ready(Ok::<(), Infallible>(()))
             },
         )
         .await
@@ -1240,9 +1242,9 @@ async fn stream_service_logs_cancelled_returns_context_error() {
                 readable: true,
                 ..ServiceLogInfo::default()
             },
-            async |_: Vec<LogLine>| -> Result<(), Infallible> {
+            |_: Vec<LogLine>| {
                 cx.cancel();
-                Ok(())
+                std::future::ready(Ok::<(), Infallible>(()))
             },
         )
         .await;
@@ -1303,7 +1305,7 @@ async fn wire_pin_service_logs() {
                 SERVICE,
                 &options,
                 &ServiceLogInfo::default(),
-                async |_: Vec<LogLine>| -> Result<(), Infallible> { Ok(()) },
+                |_: Vec<LogLine>| std::future::ready(Ok::<(), Infallible>(())),
             )
             .await
             .unwrap();
@@ -1330,7 +1332,7 @@ async fn an_unreadable_since_is_refused_before_sending() {
             SERVICE,
             &options,
             &ServiceLogInfo::default(),
-            async |_: Vec<LogLine>| -> Result<(), Infallible> { Ok(()) },
+            |_: Vec<LogLine>| std::future::ready(Ok::<(), Infallible>(())),
         )
         .await;
     assert_eq!(

@@ -39,6 +39,7 @@ use crate::collector::Collector;
 use crate::collector::tests::FakeDocker;
 use crate::health::Probe;
 use crate::outbound::Outbound;
+use crate::test_support::{ServiceStreamer, sessions_over};
 
 fn ping(id: &str, payload: &str) -> Envelope {
     Envelope {
@@ -136,6 +137,7 @@ where
         probe,
         collector,
         Arc::new(NoActions),
+        sessions_over(Arc::new(ServiceStreamer::default())),
         clock,
     )
     .build();

@@ -78,9 +78,9 @@ async fn deliver(
 ) -> (Vec<Vec<LogLine>>, Result<(), LogStreamError<Infallible>>) {
     let mut batches = Vec::new();
     let parse = container_parser(false);
-    let outcome = deliver_lines(cx, items, &parse, async |lines| {
+    let outcome = deliver_lines(cx, items, &parse, |lines| {
         batches.push(lines);
-        Ok(())
+        std::future::ready(Ok(()))
     })
     .await;
     (batches, outcome)
@@ -187,9 +187,9 @@ async fn demux_logs_lines_before_system_error_all_delivered() {
             &engine.cx(),
             CONTAINER,
             &LogStreamOptions::default(),
-            async |lines: Vec<LogLine>| -> Result<(), Infallible> {
+            |lines: Vec<LogLine>| {
                 count += lines.len();
-                Ok(())
+                std::future::ready(Ok::<(), Infallible>(()))
             },
         )
         .await;
@@ -215,15 +215,10 @@ async fn stream_container_logs_cancelled_returns_context_error() {
     };
     let outcome = engine
         .client()
-        .stream_container_logs(
-            &cx,
-            CONTAINER,
-            &options,
-            async |_: Vec<LogLine>| -> Result<(), Infallible> {
-                cx.cancel();
-                Ok(())
-            },
-        )
+        .stream_container_logs(&cx, CONTAINER, &options, |_: Vec<LogLine>| {
+            cx.cancel();
+            std::future::ready(Ok::<(), Infallible>(()))
+        })
         .await;
     let Err(LogStreamError::Docker(error)) = outcome else {
         panic!("want the context's error, got {outcome:?}")
@@ -304,12 +299,9 @@ async fn wire_pin_container_logs() {
         )]);
         engine
             .client()
-            .stream_container_logs(
-                &engine.cx(),
-                CONTAINER,
-                &options,
-                async |_: Vec<LogLine>| -> Result<(), Infallible> { Ok(()) },
-            )
+            .stream_container_logs(&engine.cx(), CONTAINER, &options, |_: Vec<LogLine>| {
+                std::future::ready(Ok::<(), Infallible>(()))
+            })
             .await
             .unwrap();
         assert_eq!(
@@ -330,12 +322,9 @@ async fn an_unreadable_window_is_refused_before_sending() {
     };
     let error = engine
         .client()
-        .stream_container_logs(
-            &engine.cx(),
-            CONTAINER,
-            &options,
-            async |_: Vec<LogLine>| -> Result<(), Infallible> { Ok(()) },
-        )
+        .stream_container_logs(&engine.cx(), CONTAINER, &options, |_: Vec<LogLine>| {
+            std::future::ready(Ok::<(), Infallible>(()))
+        })
         .await
         .unwrap_err();
     assert_eq!(
@@ -483,10 +472,10 @@ async fn a_quiet_stream_is_flushed() {
     });
     let parse = container_parser(false);
     let mut seen = Vec::new();
-    let outcome = deliver_lines(&cx, receiver, &parse, async |lines| {
+    let outcome = deliver_lines(&cx, receiver, &parse, |lines| {
         seen.extend(lines);
         stopper.cancel();
-        Ok::<(), LogStreamError<Infallible>>(())
+        std::future::ready(Ok::<(), LogStreamError<Infallible>>(()))
     })
     .await;
     assert_eq!(seen.len(), 1);
@@ -504,7 +493,7 @@ async fn a_refused_batch_stops_the_stream() {
         &CallContext::new(),
         items_of(vec![stdout(b"a\n"), LogItem::End(StreamEnd::Eof)]),
         &parse,
-        async |_| Err(LogStreamError::Chunk("gone")),
+        |_| std::future::ready(Err(LogStreamError::Chunk("gone"))),
     )
     .await;
     assert!(matches!(outcome, Err(LogStreamError::Chunk("gone"))));

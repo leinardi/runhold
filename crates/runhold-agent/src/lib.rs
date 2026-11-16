@@ -19,22 +19,25 @@
 
 //! The agent: one per Docker node, dialing the controller.
 //!
-//! A stub until the milestone that ports it (docs/rust-port.md, Workspace layout). It will hold
-//! `config`, `state`, `enroll`, `link` (the WebSocket client), `collector`, `executor`,
-//! `logstream`, `terminal`, `health` and `compose`. It must not link SQLite, the HTTP server,
-//! reqwest or lettre.
+//! Ported in M3 (docs/rust-port.md, Workspace layout): `config`, `state`, `enroll`, `link` (the
+//! WebSocket client), `collector`, `executor`, `logstream`, `terminal` and `health`; `compose`
+//! comes in M3 phase 6. It must not link SQLite, the HTTP server, reqwest or lettre.
 
 pub mod agent;
 pub mod buildinfo;
 pub mod cli;
 pub mod collector;
 pub mod config;
+pub mod engine;
 pub mod enroll;
+pub mod executor;
 pub mod health;
 pub mod link;
 pub mod logger;
+pub mod logstream;
 pub mod outbound;
 pub mod state;
+pub mod terminal;
 #[cfg(test)]
 mod test_support;
 pub mod tls;

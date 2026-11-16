@@ -39,6 +39,7 @@ use super::telemetry::{DEFAULT_VOLUME_INTERVAL, HeldVolumes};
 use super::{CollectError, Collector, DiskUsageSource, DockerApi, EventStream, Shared, records};
 use crate::health::{EngineInfoSource, Probe, Snapshot};
 use crate::outbound::Outbound;
+use crate::test_support::wait_for;
 
 const NODE_A: &str = "node-a";
 const NODE_B: &str = "node-b";
@@ -266,17 +267,6 @@ pub(super) fn shared(
 }
 
 /// Polls `condition` until it holds, failing after 5 s (Go's `testsync.WaitFor`).
-async fn wait_for(what: &str, condition: impl Fn() -> bool) {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-    while !condition() {
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "timed out waiting for {what}"
-        );
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
-}
-
 fn container_start(actor_id: &str) -> Event {
     Event {
         event_type: "container".to_owned(),

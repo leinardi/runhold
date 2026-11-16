@@ -17,20 +17,31 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! What the agent's tests share: a self-signed certificate for `127.0.0.1` and a scripted HTTP
-//! server (Go's `httptest`), plain or TLS, that answers each request as a test says.
+//! What the agent's tests share: a self-signed certificate for `127.0.0.1`, a scripted HTTP
+//! server (Go's `httptest`), plain or TLS, that answers each request as a test says, and an engine
+//! for the link's sessions that records the service stream asked for and has no exec.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use futures_util::future::BoxFuture;
 use rcgen::{CertificateParams, IsCa, KeyPair};
+use runhold_docker::{
+    CallContext, ExecOptions, ExecState, LogDriver, LogStreamOptions, ServiceLogInfo,
+    ServiceLogOptions,
+};
 use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject as _;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
+
+use crate::engine::Failure;
+use crate::link::Sessions;
+use crate::logstream::{Chunks, LogSource, LogStreams};
+use crate::terminal::{ExecRunner, Started, Terminals};
 
 /// A self-signed CA certificate valid for `127.0.0.1`, with its key.
 pub(crate) struct SelfSigned {
@@ -259,5 +270,131 @@ where
         }
         Answer::Close => {}
         Answer::Hang => std::future::pending::<()>().await,
+    }
+}
+
+/// Waits, up to five seconds, for `condition`; panics naming `what` when it never holds.
+pub(crate) async fn wait_for(what: &str, condition: impl Fn() -> bool) {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !condition() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "timed out waiting for {what}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    }
+}
+
+/// Go's `serviceStreamer` (`client_logs_test.go`): records the service stream asked for and ends it at once.
+#[derive(Default)]
+pub(crate) struct ServiceStreamer {
+    requested: Mutex<Option<(String, ServiceLogOptions)>>,
+}
+
+impl ServiceStreamer {
+    pub(crate) fn requested(&self) -> Option<(String, ServiceLogOptions)> {
+        self.requested.lock().expect("lock").clone()
+    }
+}
+
+impl LogSource for ServiceStreamer {
+    fn container_log_driver<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _container_id: &'call str,
+    ) -> BoxFuture<'call, Result<LogDriver, Failure>> {
+        Box::pin(async {
+            Ok(LogDriver {
+                driver: "json-file".to_owned(),
+                readable: true,
+            })
+        })
+    }
+
+    fn stream_container_logs<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _container_id: &'call str,
+        _options: &'call LogStreamOptions,
+        _chunks: &'call Chunks,
+    ) -> BoxFuture<'call, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn service_log_target<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _service_id: &'call str,
+    ) -> BoxFuture<'call, Result<ServiceLogInfo, Failure>> {
+        Box::pin(async {
+            Ok(ServiceLogInfo {
+                readable: true,
+                ..ServiceLogInfo::default()
+            })
+        })
+    }
+
+    fn stream_service_logs<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        service_id: &'call str,
+        options: &'call ServiceLogOptions,
+        _info: &'call ServiceLogInfo,
+        _chunks: &'call Chunks,
+    ) -> BoxFuture<'call, Result<(), Failure>> {
+        Box::pin(async move {
+            *self.requested.lock().expect("lock") = Some((service_id.to_owned(), options.clone()));
+            Ok(())
+        })
+    }
+}
+
+/// An engine with no exec, for tests that start no terminal.
+pub(crate) struct NoExec;
+
+impl ExecRunner for NoExec {
+    fn exec_start<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _container: &'call str,
+        _options: &'call ExecOptions,
+    ) -> BoxFuture<'call, Result<Started, Failure>> {
+        Box::pin(async { Err(Failure::other("no exec")) })
+    }
+
+    fn exec_resize<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _exec_id: &'call str,
+        _cols: u32,
+        _rows: u32,
+    ) -> BoxFuture<'call, Result<(), Failure>> {
+        Box::pin(async { Err(Failure::other("no exec")) })
+    }
+
+    fn exec_inspect<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _exec_id: &'call str,
+    ) -> BoxFuture<'call, Result<ExecState, Failure>> {
+        Box::pin(async { Err(Failure::other("no exec")) })
+    }
+
+    fn exec_run<'call>(
+        &'call self,
+        _cx: &'call CallContext,
+        _container: &'call str,
+        _cmd: &'call [String],
+    ) -> BoxFuture<'call, Result<i64, Failure>> {
+        Box::pin(async { Err(Failure::other("no exec")) })
+    }
+}
+
+/// The link's sessions over `source`, with no ring and no exec.
+pub(crate) fn sessions_over(source: Arc<dyn LogSource>) -> Sessions {
+    Sessions {
+        streams: LogStreams::new(source),
+        ring: None,
+        terminals: Terminals::new(Arc::new(NoExec)),
     }
 }

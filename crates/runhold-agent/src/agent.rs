@@ -35,14 +35,21 @@ use crate::cli::{self, CliError, Parsed};
 use crate::collector::Collector;
 use crate::config::{self, AgentConfig};
 use crate::enroll::{self, Attempt, EnrollBody};
+use crate::executor::{ActionExecutor, Operations};
 use crate::health::{EngineInfoSource, Probe};
-use crate::link::{DiskSampler, Endpoint, Link, NoActions, NoProjects};
+use crate::link::{DiskSampler, Endpoint, Link, NoProjects, Sessions};
 use crate::logger::{self, DEFAULT_RING_BYTES, Output, Ring};
+use crate::logstream::{LogSource, LogStreams};
 use crate::state::{self, State};
+use crate::terminal::{ExecRunner, Terminals};
 use crate::{buildinfo, tls};
 
 /// The exit status of a configuration that cannot run (difference 5).
 const CONFIG_EXIT_CODE: u8 = 2;
+
+/// How long the exit waits for terminal sessions to end (`terminalDrainBudget`, decision 4): each
+/// one's teardown takes up to 4 s and its final inspect up to 1 s.
+const TERMINAL_DRAIN_BUDGET: Duration = Duration::from_secs(6);
 
 /// Runs the agent with the process's arguments and environment.
 #[must_use]
@@ -78,7 +85,7 @@ pub fn main() -> ExitCode {
     // The agent keeps its recent output in memory, redacted as stdout is, so the console can
     // show it without shell access to the host.
     let ring = Ring::new(DEFAULT_RING_BYTES, Arc::clone(&clock));
-    let dispatch = logger::build(config.log, Output::stdout(Some(ring)));
+    let dispatch = logger::build(config.log, Output::stdout(Some(ring.clone())));
     if let Err(error) = tracing::dispatcher::set_global_default(dispatch) {
         let _ = writeln!(io::stderr(), "agent: install the logger: {error}");
         return ExitCode::FAILURE;
@@ -93,7 +100,7 @@ pub fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(run(config, clock)) {
+    match runtime.block_on(run(config, ring, clock)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             let _ = writeln!(io::stderr(), "agent: {error}");
@@ -103,7 +110,7 @@ pub fn main() -> ExitCode {
 }
 
 /// The agent until SIGINT or SIGTERM, or the first error that stops it.
-async fn run(config: AgentConfig, clock: Arc<dyn Clock>) -> Result<(), String> {
+async fn run(config: AgentConfig, ring: Ring, clock: Arc<dyn Clock>) -> Result<(), String> {
     tracing::info!("runhold agent starting");
     let docker = Arc::new(
         Client::from_env(|name| std::env::var(name).ok(), Arc::clone(&clock))
@@ -134,6 +141,19 @@ async fn run(config: AgentConfig, clock: Arc<dyn Clock>) -> Result<(), String> {
     };
 
     let collector = Collector::new(Arc::clone(&docker), probe.clone(), Arc::clone(&clock));
+    let executor = {
+        let collector = collector.clone();
+        ActionExecutor::new(
+            Arc::clone(&docker) as Arc<dyn Operations>,
+            Arc::new(move || collector.trigger_refresh()),
+        )
+    };
+    let terminals = Terminals::new(Arc::clone(&docker) as Arc<dyn ExecRunner>);
+    let sessions = Sessions {
+        streams: LogStreams::new(Arc::clone(&docker) as Arc<dyn LogSource>),
+        ring: Some(ring),
+        terminals: terminals.clone(),
+    };
     tracing::info!(
         agent_id = state.agent_id,
         docker_available = engine.is_ok(),
@@ -151,7 +171,8 @@ async fn run(config: AgentConfig, clock: Arc<dyn Clock>) -> Result<(), String> {
         hello,
         probe.clone(),
         collector.clone(),
-        Arc::new(NoActions),
+        Arc::new(executor),
+        sessions,
         Arc::clone(&clock),
     )
     .with_compose(Arc::new(NoProjects::new(Arc::clone(&clock))))
@@ -167,6 +188,14 @@ async fn run(config: AgentConfig, clock: Arc<dyn Clock>) -> Result<(), String> {
         tokio::spawn(async move { probe.run(&cx).await })
     };
     link.run(&cx).await;
+
+    // Disconnecting asked every terminal session to end. Their teardowns are still running, and
+    // exiting under them would leave the shells they are ending behind in their containers.
+    terminals.stop_all();
+    let drain = CallContext::new().with_timeout(TERMINAL_DRAIN_BUDGET);
+    if let Err(error) = terminals.wait(&drain).await {
+        tracing::warn!(err = error, "terminal sessions still ending at exit");
+    }
     let _ = probing.await;
     Ok(())
 }

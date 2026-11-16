@@ -17,16 +17,19 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! Go's text functions where Rust's differ: `strconv.Quote` (the `%q` of an error text) and
-//! `strings.ToLower`.
+//! Go's text functions where Rust's differ: `strconv.Quote` (the `%q` of an error text),
+//! `strings.ToLower`, and the parsers `time.ParseDuration` and `strconv.ParseBool`.
 //!
 //! Both follow Go's Unicode 15 tables, generated from Go into `tables.rs`. Rust's own
 //! `to_lowercase` maps `İ` to two characters and lowercases a final sigma by context, and its
 //! `escape_debug` escapes by other rules than `strconv.IsPrint`.
 
+mod parse;
 mod tables;
 
 use std::fmt::Write as _;
+
+pub use self::parse::{BoolError, DurationError, parse_bool, parse_duration};
 
 /// Go's `strconv.Quote`: `text` in double quotes, with Go's escapes.
 #[must_use]

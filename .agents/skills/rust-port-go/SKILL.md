@@ -537,6 +537,15 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   (tokio 1.23, #5115), so a test whose blocking task waits for the test hangs on any tokio sleep
   → signal entry with a token and move time with `tokio::time::advance`. (coordinator regression
   test)
+- A Go callback (`func([]LogLine) error`) ported as an `AsyncFnMut` or `AsyncFnOnce` parameter
+  compiles until the caller boxes or `tokio::spawn`s the stream: the future of a borrowing async
+  closure cannot be shown `Send` for every lifetime ("implementation of `Send` is not general
+  enough", rustc 1.98), and no bound at the call site helps → take `FnMut(T) -> Fut` with
+  `Fut: Future + Send + 'static` (the closure clones what it needs into an `async move`), and keep
+  any adapter inside the library as a trait whose method returns `impl Future + Send + '_`. The
+  same error from `stream::iter(..).map(|x| async move { .. }).buffered(n)` goes away when the
+  futures are built by an iterator first and then wrapped. (runhold-docker log streams and stats,
+  M3 phase 5)
 
 ## 5. Tooling, lints and packaging
 

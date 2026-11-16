@@ -46,7 +46,8 @@ use crate::context::{CallContext, ContextError};
 use crate::error::{Error, ErrorKind};
 use crate::logs::ServiceLogInfo;
 use crate::logstream::{
-    FRAME_CAPACITY, LogStreamError, deliver_lines, engine_timestamp, tail_or_default,
+    Chunked, Deliver, FRAME_CAPACITY, LogStreamError, deliver_lines, engine_timestamp,
+    tail_or_default,
 };
 
 /// How long a followed stream stays open past `until` (`serviceLogUntilGrace`): a manager
@@ -91,20 +92,37 @@ pub struct ServiceLogOptions {
 }
 
 /// The attribution lookups (`serviceLogResolver`): a task's slot and node, a node's hostname.
-pub(crate) trait LogResolver {
+/// Its futures are declared `Send`, so a stream attributing its lines can run on a spawned task.
+pub(crate) trait LogResolver: Sync {
     /// `ResolveTask`.
-    async fn resolve_task(&self, cx: &CallContext, task_id: &str) -> Result<(i64, String), Error>;
+    fn resolve_task(
+        &self,
+        cx: &CallContext,
+        task_id: &str,
+    ) -> impl Future<Output = Result<(i64, String), Error>> + Send;
     /// `NodeHostname`.
-    async fn node_hostname(&self, cx: &CallContext, node_id: &str) -> Result<String, Error>;
+    fn node_hostname(
+        &self,
+        cx: &CallContext,
+        node_id: &str,
+    ) -> impl Future<Output = Result<String, Error>> + Send;
 }
 
 impl LogResolver for Client {
-    async fn resolve_task(&self, cx: &CallContext, task_id: &str) -> Result<(i64, String), Error> {
-        Self::resolve_task(self, cx, task_id).await
+    fn resolve_task(
+        &self,
+        cx: &CallContext,
+        task_id: &str,
+    ) -> impl Future<Output = Result<(i64, String), Error>> + Send {
+        Self::resolve_task(self, cx, task_id)
     }
 
-    async fn node_hostname(&self, cx: &CallContext, node_id: &str) -> Result<String, Error> {
-        Self::node_hostname(self, cx, node_id).await
+    fn node_hostname(
+        &self,
+        cx: &CallContext,
+        node_id: &str,
+    ) -> impl Future<Output = Result<String, Error>> + Send {
+        Self::node_hostname(self, cx, node_id)
     }
 }
 
@@ -120,21 +138,27 @@ impl Client {
     /// (the engine's own words) when a task's node cannot read its logs back, `service logs
     /// "<id>": …` when the request fails, the stream's and the attribution's failures, and the
     /// context's own error when it ended first.
-    pub async fn stream_service_logs<E>(
+    pub async fn stream_service_logs<E, F, Fut>(
         &self,
         cx: &CallContext,
         id: &str,
         options: &ServiceLogOptions,
         info: &ServiceLogInfo,
-        mut chunk: impl AsyncFnMut(Vec<LogLine>) -> Result<(), E>,
-    ) -> Result<(), LogStreamError<E>> {
+        chunk: F,
+    ) -> Result<(), LogStreamError<E>>
+    where
+        E: Send + 'static,
+        F: FnMut(Vec<LogLine>) -> Fut + Send,
+        Fut: Future<Output = Result<(), E>> + Send + 'static,
+    {
         let framing = if info.multiplexed {
             Framing::Multiplexed
         } else {
             Framing::Raw
         };
         let context = format!("service logs {}", quote(id));
-        let source = async |follow: bool, stream: &CallContext| {
+        let context = &context;
+        let source = move |follow: bool, stream: CallContext| async move {
             let mut request = logs::ServiceLogsOptions::default();
             request.stdout = true;
             request.stderr = true;
@@ -145,7 +169,7 @@ impl Client {
             // moby converts `since` as it does a container's (finding 35).
             request.since = engine_timestamp("since", &options.since)
                 .map_err(|message| Error::new(ErrorKind::Other, format!("{context}: {message}")))?;
-            let config = self.config(stream).await?;
+            let config = self.config(&stream).await?;
             logs::service_logs(
                 &config,
                 id,
@@ -156,7 +180,7 @@ impl Client {
                 stream.cancellation_at_deadline(),
             )
             .await
-            .map_err(|error| Error::call(&context, &error))
+            .map_err(|error| Error::call(context, &error))
         };
         stream_service_logs(
             cx,
@@ -167,7 +191,7 @@ impl Client {
                 now: self.now(),
                 grace: SERVICE_LOG_UNTIL_GRACE,
             },
-            async |lines| chunk(lines).await.map_err(LogStreamError::Chunk),
+            Chunked(chunk),
         )
         .await
     }
@@ -186,14 +210,16 @@ pub(crate) struct Stream<'stream, S, R> {
 
 /// `streamServiceLogs`: owns the `until` bound. The stream's context is made and read back here
 /// alone, so a caller cannot mistake its own cancellation for the window closing.
-pub(crate) async fn stream_service_logs<S, R, E>(
+pub(crate) async fn stream_service_logs<S, SFut, R, E>(
     cx: &CallContext,
     parts: Stream<'_, S, R>,
-    mut chunk: impl AsyncFnMut(Vec<LogLine>) -> Result<(), LogStreamError<E>>,
+    chunk: impl Deliver<E>,
 ) -> Result<(), LogStreamError<E>>
 where
-    S: AsyncFnOnce(bool, &CallContext) -> Result<mpsc::Receiver<LogItem>, Error>,
+    S: FnOnce(bool, CallContext) -> SFut,
+    SFut: Future<Output = Result<mpsc::Receiver<LogItem>, Error>> + Send,
     R: LogResolver,
+    E: Send + 'static,
 {
     let options = parts.options;
     let mut follow = options.follow;
@@ -208,19 +234,20 @@ where
         }
     }
     let parse = service_line_parser(options.timestamps, options.until);
-    let items = match (parts.source)(follow, &stream).await {
+    let items = match (parts.source)(follow, stream.clone()).await {
         Ok(items) => items,
         Err(error) => return until_outcome(cx, &stream, Err(LogStreamError::Docker(error))),
     };
-    let mut attributor = Attributor::new(parts.resolver);
     // The lookups run under the caller's context, not the stream's: lines still buffered when the
     // until deadline fires are in the window, and their lookup must not fail on that deadline.
-    let outcome = deliver_lines(&stream, items, &parse, async |mut lines| {
-        attributor.attribute(cx, &mut lines).await?;
-        chunk(lines).await
-    })
-    .await
-    .map_err(classify);
+    let attributed = Attributed {
+        attributor: Attributor::new(parts.resolver),
+        cx,
+        next: chunk,
+    };
+    let outcome = deliver_lines(&stream, items, &parse, attributed)
+        .await
+        .map_err(classify);
     stream.cancel();
     until_outcome(cx, &stream, outcome)
 }
@@ -469,6 +496,20 @@ const fn hex(digit: u8) -> Option<u8> {
 struct TaskAttribution {
     slot: i64,
     node_id: String,
+}
+
+/// The batches attributed, then handed on.
+struct Attributed<'stream, R, D> {
+    attributor: Attributor<'stream, R>,
+    cx: &'stream CallContext,
+    next: D,
+}
+
+impl<E: Send + 'static, R: LogResolver, D: Deliver<E>> Deliver<E> for Attributed<'_, R, D> {
+    async fn deliver(&mut self, mut lines: Vec<LogLine>) -> Result<(), LogStreamError<E>> {
+        self.attributor.attribute(self.cx, &mut lines).await?;
+        self.next.deliver(lines).await
+    }
 }
 
 /// `serviceLogAttributor`: each line's task resolved to its slot and its node to a hostname, once

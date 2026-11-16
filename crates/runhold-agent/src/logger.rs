@@ -40,8 +40,8 @@ use tracing_setup::Options;
 use tracing_subscriber::fmt::MakeWriter;
 
 pub use self::ring::{
-    DEFAULT_MAX_SUBSCRIBERS, DEFAULT_RING_BYTES, Line, MAX_LINE_BYTES, Ring, SUBSCRIBER_BUFFER,
-    Subscription, TooManySubscribers,
+    Canceller, DEFAULT_MAX_SUBSCRIBERS, DEFAULT_RING_BYTES, Line, MAX_LINE_BYTES, Ring,
+    SUBSCRIBER_BUFFER, Subscription, TooManySubscribers,
 };
 use crate::config::{Log, LogFormat, LogLevel};
 

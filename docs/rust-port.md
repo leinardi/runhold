@@ -243,7 +243,7 @@ trees. A later upstream revision is taken only by updating its row.
 | HTTP server wiring | BitGauge `src/server/` at `9be3b0d20765` on rust-common `service-kit` `http` | the server tests | planned (M4 phase 4) | Runhold's route table, CSRF, body limits |
 | WebSocket server | BitGauge `src/handlers/ws.rs` at `9be3b0d20765` | the WS tests | planned (M4 phase 5) | The agent hub and `/api/stream/events`; `wire.MaxMessageBytes` caps |
 | Logging wiring | BitGauge `src/logger.rs` at `9be3b0d20765`; SDA `src/logging.rs` at `9b3e2a885c13`; rust-common `tracing-setup` `v1.3.1` | their capture tests | adapted (M3 phase 4, agent); planned (M4 phase 1, controller) | The redacting layer and the agent's log ring (difference 1): the agent's `crates/runhold-agent/src/logger.rs` from BitGauge's (one redacting `MakeWriter` feeding stdout and the ring) and `logger/ring.rs` from Go's `ring.go`; SDA's not needed |
-| Startup and shutdown skeleton | BitGauge `src/command.rs` at `9be3b0d20765`; SDA `src/run.rs` at `9b3e2a885c13`; SSE `src/run.rs` at `2b6846a0f521`; rust-common `service-kit` `v1.3.1` | their startup tests | adapted (M3 phase 4, agent); planned (M4 phase 1, controller) | Go's order from `cmd/controller/main.go` kept: terminal sessions first, on their own budget. The agent's `crates/runhold-agent/src/agent.rs` is written from `cmd/agent/main.go`, in its order, with no sibling code taken; exit 2 for a command line or a configuration that cannot run, 1 with `agent: <error>` otherwise; the terminal drain comes with the terminal sessions |
+| Startup and shutdown skeleton | BitGauge `src/command.rs` at `9be3b0d20765`; SDA `src/run.rs` at `9b3e2a885c13`; SSE `src/run.rs` at `2b6846a0f521`; rust-common `service-kit` `v1.3.1` | their startup tests | adapted (M3 phase 4, agent); planned (M4 phase 1, controller) | Go's order from `cmd/controller/main.go` kept: terminal sessions first, on their own budget. The agent's `crates/runhold-agent/src/agent.rs` is written from `cmd/agent/main.go`, in its order, with no sibling code taken; exit 2 for a command line or a configuration that cannot run, 1 with `agent: <error>` otherwise; M3 phase 5 adds the terminal drain after the link, `stop_all` then `wait` on Go's 6 s budget (decision 4) |
 | Docker read side and event listener | SSE `src/docker/{api,convert,query,error,types}.rs`, `src/collector/reconciler/listener.rs`, `src/test_support/fake_docker.rs` at `2b6846a0f521`; SDA `src/docker/`, `src/daemon/events.rs` at `9b3e2a885c13`; SDA `src/docker/context.rs` at `9b3e2a885c13` (the call context); rust-common `docker-client` `v1.5.0` (`exec`, `logs`, `stats` and `raw-spec` came in `v1.2.0`, the escaped IDs of finding 37 in `v1.3.1`, the raw reads, moby's ping and its unix `Host` in `v1.4.0`, the raw changes, `raw_request::{post, delete}`, in `v1.5.0`) | rust-common's FakeEngine tests, SSE's and SDA's `DockerApi` fakes | adapted (M3 phase 2: the read side and the subscription; M3 phase 3: the mutations, exec, logs, stats and prune; M3 phase 4: the event listener, written from Go's `internal/agent/collector`, the sibling listeners not taken) | `runhold-docker` with no bollard type in its API; the collector's reconnecting event stream; exec and logs always with an explicit `Framing` (finding 24), service restart and re-pin through `raw-spec`, every other change sent as moby sends it through `raw_request` |
 | Client IP and rate limit | BitGauge `src/clientip.rs` + `src/clientip/tests.rs`, `src/ratelimit.rs` + `src/ratelimit/tests.rs` at `9be3b0d20765` | their tests | planned (M4 phase 3) | Runhold's trusted proxies and the bounded failed-auth limiter |
 | Maintenance scheduler and timezone | awtrix-controller `src/scheduler/mod.rs`, `src/config/timezone.rs` at `5893948e551f` | their paused-clock tests | planned (M5 phase 4) | croner behind the scheduler; the maintenance timezone key |
@@ -292,20 +292,24 @@ compile. Each row also needs a black-box test in the M3 phase 7 suite, or in M5 
 controller-only paths. M3 phase 1 re-listed the 27 constants (finding 7): none was missing, and
 `runhold-protocol/tests/wire_fixtures.rs` fails if `index.json` and the enum stop agreeing. A
 constant the enum does not know decodes as `ActionType::Unknown` and is ignored, never refused.
+Since M3 phase 5 the executor (`runhold_agent::executor::ActionExecutor`) answers an `Unknown`
+action as Go's default case does (`unknown action "<name>"`), and the log and terminal actions are
+served by the link (`runhold_agent::link::Sessions`), as Go's client serves them; their executor
+arms answer `internal` if one ever reaches it.
 
 | Action | Rust home (`runhold_protocol::wire::ActionType`) | Rust operation | Phase |
 | --- | --- | --- | --- |
-| `container.restart`, `container.stop`, `container.remove` | `ContainerRestart`, `ContainerStop`, `ContainerRemove` | `Client::{restart_container, stop_container, remove_container}` | M3 phase 3 (the executor arm in phase 5) |
-| `service.restart` (ForceUpdate++), `service.image_digest_refresh` (re-pin) | `ServiceRestart`, `ServiceDigestRefresh` | `Client::{restart_service, refresh_service_image_digest}`, through `raw-spec` | M3 phase 3 (the executor arm in phase 5) |
-| `service.remove` | `ServiceRemove` | `Client::remove_service` | M3 phase 3 (the executor arm in phase 5) |
-| `network.remove`, `volume.remove`, `config.remove`, `secret.remove` | `NetworkRemove`, `VolumeRemove`, `ConfigRemove`, `SecretRemove` | `Client::{remove_network, remove_volume, remove_config, remove_secret}`, the network and the volume re-checked through `removal` | M3 phase 3 (the executor arm in phase 5) |
-| `node.prune` | `NodePrune` | `Client::prune_node` (networks one by one, never the engine's network prune) | M3 phase 3 (the executor arm in phase 5) |
-| `inventory.refresh` | `InventoryRefresh` | collector | M3 phase 4 |
-| `inspect.{container,service,node,network,volume,config,secret}` | `InspectContainer`, `InspectService`, `InspectNode`, `InspectNetwork`, `InspectVolume`, `InspectConfig`, `InspectSecret` | read side + redaction | M3 phases 2, 5 |
+| `container.restart`, `container.stop`, `container.remove` | `ContainerRestart`, `ContainerStop`, `ContainerRemove` | `Client::{restart_container, stop_container, remove_container}` | M3 phases 3 and 5 (the executor arm) |
+| `service.restart` (ForceUpdate++), `service.image_digest_refresh` (re-pin) | `ServiceRestart`, `ServiceDigestRefresh` | `Client::{restart_service, refresh_service_image_digest}`, through `raw-spec` | M3 phases 3 and 5 (the executor arm) |
+| `service.remove` | `ServiceRemove` | `Client::remove_service` | M3 phases 3 and 5 (the executor arm) |
+| `network.remove`, `volume.remove`, `config.remove`, `secret.remove` | `NetworkRemove`, `VolumeRemove`, `ConfigRemove`, `SecretRemove` | `Client::{remove_network, remove_volume, remove_config, remove_secret}`, the network and the volume re-checked through `removal` | M3 phases 3 and 5 (the executor arm) |
+| `node.prune` | `NodePrune` | `Client::prune_node` (networks one by one, never the engine's network prune) | M3 phases 3 and 5 (the executor arm) |
+| `inventory.refresh` | `InventoryRefresh` | collector, the executor arm (it triggers a refresh and does not wait) | M3 phases 4 and 5 |
+| `inspect.{container,service,node,network,volume,config,secret}` | `InspectContainer`, `InspectService`, `InspectNode`, `InspectNetwork`, `InspectVolume`, `InspectConfig`, `InspectSecret` | read side + redaction, capped at 256 KiB (`too_large`) | M3 phases 2 and 5 |
 | `stats.containers` | `StatsContainers` | `Client::container_stats` (M3 phase 3), the executor arm | M3 phase 5 |
 | `logs.start`, `logs.stop`, `agentlogs.start`, `servicelogs.start` | `LogsStart`, `LogsStop`, `AgentLogsStart`, `ServiceLogsStart` | `Client::{stream_container_logs, stream_service_logs}` (M3 phase 3), the `logstream` manager (not the executor, as in Go) | M3 phase 5 |
 | `terminal.start`, `terminal.stop` | `TerminalStart`, `TerminalStop` | `Client::container_exec_*` (M3 phase 3), `terminal` | M3 phase 5 |
-| `compose.image_digest_refresh` | `ComposeDigestRefresh` | `compose::refresh` | M3 phase 6 |
+| `compose.image_digest_refresh` | `ComposeDigestRefresh` | `compose::refresh`; until then the arm answers `internal` (`this agent cannot run Compose refreshes`) | M3 phase 6 |
 
 ## Cleanup ledger
 
@@ -405,6 +409,10 @@ observable effect gets a row.
 | 71 | 2026-11-16 | The plan names tokio-tungstenite's `Connector::Rustls` for the link, which needs the crate's rustls features and their own `tokio-rustls` set-up. | Fixed fallback: the agent dials TCP and TLS itself, with the `ClientConfig` enrollment uses, and calls `client_async_with_config` (feature `handshake` only), with `MAX_MESSAGE_BYTES` as the message and frame caps. Every envelope ends in a newline, as `wsjson.Write`'s encoder writes it. | M3 phase 4 |
 | 72 | 2026-11-16 | The plan names `nix` for the disk telemetry's statfs; rustix, already in the workspace through `testenv`, reads it without unsafe code too. | Fixed fallback: `rustix::fs::statfs` (and `rustix::system::uname` for the hostname). | M3 phase 4 |
 | 73 | 2026-11-16 | Go's `buildinfo.Version` falls back to the module version or VCS revision its toolchain recorded; cargo records neither. Go logs a duration field as `1m0s` in text and as nanoseconds in JSON; tracing has no duration value. | `buildinfo::version` reads `RUNHOLD_VERSION` at build time, else `devel` (the image builds stamp it in M6). The agent's `retry_in` fields are written as Rust's `Debug` of the duration (`60s`), the value rendering of difference 1's formats. | M3 phase 4 |
+| 74 | 2026-11-16 | `runhold-docker`'s log streams took an `AsyncFnMut` sink and an `AsyncFnOnce` service source. The future of a borrowing async closure cannot be shown `Send` for every lifetime, so the agent could not spawn a stream over them (rustc 1.98: "implementation of `Send` is not general enough"). | Fixed fallback: `stream_container_logs` and `stream_service_logs` take an `FnMut(Vec<LogLine>) -> Fut` sink whose `Fut` is `Send + 'static`, and the service source is an `FnOnce(bool, CallContext) -> Fut`; inside the crate a `Deliver` trait carries the chunking and the task attribution, and `LogResolver` returns `impl Future + Send`. The bytes on the wire and the docker tests are unchanged. Recorded in the `rust-port-go` skill. | M3 phase 5 |
+| 75 | 2026-11-16 | `node.prune` reads `until` with `time.ParseDuration` and its flags with `strconv.ParseBool`, and their error texts reach the action's failure message; no crate writes either text. | Ported into `runhold_protocol::go_text` (`parse_duration`, `parse_bool`, with the `time` package's own quote), checked against a Go run: 43 durations and every boolean spelling. | M3 phase 5 |
+| 76 | 2026-11-16 | Go's `stats.containers` with no container ID marshals a nil slice, so its result is `null`, not `[]`; its CPU and memory figures are Go floats (`0`, not `0.0`). | Kept: the empty list is written as `null` and the figures go through `go_json`, checked against a Go run. | M3 phase 5 |
+| 77 | 2026-11-16 | Go's terminal session closes the hijacked exec stream with `Close()` and logs `termsession: close stream` or `termsession: close probe stream` when it fails. A Rust stream is closed by dropping it, which cannot fail. | Fixed fallback: the stream is dropped and the two warnings are never written. Go's first `Close` of a hijacked connection fails only when the connection is already closed, which this path never does; an explicit `shutdown` would warn where Go stays silent, on a peer that has gone. | M3 phase 5 |
 
 ## API map
 
@@ -428,7 +436,11 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/agentstate` | `runhold_agent::state` (`load`, `save`, `State`) | M3 phase 4 |
 | `internal/agent/dockerhealth` | `runhold_agent::health` (`Probe`, `Snapshot`, `EngineInfoSource`) | M3 phase 4 |
 | `internal/agent/collector` | `runhold_agent::collector` (`Collector`, `DockerApi`, `EventStream`, `DiskUsageSource`); `collector.SendFn` is `runhold_agent::outbound::Outbound` | M3 phase 4 |
-| `internal/transport/agent`: `Client`, `CapabilityFunc`, `DeclarationsFunc`, `TelemetryFunc`, the executor it calls | `runhold_agent::link` (`Link`, `LinkBuilder`, `Endpoint`, `ComposeReporter` with the phase 4 `NoProjects`, `DiskSampler`, `Executor` with the phase 4 `NoActions`) | M3 phase 4 |
+| `internal/transport/agent`: `Client`, `CapabilityFunc`, `DeclarationsFunc`, `TelemetryFunc`, the executor it calls, and its log and terminal handlers (`handleLogsStart` to `handleTerminalResize`) | `runhold_agent::link` (`Link`, `LinkBuilder`, `Endpoint`, `ComposeReporter` with the phase 4 `NoProjects`, `DiskSampler`, `Executor`, `Sessions`) | M3 phases 4 and 5 |
+| `time.ParseDuration`, `strconv.ParseBool` (go1.26.11) | `runhold_protocol::go_text::{parse_duration, parse_bool}` (`DurationError`, `BoolError`) | M3 phase 5 |
+| `internal/agent/executor` | `runhold_agent::executor` (`ActionExecutor`, `Operations`, `RefreshTrigger`); the engine's errors as `runhold_agent::engine::Failure` | M3 phase 5 |
+| `internal/agent/logstream` | `runhold_agent::logstream` (`LogStreams`, `LogSource`, `Chunks`) | M3 phase 5 |
+| `internal/agent/termsession` | `runhold_agent::terminal` (`Terminals`, `Timing`, `ExecRunner`, `ExecIo`, `Started`) | M3 phase 5 |
 
 ## Test map
 
@@ -769,9 +781,88 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestQualify_WithGroups` (`internal/logger/plain_handler_test.go`) | (none) | the `plain` format is dropped (difference 1) |
 | `TestStartPprofDoesNothingWhenTheAddressIsUnset` (`cmd/agent/pprof_debug_test.go`) | (none) | pprof is removed (difference 8) |
 | `TestStartPprofRefusesANonLoopbackAddress` (`cmd/agent/pprof_debug_test.go`) | (none) | pprof is removed (difference 8) |
-| `TestHandleServiceLogsStart_StartsTheServiceStream` (`internal/transport/agent/client_logs_test.go`) | (none yet) | the log streams are ported with the executor, M3 phase 5 |
-| `TestHandleServiceLogsStart_NoUntilIsUnbounded` (`internal/transport/agent/client_logs_test.go`) | (none yet) | the log streams are ported with the executor, M3 phase 5 |
-| `TestHandleServiceLogsStart_RefusesAnUnreadableUntil` (`internal/transport/agent/client_logs_test.go`) | (none yet) | the log streams are ported with the executor, M3 phase 5 |
+| `TestExecute_ContainerRestart_Success` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_container_restart_success` |  |
+| `TestExecute` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_changes_succeed` |  |
+| `TestExecute_InventoryRefresh_CallsTrigger` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inventory_refresh_calls_trigger` |  |
+| `TestExecute_DockerFailure_ReturnsFailure` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_docker_failure_returns_failure` |  |
+| `TestExecute_InspectContainer_Success` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inspect_container_success` |  |
+| `TestExecute_InspectNode_AnswersWithTheEngine` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inspect_node_answers_with_the_engine` |  |
+| `TestExecute_InspectNode_TooLarge` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inspect_node_too_large` |  |
+| `TestExecute_InspectService_TooLarge` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inspect_service_too_large` |  |
+| `TestExecute_ResourceInspects_ReachTheirOwnReader` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_resource_inspects_reach_their_own_reader` |  |
+| `TestExecute_UnknownAction_ReturnsFailure` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_unknown_action_returns_failure` |  |
+| `TestExecute_NodePrune_Success_RealRun_ComputesPlanFirst` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_node_prune_success_real_run_computes_plan_first` |  |
+| `TestExecute_NodePrune_DryRun_NeverComputesASeparatePlan` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_node_prune_dry_run_never_computes_a_separate_plan` |  |
+| `TestExecute_NodePrune_RealRun_PlanFailure_ReturnsFailureBeforeExecuting` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_node_prune_real_run_plan_failure_returns_failure_before_executing` |  |
+| `TestExecute_NodePrune_InvalidParam_ReturnsFailure` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_node_prune_invalid_param_returns_failure` |  |
+| `TestExecute_NodePrune_DockerFailure_ReturnsFailure` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_node_prune_docker_failure_returns_failure` |  |
+| `TestExecute_ContainerStats_ParsesIDListAndReturnsSamples` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_container_stats_parses_id_list_and_returns_samples` |  |
+| `TestExecute_ContainerStats_DoesNotBlockOtherActions` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `execute_container_stats_does_not_block_other_actions` |  |
+| `TestExecutor_ResourceRemovals_DispatchToTheMatchingOperation` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `executor_resource_removals_dispatch_to_the_matching_operation` |  |
+| `TestExecutor_ResourceRemoval_UnsupportedIsItsOwnErrorCode` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `executor_resource_removal_unsupported_is_its_own_error_code` |  |
+| `TestExecutor_ServiceUpdate_UnsupportedIsItsOwnErrorCode` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `executor_service_update_unsupported_is_its_own_error_code` |  |
+| `TestExecutor_ResourceRemoval_DaemonRefusalIsAFailure` (`internal/agent/executor/executor_test.go`) | `crates/runhold-agent/src/executor/tests.rs` `executor_resource_removal_daemon_refusal_is_a_failure` |  |
+| `TestManager_Stop_SendsStoppedEnd` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_stop_sends_stopped_end` |  |
+| `TestManager_NaturalEnd_SendsEOFEnd` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_natural_end_sends_eof_end` |  |
+| `TestManager_StreamError_SendsErrorEnd` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_stream_error_sends_error_end` |  |
+| `TestManager_StopAll_CancelsAllStreams` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_stop_all_cancels_all_streams` |  |
+| `TestManager_UnsupportedDriver_EndsWithoutStreaming` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_unsupported_driver_ends_without_streaming` |  |
+| `TestManager_Stop_Noop_UnknownStream` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_stop_noop_unknown_stream` |  |
+| `TestManager_Service_NaturalEndIsEOF` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_natural_end_is_eof` |  |
+| `TestManager_Service_UntilDeadlineIsEOF` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_until_deadline_is_eof` |  |
+| `TestManager_Service_StreamErrorIsError` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_stream_error_is_error` |  |
+| `TestManager_Service_StopIsStopped` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_stop_is_stopped` |  |
+| `TestManager_Service_UnreadableDriverBeforeStream` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_unreadable_driver_before_stream` |  |
+| `TestManager_Service_UnreadableDriverMidStream` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_unreadable_driver_mid_stream` |  |
+| `TestManager_Service_NoContainerSpec` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_no_container_spec` |  |
+| `TestManager_Service_TargetLookupFailureIsError` (`internal/agent/logstream/logstream_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `manager_service_target_lookup_failure_is_error` |  |
+| `TestStartAgentLogs_SnapshotThenEOF` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_snapshot_then_eof` |  |
+| `TestStartAgentLogs_FollowsUntilStoppedAndReleases` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_follows_until_stopped_and_releases` |  |
+| `TestStartAgentLogs_StopAllEndsEveryStreamOnDisconnect` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_stop_all_ends_every_stream_on_disconnect` |  |
+| `TestStartAgentLogs_SlowReaderEndsWithOverflow` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_slow_reader_ends_with_overflow` |  |
+| `TestStartAgentLogs_RefusesPastTheRingsReaderCap` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_refuses_past_the_rings_reader_cap` |  |
+| `TestStartAgentLogs_SplitsALargeSnapshot` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_splits_a_large_snapshot` |  |
+| `TestStartAgentLogs_StopFreesTheReaderSlotAtOnce` (`internal/agent/logstream/agentlogs_test.go`) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_stop_frees_the_reader_slot_at_once` |  |
+| `TestManager_ProbesCandidatesInOrder_PicksFirstWorking` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_probes_candidates_in_order_picks_first_working` |  |
+| `TestManager_ExitCodeClassification_TriesNextCandidate` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_exit_code_classification_tries_next_candidate` |  |
+| `TestManager_AllCandidatesFail_SendsShellNotFound` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_all_candidates_fail_sends_shell_not_found` |  |
+| `TestManager_StartFailuresThatAreNotAMissingShell` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_start_failures_that_are_not_a_missing_shell` |  |
+| `TestManager_ShellProbeTrace` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_shell_probe_trace` |  |
+| `TestManager_CustomCommand_NoFallback` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_custom_command_no_fallback` |  |
+| `TestManager_CustomCommand_WithArgs_Succeeds` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_custom_command_with_args_succeeds` |  |
+| `TestManager_NaturalEOF_SendsExitCode` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_natural_eof_sends_exit_code` |  |
+| `TestManager_Output_ForwardsChunksInOrder` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_output_forwards_chunks_in_order` |  |
+| `TestManager_Output_SplitsAtChunkSize` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_output_splits_at_chunk_size` |  |
+| `TestManager_Input_WritesToStream` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_input_writes_to_stream` |  |
+| `TestManager_Start_AppliesStartSizeOnceRunning` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_start_applies_start_size_once_running` |  |
+| `TestManager_Resize_DuringNegotiationWinsOverStartSize` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_resize_during_negotiation_wins_over_start_size` |  |
+| `TestManager_Start_NoStartSizeForFailedCandidate` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_start_no_start_size_for_failed_candidate` |  |
+| `TestManager_Resize_CallsRunnerWithExecID` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_resize_calls_runner_with_exec_id` |  |
+| `TestManager_StopAll_EndsAllSessions` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_stop_all_ends_all_sessions` |  |
+| `TestManager_Stop_Noop_UnknownSession` (`internal/agent/termsession/termsession_test.go`) | `crates/runhold-agent/src/terminal/tests.rs` `manager_stop_noop_unknown_session` |  |
+| `TestManager_Stop_ShellExitsOnEndOfTransmission` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_shell_exits_on_end_of_transmission` |  |
+| `TestManager_Stop_AfterTheSessionOutlivedTheBudget` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_after_the_session_outlived_the_budget` |  |
+| `TestManager_Stop_FinalInspectAfterTheDeadline` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_final_inspect_after_the_deadline` |  |
+| `TestManager_Stop_SignalsAShellThatIgnoresEndOfTransmission` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_signals_a_shell_that_ignores_end_of_transmission` |  |
+| `TestManager_Stop_ImageWithNoSh` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_image_with_no_sh` |  |
+| `TestManager_Stop_FinalInspectFails` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_final_inspect_fails` |  |
+| `TestManager_Stop_TeardownDeadlineExpires` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_teardown_deadline_expires` |  |
+| `TestManager_Stop_BeforeTheExecExists` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_before_the_exec_exists` |  |
+| `TestManager_Stop_WhileTheExecIsCreated` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_while_the_exec_is_created` |  |
+| `TestManager_Stop_IsIdempotent` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_is_idempotent` |  |
+| `TestManager_Stop_ReturnsWithoutWaitingOnDocker` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_stop_returns_without_waiting_on_docker` |  |
+| `TestManager_End_IsSentOnceAfterTheFinalInspect` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_end_is_sent_once_after_the_final_inspect` |  |
+| `TestManager_Wait_LetsTeardownsFinish` (`internal/agent/termsession/teardown_test.go`) | `crates/runhold-agent/src/terminal/tests/teardown.rs` `manager_wait_lets_teardowns_finish` |  |
+| `TestHandleServiceLogsStart_StartsTheServiceStream` (`internal/transport/agent/client_logs_test.go`) | `crates/runhold-agent/src/link/routes/tests.rs` `handle_service_logs_start_starts_the_service_stream` |  |
+| `TestHandleServiceLogsStart_NoUntilIsUnbounded` (`internal/transport/agent/client_logs_test.go`) | `crates/runhold-agent/src/link/routes/tests.rs` `handle_service_logs_start_no_until_is_unbounded` |  |
+| `TestHandleServiceLogsStart_RefusesAnUnreadableUntil` (`internal/transport/agent/client_logs_test.go`) | `crates/runhold-agent/src/link/routes/tests.rs` `handle_service_logs_start_refuses_an_unreadable_until` |  |
+| (none: decision 4: one change at a time) | `crates/runhold-agent/src/executor/tests.rs` `execute_changes_take_the_executor_mutex` |  |
+| (none: an agent that keeps no log) | `crates/runhold-agent/src/logstream/tests.rs` `start_agent_logs_without_a_ring_refuses` |  |
+| (none: a custom command, and an empty start) | `crates/runhold-agent/src/terminal/tests.rs` `manager_custom_command_and_empty_start_ends` |  |
+| (none: the link's refusals of a malformed start) | `crates/runhold-agent/src/link/routes/tests.rs` `malformed_starts_are_refused` |  |
+| (none: the link serves only its own actions) | `crates/runhold-agent/src/link/routes/tests.rs` `other_actions_are_the_executors` |  |
+| (none: `time.ParseDuration` against a Go run) | `crates/runhold-protocol/src/go_text/parse/tests.rs` `durations_parse_as_go` |  |
+| (none: `strconv.ParseBool` against a Go run) | `crates/runhold-protocol/src/go_text/parse/tests.rs` `booleans_parse_as_go` |  |
 | (none: the session) | `crates/runhold-agent/src/link/tests.rs` `a_session_starts_with_the_hello_then_a_heartbeat`, `a_session_answers_pings_and_actions_with_the_request_id`, against a fake controller |  |
 | (none: finished action requests are reaped) | `crates/runhold-agent/src/link/tests.rs` `finished_action_requests_do_not_accumulate` |  |
 | (none: decision 6) | `testenv/src/launcher/tests.rs` `the_config_flag_follows_the_implementation` |  |
@@ -784,7 +875,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M1a | rust-common | `config-layer`; docker-client `exec`, `logs`, `stats`, `raw-spec`; tag v1.2.0 | done, released as rust-common `v1.2.0` |
 | M1b | make-common | `rust-release.mk` and `image.mk`; tag | done, released as make-common `v1.14.0` (`v1.14.1` fixes `rust-dist`'s copy source and refuses an empty `DOCKER_TARGETS`) |
 | M2 | runhold | Workspace beside Go, and the black-box harness | done (rust-common `v1.3.0`; findings 40, 42, 43 and 44 open for the maintainer; 41 done by the maintainer) |
-| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | in progress (phases 0 to 4 done; rust-common `v1.5.0`) |
+| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | in progress (phases 0 to 5 done; rust-common `v1.5.0`) |
 | M4 | runhold | Controller core | not started |
 | M5 | runhold | Controller domains | not started |
 | M6 | runhold | Integration completeness, images, CI and release | not started |
