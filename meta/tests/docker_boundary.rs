@@ -29,11 +29,14 @@
 //!   or in a comment, `extern crate` included.
 //!
 //! - Inside `runhold-docker`, docker-client's transport (its raw reads, ping, connection, event
-//!   stream and streaming modules) is called in `client.rs` and `events.rs` alone, so every other
+//!   stream and streaming modules) is called in `client.rs`, `events.rs` and the four streaming
+//!   modules alone (`exec.rs`, `logstream.rs`, `servicelogs.rs`, `stats.rs`), so every other
 //!   module reaches the engine through the client's methods; and no source builds a request or
 //!   names an HTTP method. How each module puts an ID into its path is not checked here: the
-//!   reads' tests pin each path on the wire. M3 phase 3 lists the mutations, each reviewed
-//!   against the IaC-safety invariant.
+//!   tests pin each path on the wire.
+//! - Its raw changes (`raw_request`) are sent from `client.rs` alone, and the client's change
+//!   methods (`post`, `delete`, `update_service_raw`) are called from `ops.rs` and `prune.rs`
+//!   alone: the mutations, each reviewed against the IaC-safety invariant.
 //!
 //! Each rule is a function over the files' text, so each has a negative control.
 
@@ -54,7 +57,17 @@ static SDK_NAMED: LazyLock<Regex> =
 
 /// The Docker crate's sources, and its two that may call docker-client's transport.
 const DOCKER_SRC: &str = "crates/runhold-docker/src/";
-const TRANSPORT_FILES: &[&str] = &["client.rs", "events.rs"];
+const TRANSPORT_FILES: &[&str] = &[
+    "client.rs",
+    "events.rs",
+    "exec.rs",
+    "logstream.rs",
+    "servicelogs.rs",
+    "stats.rs",
+];
+/// The one source that sends a raw change, and the two that call the client's change methods.
+const RAW_REQUEST_FILE: &str = "client.rs";
+const MUTATION_FILES: &[&str] = &["ops.rs", "prune.rs"];
 
 /// A call into docker-client's transport: a raw read, the event stream, a connection or a
 /// negotiation, or one of the streaming modules.
@@ -62,6 +75,13 @@ static TRANSPORT_CALL: LazyLock<Regex> = LazyLock::new(|| {
     repo_meta::pattern(
         r"\b(raw_get::get|events_established|connect|negotiate|exec::\w+|logs::\w+|stats::\w+|attach::\w+|raw_spec::\w+)\s*\(",
     )
+});
+/// A raw change sent through docker-client.
+static RAW_REQUEST_CALL: LazyLock<Regex> =
+    LazyLock::new(|| repo_meta::pattern(r"\braw_request::\w+\s*\("));
+/// A call to one of the client's change methods.
+static MUTATION_CALL: LazyLock<Regex> = LazyLock::new(|| {
+    repo_meta::pattern(r"(\.|\bClient::|\bSelf::)(post|delete|update_service_raw)\s*\(")
 });
 /// A request built by hand, or an HTTP method named.
 static REQUEST_BUILT: LazyLock<Regex> =
@@ -81,7 +101,18 @@ fn client_call_violations(sources: &[(&str, &str)]) -> Vec<String> {
             if !transport_allowed && TRANSPORT_CALL.is_match(code) {
                 violations.push(format!(
                     "{path}:{index}: calls docker-client's transport outside {}",
-                    TRANSPORT_FILES.join(" and ")
+                    TRANSPORT_FILES.join(", ")
+                ));
+            }
+            if file != RAW_REQUEST_FILE && RAW_REQUEST_CALL.is_match(code) {
+                violations.push(format!(
+                    "{path}:{index}: sends a raw change outside {RAW_REQUEST_FILE}"
+                ));
+            }
+            if !MUTATION_FILES.contains(&file) && MUTATION_CALL.is_match(code) {
+                violations.push(format!(
+                    "{path}:{index}: calls a change method outside {}, the reviewed mutations",
+                    MUTATION_FILES.join(" and ")
                 ));
             }
             if REQUEST_BUILT.is_match(code) {
@@ -302,6 +333,11 @@ fn the_docker_crate_calls_the_engine_only_through_its_client() {
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
 
+const TRANSPORT_ESCAPE: &str = "calls docker-client's transport outside client.rs, events.rs, \
+                                exec.rs, logstream.rs, servicelogs.rs, stats.rs";
+const MUTATION_ESCAPE: &str = "calls a change method outside ops.rs and prune.rs, the reviewed \
+                               mutations";
+
 /// Negative controls for the client-call rule: each line escapes it one way outside the transport
 /// files; the same transport calls inside them, in a comment, or in a test module pass.
 #[test]
@@ -309,23 +345,47 @@ fn the_client_call_rule_rejects_each_escape() {
     for (line, want) in [
         (
             "    let body = docker_client::raw_get::get(&config, \"/x\", \"\", t, &c).await?;",
-            "calls docker-client's transport outside client.rs and events.rs",
+            TRANSPORT_ESCAPE,
         ),
         (
             "    let stream = events_established(&config, None, t, &c).await?;",
-            "calls docker-client's transport outside client.rs and events.rs",
+            TRANSPORT_ESCAPE,
         ),
         (
             "    let docker = docker_client::connect(config)?;",
-            "calls docker-client's transport outside client.rs and events.rs",
+            TRANSPORT_ESCAPE,
         ),
         (
             "    let output = exec::start(&config, id).await?;",
-            "calls docker-client's transport outside client.rs and events.rs",
+            TRANSPORT_ESCAPE,
         ),
         (
             "    let request = Request::builder().method(Method::POST);",
             "builds a request by hand",
+        ),
+        (
+            "    raw_request::post(&config, path, query, t, &c).await",
+            "sends a raw change outside client.rs",
+        ),
+        (
+            "    self.post(cx, context, &path, \"\").await?;",
+            MUTATION_ESCAPE,
+        ),
+        (
+            "    self.delete(cx, context, &path, \"\").await?;",
+            MUTATION_ESCAPE,
+        ),
+        (
+            "    self.update_service_raw(cx, context, id, version, &spec).await?;",
+            MUTATION_ESCAPE,
+        ),
+        (
+            "    Client::post(self, cx, context, &path, \"\").await?;",
+            MUTATION_ESCAPE,
+        ),
+        (
+            "    Self::delete(self, cx, context, &path, \"\").await?;",
+            MUTATION_ESCAPE,
         ),
     ] {
         let violations = client_call_violations(&[("crates/runhold-docker/src/services.rs", line)]);
@@ -355,6 +415,22 @@ fn the_client_call_rule_rejects_each_escape() {
         (
             "crates/runhold-agent/src/lib.rs",
             "    let _ = connect(config);",
+        ),
+        (
+            "crates/runhold-docker/src/exec.rs",
+            "    let output = exec::start(&config, id).await?;",
+        ),
+        (
+            "crates/runhold-docker/src/client.rs",
+            "    raw_request::delete(&config, path, query, t, &c).await",
+        ),
+        (
+            "crates/runhold-docker/src/ops.rs",
+            "    self.delete(cx, &context, &path, \"\").await.map(drop)",
+        ),
+        (
+            "crates/runhold-docker/src/prune.rs",
+            "    let body = self.post(cx, context, \"/build/prune\", &query).await?;",
         ),
     ];
     assert_eq!(client_call_violations(&passes), Vec::<String>::new());

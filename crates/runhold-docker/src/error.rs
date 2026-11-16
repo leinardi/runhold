@@ -41,6 +41,17 @@ pub enum ErrorKind {
     /// The service's spec has no container, so it writes no log to read
     /// (`ErrServiceLogsUnsupported`).
     ServiceLogsUnsupported,
+    /// The log driver forwards the output elsewhere, so the engine cannot read it back
+    /// (`ErrLogDriverUnsupported`).
+    LogDriverUnsupported,
+    /// An exec into a container that is not running, paused or restarting: the engine answered
+    /// 409 to the exec create (`ErrContainerNotRunning`).
+    ContainerNotRunning,
+    /// A resource Runhold does not support removing; nothing was sent (`ErrRemovalUnsupported`).
+    RemovalUnsupported,
+    /// A service Runhold cannot update without changing what it declares; nothing was sent
+    /// (`ErrServiceUpdateUnsupported`).
+    ServiceUpdateUnsupported,
     /// Anything else: another engine answer, an answer that does not decode, a setting refused.
     Other,
 }
@@ -77,6 +88,29 @@ impl Error {
     /// An answer that does not decode as Go's types do.
     pub(crate) fn decode(context: &str, error: &serde_json::Error) -> Self {
         Self::new(ErrorKind::Other, format!("{context}: {error}"))
+    }
+
+    /// An error of `kind` whose text is Go's sentinel, then `detail`
+    /// (`fmt.Errorf("%w: …", ErrX, …)`).
+    pub(crate) fn sentinel(kind: ErrorKind, detail: &str) -> Self {
+        let sentinel = match kind {
+            ErrorKind::ServiceLogsUnsupported => {
+                "service has no container, so it has no logs to read"
+            }
+            ErrorKind::LogDriverUnsupported => "logging driver does not support reading logs back",
+            ErrorKind::ContainerNotRunning => "the container is not running",
+            ErrorKind::RemovalUnsupported => "removal is not supported for this resource",
+            ErrorKind::ServiceUpdateUnsupported => {
+                "service update is not supported for this service"
+            }
+            ErrorKind::NotFound
+            | ErrorKind::Conflict
+            | ErrorKind::Timeout
+            | ErrorKind::Unavailable
+            | ErrorKind::Cancelled
+            | ErrorKind::Other => "",
+        };
+        Self::new(kind, format!("{sentinel}: {detail}"))
     }
 
     /// The same error under one more prefix, its kind kept.

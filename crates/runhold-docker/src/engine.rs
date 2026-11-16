@@ -372,7 +372,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_support::Engine;
+    use crate::test_support::{Engine, PIN_INFO};
 
     const LEAKED_SECRET: &str = "p4ssw0rd";
 
@@ -486,10 +486,6 @@ mod tests {
         let text = String::from_utf8(sanitize(&json!({}))).unwrap();
         assert!(!text.contains("null"), "{text}");
     }
-
-    /// Go's `pinInfo`: `GET /info` at API 1.47, trimmed to what that daemon sends for the fields
-    /// read, plus a few the projection must drop.
-    pub(crate) const PIN_INFO: &str = include_str!("../testdata/pin-info.json");
 
     /// Go: `TestComputedPin_EngineInspect`
     #[tokio::test]

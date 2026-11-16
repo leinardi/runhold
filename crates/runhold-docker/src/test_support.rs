@@ -35,6 +35,10 @@ pub(crate) const PINNED_API_VERSION: &str = "1.47";
 /// The wall time every `CollectedAt` reads in tests.
 pub(crate) const NOW: &str = "2026-11-15T10:00:00Z";
 
+/// Go's `pinInfo`: `GET /info` at API 1.47, trimmed to what that daemon sends for the fields read,
+/// plus a few the projection must drop.
+pub(crate) const PIN_INFO: &str = include_str!("../testdata/pin-info.json");
+
 /// A fake engine and a client for it.
 pub(crate) struct Engine {
     engine: FakeEngine,

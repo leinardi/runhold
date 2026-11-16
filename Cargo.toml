@@ -42,7 +42,7 @@ authors = ["Roberto Leinardi"]
 repository = "https://github.com/leinardi/runhold"
 
 # The crates shared with the other Rust projects, from leinardi/rust-common: a git dependency
-# pinned by the release tag (`tag = "v1.4.0"`) with `version = "1.4"`, the tag's `<major>.<minor>`,
+# pinned by the release tag (`tag = "v1.5.0"`) with `version = "1.5"`, the tag's `<major>.<minor>`,
 # which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse a checkout
 # of another version. To move the pin, change the `tag` and `version` on every
 # rust-common line and run `cargo fetch` (not `cargo update -p`); `git diff Cargo.lock` must touch
@@ -52,10 +52,10 @@ repository = "https://github.com/leinardi/runhold"
 # `path = "../rust-common/crates/<name>"`, never in a release or image build (its paths are not
 # remapped, and the image's build context does not hold them).
 [workspace.dependencies]
-clock = { git = "https://github.com/leinardi/rust-common", tag = "v1.4.0", version = "1.4" }
-docker-client = { git = "https://github.com/leinardi/rust-common", tag = "v1.4.0", version = "1.4" }
-repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v1.4.0", version = "1.4" }
-testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v1.4.0", version = "1.4" }
+clock = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
+docker-client = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
+repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
+testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v1.5.0", version = "1.5" }
 
 # The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does
 # not inherit it otherwise).

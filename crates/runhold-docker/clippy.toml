@@ -55,6 +55,18 @@ disallowed-methods = [
     # No process spawn: only the agent's compose::cli runs a child process.
     { path = "std::process::Command::new", reason = "only the agent's compose::cli spawns a process" },
     { path = "tokio::process::Command::new", reason = "only the agent's compose::cli spawns a process", allow-invalid = true },
+    # The IaC mutation review of the changes this crate sends (docs/rust-port.md, Lint boundary,
+    # finding 65). docker-client's raw changes and the raw service update are called from
+    # client.rs alone, each call site an expect; the client's change methods and exec's create are
+    # called only by an operation reviewed against the IaC-safety invariant, which carries its own
+    # #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")].
+    { path = "docker_client::raw_request::post", reason = "a Docker change: send it through Client::post", allow-invalid = true },
+    { path = "docker_client::raw_request::delete", reason = "a Docker change: send it through Client::delete", allow-invalid = true },
+    { path = "docker_client::raw_spec::update_service_raw", reason = "a Docker change: send it through Client::update_service_raw", allow-invalid = true },
+    { path = "docker_client::exec::create", reason = "a Docker change: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "runhold_docker::client::Client::post", reason = "a Docker change: review it against the IaC-safety invariant" },
+    { path = "runhold_docker::client::Client::delete", reason = "a Docker change: review it against the IaC-safety invariant" },
+    { path = "runhold_docker::client::Client::update_service_raw", reason = "a Docker change: review it against the IaC-safety invariant" },
     # The IaC mutation review (docs/rust-port.md, Lint boundary): every bollard 0.21 call that
     # changes Docker state (creates, updates, deletes, removes, prunes, kills, starts, stops,
     # restarts, pauses, renames, resizes, tags, pushes, imports, builds, uploads, connects,

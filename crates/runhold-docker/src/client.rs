@@ -25,7 +25,7 @@
 use std::sync::Arc;
 
 use clock::Clock;
-use docker_client::{Config, raw_get};
+use docker_client::{Config, raw_get, raw_request, raw_spec};
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
 
@@ -264,6 +264,90 @@ impl Client {
         .await
         .map_err(|error| Error::call(context, &error))
     }
+
+    /// The configuration a call goes out under, a failed negotiation sending it at
+    /// [`MAX_API_VERSION`] as moby's own calls do.
+    pub(crate) async fn config(&self, cx: &CallContext) -> Result<Config, Error> {
+        Ok(self.settled(cx, Negotiation::Lenient).await?.config)
+    }
+
+    /// `POST path?query` with no body, sent as moby's `post` sends it, the answer's bytes. Only
+    /// the reviewed mutations call it (`meta/tests/docker_boundary.rs`).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one call site of docker-client's raw POST; its callers are the reviewed changes"
+    )]
+    pub(crate) async fn post(
+        &self,
+        cx: &CallContext,
+        context: &str,
+        path: &str,
+        query: &str,
+    ) -> Result<Vec<u8>, Error> {
+        let config = self.config(cx).await?;
+        raw_request::post(&config, path, query, cx.remaining(), &cx.cancellation())
+            .await
+            .map_err(|error| Error::call(context, &error))
+    }
+
+    /// `DELETE path?query`, as [`Client::post`].
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one call site of docker-client's raw DELETE; its callers are the reviewed changes"
+    )]
+    pub(crate) async fn delete(
+        &self,
+        cx: &CallContext,
+        context: &str,
+        path: &str,
+        query: &str,
+    ) -> Result<Vec<u8>, Error> {
+        let config = self.config(cx).await?;
+        raw_request::delete(&config, path, query, cx.remaining(), &cx.cancellation())
+            .await
+            .map_err(|error| Error::call(context, &error))
+    }
+
+    /// `GET /services/{id}` kept whole (moby's `ServiceInspect` without `InsertDefaults`).
+    pub(crate) async fn inspect_service_raw(
+        &self,
+        cx: &CallContext,
+        context: &str,
+        id: &str,
+    ) -> Result<raw_spec::RawService, Error> {
+        let config = self.config(cx).await?;
+        raw_spec::inspect_service_raw(&config, id, cx.remaining(), &cx.cancellation())
+            .await
+            .map_err(|error| Error::call(context, &error))
+    }
+
+    /// `POST /services/{id}/update?version=<version>` with `spec`, the one service update the
+    /// IaC-safety invariant allows: the inspected spec with only `ForceUpdate` or the image's
+    /// digest changed (`ops.rs`).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one call site of the raw service update; its callers are the reviewed changes"
+    )]
+    pub(crate) async fn update_service_raw(
+        &self,
+        cx: &CallContext,
+        context: &str,
+        id: &str,
+        version: u64,
+        spec: &serde_json::Value,
+    ) -> Result<Vec<String>, Error> {
+        let config = self.config(cx).await?;
+        raw_spec::update_service_raw(
+            &config,
+            id,
+            version,
+            spec,
+            cx.remaining(),
+            &cx.cancellation(),
+        )
+        .await
+        .map_err(|error| Error::call(context, &error))
+    }
 }
 
 /// What a failed negotiation does to the call that needed it.
@@ -295,7 +379,7 @@ pub(crate) fn first_value<T: DeserializeOwned>(body: &[u8]) -> Result<T, serde_j
 }
 
 /// Removes every object member whose value is `null`, at any depth.
-fn drop_null_members(value: &mut serde_json::Value) {
+pub(crate) fn drop_null_members(value: &mut serde_json::Value) {
     match value {
         serde_json::Value::Object(map) => {
             map.retain(|_, member| !member.is_null());

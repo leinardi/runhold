@@ -152,6 +152,38 @@ impl CallContext {
         self.err().unwrap_or(ContextError::Canceled)
     }
 
+    /// A child done when its parent is or when it is cancelled itself, with the parent's deadline:
+    /// Go's `context.WithCancel`.
+    #[must_use]
+    pub fn with_cancel(&self) -> Self {
+        Self {
+            token: self.token.child_token(),
+            deadline: self.deadline,
+            cancelled_at: Arc::default(),
+            parent: Some(Arc::new(self.clone())),
+        }
+    }
+
+    /// A token cancelled once the context is done, its deadline passing included, for a stream
+    /// that must end with the context as Go's body does. The watcher of the deadline lives at most
+    /// until it passes or the token is cancelled, so a caller whose stream can end first cancels
+    /// the token then (a `drop_guard`).
+    #[must_use]
+    pub(crate) fn cancellation_at_deadline(&self) -> CancellationToken {
+        let token = self.cancellation();
+        if self.deadline.is_some() {
+            let watched = self.clone();
+            let fired = token.clone();
+            tokio::spawn(async move {
+                tokio::select! {
+                    _ = watched.done() => fired.cancel(),
+                    () = fired.cancelled() => {}
+                }
+            });
+        }
+        token
+    }
+
     /// What is left of the deadline, `Duration::MAX` without one: the bound of a call made now.
     #[must_use]
     pub fn remaining(&self) -> Duration {

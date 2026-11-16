@@ -20,6 +20,9 @@
 //! What a prune would free (`internal/dockerclient/diskusage.go`), read from `GET /system/df` in
 //! either of its shapes, as moby's `DiskUsage` reads it.
 
+use std::collections::BTreeMap;
+
+use runhold_protocol::go_json::GoTime;
 use serde::Deserialize;
 
 use crate::client::{Client, Negotiation, less_than};
@@ -87,6 +90,9 @@ pub(crate) struct ContainerSummary {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct Volume {
+    pub(crate) driver: String,
+    pub(crate) options: Option<BTreeMap<String, String>>,
+    pub(crate) labels: Option<BTreeMap<String, String>>,
     pub(crate) usage_data: Option<UsageData>,
 }
 
@@ -103,6 +109,8 @@ pub(crate) struct CacheRecord {
     pub(crate) in_use: bool,
     pub(crate) shared: bool,
     pub(crate) size: i64,
+    pub(crate) created_at: GoTime,
+    pub(crate) last_used_at: Option<GoTime>,
 }
 
 /// The answer before API 1.52 (moby's `legacyDiskUsage`).
@@ -159,7 +167,9 @@ impl Client {
         cx: &CallContext,
         options: DiskUsageOptions,
     ) -> Result<ReclaimableUsage, Error> {
-        let usage = self.system_df(cx, "disk usage", options.volumes).await?;
+        let usage = self
+            .system_df(cx, "disk usage", disk_usage_query(options.volumes))
+            .await?;
         let containers = usage
             .containers
             .iter()
@@ -182,16 +192,16 @@ impl Client {
         })
     }
 
-    /// moby's `DiskUsage` with `diskUsageRequest`'s options: every category named (one that names
-    /// none makes the daemon walk them all, volumes included), and verbose, which makes an API
-    /// 1.52+ daemon list the objects every figure is computed from.
+    /// moby's `DiskUsage` with the categories and the verbose flag `query` names, as moby writes
+    /// them. A query must name its categories (one that names none makes the daemon walk them all,
+    /// volumes included) and ask for verbose, which makes an API 1.52+ daemon list the objects
+    /// every figure is computed from.
     pub(crate) async fn system_df(
         &self,
         cx: &CallContext,
         context: &str,
-        volumes: bool,
+        query: &str,
     ) -> Result<DiskUsage, Error> {
-        let query = disk_usage_query(volumes);
         let settled = self.settled(cx, Negotiation::Lenient).await?;
         let body = self
             .send(cx, context, &settled, "/system/df", query)
@@ -293,6 +303,7 @@ mod tests {
             in_use,
             shared,
             size,
+            ..CacheRecord::default()
         }
     }
 

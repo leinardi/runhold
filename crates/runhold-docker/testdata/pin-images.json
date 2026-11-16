@@ -1,0 +1,14 @@
+[
+  {"Containers": -1, "Created": 1700000000, "Id": "sha256:img-used", "Labels": {},
+   "ParentId": "", "RepoDigests": ["registry.example/shop/web@sha256:1111111111111111111111111111111111111111111111111111111111111111"],
+   "RepoTags": ["registry.example/shop/web:1.2"], "SharedSize": -1, "Size": 5000},
+  {"Containers": -1, "Created": 1700000000, "Id": "sha256:img-dangling", "Labels": null,
+   "ParentId": "", "RepoDigests": [], "RepoTags": [], "SharedSize": -1, "Size": 300},
+  {"Containers": -1, "Created": 1700000000, "Id": "sha256:img-tagged", "Labels": {},
+   "ParentId": "", "RepoDigests": [], "RepoTags": ["old:1"], "SharedSize": -1, "Size": 1200},
+  {"Containers": -1, "Created": 1700000000, "Id": "sha256:img-prot",
+   "Labels": {"runhold.prune.protect": "true"}, "ParentId": "", "RepoDigests": [], "RepoTags": [],
+   "SharedSize": -1, "Size": 40},
+  {"Containers": -1, "Created": 4102444800, "Id": "sha256:img-new", "Labels": {},
+   "ParentId": "", "RepoDigests": [], "RepoTags": [], "SharedSize": -1, "Size": 9}
+]
