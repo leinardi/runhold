@@ -164,12 +164,13 @@ adversarial-review-loop, `verification.txt` when supplied, which is the implemen
 proof; when invoked directly, the CI status or gate output in the PR or session) and what is
 missing, such as an `api/openapi.yaml` change with no `make api-types` run that left no diff, or a
 `.github/workflows/release.yaml` change, where a release dry run is the only end-to-end check, with
-no dry run reported. A failure in that evidence caused by the change is a confirmed finding. Never
-say that a check you did not see passed, and a skipped test (`SKIP` in `-v` output) is not a pass.
-Judge whether the change's tests prove it: a behavior change needs a test that fails on the old
-code. When invoked directly, one focused test (`go test ./internal/<pkg> -run <Name>`) may be run to
-confirm a single suspected finding, never a full suite or gate. A candidate that is neither
-reproduced nor traced end to end is dropped: a vague "consider" is not a finding.
+no dry run reported. Judge what is missing against `AGENTS.md`'s *Validation*: every changed path
+owes the checks its row names. A failure in that evidence caused by the change is a confirmed
+finding. Never say that a check you did not see passed, and a skipped test (`SKIP` in `-v` output)
+is not a pass. Judge whether the change's tests prove it: a behavior change needs a test that fails
+on the old code. When invoked directly, one focused test (`go test ./internal/<pkg> -run <Name>`)
+may be run to confirm a single suspected finding, never a full suite or gate. A candidate that is
+neither reproduced nor traced end to end is dropped: a vague "consider" is not a finding.
 
 ## Report
 
