@@ -148,19 +148,18 @@ pub async fn detached_sessions(test: TestHandle) -> TestResult {
         create_stopped_container(&test, swarm(), "session-term-stopped", HashMap::new()).await?;
 
     // The token files and the database outlive the first controller: the shutdown case starts a
-    // second one on both. Dropped in a cleanup registered before any controller's, so after
+    // second one on both. Removed in a cleanup registered before any controller's, so after
     // every controller has stopped.
-    let dir = tempfile::tempdir().or_fatal(&test)?;
+    let dir = test.temp_dir()?;
     let auth = api_tokens(
-        dir.path(),
+        &dir,
         &[
             (OWNER_ACTOR, "admin", OWNER_TOKEN),
             (OTHER_ACTOR, "admin", OTHER_TOKEN),
         ],
     )
     .or_fatal(&test)?;
-    let db_path = dir.path().join("runhold.db");
-    test.cleanup(move || async move { drop(dir) });
+    let db_path = dir.join("runhold.db");
 
     let opts = ControllerOpts {
         auth: auth.clone(),

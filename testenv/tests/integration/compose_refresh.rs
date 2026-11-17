@@ -200,14 +200,6 @@ async fn compose_command(
     }
 }
 
-/// A host directory that outlives the test's body and is removed when it ends.
-fn temp_dir(test: &TestHandle) -> Result<PathBuf, Fatal> {
-    let dir = tempfile::tempdir().or_fatal(test)?;
-    let path = dir.path().to_owned();
-    test.cleanup(move || async move { drop(dir) });
-    Ok(path)
-}
-
 /// The running container of the project's `web` service: its ID and the image ID it runs.
 async fn web_container(
     test: &TestHandle,
@@ -314,9 +306,9 @@ async fn deploy_project(test: &TestHandle, plugin: String) -> Result<Deployed, F
     push_as(test, COMPOSE_APP_IMAGE, &reference).await?;
 
     // The operator's DOCKER_CONFIG: an auths-only config naming the one registry.
-    let docker_config = temp_dir(test)?;
+    let docker_config = test.temp_dir()?;
     std::fs::write(docker_config.join("config.json"), inline_auth_config()).or_fatal(test)?;
-    let workdir = temp_dir(test)?;
+    let workdir = test.temp_dir()?;
     let declared = compose_project_file(&reference);
     std::fs::write(workdir.join("compose.yaml"), &declared).or_fatal(test)?;
     let deployed = Deployed {
