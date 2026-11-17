@@ -49,10 +49,11 @@ pub mod wait;
 
 #[cfg(feature = "integration")]
 pub use cluster::{
-    Cluster, ENV_DIND_IMAGE, ENV_KEEP_ON_FAILURE, ENV_MANAGERS, ENV_WORKERS, Node, NodeRole,
-    OnFailure, Spec, new_logger, run_labels, spec_from_env,
+    ENV_DIND_IMAGE, ENV_KEEP_ON_FAILURE, ENV_MANAGERS, ENV_WORKERS, new_logger, spec_from_env,
 };
 pub use config::cleanup_command;
 #[cfg(feature = "integration")]
 pub use dind::{cleanup, sweep, up};
 pub use testenv_core::Error;
+#[cfg(feature = "integration")]
+pub use testenv_core::dind::{Cluster, Node, NodeRole, OnFailure, Spec};

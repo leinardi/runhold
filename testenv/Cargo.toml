@@ -36,6 +36,7 @@ publish = false
 integration = [
     "testenv-core/async",
     "testenv-core/bollard",
+    "testenv-core/dind",
     "testenv-core/redact",
     "dep:bollard",
     "dep:futures-util",
