@@ -74,7 +74,7 @@ impl Error {
 
     /// The failure of a call to the engine at `host`, `context: <moby's text>` (Go's
     /// `fmt.Errorf("context: %w", err)`).
-    pub(crate) fn call(host: &str, context: &str, error: &docker_client::Error) -> Self {
+    pub(crate) fn call(host: &str, context: &str, error: docker_client::Error) -> Self {
         Self::new(
             kind_of(error.kind()),
             format!("{context}: {}", moby_text(host, error)),
@@ -82,7 +82,7 @@ impl Error {
     }
 
     /// The failure of a call Go passes on unwrapped, moby's text alone.
-    pub(crate) fn bare(host: &str, error: &docker_client::Error) -> Self {
+    pub(crate) fn bare(host: &str, error: docker_client::Error) -> Self {
         Self::new(kind_of(error.kind()), moby_text(host, error))
     }
 
@@ -184,13 +184,14 @@ const fn kind_of(kind: docker_client::ErrorKind) -> ErrorKind {
 
 /// What moby's client says for `error`: the engine's refusal as `Error response from daemon:
 /// <message>`, a passed bound as `context deadline exceeded`, a cancellation as `context
-/// canceled`, a connection that could not be made as moby's `doRequest` words it (finding 86),
-/// and docker-client's own text for the rest.
-fn moby_text(host: &str, error: &docker_client::Error) -> String {
-    dial_failure(host, error).unwrap_or_else(|| engine_text(error))
+/// canceled`, a connection that could not be made to `host` as moby's `doRequest` words it
+/// (finding 86, docker-client's [`at_host`](docker_client::Error::at_host)), and docker-client's
+/// own text for the rest.
+fn moby_text(host: &str, error: docker_client::Error) -> String {
+    engine_text(&error.at_host(host))
 }
 
-/// [`moby_text`] but for a connection that could not be made.
+/// [`moby_text`] without rewording a connection that could not be made.
 fn engine_text(error: &docker_client::Error) -> String {
     match (error.kind(), error.engine()) {
         (
@@ -204,65 +205,4 @@ fn engine_text(error: &docker_client::Error) -> String {
         (docker_client::ErrorKind::Cancelled, _) => "context canceled".to_owned(),
         _ => error.to_string(),
     }
-}
-
-/// moby's `doRequest` for a connection that could not be made to `host` (`connectionFailed` and
-/// its siblings, moby client v0.6.2 `request.go`): a refused or timed-out dial, permission denied
-/// on the socket, or a socket path that does not exist. `None` for every other failure, whose
-/// text stays docker-client's.
-fn dial_failure(host: &str, error: &docker_client::Error) -> Option<String> {
-    if !matches!(error.kind(), docker_client::ErrorKind::Unavailable) {
-        return None;
-    }
-    let missing_socket = matches!(error.engine(), Some(BollardError::SocketNotFoundError(_)));
-    let cause = if missing_socket {
-        Some(std::io::ErrorKind::NotFound)
-    } else {
-        io_cause(error)
-    };
-    let cause = cause?;
-    if matches!(
-        cause,
-        std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::TimedOut
-    ) {
-        return Some(connection_failed(host));
-    }
-    if cause == std::io::ErrorKind::PermissionDenied {
-        return Some(format!(
-            "permission denied while trying to connect to the docker API at {host}"
-        ));
-    }
-    if cause == std::io::ErrorKind::NotFound {
-        let path = host.strip_prefix("unix://")?;
-        return Some(format!(
-            "failed to connect to the docker API at {host}; check if the path is correct and if \
-             the daemon is running: dial unix {path}: connect: no such file or directory"
-        ));
-    }
-    None
-}
-
-/// moby's `connectionFailed`.
-fn connection_failed(host: &str) -> String {
-    if host.is_empty() {
-        "Cannot connect to the Docker daemon. Is the docker daemon running on this host?".to_owned()
-    } else {
-        format!("Cannot connect to the Docker daemon at {host}. Is the docker daemon running?")
-    }
-}
-
-/// The kind of the I/O error under `error`: bollard's own `IOError` (which names no source), or
-/// the first one in its cause chain, where hyper keeps the dial's failure.
-fn io_cause(error: &docker_client::Error) -> Option<std::io::ErrorKind> {
-    if let Some(BollardError::IOError { err }) = error.engine() {
-        return Some(err.kind());
-    }
-    let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
-    while let Some(current) = cause {
-        if let Some(io) = current.downcast_ref::<std::io::Error>() {
-            return Some(io.kind());
-        }
-        cause = current.source();
-    }
-    None
 }

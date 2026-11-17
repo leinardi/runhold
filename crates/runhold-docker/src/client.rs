@@ -197,7 +197,7 @@ impl Client {
     async fn negotiate(&self, cx: &CallContext) -> Result<String, Error> {
         let ping = raw_get::ping(&self.config, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::bare(self.daemon_host(), &error))?;
+            .map_err(|error| Error::bare(self.daemon_host(), error))?;
         if ping.api_version.is_empty() {
             return Ok(MAX_API_VERSION.to_owned());
         }
@@ -261,7 +261,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), context, error))
     }
 
     /// The configuration a call goes out under, a failed negotiation sending it at
@@ -286,7 +286,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_request::post(&config, path, query, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(self.daemon_host(), context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, error))
     }
 
     /// `DELETE path?query`, as [`Client::post`].
@@ -304,7 +304,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_request::delete(&config, path, query, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(self.daemon_host(), context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, error))
     }
 
     /// `GET /services/{id}` kept whole (moby's `ServiceInspect` without `InsertDefaults`).
@@ -317,7 +317,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_spec::inspect_service_raw(&config, id, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(self.daemon_host(), context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, error))
     }
 
     /// `POST /services/{id}/update?version=<version>` with `spec`, the one service update the
@@ -345,7 +345,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), context, error))
     }
 }
 

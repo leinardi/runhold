@@ -126,7 +126,7 @@ impl Client {
         let answer = match self.config(cx).await {
             Ok(config) => stats::stats_once(&config, id, cx.remaining(), &cx.cancellation())
                 .await
-                .map_err(|error| sample_error(self.daemon_host(), &error)),
+                .map_err(|error| sample_error(self.daemon_host(), error)),
             Err(error) => Err(error.to_string()),
         };
         match answer {
@@ -146,7 +146,7 @@ impl Client {
 
 /// A failed sample's text: moby's for the call, `decode stats: …` for an answer that does not
 /// decode.
-fn sample_error(host: &str, error: &docker_client::Error) -> String {
+fn sample_error(host: &str, error: docker_client::Error) -> String {
     match error.engine() {
         Some(BollardError::JsonSerdeError { err }) => format!("decode stats: {err}"),
         _ => Error::bare(host, error).to_string(),

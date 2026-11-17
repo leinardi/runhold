@@ -150,7 +150,7 @@ impl Client {
             Error::call(
                 self.daemon_host(),
                 &format!("exec attach {}", quote(&id)),
-                &error,
+                error,
             )
         })?;
         if let Err(error) = self
@@ -186,7 +186,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), &context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), &context, error))
     }
 
     /// Whether an exec still runs, and its exit code once it has exited (`ContainerExecInspect`).
@@ -203,7 +203,7 @@ impl Client {
         let config = self.config(cx).await?;
         let state = exec::inspect(&config, exec_id, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(self.daemon_host(), &context, &error))?;
+            .map_err(|error| Error::call(self.daemon_host(), &context, error))?;
         Ok(ExecState {
             running: state.running,
             exit_code: state.exit_code.unwrap_or_default(),
@@ -242,7 +242,7 @@ impl Client {
             Error::call(
                 self.daemon_host(),
                 &format!("exec attach {}", quote(&id)),
-                &error,
+                error,
             )
         })?;
         let ended = |why: crate::context::ContextError| {
@@ -294,7 +294,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), &context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), &context, error))
     }
 }
 

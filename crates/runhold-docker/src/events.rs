@@ -125,7 +125,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::bare(self.daemon_host(), &error))?;
+        .map_err(|error| Error::bare(self.daemon_host(), error))?;
         Ok(Events {
             stream: Some(stream),
         })
