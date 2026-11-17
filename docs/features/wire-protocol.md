@@ -970,6 +970,12 @@ JSON encoding of a Go `[]byte`).
 }
 ```
 
+> **Rust implementation (from the cutover):** the agent gathers output that keeps arriving for up
+> to 2 ms after a frame's first read into that frame, still capped at 32 KiB, rather than sending
+> each read of the TTY as its own frame. The bytes and their order are unchanged; a flood such as
+> `yes` reaches the controller as a few hundred frames a second rather than tens of thousands, and
+> an echo can wait up to 2 ms (difference 20).
+
 #### `terminal.input`
 
 Controller → agent: raw stdin bytes typed by the browser user. `data` is base64-encoded, same

@@ -47,14 +47,47 @@ pub async fn poll_until(
     what: &str,
     mut check: impl AsyncFnMut() -> Result<(), String>,
 ) -> Result<(), String> {
+    poll_for(ctx, timeout, what, async || match check().await {
+        Ok(()) => Attempt::Done(()),
+        Err(last) => Attempt::Retry(last),
+    })
+    .await
+}
+
+/// One look at a condition [`poll_for`] waits on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Attempt<T> {
+    /// The condition holds, with what it produced.
+    Done(T),
+    /// Not yet, and why: the wait goes on.
+    Retry(String),
+    /// It never will, and why: the wait ends at once.
+    Fail(String),
+}
+
+/// Calls `check` every [`POLL_INTERVAL`] until it is [`Attempt::Done`] and returns what it
+/// produced; an [`Attempt::Fail`] ends the wait at once.
+///
+/// # Errors
+///
+/// `what`, then why the wait ended (the check failed, `timeout` elapsed or `ctx` ended), then the
+/// check's last answer.
+pub async fn poll_for<T>(
+    ctx: &Context,
+    timeout: Duration,
+    what: &str,
+    mut check: impl AsyncFnMut() -> Attempt<T>,
+) -> Result<T, String> {
     let deadline = Instant::now() + timeout;
     let mut ticker = tokio::time::interval(POLL_INTERVAL);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
     // The first tick is immediate; Go's ticker first fires after one interval.
     ticker.tick().await;
     loop {
-        let Err(last) = check().await else {
-            return Ok(());
+        let last = match check().await {
+            Attempt::Done(value) => return Ok(value),
+            Attempt::Fail(why) => return Err(format!("{what}: {why}")),
+            Attempt::Retry(last) => last,
         };
         let tick = tokio::time::timeout_at(deadline, ticker.tick());
         match ctx.run(tick).await {
@@ -76,7 +109,7 @@ mod tests {
 
     use testenv_core::context::Context;
 
-    use super::poll_until;
+    use super::{Attempt, poll_for, poll_until};
 
     /// A check that passes on its third call ends the wait; one that never passes ends it at the
     /// timeout with its last error.
@@ -102,5 +135,37 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(error, "never: not met within 2s: still not");
+    }
+
+    /// A check that fails ends the wait at once, without waiting out the timeout; one that is
+    /// done returns what it produced.
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_check_ends_the_wait_at_once() {
+        let ctx = Context::background();
+        let started = tokio::time::Instant::now();
+        let mut calls = 0;
+        let error = poll_for::<()>(&ctx, Duration::from_secs(60), "refused", async || {
+            calls += 1;
+            if calls < 2 {
+                Attempt::Retry("not yet".to_owned())
+            } else {
+                Attempt::Fail("answered 500".to_owned())
+            }
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error, "refused: answered 500");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+
+        let value = poll_for(&ctx, Duration::from_secs(5), "value", async || {
+            Attempt::Done(7)
+        })
+        .await
+        .unwrap();
+        assert_eq!(value, 7);
     }
 }

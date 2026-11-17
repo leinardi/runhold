@@ -33,6 +33,12 @@ use testenv_core::redact::Secret;
 
 use crate::Error;
 
+mod completion;
+
+pub use completion::{
+    Accepted, AuditEvent, AuditResult, COMPLETION_WAIT, MaintenanceRun, RunAccepted, RunStatus,
+};
+
 /// Bounds one request.
 pub const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -146,6 +152,18 @@ pub struct Container {
     pub restart_count: i64,
 }
 
+/// A Swarm node as `GET /api/nodes` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClusterNode {
+    /// Its Swarm node ID.
+    pub node_id: String,
+    /// Its hostname.
+    pub hostname: String,
+    /// The agent bound to it: the one running on that node, if any.
+    pub agent_id: Option<String>,
+}
+
 impl Api {
     /// The API at `base_url` (`http://127.0.0.1:<port>`), unauthenticated.
     ///
@@ -172,6 +190,12 @@ impl Api {
     pub fn with_token(mut self, token: Secret) -> Self {
         self.token = Some(token);
         self
+    }
+
+    /// The bearer token, when it has one.
+    #[must_use]
+    pub fn token(&self) -> Option<&Secret> {
+        self.token.as_ref()
     }
 
     /// The base URL.
@@ -240,10 +264,29 @@ impl Api {
         path: &str,
         body: Option<&serde_json::Value>,
     ) -> Result<(u16, String), String> {
+        self.call_with(ctx, method, path, body, &[]).await
+    }
+
+    /// [`Api::call`] with extra request headers (`X-Runhold-Override: true`, say).
+    ///
+    /// # Errors
+    ///
+    /// The request failed or `ctx` ended.
+    pub async fn call_with(
+        &self,
+        ctx: &Context,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&serde_json::Value>,
+        headers: &[(&str, &str)],
+    ) -> Result<(u16, String), String> {
         let what = format!("{method} {path}");
         let mut builder = self.request(method, path);
         if let Some(body) = body {
             builder = builder.json(body);
+        }
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
         }
         let response = ctx
             .run(builder.send())
@@ -324,6 +367,22 @@ impl Api {
             "GET /api/agents",
             200,
             self.request(reqwest::Method::GET, "/api/agents"),
+        )
+        .await
+    }
+
+    /// `GET /api/nodes`.
+    ///
+    /// # Errors
+    ///
+    /// The request failed, answered other than 200, or its body did not decode.
+    pub async fn nodes(&self, ctx: &Context) -> Result<Vec<ClusterNode>, String> {
+        // A bare array (`api/openapi.yaml`), as `/api/agents`.
+        Self::send(
+            ctx,
+            "GET /api/nodes",
+            200,
+            self.request(reqwest::Method::GET, "/api/nodes"),
         )
         .await
     }

@@ -90,6 +90,13 @@ refresh-eligible. The controller runs in a container there, so the lab registry 
 `127.0.0.1:5055` is not reachable from it: `rhlab-jobs/stale` shows a registry error instead of an
 update. Use `make lab-run` to exercise that refresh end to end.
 
+Both launches can run the Rust agent instead of the Go one while the port runs
+([`docs/rust-port.md`](../../docs/rust-port.md)). `make lab-run AGENT_IMPL=rust` builds and runs
+`target/release/agent --config deployments/lab/.state/agent.yaml` (the Rust CLI takes `--config`
+only). `make lab-docker-run DOCKER_RUN_AGENT_IMAGE=rust-agent-compose` runs the Rust compose image;
+`scripts/docker-run.sh` reads the implementation from `DOCKER_RUN_AGENT_IMPL`, which the make target
+derives from the image name, and refuses to start without it.
+
 ## Scenario catalog
 
 All fixtures carry `runhold.managed=true` except exactly one per scope, named `*-unmanaged`. Every

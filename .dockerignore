@@ -16,6 +16,9 @@ tests
 
 # Local artifacts
 dist
+# The Rust workspace's build output: no Go image reads it, and it grows to tens of gigabytes,
+# enough to fill a builder's disk while the context is copied.
+target
 coverage.out
 coverage.html
 

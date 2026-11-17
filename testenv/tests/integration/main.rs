@@ -33,15 +33,39 @@
 //! the run exits non-zero. Tests run one after another and keep their Go names; `--run <pattern>`
 //! selects them with Go's `-run` semantics, and a pattern that selects no test fails the run.
 
+mod agent_health;
 mod auth;
 mod cluster_smoke;
+mod docker;
 mod docker_names;
 mod enrollment;
 mod harness;
+mod harness_helpers;
 mod inventory;
 mod processes;
 mod swarm;
 mod testing;
+// Suite: logs, event stream, workloads, swap bytes.
+mod events;
+mod logs;
+mod swap_bytes;
+mod workloads;
+// Compose suites.
+mod compose_cli;
+mod compose_fixture;
+mod compose_refresh;
+// Suite: actions, digest refresh, prune, inspect, engine inspect, legacy networks, stats.
+mod actions;
+mod digest_refresh;
+mod inspect;
+mod legacy_networks;
+mod prune;
+mod resource_removal;
+mod stats;
+// Suite: terminal.
+mod terminal;
+mod terminal_sessions;
+mod terminal_teardown;
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -57,8 +81,9 @@ use tokio::time::Instant;
 use crate::testing::{Suite, cluster, install, suite};
 
 /// The runner's lines and exit codes: a negative `RUNHOLD_TEST_SUITE_TIMEOUT` is clamped to zero,
-/// a test that starts after the deadline still runs (its waits fail on the dead context), and a
-/// skipped test counts as passed. The default is Go's `INTEGRATION_TIMEOUT`.
+/// a test that starts after the deadline still runs (its waits fail on the dead context), and the
+/// tally counts skipped tests apart: a skip on the go-controller/rust-agent cell leaves the M3
+/// gate incomplete, so it must not read as a pass. The default is Go's `INTEGRATION_TIMEOUT`.
 const RUNNER: RunnerConfig = RunnerConfig {
     prefix: "[it]",
     usage: "usage: integration [--run <pattern>]",
@@ -66,7 +91,7 @@ const RUNNER: RunnerConfig = RunnerConfig {
     default_timeout: Duration::from_mins(10),
     timeout_rule: TimeoutRule::Clamped,
     deadline_check: false,
-    tally: TallyStyle::PassedFailed,
+    tally: TallyStyle::WithSkipped,
 };
 
 /// Every test, in the order they run.
@@ -112,8 +137,176 @@ const TESTS: &[Test] = &[
         run: |test| Box::pin(inventory::moved_tag_keeps_declared_reference(test)),
     },
     Test {
+        name: "TestAgent_DockerUnavailableAtStartup",
+        run: |test| Box::pin(agent_health::docker_unavailable_at_startup(test)),
+    },
+    Test {
+        name: "TestAgent_PingPongKeepsSessionOnline",
+        run: |test| Box::pin(agent_health::ping_pong_keeps_session_online(test)),
+    },
+    Test {
+        name: "TestHarness_SuiteHelpers",
+        run: |test| Box::pin(harness_helpers::suite_helpers(test)),
+    },
+    Test {
         name: "TestDocker_NamesRefuseEscapedCharacters",
         run: |test| Box::pin(docker_names::names_refuse_escaped_characters(test)),
+    },
+    // Suite: logs, event stream, workloads, swap bytes.
+    Test {
+        name: "TestLogs_Basic",
+        run: |test| Box::pin(logs::basic(test)),
+    },
+    Test {
+        name: "TestLogs_TailSinceUntilAndDriver",
+        run: |test| Box::pin(logs::tail_since_until_and_driver(test)),
+    },
+    Test {
+        name: "TestLogs_Service",
+        run: |test| Box::pin(logs::service(test)),
+    },
+    Test {
+        name: "TestLogs_ServiceSinceUntil",
+        run: |test| Box::pin(logs::service_since_until(test)),
+    },
+    Test {
+        name: "TestLogs_ServiceUnreadableDriver",
+        run: |test| Box::pin(logs::service_unreadable_driver(test)),
+    },
+    Test {
+        name: "TestLogs_AgentOwn",
+        run: |test| Box::pin(logs::agent_own(test)),
+    },
+    Test {
+        name: "TestStream_DockerEvents",
+        run: |test| Box::pin(events::docker_events(test)),
+    },
+    Test {
+        name: "TestStream_ExecEventsAreNotForwarded",
+        run: |test| Box::pin(events::exec_events_are_not_forwarded(test)),
+    },
+    Test {
+        name: "TestStream_ContainerStartedAtAgentStartIsCollected",
+        run: |test| Box::pin(events::container_started_at_agent_start_is_collected(test)),
+    },
+    Test {
+        name: "TestWorkloads_ComposeProjection",
+        run: |test| Box::pin(workloads::compose_projection(test)),
+    },
+    Test {
+        name: "TestWorkloads_SwarmServiceCreatedAt",
+        run: |test| Box::pin(workloads::swarm_service_created_at(test)),
+    },
+    Test {
+        name: "TestSwapBytes_SurviveRestartAndRefresh",
+        run: |test| Box::pin(swap_bytes::survive_restart_and_refresh(test)),
+    },
+    // Compose suites: the pinned plugin (compose_cli) and the digest refresh (compose_refresh).
+    Test {
+        name: "TestComposeCLI_ConfigHashIsStableAndDigestIndependent",
+        run: |test| {
+            Box::pin(compose_cli::config_hash_is_stable_and_digest_independent(
+                test,
+            ))
+        },
+    },
+    Test {
+        name: "TestComposeCLI_NameListsRenderNoEnvironment",
+        run: |test| Box::pin(compose_cli::name_lists_render_no_environment(test)),
+    },
+    Test {
+        name: "TestComposeCLI_ArgvNeutralizesExcludedHashFields",
+        run: |test| Box::pin(compose_cli::argv_neutralizes_excluded_hash_fields(test)),
+    },
+    Test {
+        name: "TestComposeCLI_ProfiledServiceIsAbsentWithoutItsProfile",
+        run: |test| {
+            Box::pin(compose_cli::profiled_service_is_absent_without_its_profile(
+                test,
+            ))
+        },
+    },
+    Test {
+        name: "TestComposeCLI_WildcardProfileEnumeratesEveryService",
+        run: |test| Box::pin(compose_cli::wildcard_profile_enumerates_every_service(test)),
+    },
+    Test {
+        name: "TestComposeCLI_UpCreatesMissingProjectResources",
+        run: |test| Box::pin(compose_cli::up_creates_missing_project_resources(test)),
+    },
+    Test {
+        name: "TestComposeCLI_VolumeIdentityMovesWhenReplaced",
+        run: |test| Box::pin(compose_cli::volume_identity_moves_when_replaced(test)),
+    },
+    Test {
+        name: "TestComposeCLI_PullNeedsInlineCredential",
+        run: |test| Box::pin(compose_cli::pull_needs_inline_credential(test)),
+    },
+    Test {
+        name: "TestComposeCLI_PinnedToolsSpeakToClusterDaemon",
+        run: |test| Box::pin(compose_cli::pinned_tools_speak_to_cluster_daemon(test)),
+    },
+    Test {
+        name: "TestCompose_DigestRefresh",
+        run: |test| Box::pin(compose_refresh::digest_refresh(test)),
+    },
+    Test {
+        name: "TestCompose_RefreshRefusesUnconfiguredProject",
+        run: |test| Box::pin(compose_refresh::refresh_refuses_unconfigured_project(test)),
+    },
+    // Suite: actions, digest refresh, prune, inspect, engine inspect, legacy networks, stats.
+    Test {
+        name: "TestActions_RestartRemove",
+        run: |test| Box::pin(actions::restart_remove(test)),
+    },
+    Test {
+        name: "TestActions_ProtectLabel",
+        run: |test| Box::pin(actions::protect_label(test)),
+    },
+    Test {
+        name: "TestActions_ContainerLifecycle",
+        run: |test| Box::pin(actions::container_lifecycle(test)),
+    },
+    Test {
+        name: "TestActions_ResourceRemoval",
+        run: |test| Box::pin(resource_removal::resource_removal(test)),
+    },
+    Test {
+        name: "TestDigestRefresh_SwarmService",
+        run: |test| Box::pin(digest_refresh::swarm_service(test)),
+    },
+    Test {
+        name: "TestPrune_NodeOnRequest",
+        run: |test| Box::pin(prune::node_on_request(test)),
+    },
+    Test {
+        name: "TestInspect_RecordsNoAudit",
+        run: |test| Box::pin(inspect::records_no_audit(test)),
+    },
+    Test {
+        name: "TestEngineInspect_DescribesTheEngineOnAnyNode",
+        run: |test| Box::pin(inspect::describes_the_engine_on_any_node(test)),
+    },
+    Test {
+        name: "TestLegacyNetworks_ServiceUpdateRefused",
+        run: |test| Box::pin(legacy_networks::service_update_refused(test)),
+    },
+    Test {
+        name: "TestStats_OnDemand",
+        run: |test| Box::pin(stats::on_demand(test)),
+    },
+    // Suite: terminal.
+    Test {
+        name: "TestTerminal_Session",
+        run: |test| Box::pin(terminal::session(test)),
+    },
+    Test {
+        name: "TestTerminal_DetachedSessions",
+        run: |test| Box::pin(terminal_sessions::detached_sessions(test)),
+    },
+    Test {
+        name: "TestTerminal_StopLeavesNoShell",
+        run: |test| Box::pin(terminal_teardown::stop_leaves_no_shell(test)),
     },
 ];
 

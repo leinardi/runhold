@@ -31,17 +31,14 @@ use std::time::Duration;
 use bollard::models::{
     ContainerCreateBody, HealthConfig, HostConfig, RestartPolicy, RestartPolicyNameEnum,
 };
-use bollard::query_parameters::{
-    CreateContainerOptions, CreateImageOptions, RemoveContainerOptions, RemoveImageOptions,
-    StartContainerOptions, TagImageOptions,
-};
-use futures_util::StreamExt as _;
+use bollard::query_parameters::{RemoveImageOptions, TagImageOptions};
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 use testenv::api::{Api, Container, List};
 use testenv::config::ENV_IDS;
 
+use crate::docker::{create_container, pull_image};
 use crate::processes::{ControllerOpts, INVENTORY_WAIT, eventually, start_agent, start_controller};
 use crate::swarm::{NGINX_IMAGE, op, teardown_ctx};
 use crate::testing::{Fatal, OrFatal as _, TestHandle, TestResult, cluster, swarm};
@@ -210,85 +207,6 @@ pub async fn read(test: TestHandle) -> TestResult {
     Ok(())
 }
 
-/// Go's `pullTestImage`: `reference` on the manager, pulled only when it is missing.
-async fn pull_image(test: &TestHandle, reference: &str) -> Result<(), Fatal> {
-    match op(test.ctx(), swarm().inspect_image(reference)).await {
-        Ok(_) => return Ok(()),
-        Err(error) if !error.is_not_found() => {
-            return Err(test.fatal(format!("inspect image {reference}: {error}")));
-        }
-        Err(_) => {}
-    }
-    let pull = async {
-        let mut progress = swarm().create_image(
-            Some(CreateImageOptions {
-                from_image: Some(reference.to_owned()),
-                ..CreateImageOptions::default()
-            }),
-            None,
-            None,
-        );
-        while let Some(message) = progress.next().await {
-            message?;
-        }
-        Ok::<(), bollard::errors::Error>(())
-    };
-    test.ctx()
-        .with_timeout(Duration::from_mins(5))
-        .run(pull)
-        .await
-        .map_err(|ended| test.fatal(format!("pull image {reference}: {ended}")))?
-        .map_err(|error| test.fatal(format!("pull image {reference}: {error}")))
-}
-
-/// Creates the container `name` on the manager, removed when the test ends, and starts it unless
-/// `start` is false.
-async fn create_container(
-    test: &TestHandle,
-    name: &str,
-    body: ContainerCreateBody,
-    start: bool,
-) -> Result<String, Fatal> {
-    // Boxed: bollard's create future is large enough to trip clippy::large_futures in every
-    // caller.
-    let created = Box::pin(op(
-        test.ctx(),
-        swarm().create_container(
-            Some(CreateContainerOptions {
-                name: Some(name.to_owned()),
-                ..CreateContainerOptions::default()
-            }),
-            body,
-        ),
-    ))
-    .await
-    .map_err(|error| test.fatal(format!("create container {name}: {error}")))?;
-    let id = created.id;
-    let cleanup_id = id.clone();
-    test.cleanup(move || async move {
-        let _ = op(
-            &teardown_ctx(),
-            swarm().remove_container(
-                &cleanup_id,
-                Some(RemoveContainerOptions {
-                    force: true,
-                    ..RemoveContainerOptions::default()
-                }),
-            ),
-        )
-        .await;
-    });
-    if start {
-        op(
-            test.ctx(),
-            swarm().start_container(&id, None::<StartContainerOptions>),
-        )
-        .await
-        .map_err(|error| test.fatal(format!("start container {name}: {error}")))?;
-    }
-    Ok(id)
-}
-
 /// The containers `GET /api/containers` lists, by ID.
 async fn containers(api: &Api, test: &TestHandle) -> Result<HashMap<String, Container>, String> {
     let list: List<Container> = api
@@ -304,10 +222,11 @@ async fn containers(api: &Api, test: &TestHandle) -> Result<HashMap<String, Cont
 /// Go: `TestInventory_ContainerState`, through the API (finding 44).
 pub async fn container_state(test: TestHandle) -> TestResult {
     let api = controller_with_manager_agent(&test).await?;
-    pull_image(&test, NGINX_IMAGE).await?;
+    pull_image(&test, swarm(), NGINX_IMAGE).await?;
 
     let healthy = create_container(
         &test,
+        swarm(),
         "state-healthy",
         ContainerCreateBody {
             image: Some(NGINX_IMAGE.to_owned()),
@@ -326,6 +245,7 @@ pub async fn container_state(test: TestHandle) -> TestResult {
     .await?;
     let restarting = create_container(
         &test,
+        swarm(),
         "state-restarting",
         ContainerCreateBody {
             image: Some(NGINX_IMAGE.to_owned()),
@@ -399,8 +319,8 @@ pub async fn moved_tag_keeps_declared_reference(test: TestHandle) -> TestResult 
         },
     )
     .await?;
-    pull_image(&test, NGINX_IMAGE).await?;
-    pull_image(&test, ALPINE_IMAGE).await?;
+    pull_image(&test, swarm(), NGINX_IMAGE).await?;
+    pull_image(&test, swarm(), ALPINE_IMAGE).await?;
 
     let name = ENV_IDS.resource_name(&cluster().spec.env_id, "moved-tag");
     let moving = format!("{name}:latest");
@@ -417,6 +337,7 @@ pub async fn moved_tag_keeps_declared_reference(test: TestHandle) -> TestResult 
     }
     let id = create_container(
         &test,
+        swarm(),
         &name,
         ContainerCreateBody {
             image: Some(moving.clone()),

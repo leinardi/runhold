@@ -28,9 +28,12 @@ use testenv_core::context::Context;
 use testenv_core::redact::Secret;
 
 use super::{
-    ApiToken, Auth, Binaries, Binary, Command, ControllerLaunch, Implementation, Options, Ping,
-    Process, Ready, Role, free_port, launch, local_addr,
+    AgentEnv, AgentLaunch, ApiToken, Auth, Binaries, Binary, Command, ControllerLaunch,
+    Implementation, Options, Ping, Process, Ready, Role, free_port, host_hostname, launch,
+    local_addr,
 };
+use crate::api::{AgentStatus, Api};
+use crate::http_stub::{Response, StubServer};
 use crate::wait::poll_until;
 
 const SHORT: Options = Options {
@@ -265,6 +268,8 @@ fn the_controller_config_carries_auth_and_ping() {
         auth: Auth::None,
         ping: None,
         debug_endpoints: false,
+        extra_config: String::new(),
+        db_path: None,
         options: Options::default(),
     };
     let addr = local_addr(8080);
@@ -291,6 +296,136 @@ fn the_controller_config_carries_auth_and_ping() {
         ),
         "{config}"
     );
+    launch.extra_config = "terminal:\n  enabled: true".to_owned();
+    let config = launch.config(addr, Path::new("/tmp/runhold.db"));
+    assert!(
+        config.ends_with("ping_timeout: \"1500ms\"\nterminal:\n  enabled: true\n"),
+        "{config}"
+    );
+}
+
+fn agent_launch(binary: &Binary, env: AgentEnv) -> AgentLaunch<'_> {
+    AgentLaunch {
+        binary,
+        controller_url: "http://127.0.0.1:8080".to_owned(),
+        bootstrap_token: Secret::new("boot"),
+        docker_host: "tcp://127.0.0.1:2375".to_owned(),
+        hostname: "manager-0".to_owned(),
+        ready_status: AgentStatus::Online,
+        env,
+        extra_config: String::new(),
+        api_token: None,
+        options: SHORT,
+    }
+}
+
+/// The agent's config carries the controller's `ws://` URL, the token and the data directory,
+/// then the test's own sections.
+#[test]
+fn the_agent_config_appends_the_test_s_sections() {
+    let binary = Binary {
+        role: Role::Agent,
+        implementation: Implementation::Rust,
+        path: PathBuf::from("/target/release/agent"),
+    };
+    let mut launch = agent_launch(&binary, AgentEnv::Cleared);
+    assert_eq!(
+        launch.config(Path::new("/tmp/data")),
+        "controller:\n  url: \"ws://127.0.0.1:8080\"\n  bootstrap_token: \"boot\"\ndata_dir: \
+         \"/tmp/data\"\n"
+    );
+    launch.extra_config = "compose_projects:\n  app:\n    working_dir: /srv/app\n".to_owned();
+    assert!(launch.config(Path::new("/tmp/data")).ends_with(
+        "data_dir: \"/tmp/data\"\ncompose_projects:\n  app:\n    working_dir: /srv/app\n"
+    ));
+}
+
+/// By default an agent gets `DOCKER_HOST` alone; a Compose agent also gets its `DOCKER_CONFIG`
+/// and the harness's `PATH` and `HOME`, and nothing else of the harness's environment.
+#[test]
+fn a_compose_agent_inherits_path_and_home_only() {
+    let binary = Binary {
+        role: Role::Agent,
+        implementation: Implementation::Go,
+        path: PathBuf::from("/dist/agent"),
+    };
+    let lookup = |key: &str| match key {
+        "PATH" => Some("/usr/local/bin:/usr/bin:/bin".to_owned()),
+        "HOME" => Some("/home/dev".to_owned()),
+        "RUNHOLD_TEST_IMPL_AGENT" => Some("go".to_owned()),
+        "DOCKER_CONFIG" => Some("/home/dev/.docker".to_owned()),
+        _ => None,
+    };
+    let cleared = agent_launch(&binary, AgentEnv::Cleared)
+        .command(Path::new("/tmp/agent.yaml"), lookup)
+        .unwrap();
+    assert_eq!(
+        cleared.env,
+        [("DOCKER_HOST".to_owned(), "tcp://127.0.0.1:2375".to_owned())]
+    );
+    assert_eq!(cleared.args, ["-config", "/tmp/agent.yaml"]);
+
+    let compose = agent_launch(
+        &binary,
+        AgentEnv::Compose {
+            docker_config: PathBuf::from("/tmp/it/docker-config"),
+        },
+    )
+    .command(Path::new("/tmp/agent.yaml"), lookup)
+    .unwrap();
+    // The child sees exactly its command's variables (the_child_sees_only_the_launch_s_variables).
+    let seen: BTreeSet<String> = compose
+        .env
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    assert_eq!(
+        seen,
+        BTreeSet::from([
+            "DOCKER_HOST=tcp://127.0.0.1:2375".to_owned(),
+            "DOCKER_CONFIG=/tmp/it/docker-config".to_owned(),
+            "PATH=/usr/local/bin:/usr/bin:/bin".to_owned(),
+            "HOME=/home/dev".to_owned(),
+        ])
+    );
+}
+
+/// The agent readiness check matches the hostname and the status it waits for: a degraded
+/// agent does not make an online launch ready, and does make a degraded one.
+#[tokio::test]
+async fn agent_readiness_matches_hostname_and_status() {
+    let server = StubServer::start(|_| {
+        Response::json(
+            200,
+            &serde_json::json!([
+                {"agentId": "a1", "hostname": "host-a", "status": "degraded"},
+                {"agentId": "a2", "hostname": "host-b", "status": "online"},
+            ]),
+        )
+    })
+    .await
+    .unwrap();
+    let api = Api::new(&server.base_url()).unwrap();
+    let ctx = Context::background();
+    let ready = |hostname: &str, status| Ready::Agent {
+        api: api.clone(),
+        hostname: hostname.to_owned(),
+        status,
+    };
+    ready("host-a", AgentStatus::Degraded)
+        .check(&ctx)
+        .await
+        .unwrap();
+    ready("host-b", AgentStatus::Online)
+        .check(&ctx)
+        .await
+        .unwrap();
+    let error = ready("host-a", AgentStatus::Online)
+        .check(&ctx)
+        .await
+        .unwrap_err();
+    assert!(error.starts_with("no Online agent on host-a"), "{error}");
+    assert!(!host_hostname().is_empty());
 }
 
 /// Go's `flag` reads `-config`; the Rust binaries refuse a single-dash long flag (difference 2).

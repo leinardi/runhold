@@ -48,12 +48,17 @@ DOCKER_RUN_AUTH_MODE ?= none
 DOCKER_RUN_BIND ?= 127.0.0.1
 
 # Which agent image make docker-run starts: agent, or agent-compose (the default, so Compose
-# refresh works). Checked against that exact list when the Makefile is read, because the value
-# names a make target and must never reach a recipe as anything else.
+# refresh works), or their Rust builds rust-agent and rust-agent-compose. Checked against that
+# exact list when the Makefile is read, because the value names a make target and must never reach
+# a recipe as anything else.
 DOCKER_RUN_AGENT_IMAGE ?= agent-compose
-ifeq ($(and $(filter 1,$(words $(DOCKER_RUN_AGENT_IMAGE))),$(filter agent agent-compose,$(DOCKER_RUN_AGENT_IMAGE))),)
-$(error DOCKER_RUN_AGENT_IMAGE must be exactly one of agent or agent-compose)
+ifeq ($(and $(filter 1,$(words $(DOCKER_RUN_AGENT_IMAGE))),$(filter agent agent-compose rust-agent rust-agent-compose,$(DOCKER_RUN_AGENT_IMAGE))),)
+$(error DOCKER_RUN_AGENT_IMAGE must be exactly one of agent, agent-compose, rust-agent or rust-agent-compose)
 endif
+
+# The image's implementation, which picks the config flag's spelling in the script. Derived, never
+# set: an override naming the other implementation would hand the agent a flag it refuses.
+override DOCKER_RUN_AGENT_IMPL := $(if $(filter rust-%,$(DOCKER_RUN_AGENT_IMAGE)),rust,go)
 
 # Optional, one absolute path each, handed to the script through the environment: an agent config
 # file, and a directory the agent must see at the same absolute path (make lab-docker-run sets both).
@@ -92,6 +97,7 @@ ifneq ($(filter docker-run,$(MAKECMDGOALS)),)
 export IMAGE_TAG := $(IMAGE_TAG)
 export DOCKER_RUN_CONTROLLER_IMAGE := $(IMAGE_NAME_controller):$(IMAGE_TAG)
 export DOCKER_RUN_AGENT_REF := $(IMAGE_NAME_$(DOCKER_RUN_AGENT_IMAGE)):$(IMAGE_TAG)
+export DOCKER_RUN_AGENT_IMPL
 export DOCKER_RUN_BIND
 export CONTROLLER_PORT
 export DOCKER_SOCKET

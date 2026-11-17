@@ -146,7 +146,7 @@ impl Client {
             reading,
         )
         .await
-        .map_err(|error| Error::call(&context, &error))?;
+        .map_err(|error| Error::call(self.daemon_host(), &context, &error))?;
         let timestamps = options.timestamps;
         let parse = move |text: &str, stream: &str| -> Result<Vec<LogLine>, Error> {
             Ok(vec![container_line(text, stream, timestamps)])
@@ -484,7 +484,7 @@ fn failed_stream(cx: &CallContext, error: &docker_client::Error) -> Error {
     if let Some(why) = cx.err() {
         return ended(why);
     }
-    let failed = Error::bare(error);
+    let failed = Error::read(error);
     let kind = failed.kind();
     // The demultiplexer's own failures carry their text bare, as Go's StdCopy returns them.
     if let Some(BollardError::DockerStreamError { error: text }) = error.engine() {

@@ -31,11 +31,11 @@ use bollard::errors::Error as DockerError;
 use bollard::models::{
     EndpointPortConfig, EndpointPortConfigProtocolEnum, EndpointPortConfigPublishModeEnum,
     EndpointSpec, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, TaskSpec,
-    TaskSpecContainerSpec, TaskState,
+    TaskSpecContainerSpec, TaskSpecLogDriver, TaskSpecPlacement, TaskState,
 };
 use bollard::query_parameters::ListTasksOptions;
 use testenv::config::ENV_IDS;
-use testenv::wait::{go_duration, poll_until};
+use testenv::wait::{Attempt, go_duration, poll_for, poll_until};
 use testenv_core::context::{Context, Ended};
 
 use crate::testing::{Fatal, TestHandle, cluster, swarm};
@@ -52,6 +52,8 @@ const TASK_REAP_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Go's `nginxImage`.
 pub const NGINX_IMAGE: &str = "nginx:1.27-alpine";
+/// Go's `runningTaskSpec` stop grace: one second, in nanoseconds.
+const STOP_GRACE_NANOS: i64 = 1_000_000_000;
 /// Go's `nginxReplicaNum`.
 const NGINX_REPLICAS: i64 = 3;
 /// Go's `nginxPort`.
@@ -196,6 +198,135 @@ pub async fn deploy_nginx(
 
     wait_for_running(test, &id, want_running).await?;
     Ok(id)
+}
+
+/// Go's `deployOpts`: how [`deploy_service`] shapes its service.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeployOpts {
+    /// Replaces the image's command; it should end in a long sleep, so the task keeps running.
+    pub cmd: Vec<String>,
+    /// Replaces the daemon's default log driver.
+    pub log_driver: Option<String>,
+    /// Only the image: no command, no log driver, no stop grace, no manager pin, and no wait for
+    /// its tasks to be reaped on cleanup. For an image no node can pull (the test registry), whose
+    /// task never runs.
+    pub bare: bool,
+    /// How many tasks it runs; 0 means one.
+    pub replicas: u64,
+}
+
+/// Go's `deployService`: a replicated service `<envid>-<base>` on `image`, shaped by `opts`,
+/// removed when the test ends (its tasks reaped unless bare). It does not wait for a task to
+/// run; [`wait_container_id`] does.
+///
+/// Unless bare, a task stops within a second (the commands are `sh -c "…; sleep 3600"`, and `sh`
+/// as PID 1 ignores SIGTERM) and is pinned to the manager, the node whose agent the tests start.
+pub async fn deploy_service(
+    test: &TestHandle,
+    base: &str,
+    image: &str,
+    opts: &DeployOpts,
+) -> Result<String, Fatal> {
+    if opts.bare && (!opts.cmd.is_empty() || opts.log_driver.is_some()) {
+        return Err(test.fatal(
+            "DeployOpts::bare creates an image-only service and cannot take cmd or log_driver",
+        ));
+    }
+    let mut task_template = TaskSpec {
+        container_spec: Some(TaskSpecContainerSpec {
+            image: Some(image.to_owned()),
+            ..TaskSpecContainerSpec::default()
+        }),
+        ..TaskSpec::default()
+    };
+    if !opts.bare {
+        task_template = TaskSpec {
+            container_spec: Some(TaskSpecContainerSpec {
+                image: Some(image.to_owned()),
+                command: (!opts.cmd.is_empty()).then(|| opts.cmd.clone()),
+                stop_grace_period: Some(STOP_GRACE_NANOS),
+                ..TaskSpecContainerSpec::default()
+            }),
+            placement: Some(TaskSpecPlacement {
+                constraints: Some(vec!["node.role==manager".to_owned()]),
+                ..TaskSpecPlacement::default()
+            }),
+            log_driver: opts.log_driver.as_ref().map(|name| TaskSpecLogDriver {
+                name: Some(name.clone()),
+                ..TaskSpecLogDriver::default()
+            }),
+            ..TaskSpec::default()
+        };
+    }
+    let name = service_name(base);
+    let spec = ServiceSpec {
+        name: Some(name.clone()),
+        labels: Some(HashMap::from([(
+            ENV_IDS.label.to_owned(),
+            cluster().spec.env_id.clone(),
+        )])),
+        task_template: Some(task_template),
+        mode: Some(ServiceSpecMode {
+            replicated: Some(ServiceSpecModeReplicated {
+                replicas: Some(i64::try_from(opts.replicas.max(1)).unwrap_or(i64::MAX)),
+            }),
+            ..ServiceSpecMode::default()
+        }),
+        ..ServiceSpec::default()
+    };
+    let created = op(test.ctx(), swarm().create_service(spec, None))
+        .await
+        .map_err(|error| test.fatal(format!("create service {name}: {error}")))?;
+    let id = created.id.unwrap_or_default();
+    let (cleanup_t, cleanup_id, image_only) = (test.clone(), id.clone(), opts.bare);
+    test.cleanup(move || async move {
+        let ctx = teardown_ctx();
+        let removed = if image_only {
+            op(&ctx, swarm().delete_service(&cleanup_id))
+                .await
+                .map_err(|error| format!("remove service {cleanup_id}: {error}"))
+        } else {
+            remove_service_and_wait(&ctx, &cleanup_id).await
+        };
+        if let Err(error) = removed {
+            cleanup_t.log(format!("cleanup: {error}"));
+        }
+    });
+    Ok(id)
+}
+
+/// Go's `waitContainerID`: the container of a running task of `service_id`, within
+/// [`crate::docker::CONTAINER_REGISTER_WAIT`].
+pub async fn wait_container_id(test: &TestHandle, service_id: &str) -> Result<String, Fatal> {
+    let ctx = test.ctx();
+    poll_for(
+        ctx,
+        crate::docker::CONTAINER_REGISTER_WAIT,
+        &format!("service {service_id}: a running task with a container"),
+        async || match list_service_tasks(ctx, service_id).await {
+            Err(error) => Attempt::Retry(error),
+            Ok(tasks) => tasks
+                .iter()
+                .find_map(|task| {
+                    let status = task.status.as_ref()?;
+                    if status.state != Some(TaskState::RUNNING) {
+                        return None;
+                    }
+                    status
+                        .container_status
+                        .as_ref()?
+                        .container_id
+                        .clone()
+                        .filter(|id| !id.is_empty())
+                })
+                .map_or_else(
+                    || Attempt::Retry(format!("{} tasks, none running", tasks.len())),
+                    Attempt::Done,
+                ),
+        },
+    )
+    .await
+    .map_err(|error| test.fatal(error))
 }
 
 /// Go's `waitForRunning`: `want_running` tasks of `service_id` in the running state.

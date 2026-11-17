@@ -1341,6 +1341,7 @@ dependencies = [
  "runhold-protocol",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
 ]
@@ -1733,6 +1734,8 @@ dependencies = [
  "jiff",
  "reqwest",
  "runhold-agent",
+ "runhold-docker",
+ "runhold-protocol",
  "rustix",
  "serde",
  "serde_json",

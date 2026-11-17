@@ -52,6 +52,8 @@ make go-test-image         # build the shipped images and smoke-test them (Docke
 make audit-deps            # govulncheck + npm audit (network)
 make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
+make lab-run               # the dev stack on the lab; AGENT_IMPL=rust runs the Rust agent
+make lab-docker-run        # the same in containers; DOCKER_RUN_AGENT_IMAGE=rust-agent-compose
 make build                 # production: web-build, then go-build with the SPA embedded
 ```
 

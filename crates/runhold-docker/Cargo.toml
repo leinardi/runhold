@@ -48,6 +48,9 @@ tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 [dev-dependencies]
 docker-client = { workspace = true, features = ["exec", "logs", "raw-get", "raw-request", "raw-spec", "stats", "tcp", "test-util", "tls"] }
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+# Short socket paths under /tmp for the dial-failure tests (a unix socket path is capped at 108
+# bytes).
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

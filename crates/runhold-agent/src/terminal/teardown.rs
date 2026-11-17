@@ -36,6 +36,14 @@ use crate::outbound::Outbound;
 /// message limit.
 const OUTPUT_CHUNK_SIZE: usize = 32 * 1024;
 
+/// How long a frame the pump has started keeps gathering output that is still arriving (no Go
+/// counterpart; difference 20). A TTY hands its output over in reads of about a hundred bytes, so
+/// a flood such as `yes` sent read by read reaches the controller as tens of thousands of frames a
+/// second, past what its non-blocking routing buffer holds (`controller_overrun`). Go's agent
+/// gathers about as much by being slower between reads; this bounds it on purpose, and costs an
+/// echo at most this long.
+const OUTPUT_COALESCE: Duration = Duration::from_millis(2);
+
 /// What a teardown writes first: a shell at its prompt reads it as the end of its input and
 /// exits, as for an operator typing Ctrl-D.
 const END_OF_TRANSMISSION: u8 = 0x04;
@@ -274,7 +282,8 @@ pub(super) fn hangup_script(session_id: &str) -> String {
 }
 
 /// Forwards the process's output until its stream ends, or `closing` is cancelled once the end
-/// is established (`pump`).
+/// is established (`pump`). Every byte read is sent, in order; a frame gathers what arrives within
+/// [`OUTPUT_COALESCE`] of its first read.
 async fn pump(
     mut reader: ReadHalf<Box<dyn ExecIo>>,
     closing: CallContext,
@@ -288,18 +297,24 @@ async fn pump(
             _ = closing.done() => return,
             read = reader.read(&mut buffer) => read,
         };
-        match read {
+        let (filled, after) = match read {
             Ok(0) => return,
-            Ok(count) => {
-                let output = TerminalOutputPayload {
-                    session_id: session_id.clone(),
-                    data: Some(buffer[..count].to_vec()),
-                };
-                if let Err(error) = outbound.send(Message::TerminalOutput(output)).await {
-                    tracing::warn!(session_id, err = %error, "termsession: send output");
-                }
+            Ok(count) => gather(&mut reader, &mut buffer, count, &closing).await,
+            Err(error) => (0, Gathered::Failed(error)),
+        };
+        if filled > 0 {
+            let output = TerminalOutputPayload {
+                session_id: session_id.clone(),
+                data: Some(buffer[..filled].to_vec()),
+            };
+            if let Err(error) = outbound.send(Message::TerminalOutput(output)).await {
+                tracing::warn!(session_id, err = %error, "termsession: send output");
             }
-            Err(error) => {
+        }
+        match after {
+            Gathered::More => {}
+            Gathered::Ended => return,
+            Gathered::Failed(error) => {
                 if stop.err().is_none() {
                     tracing::warn!(session_id, err = %error, "termsession: read error");
                 }
@@ -307,4 +322,38 @@ async fn pump(
             }
         }
     }
+}
+
+/// How a frame's gathering stopped.
+enum Gathered {
+    /// The window closed or the frame is full: the stream goes on.
+    More,
+    /// The stream ended, or `closing` was cancelled: nothing follows this frame.
+    Ended,
+    /// The stream failed after the bytes gathered so far.
+    Failed(std::io::Error),
+}
+
+/// Reads on into `buffer` after its first `filled` bytes for as long as more arrives within
+/// [`OUTPUT_COALESCE`] and the frame has room; the bytes held and why it stopped.
+async fn gather(
+    reader: &mut ReadHalf<Box<dyn ExecIo>>,
+    buffer: &mut [u8],
+    mut filled: usize,
+    closing: &CallContext,
+) -> (usize, Gathered) {
+    let window = Instant::now() + OUTPUT_COALESCE;
+    while filled < buffer.len() {
+        let read = tokio::select! {
+            _ = closing.done() => return (filled, Gathered::Ended),
+            () = tokio::time::sleep_until(window) => return (filled, Gathered::More),
+            read = reader.read(&mut buffer[filled..]) => read,
+        };
+        match read {
+            Ok(0) => return (filled, Gathered::Ended),
+            Ok(count) => filled += count,
+            Err(error) => return (filled, Gathered::Failed(error)),
+        }
+    }
+    (filled, Gathered::More)
 }

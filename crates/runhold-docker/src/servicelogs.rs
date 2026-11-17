@@ -180,7 +180,7 @@ impl Client {
                 stream.cancellation_at_deadline(),
             )
             .await
-            .map_err(|error| Error::call(context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, &error))
         };
         stream_service_logs(
             cx,

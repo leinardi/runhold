@@ -1,0 +1,38 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/.dockerignore at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# The build context of rust/agent.Dockerfile, which BuildKit reads in place of the root
+# .dockerignore. An allow-list: the context is the Cargo workspace and nothing else, so the Go
+# module, the web UI and the host's target/ never reach the build. Every workspace member is kept
+# whole, tests included, because cargo refuses a manifest whose declared [[test]] target file is
+# missing, and it reads every member's manifest even to build one binary.
+# rust/agent-compose.Dockerfile.dockerignore is the same list (test/dockerfiles).
+
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!.cargo/config.toml
+!crates/**
+!meta/**
+!testenv/**
+
+# Any depth: a member's own target directory is a host build, never an input.
+**/target

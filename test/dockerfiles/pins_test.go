@@ -30,13 +30,20 @@ import (
 // shippedDockerfiles are the three images the release builds.
 var shippedDockerfiles = []string{controllerDockerfile, agentDockerfile, agentComposeDockerfile}
 
+// rustDockerfiles are the Rust port's agent images, built by make only until the release takes
+// them; their bases are pinned by the same rules as the shipped ones.
+var rustDockerfiles = []string{rustAgentDockerfile, rustAgentComposeDockerfile}
+
+// pinnedDockerfiles is every Dockerfile whose bases and frontend are held to the pin rules.
+var pinnedDockerfiles = append(append([]string{}, shippedDockerfiles...), rustDockerfiles...)
+
 // TestSyntaxDirectiveIsPinned pins the BuildKit frontend that reads each Dockerfile. A bare
 // docker/dockerfile:1.7 is a tag that can be moved under a build, and Dependabot never updates the
 // line, so it is a literal reference pinned by digest, bumped by hand.
 func TestSyntaxDirectiveIsPinned(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range shippedDockerfiles {
+	for _, path := range pinnedDockerfiles {
 		syntax, ok := dockerfiles.Syntax(readFile(t, path))
 		if !ok {
 			t.Errorf("%s has no syntax parser directive on its first line", path)
@@ -57,22 +64,25 @@ func TestSyntaxDirectiveIsPinned(t *testing.T) {
 // dhiTagShapes is the explicit tag each dhi.io base must carry. dhi.io republishes its tags often to
 // ship security fixes, so its bases are pinned by an explicit tag and no digest, and a rebuild
 // picks the fixes up; a digest would turn every republish into a pull request. Explicit means the
-// Go line or patch for golang (never the floating "1-" major), the Node line for node, and the
+// Go line or patch for golang (never the floating "1-" major), the Node line for node, the exact
+// release for rust (the musl standard libraries installed on it are of that one release), and the
 // dated tag for static. A dhi.io repository not listed here fails until it is given a shape.
 var dhiTagShapes = map[string]*regexp.Regexp{
 	"dhi.io/golang": regexp.MustCompile(`^\d+\.\d+(\.\d+)?-`),
 	"dhi.io/node":   regexp.MustCompile(`^\d+(\.\d+){0,2}-`),
+	"dhi.io/rust":   regexp.MustCompile(`^\d+\.\d+\.\d+-`),
 	"dhi.io/static": regexp.MustCompile(`^\d{8}(-|$)`),
 }
 
 // TestEveryBaseIsPinned: every stage starts from a literal base. A dhi.io base carries an explicit
 // tag of its repository's shape and no digest; any other base is pinned by digest, because a tag
 // alone can be repointed under a build and Dependabot updates only literal FROM lines. The Go
-// builder's tag is held to the .go-version line by test/toolchain.
+// builder's tag is held to the .go-version line by test/toolchain, the Rust builder's to
+// rust-toolchain.toml by TestRustReleaseIsOneValue.
 func TestEveryBaseIsPinned(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range shippedDockerfiles {
+	for _, path := range pinnedDockerfiles {
 		for _, stage := range parseStages(t, path) {
 			if problem := basePinProblem(stage.Image); problem != "" {
 				t.Errorf("%s: stage %q starts from %q: %s", path, stage.Name, stage.Image, problem)
@@ -135,6 +145,8 @@ func TestParseRejectsWhatTheAssertionsMustNotMiss(t *testing.T) {
 		"a floating Go major":          "dhi.io/golang:1-alpine3.23-dev",
 		"a dhi.io base with a digest":  "dhi.io/golang:1.26-alpine3.23-dev" + digest,
 		"a variable Go line":           "dhi.io/golang:${GO_LINE}-alpine3.23-dev",
+		"a Rust line, not a release":   "dhi.io/rust:1.98-debian13-dev",
+		"a floating Rust major":        "dhi.io/rust:1-debian13-dev",
 		"latest":                       "dhi.io/node:latest",
 		"no tag":                       "dhi.io/static",
 		"an unknown dhi.io repository": "dhi.io/python:3.13-dev",
@@ -149,6 +161,7 @@ func TestParseRejectsWhatTheAssertionsMustNotMiss(t *testing.T) {
 		"dhi.io/golang:1.26-alpine3.23-dev",
 		"dhi.io/golang:1.26.9-alpine3.23-dev",
 		"dhi.io/node:24-alpine3.23-dev",
+		"dhi.io/rust:1.98.1-debian13-dev",
 		"dhi.io/static:20250419",
 		"docker.io/library/docker:29.8.1-cli" + digest,
 	} {

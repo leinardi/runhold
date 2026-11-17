@@ -25,6 +25,7 @@ use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use runhold_docker::{CallContext, ErrorKind, ExecOptions, ExecState};
@@ -87,6 +88,25 @@ impl FakeStream {
         if let Some(sender) = sender
             && sender.send((data.to_vec(), read)).is_ok()
         {
+            let _ = all_read.await;
+        }
+    }
+
+    /// Writes every chunk before the session can read any, then waits until it has read them
+    /// all: the later chunks are already there when the first read returns, whatever the
+    /// scheduling.
+    pub(super) async fn push_together(&self, chunks: &[&[u8]]) {
+        let sender = self.0.sender.lock().expect("lock").clone();
+        let Some(sender) = sender else { return };
+        let mut reads = Vec::new();
+        for chunk in chunks {
+            let (read, all_read) = oneshot::channel();
+            if sender.send((chunk.to_vec(), read)).is_err() {
+                return;
+            }
+            reads.push(all_read);
+        }
+        for all_read in reads {
             let _ = all_read.await;
         }
     }
@@ -754,13 +774,34 @@ async fn manager_output_forwards_chunks_in_order() {
     let (terminals, frames) = start(&runner, "sess-out", params(&["/bin/bash"]));
     frames.wait_started().await;
     let stream = runner.stream("exec-1-/bin/bash");
+    // The second chunk comes after the first frame is out: chunks within one gathering window
+    // share a frame (difference 20, the next test).
     stream.push(b"hello ").await;
+    wait_for("the first output frame", || !frames.output().is_empty()).await;
     stream.push(b"world").await;
     wait_for("two output frames", || frames.output().len() >= 2).await;
     let output = frames.output();
     assert_eq!(output[0].data.as_deref(), Some(&b"hello "[..]));
     assert_eq!(output[1].data.as_deref(), Some(&b"world"[..]));
     terminals.stop("sess-out");
+}
+
+/// No Go test: output that arrives within the gathering window travels in one frame, in order
+/// (difference 20), so a flood reaches the controller as a bounded number of frames.
+#[tokio::test]
+async fn output_arriving_together_shares_a_frame() {
+    let runner = FakeRunner::default();
+    let (terminals, frames) = start(&runner, "sess-gather", params(&["/bin/bash"]));
+    frames.wait_started().await;
+    let stream = runner.stream("exec-1-/bin/bash");
+    stream.push_together(&[b"hello ", b"world"]).await;
+    wait_for("an output frame", || !frames.output().is_empty()).await;
+    // Past the window: a second frame, had the chunks been split, would be out by now.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let output = frames.output();
+    assert_eq!(output.len(), 1, "{output:?}");
+    assert_eq!(output[0].data.as_deref(), Some(&b"hello world"[..]));
+    terminals.stop("sess-gather");
 }
 
 /// Go: `TestManager_Output_SplitsAtChunkSize`

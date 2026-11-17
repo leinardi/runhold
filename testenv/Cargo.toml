@@ -74,10 +74,12 @@ reqwest = { version = "0.12.28", default-features = false, features = [
     "json",
     "rustls-tls",
 ], optional = true }
-# The signals the launcher sends a binary under test, without unsafe code.
+# The signals the launcher sends a binary under test, and this host's name (the one an agent
+# without Docker enrolls with), without unsafe code.
 rustix = { version = "1.1.6", default-features = false, features = [
     "process",
     "std",
+    "system",
 ], optional = true }
 serde = { version = "1.0.229", default-features = false, features = [
     "derive",
@@ -120,6 +122,10 @@ required-features = ["integration"]
 [dev-dependencies]
 # Decision 5: the hard-coded Rust agent refusal is checked against the agent's own CLI.
 runhold-agent = { path = "../crates/runhold-agent" }
+# The Compose suites call the agent's own probe, whose calls take runhold-docker's context, and
+# read Compose's labels from the protocol crate rather than spelling them again.
+runhold-docker = { path = "../crates/runhold-docker" }
+runhold-protocol = { path = "../crates/runhold-protocol" }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 # The unit tests' runtime, with the paused clock the poll test runs on.
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "test-util"] }

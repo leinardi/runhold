@@ -26,6 +26,7 @@ MK_LOCAL_LAB_INCLUDED := 1
 #   make lab-up                      deploy every scope (lab-up-standalone|compose|swarm for one)
 #   make lab-churn                   add the fixtures that never settle; not part of lab-up
 #   make lab-run                     make run, with an agent that may refresh the lab's Compose projects
+#   make lab-run AGENT_IMPL=rust     ...with the Rust agent (target/release/agent)
 #   make lab-docker-run              make docker-run, with the same agent config
 #   make lab-down                    remove everything the lab created, churn included
 #   make lab-down LAB_PURGE_IMAGES=1 ...and the images it pulled that were absent before
@@ -76,7 +77,7 @@ lab-reset: ## Remove the lab, then deploy it again
 .PHONY: lab-run
 lab-run: ## Like run, but the agent reads the lab's compose_projects so Compose refresh works
 	@test -f "$(LAB_AGENT_CONFIG)" || { echo "no $(LAB_AGENT_CONFIG); run 'make lab-up' (or lab-up-compose) first" >&2; exit 1; }
-	@$(MAKE) --no-print-directory run AGENT_ARGS="-config '$(LAB_AGENT_CONFIG)'"
+	@$(MAKE) --no-print-directory run AGENT_ARGS="$(AGENT_CONFIG_FLAG) '$(LAB_AGENT_CONFIG)'"
 
 # The lab directory and the agent config are bound into the agent container at the paths they have
 # on this host: Compose refresh proves the agent reads the files the daemon reads by comparing paths.

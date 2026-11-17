@@ -35,15 +35,15 @@ INTEGRATION_TIMEOUT ?= 10m
 INTEGRATION_PKG     ?= ./test/integration/...
 
 # go test changes CWD to the package dir, so the binary path must be absolute.
-export RUNHOLD_TEST_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/controller
-export RUNHOLD_TEST_PROVIDER    ?= dind
-export RUNHOLD_TEST_MANAGERS    ?= 1
-export RUNHOLD_TEST_WORKERS     ?= 2
-export RUNHOLD_TEST_KEEP_ON_FAILURE ?= false
+RUNHOLD_TEST_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+RUNHOLD_TEST_PROVIDER    ?= dind
+RUNHOLD_TEST_MANAGERS    ?= 1
+RUNHOLD_TEST_WORKERS     ?= 2
+RUNHOLD_TEST_KEEP_ON_FAILURE ?= false
 
 .PHONY: go-test-integration
 go-test-integration: go-build ## Run integration tests (DinD provider — fast, requires Docker)
-	$(GO) test \
+	$(GO_INTEGRATION_ENV) $(GO) test \
 	  -tags=integration \
 	  -timeout=$(INTEGRATION_TIMEOUT) \
 	  -v \
@@ -55,7 +55,7 @@ go-test-integration: go-build ## Run integration tests (DinD provider — fast, 
 # so a host that cannot run it fails instead of skipping.
 .PHONY: go-test-integration-nocgroup
 go-test-integration-nocgroup: go-build ## Run the cgroup-driver-none stats test, failing when its rootless engine cannot start
-	RUNHOLD_TEST_REQUIRE_NOCGROUP=1 \
+	$(GO_INTEGRATION_ENV) RUNHOLD_TEST_REQUIRE_NOCGROUP=1 \
 	$(GO) test \
 	  -tags=integration \
 	  -timeout=$(INTEGRATION_TIMEOUT) \
@@ -69,7 +69,7 @@ go-vet-integration: ## Static checks for the integration-tagged packages
 
 .PHONY: go-test-integration-vm
 go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipass provider — requires multipass)
-	RUNHOLD_TEST_PROVIDER=multipass \
+	$(GO_INTEGRATION_ENV) RUNHOLD_TEST_PROVIDER=multipass \
 	$(GO) test \
 	  -tags=integration \
 	  -timeout=$(INTEGRATION_TIMEOUT) \
@@ -82,16 +82,32 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 # never tests a build it was not asked to; this target asks for the Go binaries go-build makes
 # unless RUNHOLD_TEST_IMPL_AGENT=rust, which builds the Rust agent in release and runs that, and
 # says which it runs. RUN is the suite's --run, with Go's -run semantics.
-export RUNHOLD_TEST_IMPL_CONTROLLER   ?= go
-export RUNHOLD_TEST_IMPL_AGENT        ?= go
-export RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+RUNHOLD_TEST_IMPL_CONTROLLER   ?= go
+RUNHOLD_TEST_IMPL_AGENT        ?= go
+RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
 ifeq ($(RUNHOLD_TEST_IMPL_AGENT),rust)
-export RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/target/release/agent
-RUST_TEST_AGENT_BUILD                 := rust-test-agent-build
+RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/target/release/agent
+RUST_TEST_AGENT_BUILD          := rust-test-agent-build
 else
-export RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/agent
-RUST_TEST_AGENT_BUILD                 :=
+RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/agent
+RUST_TEST_AGENT_BUILD          :=
 endif
+
+# The suites' settings reach only the suites' commands, as a prefix of each. Exported globally,
+# they reached every recipe, and the Rust agent `make run` and `make lab-run` start refuses an
+# unknown RUNHOLD_* variable (difference 13), where Go's ignored them. A variable set on make's
+# command line or in the caller's environment still reaches every recipe, as make passes those on.
+GO_INTEGRATION_ENV := RUNHOLD_TEST_BINARY='$(RUNHOLD_TEST_BINARY)' \
+  RUNHOLD_TEST_PROVIDER='$(RUNHOLD_TEST_PROVIDER)' RUNHOLD_TEST_MANAGERS='$(RUNHOLD_TEST_MANAGERS)' \
+  RUNHOLD_TEST_WORKERS='$(RUNHOLD_TEST_WORKERS)' \
+  RUNHOLD_TEST_KEEP_ON_FAILURE='$(RUNHOLD_TEST_KEEP_ON_FAILURE)'
+RUST_INTEGRATION_ENV := RUNHOLD_TEST_MANAGERS='$(RUNHOLD_TEST_MANAGERS)' \
+  RUNHOLD_TEST_WORKERS='$(RUNHOLD_TEST_WORKERS)' \
+  RUNHOLD_TEST_KEEP_ON_FAILURE='$(RUNHOLD_TEST_KEEP_ON_FAILURE)' \
+  RUNHOLD_TEST_IMPL_CONTROLLER='$(RUNHOLD_TEST_IMPL_CONTROLLER)' \
+  RUNHOLD_TEST_IMPL_AGENT='$(RUNHOLD_TEST_IMPL_AGENT)' \
+  RUNHOLD_TEST_CONTROLLER_BINARY='$(RUNHOLD_TEST_CONTROLLER_BINARY)' \
+  RUNHOLD_TEST_AGENT_BINARY='$(RUNHOLD_TEST_AGENT_BINARY)'
 
 # The Rust agent the suite runs when RUNHOLD_TEST_IMPL_AGENT=rust.
 .PHONY: rust-test-agent-build
@@ -102,7 +118,41 @@ rust-test-agent-build:
 rust-test-integration: go-build $(RUST_TEST_AGENT_BUILD) rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
 	@echo "controller: $(RUNHOLD_TEST_IMPL_CONTROLLER) $(RUNHOLD_TEST_CONTROLLER_BINARY)"
 	@echo "agent: $(RUNHOLD_TEST_IMPL_AGENT) $(RUNHOLD_TEST_AGENT_BINARY)"
-	$(CARGO) test --locked -p testenv --features integration --test integration -- --run '$(RUN)'
+	$(RUST_INTEGRATION_ENV) $(CARGO) test --locked -p testenv --features integration --test integration \
+	  -- --run '$(RUN)'
+
+# The suite on each cell of the M3 matrix, one after the other: the Go controller with the Go agent,
+# then with the Rust agent. Each cell is a run of rust-test-integration with its binaries named, so
+# a binary a caller exported cannot leak from one cell into the other; both cells run even when the
+# first fails, each one's result and skip count are printed (a skip on the Rust cell leaves the M3
+# gate incomplete), and the target fails if either did. RUN filters both. Each cell's output is
+# also kept under RUST_TEST_MATRIX_LOGS, overwritten by the next run, for its skip count.
+RUST_TEST_MATRIX_LOGS := $(REPO_ROOT)/target/it-matrix
+# Fields are comma-separated: a continuation line starting `name:` reads as a rule to checkmake.
+RUST_TEST_MATRIX_CELLS := go/go,go,$(REPO_ROOT)/$(DIST_DIR)/agent \
+                          go-controller/rust-agent,rust,$(REPO_ROOT)/target/release/agent
+
+.PHONY: rust-test-integration-matrix
+rust-test-integration-matrix: ## Run the Rust black-box suite on go/go, then go-controller/rust-agent, and print each cell (RUN=Test filters)
+	@results=""; status=0; mkdir -p $(RUST_TEST_MATRIX_LOGS); \
+	for cell in $(RUST_TEST_MATRIX_CELLS); do \
+	  name=$${cell%%,*}; rest=$${cell#*,}; impl=$${rest%%,*}; binary=$${rest#*,}; \
+	  echo "=== cell $$name"; \
+	  log=$(RUST_TEST_MATRIX_LOGS)/$$(printf %s "$$name" | tr / -).log; \
+	  { $(MAKE) rust-test-integration RUN='$(RUN)' \
+	      RUNHOLD_TEST_IMPL_CONTROLLER=go \
+	      RUNHOLD_TEST_CONTROLLER_BINARY=$(REPO_ROOT)/$(DIST_DIR)/controller \
+	      RUNHOLD_TEST_IMPL_AGENT=$$impl RUNHOLD_TEST_AGENT_BINARY=$$binary; \
+	    echo $$? > "$$log.status"; } 2>&1 | tee "$$log"; \
+	  skipped=$$(sed -n 's/^\[it\] .* \([0-9][0-9]*\) skipped, .*/\1/p' "$$log" | tail -n 1); \
+	  if [ "$$(cat "$$log.status")" = 0 ]; then \
+	    results="$$results  $$name: pass ($${skipped:-?} skipped)\n"; \
+	  else \
+	    results="$$results  $$name: FAIL ($${skipped:-?} skipped)\n"; status=1; \
+	  fi; \
+	done; \
+	printf "=== matrix\n$$results"; \
+	exit $$status
 
 # The harness library's own tests (the launcher, identity, cluster and fake-agent controls) need
 # its integration feature but no Docker; rust-test takes the default features, so they run here.

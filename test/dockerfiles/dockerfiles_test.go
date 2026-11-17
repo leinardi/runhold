@@ -23,7 +23,6 @@ package dockerfiles_test
 
 import (
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -33,10 +32,63 @@ import (
 )
 
 const (
-	controllerDockerfile   = "../../deployments/docker/controller.Dockerfile"
-	agentDockerfile        = "../../deployments/docker/agent.Dockerfile"
-	agentComposeDockerfile = "../../deployments/docker/agent-compose.Dockerfile"
+	controllerDockerfile       = "../../deployments/docker/controller.Dockerfile"
+	agentDockerfile            = "../../deployments/docker/agent.Dockerfile"
+	agentComposeDockerfile     = "../../deployments/docker/agent-compose.Dockerfile"
+	rustAgentDockerfile        = "../../deployments/docker/rust/agent.Dockerfile"
+	rustAgentComposeDockerfile = "../../deployments/docker/rust/agent-compose.Dockerfile"
+
+	// rustPluginSource declares the Rust agent's compose::probe::DEFAULT_PLUGIN_PATH.
+	rustPluginSource = "../../crates/runhold-agent/src/compose/probe/plugin.rs"
+
+	// rustRuntimeStage is the target a Rust Dockerfile ships. Named, unlike the Go files' final
+	// stage, because the release's prebuilt target joins it in M6.
+	rustRuntimeStage = "runtime"
 )
+
+// agentImages is one agent image and its Compose variant, and where that agent resolves the
+// Compose plugin.
+type agentImages struct {
+	name       string
+	plain      string
+	compose    string
+	pluginPath func(t *testing.T) string
+}
+
+// agentPairs are the Go agent images and the Rust port's. Every invariant of the Go pair holds for
+// the Rust pair, so each test below runs on both.
+var agentPairs = []agentImages{
+	{
+		name:       "go",
+		plain:      agentDockerfile,
+		compose:    agentComposeDockerfile,
+		pluginPath: func(*testing.T) string { return composeprobe.DefaultPluginPath },
+	},
+	{
+		name:       "rust",
+		plain:      rustAgentDockerfile,
+		compose:    rustAgentComposeDockerfile,
+		pluginPath: rustDefaultPluginPath,
+	},
+}
+
+// rustPluginConst is the Rust declaration of the plugin path, read from the source because the
+// constant lives in a crate this Go test cannot import.
+var rustPluginConst = regexp.MustCompile(
+	`(?m)^pub const DEFAULT_PLUGIN_PATH: &str = "([^"]+)";$`,
+)
+
+// rustDefaultPluginPath returns compose::probe::DEFAULT_PLUGIN_PATH as the Rust agent declares it.
+func rustDefaultPluginPath(t *testing.T) string {
+	t.Helper()
+
+	match := rustPluginConst.FindStringSubmatch(readFile(t, rustPluginSource))
+	if match == nil {
+		t.Fatalf("%s declares no DEFAULT_PLUGIN_PATH; has the constant moved?", rustPluginSource)
+	}
+
+	return match[1]
+}
 
 // TestAgentImagesShareTheSameBuild: `agent-compose` is the agent image plus two tools, and the
 // milestone requires it to ship *the same* agent binary. Nothing enforced that: the build stage,
@@ -48,21 +100,27 @@ const (
 func TestAgentImagesShareTheSameBuild(t *testing.T) {
 	t.Parallel()
 
-	base := buildInstructions(t, agentDockerfile)
-	compose := buildInstructions(t, agentComposeDockerfile)
+	for _, pair := range agentPairs {
+		t.Run(pair.name, func(t *testing.T) {
+			t.Parallel()
 
-	if len(base) == 0 {
-		t.Fatalf("%s: no build stage found — has the file been restructured?",
-			filepath.Base(agentDockerfile))
-	}
+			base := buildInstructions(t, pair.plain)
+			compose := buildInstructions(t, pair.compose)
 
-	if strings.Join(base, "\n") != strings.Join(compose, "\n") {
-		t.Errorf(
-			"the two agent images no longer build the same binary.\n\nagent.Dockerfile:\n%s\n\n"+
-				"agent-compose.Dockerfile:\n%s",
-			strings.Join(base, "\n"),
-			strings.Join(compose, "\n"),
-		)
+			if len(base) == 0 {
+				t.Fatalf("%s: no build stage found — has the file been restructured?", pair.plain)
+			}
+
+			if strings.Join(base, "\n") != strings.Join(compose, "\n") {
+				t.Errorf(
+					"the two agent images no longer build the same binary.\n\n%s:\n%s\n\n%s:\n%s",
+					pair.plain,
+					strings.Join(base, "\n"),
+					pair.compose,
+					strings.Join(compose, "\n"),
+				)
+			}
+		})
 	}
 }
 
@@ -72,7 +130,19 @@ func TestAgentImagesShareTheSameBuild(t *testing.T) {
 func TestAgentComposePinsItsToolsByDigest(t *testing.T) {
 	t.Parallel()
 
-	froms := baseImages(t, agentComposeDockerfile)
+	for _, pair := range agentPairs {
+		t.Run(pair.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertToolsPinned(t, baseImages(t, pair.compose))
+		})
+	}
+}
+
+// assertToolsPinned checks that a stage is based on each of the Docker CLI and the Compose plugin,
+// and that every such stage is pinned by digest.
+func assertToolsPinned(t *testing.T, froms []string) {
+	t.Helper()
 
 	// Matched by pattern rather than by the exact string written today: `docker.io/library/docker:`
 	// and the short `docker:` form are the same image, and a needle that only knew one of them
@@ -109,21 +179,77 @@ func TestAgentComposePinsItsToolsByDigest(t *testing.T) {
 	}
 }
 
+// TestRustAgentComposeTakesTheGoTools: the Rust agent-compose image is the Go one's counterpart,
+// so it ships the same tool bytes, checked the same way. Its tool and verify stages are the Go
+// file's, base and instructions alike: a digest moved in one file alone would leave the two images
+// claiming one Compose CLI contract while shipping two plugins.
+func TestRustAgentComposeTakesTheGoTools(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"docker-cli", "compose-bin", "verify"} {
+		goStage := namedStageLines(t, agentComposeDockerfile, name)
+		rustStage := namedStageLines(t, rustAgentComposeDockerfile, name)
+
+		if len(goStage) == 0 {
+			t.Errorf("%s has no %q stage; has the file been restructured?",
+				agentComposeDockerfile, name)
+
+			continue
+		}
+
+		if strings.Join(goStage, "\n") != strings.Join(rustStage, "\n") {
+			t.Errorf("the %q stage differs.\n\ngo:\n%s\n\nrust:\n%s", name,
+				strings.Join(goStage, "\n"), strings.Join(rustStage, "\n"))
+		}
+	}
+}
+
 // TestAgentComposeRuntimeHasNoShell: the runtime is the same shell-less static base as the default
 // agent's. An image that gained a shell would be a different security posture shipped under the
-// same name — and would make the verify stage's reason for existing disappear.
+// same name — and would make the verify stage's reason for existing disappear. The Rust agents run
+// on the Go agents' base, so the port changes the binary and nothing under it.
 func TestAgentComposeRuntimeHasNoShell(t *testing.T) {
 	t.Parallel()
 
-	runtime := runtimeFrom(t, agentComposeDockerfile)
+	goRuntime := runtimeFrom(t, agentComposeDockerfile)
 
-	if !strings.Contains(runtime, "dhi.io/static:") {
-		t.Errorf("the runtime stage is %q, want the shell-less dhi.io/static base", runtime)
+	for _, pair := range agentPairs {
+		runtime := runtimeFrom(t, pair.compose)
+
+		if !strings.Contains(runtime, "dhi.io/static:") {
+			t.Errorf("%s: the runtime stage is %q, want the shell-less dhi.io/static base",
+				pair.compose, runtime)
+		}
+
+		if agentRuntime := runtimeFrom(t, pair.plain); agentRuntime != runtime {
+			t.Errorf("%s runtime bases differ:\n  agent:         %s\n  agent-compose: %s",
+				pair.name, agentRuntime, runtime)
+		}
+
+		if runtime != goRuntime {
+			t.Errorf("%s runs on %q, the Go agents on %q", pair.compose, runtime, goRuntime)
+		}
 	}
+}
 
-	if agentRuntime := runtimeFrom(t, agentDockerfile); agentRuntime != runtime {
-		t.Errorf("runtime bases differ:\n  agent:         %s\n  agent-compose: %s",
-			agentRuntime, runtime)
+// TestRustAgentImagesKeepTheGoConventions: the Rust images replace the Go ones at the cutover, and
+// a deployment must not notice: the same user, entrypoint, binary and plugin paths, and labels.
+// The shipped stages are compared instruction for instruction; only the Rust files' stage name
+// differs, and the FROM is not compared here.
+func TestRustAgentImagesKeepTheGoConventions(t *testing.T) {
+	t.Parallel()
+
+	for goFile, rustFile := range map[string]string{
+		agentDockerfile:        rustAgentDockerfile,
+		agentComposeDockerfile: rustAgentComposeDockerfile,
+	} {
+		goLines := runtimeStage(t, goFile)
+		rustLines := runtimeStage(t, rustFile)
+
+		if strings.Join(goLines, "\n") != strings.Join(rustLines, "\n") {
+			t.Errorf("the runtime stages differ.\n\n%s:\n%s\n\n%s:\n%s",
+				goFile, strings.Join(goLines, "\n"), rustFile, strings.Join(rustLines, "\n"))
+		}
 	}
 }
 
@@ -136,26 +262,46 @@ func runtimeFrom(t *testing.T, path string) string {
 
 // runtimeStageOf returns the stage the image actually ships.
 //
-// Identified by having no `AS <alias>` — an intermediate stage exists to be copied from and is
-// therefore named; the final one is not. Taking the last stage positionally would quietly follow
-// any stage appended after it, leaving these assertions pointed at something else while still
-// passing.
+// In a Go file, identified by having no `AS <alias>` — an intermediate stage exists to be copied
+// from and is therefore named; the final one is not. Taking the last stage positionally would
+// quietly follow any stage appended after it, leaving these assertions pointed at something else
+// while still passing. A Rust file names its target `runtime`, so there it is that stage, which
+// must also be the last: `make docker-build` passes no --target, and BuildKit then builds the last
+// stage.
 func runtimeStageOf(t *testing.T, path string) dockerfiles.Stage {
 	t.Helper()
 
-	var found []dockerfiles.Stage
+	stages := parseStages(t, path)
 
-	for _, stage := range parseStages(t, path) {
-		if stage.Name == "" {
-			found = append(found, stage)
+	if strings.Contains(path, "/docker/rust/") {
+		last := stages[len(stages)-1]
+		if last.Name != rustRuntimeStage || len(namedStages(stages, rustRuntimeStage)) != 1 {
+			t.Fatalf("%s: expected exactly one %q stage, and last; the last stage is %q",
+				path, rustRuntimeStage, last.Name)
 		}
+
+		return last
 	}
 
+	found := namedStages(stages, "")
 	if len(found) != 1 {
 		t.Fatalf("%s: expected exactly one unnamed (runtime) stage, found %d", path, len(found))
 	}
 
 	return found[0]
+}
+
+// namedStages returns the stages called name; an empty name selects the unnamed ones.
+func namedStages(stages []dockerfiles.Stage, name string) []dockerfiles.Stage {
+	var found []dockerfiles.Stage
+
+	for _, stage := range stages {
+		if stage.Name == name {
+			found = append(found, stage)
+		}
+	}
+
+	return found
 }
 
 func readFile(t *testing.T, path string) string {
@@ -175,18 +321,28 @@ func readFile(t *testing.T, path string) string {
 func buildInstructions(t *testing.T, path string) []string {
 	t.Helper()
 
-	for _, stage := range parseStages(t, path) {
-		if stage.Name != "build" {
-			continue
-		}
+	return namedStageLines(t, path, "build")
+}
 
-		result := make([]string, 0, len(stage.Instructions)+1)
-		result = append(result, "FROM --platform="+stage.Platform+" "+stage.Image)
+// namedStageLines returns one named stage, its FROM included, one instruction per entry: nothing
+// when the file has no such stage, and a failure when it has more than one.
+func namedStageLines(t *testing.T, path, name string) []string {
+	t.Helper()
 
-		return append(result, instructionLines(stage)...)
+	found := namedStages(parseStages(t, path), name)
+	if len(found) == 0 {
+		return nil
 	}
 
-	return nil
+	if len(found) > 1 {
+		t.Fatalf("%s: %d stages are named %q", path, len(found), name)
+	}
+
+	stage := found[0]
+	result := make([]string, 0, len(stage.Instructions)+1)
+	result = append(result, "FROM --platform="+stage.Platform+" "+stage.Image)
+
+	return append(result, instructionLines(stage)...)
 }
 
 // baseImages returns the base image of every stage, as written.
@@ -238,17 +394,24 @@ func instructionLines(stage dockerfiles.Stage) []string {
 func TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt(t *testing.T) {
 	t.Parallel()
 
-	want := composeprobe.DefaultPluginPath
-	runtime := runtimeStage(t, agentComposeDockerfile)
+	for _, pair := range agentPairs {
+		t.Run(pair.name, func(t *testing.T) {
+			t.Parallel()
 
-	for _, line := range runtime {
-		if strings.HasPrefix(line, "COPY ") && strings.HasSuffix(line, want) {
-			return
-		}
+			want := pair.pluginPath(t)
+			runtime := runtimeStage(t, pair.compose)
+
+			for _, line := range runtime {
+				if strings.HasPrefix(line, "COPY ") && strings.HasSuffix(line, " "+want) {
+					return
+				}
+			}
+
+			t.Errorf("no COPY in the runtime stage of %s installs the Compose plugin at %s, "+
+				"which is where the agent's default plugin path says it is:\n%s",
+				pair.compose, want, strings.Join(runtime, "\n"))
+		})
 	}
-
-	t.Errorf("no COPY in the runtime stage installs the Compose plugin at %s, which is where "+
-		"composeprobe.DefaultPluginPath says it is:\n%s", want, strings.Join(runtime, "\n"))
 }
 
 // TestDefaultAgentShipsNoComposeTooling: Compose refresh is opt-in, and the opt-in is the image.
@@ -259,11 +422,13 @@ func TestDefaultAgentShipsNoComposeTooling(t *testing.T) {
 
 	tooling := regexp.MustCompile(`(^|[\s/])docker:\S+|compose-bin:\S+|cli-plugins`)
 
-	for _, stage := range parseStages(t, agentDockerfile) {
-		for _, line := range append([]string{"FROM " + stage.Image}, instructionLines(stage)...) {
-			if tooling.MatchString(line) {
-				t.Errorf("the default agent image references Compose tooling, which belongs only "+
-					"to agent-compose: %s", line)
+	for _, pair := range agentPairs {
+		for _, stage := range parseStages(t, pair.plain) {
+			for _, line := range append([]string{"FROM " + stage.Image}, instructionLines(stage)...) {
+				if tooling.MatchString(line) {
+					t.Errorf("the default agent image %s references Compose tooling, which "+
+						"belongs only to agent-compose: %s", pair.plain, line)
+				}
 			}
 		}
 	}

@@ -146,7 +146,13 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(&format!("exec attach {}", quote(&id)), &error))?;
+        .map_err(|error| {
+            Error::call(
+                self.daemon_host(),
+                &format!("exec attach {}", quote(&id)),
+                &error,
+            )
+        })?;
         if let Err(error) = self
             .container_exec_resize(cx, &id, options.cols, options.rows)
             .await
@@ -180,7 +186,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(&context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), &context, &error))
     }
 
     /// Whether an exec still runs, and its exit code once it has exited (`ContainerExecInspect`).
@@ -197,7 +203,7 @@ impl Client {
         let config = self.config(cx).await?;
         let state = exec::inspect(&config, exec_id, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(&context, &error))?;
+            .map_err(|error| Error::call(self.daemon_host(), &context, &error))?;
         Ok(ExecState {
             running: state.running,
             exit_code: state.exit_code.unwrap_or_default(),
@@ -232,7 +238,13 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(&format!("exec attach {}", quote(&id)), &error))?;
+        .map_err(|error| {
+            Error::call(
+                self.daemon_host(),
+                &format!("exec attach {}", quote(&id)),
+                &error,
+            )
+        })?;
         let ended = |why: crate::context::ContextError| {
             Error::new(context_kind(why), format!("exec run {}: {why}", quote(&id)))
         };
@@ -282,7 +294,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(&context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), &context, &error))
     }
 }
 

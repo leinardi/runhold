@@ -198,7 +198,7 @@ impl Client {
     async fn negotiate(&self, cx: &CallContext) -> Result<String, Error> {
         let ping = raw_get::ping(&self.config, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::bare(&error))?;
+            .map_err(|error| Error::bare(self.daemon_host(), &error))?;
         if ping.api_version.is_empty() {
             return Ok(MAX_API_VERSION.to_owned());
         }
@@ -262,7 +262,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), context, &error))
     }
 
     /// The configuration a call goes out under, a failed negotiation sending it at
@@ -287,7 +287,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_request::post(&config, path, query, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, &error))
     }
 
     /// `DELETE path?query`, as [`Client::post`].
@@ -305,7 +305,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_request::delete(&config, path, query, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, &error))
     }
 
     /// `GET /services/{id}` kept whole (moby's `ServiceInspect` without `InsertDefaults`).
@@ -318,7 +318,7 @@ impl Client {
         let config = self.config(cx).await?;
         raw_spec::inspect_service_raw(&config, id, cx.remaining(), &cx.cancellation())
             .await
-            .map_err(|error| Error::call(context, &error))
+            .map_err(|error| Error::call(self.daemon_host(), context, &error))
     }
 
     /// `POST /services/{id}/update?version=<version>` with `spec`, the one service update the
@@ -346,7 +346,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(context, &error))
+        .map_err(|error| Error::call(self.daemon_host(), context, &error))
     }
 }
 
@@ -836,5 +836,96 @@ mod negotiation_tests {
         assert!(super::has_base_path("tcp://h:2375/x"));
         assert!(!super::has_base_path("tcp://h:2375"));
         assert!(!super::has_base_path("unix:///var/run/docker.sock"));
+    }
+}
+
+/// moby's wording for a connection that could not be made (finding 86); every text is from a Go
+/// run of moby client v0.6.2's `Info` against the same hosts.
+#[cfg(test)]
+mod dial_failure_tests {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::sync::Arc;
+
+    use super::Client;
+    use crate::{CallContext, ErrorKind};
+
+    async fn info_error(host: &str) -> crate::Error {
+        let host = host.to_owned();
+        let client = Client::from_env(
+            move |name| (name == "DOCKER_HOST").then(|| host.clone()),
+            Arc::new(|| "2026-01-02T03:04:05Z".parse::<jiff::Timestamp>().unwrap()),
+        )
+        .unwrap();
+        client.info(&CallContext::new()).await.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_refused_tcp_dial_reads_as_moby_words_it() {
+        let error = info_error("tcp://127.0.0.1:1").await;
+        assert_eq!(
+            error.to_string(),
+            "docker info: Cannot connect to the Docker daemon at tcp://127.0.0.1:1. Is the docker \
+             daemon running?"
+        );
+        assert_eq!(error.kind(), ErrorKind::Unavailable);
+    }
+
+    #[tokio::test]
+    async fn a_missing_socket_reads_as_moby_words_it() {
+        let error = info_error("unix:///nonexistent/docker.sock").await;
+        assert_eq!(
+            error.to_string(),
+            "docker info: failed to connect to the docker API at unix:///nonexistent/docker.sock; \
+             check if the path is correct and if the daemon is running: dial unix \
+             /nonexistent/docker.sock: connect: no such file or directory"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_socket_nobody_listens_on_reads_as_moby_words_it() {
+        let dir = tempfile::Builder::new()
+            .prefix("rh-dial")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let path = dir.path().join("plain.sock");
+        drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        let host = format!("unix://{}", path.display());
+        let error = info_error(&host).await;
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "docker info: Cannot connect to the Docker daemon at {host}. Is the docker daemon \
+                 running?"
+            )
+        );
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test makes the closed directory the socket sits behind"
+    )]
+    #[tokio::test]
+    async fn a_socket_behind_a_closed_directory_reads_as_moby_words_it() {
+        let dir = tempfile::Builder::new()
+            .prefix("rh-dial")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let locked = dir.path().join("locked");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root reads through any mode, so the case only exists for another user.
+        if std::fs::read_dir(&locked).is_ok() {
+            return;
+        }
+        let host = format!("unix://{}", locked.join("x.sock").display());
+        let error = info_error(&host).await;
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "docker info: permission denied while trying to connect to the docker API at \
+                 {host}"
+            )
+        );
     }
 }

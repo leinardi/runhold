@@ -86,7 +86,7 @@ impl Events {
         };
         let failure = match stream.next().await {
             Some(Ok(message)) => return Ok(event(message)),
-            Some(Err(error)) => Error::bare(&error),
+            Some(Err(error)) => Error::read(&error),
             None => Error::new(ErrorKind::Unavailable, "EOF"),
         };
         self.stream = None;
@@ -125,7 +125,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::bare(&error))?;
+        .map_err(|error| Error::bare(self.daemon_host(), &error))?;
         Ok(Events {
             stream: Some(stream),
         })

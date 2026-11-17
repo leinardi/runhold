@@ -28,13 +28,17 @@
 //!   [`ENV_IMPL_CONTROLLER`] and [`ENV_IMPL_AGENT`], which must be `go` or `rust` and have no
 //!   default, and the paths from [`ENV_CONTROLLER_BINARY`] and [`ENV_AGENT_BINARY`].
 //! - **The environment is cleared** (docs/rust-port.md, finding 11). A child gets only what its
-//!   launch sets: `DOCKER_HOST` for an agent, and `RUNHOLD_DEBUG_ENDPOINTS` when asked for. No
-//!   `RUNHOLD_TEST_*` variable ever reaches it, and none from the developer's shell.
+//!   launch sets: `DOCKER_HOST` for an agent, `DOCKER_CONFIG` with the harness's `PATH` and
+//!   `HOME` for an agent that runs the Compose CLI ([`AgentEnv::Compose`]), and
+//!   `RUNHOLD_DEBUG_ENDPOINTS` when asked for. No `RUNHOLD_TEST_*` variable ever reaches it, and
+//!   nothing else from the developer's shell.
 //! - **Configuration** is a YAML file in a temporary directory, passed with `-config` to a Go
 //!   binary and `--config` to a Rust one (difference 2): the controller's address, database, auth
-//!   mode and bootstrap token; the agent's controller URL, bootstrap token and data directory.
-//! - **Readiness:** the controller answers 200 on `/readyz`; the agent is listed online, under its
-//!   node's hostname, by the controller's API.
+//!   mode and bootstrap token; the agent's controller URL, bootstrap token and data directory;
+//!   then whatever top-level sections the test adds (`extra_config`).
+//! - **Readiness:** the controller answers 200 on `/readyz`; the agent is listed by the
+//!   controller's API under the hostname it enrolls with, in the status the launch waits for
+//!   (online, or degraded for an agent whose Docker is unreachable).
 //! - **Retries.** A child that exits before it is ready (a lost port race ends that way) is
 //!   started again, on a new port, up to [`Options::attempts`] times.
 //! - **Stopping:** SIGTERM, then SIGKILL [`Options::stop_grace`] later.
@@ -285,12 +289,16 @@ pub enum Ready {
         /// What is fetched.
         url: String,
     },
-    /// The controller's API lists an online agent under `hostname`.
-    AgentOnline {
+    /// The controller's API lists an agent under `hostname` in `status`.
+    Agent {
         /// The controller's API.
         api: Api,
-        /// The node's hostname, the one the agent enrolls with.
+        /// The hostname the agent enrolls with: its node's, or this host's when its Docker is
+        /// unreachable.
         hostname: String,
+        /// [`AgentStatus::Online`], or [`AgentStatus::Degraded`] for an agent whose Docker
+        /// reports unavailable.
+        status: AgentStatus,
     },
 }
 
@@ -305,15 +313,19 @@ impl Ready {
                     Err(format!("{url} answered {status}"))
                 }
             }
-            Self::AgentOnline { api, hostname } => {
+            Self::Agent {
+                api,
+                hostname,
+                status,
+            } => {
                 let agents = api.agents(ctx).await?;
                 if agents
                     .iter()
-                    .any(|agent| agent.hostname == *hostname && agent.status == AgentStatus::Online)
+                    .any(|agent| agent.hostname == *hostname && agent.status == *status)
                 {
                     Ok(())
                 } else {
-                    Err(format!("no online agent on {hostname} in {agents:?}"))
+                    Err(format!("no {status:?} agent on {hostname} in {agents:?}"))
                 }
             }
         }
@@ -665,8 +677,26 @@ pub struct ControllerLaunch<'binary> {
     pub ping: Option<Ping>,
     /// Sets [`ENV_DEBUG_ENDPOINTS`].
     pub debug_endpoints: bool,
+    /// Top-level YAML sections appended to the config as given (`terminal:`, `maintenance:`,
+    /// `registries:`): Go's `controllerOpts` config structs, written as the loader reads them. It
+    /// must not repeat a section the launch writes (`server`, `db`, `auth`, and `agents` when
+    /// [`ControllerLaunch::ping`] is set).
+    pub extra_config: String,
+    /// The database to open instead of a fresh one in the launch's own directory: a test that
+    /// restarts a controller on the state an earlier one left (its audit trail, say) names the
+    /// same file both times.
+    pub db_path: Option<PathBuf>,
     /// The launcher's settings.
     pub options: Options,
+}
+
+/// `extra` as the end of a config: nothing when empty, otherwise ending in a newline.
+fn appended(extra: &str) -> String {
+    if extra.is_empty() || extra.ends_with('\n') {
+        extra.to_owned()
+    } else {
+        format!("{extra}\n")
+    }
 }
 
 impl ControllerLaunch<'_> {
@@ -703,6 +733,7 @@ impl ControllerLaunch<'_> {
                 quoted(&format!("{}ms", ping.timeout.as_millis())),
             );
         }
+        config.push_str(&appended(&self.extra_config));
         config
     }
 
@@ -721,7 +752,10 @@ impl ControllerLaunch<'_> {
             let port = free_port()?;
             let addr = local_addr(port);
             let config = dir.path().join(format!("controller-{attempt}.yaml"));
-            let db = dir.path().join(format!("runhold-{attempt}.db"));
+            let db = self
+                .db_path
+                .clone()
+                .unwrap_or_else(|| dir.path().join(format!("runhold-{attempt}.db")));
             std::fs::write(&config, self.config(addr, &db))
                 .map_err(|error| Error::new(format!("write {}: {error}", config.display())))?;
             let mut command = Command::new(&self.binary.path, Role::Controller.as_str())
@@ -768,27 +802,94 @@ pub struct AgentLaunch<'binary> {
     pub bootstrap_token: Secret,
     /// Its node's `DOCKER_HOST`.
     pub docker_host: String,
-    /// Its node's hostname, which it enrolls with.
+    /// The hostname it enrolls with: its node's, or [`host_hostname`] when its Docker is
+    /// unreachable.
     pub hostname: String,
+    /// The status that makes it ready: [`AgentStatus::Online`], or [`AgentStatus::Degraded`] for
+    /// an agent whose Docker reports unavailable.
+    pub ready_status: AgentStatus,
+    /// What it inherits beyond `DOCKER_HOST`.
+    pub env: AgentEnv,
+    /// Top-level YAML sections appended to the config as given (`compose_projects:`); it must
+    /// not repeat `controller` or `data_dir`.
+    pub extra_config: String,
+    /// The bearer the readiness check lists agents with: a controller in `api_tokens` mode
+    /// answers an anonymous `GET /api/agents` with 401.
+    pub api_token: Option<Secret>,
     /// The launcher's settings.
     pub options: Options,
 }
 
+/// What an agent's environment holds beyond `DOCKER_HOST`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum AgentEnv {
+    /// Nothing (finding 11): the default.
+    #[default]
+    Cleared,
+    /// What the Compose CLI it runs needs: `DOCKER_CONFIG` set to the test's directory, and
+    /// `PATH` and `HOME` from the harness's own environment, so `docker compose` resolves as it
+    /// does for the developer. Go's compose agent runs in-process and inherits the whole
+    /// environment.
+    Compose {
+        /// The Docker config directory the agent and its Compose children read.
+        docker_config: PathBuf,
+    },
+}
+
+/// This host's name, as a Go or Rust agent enrolls with it when its Docker does not answer
+/// (`os.Hostname`, `uname`).
+#[must_use]
+pub fn host_hostname() -> String {
+    rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned()
+}
+
 impl AgentLaunch<'_> {
     /// The agent's config: the controller's `ws://` URL, the bootstrap token and the data
-    /// directory.
+    /// directory, then [`AgentLaunch::extra_config`].
     #[must_use]
     pub fn config(&self, data_dir: &Path) -> String {
         let url = self.controller_url.replacen("http://", "ws://", 1);
         format!(
-            "controller:\n  url: {}\n  bootstrap_token: {}\ndata_dir: {}\n",
+            "controller:\n  url: {}\n  bootstrap_token: {}\ndata_dir: {}\n{}",
             quoted(&url),
             quoted(self.bootstrap_token.expose()),
             quoted(&data_dir.to_string_lossy()),
+            appended(&self.extra_config),
         )
     }
 
-    /// Starts the agent and waits until the controller lists it online.
+    /// The command that runs the agent on `config`, its environment taken from `lookup` where
+    /// [`AgentLaunch::env`] asks for the harness's own.
+    ///
+    /// # Errors
+    ///
+    /// A variable the launcher refuses ([`Command::env`]).
+    pub fn command(
+        &self,
+        config: &Path,
+        lookup: impl Fn(&str) -> Option<String>,
+    ) -> Result<Command, Error> {
+        let mut command = Command::new(&self.binary.path, Role::Agent.as_str())
+            .arg(self.binary.implementation.config_flag())
+            .arg(config.to_string_lossy())
+            .env("DOCKER_HOST", &self.docker_host)?
+            .secret(&self.bootstrap_token);
+        if let AgentEnv::Compose { docker_config } = &self.env {
+            command = command.env("DOCKER_CONFIG", &docker_config.to_string_lossy())?;
+            for key in ["PATH", "HOME"] {
+                if let Some(value) = lookup(key) {
+                    command = command.env(key, &value)?;
+                }
+            }
+        }
+        Ok(command)
+    }
+
+    /// Starts the agent and waits until the controller lists it in
+    /// [`AgentLaunch::ready_status`].
     ///
     /// # Errors
     ///
@@ -798,7 +899,10 @@ impl AgentLaunch<'_> {
             .prefix("runhold-it-agent-")
             .tempdir()
             .map_err(|error| Error::new(format!("agent directory: {error}")))?;
-        let api = Api::new(&self.controller_url)?;
+        let mut api = Api::new(&self.controller_url)?;
+        if let Some(token) = &self.api_token {
+            api = api.with_token(token.clone());
+        }
         let launched = launch(ctx, self.options, |attempt| {
             let data_dir = dir.path().join(format!("data-{attempt}"));
             std::fs::create_dir(&data_dir)
@@ -806,16 +910,13 @@ impl AgentLaunch<'_> {
             let config = dir.path().join(format!("agent-{attempt}.yaml"));
             std::fs::write(&config, self.config(&data_dir))
                 .map_err(|error| Error::new(format!("write {}: {error}", config.display())))?;
-            let command = Command::new(&self.binary.path, Role::Agent.as_str())
-                .arg(self.binary.implementation.config_flag())
-                .arg(config.to_string_lossy())
-                .env("DOCKER_HOST", &self.docker_host)?
-                .secret(&self.bootstrap_token);
+            let command = self.command(&config, |key| std::env::var(key).ok())?;
             Ok((
                 command,
-                Ready::AgentOnline {
+                Ready::Agent {
                     api: api.clone(),
                     hostname: self.hostname.clone(),
+                    status: self.ready_status,
                 },
             ))
         })
