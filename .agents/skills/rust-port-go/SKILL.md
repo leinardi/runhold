@@ -355,9 +355,11 @@ bugs, never into a guess.
   both on your own hyper connection with a framing the caller passes (exec start asks for the
   upgrade, `Connection: Upgrade`, `Upgrade: tcp`, `with_upgrades()`, and requires a `101`), and port
   `stdcopy.StdCopy`'s edges (a partial frame at the end dropped, stream byte 3 the daemon's error
-  once its payload is in, an unknown byte refused at its header, stdin as stdout). (bollard 0.21.1
-  source; rust-common docker-client `exec` and `logs`; a TTY prompt `\x01PROMPT>` raw on Docker
-  29.9.3)
+  once its payload is in, an unknown byte refused at its header, stdin as stdout). rust-common
+  docker-client v2.0.0 does all of this: `exec`, `logs`, and `attach::attach(config, id, framing,
+  …)`, which takes `Framing::Multiplexed` or `Framing::Raw` from the container's `Tty` → call it
+  rather than bollard's `attach_container`. (bollard 0.21.1 source; rust-common docker-client
+  `exec`, `logs` and `attach`; a TTY prompt `\x01PROMPT>` raw on Docker 29.9.3)
 - **moby client-side rewrites:** moby's client changes requests before sending them, where bollard
   sends what it is given: no `tail` for `""` or `all`; `since` (and a container's `until`) turned
   into `<seconds>.<nanoseconds>` against the wall clock and the local timezone; a service update's
@@ -376,8 +378,11 @@ bugs, never into a guess.
   `source()`, so a chain walk alone never finds the `io::Error` → map the dial's `io::ErrorKind`
   with the client's `DOCKER_HOST` (check bollard's variant first, then the source chain), keep the
   raw text for a stream that breaks after its answer, and pin each case against a Go run. moby's
-  DNS and `error during connect: <url.Error>` texts have no Rust form. (moby client v0.6.2; Runhold
-  finding 86)
+  DNS and `error during connect: <url.Error>` texts have no Rust form. rust-common docker-client
+  v2.0.0 does this: its own calls' dial errors carry moby's text, `Error::at_host(daemon_host)`
+  rewords one from a bollard call, and `connect` returns `ConnectError::Dial` for a socket it
+  cannot reach → use those, with `Config::daemon_host()`, instead of a local copy. (moby client
+  v0.6.2; Runhold finding 86)
 - **Wrapped `os.Open` errors and `bufio.Scanner`:** `fmt.Errorf("open %s: %w", path, err)` of an
   `os.Open` error names the path twice (`open <p>: open <p>: <errno>`), since the `PathError`
   already has it; a default `Scanner` fails a line of 64 KiB or more, its newline counted, with

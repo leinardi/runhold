@@ -117,8 +117,9 @@ Go files above about 600 lines are split by responsibility, not carried over who
 
 Each crate is added in the commit that first needs it, with its version pinned in `Cargo.toml` and
 `Cargo.lock` and checked by `cargo deny`. rust-common is pinned by its release tag (`v1.3.0` from
-M2, `v1.3.1` from M3 with findings 33 and 37, `v1.4.0` from M3 phase 2 with findings 50 and 55)
-with `version` its `<major>.<minor>`.
+M2, `v1.3.1` from M3 with findings 33 and 37, `v1.4.0` from M3 phase 2 with findings 50 and 55,
+`v1.5.0` from M3 phase 3, `v2.0.0` from the M3 follow-ups, finding 99) with `version` its
+`<major>.<minor>`.
 
 | Concern | Go | Rust |
 | --- | --- | --- |
@@ -229,10 +230,11 @@ Binding for every milestone, and for later changes to a reused component:
 
 Sources are pinned at the revision read when the record was written: BitGauge `9be3b0d20765`
 (`main`), SDA `9b3e2a885c13` (`master`), SSE `2b6846a0f521` (`master`), awtrix-controller
-`5893948e551f` (`main`), rust-common by tag (`v1.5.0` from M3 phase 3, after M3 phase 2's
-`v1.4.0`, `v1.3.1` and M2's `v1.3.0`, which carries M1a's `v1.2.0` additions) and make-common by
-tag (`v1.14.0`). The SDA and awtrix pins are the merges of the revisions read, with identical
-trees. A later upstream revision is taken only by updating its row.
+`5893948e551f` (`main`), rust-common by tag (`v2.0.0` from the M3 follow-ups, after M3 phase 3's
+`v1.5.0`, M3 phase 2's `v1.4.0`, `v1.3.1` and M2's `v1.3.0`, which carries M1a's `v1.2.0`
+additions) and make-common by tag (`v1.15.0` from the M3 follow-ups, after `v1.14.0`). The SDA
+and awtrix pins are the merges of the revisions read, with identical trees. A later upstream
+revision is taken only by updating its row.
 
 | Component | Source at commit | Tests | Mode | Adaptation |
 | --- | --- | --- | --- | --- |
@@ -479,6 +481,7 @@ observable effect gets a row.
 | 96 | 2026-11-17 | `.mk/integration-test.mk` exported its `RUNHOLD_TEST_*` settings globally, so every recipe's environment carried them, `make run` and `make lab-run` included. The Go agent ignores an unknown `RUNHOLD_*` variable; the Rust agent refuses one (difference 13), so `make lab-run AGENT_IMPL=rust` exited at once with `agent: load config: invalid configuration: test_agent_binary: unknown key (environment variable RUNHOLD_TEST_AGENT_BINARY)` and eight more. Found by the phase 7 lab smoke; `make run AGENT_IMPL=rust` had the same fault. | The settings are plain variables, passed only to the Go integration targets' and `rust-test-integration`'s commands, as a prefix (`GO_INTEGRATION_ENV`, `RUST_INTEGRATION_ENV`); a variable on make's command line or in the caller's environment still reaches every recipe, as make passes those on itself. The matrix and a Go integration run then passed on their settings. | M3 phase 7 |
 | 97 | 2026-11-17 | The phase 7 lab smoke ran on the host, already an active Swarm manager (`docker info`: `active`, control available; no `swarm init`). With `make lab-docker-run DOCKER_RUN_AGENT_IMAGE=rust-agent-compose`: the agent online, the inventory equal to the engine's (72 containers, 18 services), a container's log streaming and a shell session echoing in the browser (no console errors), `terminal.end` `ended_by_operator`/`exited`, a container restart (`StartedAt` moved) and a service restart (`ForceUpdate` 0 to 1). The containerized controller cannot reach the lab registry on the host's loopback (`deployments/lab/README.md`), so a digest refresh there answers `registry-error`. | The two refreshes ran on `make lab-run AGENT_IMPL=rust` (the same agent, native, after finding 96) once `make lab-bump` had moved the registry and the controller's 5-minute digest cache had expired: the Swarm refresh re-pinned `rhlab_stale-digest` (audit `from` and `to`), and the Compose refresh of `rhlab-jobs/stale` recreated its one container on the new image with `compose.yaml` unchanged (audit `refreshed`, one instance settled). Torn down with `make lab-down`; nothing left. | M3 phase 7 |
 | 98 | 2026-11-17 | Open review notes of the M3 run (`.arl/reports/`, non-blocking), gathered at its end. Phase 1's review: serde_json's `arbitrary_precision`, enabled by `runhold-protocol` for the envelope's raw numbers, applies to every crate built in the same graph, bollard's models included, and no FakeEngine test decodes an engine number under it. Phase 1 and 2's reviews of rust-common: `feature-sets.toml`'s runhold rows run past 100 columns; the README says only for `logs` that IDs are escaped in the path, though `exec`, `attach`, `stats` and `raw_spec` escape too; docker-client `v1.4.0` sends `Host: api.moby.localhost` on a unix socket, where it sent `docker`, for every consumer, and no consumer build or test was run against it. Every other non-blocking note of the run was fixed in its phase. | The first is covered in practice, not by a test: the matrix decodes the engine's numbers through bollard in the Rust agent (stats, inspect, inventory, 49 tests on each cell); M4 phase 5 adds a FakeEngine decode of a large and a fractional engine number. The rust-common notes are sibling follow-ups below. | M4 phase 5; rust-common |
+| 99 | 2026-11-17 | The M3 follow-ups run (the follow-ups section). The DinD Swarm helper, a copy in SSE's harness and in Runhold's, moved into rust-common testenv-core's `dind` feature: `up(ctx, Spec, Host, after_swarm)` with the suite's `Names`, the keep label on every resource, the keep-aware sweep and a teardown guard for a dropped bring-up; each suite keeps its own variables, sweep rules and setup step. serde-saphyr and granit-parser are pinned at `=2.0.0` in config-layer, not adapted to 2.1 (finding 68): runhold-agent's Compose scanner is built on granit-parser `=2.0.0` events (finding 81, 1,550 Go cases), and cargo cannot resolve a config-layer on serde-saphyr 2.1 (granit `^2.1`) beside it. Not applicable, with the state found: SDA's keep-aware sweep (it keeps nothing), the hand-rolled exec, logs and stats (no sibling has one), and the Host header for BitGauge and awtrix (no docker-client). Two new advisories, RUSTSEC-2026-0542 (humantime unmaintained) and RUSTSEC-2026-0543 (chrono unmaintained), failed cargo-deny on SSE and awtrix. | Maintainer: SSE replaces humantime with a port of its duration syntax (SSE #127); awtrix ignores the chrono advisory in `deny.toml` with its reason (awtrix #72). Consumer pins read `version = "2.0"`, not the planned `"2"`: `repo_meta::git_pins` requires the tag's major.minor, and Cargo reads both alike. | M3 follow-ups |
 
 ## API map
 
@@ -1187,48 +1190,76 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M5 | runhold | Controller domains | not started |
 | M6 | runhold | Integration completeness, images, CI and release | not started |
 | M7 | runhold | Cutover and cleanup | not started |
-| Follow-ups | each sibling | [Follow-ups for sibling repositories](#follow-ups-for-sibling-repositories) | not started |
+| Follow-ups | each sibling | [Follow-ups for sibling repositories](#follow-ups-for-sibling-repositories) | M3's done (2026-11-17; rust-common `v2.0.0`, make-common `v1.15.0`, Runhold on `main`, the sibling PRs open for the maintainer to merge; finding 99) |
 
 ## Follow-ups for sibling repositories
 
-Each becomes a task in that repository after the milestone that introduces it.
+Each becomes a task in that repository after the milestone that introduces it. The M3 follow-ups
+ran on 2026-11-17 (finding 99): the shared code first, released as rust-common `v2.0.0` (PR #34)
+and make-common `v1.15.0` (PR #39), then each sibling against those releases. The sibling PRs are
+leinardi/bitgauge#40, leinardi/swarm-device-access#69, leinardi/swarm-scheduler-exporter#127,
+leinardi/awtrix-controller#72 and leinardi/swarm-rootless-docker#42, open for the maintainer to
+merge; Runhold's own commits are on `main` (`fdc248ab` to `cc9760d5`).
 
 - **Shared crates and make files:**
   - BitGauge moves to rust-common `config-layer` and deletes its local raw/load/report code. SDA
     and awtrix are evaluated (their YAML loaders differ: strict two-pass, `serde_yaml_ng`).
-  - BitGauge, SDA and SSE move to make-common `rust-release.mk` and `image.mk`.
-  - Siblings that hand-roll exec, logs or stats adopt the new docker-client features.
+    **Done:** BitGauge in BG #37 (`load.rs` and `report.rs` stay as adapters on config-layer).
+    SDA and awtrix keep their loaders, config-layer would change what each accepts; the
+    evaluation is in SDA #69 and awtrix #72.
+  - BitGauge, SDA and SSE move to make-common `rust-release.mk` and `image.mk`. **Done** before
+    this run: BG #37, SDA #67, SSE #125 and awtrix #70.
+  - Siblings that hand-roll exec, logs or stats adopt the new docker-client features. **Not
+    applicable:** SSE's product code only lists, inspects and subscribes to events, and its one
+    log read (`testenv/src/socket_proxy.rs`) stays on bollard with the DinD client; no other
+    sibling reads exec, logs or stats.
   - Siblings that use bollard's `start_exec` or `logs` for TTY output move to docker-client's
     (finding 24); docker-client's own `attach` still reads through bollard's guess and moves to
-    the explicit framing too (swarm-rootless-docker and swarm-device-access use it).
+    the explicit framing too (swarm-rootless-docker and swarm-device-access use it). **Done:**
+    `attach::attach` takes the framing (rust-common `464ac1f`, PR #34); SDA #69 passes its spec's
+    `Tty`, SRD #42 `Framing::Multiplexed`.
   - Evaluate moving the DinD Swarm helper, now in SSE and Runhold, to rust-common `testenv-core`
-    (finding 9).
+    (finding 9). **Done:** testenv-core's `dind` feature (rust-common `c97ec3c`, PR #34), adopted
+    by SSE #127 and Runhold `04b94f56`.
   - rust-common `testenv-core`'s `TestHandle` gains a per-test temporary directory removed at
     cleanup (Go's `t.TempDir`); Runhold's suite keeps a `tempfile::TempDir` alive in each
-    process's cleanup until then.
+    process's cleanup until then. **Done:** `TestHandle::temp_dir` (rust-common `9144df2`),
+    used by Runhold `29b51aeb`.
   - SSE and SDA adopt rust-common `v1.3.0`'s keep-aware sweep (`HostSweep::sweep_keeping`,
     `SweepRules::decide_kept`) for their `*_KEEP_ON_FAILURE` runs, which a later run's sweep
-    removes today once stale.
+    removes today once stale. **Done** for SSE: its bring-up is testenv-core's `dind::up`, which
+    sweeps keeping kept runs (SSE #127). **Not applicable** to SDA: it has no
+    `*_KEEP_ON_FAILURE`, keeps nothing, and fails a run that leaves anything.
   - rust-common pins serde-saphyr and granit-parser at `=2.0.0`, or adapts config-layer's boolean
-    rules to 2.1 (finding 68); Runhold's lock then holds them through config-layer.
+    rules to 2.1 (finding 68); Runhold's lock then holds them through config-layer. **Done:**
+    pinned (rust-common `d8b1e14`); Runhold `fdc248ab`.
   - make-common gains a `rust-deny-shipped` target driven by a `RUST_DENY_SHIPPED` list of
     `<manifest>:<config>` pairs, which Runhold adopts with its four entries and BitGauge with its
-    one `deny-shipped.toml`.
+    one `deny-shipped.toml`. **Done:** make-common PR #39 (`v1.15.0`); Runhold `cc9760d5`, BG #40.
   - rust-common docker-client words a failed dial as moby does, as `runhold-docker` now does
-    locally (finding 86), so the siblings' errors match their Go originals too.
+    locally (finding 86), so the siblings' errors match their Go originals too. **Done:**
+    rust-common `f8305f8`; SDA #69, SSE #127 and SRD #42 word their bollard calls' dials with
+    `Error::at_host`; Runhold `66e580d5` drops its local copy.
   - rust-common `testenv-core`'s suites (SSE, SDA) count skipped tests apart
     (`TallyStyle::WithSkipped`) wherever a skip can hide an incomplete gate, as Runhold's now
-    does.
+    does. **Done:** SSE #127; SDA already did.
   - rust-common: re-wrap `feature-sets.toml`'s runhold rows to 100 columns, say in the README
     that `exec`, `attach`, `stats` and `raw_spec` escape IDs in the path as `logs` does, and run
     each consumer's build and tests against docker-client `v1.4.0`'s unix `Host` header
-    (`api.moby.localhost`, was `docker`) (finding 98).
+    (`api.moby.localhost`, was `docker`) (finding 98). **Done:** rust-common `5f5d62e` and
+    `ef2d419`; SDA, SSE, SRD and Runhold built and tested on `v2.0.0`, their Docker suites the
+    Host-header proof on a real engine. **Not applicable** to BitGauge and awtrix, which do not
+    depend on docker-client.
 - **New conventions to spread:**
   - The clippy bans new to Runhold (process spawn, and the wall-clock jiff `Zoned::now` wherever a
-    sibling lacks it) go to BitGauge, SDA, SSE and awtrix where they apply.
+    sibling lacks it) go to BitGauge, SDA, SSE and awtrix where they apply. **Done:** BG #40, SDA
+    #69, SSE #127, awtrix #72 (and awtrix's `chrono::Utc::now`).
   - The per-binary `deny-shipped-*.toml` and virtual-workspace layout are recorded in SDA's record
-    template (Runhold's own `rust-port-conventions.md` gets them in M7 phase 2).
-  - The route-table + OpenAPI 3.1 `jsonschema` parity pattern goes to BitGauge's `api/`.
+    template (Runhold's own `rust-port-conventions.md` gets them in M7 phase 2). **Done** for
+    SDA: "Conventions for later ports" in its `docs/rust-port.md` (SDA #69); Runhold's stays M7
+    phase 2.
+  - The route-table + OpenAPI 3.1 `jsonschema` parity pattern goes to BitGauge's `api/`. **Done**
+    in BG #40, from Go's `TestOpenAPIRouteParity`: Runhold has no Rust version of it yet (M4, M5).
 - **After the port, the maintainer:**
   - copies `.agents/skills/rust-port-go/` back over `~/.claude/skills/rust-port-go/` and removes
     the repo copy;
