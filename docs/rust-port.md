@@ -478,6 +478,7 @@ observable effect gets a row.
 | 95 | 2026-11-17 | The root `.dockerignore`, which the Go images build from, did not exclude the Rust workspace's `target/`: every Go image build copied it into the builder's context. At 32 GB after this phase's runs, `make go-test-image` failed with `no space left on device` during `COPY . .`. The Rust images were not affected: their own `.dockerignore`s exclude `**/target`. | `target` added to the root `.dockerignore`; `make go-test-image` then passed. | M3 phase 7 |
 | 96 | 2026-11-17 | `.mk/integration-test.mk` exported its `RUNHOLD_TEST_*` settings globally, so every recipe's environment carried them, `make run` and `make lab-run` included. The Go agent ignores an unknown `RUNHOLD_*` variable; the Rust agent refuses one (difference 13), so `make lab-run AGENT_IMPL=rust` exited at once with `agent: load config: invalid configuration: test_agent_binary: unknown key (environment variable RUNHOLD_TEST_AGENT_BINARY)` and eight more. Found by the phase 7 lab smoke; `make run AGENT_IMPL=rust` had the same fault. | The settings are plain variables, passed only to the Go integration targets' and `rust-test-integration`'s commands, as a prefix (`GO_INTEGRATION_ENV`, `RUST_INTEGRATION_ENV`); a variable on make's command line or in the caller's environment still reaches every recipe, as make passes those on itself. The matrix and a Go integration run then passed on their settings. | M3 phase 7 |
 | 97 | 2026-11-17 | The phase 7 lab smoke ran on the host, already an active Swarm manager (`docker info`: `active`, control available; no `swarm init`). With `make lab-docker-run DOCKER_RUN_AGENT_IMAGE=rust-agent-compose`: the agent online, the inventory equal to the engine's (72 containers, 18 services), a container's log streaming and a shell session echoing in the browser (no console errors), `terminal.end` `ended_by_operator`/`exited`, a container restart (`StartedAt` moved) and a service restart (`ForceUpdate` 0 to 1). The containerized controller cannot reach the lab registry on the host's loopback (`deployments/lab/README.md`), so a digest refresh there answers `registry-error`. | The two refreshes ran on `make lab-run AGENT_IMPL=rust` (the same agent, native, after finding 96) once `make lab-bump` had moved the registry and the controller's 5-minute digest cache had expired: the Swarm refresh re-pinned `rhlab_stale-digest` (audit `from` and `to`), and the Compose refresh of `rhlab-jobs/stale` recreated its one container on the new image with `compose.yaml` unchanged (audit `refreshed`, one instance settled). Torn down with `make lab-down`; nothing left. | M3 phase 7 |
+| 98 | 2026-11-17 | Open review notes of the M3 run (`.arl/reports/`, non-blocking), gathered at its end. Phase 1's review: serde_json's `arbitrary_precision`, enabled by `runhold-protocol` for the envelope's raw numbers, applies to every crate built in the same graph, bollard's models included, and no FakeEngine test decodes an engine number under it. Phase 1 and 2's reviews of rust-common: `feature-sets.toml`'s runhold rows run past 100 columns; the README says only for `logs` that IDs are escaped in the path, though `exec`, `attach`, `stats` and `raw_spec` escape too; docker-client `v1.4.0` sends `Host: api.moby.localhost` on a unix socket, where it sent `docker`, for every consumer, and no consumer build or test was run against it. Every other non-blocking note of the run was fixed in its phase. | The first is covered in practice, not by a test: the matrix decodes the engine's numbers through bollard in the Rust agent (stats, inspect, inventory, 49 tests on each cell); M4 phase 5 adds a FakeEngine decode of a large and a fractional engine number. The rust-common notes are sibling follow-ups below. | M4 phase 5; rust-common |
 
 ## API map
 
@@ -1181,7 +1182,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M1a | rust-common | `config-layer`; docker-client `exec`, `logs`, `stats`, `raw-spec`; tag v1.2.0 | done, released as rust-common `v1.2.0` |
 | M1b | make-common | `rust-release.mk` and `image.mk`; tag | done, released as make-common `v1.14.0` (`v1.14.1` fixes `rust-dist`'s copy source and refuses an empty `DOCKER_TARGETS`) |
 | M2 | runhold | Workspace beside Go, and the black-box harness | done (rust-common `v1.3.0`; findings 40, 42, 43 and 44 open for the maintainer; 41 done by the maintainer) |
-| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | in progress (phases 0 to 6 done; rust-common `v1.5.0`) |
+| M3 | runhold | Protocol and agent, the Rust agent against the Go controller | done (rust-common `v1.5.0`; the Rust agent passes the black-box suite against the Go controller, both matrix cells green; findings 45 to 98) |
 | M4 | runhold | Controller core | not started |
 | M5 | runhold | Controller domains | not started |
 | M6 | runhold | Integration completeness, images, CI and release | not started |
@@ -1213,6 +1214,15 @@ Each becomes a task in that repository after the milestone that introduces it.
   - make-common gains a `rust-deny-shipped` target driven by a `RUST_DENY_SHIPPED` list of
     `<manifest>:<config>` pairs, which Runhold adopts with its four entries and BitGauge with its
     one `deny-shipped.toml`.
+  - rust-common docker-client words a failed dial as moby does, as `runhold-docker` now does
+    locally (finding 86), so the siblings' errors match their Go originals too.
+  - rust-common `testenv-core`'s suites (SSE, SDA) count skipped tests apart
+    (`TallyStyle::WithSkipped`) wherever a skip can hide an incomplete gate, as Runhold's now
+    does.
+  - rust-common: re-wrap `feature-sets.toml`'s runhold rows to 100 columns, say in the README
+    that `exec`, `attach`, `stats` and `raw_spec` escape IDs in the path as `logs` does, and run
+    each consumer's build and tests against docker-client `v1.4.0`'s unix `Host` header
+    (`api.moby.localhost`, was `docker`) (finding 98).
 - **New conventions to spread:**
   - The clippy bans new to Runhold (process spawn, and the wall-clock jiff `Zoned::now` wherever a
     sibling lacks it) go to BitGauge, SDA, SSE and awtrix where they apply.

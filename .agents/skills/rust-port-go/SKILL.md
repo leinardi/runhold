@@ -367,6 +367,17 @@ bugs, never into a guess.
   convert the times through the injected clock, port the spec check and the normalisation before a
   raw update, trim and escape IDs, and treat the 500 as a plain failure, as Go does. (moby client
   v0.6.2 source; the 500 on Docker 29.8.1 in DinD)
+- **moby's dial-failure texts:** moby's `doRequest` rewords a connection it could not make:
+  `Cannot connect to the Docker daemon at <host>. Is the docker daemon running?` for a refused or
+  timed-out dial, `permission denied while trying to connect to the docker API at <host>`, and
+  `failed to connect to the docker API at <host>; check if the path is correct and if the daemon
+  is running: dial unix <path>: connect: no such file or directory` for a missing socket; hyper
+  passes `Connection refused (os error 111)` through, and bollard's `IOError { err }` has no
+  `source()`, so a chain walk alone never finds the `io::Error` → map the dial's `io::ErrorKind`
+  with the client's `DOCKER_HOST` (check bollard's variant first, then the source chain), keep the
+  raw text for a stream that breaks after its answer, and pin each case against a Go run. moby's
+  DNS and `error during connect: <url.Error>` texts have no Rust form. (moby client v0.6.2; Runhold
+  finding 86)
 - **Wrapped `os.Open` errors and `bufio.Scanner`:** `fmt.Errorf("open %s: %w", path, err)` of an
   `os.Open` error names the path twice (`open <p>: open <p>: <errno>`), since the `PathError`
   already has it; a default `Scanner` fails a line of 64 KiB or more, its newline counted, with
@@ -488,6 +499,14 @@ bugs, never into a guess.
 `rust-port` maps goroutines to threads or async tasks. These entries assume tokio, the usual
 choice for a Go service built on timers, network I/O and `context` cancellation.
 
+- A Rust port is faster between reads than the Go original, so a loop that sends one message
+  per read (a TTY exec pump: about 100 bytes a read under `yes`, Go and Rust alike) sends many
+  more messages a second, and a peer with a bounded, non-blocking buffer counted in messages (a Go
+  controller's 64-frame terminal sink, which ends the session `controller_overrun` when full)
+  overflows where the Go sender, slower per send, gathered more per read → measure the read sizes
+  on both before blaming the reader, then gather what arrives within a short window (2 ms, capped
+  at the frame size) into one message, and keep the per-read test by sending the next chunk after
+  the first frame. (Runhold finding 94: 4 of 8 runs overran, 0 of 8 after)
 - A blocked signal mask is per thread and inherited only by threads created later → block
   SIGTERM and SIGINT just before building the runtime, after anything that must not inherit it,
   and only on the path that serves. Go's `net.Listen` on a wildcard host is dual stack → bind
@@ -616,6 +635,12 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   its own patch, so a copied `rust-toolchain.toml` can build the release binaries with another
   compiler than the image → one exact release in the toolchain file, every CI step and the tag,
   tested patch included, bumped by hand with the `rust-std` digests. (cutover review)
+- A strict Rust config loader that refuses unknown `PREFIX_*` environment variables (where Go's
+  koanf ignored them) turns every globally exported make variable with that prefix into a start-up
+  failure of any binary a recipe runs: `export RUNHOLD_TEST_BINARY ?= …` in an included `.mk` made
+  `make run` refuse `test_binary: unknown key` → pass a suite's settings as a prefix of its own
+  commands (`$(SUITE_ENV) cargo test …`), never `export` them globally; target-specific `export`
+  works too but checkmake reads repeated lines as duplicate targets. (Runhold finding 96)
 - Version stamps via `option_env!` make a golden test need a stamped build → build a stamped copy
   once into `CARGO_TARGET_TMPDIR` behind a `OnceLock`, not in the shared target dir. (11 s once)
 - **Calibration:** an MQTT controller: Go 12 MB binary, 18 MB RSS; Rust 4.9–6.3 MB, about 5 MB.
