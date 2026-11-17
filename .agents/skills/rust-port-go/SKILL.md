@@ -199,9 +199,9 @@ bugs, never into a guess.
   against the Go loader)
 - serde-saphyr 2.1.1 with granit-parser 2.1.0 reads booleans differently from 2.0.0 (`!!bool tRuE`
   and the mixed-case forms config-layer's `GoYamlV3` rules rely on), and a fresh lock resolves
-  them → pin both at 2.0.0 (`cargo update --precise`) until config-layer adapts; run
-  config-layer's own tests against the lock the binary ships. (5 config-layer tests, runhold
-  M3 phase 4)
+  them → rust-common's config-layer pins both at `=2.0.0`, so every consumer's lock resolves
+  them there; run config-layer's own tests against the lock the binary ships. (5 config-layer
+  tests, runhold M3 phase 4)
 
 ### Logging
 

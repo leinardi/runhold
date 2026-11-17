@@ -118,10 +118,9 @@ impl Client {
             ));
         }
         match docker_client::connect(config.clone()) {
-            Ok(_)
-            | Err(docker_client::ConnectError::Client(
-                docker_client::bollard::errors::Error::SocketNotFoundError(_),
-            )) => {}
+            // A socket that cannot be dialled yet is each call's failure, as in moby, whose
+            // client dials lazily.
+            Ok(_) | Err(docker_client::ConnectError::Dial { .. }) => {}
             Err(error) => return Err(create_error(&error)),
         }
         let daemon_host = getenv("DOCKER_HOST")
