@@ -260,36 +260,16 @@ repos:
         require_serial: true
         files: '((^|/)Cargo\.(toml|lock)$|^deny\.toml$)'
       # The "must not link" rules of each product crate (docs/rust-port.md, Workspace layout), each
-      # against that crate's graph alone: cargo-deny roots the graph at the member a
-      # --manifest-path names. Bans only, so they need no network.
-      - id: cargo-deny-shipped-protocol
-        name: cargo deny (runhold-protocol graph)
-        entry: cargo deny --manifest-path crates/runhold-protocol/Cargo.toml --config deny-shipped-protocol.toml check bans
+      # against that crate's graph alone: make-common's rust-deny-shipped runs cargo-deny once per
+      # RUST_DENY_SHIPPED pair in the Makefile, rooted at the member its --manifest-path names.
+      # Bans only, so they need no network.
+      - id: cargo-deny-shipped
+        name: cargo deny (shipped graphs)
+        entry: make rust-deny-shipped
         language: system
         pass_filenames: false
         require_serial: true
-        files: '(^|/)Cargo\.(toml|lock)$|^deny(-shipped-protocol)?\.toml$'
-      - id: cargo-deny-shipped-docker
-        name: cargo deny (runhold-docker graph)
-        entry: cargo deny --manifest-path crates/runhold-docker/Cargo.toml --config deny-shipped-docker.toml check bans
-        language: system
-        pass_filenames: false
-        require_serial: true
-        files: '(^|/)Cargo\.(toml|lock)$|^deny(-shipped-docker)?\.toml$'
-      - id: cargo-deny-shipped-agent
-        name: cargo deny (runhold-agent graph)
-        entry: cargo deny --manifest-path crates/runhold-agent/Cargo.toml --config deny-shipped-agent.toml check bans
-        language: system
-        pass_filenames: false
-        require_serial: true
-        files: '(^|/)Cargo\.(toml|lock)$|^deny(-shipped-agent)?\.toml$'
-      - id: cargo-deny-shipped-controller
-        name: cargo deny (runhold-controller graph)
-        entry: cargo deny --manifest-path crates/runhold-controller/Cargo.toml --config deny-shipped-controller.toml check bans
-        language: system
-        pass_filenames: false
-        require_serial: true
-        files: '(^|/)Cargo\.(toml|lock)$|^deny(-shipped-controller)?\.toml$'
+        files: '((^|/)Cargo\.(toml|lock)$|^deny(-shipped-[a-z]+)?\.toml$|^Makefile$|^\.mk/rust\.mk$)'
       # The Rust meta-tests (make rust-meta-tests). Like the Go ones, their inputs are spread over
       # the tree and a deletion-only commit passes no file at all: always_run, on one stage.
       - id: rust-meta-tests

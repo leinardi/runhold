@@ -23,7 +23,8 @@
 #
 #   cargo deny --manifest-path crates/runhold-agent/Cargo.toml --config deny-shipped-agent.toml check bans
 #
-# (the cargo-deny-shipped-agent pre-commit hook). cargo-deny implies --workspace only for a virtual
+# (make rust-deny-shipped, for this file's RUST_DENY_SHIPPED pair in the Makefile, and the
+# cargo-deny-shipped pre-commit hook). cargo-deny implies --workspace only for a virtual
 # manifest; a member's manifest roots the graph at that crate, and exclude-dev leaves its
 # dev-dependencies out, so what remains is what cargo builds for it. The deny list is the crate's
 # "must not link" cell of the layout table, plus the test crates.

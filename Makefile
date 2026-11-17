@@ -85,6 +85,15 @@ DOCKER_BUILD_CMD ?= docker buildx build --load
 # The design-system page make demo-parity-servers points at.
 PARITY_PROTOTYPE_PAGE := ui_kits/console/index.html
 
+# The "must not link" rules of each product crate (docs/rust-port.md, Workspace layout), held by
+# rust-deny-shipped (the hook and CI) against that crate's graph alone: cargo-deny roots the graph
+# at the member a --manifest-path names. One <manifest>:<config> pair per crate, one per line (a
+# continued line holding a colon reads as a rule to checkmake).
+RUST_DENY_SHIPPED := crates/runhold-protocol/Cargo.toml:deny-shipped-protocol.toml
+RUST_DENY_SHIPPED += crates/runhold-docker/Cargo.toml:deny-shipped-docker.toml
+RUST_DENY_SHIPPED += crates/runhold-agent/Cargo.toml:deny-shipped-agent.toml
+RUST_DENY_SHIPPED += crates/runhold-controller/Cargo.toml:deny-shipped-controller.toml
+
 # Drop-in runtime defaults for `make go-run` / `make docker-run-*`
 ARGS ?=
 

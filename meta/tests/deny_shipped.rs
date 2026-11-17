@@ -22,8 +22,10 @@
 //!
 //! - Each product crate has `deny-shipped-<crate>.toml`, with `exclude-dev = true`, whose `deny`
 //!   list is exactly its layout-table cell, read from `docs/rust-port.md`, plus the test crates.
-//! - Each has a pre-commit hook running
-//!   `cargo deny --manifest-path crates/runhold-<crate>/Cargo.toml --config deny-shipped-<crate>.toml check bans`.
+//! - The `Makefile`'s `RUST_DENY_SHIPPED` names each exactly once, as the pair
+//!   `crates/runhold-<crate>/Cargo.toml:deny-shipped-<crate>.toml`, and nothing else: make-common's
+//!   `rust-deny-shipped` runs `cargo deny --manifest-path <manifest> --config <config> check bans`
+//!   for each pair, and the `cargo-deny-shipped` pre-commit hook runs that target.
 //! - cargo-deny itself, run offline on a `ScratchRepo` workspace of path crates through the real
 //!   agent file, fails a direct and a transitive ban and passes a dev-only one, so the scoping the
 //!   files rely on is proved on every run, not only when the branch was chosen. It is a gated tool:
@@ -46,6 +48,11 @@ const TEST_CRATES: &[&str] = &["meta", "testenv", "repo-meta", "testenv-core"];
 
 const RECORD: &str = "docs/rust-port.md";
 const PRE_COMMIT_CONFIG: &str = ".pre-commit-config.yaml";
+const MAKEFILE: &str = "Makefile";
+
+/// The hook that checks every shipped graph, and what it runs.
+const HOOK_ID: &str = "cargo-deny-shipped";
+const HOOK_ENTRY: &str = "make rust-deny-shipped";
 
 const GATE: Gate = Gate {
     require_env: "RUNHOLD_REQUIRE_TOOLS",
@@ -58,15 +65,40 @@ fn deny_file(short: &str) -> String {
     format!("deny-shipped-{short}.toml")
 }
 
-fn hook_id(short: &str) -> String {
-    format!("cargo-deny-shipped-{short}")
+fn manifest(short: &str) -> String {
+    format!("crates/runhold-{short}/Cargo.toml")
 }
 
-fn hook_entry(short: &str) -> String {
-    format!(
-        "cargo deny --manifest-path crates/runhold-{short}/Cargo.toml --config {} check bans",
-        deny_file(short)
-    )
+/// The words of `RUST_DENY_SHIPPED` as the Makefile builds it: an assignment (`:=`, `=` or `?=`)
+/// sets the list and `+=` appends to it, a backslash-continued line joined; `None` when the
+/// Makefile assigns it nowhere.
+fn makefile_pairs(makefile: &str) -> Option<Vec<String>> {
+    let mut pairs: Option<Vec<String>> = None;
+    let mut lines = makefile.lines();
+    while let Some(line) = lines.next() {
+        let Some(rest) = line.strip_prefix("RUST_DENY_SHIPPED") else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let Some((append, value)) = [("+=", true), (":=", false), ("?=", false), ("=", false)]
+            .iter()
+            .find_map(|(operator, append)| {
+                rest.strip_prefix(operator).map(|value| (*append, value))
+            })
+        else {
+            continue;
+        };
+        let mut value = value.to_owned();
+        while let Some(continued) = value.trim_end().strip_suffix('\\') {
+            value = format!("{continued} {}", lines.next().unwrap_or_default());
+        }
+        let words = value.split_whitespace().map(str::to_owned);
+        match (&mut pairs, append) {
+            (Some(list), true) => list.extend(words),
+            _ => pairs = Some(words.collect()),
+        }
+    }
+    pairs
 }
 
 /// The "must not link" cell of each product crate in the record's layout table, by short name.
@@ -148,15 +180,37 @@ fn deny_file_problems(
     problems
 }
 
-/// Every rule over the record's text, a reader of the deny files and the pre-commit hooks (id and
-/// entry).
+/// Every rule over the record's text, a reader of the deny files, the Makefile's
+/// `RUST_DENY_SHIPPED` words and the pre-commit hooks (id and entry).
 fn problems(
     record: &str,
     read: &dyn Fn(&str) -> Option<String>,
+    pairs: Option<&[String]>,
     hooks: &[(String, String)],
 ) -> Vec<String> {
     let cells = layout_cells(record);
     let mut problems = Vec::new();
+    let Some(pairs) = pairs else {
+        return vec![format!("{MAKEFILE} does not set RUST_DENY_SHIPPED")];
+    };
+    for pair in pairs {
+        let named = PRODUCT_CRATES
+            .iter()
+            .any(|short| *pair == format!("{}:{}", manifest(short), deny_file(short)));
+        if !named {
+            problems.push(format!(
+                "{MAKEFILE}'s RUST_DENY_SHIPPED names {pair:?}, which is no product crate's \
+                 <manifest>:<deny file> pair"
+            ));
+        }
+    }
+    match hooks.iter().find(|(hook, _)| hook == HOOK_ID) {
+        None => problems.push(format!("{PRE_COMMIT_CONFIG} has no {HOOK_ID} hook")),
+        Some((_, entry)) if entry != HOOK_ENTRY => problems.push(format!(
+            "{PRE_COMMIT_CONFIG}'s {HOOK_ID} runs {entry:?}, not {HOOK_ENTRY:?}"
+        )),
+        Some(_) => {}
+    }
     for short in PRODUCT_CRATES {
         let Some((_, cell)) = cells.iter().find(|(name, _)| name == short) else {
             problems.push(format!(
@@ -177,14 +231,15 @@ fn problems(
             read(&origin).as_deref(),
             &expected,
         ));
-        let id = hook_id(short);
-        match hooks.iter().find(|(hook, _)| *hook == id) {
-            None => problems.push(format!("{PRE_COMMIT_CONFIG} has no {id} hook")),
-            Some((_, entry)) if *entry != hook_entry(short) => problems.push(format!(
-                "{PRE_COMMIT_CONFIG}'s {id} runs {entry:?}, not {:?}",
-                hook_entry(short)
+        let wanted = format!("{}:{origin}", manifest(short));
+        match pairs.iter().filter(|pair| **pair == wanted).count() {
+            0 => problems.push(format!(
+                "{MAKEFILE}'s RUST_DENY_SHIPPED does not name {wanted:?}"
             )),
-            Some(_) => {}
+            1 => {}
+            times => problems.push(format!(
+                "{MAKEFILE}'s RUST_DENY_SHIPPED names {wanted:?} {times} times"
+            )),
         }
     }
     problems
@@ -192,6 +247,10 @@ fn problems(
 
 fn repo_read(file: &str) -> Option<String> {
     meta::repo().try_read(file).ok()
+}
+
+fn repo_pairs() -> Option<Vec<String>> {
+    makefile_pairs(&meta::repo().read(MAKEFILE))
 }
 
 fn repo_hooks() -> Vec<(String, String)> {
@@ -213,18 +272,51 @@ fn repo_hooks() -> Vec<(String, String)> {
 }
 
 #[test]
-fn every_product_crate_has_its_deny_file_and_hook() {
-    let problems = problems(&meta::repo().read(RECORD), &repo_read, &repo_hooks());
+fn every_product_crate_has_its_deny_file_and_pair() {
+    let problems = problems(
+        &meta::repo().read(RECORD),
+        &repo_read,
+        repo_pairs().as_deref(),
+        &repo_hooks(),
+    );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// The Makefile's list is read as make builds it: continued lines joined, `+=` appended, any
+/// other assignment replacing what came before.
+#[test]
+fn the_pairs_are_read_from_the_makefile() {
+    assert_eq!(
+        makefile_pairs("X := 1\nRUST_DENY_SHIPPED := \\\n  a:b \\\n  c:d\nY := 2\n"),
+        Some(vec!["a:b".to_owned(), "c:d".to_owned()])
+    );
+    assert_eq!(
+        makefile_pairs("RUST_DENY_SHIPPED ?= a:b\n"),
+        Some(vec!["a:b".to_owned()])
+    );
+    assert_eq!(
+        makefile_pairs("RUST_DENY_SHIPPED := a:b\nRUST_DENY_SHIPPED += c:d\n"),
+        Some(vec!["a:b".to_owned(), "c:d".to_owned()])
+    );
+    assert_eq!(
+        makefile_pairs("RUST_DENY_SHIPPED := a:b\nRUST_DENY_SHIPPED := c:d\n"),
+        Some(vec!["c:d".to_owned()])
+    );
+    assert_eq!(makefile_pairs("RUST_DENY_SHIPPED_X := a:b\n"), None);
+    assert_eq!(
+        repo_pairs().map(|pairs| pairs.len()),
+        Some(PRODUCT_CRATES.len())
+    );
+}
+
 /// The controls: a crate removed from a deny list, a ban the table does not name, a missing file,
-/// a missing or altered hook, `exclude-dev` dropped, and an emptied or missing layout row are each
-/// reported.
+/// `exclude-dev` dropped, and an emptied or missing layout row are each reported.
 #[test]
 fn each_broken_rule_is_reported() {
     let record = meta::repo().read(RECORD);
     let hooks = repo_hooks();
+    let pairs = repo_pairs().unwrap_or_else(|| panic!("{MAKEFILE} does not set RUST_DENY_SHIPPED"));
+    let pairs = Some(pairs.as_slice());
     let agent =
         repo_read("deny-shipped-agent.toml").unwrap_or_else(|| panic!("read the agent file"));
     let with_agent = |text: String| {
@@ -250,7 +342,7 @@ fn each_broken_rule_is_reported() {
         "",
     );
     assert_eq!(
-        problems(&record, &with_agent(dropped), &hooks),
+        problems(&record, &with_agent(dropped), pairs, &hooks),
         ["deny-shipped-agent.toml does not deny lettre"]
     );
     let extra = mutated(
@@ -259,14 +351,14 @@ fn each_broken_rule_is_reported() {
         "deny = [\n    { name = \"serde\" },\n",
     );
     assert_eq!(
-        problems(&record, &with_agent(extra), &hooks),
+        problems(&record, &with_agent(extra), pairs, &hooks),
         [
             "deny-shipped-agent.toml denies serde, which neither the layout table nor the test crates name"
         ]
     );
     let dev = mutated(&agent, "exclude-dev = true", "exclude-dev = false");
     assert_eq!(
-        problems(&record, &with_agent(dev), &hooks),
+        problems(&record, &with_agent(dev), pairs, &hooks),
         ["deny-shipped-agent.toml does not set [graph] exclude-dev = true"]
     );
     let missing = |file: &str| {
@@ -277,42 +369,14 @@ fn each_broken_rule_is_reported() {
         }
     };
     assert_eq!(
-        problems(&record, &missing, &hooks),
+        problems(&record, &missing, pairs, &hooks),
         ["deny-shipped-controller.toml is missing"]
-    );
-
-    let without: Vec<(String, String)> = hooks
-        .iter()
-        .filter(|(id, _)| id != "cargo-deny-shipped-docker")
-        .cloned()
-        .collect();
-    assert_eq!(
-        problems(&record, &repo_read, &without),
-        [".pre-commit-config.yaml has no cargo-deny-shipped-docker hook"]
-    );
-    let altered: Vec<(String, String)> = hooks
-        .iter()
-        .map(|(id, entry)| {
-            if id == "cargo-deny-shipped-protocol" {
-                (
-                    id.clone(),
-                    entry.replace("--manifest-path crates/runhold-protocol/Cargo.toml ", ""),
-                )
-            } else {
-                (id.clone(), entry.clone())
-            }
-        })
-        .collect();
-    assert_eq!(
-        problems(&record, &repo_read, &altered).len(),
-        1,
-        "an altered hook"
     );
 
     // The table's cell emptied: the crate no longer names what it must not link, and every ban
     // its file still carries is one the table does not name.
     let emptied = mutated(&record, "| tokio, bollard, sqlx |", "| |");
-    let reported = problems(&emptied, &repo_read, &hooks);
+    let reported = problems(&emptied, &repo_read, pairs, &hooks);
     assert!(
         reported
             .iter()
@@ -325,8 +389,81 @@ fn each_broken_rule_is_reported() {
         "| `crates/runhold-dockr` |",
     );
     assert_eq!(
-        problems(&no_row, &repo_read, &hooks),
+        problems(&no_row, &repo_read, pairs, &hooks),
         ["docs/rust-port.md has no layout row for crates/runhold-docker"]
+    );
+}
+
+/// The controls of the hook and the Makefile's list: a missing or altered hook, and a pair
+/// missing, repeated, mismatched or not set at all, are each reported.
+#[test]
+fn each_broken_pair_or_hook_is_reported() {
+    let record = meta::repo().read(RECORD);
+    let hooks = repo_hooks();
+    let pairs = repo_pairs().unwrap_or_else(|| panic!("{MAKEFILE} does not set RUST_DENY_SHIPPED"));
+    let without: Vec<(String, String)> = hooks
+        .iter()
+        .filter(|(id, _)| id != HOOK_ID)
+        .cloned()
+        .collect();
+    assert_eq!(
+        problems(&record, &repo_read, Some(&pairs), &without),
+        [".pre-commit-config.yaml has no cargo-deny-shipped hook"]
+    );
+    let altered: Vec<(String, String)> = hooks
+        .iter()
+        .map(|(id, entry)| {
+            if id == HOOK_ID {
+                (id.clone(), "make rust-deny".to_owned())
+            } else {
+                (id.clone(), entry.clone())
+            }
+        })
+        .collect();
+    assert_eq!(
+        problems(&record, &repo_read, Some(&pairs), &altered),
+        [
+            ".pre-commit-config.yaml's cargo-deny-shipped runs \"make rust-deny\", not \"make rust-deny-shipped\""
+        ]
+    );
+
+    let docker = "crates/runhold-docker/Cargo.toml:deny-shipped-docker.toml";
+    let edited = |edit: &dyn Fn(&mut Vec<String>)| {
+        let mut edited = pairs.clone();
+        edit(&mut edited);
+        edited
+    };
+    let dropped = edited(&|pairs| pairs.retain(|pair| pair != docker));
+    assert_eq!(
+        problems(&record, &repo_read, Some(&dropped), &hooks),
+        [format!(
+            "Makefile's RUST_DENY_SHIPPED does not name {docker:?}"
+        )]
+    );
+    let twice = edited(&|pairs| pairs.push(docker.to_owned()));
+    assert_eq!(
+        problems(&record, &repo_read, Some(&twice), &hooks),
+        [format!(
+            "Makefile's RUST_DENY_SHIPPED names {docker:?} 2 times"
+        )]
+    );
+    let swapped = edited(&|pairs| {
+        for pair in pairs.iter_mut() {
+            if pair == docker {
+                "crates/runhold-docker/Cargo.toml:deny-shipped-agent.toml".clone_into(pair);
+            }
+        }
+    });
+    assert_eq!(
+        problems(&record, &repo_read, Some(&swapped), &hooks),
+        [
+            "Makefile's RUST_DENY_SHIPPED names \"crates/runhold-docker/Cargo.toml:deny-shipped-agent.toml\", which is no product crate's <manifest>:<deny file> pair".to_owned(),
+            format!("Makefile's RUST_DENY_SHIPPED does not name {docker:?}"),
+        ]
+    );
+    assert_eq!(
+        problems(&record, &repo_read, None, &hooks),
+        ["Makefile does not set RUST_DENY_SHIPPED"]
     );
 }
 

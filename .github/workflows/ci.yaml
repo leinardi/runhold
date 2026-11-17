@@ -84,7 +84,7 @@ jobs:
       # M6 phase 4 moves them to the Rust job (docs/rust-port.md, Reuse ledger, Workflows).
       - name: Run every pre-commit hook on every file
         env:
-          SKIP: go-test-product,meta-tests,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,web-eslint,web-typecheck,web-test,cargo-fmt,cargo-clippy,cargo-doc,cargo-test,cargo-deny,cargo-deny-shipped-protocol,cargo-deny-shipped-docker,cargo-deny-shipped-agent,cargo-deny-shipped-controller,rust-meta-tests,sqlx-prepare-check,cargo-machete
+          SKIP: go-test-product,meta-tests,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,web-eslint,web-typecheck,web-test,cargo-fmt,cargo-clippy,cargo-doc,cargo-test,cargo-deny,cargo-deny-shipped,rust-meta-tests,sqlx-prepare-check,cargo-machete
         run: pre-commit run --all-files --show-diff-on-failure
 
       # pre-commit fails a hook that modifies a tracked file, which covers the auto-fixing hooks
