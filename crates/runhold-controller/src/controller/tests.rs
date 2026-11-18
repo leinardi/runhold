@@ -21,7 +21,13 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use super::{CONFIG_EXIT_CODE, prepare};
+use std::sync::Arc;
+
+use clock::FakeClock;
+
+use super::{CONFIG_EXIT_CODE, RunError, prepare, run};
+use crate::config::ControllerConfig;
+use crate::db::{self, DbError};
 
 /// What `prepare` answered and wrote.
 fn prepared(args: &[&str], environment: &[(&str, &str)]) -> (Option<ExitCode>, String, String) {
@@ -86,4 +92,30 @@ fn the_defaults_run() {
     let (code, stdout, stderr) = prepared(&[], &[("RUNHOLD_AUTH__MODE", "none")]);
     assert_eq!(code, None, "{stderr}");
     assert!(stdout.is_empty() && stderr.is_empty());
+}
+
+/// Startup migrates the database before it serves, so a volume the Go controller migrated stops
+/// the controller with the fresh-volume fix rather than running on a schema it does not know
+/// (difference 11).
+#[tokio::test]
+async fn a_database_the_go_controller_migrated_stops_startup() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path().join("runhold.db");
+    let pool = db::open(&path).await.expect("the database opens");
+    sqlx::raw_sql("CREATE TABLE goose_db_version (id INTEGER PRIMARY KEY, version_id INTEGER)")
+        .execute(&pool)
+        .await
+        .expect("Go's migration table is created");
+    pool.close().await;
+    let mut config = ControllerConfig::default();
+    config.db.path = path;
+    let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
+    let error = run(config, clock)
+        .await
+        .expect_err("Go's database is refused");
+    assert!(
+        matches!(error, RunError::Db(DbError::GoDatabase)),
+        "{error:?}"
+    );
+    assert!(error.to_string().contains("fresh volume"), "{error}");
 }

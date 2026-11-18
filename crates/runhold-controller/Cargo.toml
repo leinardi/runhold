@@ -44,6 +44,9 @@ jiff = { version = "0.2.45", default-features = false, features = ["std", "tzdb-
 # The wire types and the credential redaction every log line goes through.
 runhold-protocol = { path = "../runhold-protocol" }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+# The database: one SQLite connection, the embedded baseline migration and the compile-checked
+# queries (decision 10, difference 11).
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
 # The runtime, SIGTERM and the shutdown budget.
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }

@@ -61,6 +61,9 @@ allow = [
     # webpki-roots: Mozilla's CA root list, as data, under reqwest's rustls-tls. A permissive data
     # licence that places no condition on the software that embeds the list.
     "CDLA-Permissive-2.0",
+    # foldhash: through hashbrown under sqlx-core, the controller's database layer. Zlib is a
+    # permissive licence compatible with GPL-3.0.
+    "Zlib",
 ]
 confidence-threshold = 0.9
 

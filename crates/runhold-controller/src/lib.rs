@@ -28,6 +28,7 @@
 pub mod cli;
 pub mod config;
 pub mod controller;
+pub mod db;
 pub mod logger;
 pub mod metrics;
 pub mod shutdown;

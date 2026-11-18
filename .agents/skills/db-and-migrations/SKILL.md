@@ -60,6 +60,31 @@ then runs `Down`.
 
 ---
 
+## 5. The Rust controller (`crates/runhold-controller`)
+
+While the port runs, both controllers exist; the Go rules above stay for Go.
+
+- **One baseline.** `crates/runhold-controller/migrations/0001_baseline.sql` is the schema Go's
+  goose migrations build, generated from Go, never hand-edited. The test
+  `the_baseline_builds_the_schema_go_migrations_build` compares it with
+  `testenv/fixtures/db/schema.json`, which a Go run writes; a Go migration added during the port
+  regenerates both (the M4 phase 2 commit body holds the generator). A database carrying
+  `goose_db_version` is refused at startup (difference 11).
+- **Forward only** (finding 12): a new migration is `NNNN_short_name.sql`, the next number, with
+  no `.down.sql`. Never edit one already committed.
+- **A data migration is tested from the version before it:** `db::testing::at_version(n, seed)`
+  migrates a fresh in-memory database up to `n` and runs the seed, the test calls
+  `db::migrate`, then asserts on what the migration made of the seed. `db::testing::memory()` is
+  a fresh, fully migrated database for every other test.
+- **Queries** are `sqlx::query!`/`query_as!`/`query_scalar!`, checked against the committed
+  `.sqlx/` cache (`SQLX_OFFLINE=true`). After adding or changing a query or a migration, run
+  `make sqlx-prepare`; the `sqlx-prepare-check` hook fails a stale cache. `.sqlx/` is never
+  hand-edited. Runtime `sqlx::query` is for tests that introspect the schema.
+- **One connection** with Go's pragmas (`db::open`): a second connection or a pool size change
+  is a decision, not a tuning.
+
+---
+
 ## Checklist
 
 - [ ] New migration `NNN_*.sql` with working Up **and** Down; old migrations untouched
@@ -68,3 +93,5 @@ then runs `Down`.
 - [ ] Queries via sqlc annotations; no SQL strings in handlers/services
 - [ ] `sqlcgen/` regenerated (hook), never edited
 - [ ] `make verify-go` green; fix and re-run until it is
+- [ ] Rust: a forward-only migration, an `at_version` test for a data migration, `make sqlx-prepare`
+      run, `make verify-rust` green

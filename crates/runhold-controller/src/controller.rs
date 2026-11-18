@@ -25,7 +25,8 @@
 //! Startup follows `run` in `main.go`: the credential files are checked (`checkAuthFiles`) after
 //! the logger and before the database opens, then the database, the auditor, the server and its
 //! background work, then the listener. Each is added, in that order, by the phase that ports it
-//! (docs/rust-port.md, M4): the database in phase 2, the credential check in phase 3, the HTTP
+//! (docs/rust-port.md, M4): the database in phase 2 (opened, then migrated once the signals are
+//! watched, as Go's), the credential check in phase 3, the HTTP
 //! server in phase 4, the agent hub in phase 5, the operations and the auditor in phase 6 and the
 //! terminals in phase 7.
 //! Maintenance and notifications are M5's, and their shutdown steps stay empty until then.
@@ -37,10 +38,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clock::{Clock, SystemClock};
+use sqlx::SqlitePool;
 use tokio::time::Instant;
 
 use crate::cli::{self, CliError, Parsed};
 use crate::config::{self, ControllerConfig};
+use crate::db;
 use crate::logger::{self, Output};
 use crate::shutdown::{self, Budgets, StepError, Target};
 
@@ -133,15 +136,28 @@ pub enum RunError {
     /// SIGINT or SIGTERM could not be watched.
     #[error("watch signals: {0}")]
     Signals(#[source] std::io::Error),
+    /// The database could not be opened or migrated.
+    #[error(transparent)]
+    Db(#[from] db::DbError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
     Shutdown(#[from] shutdown::ShutdownError),
 }
 
 /// The controller from startup to the end of its shutdown sequence.
-async fn run(_config: ControllerConfig, _clock: Arc<dyn Clock>) -> Result<(), RunError> {
-    let controller = Controller::default();
+async fn run(config: ControllerConfig, _clock: Arc<dyn Clock>) -> Result<(), RunError> {
+    let database = db::open(&config.db.path).await?;
+    let result = serve(&database).await;
+    // Last, as Go's deferred Close: the shutdown sequence settles everything that writes first.
+    database.close().await;
+    result
+}
+
+/// The controller from a database that opened to the end of its shutdown sequence.
+async fn serve(database: &SqlitePool) -> Result<(), RunError> {
     let signal = shutdown_signal().map_err(RunError::Signals)?;
+    db::migrate(database).await?;
+    let controller = Controller::default();
     signal.await;
     tracing::info!("shutdown signal received");
     shutdown::run(&controller, Budgets::default()).await?;
