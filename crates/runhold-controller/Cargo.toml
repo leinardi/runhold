@@ -33,16 +33,30 @@ name = "controller"
 path = "src/main.rs"
 
 [dependencies]
+# HTTP Basic credentials, decoded as Go's base64.StdEncoding reads them.
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+# The local admin's password file: Go's bcrypt hashes, verified with Blowfish's key schedule.
+bcrypt = { version = "0.19.3", default-features = false, features = ["alloc", "zeroize"] }
 # The command line, behind the single-dash pre-scan (difference 2).
 clap = { version = "4.6.7", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
 # The wall clock, built once in main and injected everywhere else.
 clock.workspace = true
 # The layered loader: the YAML file and the environment merged and typed key by key.
 config-layer.workspace = true
+# The agent token's 256 random bits and the verified-password cache's key (difference 10).
+getrandom = { version = "0.4.3", default-features = false }
+# The verified-password cache: an HMAC-SHA256 of the password, never the password.
+hmac = { version = "0.13.0", default-features = false }
+# The request view the auth checks and the client IP resolver read.
+http = { version = "1.5.0", default-features = false, features = ["std"] }
 # The system's zoneinfo, which maintenance.timezone is checked against as Go's LoadLocation reads it.
 jiff = { version = "0.2.45", default-features = false, features = ["std", "tzdb-zoneinfo"] }
 # The wire types and the credential redaction every log line goes through.
 runhold-protocol = { path = "../runhold-protocol" }
+# The agent token's digest at rest (difference 10) and the HMAC's hash.
+sha2 = { version = "0.11.1", default-features = false }
+# Constant-time comparison of every credential.
+subtle = { version = "2.6.1", default-features = false }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
 # The database: one SQLite connection, the embedded baseline migration and the compile-checked
 # queries (decision 10, difference 11).

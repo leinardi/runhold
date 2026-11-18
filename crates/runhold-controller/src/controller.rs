@@ -41,6 +41,7 @@ use clock::{Clock, SystemClock};
 use sqlx::SqlitePool;
 use tokio::time::Instant;
 
+use crate::auth;
 use crate::cli::{self, CliError, Parsed};
 use crate::config::{self, ControllerConfig};
 use crate::db;
@@ -133,6 +134,9 @@ fn prepare(
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum RunError {
+    /// A credential file of the configured auth mode cannot authenticate anyone.
+    #[error(transparent)]
+    AuthFiles(#[from] auth::AuthFilesError),
     /// SIGINT or SIGTERM could not be watched.
     #[error("watch signals: {0}")]
     Signals(#[source] std::io::Error),
@@ -146,6 +150,9 @@ pub enum RunError {
 
 /// The controller from startup to the end of its shutdown sequence.
 async fn run(config: ControllerConfig, _clock: Arc<dyn Clock>) -> Result<(), RunError> {
+    // Go's loadConfig ends with this check, so a controller that could authenticate nobody
+    // stops before it opens the database.
+    auth::check_auth_files(&config.auth)?;
     let database = db::open(&config.db.path).await?;
     let result = serve(&database).await;
     // Last, as Go's deferred Close: the shutdown sequence settles everything that writes first.

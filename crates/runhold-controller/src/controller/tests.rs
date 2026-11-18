@@ -109,6 +109,8 @@ async fn a_database_the_go_controller_migrated_stops_startup() {
     pool.close().await;
     let mut config = ControllerConfig::default();
     config.db.path = path;
+    // A mode without credential files, so startup reaches the database.
+    config.auth.mode = crate::config::AuthMode::None;
     let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
     let error = run(config, clock)
         .await
@@ -118,4 +120,31 @@ async fn a_database_the_go_controller_migrated_stops_startup() {
         "{error:?}"
     );
     assert!(error.to_string().contains("fresh volume"), "{error}");
+}
+
+/// A credential file that cannot authenticate anyone stops startup before the database opens
+/// (Go's `checkAuthFiles` in `loadConfig`, finding 105): no database file is created, and the
+/// error names the key and the file, never what it holds.
+#[tokio::test]
+async fn an_unusable_credential_file_stops_startup_before_the_database() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let mut config = ControllerConfig::default();
+    config.db.path = directory.path().join("runhold.db");
+    config.auth.mode = crate::config::AuthMode::LocalAdmin;
+    config.auth.local_admin.password_file = directory.path().join("absent.hash");
+    let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
+    let error = run(config, clock)
+        .await
+        .expect_err("the password file is missing");
+    assert!(matches!(error, RunError::AuthFiles(_)), "{error:?}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("auth.local_admin.password_file: read password file "),
+        "{error}"
+    );
+    assert!(
+        !directory.path().join("runhold.db").exists(),
+        "the database was opened"
+    );
 }

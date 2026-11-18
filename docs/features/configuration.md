@@ -258,6 +258,10 @@ mode protects the console. Empty (the default) trusts no peer.
 - As an env var the list is comma-separated:
   `RUNHOLD_SERVER__TRUSTED_PROXIES=10.0.9.2/32,fd00::2/128`.
 
+> **Rust implementation (from the cutover):** a user header that is not valid UTF-8 authenticates
+> nobody, as an empty one does; the Go controller took its bytes as the actor. Replacing the
+> invalid bytes instead would let two different names become one actor in the audit log.
+
 Keep the networks as narrow as the proxies themselves. Anything else that can connect to the
 controller from inside a trusted network can forge the headers — see
 [Security §5.2](security.md#52-authentication).

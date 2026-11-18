@@ -25,10 +25,13 @@
 //! terminals plug into it in the phases after. It never links the Docker SDK: the Docker types it
 //! needs live in `runhold-protocol`.
 
+pub mod auth;
 pub mod cli;
+pub mod clientip;
 pub mod config;
 pub mod controller;
 pub mod db;
 pub mod logger;
 pub mod metrics;
+pub mod ratelimit;
 pub mod shutdown;

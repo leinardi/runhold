@@ -22,7 +22,8 @@
 //! zone). The address itself is `std::net`'s, which, like Go's, refuses an IPv4 octet with a
 //! leading zero.
 
-use std::net::{IpAddr, Ipv6Addr};
+use std::fmt;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// A network address and its prefix length; the address may have host bits set (`10.0.0.1/24`),
 /// as Go's `netip.Prefix` keeps them.
@@ -69,6 +70,53 @@ impl IpPrefix {
         match bits.parse::<u8>() {
             Ok(bits) if bits <= max => Ok(Self { addr, bits }),
             Ok(_) | Err(_) => Err(failed("prefix length out of range")),
+        }
+    }
+
+    /// The network itself: the address with its host bits cleared, Go's `Prefix.Masked`.
+    #[must_use]
+    pub fn masked(self) -> Self {
+        Self {
+            addr: mask(self.addr, self.bits),
+            bits: self.bits,
+        }
+    }
+
+    /// Whether `addr` is inside the network, as Go's `Prefix.Contains`: the prefix's host bits
+    /// do not count, and the families must match, so an IPv4-mapped IPv6 address is never inside
+    /// an IPv4 network.
+    #[must_use]
+    pub fn contains(self, addr: IpAddr) -> bool {
+        match (self.addr, addr) {
+            (IpAddr::V4(_), IpAddr::V4(_)) | (IpAddr::V6(_), IpAddr::V6(_)) => {
+                mask(addr, self.bits) == mask(self.addr, self.bits)
+            }
+            (IpAddr::V4(_), IpAddr::V6(_)) | (IpAddr::V6(_), IpAddr::V4(_)) => false,
+        }
+    }
+}
+
+/// Go's `Prefix.String`: the address as held, a slash, the length.
+impl fmt::Display for IpPrefix {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}/{}", self.addr, self.bits)
+    }
+}
+
+/// `addr` with every bit after the first `bits` cleared.
+fn mask(addr: IpAddr, bits: u8) -> IpAddr {
+    match addr {
+        IpAddr::V4(v4) => {
+            let kept = u32::MAX
+                .checked_shl(32_u32.saturating_sub(u32::from(bits)))
+                .unwrap_or(0);
+            IpAddr::V4(Ipv4Addr::from(u32::from(v4) & kept))
+        }
+        IpAddr::V6(v6) => {
+            let kept = u128::MAX
+                .checked_shl(128_u32.saturating_sub(u32::from(bits)))
+                .unwrap_or(0);
+            IpAddr::V6(Ipv6Addr::from(u128::from(v6) & kept))
         }
     }
 }
