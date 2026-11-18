@@ -17,9 +17,3 @@
 #
 #   # Only reachable through <devDependency>, on input from this repository.
 #   GHSA-xxxx-xxxx-xxxx exp:2026-12-31
-
-# picomatch ReDoS (no fixed release yet). It only runs at build time, on glob patterns and paths
-# from this repository: vite is the bundler, and vue-router reaches it through its file-routing
-# build plugin (unplugin). The shipped SPA is static files, so none of it runs in a browser or in
-# the controller.
-GHSA-fc5q-39xc-vjpf exp:2027-02-16 build-only:vite,vue-router
