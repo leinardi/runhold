@@ -57,10 +57,9 @@ func syncSession(t *testing.T, ctx context.Context, agentHub *hub.Hub, conn *web
 	t.Helper()
 
 	barrierID := nextSyncProbeID("sync-barrier-")
-	resultCh := make(chan wire.ActionResultPayload, 1)
 
-	agentHub.RegisterPending(barrierID, resultCh)
-	defer agentHub.UnregisterPending(barrierID)
+	barrier := agentHub.RegisterBarrierForTest(barrierID)
+	defer agentHub.ReleasePending(barrier)
 
 	err := wsjson.Write(ctx, conn, wire.Envelope{
 		Type:    wire.TypeActionResult,
@@ -72,7 +71,7 @@ func syncSession(t *testing.T, ctx context.Context, agentHub *hub.Hub, conn *web
 	}
 
 	select {
-	case <-resultCh:
+	case <-barrier.Done():
 	case <-time.After(syncTimeout):
 		t.Fatal("the hub never handled the sync barrier; was the session closed or superseded?")
 	}

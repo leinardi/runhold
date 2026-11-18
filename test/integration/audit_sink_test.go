@@ -22,6 +22,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -68,7 +69,8 @@ func TestAudit_WebhookSink(t *testing.T) {
 			t.Helper()
 
 			sinkAud := audit.NewSinkAuditor(audit.New(queries), sinks)
-			t.Cleanup(sinkAud.Close)
+
+			t.Cleanup(func() { _ = sinkAud.Close(context.Background()) })
 
 			return sinkAud
 		},

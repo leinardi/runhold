@@ -206,6 +206,7 @@
       "error": {
         "timeout": "tempo scaduto",
         "canceled": "annullato",
+        "agentDisconnected": "l'agent si è disconnesso prima di rispondere",
         "sendFailed": "non ha mai raggiunto l'agent",
         "orphaned": "il controller si è riavviato prima che l'azione si concludesse",
         "runFailed": "l'esecuzione non è riuscita",
@@ -214,7 +215,8 @@
         "code": "non riuscito: {code}",
         "status": "HTTP {status}",
         "timeoutUnknown": "tempo scaduto — esito sconosciuto",
-        "canceledUnknown": "annullato — esito sconosciuto"
+        "canceledUnknown": "annullato — esito sconosciuto",
+        "agentDisconnectedUnknown": "l'agent si è disconnesso prima di rispondere — esito sconosciuto"
       }
     }
   }

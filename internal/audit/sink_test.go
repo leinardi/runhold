@@ -91,7 +91,7 @@ func TestSinkAuditor_WebhookDeliversWithOperationID(t *testing.T) {
 	defer srv.Close()
 
 	sinkAud := webhookSinkAuditor(t, srv.URL)
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	err := sinkAud.Record(context.Background(), &Event{
 		OperationID: "op-1",
@@ -130,7 +130,7 @@ func TestSinkAuditor_WebhookFailureMarksUnhealthy(t *testing.T) {
 	defer srv.Close()
 
 	sinkAud := webhookSinkAuditor(t, srv.URL)
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	err := sinkAud.Record(context.Background(), &Event{OperationID: "op-2", StartedAt: time.Now()})
 	if err != nil {
@@ -178,7 +178,7 @@ func TestSinkAuditor_InnerFailureSkipsFanout(t *testing.T) {
 		t.Fatalf("Record error = %v, want %v", recErr, errTestDBDown)
 	}
 
-	sinkAud.Close()
+	_ = sinkAud.Close(context.Background())
 
 	if hit != 0 {
 		t.Errorf("webhook was hit %d times; a failed Record must not fan out", hit)
@@ -213,7 +213,7 @@ func TestSinkAuditor_FanoutDeliversWithoutRecording(t *testing.T) {
 	sink := newCountingSink()
 	sinkAud := NewSinkAuditor(inner, []Sink{sink})
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	sinkAud.Fanout(&Event{OperationID: "op-fanout", Action: "container.restart"})
 
@@ -249,7 +249,7 @@ func TestSinkAuditor_RecordDeliversOnce(t *testing.T) {
 	sink := newCountingSink()
 	sinkAud := NewSinkAuditor(&recordingAuditor{}, []Sink{sink})
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	err := sinkAud.Record(context.Background(), &Event{OperationID: "op-once"})
 	if err != nil {
@@ -422,7 +422,7 @@ func TestSinkAuditor_RealDBPopulatesOperationID(t *testing.T) {
 		StartedAt:  time.Now(),
 	}
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	err = sinkAud.Record(context.Background(), evt)
 	if err != nil {
@@ -557,7 +557,8 @@ func TestSinkAuditor_CloseAbandonsBacklog(t *testing.T) {
 	done := make(chan struct{})
 
 	go func() {
-		sinkAud.Close()
+		_ = sinkAud.Close(context.Background())
+
 		close(done)
 	}()
 

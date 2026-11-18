@@ -102,7 +102,12 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	// write, which happens after the dispatcher has returned. Begin detaches again from this one,
 	// which reuses it and hands back a no-op Cancel, so the dispatcher cannot end an operation it
 	// does not own.
-	operation := opctx.Detach(req.Context(), composeRefreshOperationBudget)
+	operation, detachErr := opctx.Detach(req.Context(), composeRefreshOperationBudget)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
 
 	// Claimed synchronously: the quarantine that blocks a target whose last outcome was never
 	// resolved, and the lease that blocks one whose refresh is still running, are both fast local

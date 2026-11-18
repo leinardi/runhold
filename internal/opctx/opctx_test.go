@@ -34,7 +34,7 @@ func TestDetach_SurvivesCallerCancellation(t *testing.T) {
 
 	parent, cancelParent := context.WithCancel(context.Background())
 
-	op := opctx.Detach(parent, 0)
+	op := mustDetach(t, parent, 0)
 	defer op.Cancel()
 
 	cancelParent()
@@ -54,7 +54,7 @@ func TestDetach_CarriesIdentityAndRunID(t *testing.T) {
 	})
 	parent = audit.ContextWithRunID(parent, "run-42")
 
-	op := opctx.Detach(parent, 0)
+	op := mustDetach(t, parent, 0)
 	defer op.Cancel()
 
 	if op.Actor != "alice" {
@@ -82,10 +82,10 @@ func TestDetach_CarriesIdentityAndRunID(t *testing.T) {
 func TestDetach_NestedReusesTheSameOperation(t *testing.T) {
 	t.Parallel()
 
-	outer := opctx.Detach(context.Background(), time.Minute)
+	outer := mustDetach(t, context.Background(), time.Minute)
 	defer outer.Cancel()
 
-	inner := opctx.Detach(outer.Ctx, time.Hour)
+	inner := mustDetach(t, outer.Ctx, time.Hour)
 
 	outerDeadline, ok := outer.Ctx.Deadline()
 	if !ok {
@@ -126,4 +126,16 @@ func TestTriggerFromSource(t *testing.T) {
 			t.Errorf("TriggerFromSource(%q) = %q, want %q", source, got, want)
 		}
 	}
+}
+
+// mustDetach is Detach for a context with no tracker, which cannot refuse.
+func mustDetach(t *testing.T, parent context.Context, budget time.Duration) *opctx.Op {
+	t.Helper()
+
+	op, err := opctx.Detach(parent, budget)
+	if err != nil {
+		t.Fatalf("Detach: %v", err)
+	}
+
+	return op
 }

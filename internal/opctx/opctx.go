@@ -40,6 +40,8 @@ package opctx
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
@@ -66,6 +68,47 @@ type Op struct {
 	Trigger audit.Trigger
 	// RunID links this operation to the maintenance run that started it, empty for manual work.
 	RunID string
+
+	// root is the operation a nested Detach reused, nil on the operation that owns the
+	// registration. Labels always land on the owner, which is what the tracker lists.
+	root *Op
+
+	labelMu      sync.Mutex
+	operationIDs []string
+}
+
+// Label records an operation ID this operation settles, so a shutdown that times out can name it.
+// A nested operation labels the one it reused.
+func (op *Op) Label(operationID string) {
+	owner := op
+	if op.root != nil {
+		owner = op.root
+	}
+
+	owner.labelMu.Lock()
+	defer owner.labelMu.Unlock()
+
+	owner.operationIDs = append(owner.operationIDs, operationID)
+}
+
+func (op *Op) label() string {
+	op.labelMu.Lock()
+	defer op.labelMu.Unlock()
+
+	if len(op.operationIDs) == 0 {
+		return "unlabeled"
+	}
+
+	label := op.operationIDs[0]
+
+	var labelSb102 strings.Builder
+	for _, id := range op.operationIDs[1:] {
+		labelSb102.WriteString("+" + id)
+	}
+
+	label += labelSb102.String()
+
+	return label
 }
 
 // opKey marks a context as already operation-owned.
@@ -91,16 +134,28 @@ func From(ctx context.Context) (*Op, bool) {
 // outer budget and start a second, longer one — so the existing operation is reused instead, and its
 // Cancel is a no-op because the operation is not this caller's to end.
 //
+// When parent carries a Tracker (WithTracker), the operation is registered with it before
+// anything is detached, and Cancel releases it exactly once. Once the tracker has closed admission,
+// Detach returns ErrShuttingDown and starts nothing; every caller detaches before it records an
+// intent, so a refusal leaves no intent behind. A nested Detach neither registers nor releases: its
+// parent already holds the slot, so it succeeds even after admission has closed.
+//
 // budget of 0 uses DefaultBudget.
-func Detach(parent context.Context, budget time.Duration) *Op {
+func Detach(parent context.Context, budget time.Duration) (*Op, error) {
 	if existing, ok := From(parent); ok {
+		root := existing
+		if existing.root != nil {
+			root = existing.root
+		}
+
 		return &Op{
 			Ctx:     parent,
 			Cancel:  func() {},
 			Actor:   existing.Actor,
 			Trigger: existing.Trigger,
 			RunID:   existing.RunID,
-		}
+			root:    root,
+		}, nil
 	}
 
 	if budget <= 0 {
@@ -117,19 +172,40 @@ func Detach(parent context.Context, budget time.Duration) *Op {
 	detached = audit.ContextWithRunID(detached, runID)
 	detached = identity.NewContext(detached, ident)
 
-	//nolint:gosec // G118: cancel is not dropped — it is returned to the caller as Op.Cancel,
 	// which every call site defers.
 	ctx, cancel := context.WithTimeout(detached, budget)
 
 	operation := &Op{
-		Cancel:  cancel,
 		Actor:   ident.Actor,
 		Trigger: TriggerFromSource(ident.Source),
 		RunID:   runID,
 	}
 	operation.Ctx = context.WithValue(ctx, opKey{}, operation)
 
-	return operation
+	tracker := trackerFrom(parent)
+	if tracker == nil {
+		operation.Cancel = cancel
+
+		return operation, nil
+	}
+
+	err := tracker.admit(operation)
+	if err != nil {
+		cancel()
+
+		return nil, err
+	}
+
+	var once sync.Once
+
+	operation.Cancel = func() {
+		once.Do(func() {
+			cancel()
+			tracker.release(operation)
+		})
+	}
+
+	return operation, nil
 }
 
 // TriggerFromSource maps an auth source onto the audited trigger vocabulary.

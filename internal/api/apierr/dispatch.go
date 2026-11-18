@@ -39,7 +39,16 @@ const (
 	CodeTargetQuarantined = "target_quarantined"
 	// CodeAuditRecordIncomplete means the mutation was performed but its record did not land.
 	CodeAuditRecordIncomplete = "audit_record_incomplete"
+	// CodeAgentDisconnected means the agent's session ended after the action was sent and before
+	// it answered.
+	CodeAgentDisconnected = "agent_disconnected"
+	// CodeShuttingDown means the controller has stopped admitting operations.
+	CodeShuttingDown = "shutting_down"
 )
+
+// shuttingDownRetryAfter is the Retry-After, in seconds, on a refused admission: long enough for
+// a restarting controller to come back, short enough that a client retrying it is not idle long.
+const shuttingDownRetryAfter = "5"
 
 // IncompleteRecordResponse is the 207 Multi-Status body for a mutation that happened but could not
 // be fully recorded.
@@ -81,9 +90,36 @@ func WriteDispatchError(resp http.ResponseWriter, action string, err error) {
 	case errors.Is(err, dispatcher.ErrAuditIncomplete):
 		WriteIncompleteRecord(resp, operationIDFromErr(err))
 
+	case errors.Is(err, dispatcher.ErrAgentDisconnected):
+		writeAgentDisconnected(resp, err)
+
+	case errors.Is(err, dispatcher.ErrShuttingDown):
+		WriteShuttingDown(resp)
+
 	default:
 		WriteInternal(resp, action, err)
 	}
+}
+
+// writeAgentDisconnected answers 502 for an exchange whose agent went away before replying. 502
+// rather than 504: the agent did not run out of time, it went away. A mutation names its operation,
+// whose audit row is indeterminate, because the action may still have taken effect on the node.
+func writeAgentDisconnected(resp http.ResponseWriter, err error) {
+	message := dispatcher.ErrAgentDisconnected.Error()
+
+	if disconnected, ok := errors.AsType[*dispatcher.DisconnectedError](err); ok {
+		message += "; the action may have taken effect (operation " + disconnected.OperationID + ")"
+	}
+
+	WriteError(resp, http.StatusBadGateway, CodeAgentDisconnected, message)
+}
+
+// WriteShuttingDown answers 503 for an operation refused because the controller is shutting down.
+// Nothing was started, so the request is safe to retry against the next controller.
+func WriteShuttingDown(resp http.ResponseWriter) {
+	resp.Header().Set("Retry-After", shuttingDownRetryAfter)
+	WriteError(resp, http.StatusServiceUnavailable, CodeShuttingDown,
+		"the controller is shutting down; retry shortly")
 }
 
 // CodeActionFailed is the fallback code for an action the agent refused without saying why.

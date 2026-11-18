@@ -154,7 +154,13 @@ func (hdl *Handler) Acknowledge(resp http.ResponseWriter, req *http.Request) {
 	// The acknowledgement is itself a mutation of controller state, so it runs on an
 	// operation-owned context: a browser disconnect must not clear the block and then lose the
 	// record of who cleared it.
-	operation := opctx.Detach(req.Context(), 0)
+	operation, detachErr := opctx.Detach(req.Context(), 0)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
+
 	defer operation.Cancel()
 
 	evt, err := hdl.commitAcknowledgement(operation, quarantine)

@@ -66,7 +66,11 @@ func TestComposeRefreshOperationBudget_IsARungOfItsOwn(t *testing.T) {
 func TestComposeRefreshOperation_SurvivesTheDispatchersOwnDetach(t *testing.T) {
 	t.Parallel()
 
-	operation := opctx.Detach(context.Background(), composeRefreshOperationBudget)
+	operation, detachErr := opctx.Detach(context.Background(), composeRefreshOperationBudget)
+	if detachErr != nil {
+		t.Fatalf("Detach: %v", detachErr)
+	}
+
 	defer operation.Cancel()
 
 	deadline, ok := operation.Ctx.Deadline()
@@ -75,10 +79,14 @@ func TestComposeRefreshOperation_SurvivesTheDispatchersOwnDetach(t *testing.T) {
 	}
 
 	// Exactly what Begin does with the context this handler hands it.
-	nested := opctx.Detach(
+	nested, nestedErr := opctx.Detach(
 		operation.Ctx,
 		dispatcher.OperationBudgetFor(dispatcher.ComposeRefreshTimeout),
 	)
+	if nestedErr != nil {
+		t.Fatalf("nested Detach: %v", nestedErr)
+	}
+
 	nested.Cancel()
 
 	err := operation.Ctx.Err()

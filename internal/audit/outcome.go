@@ -400,15 +400,18 @@ const (
 	ErrRemovalUnsupported       ErrorCode = "removal_unsupported"
 	ErrServiceUpdateUnsupported ErrorCode = "service_update_unsupported"
 
-	// ErrCanceled and the five codes after it are decided by the controller, when no agent answer
+	// ErrCanceled and the six codes after it are decided by the controller, when no agent answer
 	// settles the operation.
 	//
-	// ErrCanceled means the dispatch context ended; ErrSendFailed that the message never left;
+	// ErrCanceled means the dispatch context ended; ErrAgentDisconnected that the agent's session
+	// ended after the action was sent and before it answered; ErrSendFailed that the message never
+	// left;
 	// ErrOrphaned that the sweep settled an intent nobody ever answered; ErrRunFailed that a
 	// maintenance run itself failed; ErrUnrecognizedStatus that the agent answered with a status
 	// this controller cannot read; ErrMalformedPayload that the answer's payload could not be
 	// decoded — which is an outcome Runhold does not have rather than one it can describe.
 	ErrCanceled           ErrorCode = "canceled"
+	ErrAgentDisconnected  ErrorCode = "agent_disconnected"
 	ErrSendFailed         ErrorCode = "send_failed"
 	ErrOrphaned           ErrorCode = "orphaned"
 	ErrRunFailed          ErrorCode = "run_failed"
@@ -563,6 +566,7 @@ var (
 		ErrRemovalUnsupported:       {},
 		ErrServiceUpdateUnsupported: {},
 		ErrCanceled:                 {},
+		ErrAgentDisconnected:        {},
 		ErrSendFailed:               {},
 		ErrOrphaned:                 {},
 		ErrRunFailed:                {},

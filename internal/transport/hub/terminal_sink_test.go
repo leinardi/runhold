@@ -377,10 +377,12 @@ func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
 
 	const envelopeID = "action-req-during-stall"
 
-	resultCh := make(chan wire.ActionResultPayload, 1)
-	agentHub.RegisterPending(envelopeID, resultCh)
+	entry := agentHub.RegisterPendingForTest(agentID, envelopeID)
+	if entry == nil {
+		t.Fatal("agent has no session to own the pending entry")
+	}
 
-	defer agentHub.UnregisterPending(envelopeID)
+	defer agentHub.ReleasePending(entry)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -408,7 +410,9 @@ func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
 	}
 
 	select {
-	case got := <-resultCh:
+	case <-entry.Done():
+		_, got := entry.Outcome()
+
 		if got.OperationID != "op-during-stall" {
 			t.Errorf("operationID = %q, want op-during-stall", got.OperationID)
 		}
@@ -460,10 +464,12 @@ func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
 	// loop survived every subsequent drop, which an action.result round trip demonstrates.
 	const envelopeID = "action-req-after-overflow"
 
-	resultCh := make(chan wire.ActionResultPayload, 1)
-	agentHub.RegisterPending(envelopeID, resultCh)
+	entry := agentHub.RegisterPendingForTest(agentID, envelopeID)
+	if entry == nil {
+		t.Fatal("agent has no session to own the pending entry")
+	}
 
-	defer agentHub.UnregisterPending(envelopeID)
+	defer agentHub.ReleasePending(entry)
 
 	resultPayload, marshalErr := json.Marshal(wire.ActionResultPayload{
 		OperationID: "op-after-overflow",
@@ -483,7 +489,9 @@ func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
 	}
 
 	select {
-	case got := <-resultCh:
+	case <-entry.Done():
+		_, got := entry.Outcome()
+
 		if got.OperationID != "op-after-overflow" {
 			t.Errorf("operationID = %q, want op-after-overflow", got.OperationID)
 		}

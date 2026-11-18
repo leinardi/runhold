@@ -489,6 +489,12 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 		hub.cleanupAgentStreams(sess)
 		hub.cleanupAgentTerminalSessions(sess)
 
+		// After done has closed (the deferred close below runs first), so a send that races this
+		// sweep fails its enqueue instead of registering an entry the sweep has already passed.
+		// Each action this session carried was sent and never answered, so its waiter learns at
+		// once that the agent went away rather than waiting out its budget.
+		hub.finishSessionEntries(sess)
+
 		if !isCurrent {
 			log.Info("session superseded by a newer connection; skipping offline transition")
 		}
@@ -620,7 +626,7 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 			return fmt.Errorf("unmarshal action result: %w", err)
 		}
 
-		hub.completePending(env.ID, result)
+		hub.completePending(sess, env.ID, result)
 	case wire.TypeLogsChunk:
 		hub.handleLogsChunk(sess, env.Payload)
 	case wire.TypeLogsEnd:

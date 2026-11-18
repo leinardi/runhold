@@ -390,6 +390,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["ShuttingDown"];
             };
         };
         delete?: never;
@@ -528,7 +529,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
-                /** @description `no_agent` when the node has no bound agent, `no_output` when the agent returned nothing, `bad_agent_output` when its payload is not a JSON object. */
+                /** @description `no_agent` when the node has no bound agent, `no_output` when the agent returned nothing, `bad_agent_output` when its payload is not a JSON object, `agent_disconnected` when the agent's session ended before it answered. */
                 502: {
                     headers: {
                         [name: string]: unknown;
@@ -586,6 +587,8 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -733,6 +736,8 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -837,6 +842,8 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -893,6 +900,8 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -1596,6 +1605,8 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -1734,6 +1745,8 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -1782,6 +1795,8 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                502: components["responses"]["AgentDisconnected"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2038,6 +2053,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 502: components["responses"]["BadGateway"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2225,9 +2241,11 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
-                /** @description This controller cannot dispatch actions. */
+                /** @description This controller cannot dispatch actions, or (`shutting_down`, with a `Retry-After` header in seconds) it is shutting down and admits no new operation. */
                 503: {
                     headers: {
+                        /** @description Seconds to wait before retrying, on `shutting_down`. */
+                        "Retry-After"?: number;
                         [name: string]: unknown;
                     };
                     content: {
@@ -2363,6 +2381,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                503: components["responses"]["ShuttingDown"];
             };
         };
         delete?: never;
@@ -2542,6 +2561,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 502: components["responses"]["BadGateway"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2720,6 +2740,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 502: components["responses"]["BadGateway"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -2895,6 +2916,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 502: components["responses"]["BadGateway"];
+                503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
             };
         };
@@ -3481,6 +3503,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
                 500: components["responses"]["InternalError"];
+                503: components["responses"]["ShuttingDown"];
             };
         };
         options?: never;
@@ -3564,7 +3587,10 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
-            /** @example not_found */
+            /**
+             * @description A stable snake_case code. Among them, `agent_disconnected` (502) means the agent's session ended before it answered a dispatched action, and `shutting_down` (503) that the controller admits no new operation while it shuts down.
+             * @example not_found
+             */
             code: string;
             /** @example service 'abc123' not found */
             message: string;
@@ -4730,7 +4756,7 @@ export interface components {
         /** @description An operation that did not reach its intent. */
         AuditOutcomeError: {
             /**
-             * @description An allowlisted code: every error an agent can report, plus the ones the controller decides on its own when no agent answer settles the operation (timeout, canceled, send_failed, orphaned, run_failed, unrecognized_status, malformed_payload). Allowlisted rather than taken as given, because a code decoded from an agent's answer is arbitrary text until the controller recognizes it.
+             * @description An allowlisted code: every error an agent can report, plus the ones the controller decides on its own when no agent answer settles the operation (timeout, canceled, agent_disconnected, send_failed, orphaned, run_failed, unrecognized_status, malformed_payload). Allowlisted rather than taken as given, because a code decoded from an agent's answer is arbitrary text until the controller recognizes it.
              * @example timeout
              */
             code: string;
@@ -5053,7 +5079,7 @@ export interface components {
                 "application/json": components["schemas"]["IncompleteRecord"];
             };
         };
-        /** @description The request could not be dispatched: no agent owns the resource, the agent it must go to is not connected, or there is no Swarm manager to send it to (`no_manager`). For a cluster-wide removal that means no confirmed manager is connected. For a read only a manager can serve, such as a service's logs or a service, config, secret or overlay-network inspect, it means no connected agent is claiming Swarm leadership. */
+        /** @description The request could not be dispatched: no agent owns the resource, the agent it must go to is not connected, or there is no Swarm manager to send it to (`no_manager`). For a cluster-wide removal that means no confirmed manager is connected. For a read only a manager can serve, such as a service's logs or a service, config, secret or overlay-network inspect, it means no connected agent is claiming Swarm leadership. On a dispatched action, `agent_disconnected` means the agent's session ended after the action was sent and before it answered (see AgentDisconnected). */
         BadGateway: {
             headers: {
                 [name: string]: unknown;
@@ -5065,6 +5091,26 @@ export interface components {
         /** @description The agent did not answer within the action budget. For a mutating action this is recorded as an indeterminate outcome, not a failure: the daemon may still have carried it out. */
         GatewayTimeout: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `agent_disconnected` — the agent's session ended after the action was sent and before it answered. A 502 rather than a 504: the agent went away, it was not slow. For a mutating action the message names the operation, which is recorded as an indeterminate outcome: the action may have taken effect on the node. */
+        AgentDisconnected: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `shutting_down` — the controller is shutting down and admits no new operation. Nothing was started, so the request is safe to retry once the controller is back. Carries a `Retry-After` header in seconds. */
+        ShuttingDown: {
+            headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {

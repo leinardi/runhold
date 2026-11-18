@@ -144,7 +144,13 @@ func (hdl *Handler) EndSession(resp http.ResponseWriter, req *http.Request) {
 
 	// Ending is a mutation of controller state: a browser that disconnects mid-request must not
 	// leave the session half-ended, or ended with no record of who ended it.
-	operation := opctx.Detach(req.Context(), 0)
+	operation, detachErr := opctx.Detach(req.Context(), 0)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
+
 	defer operation.Cancel()
 
 	//nolint:contextcheck // deliberate: opctx.Detach hands us a context that outlives the request,

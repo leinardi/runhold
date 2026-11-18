@@ -56,6 +56,7 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/notify"
+	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
@@ -338,6 +339,7 @@ func New(
 	notifier := newNotifier(bus, &cfg.Notifications, queries)
 
 	srv := &Server{
+		ops:                opctx.NewTracker(),
 		auditor:            wrappedAuditor,
 		authCfg:            cfg.Auth,
 		clientIP:           clientIP,

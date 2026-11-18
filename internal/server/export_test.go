@@ -19,6 +19,22 @@
 
 package server
 
+import (
+	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/opctx"
+)
+
 // RequireCSRFHeaderForTest exposes the CSRF middleware to the external test package, which drives
 // it directly for the methods and identity sources no route combination reaches.
 var RequireCSRFHeaderForTest = requireCSRFHeader
+
+// DispatcherForTest exposes the server's dispatcher, for tests that install its wait hook.
+func (srv *Server) DispatcherForTest() *dispatcher.Dispatcher {
+	return srv.dispatcher
+}
+
+// SetOperationTrackerForTest replaces the server's operation tracker, for a test that needs one
+// built with an admission hook. Call it before the first request.
+func (srv *Server) SetOperationTrackerForTest(tracker *opctx.Tracker) {
+	srv.ops = tracker
+}

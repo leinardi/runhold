@@ -418,6 +418,10 @@ function errorHead(t: Translate, code: string, result?: string): string {
       return unresolved(result)
         ? t('activity.outcome.error.canceledUnknown')
         : t('activity.outcome.error.canceled')
+    case 'agent_disconnected':
+      return unresolved(result)
+        ? t('activity.outcome.error.agentDisconnectedUnknown')
+        : t('activity.outcome.error.agentDisconnected')
     case 'send_failed':
       return t('activity.outcome.error.sendFailed')
     case 'orphaned':

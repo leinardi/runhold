@@ -128,10 +128,12 @@ func TestPending_RoundTrip(t *testing.T) {
 
 	const envelopeID = "action-req-001"
 
-	resultCh := make(chan wire.ActionResultPayload, 1)
-	h.RegisterPending(envelopeID, resultCh)
+	entry := h.RegisterPendingForTest(agentID, envelopeID)
+	if entry == nil {
+		t.Fatal("agent has no session to own the pending entry")
+	}
 
-	defer h.UnregisterPending(envelopeID)
+	defer h.ReleasePending(entry)
 
 	// Simulate agent sending an action.result back with the same envelope ID.
 	resultPayload := wire.ActionResultPayload{
@@ -156,7 +158,9 @@ func TestPending_RoundTrip(t *testing.T) {
 	}
 
 	select {
-	case got := <-resultCh:
+	case <-entry.Done():
+		_, got := entry.Outcome()
+
 		if got.Status != wire.ActionStatusSuccess {
 			t.Errorf("status: got %q, want success", got.Status)
 		}
@@ -171,20 +175,40 @@ func TestPending_RoundTrip(t *testing.T) {
 	conn.Close(websocket.StatusNormalClosure, "test done")
 }
 
-func TestPending_UnregisterDropsResult(t *testing.T) {
+func TestPending_ReleasedEntryDropsResult(t *testing.T) {
 	t.Parallel()
 
 	fixture := setupHubServer(t, hubServerOptions{})
-	h := fixture.hub
+	h, agentID := fixture.hub, fixture.agentID
 
-	resultCh := make(chan wire.ActionResultPayload, 1)
-	h.RegisterPending("req-123", resultCh)
-	h.UnregisterPending("req-123")
+	conn := fixture.dialAgent(t, agentID)
+	defer conn.CloseNow()
 
-	// After unregister, completePending is a no-op: channel stays empty.
+	entry := h.RegisterPendingForTest(agentID, "req-123")
+	if entry == nil {
+		t.Fatal("agent has no session to own the pending entry")
+	}
+
+	h.ReleasePending(entry)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeActionResult,
+		ID:      "req-123",
+		Payload: json.RawMessage(`{"status":"success"}`),
+	})
+	if writeErr != nil {
+		t.Fatalf("write result: %v", writeErr)
+	}
+
+	syncSession(t, ctx, h, conn)
+
 	select {
-	case <-resultCh:
-		t.Error("received result after unregister — channel should be empty")
+	case <-entry.Done():
+		outcome, _ := entry.Outcome()
+		t.Errorf("released entry finished with outcome %d; it must stay untouched", outcome)
 	default:
 	}
 }

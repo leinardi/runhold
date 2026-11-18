@@ -75,7 +75,20 @@ func newLiveServerWithQueries(
 ) (*httptest.Server, *db.Queries) {
 	t.Helper()
 
-	queries := dbtest.Queries(t)
+	_, testSrv, queries := newLiveController(t, bootstrapToken)
+
+	return testSrv, queries
+}
+
+// newLiveController is newLiveServerWithQueries for tests that also drive the *server.Server
+// itself: its shutdown steps, or its test seams.
+func newLiveController(
+	t *testing.T,
+	bootstrapToken string,
+) (srv *server.Server, testSrv *httptest.Server, queries *db.Queries) {
+	t.Helper()
+
+	queries = dbtest.Queries(t)
 	auditor := audit.New(queries)
 	cfg := config.ServerConfig{Addr: ":0"}
 	// Jobs are left disabled (Enabled gates scheduling only, not manual triggering — see
@@ -97,7 +110,7 @@ func newLiveServerWithQueries(
 			Schedule: "30 8 * * *",
 		},
 	}
-	srv := server.New(
+	srv = server.New(
 		&config.Config{
 			Server: cfg,
 			Auth:   config.AuthConfig{Mode: config.AuthModeNone, BootstrapToken: bootstrapToken},
@@ -119,10 +132,10 @@ func newLiveServerWithQueries(
 		registry.New(nil, 0),
 	)
 
-	testSrv := httptest.NewServer(srv.Handler())
+	testSrv = httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
-	return testSrv, queries
+	return srv, testSrv, queries
 }
 
 // doGet issues a GET request with a context, wrapping any errors.

@@ -306,7 +306,13 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	// cancel the dispatch, the audit write, or the image-update history row that records it. The
 	// context is created here rather than inside the dispatcher because the history write in
 	// Refresher.Apply happens after the dispatcher returns.
-	operation := opctx.Detach(req.Context(), 0)
+	operation, detachErr := opctx.Detach(req.Context(), 0)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
+
 	defer operation.Cancel()
 
 	if eval.Class == maintenance.ClassNoRemoteDigest {

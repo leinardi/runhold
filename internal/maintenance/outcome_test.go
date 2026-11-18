@@ -93,6 +93,13 @@ func TestOutcomeOfDispatch(t *testing.T) {
 			want: maintenance.OutcomeTimeout,
 		},
 		{
+			// The agent's session ended after the refresh was sent: as unknown as a timeout, and
+			// the audit event records it `indeterminate` too.
+			name: "the agent disconnected before replying",
+			err:  fmt.Errorf("dispatch: %w", &dispatcher.DisconnectedError{OperationID: "op-1"}),
+			want: maintenance.OutcomeTimeout,
+		},
+		{
 			name:   "a partial from an action carrying no terminal state",
 			result: wire.ActionResultPayload{Status: wire.ActionStatusPartial},
 			want:   maintenance.OutcomePartial,

@@ -82,7 +82,13 @@ const defaultBeforeDispatchAction = "prepare removal"
 //
 //nolint:contextcheck // detaching from the request context is the point, not an oversight.
 func Run(resp http.ResponseWriter, req *http.Request, removal *Request) {
-	operation := opctx.Detach(req.Context(), 0)
+	operation, detachErr := opctx.Detach(req.Context(), 0)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
+
 	defer operation.Cancel()
 
 	if removal.BeforeDispatch != nil {

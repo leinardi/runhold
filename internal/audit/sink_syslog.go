@@ -115,6 +115,15 @@ func (s *syslogSink) Deliver(ctx context.Context, evt *Event) error {
 		_ = conn.SetWriteDeadline(deadline)
 	}
 
+	// Canceling ctx alone does not stop a Write already blocked on a full socket buffer: only a
+	// deadline does, since net.Conn deadlines apply to pending I/O. So ctx ending moves the write
+	// deadline into the past, which fails the Write, and the broken connection is dropped below.
+	// Registered after the deadline above, which it must not be overwritten by.
+	stopInterrupt := context.AfterFunc(ctx, func() {
+		_ = conn.SetWriteDeadline(time.Unix(1, 0))
+	})
+	defer stopInterrupt()
+
 	n, err := conn.Write([]byte(msg))
 	if err == nil && n != len(msg) {
 		// A short write with no error is still a delivery failure: the record on the wire is

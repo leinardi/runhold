@@ -83,6 +83,10 @@ components:
       properties:
         code:
           type: string
+          description: >-
+            A stable snake_case code. Among them, `agent_disconnected` (502) means the agent's
+            session ended before it answered a dispatched action, and `shutting_down` (503) that
+            the controller admits no new operation while it shuts down.
           example: not_found
         message:
           type: string
@@ -2397,7 +2401,8 @@ components:
           description: >-
             An allowlisted code: every error an agent can report, plus the ones the controller
             decides on its own when no agent answer settles the operation (timeout, canceled,
-            send_failed, orphaned, run_failed, unrecognized_status, malformed_payload). Allowlisted
+            agent_disconnected, send_failed, orphaned, run_failed, unrecognized_status,
+            malformed_payload). Allowlisted
             rather than taken as given, because a code decoded from an agent's answer is arbitrary
             text until the controller recognizes it.
           example: timeout
@@ -2896,7 +2901,9 @@ components:
         is not connected, or there is no Swarm manager to send it to (`no_manager`). For a
         cluster-wide removal that means no confirmed manager is connected. For a read only a
         manager can serve, such as a service's logs or a service, config, secret or overlay-network
-        inspect, it means no connected agent is claiming Swarm leadership.
+        inspect, it means no connected agent is claiming Swarm leadership. On a dispatched action,
+        `agent_disconnected` means the agent's session ended after the action was sent and before
+        it answered (see AgentDisconnected).
       content:
         application/json:
           schema:
@@ -2905,6 +2912,30 @@ components:
       description: >-
         The agent did not answer within the action budget. For a mutating action this is recorded
         as an indeterminate outcome, not a failure: the daemon may still have carried it out.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AgentDisconnected:
+      description: >-
+        `agent_disconnected` — the agent's session ended after the action was sent and before it
+        answered. A 502 rather than a 504: the agent went away, it was not slow. For a mutating
+        action the message names the operation, which is recorded as an indeterminate outcome:
+        the action may have taken effect on the node.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ShuttingDown:
+      description: >-
+        `shutting_down` — the controller is shutting down and admits no new operation. Nothing was
+        started, so the request is safe to retry once the controller is back. Carries a
+        `Retry-After` header in seconds.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -3197,6 +3228,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
 
   # ---------- Nodes ----------
 
@@ -3308,7 +3341,8 @@ paths:
         "502":
           description: >-
             `no_agent` when the node has no bound agent, `no_output` when the agent returned
-            nothing, `bad_agent_output` when its payload is not a JSON object.
+            nothing, `bad_agent_output` when its payload is not a JSON object,
+            `agent_disconnected` when the agent's session ended before it answered.
           content:
             application/json:
               schema:
@@ -3350,6 +3384,10 @@ paths:
           $ref: "#/components/responses/IncompleteRecord"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -3513,6 +3551,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -3607,6 +3649,10 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -3659,6 +3705,10 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -4228,6 +4278,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -4333,6 +4387,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -4366,6 +4424,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/AgentDisconnected"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -4579,6 +4641,8 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
   # ---------- Workloads ----------
@@ -4800,7 +4864,14 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "503":
-          description: This controller cannot dispatch actions.
+          description: >-
+            This controller cannot dispatch actions, or (`shutting_down`, with a `Retry-After`
+            header in seconds) it is shutting down and admits no new operation.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying, on `shutting_down`.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -4891,6 +4962,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
 
   # ---------- Volumes ----------
 
@@ -5051,6 +5124,8 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -5201,6 +5276,8 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
   # ---------- Secrets ----------
@@ -5349,6 +5426,8 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "502":
           $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
@@ -6029,6 +6108,8 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
 
   /api/stream/terminal:
     get:

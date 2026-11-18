@@ -206,6 +206,7 @@
       "error": {
         "timeout": "timed out",
         "canceled": "canceled",
+        "agentDisconnected": "the agent disconnected before replying",
         "sendFailed": "never reached the agent",
         "orphaned": "the controller restarted before this settled",
         "runFailed": "the run failed",
@@ -214,7 +215,8 @@
         "code": "failed: {code}",
         "status": "HTTP {status}",
         "timeoutUnknown": "timed out — outcome unknown",
-        "canceledUnknown": "canceled — outcome unknown"
+        "canceledUnknown": "canceled — outcome unknown",
+        "agentDisconnectedUnknown": "the agent disconnected before replying — outcome unknown"
       }
     }
   }

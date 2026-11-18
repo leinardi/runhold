@@ -42,6 +42,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
+	router.Use(srv.withOperationTracker)
 	router.Use(securityHeaders)
 	// HEAD runs the GET handler of any API route, as it does for any HTTP resource. Mounted here
 	// rather than on the /api subrouter: GetHead asks the context's router whether a HEAD route

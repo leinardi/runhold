@@ -102,10 +102,13 @@ func DecisionOfOutcome(outcome string) string {
 // half-refreshed workload as refreshed.
 func OutcomeOfDispatch(result wire.ActionResultPayload, err error) string {
 	switch {
-	case errors.Is(err, dispatcher.ErrAgentTimeout), errors.Is(err, dispatcher.ErrDispatchCanceled):
-		// A cancellation ends the wait without an answer exactly as a timeout does, and the audit
-		// event records both as `indeterminate`. `failed` here would disagree with the row the very
-		// same operation wrote.
+	case errors.Is(err, dispatcher.ErrAgentTimeout),
+		errors.Is(err, dispatcher.ErrDispatchCanceled),
+		errors.Is(err, dispatcher.ErrAgentDisconnected):
+		// A cancellation, and an agent that disconnected after the action was sent, end the wait
+		// without an answer exactly as a timeout does, and the audit event records all three as
+		// `indeterminate`. `failed` here would disagree with the row the very same operation
+		// wrote.
 		return OutcomeTimeout
 	case errors.Is(err, dispatcher.ErrTargetBusy), errors.Is(err, dispatcher.ErrTargetQuarantined):
 		// Nothing was dispatched and nothing was mutated: a manual action holds the lease, or an

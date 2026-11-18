@@ -104,19 +104,16 @@ func TestClientDisconnectStillAudits(t *testing.T) {
 
 	// And the intent that guarded it is gone: the operation settled itself rather than being left
 	// for the sweep, so the target is free for the next action.
-	requireNoIntentFor(t, ctx, queries, auditTestContainerID)
+	requireNoIntentFor(t, ctx, queries)
 }
 
 // requireNoIntentFor asserts the target holds no dispatch lease.
-func requireNoIntentFor(
-	t *testing.T,
-	ctx context.Context,
-	queries *db.Queries,
-	containerID string,
-) {
+func requireNoIntentFor(t *testing.T, ctx context.Context, queries *db.Queries) {
 	t.Helper()
 
-	_, err := queries.GetActionIntentByTarget(ctx, string(audit.TargetContainer), containerID)
+	_, err := queries.GetActionIntentByTarget(
+		ctx, string(audit.TargetContainer), auditTestContainerID,
+	)
 	require.ErrorIs(t, err, db.ErrNoIntent, "the settled operation must have released its lease")
 }
 

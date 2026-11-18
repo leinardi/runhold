@@ -29,7 +29,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/apitoken"
@@ -39,16 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
-	"github.com/leinardi/runhold/internal/terminal"
 )
-
-const shutdownGracePeriod = 30 * time.Second
-
-// terminalShutdownBudget is the terminal manager's share of the grace period: the budget it needs to
-// wait out an agent's late terminal.end and still record it. Capping it keeps a stuck agent from
-// consuming the whole grace period and leaving nothing for the scheduler, the notifier and the
-// HTTP server.
-const terminalShutdownBudget = terminal.CloseBudget
 
 func main() {
 	err := run()
@@ -135,7 +125,9 @@ func run() error {
 		return auditErr
 	}
 
-	defer closeAuditor()
+	// Only the early returns below reach this with the auditor still open: shutdownServer closes
+	// it within the drain budget, and a second Close is a no-op.
+	defer func() { _ = closeAuditor(context.Background()) }()
 
 	regClient, regErr := buildRegistry(cfg.Registries, cfg.Image, queries)
 	if regErr != nil {
@@ -161,13 +153,18 @@ func run() error {
 	select {
 	case serveErr := <-errCh:
 		if serveErr != nil {
-			return fmt.Errorf("server: %w", serveErr)
+			// The listener failed, but agents may be connected and operations in flight: settle
+			// them before the deferred database close, as a signaled shutdown would.
+			return errors.Join(
+				fmt.Errorf("server: %w", serveErr),
+				shutdownServer(srv, closeAuditor),
+			)
 		}
 	case <-ctx.Done():
 		log.Info("shutdown signal received")
 	}
 
-	err = shutdownServer(srv)
+	err = shutdownServer(srv, closeAuditor)
 	if err != nil {
 		return err
 	}
@@ -268,11 +265,14 @@ func buildRegistry(
 }
 
 // buildAuditor returns the DB-backed auditor, wrapped with external sink fan-out when any audit
-// sink is configured. The returned cleanup drains the sink workers on shutdown; it is a no-op when
-// no sinks are configured.
+// sink is configured. The returned close stops the sink workers on shutdown, interrupting an
+// in-flight delivery when its context ends; it is a no-op when no sinks are configured.
 //
 //nolint:ireturn // Auditor interface returned for dependency injection into the server
-func buildAuditor(queries *db.Queries, auditCfg config.AuditConfig) (audit.Auditor, func(), error) {
+func buildAuditor(
+	queries *db.Queries,
+	auditCfg config.AuditConfig,
+) (audit.Auditor, func(context.Context) error, error) {
 	auditor := audit.New(queries)
 
 	sinks, err := audit.SinksFromConfig(auditCfg)
@@ -281,7 +281,7 @@ func buildAuditor(queries *db.Queries, auditCfg config.AuditConfig) (audit.Audit
 	}
 
 	if len(sinks) == 0 {
-		return auditor, func() {}, nil
+		return auditor, func(context.Context) error { return nil }, nil
 	}
 
 	sinkAuditor := audit.NewSinkAuditor(auditor, sinks)
@@ -289,26 +289,13 @@ func buildAuditor(queries *db.Queries, auditCfg config.AuditConfig) (audit.Audit
 	return sinkAuditor, sinkAuditor.Close, nil
 }
 
-// shutdownServer stops the terminal sessions, the maintenance scheduler, the notification engine,
-// and the HTTP server in turn, each within shutdownGracePeriod.
-//
-// Terminal sessions go first, on their own sub-budget. Ending one means asking its agent to detach
-// over the agent WebSocket, which the HTTP server owns, so it cannot run after srv.Shutdown; and
-// its own budget keeps it from starving what follows.
-func shutdownServer(srv *server.Server) error {
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
-	defer shutdownCancel()
-
-	terminalCtx, terminalCancel := context.WithTimeout(shutdownCtx, terminalShutdownBudget)
-	srv.StopTerminal(terminalCtx)
-	terminalCancel()
-
-	srv.StopMaintenance(shutdownCtx)
-	srv.StopNotifications(shutdownCtx)
-
-	err := srv.Shutdown(shutdownCtx)
+// shutdownServer settles the controller before the deferred database close: the terminals, the
+// scheduler and notifier, the HTTP server, then admission, the agent sessions, the operations they
+// wake and the auditor, all within server.ShutdownGracePeriod. Every error is returned, joined.
+func shutdownServer(srv server.ShutdownTarget, closeAuditor func(context.Context) error) error {
+	err := server.RunShutdown(srv, closeAuditor, server.DefaultShutdownBudgets)
 	if err != nil {
-		return fmt.Errorf("server shutdown: %w", err)
+		return fmt.Errorf("shutdown: %w", err)
 	}
 
 	return nil

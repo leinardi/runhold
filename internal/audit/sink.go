@@ -21,11 +21,13 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/leinardi/runhold/internal/config"
@@ -146,23 +148,10 @@ type sinkWorker struct {
 	wg     sync.WaitGroup
 	mu     sync.Mutex
 	status SinkStatus
-}
-
-func newSinkWorker(sink Sink, stop <-chan struct{}) *sinkWorker {
-	worker := &sinkWorker{
-		sink:  sink,
-		queue: make(chan *Event, sinkQueueSize),
-		status: SinkStatus{
-			Type:    sink.Name(),
-			Target:  sink.Target(),
-			Healthy: true,
-		},
-	}
-	worker.wg.Add(1)
-
-	go worker.run(stop)
-
-	return worker
+	// onExit runs when the worker goroutine returns. A test seam, nil in production.
+	onExit func()
+	// interrupted records a delivery Close cut short.
+	interrupted atomic.Bool
 }
 
 // run drains the queue until stop is signaled, then abandons the remaining backlog — those events
@@ -171,8 +160,16 @@ func newSinkWorker(sink Sink, stop <-chan struct{}) *sinkWorker {
 // pulling more. If stop closes between the two selects the worker may still deliver one queued
 // event (bare select picks randomly when both are ready), so a worker performs at most one delivery
 // after stop — plus any already in-flight one. Close therefore waits O(one delivery), not O(queue).
-func (w *sinkWorker) run(stop <-chan struct{}) {
+//
+// abort is what interrupts the in-flight delivery itself: Close cancels it when its own context
+// ends, so a delivery still running at the end of the shutdown budget is cut short rather than
+// allowed its full sinkDeliveryTimeout past it.
+func (w *sinkWorker) run(stop <-chan struct{}, abort context.Context) {
 	defer w.wg.Done()
+
+	if w.onExit != nil {
+		defer w.onExit()
+	}
 
 	for {
 		// Fast path: if stop is already observed, return without pulling further backlog.
@@ -186,7 +183,7 @@ func (w *sinkWorker) run(stop <-chan struct{}) {
 		case <-stop:
 			return
 		case evt := <-w.queue:
-			w.deliver(evt)
+			w.deliver(abort, evt)
 		}
 	}
 }
@@ -212,11 +209,14 @@ func (w *sinkWorker) enqueue(evt *Event) {
 	}
 }
 
-func (w *sinkWorker) deliver(evt *Event) {
-	ctx, cancel := context.WithTimeout(context.Background(), sinkDeliveryTimeout)
+func (w *sinkWorker) deliver(abort context.Context, evt *Event) {
+	ctx, cancel := context.WithTimeout(abort, sinkDeliveryTimeout)
 	defer cancel()
 
 	err := w.sink.Deliver(ctx, evt)
+	if err != nil && abort.Err() != nil {
+		w.interrupted.Store(true)
+	}
 
 	w.mu.Lock()
 	w.status.LastAttempt = time.Now()
@@ -252,20 +252,48 @@ type SinkAuditor struct {
 	inner   Auditor
 	workers []*sinkWorker
 	stop    chan struct{}
-	mu      sync.RWMutex
-	closed  bool
+	// abort parents every delivery's context; cancelAbort interrupts the in-flight ones.
+	abort       context.Context //nolint:containedctx // the workers' shared abort signal, not a request context
+	cancelAbort context.CancelFunc
+	mu          sync.RWMutex
+	closed      bool
 }
 
 // NewSinkAuditor wraps inner so that every successfully recorded event is also fanned out to sinks.
 func NewSinkAuditor(inner Auditor, sinks []Sink) *SinkAuditor {
+	return newSinkAuditor(inner, sinks, nil)
+}
+
+func newSinkAuditor(inner Auditor, sinks []Sink, onWorkerExit func()) *SinkAuditor {
 	stop := make(chan struct{})
+	abort, cancelAbort := context.WithCancel(context.Background())
 	workers := make([]*sinkWorker, 0, len(sinks))
 
 	for _, sink := range sinks {
-		workers = append(workers, newSinkWorker(sink, stop))
+		worker := &sinkWorker{
+			sink:  sink,
+			queue: make(chan *Event, sinkQueueSize),
+			status: SinkStatus{
+				Type:    sink.Name(),
+				Target:  sink.Target(),
+				Healthy: true,
+			},
+			onExit: onWorkerExit,
+		}
+		worker.wg.Add(1)
+
+		go worker.run(stop, abort)
+
+		workers = append(workers, worker)
 	}
 
-	return &SinkAuditor{inner: inner, workers: workers, stop: stop}
+	return &SinkAuditor{
+		inner:       inner,
+		workers:     workers,
+		stop:        stop,
+		abort:       abort,
+		cancelAbort: cancelAbort,
+	}
 }
 
 // Record persists the event via the inner auditor, then (on success) fans it out to the sinks.
@@ -308,24 +336,47 @@ func (sa *SinkAuditor) SinkStatus() []SinkStatus {
 	return out
 }
 
-// Close stops accepting new events and signals the workers to stop. Each worker exits after at
-// most one in-flight delivery (bounded by sinkDeliveryTimeout), so shutdown is not held hostage by
-// a large backlog; abandoned events remain in the audit DB.
-func (sa *SinkAuditor) Close() {
+// errSinkDeliveryInterrupted reports a Close whose context ended while a delivery was still in
+// flight, so that delivery was cut short.
+var errSinkDeliveryInterrupted = errors.New("audit sink delivery interrupted at close")
+
+// Close stops accepting new events and signals the workers to stop. Workers take no more queued
+// events: the backlog is abandoned, and stays in the audit DB, since sink delivery is a
+// best-effort export. A delivery already in flight may finish, until ctx ends: then it is
+// interrupted, counted as failed and logged. Close returns only after every worker goroutine has
+// exited, with an error when it had to interrupt one.
+func (sa *SinkAuditor) Close(ctx context.Context) error {
 	sa.mu.Lock()
 	if sa.closed {
 		sa.mu.Unlock()
 
-		return
+		return nil
 	}
 
 	sa.closed = true
 	close(sa.stop)
 	sa.mu.Unlock()
 
+	stopAfter := context.AfterFunc(ctx, sa.cancelAbort)
+
+	interrupted := 0
+
 	for _, worker := range sa.workers {
 		worker.wg.Wait()
+
+		if worker.interrupted.Load() {
+			interrupted++
+		}
 	}
+
+	stopAfter()
+	sa.cancelAbort()
+
+	if interrupted > 0 {
+		return fmt.Errorf("%w (%d sinks): %w", errSinkDeliveryInterrupted, interrupted, ctx.Err())
+	}
+
+	return nil
 }
 
 // SinksFromConfig builds the configured sinks. It returns nil when no sinks are configured.

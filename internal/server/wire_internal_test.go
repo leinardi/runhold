@@ -78,7 +78,7 @@ func TestBusAuditor_PublishAuditFansOutOnce(t *testing.T) {
 	sink := newFakeSink()
 	sinkAud := audit.NewSinkAuditor(&audittest.Recorder{}, []audit.Sink{sink})
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	bus := eventbus.New()
 	wrapped := &busAuditor{inner: sinkAud, bus: bus}
@@ -96,7 +96,7 @@ func TestBusAuditor_RecordFansOutOnce(t *testing.T) {
 	sink := newFakeSink()
 	sinkAud := audit.NewSinkAuditor(&audittest.Recorder{}, []audit.Sink{sink})
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	bus := eventbus.New()
 	wrapped := &busAuditor{inner: sinkAud, bus: bus}
@@ -176,7 +176,7 @@ func TestBusAuditor_PublishAuditReachesBothChannelsExactlyOnce(t *testing.T) {
 	sink := newFakeSink()
 	sinkAud := audit.NewSinkAuditor(&audittest.Recorder{}, []audit.Sink{sink})
 
-	defer sinkAud.Close()
+	defer func() { _ = sinkAud.Close(context.Background()) }()
 
 	bus := eventbus.New()
 	sub := bus.Subscribe()

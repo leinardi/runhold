@@ -28,7 +28,6 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/inventorystore"
-	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
@@ -109,9 +108,12 @@ type Hub struct {
 	// out, and a connection accepted after the snapshot would not be waited for. Guarded by mu.
 	draining  bool
 	pendingMu sync.Mutex
-	pending   map[string]chan wire.ActionResultPayload
-	streamsMu sync.RWMutex
-	streams   map[string]*streamEntry // streamID → routing entry for active log streams
+	pending   map[string]*PendingEntry
+	// beforeEnqueue runs inside RegisterAndSend between registering the entry and enqueueing its
+	// frame, with the hub lock held. A test seam, nil in production.
+	beforeEnqueue func()
+	streamsMu     sync.RWMutex
+	streams       map[string]*streamEntry // streamID → routing entry for active log streams
 	// streamClock reads the time stream leases are measured against; nil means time.Now. A field so
 	// a test can age a lease without waiting for it.
 	streamClock func() time.Time
@@ -224,7 +226,7 @@ func New(queries *db.Queries, bus *eventbus.Bus, opts ...Option) *Hub {
 		sessions:               make(map[string]*session),
 		conns:                  make(map[*session]struct{}),
 		writeLocks:             make(map[string]*sync.Mutex),
-		pending:                make(map[string]chan wire.ActionResultPayload),
+		pending:                make(map[string]*PendingEntry),
 		streams:                make(map[string]*streamEntry),
 		termSinks:              make(map[string]*terminalSink),
 		clusterAuthorityFenced: make(map[*session]bool),

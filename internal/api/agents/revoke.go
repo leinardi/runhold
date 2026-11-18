@@ -108,7 +108,13 @@ func (hdl *Handler) Revoke(resp http.ResponseWriter, req *http.Request) {
 	// Revocation is a mutation of controller state, so it runs on an operation-owned context: a
 	// browser that disconnects mid-request must not withdraw a credential and then lose the record
 	// of who withdrew it.
-	operation := opctx.Detach(req.Context(), 0)
+	operation, detachErr := opctx.Detach(req.Context(), 0)
+	if detachErr != nil {
+		apierr.WriteDispatchError(resp, "start operation", detachErr)
+
+		return
+	}
+
 	defer operation.Cancel()
 
 	//nolint:contextcheck // detaching from the request context is the point, not an oversight.

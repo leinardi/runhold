@@ -41,10 +41,7 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-const (
-	defaultActionTimeout = 30 * time.Second
-	resultChanSize       = 1
-)
+const defaultActionTimeout = 30 * time.Second
 
 // ComposeRefreshTimeout is the dispatcher timeout for a Compose digest refresh, and the only action
 // that does not use the 30-second default.
@@ -87,6 +84,30 @@ var ErrAgentTimeout = errors.New("agent action timed out")
 // The returned error wraps the context's own error, so a handler can still tell an abandoned
 // request (context.Canceled) from one whose deadline it set itself (context.DeadlineExceeded).
 var ErrDispatchCanceled = errors.New("dispatch canceled before agent replied")
+
+// ErrAgentDisconnected is returned when the agent's session ended after the action was sent and
+// before its answer arrived. For a mutation the action may have taken effect, which is why it is
+// settled indeterminate rather than failed; a mutation returns it inside a DisconnectedError
+// naming the operation.
+var ErrAgentDisconnected = errors.New("agent disconnected before replying")
+
+// ErrShuttingDown is returned when the controller has stopped admitting operations. Nothing was
+// dispatched and no intent was recorded.
+var ErrShuttingDown = opctx.ErrShuttingDown
+
+// DisconnectedError reports a mutation whose agent disconnected before replying. The operation ID
+// is the indeterminate audit row the caller can follow, carried as a field for the reason
+// IncompleteRecordError gives.
+type DisconnectedError struct {
+	OperationID string
+}
+
+func (e *DisconnectedError) Error() string {
+	return ErrAgentDisconnected.Error() + " (operation " + e.OperationID + ")"
+}
+
+// Unwrap makes the error match ErrAgentDisconnected.
+func (*DisconnectedError) Unwrap() error { return ErrAgentDisconnected }
 
 // ErrTargetBusy is returned when another operation already holds the target's dispatch lease.
 // Handlers turn it into 409 Conflict naming the holder.
@@ -228,6 +249,16 @@ type Dispatcher struct {
 	// queries owns the action lifecycle tables. Run refuses to dispatch without it, because an
 	// unrecordable mutation must not happen.
 	queries *db.Queries
+	// beforeWait runs once the action has been sent, before the wait for its outcome starts. A
+	// test seam, nil in production: it lets a test hold the dispatcher while a result and a
+	// disconnect race each other.
+	beforeWait func(operationID string)
+}
+
+// SetWaitHookForTest installs the hook exchange runs between sending an action and waiting for
+// its outcome. Tests only; set it before any dispatch.
+func (disp *Dispatcher) SetWaitHookForTest(hook func(operationID string)) {
+	disp.beforeWait = hook
 }
 
 // New creates a Dispatcher.
@@ -292,7 +323,14 @@ func (disp *Dispatcher) Begin(ctx context.Context, opts *Options) (*PendingActio
 	operationID := uuid.New().String()
 	startedAt := time.Now().UTC()
 
-	operation := opctx.Detach(ctx, OperationBudgetFor(opts.Timeout))
+	// Detached, and so admitted by the shutdown tracker, before the intent below exists: a
+	// refused admission must leave no intent behind.
+	operation, err := opctx.Detach(ctx, OperationBudgetFor(opts.Timeout))
+	if err != nil {
+		return nil, err //nolint:wrapcheck // ErrShuttingDown is matched by apierr as it is
+	}
+
+	operation.Label(operationID)
 
 	// Quarantine and lease are both checked before dispatch. Quarantine covers a target whose
 	// previous outcome was never resolved; the lease covers one whose current action is still in
@@ -377,6 +415,10 @@ func (pending *PendingAction) Wait() (wire.ActionResultPayload, error) {
 		)
 
 		return wire.ActionResultPayload{}, &IncompleteRecordError{OperationID: pending.OperationID}
+	}
+
+	if errors.Is(exchangeErr, ErrAgentDisconnected) && !opts.ReadOnly {
+		return wire.ActionResultPayload{}, &DisconnectedError{OperationID: pending.OperationID}
 	}
 
 	if exchangeErr != nil {
@@ -488,6 +530,8 @@ func classifyOutcome(result wire.ActionResultPayload, err error, opts *Options) 
 		)
 	case errors.Is(err, ErrDispatchCanceled):
 		return undecidedOutcome(opts.ReadOnly, canceledDetail, audit.ErrCanceled)
+	case errors.Is(err, ErrAgentDisconnected):
+		return undecidedOutcome(opts.ReadOnly, disconnectedDetail, audit.ErrAgentDisconnected)
 	case err != nil:
 		// The send itself failed, so nothing reached the agent and nothing was mutated.
 		return actionOutcome{
@@ -636,6 +680,9 @@ const (
 	// the agent ran out of time. It is not a wire.ErrorCode: no agent ever reports it, the
 	// controller decides it.
 	canceledDetail = "canceled"
+	// disconnectedDetail records a mutation whose agent went away after it was sent: neither a
+	// timeout, since the agent was not slow, nor a cancellation, since nobody gave up.
+	disconnectedDetail = "agent disconnected before replying"
 	// unrecognizedStatusDetail records an answer whose status this build cannot read.
 	unrecognizedStatusDetail = "agent reported an unrecognized action status"
 	// malformedPayloadDetail records an answer whose payload could not be decoded.
@@ -890,11 +937,6 @@ func (disp *Dispatcher) exchange(
 		Payload: payload,
 	}
 
-	resultCh := make(chan wire.ActionResultPayload, resultChanSize)
-	disp.hub.RegisterPending(envelopeID, resultCh)
-
-	defer disp.hub.UnregisterPending(envelopeID)
-
 	logger.L().Debug("dispatcher: sending action",
 		slog.String("operation_id", exc.operationID),
 		slog.String("agent_id", exc.agentID),
@@ -902,10 +944,14 @@ func (disp *Dispatcher) exchange(
 		slog.String("target_id", exc.targetID),
 	)
 
-	err = disp.hub.Send(exc.agentID, env)
+	// One step for register and send, so the entry is owned by the exact session the frame went
+	// out on: only that session's answer or teardown can end it.
+	entry, err := disp.hub.RegisterAndSend(exc.agentID, env)
 	if err != nil {
 		return wire.ActionResultPayload{}, err //nolint:wrapcheck // Run needs the bare error to build its audit detail; both callers wrap
 	}
+
+	defer disp.hub.ReleasePending(entry)
 
 	// The action budget is its own timer rather than a context derived from the caller's, so that
 	// each way of ending the wait arrives on a channel of its own. A single derived context
@@ -917,21 +963,46 @@ func (disp *Dispatcher) exchange(
 	budget := time.NewTimer(timeout)
 	defer budget.Stop()
 
+	if disp.beforeWait != nil {
+		disp.beforeWait(exc.operationID)
+	}
+
+	// Giving up is itself a finish on the entry, and it loses to anything that finished it first:
+	// an answer the session already accepted is returned, never discarded for a timeout or a
+	// cancellation that happened to be ready in the same instant.
 	select {
-	case result := <-resultCh:
+	case <-entry.Done():
+	case <-budget.C:
+		entry.Finish(hub.OutcomeTimeout)
+	case <-ctx.Done():
+		reason := hub.OutcomeCanceled
+		if timerFired(budget) {
+			reason = hub.OutcomeTimeout
+		}
+
+		entry.Finish(reason)
+	}
+
+	outcome, result := entry.Outcome()
+
+	switch outcome {
+	case hub.OutcomeResult:
 		logger.L().Debug("dispatcher: received result",
 			slog.String("operation_id", exc.operationID),
 			slog.String("status", string(result.Status)),
 		)
 
 		return result, nil
-
-	case <-budget.C:
+	case hub.OutcomeDisconnected:
+		return wire.ActionResultPayload{}, ErrAgentDisconnected
+	case hub.OutcomeTimeout:
 		return wire.ActionResultPayload{}, ErrAgentTimeout
-
-	case <-ctx.Done():
-		return wire.ActionResultPayload{}, unansweredErr(timerFired(budget), ctx.Err())
+	case hub.OutcomeCanceled:
 	}
+
+	// OutcomeCanceled: Outcome only returns once one of the four finishes has won, and this is
+	// the only one left.
+	return wire.ActionResultPayload{}, unansweredErr(false, ctx.Err())
 }
 
 // timerFired reports whether the timer has already expired, without waiting for it.
@@ -968,7 +1039,8 @@ func unansweredErr(budgetExpired bool, ctxErr error) error {
 // with errors.Is. Wrapping a cancellation in "send action to agent" would be doubly wrong: the send
 // succeeded, and the agent is not what went away.
 func wrapExchangeErr(agentID string, err error) error {
-	if errors.Is(err, ErrAgentTimeout) || errors.Is(err, ErrDispatchCanceled) {
+	if errors.Is(err, ErrAgentTimeout) || errors.Is(err, ErrDispatchCanceled) ||
+		errors.Is(err, ErrAgentDisconnected) {
 		return err
 	}
 

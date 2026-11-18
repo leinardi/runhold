@@ -185,6 +185,15 @@ describe('auditOutcomePhrase', () => {
     expect(phrase({ kind: 'error', error: { code: 'timeout' } }, result)).toBe(expected)
   })
 
+  // A mutation whose agent went away after it was sent settles indeterminate: whether it took
+  // effect is unknown. A read that ended the same way is a plain failure.
+  it.each([
+    ['indeterminate', 'activity.outcome.error.agentDisconnectedUnknown'],
+    ['failure', 'activity.outcome.error.agentDisconnected'],
+  ])('renders a %s agent disconnect as %s', (result, expected) => {
+    expect(phrase({ kind: 'error', error: { code: 'agent_disconnected' } }, result)).toBe(expected)
+  })
+
   // The digest is dropped on write when it is not well-formed, so a refresh that happened can
   // arrive with nothing to name. "updated to —" would describe a digest of "—".
   it('says a refresh happened even when its digest could not be stored', () => {

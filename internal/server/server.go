@@ -55,6 +55,7 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/notify"
+	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/hub"
@@ -121,6 +122,10 @@ type Server struct {
 	notifier           *notify.Notifier
 	sinkStatus         audit.SinkStatusProvider
 	bus                *eventbus.Bus
+	// ops tracks every detached operation a request or a scheduled run starts, so shutdown can
+	// close admission, wake the dispatches still waiting by draining the agent sessions, and then
+	// wait for them to settle before the database closes.
+	ops *opctx.Tracker
 }
 
 // Handler returns the underlying http.Handler (useful for testing without starting a listener).
@@ -254,7 +259,9 @@ func (srv *Server) StartMaintenance(ctx context.Context) {
 		logger.L().Error("recover orphaned maintenance runs", slog.String("err", err.Error()))
 	}
 
-	srv.scheduler.Start(ctx)
+	// The scheduler's runs dispatch on contexts derived from this one, so carrying the tracker
+	// here is what makes a scheduled mutation one shutdown waits for.
+	srv.scheduler.Start(opctx.WithTracker(ctx, srv.ops))
 }
 
 // StopMaintenance halts the maintenance scheduler, waiting for any in-flight run to finish up to
@@ -284,12 +291,30 @@ func (srv *Server) StopTerminal(ctx context.Context) {
 //
 // It belongs after the HTTP server has stopped accepting: those handlers are hijacked connections,
 // which http.Server.Shutdown and httptest.Server.Close both decline to wait for, so without this
-// their DB writes race whatever closes the database. Deliberately not wired into Shutdown here —
-// where it lands in cmd/controller's sequence is a separate decision. TODO: sequence it there.
+// their DB writes race whatever closes the database. Each session's teardown also finishes the
+// actions still waiting on it as disconnected, which is what lets WaitOperations end promptly.
+// cmd/controller's shutdownServer runs it after CloseAdmission and before WaitOperations.
 func (srv *Server) DrainAgentSessions(ctx context.Context) error {
 	err := srv.hub.DrainSessions(ctx)
 	if err != nil {
 		return fmt.Errorf("drain agent sessions: %w", err)
+	}
+
+	return nil
+}
+
+// CloseAdmission stops admitting new operations: from here on a mutating request answers 503
+// shutting_down and starts nothing. It returns at once.
+func (srv *Server) CloseAdmission() {
+	srv.ops.CloseAdmission()
+}
+
+// WaitOperations waits for every detached operation to settle, or for ctx to end. On a deadline
+// the error names the operations still open; their intents stay for the startup intent sweep.
+func (srv *Server) WaitOperations(ctx context.Context) error {
+	err := srv.ops.Wait(ctx)
+	if err != nil {
+		return fmt.Errorf("wait for operations: %w", err)
 	}
 
 	return nil
@@ -317,4 +342,12 @@ func (srv *Server) Shutdown(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// withOperationTracker puts the server's operation tracker on every request, so an operation a
+// handler or the dispatcher detaches from it is admitted, and waited for, by shutdown.
+func (srv *Server) withOperationTracker(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
+		next.ServeHTTP(resp, req.WithContext(opctx.WithTracker(req.Context(), srv.ops)))
+	})
 }

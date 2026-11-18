@@ -220,10 +220,12 @@ func TestRevokeAgent_ActionResultIsNotAccepted(t *testing.T) {
 
 	const envelopeID = "action-in-flight"
 
-	results := make(chan wire.ActionResultPayload, 1)
-	agentHub.RegisterPending(envelopeID, results)
+	entry := agentHub.RegisterPendingForTest(agentID, envelopeID)
+	if entry == nil {
+		t.Fatal("agent has no session to own the pending entry")
+	}
 
-	defer agentHub.UnregisterPending(envelopeID)
+	defer agentHub.ReleasePending(entry)
 
 	entered, release, done := revokeFence(agentHub, agentID, revokeRow(queries, agentID))
 
@@ -249,10 +251,17 @@ func TestRevokeAgent_ActionResultIsNotAccepted(t *testing.T) {
 		t.Fatalf("RevokeAgent: %v", err)
 	}
 
+	// The revoked session's teardown is what ends the wait: the result it sent was dropped, so the
+	// entry finishes disconnected, never with that result.
 	select {
-	case result := <-results:
-		t.Fatalf("action result from a revoked session was accepted: %+v", result)
-	case <-time.After(500 * time.Millisecond):
+	case <-entry.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the revoked session's teardown never finished its pending entry")
+	}
+
+	outcome, result := entry.Outcome()
+	if outcome != hub.OutcomeDisconnected {
+		t.Fatalf("outcome = %d (result %+v), want OutcomeDisconnected", outcome, result)
 	}
 }
 
