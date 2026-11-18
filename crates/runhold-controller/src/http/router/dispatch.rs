@@ -1,0 +1,81 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! A matched route: its group's checks in Go's order, then its handler.
+
+use axum::body::Body;
+use http::Request;
+use http::request::Parts;
+use service_kit::http::Peer;
+
+use super::{Group, Handler, Route};
+use crate::api::common::{self, Response};
+use crate::auth::identity::{Identity, Role};
+use crate::http::auth::{self, Authenticator};
+use crate::http::{Rejection, meta};
+
+/// Runs `route` for `request`: the group's checks, then the handler; a pending handler answers
+/// 501 once the checks pass.
+///
+/// The checks read the request's head only: the body is not `Sync`, so it is held apart.
+pub(super) async fn run(route: &Route, checks: &Authenticator, request: Request<Body>) -> Response {
+    let (head, _body) = request.into_parts();
+    let identity = match admit(route.group, checks, &head).await {
+        Ok(identity) => identity,
+        Err(refused) => return refused.into_response(),
+    };
+    match route.handler {
+        Handler::Healthz => meta::healthz(),
+        Handler::Readyz => meta::readyz(),
+        Handler::Me => meta::me(identity.as_ref()),
+        Handler::Pending(_) => common::not_implemented(),
+    }
+}
+
+/// The group's checks: none, the ticket then the role, or the mode's check then the CSRF rule
+/// (then the admin role).
+async fn admit(
+    group: Group,
+    checks: &Authenticator,
+    request: &Parts,
+) -> Result<Option<Identity>, Rejection> {
+    match group {
+        Group::Public => Ok(None),
+        Group::Ticket(role) => {
+            let identity = auth::redeem_ticket(&request.method, &request.headers)?;
+            auth::require_role(Some(&identity), role)?;
+            Ok(Some(identity))
+        }
+        Group::Protected | Group::Admin => {
+            let view = crate::auth::Request {
+                method: &request.method,
+                path: request.uri.path(),
+                peer: request.extensions.get::<Peer>().map(|peer| peer.0),
+                headers: &request.headers,
+            };
+            let identity = checks.authenticate(&view).await?;
+            auth::require_csrf_header(&request.method, &request.headers, &identity)?;
+            if group == Group::Admin {
+                auth::require_role(Some(&identity), Role::Admin)?;
+            }
+            Ok(Some(identity))
+        }
+    }
+}

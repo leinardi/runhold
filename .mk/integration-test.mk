@@ -154,12 +154,12 @@ rust-test-integration: go-build $(RUST_TEST_CONTROLLER_BUILD) $(RUST_TEST_AGENT_
 #                  exactly its tests, ^(TestA|TestB)$: inside the group, Go's -run splitting
 #                  leaves it one top-level element; passes only when the suite printed that the
 #                  manifest was met.
-# The two Rust controller cells take RUST_CONTROLLER_CELL_MODE: identity-only while the Rust
-# controller serves no HTTP, manifest once it serves the manifest's tests. The modes are the
+# The two Rust controller cells take RUST_CONTROLLER_CELL_MODE: manifest since the Rust controller
+# serves HTTP (M4 phase 4); identity-only remains for proving the binaries alone. The modes are the
 # matrix's own, so it refuses a RUNHOLD_TEST_IDENTITY_ONLY or RUNHOLD_TEST_EXPECT_MANIFEST from its
 # caller, which make would pass on to every cell.
 RUST_TEST_MATRIX_LOGS     := $(REPO_ROOT)/target/it-matrix
-RUST_CONTROLLER_CELL_MODE ?= identity-only
+RUST_CONTROLLER_CELL_MODE ?= manifest
 RUST_CONTROLLER_MANIFEST  ?= $(REPO_ROOT)/testenv/manifests/rust-controller.txt
 RUST_TEST_GO_CONTROLLER   := $(REPO_ROOT)/$(DIST_DIR)/controller
 RUST_TEST_RUST_CONTROLLER := $(REPO_ROOT)/target/release/controller

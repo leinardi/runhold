@@ -162,6 +162,10 @@ impl Resolver {
 
 /// The address of the TCP peer as Go's `PeerAddr` prints it: IPv4-mapped read as IPv4, and an
 /// IPv6 scope as its zone, the interface's name.
+///
+/// A scoped peer costs blocking sysfs reads (`zone_name`), so this belongs only on a path that
+/// already runs at most once a minute per client, the reverse-proxy check's rate-limited warning;
+/// never call it once per request.
 #[must_use]
 pub fn peer_text(peer: SocketAddr) -> String {
     let hop = Hop::peer(peer);
@@ -175,6 +179,9 @@ pub fn peer_text(peer: SocketAddr) -> String {
 
 /// The interface an IPv6 scope ID names, as Go's zone cache answers it: the name of the
 /// interface with that index, else the index in decimal.
+///
+/// It reads `/sys/class/net` synchronously on the calling task, with no cache, so its only caller
+/// is [`peer_text`] on the rate-limited warning; a per-request use would block the runtime.
 fn zone_name(scope_id: u32) -> String {
     let named = std::fs::read_dir(SYSFS_NET).ok().and_then(|interfaces| {
         interfaces.flatten().find_map(|interface| {

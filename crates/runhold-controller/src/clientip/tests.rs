@@ -255,20 +255,26 @@ fn a_zoned_address_is_never_trusted() {
     );
 }
 
-/// A scope is printed as its interface's name, as Go prints the zone.
+/// A scope is printed as its interface's name, as Go prints the zone; where sysfs does not list
+/// the loopback interface, as its number.
 #[test]
 fn a_scope_is_printed_as_its_interface() {
-    let Ok(index) = std::fs::read_to_string("/sys/class/net/lo/ifindex") else {
-        return;
-    };
-    let index: u32 = index.trim().parse().expect("an index");
+    let listed = std::fs::read_to_string("/sys/class/net/lo/ifindex")
+        .ok()
+        .and_then(|index| index.trim().parse::<u32>().ok());
+    let index = listed.unwrap_or(1);
     let peer = SocketAddr::V6(SocketAddrV6::new(
         "fe80::1".parse().expect("an IPv6 address"),
         4000,
         0,
         index,
     ));
-    assert_eq!(peer_text(peer), "fe80::1%lo");
+    let want = if listed.is_some() {
+        "fe80::1%lo".to_owned()
+    } else {
+        format!("fe80::1%{index}")
+    };
+    assert_eq!(peer_text(peer), want);
     assert_eq!(peer_text(SocketAddr::from(([10, 0, 0, 1], 80))), "10.0.0.1");
 }
 

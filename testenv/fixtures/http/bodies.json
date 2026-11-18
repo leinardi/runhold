@@ -1,0 +1,962 @@
+{
+  "authorization": "Bearer test-bootstrap-token",
+  "go": "go1.26.11",
+  "oversizedBody": "{\"pad\":\"\u003cpadBytes times a\u003e\"}",
+  "router": "internal/server.(*Server).Handler, auth.mode none, RUNHOLD_DEBUG_ENDPOINTS=true",
+  "rows": [
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{\"hostname\":\"body-valid-chunked\",\"os\":\"linux\",\"arch\":\"amd64\",\"engineVersion\":\"27.0.0\",\"swarmRole\":\"worker\"}",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 413,
+      "code": "body_too_large"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 413,
+      "code": "body_too_large"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{\"hostname\":\"body-trailing-data\",\"os\":\"linux\",\"arch\":\"amd64\",\"engineVersion\":\"27.0.0\",\"swarmRole\":\"worker\"} {}",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/enroll",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"hostname\":\"body-unknown-field\",\"os\":\"linux\",\"arch\":\"amd64\",\"engineVersion\":\"27.0.0\",\"swarmRole\":\"worker\",\"unknownField\":true}",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/connect",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 401,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{\"route\":\"events\"}",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{\"route\":\"events\"} {}",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "POST",
+      "path": "/api/stream/tickets",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"route\":\"events\",\"unknownField\":true}",
+      "status": 400,
+      "code": "invalid_body"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/events",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stream/terminal",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 426,
+      "code": "websocket_upgrade_required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/_debug/audit",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/no-such-agent/revoke",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/nodes/no-such-node",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/containers/no-such-container/inspect",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "valid_chunked",
+      "framing": "chunked",
+      "body": "{}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "oversized_chunked",
+      "framing": "chunked",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "oversized_content_length",
+      "framing": "content-length",
+      "padBytes": 8192,
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "empty",
+      "framing": "content-length",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "trailing_data",
+      "framing": "content-length",
+      "body": "{} {}",
+      "status": 404,
+      "code": "not_found"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/no-such-session",
+      "case": "unknown_field",
+      "framing": "content-length",
+      "body": "{\"unknownField\":true}",
+      "status": 404,
+      "code": "not_found"
+    }
+  ]
+}

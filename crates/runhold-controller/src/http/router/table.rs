@@ -1,0 +1,173 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! Every route of `buildRouter`, in its order, each in its group, with the phase that ports the
+//! ones still pending.
+
+use http::Method;
+
+use super::{Group, Handler, Methods, Phase, Route, TableOptions};
+use crate::auth::identity::Role;
+
+/// The API mount.
+pub const API_PREFIX: &str = "/api";
+
+/// Where the Prometheus endpoint mounts when `metrics.prometheus.path` is empty
+/// (`defaultMetricsPath`).
+pub(super) const DEFAULT_METRICS_PATH: &str = "/metrics";
+
+/// The variable that mounts `POST /api/_debug/audit` when it is exactly `true`
+/// (`debugEndpointsEnvVar`). It is not configuration (difference 13 lists it as a known
+/// non-config variable): only a test harness sets it.
+pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
+
+use Group::{Admin, Protected, Public, Ticket};
+use Handler::Pending;
+use Phase::{Dispatcher, Hub, M5, ReadSlice, Terminal};
+
+fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
+    Route::new(Methods::One(method), pattern, group, handler)
+}
+
+/// The routes `options` mount, in `buildRouter`'s order: the probes and `/metrics`, the public
+/// API, the two ticket routes, the protected group, its admin group, and the SPA catch-all.
+#[must_use]
+pub fn route_table(options: &TableOptions) -> Vec<Route> {
+    let get =
+        |pattern: &str, group: Group, handler: Handler| route(Method::GET, pattern, group, handler);
+    let post = |pattern: &str, group: Group, handler: Handler| {
+        route(Method::POST, pattern, group, handler)
+    };
+    let delete = |pattern: &str, group: Group, handler: Handler| {
+        route(Method::DELETE, pattern, group, handler)
+    };
+
+    let mut table = vec![
+        get("/healthz", Public, Handler::Healthz),
+        get("/readyz", Public, Handler::Readyz),
+    ];
+    if let Some(path) = &options.metrics_path {
+        table.push(get(path, Public, Pending(M5)));
+    }
+    table.extend([
+        post("/api/agents/enroll", Public, Pending(Hub)),
+        get("/api/agents/connect", Public, Pending(Hub)),
+        get("/api/stream/events", Ticket(Role::Viewer), Pending(Hub)),
+        get(
+            "/api/stream/terminal",
+            Ticket(Role::Admin),
+            Pending(Terminal),
+        ),
+        get("/api/me", Protected, Handler::Me),
+        get("/api/controller/status", Protected, Pending(M5)),
+    ]);
+    if options.debug_endpoints {
+        table.push(post("/api/_debug/audit", Protected, Pending(Dispatcher)));
+    }
+    table.extend([
+        get("/api/agents", Protected, Pending(Hub)),
+        get("/api/nodes", Protected, Pending(ReadSlice)),
+        get("/api/nodes/{id}", Protected, Pending(ReadSlice)),
+        get("/api/services", Protected, Pending(M5)),
+        get("/api/services/{id}", Protected, Pending(M5)),
+        get("/api/tasks", Protected, Pending(M5)),
+        get("/api/tasks/{id}", Protected, Pending(M5)),
+        get("/api/containers", Protected, Pending(ReadSlice)),
+        get("/api/containers/{id}", Protected, Pending(ReadSlice)),
+        get("/api/workloads", Protected, Pending(M5)),
+        get("/api/workloads/{id}", Protected, Pending(M5)),
+        get("/api/networks", Protected, Pending(M5)),
+        get("/api/networks/{id}", Protected, Pending(M5)),
+        get("/api/volumes", Protected, Pending(M5)),
+        get("/api/volumes/{name}", Protected, Pending(M5)),
+        get("/api/configs", Protected, Pending(M5)),
+        get("/api/configs/{id}", Protected, Pending(M5)),
+        get("/api/secrets", Protected, Pending(M5)),
+        get("/api/secrets/{id}", Protected, Pending(M5)),
+        get(
+            "/api/containers/{id}/inspect",
+            Protected,
+            Pending(ReadSlice),
+        ),
+        get("/api/services/{id}/inspect", Protected, Pending(M5)),
+        get("/api/nodes/{id}/inspect", Protected, Pending(M5)),
+        get("/api/networks/{id}/inspect", Protected, Pending(M5)),
+        get("/api/volumes/{name}/inspect", Protected, Pending(M5)),
+        get("/api/configs/{id}/inspect", Protected, Pending(M5)),
+        get("/api/secrets/{id}/inspect", Protected, Pending(M5)),
+        get("/api/containers/{id}/stats", Protected, Pending(M5)),
+        get("/api/services/{id}/stats", Protected, Pending(M5)),
+        post("/api/containers/{id}/logs", Protected, Pending(M5)),
+        post("/api/services/{id}/logs", Protected, Pending(M5)),
+        post("/api/agents/{agentId}/logs", Protected, Pending(M5)),
+        delete("/api/streams/{streamId}", Protected, Pending(M5)),
+        post("/api/streams/{streamId}/keepalive", Protected, Pending(M5)),
+        post("/api/stream/tickets", Protected, Pending(Hub)),
+        get("/api/audit", Protected, Pending(M5)),
+        get("/api/audit/export", Protected, Pending(M5)),
+        get("/api/audit/{operationId}", Protected, Pending(M5)),
+        get("/api/images", Protected, Pending(M5)),
+        get("/api/images/*", Protected, Pending(M5)),
+        get(
+            "/api/images/{imageRef}/refresh-history",
+            Protected,
+            Pending(M5),
+        ),
+        get("/api/services/{id}/refresh-history", Protected, Pending(M5)),
+        get("/api/services/{id}/timeline", Protected, Pending(M5)),
+        get("/api/images/refresh-history/failed", Protected, Pending(M5)),
+        get("/api/quarantines", Protected, Pending(M5)),
+        get("/api/problems", Protected, Pending(M5)),
+        get("/api/jobs", Protected, Pending(M5)),
+        get("/api/maintenance/runs", Protected, Pending(M5)),
+        get("/api/maintenance/runs/{runId}", Protected, Pending(M5)),
+        get("/api/server/info", Admin, Pending(M5)),
+        post("/api/services/{id}/restart", Admin, Pending(M5)),
+        post("/api/services/{id}/refresh-digest", Admin, Pending(M5)),
+        post("/api/workloads/{id}/refresh-digest", Admin, Pending(M5)),
+        delete("/api/services/{id}", Admin, Pending(M5)),
+        post(
+            "/api/quarantines/{targetType}/{targetId}/acknowledge",
+            Admin,
+            Pending(M5),
+        ),
+        post("/api/containers/{id}/restart", Admin, Pending(M5)),
+        post("/api/containers/{id}/stop", Admin, Pending(M5)),
+        delete("/api/containers/{id}", Admin, Pending(M5)),
+        delete("/api/networks/{id}", Admin, Pending(M5)),
+        delete("/api/volumes/{name}", Admin, Pending(M5)),
+        delete("/api/configs/{id}", Admin, Pending(M5)),
+        delete("/api/secrets/{id}", Admin, Pending(M5)),
+        post("/api/images/check", Admin, Pending(M5)),
+        post("/api/services/{id}/check", Admin, Pending(M5)),
+        post("/api/agents/{agentId}/revoke", Admin, Pending(Dispatcher)),
+        post("/api/jobs/{jobName}/run", Admin, Pending(M5)),
+        post("/api/nodes/{id}/prune/plan", Admin, Pending(M5)),
+        post("/api/nodes/{id}/prune", Admin, Pending(M5)),
+        get("/api/terminal/sessions", Admin, Pending(Terminal)),
+        delete(
+            "/api/terminal/sessions/{sessionId}",
+            Admin,
+            Pending(Terminal),
+        ),
+        Route::new(Methods::Any, "/*", Public, Pending(M5)),
+    ]);
+    table
+}

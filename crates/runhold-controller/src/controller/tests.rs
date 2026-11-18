@@ -28,6 +28,7 @@ use clock::FakeClock;
 use super::{CONFIG_EXIT_CODE, RunError, prepare, run};
 use crate::config::ControllerConfig;
 use crate::db::{self, DbError};
+use crate::http::router::TableOptions;
 
 /// What `prepare` answered and wrote.
 fn prepared(args: &[&str], environment: &[(&str, &str)]) -> (Option<ExitCode>, String, String) {
@@ -112,7 +113,7 @@ async fn a_database_the_go_controller_migrated_stops_startup() {
     // A mode without credential files, so startup reaches the database.
     config.auth.mode = crate::config::AuthMode::None;
     let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
-    let error = run(config, clock)
+    let error = run(config, clock, TableOptions::default())
         .await
         .expect_err("Go's database is refused");
     assert!(
@@ -133,7 +134,7 @@ async fn an_unusable_credential_file_stops_startup_before_the_database() {
     config.auth.mode = crate::config::AuthMode::LocalAdmin;
     config.auth.local_admin.password_file = directory.path().join("absent.hash");
     let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
-    let error = run(config, clock)
+    let error = run(config, clock, TableOptions::default())
         .await
         .expect_err("the password file is missing");
     assert!(matches!(error, RunError::AuthFiles(_)), "{error:?}");

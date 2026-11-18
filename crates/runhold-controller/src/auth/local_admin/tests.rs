@@ -410,3 +410,43 @@ fn basic_password_reads_as_go() {
         );
     }
 }
+
+/// A comparison task that ends without an outcome (here, its runtime shut down mid-comparison)
+/// forgets its flight, so a later request does not wait on one nobody will finish.
+#[test]
+fn an_unfinished_flight_is_forgotten() {
+    let (_dir, path) = write_file(hash_of("hunter2").as_bytes());
+    let gate = Arc::new(FakeGate::default());
+    let (entered, entered_rx) = std::sync::mpsc::channel();
+    let (release, release_rx) = std::sync::mpsc::channel::<()>();
+    let release_rx = Arc::new(Mutex::new(release_rx));
+    let check = gated(
+        &gate,
+        &path,
+        Arc::new(move |hash: &[u8], password: &[u8]| {
+            let _ = entered.send(());
+            let _ = release_rx.lock().expect("lock").recv();
+            bcrypt_hash::matches(hash, password)
+        }),
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime");
+    let started = check.clone();
+    runtime.spawn(async move {
+        let _ = serve(&started, "hunter2").await;
+    });
+    runtime.block_on(async {
+        tokio::task::spawn_blocking(move || entered_rx.recv().expect("the comparison started"))
+            .await
+            .expect("waited");
+    });
+    assert_eq!(lock(&check.inner.flights).len(), 1, "the flight is open");
+    runtime.shutdown_background();
+    assert!(
+        lock(&check.inner.flights).is_empty(),
+        "the flight outlived its task"
+    );
+    release.send(()).expect("released");
+}

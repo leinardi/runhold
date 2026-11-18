@@ -26,9 +26,9 @@
 //! the logger and before the database opens, then the database, the auditor, the server and its
 //! background work, then the listener. Each is added, in that order, by the phase that ports it
 //! (docs/rust-port.md, M4): the database in phase 2 (opened, then migrated once the signals are
-//! watched, as Go's), the credential check in phase 3, the HTTP
-//! server in phase 4, the agent hub in phase 5, the operations and the auditor in phase 6 and the
-//! terminals in phase 7.
+//! watched, as Go's), the credential check in phase 3, the HTTP server in phase 4 (its listener
+//! opened last, on `server.addr`, as Go's `ListenAndServe`), the agent hub in phase 5, the
+//! operations and the auditor in phase 6 and the terminals in phase 7.
 //! Maintenance and notifications are M5's, and their shutdown steps stay empty until then.
 
 use std::ffi::OsString;
@@ -43,10 +43,14 @@ use tokio::time::Instant;
 
 use crate::auth;
 use crate::cli::{self, CliError, Parsed};
+use crate::clientip::Resolver;
 use crate::config::{self, ControllerConfig};
 use crate::db;
+use crate::http::auth::Authenticator;
+use crate::http::router::{App, DEBUG_ENDPOINTS_ENV, TableOptions, route_table};
+use crate::http::server::{self, HttpServer, ListenError, ServeError};
 use crate::logger::{self, Output};
-use crate::shutdown::{self, Budgets, StepError, Target};
+use crate::shutdown::{self, Budgets, ShutdownError, StepError, Target};
 
 #[cfg(test)]
 mod tests;
@@ -85,6 +89,11 @@ pub fn main() -> ExitCode {
         tracing::warn!("{warning}");
     }
     tracing::info!("runhold controller starting");
+    // Not configuration: only a test harness sets it (difference 13).
+    let debug_endpoints = environment
+        .iter()
+        .any(|(name, value)| name == DEBUG_ENDPOINTS_ENV && value == "true");
+    let routes = TableOptions::new(&config, debug_endpoints);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -96,7 +105,7 @@ pub fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(run(config, clock)) {
+    match runtime.block_on(run(config, clock, routes)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             let _ = writeln!(std::io::stderr(), "controller: {error}");
@@ -145,31 +154,92 @@ pub enum RunError {
     Db(#[from] db::DbError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
-    Shutdown(#[from] shutdown::ShutdownError),
+    Shutdown(#[from] ShutdownError),
+    /// The server could not listen or stopped accepting; the shutdown sequence ran after it, and
+    /// its failure, if any, follows on the next line (Go's `errors.Join`).
+    #[error("server: listen and serve: {failure}{}", shutdown_line(.shutdown.as_ref()))]
+    Serve {
+        /// Why the server stopped.
+        failure: ServeFailure,
+        /// The shutdown sequence's failure after it.
+        shutdown: Option<ShutdownError>,
+    },
+}
+
+fn shutdown_line(shutdown: Option<&ShutdownError>) -> String {
+    shutdown.map_or_else(String::new, |error| format!("\nshutdown: {error}"))
+}
+
+/// Why the server stopped serving on its own.
+#[derive(Debug, thiserror::Error)]
+pub enum ServeFailure {
+    /// `server.addr` could not be listened on.
+    #[error(transparent)]
+    Listen(#[from] ListenError),
+    /// The listener failed while serving.
+    #[error(transparent)]
+    Accept(#[from] ServeError),
 }
 
 /// The controller from startup to the end of its shutdown sequence.
-async fn run(config: ControllerConfig, _clock: Arc<dyn Clock>) -> Result<(), RunError> {
+async fn run(
+    config: ControllerConfig,
+    _clock: Arc<dyn Clock>,
+    routes: TableOptions,
+) -> Result<(), RunError> {
     // Go's loadConfig ends with this check, so a controller that could authenticate nobody
     // stops before it opens the database.
     auth::check_auth_files(&config.auth)?;
     let database = db::open(&config.db.path).await?;
-    let result = serve(&database).await;
+    let result = serve(&config, routes, &database).await;
     // Last, as Go's deferred Close: the shutdown sequence settles everything that writes first.
     database.close().await;
     result
 }
 
 /// The controller from a database that opened to the end of its shutdown sequence.
-async fn serve(database: &SqlitePool) -> Result<(), RunError> {
+async fn serve(
+    config: &ControllerConfig,
+    routes: TableOptions,
+    database: &SqlitePool,
+) -> Result<(), RunError> {
     let signal = shutdown_signal().map_err(RunError::Signals)?;
     db::migrate(database).await?;
-    let controller = Controller::default();
-    signal.await;
-    tracing::info!("shutdown signal received");
-    shutdown::run(&controller, Budgets::default()).await?;
-    tracing::info!("controller stopped");
-    Ok(())
+    let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
+    let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
+    let app = App::new(route_table(&routes), checks);
+    tracing::info!(addr = %config.server.addr, "listening");
+    let (controller, failure) = match server::listen(&config.server.addr).await {
+        Ok(listener) => {
+            let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
+            let http = HttpServer::start(listener, app.into_router(), server::config(drain));
+            (Controller { http: Some(http) }, None)
+        }
+        Err(error) => (Controller { http: None }, Some(ServeFailure::Listen(error))),
+    };
+    let failure = if failure.is_some() {
+        failure
+    } else {
+        tokio::select! {
+            () = signal => {
+                tracing::info!("shutdown signal received");
+                None
+            }
+            error = controller.serve_failed() => Some(ServeFailure::Accept(error)),
+        }
+    };
+    let stopped = shutdown::run(&controller, Budgets::default()).await;
+    match (failure, stopped) {
+        (Some(failure), stopped) => Err(RunError::Serve {
+            failure,
+            shutdown: stopped.err(),
+        }),
+        (None, Err(error)) => Err(RunError::Shutdown(error)),
+        (None, Ok(())) => {
+            tracing::info!("controller stopped");
+            Ok(())
+        }
+    }
 }
 
 /// Resolves on the first SIGINT or SIGTERM.
@@ -188,7 +258,20 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
 /// The running controller's subsystems, as the shutdown sequence sees them. Each step is empty
 /// until the phase that ports its subsystem fills it (see the module documentation).
 #[derive(Debug, Default)]
-struct Controller {}
+struct Controller {
+    /// The HTTP server; absent when its listener could not be opened.
+    http: Option<HttpServer>,
+}
+
+impl Controller {
+    /// Resolves when the server stopped accepting on its own; never without a server.
+    async fn serve_failed(&self) -> ServeError {
+        match &self.http {
+            Some(http) => http.failed().await,
+            None => std::future::pending().await,
+        }
+    }
+}
 
 impl Target for Controller {
     fn stop_terminal(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
@@ -203,11 +286,11 @@ impl Target for Controller {
         ready(())
     }
 
-    fn shutdown_http(
-        &self,
-        _deadline: Instant,
-    ) -> impl Future<Output = Result<(), StepError>> + Send {
-        ready(Ok(()))
+    async fn shutdown_http(&self, deadline: Instant) -> Result<(), StepError> {
+        match &self.http {
+            Some(http) => http.shutdown(deadline).await,
+            None => Ok(()),
+        }
     }
 
     fn close_admission(&self) {}

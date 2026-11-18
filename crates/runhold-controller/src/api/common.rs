@@ -1,0 +1,436 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! The answers every handler shares (`internal/api/apierr`): the error envelope with Go's codes,
+//! texts and statuses, the JSON writers, the list envelope and its pagination, the query
+//! parameter spellings, and the action outcomes.
+//!
+//! Every body is written as Go's `json.Encoder` writes it (`runhold_protocol::go_json`, then a
+//! newline), except [`accepted`]'s, which Go marshals whole without one.
+//!
+//! Not here yet: `WriteDispatchError` maps the dispatcher's errors, which M4 phase 6 ports, and
+//! `LogDegraded` and `IsCanceled` have no caller before M5. A cancelled request has no error of its
+//! own in Rust: its future is dropped, and nothing is answered or logged, so `WriteInternal`'s
+//! debug branch for one has nothing to catch.
+
+use std::fmt::Display;
+
+use axum::body::Body;
+use http::header::{CONTENT_TYPE, LOCATION, RETRY_AFTER};
+use http::{HeaderValue, StatusCode};
+use runhold_protocol::go_json;
+use runhold_protocol::wire::{ActionResultPayload, ErrorCode};
+use serde::Serialize;
+
+#[cfg(test)]
+mod tests;
+
+/// The response every handler returns.
+pub type Response = http::Response<Body>;
+
+/// The content type of every JSON answer.
+pub const CONTENT_TYPE_JSON: &str = "application/json";
+
+/// The page size when the request names none (`defaultLimit`).
+const DEFAULT_LIMIT: usize = 100;
+/// The largest page a request may ask for (`maxLimit`).
+const MAX_LIMIT: usize = 500;
+
+/// A decided non-answer from the agent within the action budget.
+pub const CODE_TIMEOUT: &str = "timeout";
+/// Another operation holds the target's dispatch lease.
+pub const CODE_TARGET_BUSY: &str = "target_busy";
+/// The target's last outcome was never resolved and nobody has acknowledged it.
+pub const CODE_TARGET_QUARANTINED: &str = "target_quarantined";
+/// The mutation was performed but its record did not land.
+pub const CODE_AUDIT_RECORD_INCOMPLETE: &str = "audit_record_incomplete";
+/// The agent's session ended after the action was sent and before it answered.
+pub const CODE_AGENT_DISCONNECTED: &str = "agent_disconnected";
+/// The controller has stopped admitting operations.
+pub const CODE_SHUTTING_DOWN: &str = "shutting_down";
+/// The fallback code of an action the agent refused without saying why.
+pub const CODE_ACTION_FAILED: &str = "action_failed";
+/// A route of the route table that a later phase of the port implements (decision 5 of the M4
+/// plan). Nothing ships before the port is complete, so no user meets it.
+pub const CODE_NOT_IMPLEMENTED: &str = "not_implemented";
+
+/// The `Retry-After` of a refused admission, in seconds: long enough for a restarting controller
+/// to come back, short enough that a client retrying it is not idle long.
+const SHUTTING_DOWN_RETRY_AFTER: HeaderValue = HeaderValue::from_static("5");
+
+/// The `message` of [`agent_disconnected`] (`dispatcher.ErrAgentDisconnected`).
+const AGENT_DISCONNECTED: &str = "agent disconnected before replying";
+
+/// The error envelope (`errJSON`).
+#[derive(Debug, Serialize)]
+struct ErrorJson<'text> {
+    code: &'text str,
+    message: &'text str,
+}
+
+/// The envelope every list endpoint answers with (`ListJSON`): the page of items and the total
+/// the page was cut from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct List<T> {
+    /// The page.
+    pub items: Vec<T>,
+    /// Every row the page was cut from.
+    pub total: usize,
+}
+
+/// The 207 body of a mutation that happened but could not be fully recorded
+/// (`IncompleteRecordResponse`). `mutation_performed` is what tells a client not to retry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IncompleteRecord {
+    /// The operation whose intent the sweep will settle.
+    pub operation_id: String,
+    /// Always true: the action took effect.
+    pub mutation_performed: bool,
+    /// [`CODE_AUDIT_RECORD_INCOMPLETE`].
+    pub code: String,
+    /// What to do: nothing.
+    pub message: String,
+}
+
+/// The 202 body of every dispatched action (`ActionAcceptedResponse`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionAccepted {
+    /// The operation the audit event will settle into.
+    pub operation_id: String,
+    /// Always `accepted`.
+    pub status: String,
+    /// What was accepted.
+    pub message: String,
+}
+
+/// Go's `json.Encoder.Encode`: `json.Marshal`, then a newline.
+///
+/// # Errors
+///
+/// What `value`'s `Serialize` refuses.
+pub fn encode<T: ?Sized + Serialize>(value: &T) -> Result<Vec<u8>, serde_json::Error> {
+    let mut bytes = go_json::to_vec(value)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+/// A response of `status` with `body`, typed JSON.
+fn json_response(status: StatusCode, body: Vec<u8>) -> Response {
+    let mut response = Response::new(Body::from(body));
+    *response.status_mut() = status;
+    response
+        .headers_mut()
+        .insert(CONTENT_TYPE, HeaderValue::from_static(CONTENT_TYPE_JSON));
+    response
+}
+
+/// The error envelope with `status`, `code` and `message` (`WriteError`).
+#[must_use]
+pub fn error(status: StatusCode, code: &str, message: &str) -> Response {
+    json_status(
+        status,
+        "encode error response",
+        &ErrorJson { code, message },
+    )
+}
+
+/// 401 `unauthenticated` (`WriteUnauthenticated`).
+#[must_use]
+pub fn unauthenticated() -> Response {
+    error(
+        StatusCode::UNAUTHORIZED,
+        "unauthenticated",
+        "authentication required",
+    )
+}
+
+/// 403 `forbidden` (`WriteForbidden`).
+#[must_use]
+pub fn forbidden() -> Response {
+    error(
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        "insufficient permissions",
+    )
+}
+
+/// 404 `not_found` (`WriteNotFound`).
+#[must_use]
+pub fn not_found() -> Response {
+    error(StatusCode::NOT_FOUND, "not_found", "resource not found")
+}
+
+/// 501 [`CODE_NOT_IMPLEMENTED`]: the answer of a pending route of the route table, after its
+/// group's checks.
+#[must_use]
+pub fn not_implemented() -> Response {
+    error(
+        StatusCode::NOT_IMPLEMENTED,
+        CODE_NOT_IMPLEMENTED,
+        "this route is not implemented yet",
+    )
+}
+
+/// Logs `error` under `action` and answers 500 `internal_error` (`WriteInternal`).
+#[must_use]
+pub fn internal(action: &str, error: &dyn Display) -> Response {
+    log_failure(action, error);
+    self::error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "internal_error",
+        "internal server error",
+    )
+}
+
+/// Logs a request-fatal error under `action`, for a handler that writes its own body
+/// (`LogFailure`).
+pub fn log_failure(action: &str, error: &dyn Display) {
+    tracing::error!(err = %error, "{action}");
+}
+
+/// Answers `status` with `body` as JSON (`WriteJSONStatus`). Go sends the status before
+/// encoding, so an encode failure only logs, under `action`, and the body stays empty.
+#[must_use]
+pub fn json_status<T: ?Sized + Serialize>(status: StatusCode, action: &str, body: &T) -> Response {
+    match encode(body) {
+        Ok(bytes) => json_response(status, bytes),
+        Err(error) => {
+            tracing::error!(err = %error, "{action}");
+            json_response(status, Vec::new())
+        }
+    }
+}
+
+/// Answers 200 with `body` as JSON (`WriteJSON`); an encode failure is a 500 logged under
+/// `action`.
+#[must_use]
+pub fn json<T: ?Sized + Serialize>(action: &str, body: &T) -> Response {
+    match encode(body) {
+        Ok(bytes) => json_response(StatusCode::OK, bytes),
+        Err(error) => internal(action, &error),
+    }
+}
+
+/// Answers 200 with the list envelope (`WriteList`).
+#[must_use]
+pub fn list<T: Serialize>(action: &str, items: Vec<T>, total: usize) -> Response {
+    json(action, &List { items, total })
+}
+
+/// Whether a query found no row (`IsNotFound`, Go's `sql.ErrNoRows`).
+#[must_use]
+pub fn is_not_found(error: &sqlx::Error) -> bool {
+    matches!(error, sqlx::Error::RowNotFound)
+}
+
+/// The value of `name` in a raw query string, as Go's `url.Values.Get` reads it: the first
+/// occurrence, `+` and escapes decoded; a pair with a `;` or a bad escape is skipped, as
+/// `url.ParseQuery` skips it. `None` when it is absent.
+#[must_use]
+pub fn query_value(query: Option<&str>, name: &str) -> Option<String> {
+    query?.split('&').find_map(|pair| {
+        if pair.is_empty() || pair.contains(';') {
+            return None;
+        }
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        (query_unescape(key)? == name)
+            .then(|| query_unescape(value))
+            .flatten()
+    })
+}
+
+/// Go's `url.QueryUnescape`: `+` is a space, `%XX` a byte; a malformed escape or a result that is
+/// not UTF-8 is refused.
+fn query_unescape(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        match byte {
+            b'+' => decoded.push(b' '),
+            b'%' => {
+                let high = hex_value(*bytes.get(index + 1)?)?;
+                let low = hex_value(*bytes.get(index + 2)?)?;
+                decoded.push(high << 4 | low);
+                index += 2;
+            }
+            other => decoded.push(other),
+        }
+        index += 1;
+    }
+    String::from_utf8(decoded).ok()
+}
+
+fn hex_value(digit: u8) -> Option<u8> {
+    char::from(digit)
+        .to_digit(16)
+        .and_then(|value| u8::try_from(value).ok())
+}
+
+/// The limit and offset of a list request (`ParsePagination`): the limit 100 by default and at
+/// most 500, the offset 0 by default; a value that is not a number in range is the default.
+#[must_use]
+pub fn parse_pagination(query: Option<&str>) -> (usize, usize) {
+    let number = |name| query_value(query, name).and_then(|raw| raw.parse::<i64>().ok());
+    let limit = number("limit")
+        .filter(|limit| *limit > 0)
+        .and_then(|limit| usize::try_from(limit).ok())
+        .map_or(DEFAULT_LIMIT, |limit| limit.min(MAX_LIMIT));
+    let offset = number("offset")
+        .filter(|offset| *offset >= 0)
+        .and_then(|offset| usize::try_from(offset).ok())
+        .unwrap_or(0);
+    (limit, offset)
+}
+
+/// The page of `items` at `offset`, at most `limit` long (`Paginate`); empty past the end.
+#[must_use]
+pub fn paginate<T>(items: &[T], offset: usize, limit: usize) -> &[T] {
+    let Some(rest) = items.get(offset..) else {
+        return &[];
+    };
+    rest.get(..limit).unwrap_or(rest)
+}
+
+/// Answers a list request with one page of `rows` (`RespondPage`): the limit and offset from the
+/// query, the total over every row, and only the page's rows mapped to their JSON shape.
+#[must_use]
+pub fn respond_page<R, J: Serialize>(
+    query: Option<&str>,
+    action: &str,
+    rows: &[R],
+    map: impl Fn(&R) -> J,
+) -> Response {
+    let (limit, offset) = parse_pagination(query);
+    let items = paginate(rows, offset, limit).iter().map(map).collect();
+    list(action, items, rows.len())
+}
+
+/// The agent filter of a query (`AgentIDParam`): the spec's `agentId`, else the older `agent_id`.
+#[must_use]
+pub fn agent_id_param(query: Option<&str>) -> String {
+    first_param(query, &["agentId", "agent_id"])
+}
+
+/// The first of several spellings of a query parameter that is present and not empty
+/// (`FirstParam`); empty when none is.
+#[must_use]
+pub fn first_param(query: Option<&str>, names: &[&str]) -> String {
+    names
+        .iter()
+        .find_map(|name| query_value(query, name).filter(|value| !value.is_empty()))
+        .unwrap_or_default()
+}
+
+/// Answers 202 with `Location` at the audit event the operation settles into (`WriteAccepted`).
+/// The body is marshaled whole, without a newline; one that cannot be leaves the 202 empty.
+#[must_use]
+pub fn accepted<T: ?Sized + Serialize>(operation_id: &str, body: &T) -> Response {
+    let mut response = json_response(
+        StatusCode::ACCEPTED,
+        go_json::to_vec(body).unwrap_or_default(),
+    );
+    if let Ok(location) = HeaderValue::try_from(format!("/api/audit/{operation_id}")) {
+        response.headers_mut().insert(LOCATION, location);
+    }
+    response
+}
+
+/// Answers 202 for an action handed to an agent (`WriteActionAccepted`).
+#[must_use]
+pub fn action_accepted(operation_id: &str, message: &str) -> Response {
+    accepted(
+        operation_id,
+        &ActionAccepted {
+            operation_id: operation_id.to_owned(),
+            status: "accepted".to_owned(),
+            message: message.to_owned(),
+        },
+    )
+}
+
+/// Reports an action the agent ran and refused, with the agent's own code and message
+/// (`WriteActionFailure`): 409 for a service update refused before the engine was touched, 500
+/// for anything else, and `action_failed` when the agent said nothing.
+#[must_use]
+pub fn action_failure(result: &ActionResultPayload) -> Response {
+    match &result.error {
+        Some(failure) => {
+            let status = if failure.code == ErrorCode::ServiceUpdateUnsupported {
+                StatusCode::CONFLICT
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            error(status, failure.code.as_str(), &failure.message)
+        }
+        None => error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            CODE_ACTION_FAILED,
+            "action failed",
+        ),
+    }
+}
+
+/// The 207 for a performed but unrecorded mutation (`WriteIncompleteRecord`).
+#[must_use]
+pub fn incomplete_record(operation_id: &str) -> Response {
+    json_status(
+        StatusCode::MULTI_STATUS,
+        "encode incomplete-record response",
+        &IncompleteRecord {
+            operation_id: operation_id.to_owned(),
+            mutation_performed: true,
+            code: CODE_AUDIT_RECORD_INCOMPLETE.to_owned(),
+            message: "the action was performed but its audit record could not be written; \
+                      do not retry \u{2014} the pending intent will be settled automatically"
+                .to_owned(),
+        },
+    )
+}
+
+/// 503 for an operation refused because the controller is shutting down, with `Retry-After: 5`
+/// (`WriteShuttingDown`). Nothing was started, so it is safe to retry.
+#[must_use]
+pub fn shutting_down() -> Response {
+    let mut response = error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        CODE_SHUTTING_DOWN,
+        "the controller is shutting down; retry shortly",
+    );
+    response
+        .headers_mut()
+        .insert(RETRY_AFTER, SHUTTING_DOWN_RETRY_AFTER);
+    response
+}
+
+/// 502 for an exchange whose agent went away before replying (`writeAgentDisconnected`); a
+/// mutation names its operation, whose audit row is indeterminate.
+#[must_use]
+pub fn agent_disconnected(operation_id: Option<&str>) -> Response {
+    let message = match operation_id {
+        Some(operation_id) => format!(
+            "{AGENT_DISCONNECTED}; the action may have taken effect (operation {operation_id})"
+        ),
+        None => AGENT_DISCONNECTED.to_owned(),
+    };
+    error(StatusCode::BAD_GATEWAY, CODE_AGENT_DISCONNECTED, &message)
+}

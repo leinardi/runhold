@@ -1,0 +1,48 @@
+{
+  "go": "go1.26.11",
+  "library": "github.com/coder/websocket v1.8.15",
+  "routes": [
+    {
+      "route": "/api/stream/events",
+      "foreignOriginStatus": 403,
+      "foreignOriginBody": "request Origin \"evil.example\" is not authorized for Host \"127.0.0.1:44255\"\n",
+      "sameHostOriginStatus": 101,
+      "extensionsAnsweredToADeflateOffer": "",
+      "subprotocolAnsweredToAnOffer": "",
+      "closeAfterAMessageAtTheLimit": "1007 failed to unmarshal JSON",
+      "closeAfterAMessageOverTheLimit": "1009 read limited at 32769 bytes",
+      "readLimit": 32768,
+      "readLimitMeasured": "a message of readLimit bytes, then one of readLimit+1, each on its own connection",
+      "plainGetStatus": 426,
+      "plainGetBody": "{\"code\":\"websocket_upgrade_required\",\"message\":\"this endpoint only accepts a WebSocket upgrade\"}\n",
+      "badVersionStatus": 400
+    },
+    {
+      "route": "/api/agents/connect",
+      "foreignOriginStatus": 403,
+      "foreignOriginBody": "request Origin \"evil.example\" is not authorized for Host \"127.0.0.1:44255\"\n",
+      "sameHostOriginStatus": 101,
+      "extensionsAnsweredToADeflateOffer": "",
+      "subprotocolAnsweredToAnOffer": "",
+      "closeAfterAMessageAtTheLimit": "1007 failed to unmarshal JSON",
+      "closeAfterAMessageOverTheLimit": "1009 read limited at 4194305 bytes",
+      "readLimit": 4194304,
+      "readLimitMeasured": "a message of readLimit bytes, then one of readLimit+1, each on its own connection",
+      "plainGetStatus": 426,
+      "plainGetBody": "WebSocket protocol violation: Connection header \"\" does not contain Upgrade\n",
+      "badVersionStatus": 400
+    },
+    {
+      "route": "/api/stream/terminal?containerId=no-such-container",
+      "foreignOriginStatus": 403,
+      "foreignOriginBody": "request Origin \"evil.example\" is not authorized for Host \"127.0.0.1:44255\"\n",
+      "sameHostOriginStatus": 101,
+      "extensionsAnsweredToADeflateOffer": "",
+      "subprotocolAnsweredToAnOffer": "",
+      "readLimitMeasured": "not measurable: the handler ends the socket before its read loop without a live session",
+      "plainGetStatus": 426,
+      "plainGetBody": "{\"code\":\"websocket_upgrade_required\",\"message\":\"this endpoint only accepts a WebSocket upgrade\"}\n",
+      "badVersionStatus": 400
+    }
+  ]
+}

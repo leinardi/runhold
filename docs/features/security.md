@@ -256,12 +256,18 @@ serves the console rather than a listing of the build.
 > bad request line or header, and `431` for a request head (request line and headers together) over
 > 16 KiB or with more than 100 headers, where Go allowed net/http's 1 MiB of headers; a URI too long
 > also reads `431`, since it cannot pass the head limit to reach hyper's `414`. The controller keeps
-> Go's 5 s header-read limit. Go's 30 s write deadline bounds a whole response; the Rust server's 30
-> s limit is a write stall, closing a connection only when no byte has left for 30 s, so a slow but
-> steady response, such as a large Activity export, is no longer cut. The 5 s header-read limit also
-> bounds an idle keep-alive connection's wait for its next request, where Go allowed 2 min. These,
-> and Go's 30 s whole-request read limit, are an open finding of the [port
-> record](../rust-port.md#findings-during-the-port) (difference 7).
+> Go's 5 s header-read limit, which also bounds an idle keep-alive connection's wait for its next
+> request, where Go allowed 2 min. Go's 30 s whole-request read becomes the 5 s head limit plus a
+> 30 s deadline on each body a route reads; a route that does not read its body never waits for it.
+> Go's 30 s write deadline bounds a whole response; the Rust server's 30 s limit is a write stall,
+> closing a connection only when no byte has left for 30 s, so a slow but steady response, such as
+> a large Activity export, is no longer cut. No status code changes (difference 7 of the [port
+> record](../rust-port.md#findings-during-the-port)).
+>
+> Response header names are written in lower case, as HTTP/1.1 allows; a handler panic still
+> answers `500` with no body, with Rust's panic output on stderr; and a request still running when
+> shutdown's HTTP budget ends is cut there, before the agent sessions and the database close
+> (differences 22 and 23).
 
 ### 5.6 Auditability
 

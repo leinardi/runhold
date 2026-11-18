@@ -290,6 +290,11 @@ impl LocalAdmin {
         };
         let check = self.clone();
         let client = client.to_owned();
+        let flight_guard = Flight {
+            check: self.clone(),
+            key: flight.as_ref().map(|(_, key)| key.clone()),
+            sender,
+        };
         tokio::spawn(async move {
             let compare = Arc::clone(&check.inner.compare);
             let hash = check.inner.hash.clone();
@@ -308,8 +313,7 @@ impl LocalAdmin {
                 attempt.failed(Reason::BadPassword);
                 Outcome::Denied
             };
-            let key = flight.as_ref().map(|(_, key)| key.as_slice());
-            check.finish(key, &sender, outcome);
+            flight_guard.finish(outcome);
         });
     }
 
@@ -324,6 +328,30 @@ impl LocalAdmin {
             lock(&self.inner.flights).remove(flight);
         }
         sender.send_replace(Some(outcome));
+    }
+}
+
+/// A flight's comparison task's hold on it: finished with an outcome, or forgotten when the task
+/// ends without one (the runtime shutting down mid-comparison, a panic), so later requests start a
+/// flight of their own instead of waiting on one nobody will finish. Its waiters then deny.
+struct Flight {
+    check: LocalAdmin,
+    key: Option<Vec<u8>>,
+    sender: watch::Sender<Option<Outcome>>,
+}
+
+impl Flight {
+    fn finish(mut self, outcome: Outcome) {
+        let key = self.key.take();
+        self.check.finish(key.as_deref(), &self.sender, outcome);
+    }
+}
+
+impl Drop for Flight {
+    fn drop(&mut self) {
+        if let Some(key) = self.key.take() {
+            lock(&self.check.inner.flights).remove(&key);
+        }
     }
 }
 
