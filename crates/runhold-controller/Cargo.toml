@@ -28,5 +28,35 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[[bin]]
+name = "controller"
+path = "src/main.rs"
+
+[dependencies]
+# The command line, behind the single-dash pre-scan (difference 2).
+clap = { version = "4.6.7", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
+# The wall clock, built once in main and injected everywhere else.
+clock.workspace = true
+# The layered loader: the YAML file and the environment merged and typed key by key.
+config-layer.workspace = true
+# The system's zoneinfo, which maintenance.timezone is checked against as Go's LoadLocation reads it.
+jiff = { version = "0.2.45", default-features = false, features = ["std", "tzdb-zoneinfo"] }
+# The wire types and the credential redaction every log line goes through.
+runhold-protocol = { path = "../runhold-protocol" }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+# The runtime, SIGTERM and the shutdown budget.
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+# The subscriber: text or flat JSON, the redacting writer underneath.
+tracing-setup.workspace = true
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "sync", "test-util", "time"] }
+tracing-setup = { workspace = true, features = ["testing"] }
+tempfile = "3.27.0"
+# The Go loader's conversion table (testenv/fixtures/config/conversions.json).
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+
 [lints]
 workspace = true

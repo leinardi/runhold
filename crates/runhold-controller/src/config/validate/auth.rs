@@ -1,0 +1,105 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! Go's `validateAuth`: each mode's own required fields, so a mode that would reject every
+//! request (a missing password file, no tokens, no trusted proxy) fails at startup instead of at
+//! the first login. The mode itself was read, or refused, by the decode.
+
+use config_layer::text::quote;
+
+use super::Report;
+use crate::config::AuthMode;
+
+const ROLES_RULE: &str = "must be viewer or admin";
+
+pub(super) fn validate(report: &mut Report<'_>) {
+    if report.decoded.is_refused("auth.mode") {
+        return;
+    }
+    let config = report.config();
+    let auth = &config.auth;
+    match auth.mode {
+        AuthMode::None => {}
+        AuthMode::ReverseProxy => {
+            // The user header is believed only from a trusted peer, so with none every request
+            // would be refused.
+            if config.server.trusted_proxies.is_empty() {
+                report.push(
+                    "server.trusted_proxies",
+                    &["server", "auth.mode"],
+                    "required when auth.mode is reverse_proxy — list the CIDR networks of the \
+                     proxies that set the user header; the header is ignored from any other peer",
+                );
+            }
+            // An unknown role would otherwise be read as viewer, silently demoting an actor the
+            // operator meant to promote.
+            for (actor, role) in &auth.reverse_proxy.role_map {
+                if !is_role(role) {
+                    let path = format!("auth.reverse_proxy.role_map.{actor}");
+                    report.push(&path, &[], format!("{}: {ROLES_RULE}", quote(role)));
+                }
+            }
+        }
+        AuthMode::LocalAdmin => {
+            if auth
+                .local_admin
+                .password_file
+                .to_string_lossy()
+                .trim()
+                .is_empty()
+            {
+                report.push(
+                    "auth.local_admin.password_file",
+                    &["auth.local_admin", "auth.mode"],
+                    "required when auth.mode is local_admin",
+                );
+            }
+        }
+        AuthMode::ApiTokens => {
+            if auth.api_tokens.is_empty() {
+                report.push(
+                    "auth.api_tokens",
+                    &["auth", "auth.mode"],
+                    "at least one token is required when auth.mode is api_tokens",
+                );
+            }
+            for (index, token) in auth.api_tokens.iter().enumerate() {
+                let entry = format!("auth.api_tokens[{index}]");
+                if token.name.trim().is_empty() {
+                    report.push(&format!("{entry}.name"), &[&entry], "must not be empty");
+                }
+                if token.token_file.to_string_lossy().trim().is_empty() {
+                    report.push(
+                        &format!("{entry}.token_file"),
+                        &[&entry],
+                        "must not be empty",
+                    );
+                }
+                if !is_role(&token.role) {
+                    let message = format!("{}: {ROLES_RULE}", quote(&token.role));
+                    report.push(&format!("{entry}.role"), &[&entry], message);
+                }
+            }
+        }
+    }
+}
+
+fn is_role(role: &str) -> bool {
+    matches!(role, "viewer" | "admin")
+}

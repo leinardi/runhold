@@ -42,7 +42,7 @@ authors = ["Roberto Leinardi"]
 repository = "https://github.com/leinardi/runhold"
 
 # The crates shared with the other Rust projects, from leinardi/rust-common: a git dependency
-# pinned by the release tag (`tag = "v1.5.0"`) with `version = "1.5"`, the tag's `<major>.<minor>`,
+# pinned by the release tag (`tag = "v2.0.0"`) with `version = "2.0"`, the tag's `<major>.<minor>`,
 # which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse a checkout
 # of another version. To move the pin, change the `tag` and `version` on every
 # rust-common line and run `cargo fetch` (not `cargo update -p`); `git diff Cargo.lock` must touch

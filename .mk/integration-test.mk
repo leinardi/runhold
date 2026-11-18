@@ -80,11 +80,21 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 # The Rust black-box suite (testenv/tests/integration): the controller and agent binaries run as
 # processes, each go or rust. The implementations have no default in the suite itself, so a run
 # never tests a build it was not asked to; this target asks for the Go binaries go-build makes
-# unless RUNHOLD_TEST_IMPL_AGENT=rust, which builds the Rust agent in release and runs that, and
-# says which it runs. RUN is the suite's --run, with Go's -run semantics.
+# unless RUNHOLD_TEST_IMPL_CONTROLLER=rust or RUNHOLD_TEST_IMPL_AGENT=rust, which builds that
+# Rust binary in release and runs it, and says which it runs. RUN is the suite's --run, with Go's
+# -run semantics. RUNHOLD_TEST_IDENTITY_ONLY=true ends the run after the identity check, and
+# RUNHOLD_TEST_EXPECT_MANIFEST=<file> fails it unless exactly the file's tests ran and passed
+# (testenv/src/manifest.rs). Each reaches the suite only when set: the suite refuses a manifest
+# variable that is set but empty, so an unset one must not arrive as an empty one.
 RUNHOLD_TEST_IMPL_CONTROLLER   ?= go
 RUNHOLD_TEST_IMPL_AGENT        ?= go
+ifeq ($(RUNHOLD_TEST_IMPL_CONTROLLER),rust)
+RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/target/release/controller
+RUST_TEST_CONTROLLER_BUILD     := rust-test-controller-build
+else
 RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+RUST_TEST_CONTROLLER_BUILD     :=
+endif
 ifeq ($(RUNHOLD_TEST_IMPL_AGENT),rust)
 RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/target/release/agent
 RUST_TEST_AGENT_BUILD          := rust-test-agent-build
@@ -107,7 +117,14 @@ RUST_INTEGRATION_ENV := RUNHOLD_TEST_MANAGERS='$(RUNHOLD_TEST_MANAGERS)' \
   RUNHOLD_TEST_IMPL_CONTROLLER='$(RUNHOLD_TEST_IMPL_CONTROLLER)' \
   RUNHOLD_TEST_IMPL_AGENT='$(RUNHOLD_TEST_IMPL_AGENT)' \
   RUNHOLD_TEST_CONTROLLER_BINARY='$(RUNHOLD_TEST_CONTROLLER_BINARY)' \
-  RUNHOLD_TEST_AGENT_BINARY='$(RUNHOLD_TEST_AGENT_BINARY)'
+  RUNHOLD_TEST_AGENT_BINARY='$(RUNHOLD_TEST_AGENT_BINARY)' \
+  $(if $(RUNHOLD_TEST_IDENTITY_ONLY),RUNHOLD_TEST_IDENTITY_ONLY='$(RUNHOLD_TEST_IDENTITY_ONLY)') \
+  $(if $(RUNHOLD_TEST_EXPECT_MANIFEST),RUNHOLD_TEST_EXPECT_MANIFEST='$(RUNHOLD_TEST_EXPECT_MANIFEST)')
+
+# The Rust controller the suite runs when RUNHOLD_TEST_IMPL_CONTROLLER=rust.
+.PHONY: rust-test-controller-build
+rust-test-controller-build:
+	$(CARGO) build --locked --release -p runhold-controller
 
 # The Rust agent the suite runs when RUNHOLD_TEST_IMPL_AGENT=rust.
 .PHONY: rust-test-agent-build
@@ -115,40 +132,89 @@ rust-test-agent-build:
 	$(CARGO) build --locked --release -p runhold-agent
 
 .PHONY: rust-test-integration
-rust-test-integration: go-build $(RUST_TEST_AGENT_BUILD) rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
+rust-test-integration: go-build $(RUST_TEST_CONTROLLER_BUILD) $(RUST_TEST_AGENT_BUILD) rust-test-testenv ## Run the Rust black-box integration suite (DinD, requires Docker; RUN=Test filters)
 	@echo "controller: $(RUNHOLD_TEST_IMPL_CONTROLLER) $(RUNHOLD_TEST_CONTROLLER_BINARY)"
 	@echo "agent: $(RUNHOLD_TEST_IMPL_AGENT) $(RUNHOLD_TEST_AGENT_BINARY)"
 	$(RUST_INTEGRATION_ENV) $(CARGO) test --locked -p testenv --features integration --test integration \
 	  -- --run '$(RUN)'
 
-# The suite on each cell of the M3 matrix, one after the other: the Go controller with the Go agent,
-# then with the Rust agent. Each cell is a run of rust-test-integration with its binaries named, so
-# a binary a caller exported cannot leak from one cell into the other; both cells run even when the
-# first fails, each one's result and skip count are printed (a skip on the Rust cell leaves the M3
-# gate incomplete), and the target fails if either did. RUN filters both. Each cell's output is
-# also kept under RUST_TEST_MATRIX_LOGS, overwritten by the next run, for its skip count.
-RUST_TEST_MATRIX_LOGS := $(REPO_ROOT)/target/it-matrix
-# Fields are comma-separated: a continuation line starting `name:` reads as a rule to checkmake.
-RUST_TEST_MATRIX_CELLS := go/go,go,$(REPO_ROOT)/$(DIST_DIR)/agent \
-                          go-controller/rust-agent,rust,$(REPO_ROOT)/target/release/agent
+# The suite on each cell of the port matrix, one after the other: the Go controller with the Go
+# agent and with the Rust agent, then the Rust controller with the Go agent and with the Rust
+# agent. Each cell is a run of rust-test-integration with its binaries and its mode named, so a
+# binary a caller exported cannot leak from one cell into another; every cell runs even when an
+# earlier one fails, each one's mode and result are printed (a skip on a Rust cell leaves the gate
+# incomplete), and the target fails if any did. Each cell's output is also kept under
+# RUST_TEST_MATRIX_LOGS, overwritten by the next run, for its skip count and its mode's line.
+#
+# A cell's mode is one of:
+#   suite          the suite, RUN filtering it; prints its skip count.
+#   identity-only  RUNHOLD_TEST_IDENTITY_ONLY=true and no RUN: each binary proves its identity and
+#                  no test runs; passes only when the suite printed its "identity only" line.
+#   manifest       RUNHOLD_TEST_EXPECT_MANIFEST=$(RUST_CONTROLLER_MANIFEST) and a RUN selecting
+#                  exactly its tests, ^(TestA|TestB)$: inside the group, Go's -run splitting
+#                  leaves it one top-level element; passes only when the suite printed that the
+#                  manifest was met.
+# The two Rust controller cells take RUST_CONTROLLER_CELL_MODE: identity-only while the Rust
+# controller serves no HTTP, manifest once it serves the manifest's tests. The modes are the
+# matrix's own, so it refuses a RUNHOLD_TEST_IDENTITY_ONLY or RUNHOLD_TEST_EXPECT_MANIFEST from its
+# caller, which make would pass on to every cell.
+RUST_TEST_MATRIX_LOGS     := $(REPO_ROOT)/target/it-matrix
+RUST_CONTROLLER_CELL_MODE ?= identity-only
+RUST_CONTROLLER_MANIFEST  ?= $(REPO_ROOT)/testenv/manifests/rust-controller.txt
+RUST_TEST_GO_CONTROLLER   := $(REPO_ROOT)/$(DIST_DIR)/controller
+RUST_TEST_RUST_CONTROLLER := $(REPO_ROOT)/target/release/controller
+RUST_TEST_GO_AGENT        := $(REPO_ROOT)/$(DIST_DIR)/agent
+RUST_TEST_RUST_AGENT      := $(REPO_ROOT)/target/release/agent
+# Fields are comma-separated (name, controller, its binary, agent, its binary, mode): a
+# continuation line starting `name:` reads as a rule to checkmake.
+RUST_TEST_MATRIX_CELLS := \
+  go/go,go,$(RUST_TEST_GO_CONTROLLER),go,$(RUST_TEST_GO_AGENT),suite \
+  go-controller/rust-agent,go,$(RUST_TEST_GO_CONTROLLER),rust,$(RUST_TEST_RUST_AGENT),suite \
+  rust-controller/go-agent,rust,$(RUST_TEST_RUST_CONTROLLER),go,$(RUST_TEST_GO_AGENT),$(RUST_CONTROLLER_CELL_MODE) \
+  rust/rust,rust,$(RUST_TEST_RUST_CONTROLLER),rust,$(RUST_TEST_RUST_AGENT),$(RUST_CONTROLLER_CELL_MODE)
 
 .PHONY: rust-test-integration-matrix
-rust-test-integration-matrix: ## Run the Rust black-box suite on go/go, then go-controller/rust-agent, and print each cell (RUN=Test filters)
-	@results=""; status=0; mkdir -p $(RUST_TEST_MATRIX_LOGS); \
+rust-test-integration-matrix: ## Run the Rust black-box suite on each port-matrix cell, printing its mode and result (RUN=Test filters suite cells)
+	@case '$(RUST_CONTROLLER_CELL_MODE)' in \
+	  identity-only | manifest) ;; \
+	  *) echo "RUST_CONTROLLER_CELL_MODE='$(RUST_CONTROLLER_CELL_MODE)': want identity-only or manifest" >&2; \
+	    exit 2;; \
+	esac; \
+	if [ '$(origin RUNHOLD_TEST_IDENTITY_ONLY)' != undefined ] || \
+	  [ '$(origin RUNHOLD_TEST_EXPECT_MANIFEST)' != undefined ]; then \
+	  echo "the matrix sets RUNHOLD_TEST_IDENTITY_ONLY and RUNHOLD_TEST_EXPECT_MANIFEST per cell; unset them" >&2; \
+	  exit 2; \
+	fi; \
+	results=""; status=0; mkdir -p $(RUST_TEST_MATRIX_LOGS); \
 	for cell in $(RUST_TEST_MATRIX_CELLS); do \
-	  name=$${cell%%,*}; rest=$${cell#*,}; impl=$${rest%%,*}; binary=$${rest#*,}; \
-	  echo "=== cell $$name"; \
+	  name=$${cell%%,*}; rest=$${cell#*,}; \
+	  controller=$${rest%%,*}; rest=$${rest#*,}; controller_binary=$${rest%%,*}; rest=$${rest#*,}; \
+	  agent=$${rest%%,*}; rest=$${rest#*,}; agent_binary=$${rest%%,*}; mode=$${rest#*,}; \
 	  log=$(RUST_TEST_MATRIX_LOGS)/$$(printf %s "$$name" | tr / -).log; \
-	  { $(MAKE) rust-test-integration RUN='$(RUN)' \
-	      RUNHOLD_TEST_IMPL_CONTROLLER=go \
-	      RUNHOLD_TEST_CONTROLLER_BINARY=$(REPO_ROOT)/$(DIST_DIR)/controller \
-	      RUNHOLD_TEST_IMPL_AGENT=$$impl RUNHOLD_TEST_AGENT_BINARY=$$binary; \
+	  case $$mode in \
+	    suite) echo "=== cell $$name"; \
+	      run='$(RUN)'; mode_vars=""; mode_line=""; label=""; ;; \
+	    identity-only) echo "=== cell $$name (identity only)"; \
+	      run=""; mode_vars="RUNHOLD_TEST_IDENTITY_ONLY=true"; mode_line='^identity only$$'; \
+	      label="identity only"; ;; \
+	    manifest) echo "=== cell $$name (manifest $(RUST_CONTROLLER_MANIFEST))"; \
+	      run="^($$(paste -sd '|' '$(RUST_CONTROLLER_MANIFEST)'))\$$\$$"; \
+	      mode_vars="RUNHOLD_TEST_EXPECT_MANIFEST=$(RUST_CONTROLLER_MANIFEST)"; \
+	      mode_line='^\[it\] manifest .*: every listed test ran and passed$$'; label="manifest, "; ;; \
+	  esac; \
+	  { $(MAKE) rust-test-integration RUN="$$run" \
+	      RUNHOLD_TEST_IMPL_CONTROLLER=$$controller \
+	      RUNHOLD_TEST_CONTROLLER_BINARY=$$controller_binary \
+	      RUNHOLD_TEST_IMPL_AGENT=$$agent RUNHOLD_TEST_AGENT_BINARY=$$agent_binary $$mode_vars; \
 	    echo $$? > "$$log.status"; } 2>&1 | tee "$$log"; \
-	  skipped=$$(sed -n 's/^\[it\] .* \([0-9][0-9]*\) skipped, .*/\1/p' "$$log" | tail -n 1); \
-	  if [ "$$(cat "$$log.status")" = 0 ]; then \
-	    results="$$results  $$name: pass ($${skipped:-?} skipped)\n"; \
+	  if [ "$$mode" != identity-only ]; then \
+	    skipped=$$(sed -n 's/^\[it\] .* \([0-9][0-9]*\) skipped, .*/\1/p' "$$log" | tail -n 1); \
+	    label="$$label$${skipped:-?} skipped"; \
+	  fi; \
+	  if [ "$$(cat "$$log.status")" = 0 ] && { [ -z "$$mode_line" ] || grep -q "$$mode_line" "$$log"; }; then \
+	    results="$$results  $$name: pass ($$label)\n"; \
 	  else \
-	    results="$$results  $$name: FAIL ($${skipped:-?} skipped)\n"; status=1; \
+	    results="$$results  $$name: FAIL ($$label)\n"; status=1; \
 	  fi; \
 	done; \
 	printf "=== matrix\n$$results"; \

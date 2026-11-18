@@ -123,6 +123,8 @@ required-features = ["integration"]
 [dev-dependencies]
 # Decision 5: the hard-coded Rust agent refusal is checked against the agent's own CLI.
 runhold-agent = { path = "../crates/runhold-agent" }
+# Decision 5 again: the hard-coded Rust controller refusal, against the controller's own CLI.
+runhold-controller = { path = "../crates/runhold-controller" }
 # The Compose suites call the agent's own probe, whose calls take runhold-docker's context, and
 # read Compose's labels from the protocol crate rather than spelling them again.
 runhold-docker = { path = "../crates/runhold-docker" }

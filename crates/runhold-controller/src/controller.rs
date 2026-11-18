@@ -1,0 +1,212 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! The controller process (`cmd/controller/main.go`): the command line, the configuration and
+//! the logger, then, on the runtime, startup in Go's order, the wait for SIGINT or SIGTERM, and
+//! the shutdown sequence. The system clock is built here and only here.
+//!
+//! Startup follows `run` in `main.go`: the credential files are checked (`checkAuthFiles`) after
+//! the logger and before the database opens, then the database, the auditor, the server and its
+//! background work, then the listener. Each is added, in that order, by the phase that ports it
+//! (docs/rust-port.md, M4): the database in phase 2, the credential check in phase 3, the HTTP
+//! server in phase 4, the agent hub in phase 5, the operations and the auditor in phase 6 and the
+//! terminals in phase 7.
+//! Maintenance and notifications are M5's, and their shutdown steps stay empty until then.
+
+use std::ffi::OsString;
+use std::future::{Future, ready};
+use std::io::Write;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use clock::{Clock, SystemClock};
+use tokio::time::Instant;
+
+use crate::cli::{self, CliError, Parsed};
+use crate::config::{self, ControllerConfig};
+use crate::logger::{self, Output};
+use crate::shutdown::{self, Budgets, StepError, Target};
+
+#[cfg(test)]
+mod tests;
+
+/// The exit status of a configuration that cannot run (difference 5), as a command line that
+/// cannot run is [`CliError::EXIT_CODE`].
+pub const CONFIG_EXIT_CODE: u8 = 2;
+
+/// Runs the controller with the process's arguments and environment.
+#[must_use]
+pub fn main() -> ExitCode {
+    // Every variable, a non-UTF-8 one read lossily so that a RUNHOLD_ one is still checked.
+    let environment: Vec<(String, String)> = std::env::vars_os()
+        .map(|(name, value)| {
+            (
+                name.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    let config = match prepare(
+        std::env::args_os().skip(1),
+        &environment,
+        &mut std::io::stdout(),
+        &mut std::io::stderr(),
+    ) {
+        Ok(config) => config,
+        Err(code) => return code,
+    };
+    let dispatch = logger::build(config.log, Output::stdout());
+    if let Err(error) = tracing::dispatcher::set_global_default(dispatch) {
+        let _ = writeln!(std::io::stderr(), "controller: install the logger: {error}");
+        return ExitCode::FAILURE;
+    }
+    for warning in config.warnings() {
+        tracing::warn!("{warning}");
+    }
+    tracing::info!("runhold controller starting");
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            let _ = writeln!(std::io::stderr(), "controller: start the runtime: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match runtime.block_on(run(config, clock)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(std::io::stderr(), "controller: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The command line and the configuration: the configuration to run, or the exit code of a
+/// help request (0, the usage on `stdout`) or of what cannot run (2, the reason on `stderr`).
+fn prepare(
+    args: impl IntoIterator<Item = OsString>,
+    environment: &[(String, String)],
+    stdout: &mut impl Write,
+    stderr: &mut impl Write,
+) -> Result<ControllerConfig, ExitCode> {
+    let options = match cli::parse(args) {
+        Ok(Parsed::Run(options)) => options,
+        Ok(Parsed::Help(text)) => {
+            let _ = stdout.write_all(text.as_bytes());
+            return Err(ExitCode::SUCCESS);
+        }
+        Err(error) => {
+            let _ = stderr.write_all(error.stderr().as_bytes());
+            return Err(ExitCode::from(CliError::EXIT_CODE));
+        }
+    };
+    config::load(options.config.as_deref(), environment).map_err(|error| {
+        let _ = writeln!(stderr, "controller: load config: {error}");
+        ExitCode::from(CONFIG_EXIT_CODE)
+    })
+}
+
+/// Why the controller stopped with an error.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum RunError {
+    /// SIGINT or SIGTERM could not be watched.
+    #[error("watch signals: {0}")]
+    Signals(#[source] std::io::Error),
+    /// The shutdown sequence did not finish cleanly.
+    #[error("shutdown: {0}")]
+    Shutdown(#[from] shutdown::ShutdownError),
+}
+
+/// The controller from startup to the end of its shutdown sequence.
+async fn run(_config: ControllerConfig, _clock: Arc<dyn Clock>) -> Result<(), RunError> {
+    let controller = Controller::default();
+    let signal = shutdown_signal().map_err(RunError::Signals)?;
+    signal.await;
+    tracing::info!("shutdown signal received");
+    shutdown::run(&controller, Budgets::default()).await?;
+    tracing::info!("controller stopped");
+    Ok(())
+}
+
+/// Resolves on the first SIGINT or SIGTERM.
+fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    Ok(async move {
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = terminate.recv() => {}
+        }
+    })
+}
+
+/// The running controller's subsystems, as the shutdown sequence sees them. Each step is empty
+/// until the phase that ports its subsystem fills it (see the module documentation).
+#[derive(Debug, Default)]
+struct Controller {}
+
+impl Target for Controller {
+    fn stop_terminal(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
+        ready(())
+    }
+
+    fn stop_maintenance(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
+        ready(())
+    }
+
+    fn stop_notifications(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
+        ready(())
+    }
+
+    fn shutdown_http(
+        &self,
+        _deadline: Instant,
+    ) -> impl Future<Output = Result<(), StepError>> + Send {
+        ready(Ok(()))
+    }
+
+    fn close_admission(&self) {}
+
+    fn drain_agent_sessions(
+        &self,
+        _deadline: Instant,
+    ) -> impl Future<Output = Result<(), StepError>> + Send {
+        ready(Ok(()))
+    }
+
+    fn wait_operations(
+        &self,
+        _deadline: Instant,
+    ) -> impl Future<Output = Result<(), StepError>> + Send {
+        ready(Ok(()))
+    }
+
+    fn close_auditor(
+        &self,
+        _deadline: Instant,
+    ) -> impl Future<Output = Result<(), StepError>> + Send {
+        ready(Ok(()))
+    }
+}

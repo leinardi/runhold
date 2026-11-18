@@ -19,6 +19,15 @@
 
 //! The controller: the REST API, auth, inventory, audit log and agent hub.
 //!
-//! A stub until the milestone that ports it (docs/rust-port.md, Workspace layout). It will hold
-//! the REST API, auth, inventory, the audit log, the agent hub and the embedded web UI. It never
-//! links the Docker SDK: the Docker types it needs live in `runhold-protocol`.
+//! Ported in M4 and M5 (docs/rust-port.md, Workspace layout): M4 phase 1 brings the binary, the
+//! command line, the configuration, the logger, the metric calls and the startup and shutdown
+//! skeleton; the database, auth, the HTTP surface, the agent hub, the dispatcher and the
+//! terminals plug into it in the phases after. It never links the Docker SDK: the Docker types it
+//! needs live in `runhold-protocol`.
+
+pub mod cli;
+pub mod config;
+pub mod controller;
+pub mod logger;
+pub mod metrics;
+pub mod shutdown;

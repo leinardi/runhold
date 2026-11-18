@@ -1,0 +1,89 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+use std::ffi::OsString;
+use std::process::ExitCode;
+
+use super::{CONFIG_EXIT_CODE, prepare};
+
+/// What `prepare` answered and wrote.
+fn prepared(args: &[&str], environment: &[(&str, &str)]) -> (Option<ExitCode>, String, String) {
+    let environment: Vec<(String, String)> = environment
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect();
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let code = prepare(
+        args.iter().map(OsString::from),
+        &environment,
+        &mut stdout,
+        &mut stderr,
+    )
+    .err();
+    (
+        code,
+        String::from_utf8(stdout).expect("UTF-8"),
+        String::from_utf8(stderr).expect("UTF-8"),
+    )
+}
+
+/// A help request prints the usage on stdout and exits 0.
+#[test]
+fn help_exits_zero_with_the_usage_on_stdout() {
+    let (code, stdout, stderr) = prepared(&["--help"], &[]);
+    assert_eq!(code, Some(ExitCode::SUCCESS));
+    assert!(stdout.contains("--config <PATH>"), "{stdout}");
+    assert!(stderr.is_empty(), "{stderr}");
+}
+
+/// The single-dash `-help` the identity check sends is refused with exit 2 and the exact text
+/// the harness expects of the Rust controller (`testenv::identity::RUST_CONTROLLER_REFUSAL`).
+#[test]
+fn single_dash_help_is_refused_with_exit_two() {
+    let (code, stdout, stderr) = prepared(&["-help"], &[]);
+    assert_eq!(code, Some(ExitCode::from(2)));
+    assert!(stdout.is_empty(), "{stdout}");
+    assert_eq!(
+        stderr,
+        "controller: -help is not an option; write it as --help\nUsage: controller [OPTIONS]\n"
+    );
+}
+
+/// A configuration that cannot run exits 2 and names the problem on stderr (difference 5).
+#[test]
+fn a_config_that_cannot_run_exits_two() {
+    let (code, _, stderr) = prepared(&[], &[("RUNHOLD_NOT_A_KEY", "x")]);
+    assert_eq!(code, Some(ExitCode::from(CONFIG_EXIT_CODE)));
+    assert!(stderr.starts_with("controller: load config: "), "{stderr}");
+    assert!(stderr.contains("not_a_key"), "{stderr}");
+
+    let (code, _, stderr) = prepared(&["--config", "/nonexistent/controller.yaml"], &[]);
+    assert_eq!(code, Some(ExitCode::from(CONFIG_EXIT_CODE)));
+    assert!(stderr.starts_with("controller: load config: "), "{stderr}");
+}
+
+/// The defaults run once an auth mode is chosen, which Go requires: `prepare` hands back a
+/// configuration.
+#[test]
+fn the_defaults_run() {
+    let (code, stdout, stderr) = prepared(&[], &[("RUNHOLD_AUTH__MODE", "none")]);
+    assert_eq!(code, None, "{stderr}");
+    assert!(stdout.is_empty() && stderr.is_empty());
+}

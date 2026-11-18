@@ -1329,6 +1329,20 @@ dependencies = [
 [[package]]
 name = "runhold-controller"
 version = "0.0.0"
+dependencies = [
+ "clap",
+ "clock",
+ "config-layer",
+ "jiff",
+ "runhold-protocol",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-setup",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "runhold-docker"
@@ -1735,6 +1749,7 @@ dependencies = [
  "jiff",
  "reqwest",
  "runhold-agent",
+ "runhold-controller",
  "runhold-docker",
  "runhold-protocol",
  "rustix",

@@ -193,3 +193,18 @@ fn the_agent_refusal_is_the_agents() {
     );
     assert_eq!(refused.stderr(), RUST_AGENT_REFUSAL);
 }
+
+/// Decision 5: the controller refusal fixed here is the one `runhold_controller::cli` writes, so
+/// the identity check cannot drift from the binary.
+#[test]
+fn the_controller_refusal_is_the_controllers() {
+    let Err(refused) = runhold_controller::cli::parse([std::ffi::OsString::from(IDENTITY_FLAG)])
+    else {
+        panic!("the controller accepted {IDENTITY_FLAG}");
+    };
+    assert_eq!(
+        i64::from(runhold_controller::cli::CliError::EXIT_CODE),
+        RUST_REFUSAL_EXIT_CODE
+    );
+    assert_eq!(refused.stderr(), RUST_CONTROLLER_REFUSAL);
+}

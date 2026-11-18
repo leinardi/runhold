@@ -32,6 +32,12 @@
 //! `RUNHOLD_TEST_KEEP_ON_FAILURE=true` a failed run keeps it: the cleanup command is printed and
 //! the run exits non-zero. Tests run one after another and keep their Go names; `--run <pattern>`
 //! selects them with Go's `-run` semantics, and a pattern that selects no test fails the run.
+//!
+//! The run mode is read with the environment (`testenv::manifest`). With
+//! `RUNHOLD_TEST_IDENTITY_ONLY=true` the run ends after the identity check, printing `identity
+//! only`, before the sweep or the cluster. With `RUNHOLD_TEST_EXPECT_MANIFEST=<file>` the
+//! selection must be exactly the manifest's tests, checked before the cluster comes up, and the
+//! run fails unless each of them ran and passed and no other test ran.
 
 mod agent_health;
 mod auth;
@@ -72,10 +78,11 @@ use std::time::Duration;
 
 use testenv::identity;
 use testenv::launcher::Binaries;
+use testenv::manifest::{IDENTITY_ONLY_LINE, Mode, run_recorded};
 use testenv::wait::go_duration;
 use testenv::{Spec, cleanup_command, spec_from_env, up};
 use testenv_core::run_filter::RunFilter;
-use testenv_core::testing::{Runner, RunnerConfig, TallyStyle, Test, TimeoutRule};
+use testenv_core::testing::{Output, Runner, RunnerConfig, TallyStyle, Test, TimeoutRule};
 use tokio::time::Instant;
 
 use crate::testing::{Suite, cluster, install, suite};
@@ -317,14 +324,51 @@ fn main() -> ExitCode {
         Ok(selected) => selected,
         Err(code) => return ExitCode::from(code),
     };
+    let mode = match run_mode(&filter, &tests) {
+        Ok(mode) => mode,
+        Err(message) => {
+            runner.say(&message);
+            return ExitCode::FAILURE;
+        }
+    };
     let runtime = match runner.runtime() {
         Ok(runtime) => runtime,
         Err(code) => return ExitCode::from(code),
     };
-    runtime.block_on(run_suite(&runner, filter, &tests))
+    runtime.block_on(run_suite(&runner, filter, &tests, &mode))
 }
 
-async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitCode {
+/// The run mode from the environment, checked against the selection: identity only takes no
+/// `--run` (it runs no test, so a pattern would go unanswered), and a manifest must be exactly
+/// what `--run` selected.
+fn run_mode(filter: &RunFilter, tests: &[&Test]) -> Result<Mode, String> {
+    let known: Vec<&str> = TESTS.iter().map(|test| test.name).collect();
+    // Lossy, so a value that is not Unicode is refused rather than read as unset.
+    let getenv =
+        |key: &str| std::env::var_os(key).map(|value| value.to_string_lossy().into_owned());
+    let mode = Mode::from_env(getenv, &known).map_err(|error| error.to_string())?;
+    match &mode {
+        Mode::Suite => {}
+        Mode::IdentityOnly => {
+            if !filter.pattern().is_empty() {
+                return Err(format!(
+                    "{}=true runs no test, so --run {:?} cannot be met",
+                    testenv::manifest::ENV_IDENTITY_ONLY,
+                    filter.pattern()
+                ));
+            }
+        }
+        Mode::Manifest(manifest) => {
+            let selected: Vec<&str> = tests.iter().map(|test| test.name).collect();
+            manifest
+                .check_selection(&selected)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(mode)
+}
+
+async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test], mode: &Mode) -> ExitCode {
     // The suite context: ends at the deadline, or on SIGINT or SIGTERM, so the waits return and
     // teardown runs instead of the process being killed mid-test.
     let ctx = match runner
@@ -338,6 +382,11 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
         Ok(checked) => checked,
         Err(code) => return code,
     };
+    if *mode == Mode::IdentityOnly {
+        // Unprefixed, the whole line, so the matrix target can tell this mode ran.
+        Output::stderr().say(IDENTITY_ONLY_LINE);
+        return ExitCode::SUCCESS;
+    }
     let env_id = spec.env_id.clone();
     let keep_on_failure = spec.keeps_on_failure();
 
@@ -384,9 +433,22 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
 
     // Each test stops the controllers and agents it launched in its own cleanup, so every
     // process is gone here, whichever branch follows.
-    let failed = runner.run_tests(tests, &suite().ctx, &filter).await.failed;
+    let (tally, outcomes) = run_recorded(runner, tests, &suite().ctx, &filter).await;
+    let mut failed = tally.failed > 0;
+    if let Mode::Manifest(manifest) = mode {
+        match manifest.check_outcomes(&outcomes) {
+            Ok(()) => runner.say(&format!(
+                "manifest {}: every listed test ran and passed",
+                manifest.path().display()
+            )),
+            Err(error) => {
+                runner.say(&error.to_string());
+                failed = true;
+            }
+        }
+    }
 
-    if failed > 0 && keep_on_failure {
+    if failed && keep_on_failure {
         runner.say(&format!(
             "tests failed; keeping cluster {env_id} (manager {}). Clean up with:\n  {}",
             cluster().manager.docker_host,
@@ -396,7 +458,7 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test]) -> ExitC
     }
 
     let teardown = swarm::teardown_ctx();
-    let mut code = if failed > 0 {
+    let mut code = if failed {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
