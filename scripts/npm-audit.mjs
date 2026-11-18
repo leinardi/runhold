@@ -37,7 +37,12 @@
  *   - names an advisory the audit no longer reports at the level, so a fixed advisory leaves no
  *     stale entry behind;
  *   - names an advisory that a production dependency reaches (`npm audit --omit=dev`): only build
- *     and test tooling can be excepted, never what ships.
+ *     and test tooling can be excepted, never what ships. The one way past this is a `build-only:`
+ *     list naming the direct production dependencies the advisory is reached through, each of
+ *     them a build-time plugin whose code never ships in the bundle (the reason line says why).
+ *     The list is checked, not trusted: the run fails if a direct production dependency outside
+ *     it reaches the advisory, so a new path to it is caught the day it appears, and if a listed
+ *     package no longer reaches it, so the list cannot outlive its reason.
  *
  * Anything this script cannot read the way it expects (npm failing, a report it does not
  * recognise, a severity it does not know) fails the run rather than passing it.
@@ -49,7 +54,8 @@ import { readFileSync } from 'node:fs'
 const MAX_EXPIRY_DAYS = 92
 const DAY_MS = 24 * 60 * 60 * 1000
 const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical']
-const ENTRY = /^(GHSA(?:-[0-9a-z]{4}){3}) exp:(\d{4}-\d{2}-\d{2})$/
+const ENTRY =
+  /^(GHSA(?:-[0-9a-z]{4}){3}) exp:(\d{4}-\d{2}-\d{2})(?: build-only:([@a-z0-9._/-]+(?:,[@a-z0-9._/-]+)*))?$/
 const GHSA_URL = /\/(GHSA(?:-[0-9a-z]{4}){3})$/
 
 function fail(message) {
@@ -96,7 +102,7 @@ function readExceptions(path, errors) {
       const expiry = match ? parseDate(match[2]) : null
 
       if (!match) {
-        errors.push(`${where}: "${line}" is not "GHSA-xxxx-xxxx-xxxx exp:YYYY-MM-DD"`)
+        errors.push(`${where}: "${line}" is not "GHSA-xxxx-xxxx-xxxx exp:YYYY-MM-DD [build-only:pkg,…]"`)
       } else if (expiry === null) {
         errors.push(`${where}: ${match[2]} is not a calendar date`)
       } else if (!/^#\s*\S/.test(previous)) {
@@ -108,7 +114,10 @@ function readExceptions(path, errors) {
       } else if (expiry > today + MAX_EXPIRY_DAYS * DAY_MS) {
         errors.push(`${where}: ${match[1]} expires on ${match[2]}, more than ${MAX_EXPIRY_DAYS} days from today`)
       } else {
-        exceptions.set(match[1], match[2])
+        exceptions.set(match[1], {
+          expiry: match[2],
+          buildOnly: new Set(match[3] ? match[3].split(',') : []),
+        })
       }
     }
 
@@ -176,6 +185,40 @@ function advisories(report) {
   return found
 }
 
+// directReachers returns the direct dependencies of a report whose vulnerability chain reaches the
+// advisory id, however deep the vulnerable package sits under them. It searches backwards from the
+// packages that name the advisory, along every package-name `via`, so a cycle in the graph can
+// neither hide a path nor be followed forever.
+function directReachers(report, id) {
+  const vulnerabilities = report.vulnerabilities
+  const dependents = new Map()
+  const queue = []
+
+  for (const [name, vulnerability] of Object.entries(vulnerabilities)) {
+    for (const via of vulnerability.via ?? []) {
+      if (typeof via === 'string') {
+        dependents.set(via, [...(dependents.get(via) ?? []), name])
+      } else if (via !== null && typeof via === 'object') {
+        if ((GHSA_URL.exec(via.url ?? '')?.[1] ?? `npm advisory ${via.source}`) === id) {
+          queue.push(name)
+        }
+      }
+    }
+  }
+
+  const reached = new Set(queue)
+  while (queue.length > 0) {
+    for (const dependent of dependents.get(queue.shift()) ?? []) {
+      if (!reached.has(dependent)) {
+        reached.add(dependent)
+        queue.push(dependent)
+      }
+    }
+  }
+
+  return [...reached].filter((name) => vulnerabilities[name]?.isDirect)
+}
+
 function atLevel(found, level) {
   return [...found.values()].filter((advisory) => rank(advisory.severity) >= rank(level))
 }
@@ -217,16 +260,33 @@ for (const id of exceptions.keys()) {
 }
 
 if (accepted.length > 0) {
-  const production = advisories(audit(root, ['--omit=dev']))
+  const productionReport = audit(root, ['--omit=dev'])
+  const production = advisories(productionReport)
   for (const advisory of accepted) {
-    if (production.has(advisory.id)) {
-      errors.push(`${exceptionsPath}: ${advisory.id} is reached from a production dependency, which an exception may never cover`)
+    const { buildOnly } = exceptions.get(advisory.id)
+    const reachers = production.has(advisory.id) ? directReachers(productionReport, advisory.id) : []
+
+    if (production.has(advisory.id) && reachers.length === 0) {
+      // Reached from production, but through no direct dependency this script can name: nothing
+      // a build-only list could vouch for.
+      errors.push(`${exceptionsPath}: ${advisory.id} is reached from a production dependency this script cannot attribute, which an exception may never cover`)
+      continue
+    }
+
+    for (const name of reachers.filter((reacher) => !buildOnly.has(reacher))) {
+      errors.push(`${exceptionsPath}: ${advisory.id} is reached from the production dependency ${name}, which its build-only list does not name; an exception may never cover what ships`)
+    }
+
+    for (const name of [...buildOnly].filter((listed) => !reachers.includes(listed))) {
+      errors.push(`${exceptionsPath}: ${advisory.id} lists ${name} as build-only, but ${name} no longer reaches it in production; remove it from the list`)
     }
   }
 }
 
 for (const advisory of accepted) {
-  console.log(`[npm-audit] accepted until ${exceptions.get(advisory.id)}: ${describe(advisory)}`)
+  const { expiry, buildOnly } = exceptions.get(advisory.id)
+  const through = buildOnly.size > 0 ? ` (build-only through ${[...buildOnly].join(', ')})` : ''
+  console.log(`[npm-audit] accepted until ${expiry}${through}: ${describe(advisory)}`)
 }
 
 for (const advisory of failing) {

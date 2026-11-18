@@ -11,7 +11,15 @@
 #   - a finding to cover: an entry for an advisory the audit no longer reports fails the run, so a
 #     fixed advisory leaves nothing behind;
 #   - dev-only reach: an advisory that a production dependency reaches (`npm audit --omit=dev`) can
-#     never be excepted.
+#     never be excepted, unless `build-only:` names every direct production dependency it is reached
+#     through, each a build-time plugin none of whose code ships in the bundle. The script fails when
+#     another production dependency reaches it, or when a listed one no longer does.
 #
 #   # Only reachable through <devDependency>, on input from this repository.
 #   GHSA-xxxx-xxxx-xxxx exp:2026-12-31
+
+# picomatch ReDoS (no fixed release yet). It only runs at build time, on glob patterns and paths
+# from this repository: vite is the bundler, and vue-router reaches it through its file-routing
+# build plugin (unplugin). The shipped SPA is static files, so none of it runs in a browser or in
+# the controller.
+GHSA-fc5q-39xc-vjpf exp:2027-02-16 build-only:vite,vue-router

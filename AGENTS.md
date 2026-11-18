@@ -125,7 +125,8 @@ See [`docs/release.md`](docs/release.md).
 
 - **`make audit-deps`** needs the network. The `audit-deps-*` hooks run it only when `go.mod`,
   `go.sum` or `web/package*.json` change. `.npm-audit-exceptions` holds expiring, reasoned
-  exceptions, and only for advisories that production dependencies cannot reach.
+  exceptions, and only for advisories that production dependencies cannot reach, or reach only
+  through the build-time plugins an entry's `build-only:` list names (the script checks the list).
 - **govulncheck** reports standard-library findings against the locally installed Go. If it flags
   the standard library, upgrade Go rather than changing the repository.
 - **fallow** is pinned exactly in `web/package.json`; Dependabot bumps it and the hook runs that
