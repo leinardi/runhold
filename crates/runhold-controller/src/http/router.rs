@@ -48,6 +48,7 @@ use http::{HeaderValue, Method, Request, StatusCode};
 
 use super::auth::Authenticator;
 use super::middleware;
+use crate::api::Services;
 use crate::api::common::{self, Response};
 use crate::auth::identity::Role;
 use crate::config::ControllerConfig;
@@ -63,8 +64,6 @@ pub use table::{API_PREFIX, DEBUG_ENDPOINTS_ENV, route_table};
 /// The phase of the port that implements a pending route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Phase {
-    /// M4 phase 5: the agent hub, enrollment, the streams and the agents list.
-    Hub,
     /// M4 phase 6: the dispatcher and audit (the revoke, the debug audit route).
     Dispatcher,
     /// M4 phase 7: the terminal sessions.
@@ -78,7 +77,6 @@ pub enum Phase {
 impl fmt::Display for Phase {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Hub => "M4 phase 5",
             Self::Dispatcher => "M4 phase 6",
             Self::Terminal => "M4 phase 7",
             Self::ReadSlice => "M4 phase 8",
@@ -96,6 +94,16 @@ pub enum Handler {
     Readyz,
     /// `GET /api/me`.
     Me,
+    /// `POST /api/agents/enroll`.
+    AgentsEnroll,
+    /// `GET /api/agents/connect`: the agent hub's socket.
+    AgentsConnect,
+    /// `GET /api/stream/events`: the browser's event stream.
+    StreamEvents,
+    /// `GET /api/agents`.
+    AgentsList,
+    /// `POST /api/stream/tickets`.
+    StreamTickets,
     /// Not ported yet: 501 `not_implemented`.
     Pending(Phase),
 }
@@ -269,18 +277,19 @@ impl Scope {
     }
 }
 
-/// The router's state: the two scopes and the checks.
+/// The router's state: the two scopes, the checks and the handlers' services.
 #[derive(Debug)]
 pub struct App {
     api: Scope,
     top: Scope,
     auth: Authenticator,
+    services: Services,
 }
 
 impl App {
-    /// The router over `table`, authenticating with `auth`.
+    /// The router over `table`, authenticating with `auth`, its handlers on `services`.
     #[must_use]
-    pub fn new(table: Vec<Route>, auth: Authenticator) -> Self {
+    pub fn new(table: Vec<Route>, auth: Authenticator, services: Services) -> Self {
         let (api, top): (Vec<Route>, Vec<Route>) = table
             .into_iter()
             .partition(|route| is_api_path(&route.pattern));
@@ -288,6 +297,7 @@ impl App {
             api: Scope::new(api),
             top: Scope::new(top),
             auth,
+            services,
         }
     }
 
@@ -331,7 +341,7 @@ impl App {
                 request.method().clone()
             };
         match scope.find(&method, path) {
-            Some(route) => dispatch::run(route, &self.auth, request).await,
+            Some(route) => dispatch::run(route, &self.auth, &self.services, request).await,
             None if api && scope.knows(path) => method_not_allowed(scope, path),
             None => common::not_found(),
         }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents\n         SET status        = 'offline',\n             offline_since = COALESCE(offline_since, ?)\n         WHERE status <> 'offline' OR offline_since IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "9e4ad19e36e227983840a26c0d1e2597eac22ff16ac3f5b7f79d9ca9d2dd3db5"
+}

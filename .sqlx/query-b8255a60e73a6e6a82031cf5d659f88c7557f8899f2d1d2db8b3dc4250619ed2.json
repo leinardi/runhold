@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM volumes WHERE volume_name = ? AND agent_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "b8255a60e73a6e6a82031cf5d659f88c7557f8899f2d1d2db8b3dc4250619ed2"
+}

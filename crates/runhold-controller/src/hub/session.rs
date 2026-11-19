@@ -1,0 +1,332 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! One agent's WebSocket session (`session.go`'s `session`), and its registration as the agent's
+//! live session and its teardown, both under the agent's write lock.
+
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use runhold_protocol::wire::Envelope;
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use super::{Hub, lock};
+use crate::db::repo::agents;
+
+#[cfg(test)]
+mod tests;
+
+/// What only the session's own read loop reads and writes: the facts it last wrote, so an
+/// unchanged repeat costs no write. Each is set only after its write succeeded, and a fresh
+/// session starts with none, so a reconnect writes each once.
+#[derive(Debug, Default)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "each field is the last value written of one fact; the prefix says so at every use"
+)]
+pub(crate) struct LoopState {
+    /// The status [`Hub::update_docker_health`] last wrote; empty on the first call.
+    pub(crate) last_docker_status: String,
+    /// The highest snapshot generation accepted from this session; any real first one is >= 1.
+    pub(crate) last_generation: i64,
+    /// The sanitized Compose capability last written, as encoded.
+    pub(crate) last_capability: Option<Vec<u8>>,
+    /// The telemetry row last written, its collection time included.
+    pub(crate) last_telemetry: Option<super::intake::TelemetryRow>,
+    /// The node binding last applied.
+    pub(crate) last_binding: super::node_binding::Applied,
+}
+
+/// One agent connection.
+#[derive(Debug)]
+pub struct Session {
+    agent_id: String,
+    /// The controller-assigned identity of this one connection, never an agent-supplied epoch:
+    /// it fences node-binding claims and snapshot generations to this connection.
+    id: String,
+    /// The agent's stored credential digest as read at authentication, re-checked under the
+    /// agent's write lock before registering. Never the token.
+    token_hash: String,
+    send: mpsc::Sender<Envelope>,
+    /// Cancelled when the read loop exits (`done`).
+    done: CancellationToken,
+    /// Cancelled to force the socket closed (`conn.CloseNow`).
+    close: CancellationToken,
+    /// When the session started: the probe's times are offsets from it, on tokio's clock.
+    started: Instant,
+    /// When the last pong arrived, in nanoseconds since [`Self::started`]; -1 for none.
+    last_pong_at: AtomicI64,
+    /// What the agent advertised in its hello, 0 until one arrives.
+    protocol_version: AtomicI64,
+    /// Whether a hello arrived at all: a socket that said nothing is probed.
+    hello_seen: AtomicBool,
+    /// Set by a revocation under the agent's write lock; checked under it before anything the
+    /// session says is acted on.
+    revoked: AtomicBool,
+    state: Mutex<LoopState>,
+}
+
+impl Session {
+    /// A new session of `agent_id`, accepted on the credential digest `token_hash`, and the
+    /// receiving end of its send buffer.
+    pub(crate) fn new(
+        agent_id: String,
+        session_id: String,
+        token_hash: String,
+    ) -> (Arc<Self>, mpsc::Receiver<Envelope>) {
+        Self::with_capacity(agent_id, session_id, token_hash, super::SESSION_SEND_BUFFER)
+    }
+
+    /// [`Self::new`] with a send buffer of `capacity`.
+    pub(crate) fn with_capacity(
+        agent_id: String,
+        session_id: String,
+        token_hash: String,
+        capacity: usize,
+    ) -> (Arc<Self>, mpsc::Receiver<Envelope>) {
+        let (send, receive) = mpsc::channel(capacity);
+        let session = Arc::new(Self {
+            agent_id,
+            id: session_id,
+            token_hash,
+            send,
+            done: CancellationToken::new(),
+            close: CancellationToken::new(),
+            started: Instant::now(),
+            last_pong_at: AtomicI64::new(-1),
+            protocol_version: AtomicI64::new(0),
+            hello_seen: AtomicBool::new(false),
+            revoked: AtomicBool::new(false),
+            state: Mutex::default(),
+        });
+        (session, receive)
+    }
+
+    /// The agent this session belongs to.
+    #[must_use]
+    pub fn agent_id(&self) -> &str {
+        &self.agent_id
+    }
+
+    /// The connection's controller-assigned identity.
+    #[must_use]
+    pub fn session_id(&self) -> &str {
+        &self.id
+    }
+
+    /// The read loop's own state.
+    pub(crate) fn state(&self) -> MutexGuard<'_, LoopState> {
+        lock(&self.state)
+    }
+
+    /// Cancelled once the read loop has exited.
+    pub(crate) fn done(&self) -> &CancellationToken {
+        &self.done
+    }
+
+    /// Whether the read loop has exited.
+    pub(crate) fn is_done(&self) -> bool {
+        self.done.is_cancelled()
+    }
+
+    /// Cancelled once the socket was forced closed.
+    pub(crate) fn closing(&self) -> &CancellationToken {
+        &self.close
+    }
+
+    /// Forces the socket closed (`conn.CloseNow`): no close handshake, the read loop ends.
+    pub(crate) fn close_now(&self) {
+        self.close.cancel();
+    }
+
+    /// The sending end of the session's buffer.
+    pub(crate) fn sender(&self) -> &mpsc::Sender<Envelope> {
+        &self.send
+    }
+
+    /// The probe's clock: nanoseconds since the session started.
+    pub(crate) fn elapsed_nanos(&self) -> i64 {
+        i64::try_from(self.started.elapsed().as_nanos()).unwrap_or(i64::MAX)
+    }
+
+    /// Records a pong arriving now.
+    pub(crate) fn record_pong(&self) {
+        self.last_pong_at
+            .store(self.elapsed_nanos(), Ordering::SeqCst);
+    }
+
+    /// When the last pong arrived, on the probe's clock.
+    pub(crate) fn last_pong_at(&self) -> i64 {
+        self.last_pong_at.load(Ordering::SeqCst)
+    }
+
+    /// Records the hello's protocol version, then that a hello arrived: the probe must never
+    /// read "hello seen, version 0" for an agent that advertised more.
+    pub(crate) fn record_hello(&self, protocol_version: i64) {
+        self.protocol_version
+            .store(protocol_version, Ordering::SeqCst);
+        self.hello_seen.store(true, Ordering::SeqCst);
+    }
+
+    /// What the agent advertised, and whether it said hello at all.
+    pub(crate) fn hello(&self) -> (bool, i64) {
+        (
+            self.hello_seen.load(Ordering::SeqCst),
+            self.protocol_version.load(Ordering::SeqCst),
+        )
+    }
+
+    /// Whether the agent's credential was withdrawn while this session lived.
+    pub(crate) fn is_revoked(&self) -> bool {
+        self.revoked.load(Ordering::SeqCst)
+    }
+
+    /// Marks the session revoked.
+    pub(crate) fn mark_revoked(&self) {
+        self.revoked.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Hub {
+    /// Makes `session` the agent's live one without a socket or a database write, for a test of
+    /// the hub's bookkeeping alone.
+    #[cfg(test)]
+    pub(crate) fn install_session_for_test(&self, session: &Arc<Session>) {
+        lock(&self.inner.registry)
+            .sessions
+            .insert(session.agent_id().to_owned(), Arc::clone(session));
+    }
+
+    /// The number of pending entries.
+    #[cfg(test)]
+    pub(crate) fn pending_count_for_test(&self) -> usize {
+        self.inner.pending.len()
+    }
+
+    /// Installs `session` as the agent's live session and marks the agent online, under the
+    /// agent's write lock (`becomeOnline`). A previous session still on record is forced closed,
+    /// so it stops ingesting. Refused, and `false`, when the credential the socket authenticated
+    /// on is no longer the agent's: a revocation or a re-enrollment committed in between.
+    pub(crate) async fn become_online(&self, session: &Arc<Session>) -> bool {
+        let write_lock = self.write_lock(session.agent_id());
+        let _held = write_lock.lock().await;
+        if !self.credential_still_valid(session).await {
+            return false;
+        }
+        let previous = lock(&self.inner.registry)
+            .sessions
+            .insert(session.agent_id().to_owned(), Arc::clone(session));
+        if let Some(previous) = previous {
+            previous.close_now();
+        }
+        let now = self.clock().now();
+        if let Err(error) =
+            agents::update_agent_status(self.db(), session.agent_id(), "online", "", now).await
+        {
+            tracing::warn!(agent_id = session.agent_id(), err = %error, "set agent online");
+        }
+        // A new connection invalidates what the previous one said about Compose capability;
+        // cleared under the same lock, so no report from this session can be overwritten by it.
+        if let Err(error) =
+            agents::clear_agent_compose_capability(self.db(), session.agent_id()).await
+        {
+            tracing::warn!(agent_id = session.agent_id(), err = %error, "clear compose capability");
+        }
+        self.publish_agent_status(session.agent_id(), "online");
+        self.metrics().set_agent_connected(session.agent_id(), true);
+        true
+    }
+
+    /// Whether the credential `session` authenticated on is still the agent's
+    /// (`credentialStillValid`). Callers hold the agent's write lock. A read failure answers no.
+    async fn credential_still_valid(&self, session: &Session) -> bool {
+        let agent_id = session.agent_id();
+        match agents::get_agent_by_id(self.db(), agent_id).await {
+            Err(error) => {
+                tracing::warn!(agent_id, err = %error, "re-read agent credential");
+                false
+            }
+            Ok(None) => {
+                tracing::warn!(
+                    agent_id,
+                    err = "sql: no rows in result set",
+                    "re-read agent credential"
+                );
+                false
+            }
+            Ok(Some(current)) if current.revoked_at.is_some() => {
+                tracing::info!(agent_id, "refusing a session for a revoked agent");
+                false
+            }
+            // Compared for equality: what must be ruled out is the row having moved on.
+            Ok(Some(current)) if current.token_hash != session.token_hash => {
+                tracing::info!(
+                    agent_id,
+                    "refusing a session whose credential has been replaced"
+                );
+                false
+            }
+            Ok(Some(_)) => true,
+        }
+    }
+
+    /// Drops `session` from the session map only while it is the agent's live one, reporting
+    /// whether it was (`unregisterIfCurrent`): a dead session's teardown must never remove its
+    /// replacement.
+    pub(crate) fn unregister_if_current(&self, session: &Arc<Session>) -> bool {
+        let mut registry = lock(&self.inner.registry);
+        let current = registry
+            .sessions
+            .get(session.agent_id())
+            .is_some_and(|current| Arc::ptr_eq(current, session));
+        if current {
+            registry.sessions.remove(session.agent_id());
+        }
+        current
+    }
+
+    /// Evicts `session` and, only when it was the live one, marks the agent offline, under the
+    /// agent's write lock (`becomeOfflineIfCurrent`), so a reconnect's online write can never be
+    /// clobbered by this teardown's offline write.
+    pub(crate) async fn become_offline_if_current(&self, session: &Arc<Session>) -> bool {
+        let write_lock = self.write_lock(session.agent_id());
+        let _held = write_lock.lock().await;
+        self.revoke_cluster_wide_authority_if_held_by(session);
+        if !self.unregister_if_current(session) {
+            return false;
+        }
+        let agent_id = session.agent_id();
+        let now = self.clock().now();
+        if let Err(error) =
+            agents::update_agent_status(self.db(), agent_id, "offline", "", now).await
+        {
+            tracing::warn!(agent_id, err = %error, "set agent offline");
+        }
+        // Capability belongs to a session, and this one has ended.
+        if let Err(error) = agents::clear_agent_compose_capability(self.db(), agent_id).await {
+            tracing::warn!(agent_id, err = %error, "clear compose capability");
+        }
+        self.publish_agent_status(agent_id, "offline");
+        self.metrics().set_agent_connected(agent_id, false);
+        true
+    }
+}

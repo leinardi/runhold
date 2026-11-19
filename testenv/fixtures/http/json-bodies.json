@@ -1,0 +1,1871 @@
+{
+  "decoder": "encoding/json Decoder over http.MaxBytesReader (4096), DisallowUnknownFields, Decode then More",
+  "go": "go1.26.11",
+  "rows": [
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"linux\",\"arch\":\"amd64\",\"engineVersion\":\"27.0.0\",\"swarmRole\":\"worker\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "amd64",
+        "engineVersion": "27.0.0",
+        "hostname": "h",
+        "os": "linux",
+        "swarmRole": "worker"
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"Hostname\":\"h\",\"OS\":\"linux\",\"ARCH\":\"amd64\",\"engineversion\":\"1\",\"SWARMROLE\":\"worker\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "amd64",
+        "engineVersion": "1",
+        "hostname": "h",
+        "os": "linux",
+        "swarmRole": "worker"
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hoſtname\":\"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"K\":\"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"Kind\":\"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"a\",\"hostname\":\"b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "b",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"a\",\"hostname\":null}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "a",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"host\\u006eame\":\"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "null"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "null "
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": " null"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "nullx"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "nul"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "\"x\""
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "123"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "1."
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "-"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "true"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{} }"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{} ]"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{} x"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{}x"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{} {}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\"} {}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"pad\":1}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":5}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":true}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":{}}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":[]}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"l\ufffd\ufffdx\"}"
+      },
+      "validUtf8": false,
+      "hex": "7b22686f73746e616d65223a2268222c226f73223a226ce28278227d",
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "l��x",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"a\ufffd\"}"
+      },
+      "validUtf8": false,
+      "hex": "7b22686f73746e616d65223a2261ff227d",
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "a�",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"😀\ufffd\"}"
+      },
+      "validUtf8": false,
+      "hex": "7b22686f73746e616d65223a2268222c226f73223a22f09f9880c3227d",
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "😀�",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\ufffd\ufffd\ufffd\"}"
+      },
+      "validUtf8": false,
+      "hex": "7b22686f73746e616d65223a2268222c226f73223a22eda080227d",
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "���",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\ufffd\ufffd\"}"
+      },
+      "validUtf8": false,
+      "hex": "7b22686f73746e616d65223a2268222c226f73223a22c0af227d",
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "��",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"𐀀\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "𐀀",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\ud800x\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "�x",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\udc00\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "�",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\ud800A\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "�A",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\ud800\\u0041\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "�A",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\ud800\\ud800\\udc00\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "�𐀀",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\ud800\\udc00\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "𐀀",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\u00e9\\u0000\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "é\u0000",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"é\\n\\t\\\"\\\\\\/\\b\\f\\r\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "é\n\t\"\\/\b\f\r",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\x\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\u12\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"\\u12g4\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": ""
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "   "
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "\n\t\r "
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "\f{}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "\u000b{}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\""
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\","
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\" \"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{,}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":1,,}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\""
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\\"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\\u00"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":tru"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":1."
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":1e"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":-"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"a\u0001\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "﻿{}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"x\":{\"y\":[1,2,{\"z\":null}]}}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":null}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a b",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a b",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"ab\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "ab",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a\u2028b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a\u2028b",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a　b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a　b",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a​b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a​b",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a\\u007fb\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "ab",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a\\u009fb\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "ab",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"a\\u00a1b\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "a¡b",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"arch\":\"a\\tb\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "a\tb",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: arch must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"engineVersion\":\"a\\nb\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "a\nb",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: engineVersion must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"swarmRole\":\"\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"swarmRole\":\"none\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": "none"
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"swarmRole\":\"manager\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": "manager"
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"swarmRole\":\"Manager\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": "Manager"
+      },
+      "status": 400,
+      "code": "invalid_field: swarmRole must be manager, worker or none",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"-h\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "-h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"_h\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "_h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h.-_9Z\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h.-_9Z",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h~revoked\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h~revoked",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"é\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "é",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\"}]"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"😀\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "😀",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"a\":-0.5e+10}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[1, -0, 0.5, 1e5, 1E-5, \"s\", true, false, null, {}]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[01]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[1.e5]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[-]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[1,]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "[,1]"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":\"events\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "events",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{\"Route\":\"terminal\",\"containerID\":\"c\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "c",
+        "route": "terminal",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":\"terminal\",\"ſessionId\":\"s\"}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "terminal",
+        "sessionId": "s"
+      }
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":\"events\",\"unknownField\":true}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":\"events\"} {}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":null}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{\"route\":1}"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 253,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 254,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"",
+        "repeat": "a",
+        "count": 128,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"",
+        "repeat": "a",
+        "count": 129,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"",
+        "repeat": "é",
+        "count": 64,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "swarmRole": ""
+      },
+      "status": 201,
+      "code": "",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"h\",\"os\":\"",
+        "repeat": "é",
+        "count": 65,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "h",
+        "os": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: os must be at most 128 printable characters",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{}",
+        "repeat": " ",
+        "count": 5000
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{}",
+        "repeat": " ",
+        "count": 5000,
+        "suffix": "x"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{}",
+        "repeat": " ",
+        "count": 4094,
+        "suffix": "x"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "{}",
+        "repeat": " ",
+        "count": 4093,
+        "suffix": "x"
+      },
+      "validUtf8": true,
+      "decode": "invalid",
+      "status": 400,
+      "code": "invalid_body",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 5000
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"pad\":\"",
+        "repeat": "a",
+        "count": 8192,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 4081,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 4081,
+        "suffix": "\"}x"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 4081,
+        "suffix": "\"} "
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "{\"hostname\":\"",
+        "repeat": "a",
+        "count": 4082,
+        "suffix": "\"}"
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "",
+        "repeat": " ",
+        "count": 4092,
+        "suffix": "null"
+      },
+      "validUtf8": true,
+      "decode": "ok",
+      "fields": {
+        "arch": "",
+        "engineVersion": "",
+        "hostname": "",
+        "os": "",
+        "swarmRole": ""
+      },
+      "status": 400,
+      "code": "invalid_field: hostname must be 1-253 characters of letters, digits, '.', '_' or '-', starting with a letter or digit",
+      "ticket": "ok",
+      "ticketFields": {
+        "containerId": "",
+        "route": "",
+        "sessionId": ""
+      }
+    },
+    {
+      "case": {
+        "prefix": "",
+        "repeat": " ",
+        "count": 4092,
+        "suffix": "null "
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "",
+        "repeat": " ",
+        "count": 4093,
+        "suffix": "null"
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "",
+        "repeat": " ",
+        "count": 5000
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    },
+    {
+      "case": {
+        "prefix": "",
+        "repeat": "[",
+        "count": 5000
+      },
+      "validUtf8": true,
+      "decode": "too_large",
+      "status": 413,
+      "code": "body_too_large",
+      "ticket": "invalid"
+    }
+  ]
+}

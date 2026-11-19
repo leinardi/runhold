@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO configs (\n             config_id, agent_id, name, labels, created_at, updated_at, collected_at, version\n         ) VALUES (\n             ?, ?, ?, ?, ?, ?, ?, ?\n         )\n         ON CONFLICT(config_id) DO UPDATE SET\n             agent_id     = excluded.agent_id,\n             name         = excluded.name,\n             labels       = excluded.labels,\n             created_at   = excluded.created_at,\n             updated_at   = excluded.updated_at,\n             collected_at = excluded.collected_at,\n             version      = excluded.version\n         WHERE (\n                 (excluded.version = 0 OR configs.version = 0)\n                 AND excluded.collected_at >= configs.collected_at\n               )\n            OR (\n                 excluded.version > 0 AND configs.version > 0\n                 AND (\n                       excluded.version > configs.version\n                    OR (excluded.version = configs.version\n                        AND excluded.collected_at >= configs.collected_at)\n                 )\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "978fd029f494c7f8039435b4bf4eb1ee96bd93468c6b1e4e87c8b21b3dac2e2e"
+}

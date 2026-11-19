@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT agent_id AS \"agent_id!\", disk_available, docker_root_dir, disk_total_bytes,\n                  disk_used_bytes, reclaimable_bytes, images_reclaimable_bytes,\n                  containers_reclaimable_bytes, volumes_reclaimable_bytes,\n                  build_cache_reclaimable_bytes, collected_at\n           FROM agent_telemetry\n           ORDER BY agent_id ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "disk_available",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "disk_available"
+          }
+        }
+      },
+      {
+        "name": "docker_root_dir",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "docker_root_dir"
+          }
+        }
+      },
+      {
+        "name": "disk_total_bytes",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "disk_total_bytes"
+          }
+        }
+      },
+      {
+        "name": "disk_used_bytes",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "disk_used_bytes"
+          }
+        }
+      },
+      {
+        "name": "reclaimable_bytes",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "reclaimable_bytes"
+          }
+        }
+      },
+      {
+        "name": "images_reclaimable_bytes",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "images_reclaimable_bytes"
+          }
+        }
+      },
+      {
+        "name": "containers_reclaimable_bytes",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "containers_reclaimable_bytes"
+          }
+        }
+      },
+      {
+        "name": "volumes_reclaimable_bytes",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "volumes_reclaimable_bytes"
+          }
+        }
+      },
+      {
+        "name": "build_cache_reclaimable_bytes",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "build_cache_reclaimable_bytes"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_telemetry",
+            "name": "collected_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0ce4d785318baf1e46174a4991fb7fe82705770c3ab910a526c754188eac1493"
+}

@@ -22,7 +22,7 @@
 
 pub mod auth;
 pub mod cli;
-pub mod decl;
+pub use runhold_protocol::compose_decl as decl;
 pub mod probe;
 pub mod refresh;
 pub mod report;

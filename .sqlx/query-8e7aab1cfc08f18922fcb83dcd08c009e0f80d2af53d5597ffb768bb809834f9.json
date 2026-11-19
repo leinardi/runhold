@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents\n         SET status = ?,\n             last_error = ?,\n             offline_since = CASE WHEN ? = 'offline' THEN COALESCE(offline_since, ?) ELSE NULL END\n         WHERE agent_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "8e7aab1cfc08f18922fcb83dcd08c009e0f80d2af53d5597ffb768bb809834f9"
+}

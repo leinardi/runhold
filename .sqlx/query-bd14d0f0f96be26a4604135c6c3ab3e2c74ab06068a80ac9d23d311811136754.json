@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nodes SET removed_at = ?\n         WHERE removed_at IS NULL AND node_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "bd14d0f0f96be26a4604135c6c3ab3e2c74ab06068a80ac9d23d311811136754"
+}

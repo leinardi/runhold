@@ -35,6 +35,10 @@ pub const TERMINAL_FINAL_INSPECT_BUDGET: Duration = Duration::from_secs(1);
 pub const TERMINAL_END_BUDGET: Duration =
     TERMINAL_TEARDOWN_BUDGET.saturating_add(TERMINAL_FINAL_INSPECT_BUDGET);
 
+/// The most one `terminal.output` frame carries (the agent's `outputChunkSize`), well under
+/// [`super::MAX_MESSAGE_BYTES`]; the controller sizes its terminal sink budget by it.
+pub const TERMINAL_OUTPUT_CHUNK_BYTES: usize = 32 * 1024;
+
 /// A `terminal.start`'s parameters, JSON in `params["start"]` (`wire.TerminalStartParams`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

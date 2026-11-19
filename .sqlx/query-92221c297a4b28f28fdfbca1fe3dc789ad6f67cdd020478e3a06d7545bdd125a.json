@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents\n         SET compose_capability         = NULL,\n             compose_capability_session = NULL,\n             compose_capability_at      = NULL,\n             compose_cli_version        = NULL\n         WHERE agent_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "92221c297a4b28f28fdfbca1fe3dc789ad6f67cdd020478e3a06d7545bdd125a"
+}

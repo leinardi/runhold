@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT agent_id AS \"agent_id!\", session_id, generation, complete, incomplete_reason,\n                  collected_at, updated_at\n           FROM compose_declaration_coverage\n           ORDER BY agent_id ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "session_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "name": "generation",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "generation"
+          }
+        }
+      },
+      {
+        "name": "complete",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "complete"
+          }
+        }
+      },
+      {
+        "name": "incomplete_reason",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "incomplete_reason"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "collected_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "2ee119ab44479bea436319c7381b187dcfee82309d4028be54b4a1643ae60af7"
+}

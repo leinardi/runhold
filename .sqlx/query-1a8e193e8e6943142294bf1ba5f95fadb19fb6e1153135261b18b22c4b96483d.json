@@ -1,0 +1,254 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT agent_id AS \"agent_id!\", token_hash, hostname, os, arch, engine_version,\n                  swarm_role, status, enrolled_at, last_seen_at, last_error, offline_since,\n                  protocol_version, compose_cli_version, compose_capability,\n                  compose_capability_session, compose_capability_at, display_name, agent_version,\n                  revoked_at\n           FROM agents\n           WHERE agent_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "token_hash",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "token_hash"
+          }
+        }
+      },
+      {
+        "name": "hostname",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "hostname"
+          }
+        }
+      },
+      {
+        "name": "os",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "os"
+          }
+        }
+      },
+      {
+        "name": "arch",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "arch"
+          }
+        }
+      },
+      {
+        "name": "engine_version",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "engine_version"
+          }
+        }
+      },
+      {
+        "name": "swarm_role",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "swarm_role"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "enrolled_at",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "enrolled_at"
+          }
+        }
+      },
+      {
+        "name": "last_seen_at",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "name": "last_error",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "name": "offline_since",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "offline_since"
+          }
+        }
+      },
+      {
+        "name": "protocol_version",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "protocol_version"
+          }
+        }
+      },
+      {
+        "name": "compose_cli_version",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "compose_cli_version"
+          }
+        }
+      },
+      {
+        "name": "compose_capability",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "compose_capability"
+          }
+        }
+      },
+      {
+        "name": "compose_capability_session",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "compose_capability_session"
+          }
+        }
+      },
+      {
+        "name": "compose_capability_at",
+        "ordinal": 16,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "compose_capability_at"
+          }
+        }
+      },
+      {
+        "name": "display_name",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "display_name"
+          }
+        }
+      },
+      {
+        "name": "agent_version",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "agent_version"
+          }
+        }
+      },
+      {
+        "name": "revoked_at",
+        "ordinal": 19,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "revoked_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1a8e193e8e6943142294bf1ba5f95fadb19fb6e1153135261b18b22c4b96483d"
+}

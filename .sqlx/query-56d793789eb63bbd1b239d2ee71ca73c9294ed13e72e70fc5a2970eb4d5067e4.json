@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT kind, resource_id, version, collected_at FROM resource_tombstones\n         WHERE kind = ? AND resource_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "resource_tombstones",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "resource_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "resource_tombstones",
+            "name": "resource_id"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "resource_tombstones",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "resource_tombstones",
+            "name": "collected_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "56d793789eb63bbd1b239d2ee71ca73c9294ed13e72e70fc5a2970eb4d5067e4"
+}

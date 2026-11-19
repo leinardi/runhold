@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE volumes SET last_seen_used_at = ?\n         WHERE volume_name = ? AND agent_id = ?\n           AND (last_seen_used_at IS NULL OR last_seen_used_at < ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "eb9d5a07826b440beb9147b1fb43a6c9f7143d8cf18ef6d0eb022eea7a252e2c"
+}

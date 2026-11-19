@@ -131,7 +131,7 @@ where
 }
 
 /// net/http's `http.Error`: plain text, the message and a newline.
-fn plain(status: StatusCode, message: &str) -> Response {
+pub(crate) fn plain(status: StatusCode, message: &str) -> Response {
     let mut response = Response::new(Body::from(format!("{message}\n")));
     *response.status_mut() = status;
     let headers = response.headers_mut();

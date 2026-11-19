@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT network_id AS \"id!\", 0 AS \"version!: i64\", collected_at FROM networks\n           WHERE scope = 'swarm' AND network_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "networks",
+            "name": "network_id"
+          }
+        }
+      },
+      {
+        "name": "version!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "networks",
+            "name": "collected_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9250bdce7718f2b5b5c096436926d13ee3f3c3a122645d0bcf932564d5e98669"
+}

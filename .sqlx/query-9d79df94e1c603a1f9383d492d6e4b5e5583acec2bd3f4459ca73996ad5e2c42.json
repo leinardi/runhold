@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO networks (\n             network_id, agent_id, name, driver, scope,\n             ipam_json, labels, internal, attachable, ingress, collected_at\n         ) VALUES (\n             ?, ?, ?, ?, ?,\n             ?, ?, ?, ?, ?, ?\n         )\n         ON CONFLICT(network_id) DO UPDATE SET\n             agent_id     = excluded.agent_id,\n             name         = excluded.name,\n             driver       = excluded.driver,\n             scope        = excluded.scope,\n             ipam_json    = excluded.ipam_json,\n             labels       = excluded.labels,\n             internal     = excluded.internal,\n             attachable   = excluded.attachable,\n             ingress      = excluded.ingress,\n             collected_at = excluded.collected_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "9d79df94e1c603a1f9383d492d6e4b5e5583acec2bd3f4459ca73996ad5e2c42"
+}

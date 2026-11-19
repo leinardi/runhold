@@ -544,3 +544,36 @@ fn service_record_round_trip_sanitized_refs() {
         "unreported reference lists stay nil"
     );
 }
+
+/// Finding 98 (decision 7 of the M4 plan), the controller's side: with `arbitrary_precision` on
+/// for the whole graph, an envelope carrying an engine integer past 2^53 and a fraction with no
+/// exact binary form decodes and re-encodes to the same bytes, and its payload decodes to the
+/// exact values, typed or untyped, and encodes back with Go's digits.
+#[test]
+fn engine_numbers_survive_decode_and_re_encode() {
+    #[derive(Default, serde::Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Sample {
+        cpu_percent: f64,
+        memory_bytes: u64,
+        memory_limit_bytes: i64,
+    }
+    let text = r#"{"type":"action.result","id":"r-1","ts":"2026-11-18T10:00:00.5Z","payload":{"cpuPercent":0.1,"memoryBytes":18446744073709551615,"memoryLimitBytes":9007199254740993}}"#;
+    let envelope: Envelope = serde_json::from_str(text).expect("an envelope");
+    assert_eq!(go_json::to_string(&envelope).expect("an encoding"), text);
+
+    let sample: Sample = envelope.payload().expect("a typed payload");
+    assert_eq!(sample.memory_bytes, u64::MAX);
+    assert_eq!(sample.memory_limit_bytes, 9_007_199_254_740_993);
+    assert_eq!(sample.cpu_percent.to_bits(), 0.1_f64.to_bits());
+    assert_eq!(
+        go_json::to_string(&sample).expect("an encoding"),
+        r#"{"cpuPercent":0.1,"memoryBytes":18446744073709551615,"memoryLimitBytes":9007199254740993}"#
+    );
+
+    let untyped: Value = envelope.payload().expect("an untyped payload");
+    assert_eq!(
+        go_json::to_string(&untyped).expect("an encoding"),
+        r#"{"cpuPercent":0.1,"memoryBytes":18446744073709551615,"memoryLimitBytes":9007199254740993}"#
+    );
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO resource_tombstones (kind, resource_id, version, collected_at)\n         VALUES (?, ?, ?, ?)\n         ON CONFLICT(kind, resource_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "f4ff582fce2dd01700548a7ea4eefd1a439ea4546187e08ebb5a0b50685f4dec"
+}

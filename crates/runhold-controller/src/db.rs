@@ -37,6 +37,8 @@ use sqlx::SqlitePool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 
+pub mod repo;
+pub mod stamp;
 #[cfg(test)]
 pub(crate) mod testing;
 #[cfg(test)]

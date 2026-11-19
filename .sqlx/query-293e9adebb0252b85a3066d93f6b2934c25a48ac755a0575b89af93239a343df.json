@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM volumes\n         WHERE agent_id = ? AND volume_name NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "293e9adebb0252b85a3066d93f6b2934c25a48ac755a0575b89af93239a343df"
+}

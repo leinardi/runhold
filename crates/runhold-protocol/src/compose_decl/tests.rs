@@ -19,8 +19,8 @@
 
 //! The expected values come from a Go run of `internal/composedecl` (a portgen test).
 
+use crate::wire::ComposeProjectDeclarations;
 use jiff::tz::Offset;
-use runhold_protocol::wire::ComposeProjectDeclarations;
 
 use super::*;
 

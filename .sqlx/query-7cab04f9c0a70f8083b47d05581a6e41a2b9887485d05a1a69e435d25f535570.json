@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents SET hostname = ?, os = ?, arch = ?, engine_version = ?, swarm_role = ?\n         WHERE agent_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "7cab04f9c0a70f8083b47d05581a6e41a2b9887485d05a1a69e435d25f535570"
+}

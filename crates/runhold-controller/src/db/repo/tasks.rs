@@ -1,0 +1,139 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! `tasks` (`queries_tasks.go`, `queries/tasks.sql`): the Swarm tasks every manager agent lists.
+//! The upsert carries the services' version guard, and keeps the first start it observed: a task
+//! runs once, and a later snapshot's start is the time of a later status change.
+
+use sqlx::SqliteExecutor;
+
+#[cfg(test)]
+mod tests;
+
+/// What [`upsert_task_rows`] writes (`UpsertTaskParams`). Times are the agent's text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpsertTask {
+    /// Swarm's task ID.
+    pub task_id: String,
+    /// The service it belongs to.
+    pub service_id: Option<String>,
+    /// The node it is scheduled on.
+    pub node_id: Option<String>,
+    /// The reporting agent.
+    pub agent_id: Option<String>,
+    /// The replica slot; `None` for a global service's task.
+    pub slot: Option<i64>,
+    /// The image reference.
+    pub image_ref: String,
+    /// The image's digest.
+    pub image_digest: Option<String>,
+    /// The observed state.
+    pub current_state: String,
+    /// The desired state.
+    pub desired_state: String,
+    /// The task's error message.
+    pub error: Option<String>,
+    /// The container's exit code.
+    pub exit_code: Option<i64>,
+    /// The task's container.
+    pub container_id: Option<String>,
+    /// When the agent collected it (RFC 3339 UTC).
+    pub collected_at: String,
+    /// Swarm's raft object version.
+    pub version: i64,
+    /// When the task was created.
+    pub created_at: Option<String>,
+    /// When the task started; the first one stored stands.
+    pub started_at: Option<String>,
+    /// When the task finished.
+    pub finished_at: Option<String>,
+}
+
+/// Inserts or updates a task (`UpsertTaskRows`), returning the rows affected: 0 when the guard
+/// skipped a stale write.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn upsert_task_rows(
+    db: impl SqliteExecutor<'_>,
+    task: &UpsertTask,
+) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query!(
+        "INSERT INTO tasks (
+             task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+             current_state, desired_state, error, exit_code, container_id, collected_at, version,
+             created_at, started_at, finished_at
+         ) VALUES (
+             ?, ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?, ?, ?,
+             ?, ?, ?
+         )
+         ON CONFLICT(task_id) DO UPDATE SET
+             service_id    = excluded.service_id,
+             node_id       = excluded.node_id,
+             agent_id      = excluded.agent_id,
+             slot          = excluded.slot,
+             image_ref     = excluded.image_ref,
+             image_digest  = excluded.image_digest,
+             current_state = excluded.current_state,
+             desired_state = excluded.desired_state,
+             error         = excluded.error,
+             exit_code     = excluded.exit_code,
+             container_id  = excluded.container_id,
+             collected_at  = excluded.collected_at,
+             version       = excluded.version,
+             created_at    = excluded.created_at,
+             started_at    = COALESCE(tasks.started_at, excluded.started_at),
+             finished_at   = excluded.finished_at
+         WHERE (
+                 (excluded.version = 0 OR tasks.version = 0)
+                 AND excluded.collected_at >= tasks.collected_at
+               )
+            OR (
+                 excluded.version > 0 AND tasks.version > 0
+                 AND (
+                       excluded.version > tasks.version
+                    OR (excluded.version = tasks.version
+                        AND excluded.collected_at >= tasks.collected_at)
+                 )
+               )",
+        task.task_id,
+        task.service_id,
+        task.node_id,
+        task.agent_id,
+        task.slot,
+        task.image_ref,
+        task.image_digest,
+        task.current_state,
+        task.desired_state,
+        task.error,
+        task.exit_code,
+        task.container_id,
+        task.collected_at,
+        task.version,
+        task.created_at,
+        task.started_at,
+        task.finished_at,
+    )
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected())
+}

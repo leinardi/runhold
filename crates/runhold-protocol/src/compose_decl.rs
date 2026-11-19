@@ -26,14 +26,14 @@
 //! exactly that.
 //!
 //! The caps matter because both ends of the agent WebSocket read-limit at
-//! [`MAX_MESSAGE_BYTES`](runhold_protocol::wire::MAX_MESSAGE_BYTES): an oversized envelope does
+//! [`MAX_MESSAGE_BYTES`](crate::wire::MAX_MESSAGE_BYTES): an oversized envelope does
 //! not arrive truncated, it kills the connection, and a snapshot that always exceeds the limit
 //! becomes a permanent reconnect loop.
 
 use std::collections::HashSet;
 
-use runhold_protocol::go_json::{self, GoTime};
-use runhold_protocol::wire::{COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeProjectsSnapshot};
+use crate::go_json::{self, GoTime};
+use crate::wire::{COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeProjectsSnapshot};
 
 /// The number of projects one envelope may carry.
 pub const MAX_PROJECTS: usize = 64;

@@ -27,6 +27,11 @@ and certificate validation can be disabled with `controller.tls.skip_verify` (`c
 precedence if both are set). mTLS (mutual — the controller also validating the agent's client
 cert) is deferred to v0.8 (`technical-stack/decisions.md`).
 
+> **Rust port.** The Rust controller ends a connection, on the agent hub or the event stream,
+> on a text frame that is not UTF-8, where Go read each invalid byte as U+FFFD. It cuts a `hello`
+> version over 128 bytes at a character boundary, and the event stream subscribes before the
+> upgrade answers, so no event published during the upgrade is lost (difference 24).
+
 ---
 
 ## Authentication

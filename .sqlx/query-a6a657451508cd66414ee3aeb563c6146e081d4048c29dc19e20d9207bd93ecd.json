@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO secrets (\n             secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version\n         ) VALUES (\n             ?, ?, ?, ?, ?, ?, ?, ?\n         )\n         ON CONFLICT(secret_id) DO UPDATE SET\n             agent_id     = excluded.agent_id,\n             name         = excluded.name,\n             labels       = excluded.labels,\n             created_at   = excluded.created_at,\n             updated_at   = excluded.updated_at,\n             collected_at = excluded.collected_at,\n             version      = excluded.version\n         WHERE (\n                 (excluded.version = 0 OR secrets.version = 0)\n                 AND excluded.collected_at >= secrets.collected_at\n               )\n            OR (\n                 excluded.version > 0 AND secrets.version > 0\n                 AND (\n                       excluded.version > secrets.version\n                    OR (excluded.version = secrets.version\n                        AND excluded.collected_at >= secrets.collected_at)\n                 )\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "a6a657451508cd66414ee3aeb563c6146e081d4048c29dc19e20d9207bd93ecd"
+}

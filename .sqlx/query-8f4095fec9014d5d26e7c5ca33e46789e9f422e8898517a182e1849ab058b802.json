@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT agent_id AS \"agent_id!\", kind AS \"kind!\", session_id, generation, complete,\n                  collected_at\n           FROM inventory_coverage\n           WHERE agent_id = ? AND kind = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "kind!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "session_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "name": "generation",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "generation"
+          }
+        }
+      },
+      {
+        "name": "complete",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "complete"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "inventory_coverage",
+            "name": "collected_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8f4095fec9014d5d26e7c5ca33e46789e9f422e8898517a182e1849ab058b802"
+}

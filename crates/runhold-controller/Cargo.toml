@@ -85,12 +85,15 @@ sqlx = { version = "0.9.1", default-features = false, features = ["macros", "mig
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 # The WebSocket on an upgraded connection, its read limit given per route.
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
-# The tracker an upgraded socket's task runs on, apart from the HTTP drain.
+# The tracker an upgraded socket's task runs on, apart from the HTTP drain, and the cancellation
+# tokens of the agent sessions.
 tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # The subscriber: text or flat JSON, the redacting writer underneath.
 tracing-setup.workspace = true
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
+# The envelope and session IDs (Go's uuid.NewString, version 4).
+uuid = { version = "1.29.2", default-features = false, features = ["v4", "std"] }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }

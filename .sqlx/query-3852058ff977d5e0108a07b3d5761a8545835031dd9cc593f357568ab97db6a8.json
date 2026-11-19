@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM containers\n         WHERE agent_id = ? AND container_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "3852058ff977d5e0108a07b3d5761a8545835031dd9cc593f357568ab97db6a8"
+}

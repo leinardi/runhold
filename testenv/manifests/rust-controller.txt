@@ -1,1 +1,3 @@
 TestController_Healthz
+TestAgent_Enrollment
+TestAgent_PingPongKeepsSessionOnline

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,\n                             status, enrolled_at, display_name)\n         VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "925ab349fb7ec3218117b96f88978293a445ded0df857be50628d825bd268338"
+}

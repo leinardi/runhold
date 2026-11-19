@@ -26,6 +26,7 @@ use http::request::Parts;
 use service_kit::http::Peer;
 
 use super::{Group, Handler, Route};
+use crate::api::Services;
 use crate::api::common::{self, Response};
 use crate::auth::identity::{Identity, Role};
 use crate::http::auth::{self, Authenticator};
@@ -35,9 +36,14 @@ use crate::http::{Rejection, meta};
 /// 501 once the checks pass.
 ///
 /// The checks read the request's head only: the body is not `Sync`, so it is held apart.
-pub(super) async fn run(route: &Route, checks: &Authenticator, request: Request<Body>) -> Response {
-    let (head, _body) = request.into_parts();
-    let identity = match admit(route.group, checks, &head).await {
+pub(super) async fn run(
+    route: &Route,
+    checks: &Authenticator,
+    services: &Services,
+    request: Request<Body>,
+) -> Response {
+    let (head, body) = request.into_parts();
+    let identity = match admit(route, checks, services, &head).await {
         Ok(identity) => identity,
         Err(refused) => return refused.into_response(),
     };
@@ -45,6 +51,23 @@ pub(super) async fn run(route: &Route, checks: &Authenticator, request: Request<
         Handler::Healthz => meta::healthz(),
         Handler::Readyz => meta::readyz(),
         Handler::Me => meta::me(identity.as_ref()),
+        Handler::AgentsEnroll => {
+            services
+                .agents
+                .enroll(Request::from_parts(head, body))
+                .await
+        }
+        Handler::AgentsConnect => {
+            services
+                .hub
+                .connect(&mut Request::from_parts(head, body))
+                .await
+        }
+        Handler::StreamEvents => services
+            .events
+            .connect(&mut Request::from_parts(head, body)),
+        Handler::AgentsList => services.agents.list().await,
+        Handler::StreamTickets => services.tickets.issue(identity.as_ref(), body).await,
         Handler::Pending(_) => common::not_implemented(),
     }
 }
@@ -52,14 +75,23 @@ pub(super) async fn run(route: &Route, checks: &Authenticator, request: Request<
 /// The group's checks: none, the ticket then the role, or the mode's check then the CSRF rule
 /// (then the admin role).
 async fn admit(
-    group: Group,
+    route: &Route,
     checks: &Authenticator,
+    services: &Services,
     request: &Parts,
 ) -> Result<Option<Identity>, Rejection> {
+    let group = route.group;
     match group {
         Group::Public => Ok(None),
         Group::Ticket(role) => {
-            let identity = auth::redeem_ticket(&request.method, &request.headers)?;
+            let target = auth::ticket_target(&route.pattern, request.uri.query());
+            let identity = auth::redeem_ticket(
+                &request.method,
+                &request.headers,
+                request.uri.query(),
+                &target,
+                &services.tickets_store,
+            )?;
             auth::require_role(Some(&identity), role)?;
             Ok(Some(identity))
         }

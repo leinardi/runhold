@@ -246,3 +246,45 @@ async fn a_taken_port_is_refused() {
         format!("listen tcp 127.0.0.1:{port}: bind: address already in use")
     );
 }
+
+/// Decision 3, the slow body: `POST /api/stream/tickets` declaring 100 bytes and sending 10 is
+/// answered 400 `invalid_body` once the body deadline passes, as Go's read deadline ends the
+/// decode, and the connection is closed after the answer rather than waited on.
+#[tokio::test]
+async fn a_slow_ticket_body_is_refused_at_the_deadline_then_closed() {
+    let deadline = Duration::from_millis(300);
+    let services = crate::api::Services::for_tests(crate::db::testing::memory().await, deadline);
+    let app = crate::http::router::App::new(
+        crate::http::router::route_table(&TableOptions::default()),
+        crate::http::auth::Authenticator::None,
+        services,
+    );
+    let (addr, server) = serve(app.into_router()).await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    stream
+        .write_all(
+            b"POST /api/stream/tickets HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n\
+              Content-Length: 100\r\n\r\n{\"route\":",
+        )
+        .await
+        .expect("the head and 10 bytes are sent");
+    let start = Instant::now();
+    let (closed, received) = read_to_close(&mut stream, Duration::from_secs(3)).await;
+    assert!(start.elapsed() >= deadline, "answered before the deadline");
+    assert!(
+        received.starts_with("HTTP/1.1 400 Bad Request\r\n"),
+        "{received}"
+    );
+    assert!(received.contains("\"code\":\"invalid_body\""), "{received}");
+    assert!(
+        received
+            .to_ascii_lowercase()
+            .contains("cache-control: no-store"),
+        "{received}"
+    );
+    assert!(closed, "the connection was kept open after the answer");
+    server
+        .shutdown(Instant::now() + Duration::from_secs(1))
+        .await
+        .expect("a clean shutdown");
+}

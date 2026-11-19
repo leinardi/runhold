@@ -55,21 +55,18 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
     Mode::from_env(|key| vars.get(key).cloned(), KNOWN).map_err(|error| error.to_string())
 }
 
-/// The manifest the rust-controller cells use from phase 4 parses, against the suite's name for
-/// the test it lists.
+/// The manifest the rust-controller cells use parses, against the suite's names for the tests
+/// it lists: the probe from M4 phase 4, enrollment and the agent's liveness from phase 5.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
-    let parsed = Manifest::parse(
-        Path::new("rust-controller.txt"),
-        text,
-        &["TestController_Healthz"],
-    )
-    .unwrap();
-    assert_eq!(
-        parsed.names().collect::<Vec<_>>(),
-        ["TestController_Healthz"]
-    );
+    let suite = [
+        "TestAgent_Enrollment",
+        "TestAgent_PingPongKeepsSessionOnline",
+        "TestController_Healthz",
+    ];
+    let parsed = Manifest::parse(Path::new("rust-controller.txt"), text, &suite).unwrap();
+    assert_eq!(parsed.names().collect::<Vec<_>>(), suite);
 }
 
 /// One name per line, in any order, with or without the final newline.

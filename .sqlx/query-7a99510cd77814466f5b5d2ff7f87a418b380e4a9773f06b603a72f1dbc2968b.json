@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM containers WHERE container_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7a99510cd77814466f5b5d2ff7f87a418b380e4a9773f06b603a72f1dbc2968b"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents SET offline_since = ? WHERE agent_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ae552ccaaddf0833cd6b2910ede46dbb1b6f18d4a969fd1e27c545b5abe70345"
+}

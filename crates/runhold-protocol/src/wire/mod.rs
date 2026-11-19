@@ -58,9 +58,10 @@ pub use self::messages::{
     NodeRecord, PingPayload, ReclaimableBytes,
 };
 pub use self::terminal::{
-    ProcessOutcome, TERMINAL_END_BUDGET, TERMINAL_FINAL_INSPECT_BUDGET, TERMINAL_TEARDOWN_BUDGET,
-    TerminalEndPayload, TerminalInputPayload, TerminalOutputPayload, TerminalResizePayload,
-    TerminalShellProbe, TerminalStartParams, TerminalStartedPayload,
+    ProcessOutcome, TERMINAL_END_BUDGET, TERMINAL_FINAL_INSPECT_BUDGET,
+    TERMINAL_OUTPUT_CHUNK_BYTES, TERMINAL_TEARDOWN_BUDGET, TerminalEndPayload,
+    TerminalInputPayload, TerminalOutputPayload, TerminalResizePayload, TerminalShellProbe,
+    TerminalStartParams, TerminalStartedPayload,
 };
 use crate::go_enum::go_string_enum;
 use crate::go_json::{self, GoTime};

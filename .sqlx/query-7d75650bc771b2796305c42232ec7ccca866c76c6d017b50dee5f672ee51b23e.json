@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM networks\n         WHERE agent_id = ? AND scope <> 'swarm'\n           AND network_id NOT IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7d75650bc771b2796305c42232ec7ccca866c76c6d017b50dee5f672ee51b23e"
+}

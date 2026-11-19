@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO compose_project_declarations (\n                 agent_id, project, services, network_keys, volume_keys, collected_at, session_id,\n                 generation\n             )\n             VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n             ON CONFLICT(agent_id, project) DO UPDATE SET\n                 services     = excluded.services,\n                 network_keys = excluded.network_keys,\n                 volume_keys  = excluded.volume_keys,\n                 collected_at = excluded.collected_at,\n                 session_id   = excluded.session_id,\n                 generation   = excluded.generation",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "3ced081bd03caacb06cf11568e3dc33d87b8383c56f82f5454aed39cb33dff9b"
+}

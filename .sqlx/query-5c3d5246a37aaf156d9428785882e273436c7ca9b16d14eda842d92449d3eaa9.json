@@ -1,0 +1,158 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", agent_id, type AS event_type, action, actor_id, actor_name,\n                  service_id, container_id, scope, attributes_json, occurred_at, received_at\n           FROM docker_events\n           WHERE container_id = ?\n           ORDER BY occurred_at DESC, id DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "agent_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "event_type",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "name": "actor_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "actor_id"
+          }
+        }
+      },
+      {
+        "name": "actor_name",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "actor_name"
+          }
+        }
+      },
+      {
+        "name": "service_id",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "service_id"
+          }
+        }
+      },
+      {
+        "name": "container_id",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "container_id"
+          }
+        }
+      },
+      {
+        "name": "scope",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "scope"
+          }
+        }
+      },
+      {
+        "name": "attributes_json",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "attributes_json"
+          }
+        }
+      },
+      {
+        "name": "occurred_at",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "occurred_at"
+          }
+        }
+      },
+      {
+        "name": "received_at",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "docker_events",
+            "name": "received_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "5c3d5246a37aaf156d9428785882e273436c7ca9b16d14eda842d92449d3eaa9"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT session_id, generation FROM compose_declaration_coverage WHERE agent_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "session_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "name": "generation",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "compose_declaration_coverage",
+            "name": "generation"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c27711e84baba7e03ebe6b0b3b5aabbaf768c96289dc3219585faf809dcf79c0"
+}

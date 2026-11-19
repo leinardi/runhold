@@ -1,0 +1,309 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n               services.id AS \"id!\", services.service_id, services.agent_id, services.name,\n               services.mode, services.replicas_desired,\n               (SELECT COUNT(*) FROM tasks\n                  WHERE tasks.service_id = services.service_id\n                    AND tasks.current_state = 'running'\n               ) AS \"replicas_running: i64\",\n               services.image_ref, services.image_digest, services.stack, services.ports,\n               services.labels, services.spec_json, services.collected_at,\n               services.declared_image_ref, services.update_state, services.update_msg,\n               services.update_started_at, services.update_completed_at, services.previous_image,\n               services.version, services.network_refs_json, services.config_refs_json,\n               services.secret_refs_json, services.created_at\n           FROM services WHERE services.service_id = ? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "service_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "service_id"
+          }
+        }
+      },
+      {
+        "name": "agent_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "mode",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "mode"
+          }
+        }
+      },
+      {
+        "name": "replicas_desired",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "replicas_desired"
+          }
+        }
+      },
+      {
+        "name": "replicas_running: i64",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "image_ref",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "image_ref"
+          }
+        }
+      },
+      {
+        "name": "image_digest",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "image_digest"
+          }
+        }
+      },
+      {
+        "name": "stack",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "stack"
+          }
+        }
+      },
+      {
+        "name": "ports",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "ports"
+          }
+        }
+      },
+      {
+        "name": "labels",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "labels"
+          }
+        }
+      },
+      {
+        "name": "spec_json",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "spec_json"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "collected_at"
+          }
+        }
+      },
+      {
+        "name": "declared_image_ref",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "declared_image_ref"
+          }
+        }
+      },
+      {
+        "name": "update_state",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "update_state"
+          }
+        }
+      },
+      {
+        "name": "update_msg",
+        "ordinal": 16,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "update_msg"
+          }
+        }
+      },
+      {
+        "name": "update_started_at",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "update_started_at"
+          }
+        }
+      },
+      {
+        "name": "update_completed_at",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "update_completed_at"
+          }
+        }
+      },
+      {
+        "name": "previous_image",
+        "ordinal": 19,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "previous_image"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "ordinal": 20,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "name": "network_refs_json",
+        "ordinal": 21,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "network_refs_json"
+          }
+        }
+      },
+      {
+        "name": "config_refs_json",
+        "ordinal": 22,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "config_refs_json"
+          }
+        }
+      },
+      {
+        "name": "secret_refs_json",
+        "ordinal": 23,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "secret_refs_json"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 24,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a5d7af174b9e20cda7922b5ea6a7517be0bfc36157bedd6e88cf8e12cbd08862"
+}

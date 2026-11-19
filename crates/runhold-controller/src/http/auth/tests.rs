@@ -32,10 +32,12 @@ use http::{Method, StatusCode};
 use tempfile::TempDir;
 
 use super::*;
+use crate::api::Services;
 use crate::auth::tests::{hash_of, write_file};
 use crate::config::{ApiToken, IpPrefix, LocalAdmin, ReverseProxy, Secret};
-use crate::http::router::TableOptions;
-use crate::http::router::tests::{Answer, open_router, request, router as build_router, send};
+use crate::db::testing::memory;
+use crate::http::router::tests::{Answer, open_router, request, send};
+use crate::http::router::{App, TableOptions, route_table};
 
 /// The failed-authentication budget of one client (`failedAuthBurst`).
 const FAILED_AUTH_BURST: usize = 10;
@@ -51,7 +53,7 @@ fn auth(mode: AuthMode) -> Auth {
 }
 
 /// The router of `mode` with `auth`, trusting `proxies` (Go's test server trusts loopback).
-fn router_with(mode: Option<AuthMode>, auth: &Auth, proxies: &[&str]) -> axum::Router {
+async fn router_with(mode: Option<AuthMode>, auth: &Auth, proxies: &[&str]) -> axum::Router {
     let trusted: Vec<IpPrefix> = proxies
         .iter()
         .map(|proxy| IpPrefix::parse(proxy).expect("a prefix"))
@@ -60,14 +62,17 @@ fn router_with(mode: Option<AuthMode>, auth: &Auth, proxies: &[&str]) -> axum::R
         debug_endpoints: false,
         metrics_path: Some("/metrics".to_owned()),
     };
-    build_router(
-        &options,
+    let services = Services::for_tests(memory().await, crate::http::body::DEADLINE);
+    App::new(
+        route_table(&options),
         Authenticator::new(mode, auth, &Resolver::new(&trusted)),
+        services,
     )
+    .into_router()
 }
 
-fn loopback_router(auth: &Auth) -> axum::Router {
-    router_with(Some(auth.mode), auth, &["127.0.0.0/8", "::1/128"])
+async fn loopback_router(auth: &Auth) -> axum::Router {
+    router_with(Some(auth.mode), auth, &["127.0.0.0/8", "::1/128"]).await
 }
 
 /// `GET path` with `headers`.
@@ -111,7 +116,12 @@ async fn assert_throttled(router: &axum::Router, client: &str, header: (&str, &s
 /// Go: `TestAuthMode_None`
 #[tokio::test]
 async fn mode_none_lets_every_request_in() {
-    let answer = probe(&loopback_router(&auth(AuthMode::None)), "/api/me", &[]).await;
+    let answer = probe(
+        &loopback_router(&auth(AuthMode::None)).await,
+        "/api/me",
+        &[],
+    )
+    .await;
     assert_eq!(answer.status, StatusCode::OK);
     assert_eq!(
         answer.body,
@@ -125,7 +135,7 @@ async fn an_empty_or_unknown_mode_refuses_everything() {
     for mode in ["", "oidc", "None"] {
         let parsed = AuthMode::parse(mode);
         assert_eq!(parsed, None, "{mode:?}");
-        let router = router_with(parsed, &auth(AuthMode::None), &["127.0.0.0/8"]);
+        let router = router_with(parsed, &auth(AuthMode::None), &["127.0.0.0/8"]).await;
         for (name, headers) in [
             ("no_credentials", &[][..]),
             ("proxy_header", &[("x-forwarded-user", "alice")][..]),
@@ -153,7 +163,7 @@ fn reverse_proxy_auth() -> Auth {
 /// Go: `TestAuthMode_ReverseProxy`
 #[tokio::test]
 async fn reverse_proxy_reads_the_user_header() {
-    let router = loopback_router(&reverse_proxy_auth());
+    let router = loopback_router(&reverse_proxy_auth()).await;
     assert_eq!(
         probe(&router, "/api/me", &[]).await.status,
         StatusCode::UNAUTHORIZED
@@ -172,7 +182,7 @@ async fn reverse_proxy_reads_the_user_header() {
 async fn reverse_proxy_ignores_an_untrusted_peer() {
     let mut auth = reverse_proxy_auth();
     auth.reverse_proxy.trusted_header_user.clear();
-    let router = router_with(Some(AuthMode::ReverseProxy), &auth, &["10.0.0.0/8"]);
+    let router = router_with(Some(AuthMode::ReverseProxy), &auth, &["10.0.0.0/8"]).await;
     let answer = probe(&router, "/api/me", &[("x-forwarded-user", "alice")]).await;
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
@@ -183,7 +193,7 @@ async fn local_admin_checks_the_password() {
     let (_dir, file) = password_file("s3cr3t!");
     let mut auth = auth(AuthMode::LocalAdmin);
     auth.local_admin.password_file = file;
-    let router = loopback_router(&auth);
+    let router = loopback_router(&auth).await;
 
     let answer = probe(&router, "/api/me", &[]).await;
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
@@ -233,7 +243,7 @@ fn tokens(entries: &[(&str, &str, &str)]) -> (Vec<TempDir>, Auth) {
 #[tokio::test]
 async fn api_tokens_check_the_bearer() {
     let (_dirs, auth) = tokens(&[("ci-viewer", "viewer", "my-viewer-token-abc123")]);
-    let router = loopback_router(&auth);
+    let router = loopback_router(&auth).await;
 
     assert_eq!(
         probe(&router, "/api/me", &[]).await.status,
@@ -280,7 +290,7 @@ async fn a_viewer_cannot_read_the_settings() {
         ("ci-viewer", "viewer", "settings-viewer-token"),
         ("ci-admin", "admin", "settings-admin-token"),
     ]);
-    let router = loopback_router(&auth);
+    let router = loopback_router(&auth).await;
     for (name, path, token, want) in [
         (
             "viewer_server_info_403",
@@ -295,10 +305,10 @@ async fn a_viewer_cannot_read_the_settings() {
             StatusCode::NOT_IMPLEMENTED,
         ),
         (
-            "viewer_agents",
+            "viewer_agents_200",
             "/api/agents",
             "settings-viewer-token",
-            StatusCode::NOT_IMPLEMENTED,
+            StatusCode::OK,
         ),
         (
             "viewer_controller_status",
@@ -326,10 +336,12 @@ async fn a_viewer_cannot_read_the_settings() {
 }
 
 /// Go: `TestPublicEndpoints` (`/metrics` is pending until M5, so it answers 501, not 401).
+/// Enrollment is public too: with the bootstrap token and no body it reaches its handler's own
+/// body check.
 #[tokio::test]
 async fn the_public_endpoints_need_no_credential() {
     let (_dirs, auth) = tokens(&[("t", "viewer", "tok")]);
-    let router = loopback_router(&auth);
+    let router = loopback_router(&auth).await;
     for (path, want) in [
         ("/healthz", StatusCode::OK),
         ("/readyz", StatusCode::OK),
@@ -340,15 +352,16 @@ async fn the_public_endpoints_need_no_credential() {
     let enroll = send(
         &router,
         request("POST", "/api/agents/enroll")
+            .header(
+                "authorization",
+                format!("Bearer {}", Services::TEST_BOOTSTRAP),
+            )
             .body(Body::empty())
             .expect("a request"),
     )
     .await;
-    assert_eq!(
-        enroll.status,
-        StatusCode::NOT_IMPLEMENTED,
-        "public, pending"
-    );
+    assert_eq!(enroll.status, StatusCode::BAD_REQUEST, "public");
+    assert_eq!(enroll.code(), "invalid_body", "public");
 }
 
 /// One auth mode of the CSRF matrix: its config, the header that authenticates an admin, and
@@ -409,7 +422,7 @@ async fn csrf_is_required_of_ambient_credentials_on_unsafe_methods() {
     ];
     let (_dirs, modes) = csrf_modes();
     for mode in modes {
-        let app = loopback_router(&mode.auth);
+        let app = loopback_router(&mode.auth).await;
         for (method, path) in routes {
             for with_header in [false, true] {
                 let mut builder = request(method, path);
@@ -502,3 +515,5 @@ fn retry_after_rounds_up_to_whole_seconds() {
     assert_eq!(retry_after_seconds(Duration::from_millis(1001)), 2);
     assert_eq!(retry_after_seconds(Duration::from_secs(6)), 6);
 }
+
+mod stream_tickets;

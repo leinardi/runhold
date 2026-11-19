@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO nodes (\n             node_id, agent_id, hostname, role, availability, status, manager_status,\n             engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,\n             collected_at, version\n         ) VALUES (\n             ?,\n             (SELECT b.agent_id FROM agent_node_bindings b\n               WHERE b.node_id = ? AND b.state = 'swarm_node'),\n             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?\n         )\n         ON CONFLICT(node_id) DO UPDATE SET\n             agent_id       = (SELECT b.agent_id FROM agent_node_bindings b\n                                WHERE b.node_id = excluded.node_id AND b.state = 'swarm_node'),\n             hostname       = excluded.hostname,\n             role           = excluded.role,\n             availability   = excluded.availability,\n             status         = excluded.status,\n             manager_status = excluded.manager_status,\n             engine_version = excluded.engine_version,\n             os             = excluded.os,\n             arch           = excluded.arch,\n             addr           = excluded.addr,\n             labels         = excluded.labels,\n             cpu_count      = excluded.cpu_count,\n             mem_bytes      = excluded.mem_bytes,\n             last_seen_at   = excluded.last_seen_at,\n             collected_at   = excluded.collected_at,\n             version        = excluded.version\n         WHERE (\n                 (excluded.version = 0 OR nodes.version = 0)\n                 AND excluded.collected_at >= nodes.collected_at\n               )\n            OR (\n                 excluded.version > 0 AND nodes.version > 0\n                 AND (\n                       excluded.version > nodes.version\n                    OR (excluded.version = nodes.version\n                        AND excluded.collected_at >= nodes.collected_at)\n                 )\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "770e448571ad673dceb04527c7d1dbca0e5511fad0f48f2d79c9b0137198847e"
+}

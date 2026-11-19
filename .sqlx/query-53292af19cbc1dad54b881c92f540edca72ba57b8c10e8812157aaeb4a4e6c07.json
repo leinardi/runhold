@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO service_update_transitions (\n             service_id, state, previous_state, message, occurred_at\n         ) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "53292af19cbc1dad54b881c92f540edca72ba57b8c10e8812157aaeb4a4e6c07"
+}

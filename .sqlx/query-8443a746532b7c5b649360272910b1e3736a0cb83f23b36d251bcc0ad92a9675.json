@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO inventory_coverage (agent_id, kind, session_id, generation, complete,\n                                         collected_at)\n         VALUES (?, ?, ?, ?, ?, ?)\n         ON CONFLICT(agent_id, kind) DO UPDATE SET\n             session_id   = excluded.session_id,\n             generation   = excluded.generation,\n             complete     = excluded.complete,\n             collected_at = excluded.collected_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "8443a746532b7c5b649360272910b1e3736a0cb83f23b36d251bcc0ad92a9675"
+}

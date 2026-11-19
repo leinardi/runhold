@@ -39,6 +39,7 @@ use crate::clientip::Resolver;
 use crate::config::{Auth, AuthMode};
 use crate::http::Rejection;
 use crate::ratelimit::failed_auth::FailedAuthLimiter;
+use crate::wsticket::{self, Route, Target};
 
 #[cfg(test)]
 mod tests;
@@ -241,15 +242,19 @@ pub fn is_websocket_upgrade(method: &Method, headers: &HeaderMap) -> bool {
 }
 
 /// The ticket check of a WebSocket route (`ticketAuth`), before the role: a request that is not
-/// an upgrade is 426, so a plain `GET` cannot burn a ticket.
-///
-/// The ticket store comes with the stream routes in M4 phase 5. Until then no ticket can be
-/// issued, so every upgrade is refused as Go refuses an unknown ticket: 401.
+/// an upgrade is 426, so a plain `GET` cannot burn a ticket; then the `ticket` query parameter is
+/// spent against `target`, and anything but a ticket issued for it is 401.
 ///
 /// # Errors
 ///
 /// 426 `websocket_upgrade_required`, or 401.
-pub fn redeem_ticket(method: &Method, headers: &HeaderMap) -> Result<Identity, Rejection> {
+pub fn redeem_ticket(
+    method: &Method,
+    headers: &HeaderMap,
+    query: Option<&str>,
+    target: &Target,
+    store: &wsticket::Store,
+) -> Result<Identity, Rejection> {
     if !is_websocket_upgrade(method, headers) {
         return Err(common::error(
             StatusCode::UPGRADE_REQUIRED,
@@ -258,5 +263,35 @@ pub fn redeem_ticket(method: &Method, headers: &HeaderMap) -> Result<Identity, R
         )
         .into());
     }
-    Err(common::unauthenticated().into())
+    let ticket = common::query_value(query, TICKET_QUERY_PARAM).unwrap_or_default();
+    store
+        .consume(&ticket, target)
+        .map_err(|_invalid| common::unauthenticated().into())
 }
+
+/// The query parameter a ticket travels in (`ticketQueryParam`).
+pub const TICKET_QUERY_PARAM: &str = "ticket";
+
+/// What an upgrade to the route of `pattern` asks to open, in a ticket's terms (`ticketTarget`):
+/// the terminal follows its handler's precedence, a `sessionId` meaning attach whatever else is
+/// set, so the ticket is checked against what will actually run.
+#[must_use]
+pub fn ticket_target(pattern: &str, query: Option<&str>) -> Target {
+    if pattern != TERMINAL_PATTERN {
+        return Target::events();
+    }
+    let session_id = common::query_value(query, "sessionId").unwrap_or_default();
+    let container_id = if session_id.is_empty() {
+        common::query_value(query, "containerId").unwrap_or_default()
+    } else {
+        String::new()
+    };
+    Target {
+        route: Route::Terminal,
+        container_id,
+        session_id,
+    }
+}
+
+/// The terminal's ticket route.
+const TERMINAL_PATTERN: &str = "/api/stream/terminal";

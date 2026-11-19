@@ -22,9 +22,11 @@
 //! It holds the wire envelope `{type,id,ts,payload}`, every message and payload and
 //! `PROTOCOL_VERSION` ([`wire`]), Go's JSON encoding of them ([`go_json`]), and the vocabulary both
 //! binaries share: the labels ([`labels`]), image references ([`image`]), platforms
-//! ([`platform`]), registry hosts ([`registry`]) and the redaction of free text and inspect
-//! documents ([`redact`]). It links no async runtime, no Docker SDK and no database.
+//! ([`platform`]), registry hosts ([`registry`]), the bounds and sanitizing of a Compose project
+//! set ([`compose_decl`]) and the redaction of free text and inspect documents ([`redact`]). It
+//! links no async runtime, no Docker SDK and no database.
 
+pub mod compose_decl;
 mod go_enum;
 pub mod go_json;
 pub mod go_text;

@@ -1,0 +1,131 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! `configs` (`queries_configs.go`, `queries/configs.sql`): the cluster-wide Swarm configs, with
+//! the services' version guard on the upsert and a tombstoning prune. Metadata only: a config's
+//! data never reaches the controller.
+
+use sqlx::{SqliteExecutor, SqlitePool};
+
+use super::id_list;
+use super::resource_tombstones::{self, Candidate};
+
+#[cfg(test)]
+mod tests;
+
+/// What [`upsert_config`] writes (`UpsertConfigParams`); a secret's is the same shape.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpsertSwarmObject {
+    /// Swarm's object ID.
+    pub id: String,
+    /// The reporting agent.
+    pub agent_id: Option<String>,
+    /// The object's name.
+    pub name: String,
+    /// The labels, a JSON object.
+    pub labels: Option<String>,
+    /// When it was created.
+    pub created_at: Option<String>,
+    /// When it was last updated.
+    pub updated_at: Option<String>,
+    /// When the agent collected it.
+    pub collected_at: String,
+    /// Swarm's raft object version.
+    pub version: i64,
+}
+
+/// Inserts or updates a config (`UpsertConfig`); the guard skips a stale write.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn upsert_config(
+    db: impl SqliteExecutor<'_>,
+    config: &UpsertSwarmObject,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO configs (
+             config_id, agent_id, name, labels, created_at, updated_at, collected_at, version
+         ) VALUES (
+             ?, ?, ?, ?, ?, ?, ?, ?
+         )
+         ON CONFLICT(config_id) DO UPDATE SET
+             agent_id     = excluded.agent_id,
+             name         = excluded.name,
+             labels       = excluded.labels,
+             created_at   = excluded.created_at,
+             updated_at   = excluded.updated_at,
+             collected_at = excluded.collected_at,
+             version      = excluded.version
+         WHERE (
+                 (excluded.version = 0 OR configs.version = 0)
+                 AND excluded.collected_at >= configs.collected_at
+               )
+            OR (
+                 excluded.version > 0 AND configs.version > 0
+                 AND (
+                       excluded.version > configs.version
+                    OR (excluded.version = configs.version
+                        AND excluded.collected_at >= configs.collected_at)
+                 )
+               )",
+        config.id,
+        config.agent_id,
+        config.name,
+        config.labels,
+        config.created_at,
+        config.updated_at,
+        config.collected_at,
+        config.version,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Deletes every config not in `keep` and tombstones each one, in one transaction
+/// (`PruneConfigsNotIn`); called only with a confirmed leader's complete list.
+///
+/// # Errors
+///
+/// What SQLite answers; on any error nothing is deleted.
+pub async fn prune_configs_not_in(pool: &SqlitePool, keep: &[String]) -> Result<(), sqlx::Error> {
+    let keep = id_list(keep)?;
+    let mut tx = pool.begin().await?;
+    let candidates = sqlx::query_as!(
+        Candidate,
+        r#"SELECT config_id AS "id!", version, collected_at FROM configs
+           WHERE config_id NOT IN (SELECT value FROM json_each(?))"#,
+        keep,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if !candidates.is_empty() {
+        let ids = resource_tombstones::candidate_ids(&candidates)?;
+        sqlx::query!(
+            "DELETE FROM configs WHERE config_id IN (SELECT value FROM json_each(?))",
+            ids,
+        )
+        .execute(&mut *tx)
+        .await?;
+        resource_tombstones::tombstone_all(&mut tx, "config", candidates).await?;
+    }
+    tx.commit().await
+}

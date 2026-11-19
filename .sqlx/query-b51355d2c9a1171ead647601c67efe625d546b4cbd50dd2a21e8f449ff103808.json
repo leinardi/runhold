@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT agent_id, project, services, network_keys, volume_keys, collected_at\n           FROM compose_project_declarations\n           ORDER BY agent_id ASC, project ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "project",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "name": "services",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "services"
+          }
+        }
+      },
+      {
+        "name": "network_keys",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "network_keys"
+          }
+        }
+      },
+      {
+        "name": "volume_keys",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "volume_keys"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "compose_project_declarations",
+            "name": "collected_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b51355d2c9a1171ead647601c67efe625d546b4cbd50dd2a21e8f449ff103808"
+}

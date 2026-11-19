@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents SET display_name = ? WHERE agent_id = ? AND display_name = ''",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "98ad3d75088aa2e1459ef747bd9582ee1dd7ad066325251392e3654f57c90280"
+}

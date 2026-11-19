@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM compose_project_declarations\n             WHERE agent_id = ? AND (session_id <> ? OR generation <> ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "15a4ccc65a8b2b973718220b300852a30db8a36bf3950a200793104c1f1618fb"
+}

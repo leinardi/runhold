@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nodes SET removed_at = NULL, membership_confirmed_at = ?\n         WHERE node_id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "4a0370a9f9b56cc5354c0d7d36cf1b644500d58c3b661227902a9c67259fbc3c"
+}

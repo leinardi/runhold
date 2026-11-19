@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents\n           SET token_hash     = ?,\n               os             = ?,\n               arch           = ?,\n               engine_version = ?,\n               swarm_role     = ?,\n               enrolled_at    = ?,\n               status         = 'offline',\n               last_error     = NULL,\n               revoked_at     = NULL\n           WHERE hostname = ? AND revoked_at IS NOT NULL\n           RETURNING agent_id AS \"agent_id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agents",
+            "name": "agent_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c28dacb30b3626ef5dd137b1851fbab635394ce0427a23f47217f4c072cc18fc"
+}

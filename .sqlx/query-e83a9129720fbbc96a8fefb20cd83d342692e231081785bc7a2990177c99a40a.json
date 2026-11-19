@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO volumes (\n             volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at,\n             first_seen_at\n         ) VALUES (\n             ?, ?, ?, ?, ?, ?, ?, ?,\n             ?\n         )\n         ON CONFLICT(volume_name, agent_id) DO UPDATE SET\n             driver        = excluded.driver,\n             scope         = excluded.scope,\n             mountpoint    = excluded.mountpoint,\n             labels        = excluded.labels,\n             options       = excluded.options,\n             collected_at  = excluded.collected_at,\n             first_seen_at = COALESCE(volumes.first_seen_at, excluded.first_seen_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "e83a9129720fbbc96a8fefb20cd83d342692e231081785bc7a2990177c99a40a"
+}

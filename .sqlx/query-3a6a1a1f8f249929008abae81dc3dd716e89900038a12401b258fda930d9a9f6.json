@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM networks WHERE network_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "3a6a1a1f8f249929008abae81dc3dd716e89900038a12401b258fda930d9a9f6"
+}

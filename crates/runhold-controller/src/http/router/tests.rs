@@ -36,6 +36,7 @@ use tower_service::Service as _;
 
 use super::*;
 use crate::http::auth::Authenticator;
+use crate::http::body;
 
 /// The repository's root.
 pub(crate) fn repo_root() -> std::path::PathBuf {
@@ -51,7 +52,7 @@ pub(crate) fn fixture(name: &str) -> Value {
 
 /// The router over `options`' table, authenticating with `checks`.
 pub(crate) fn router(options: &TableOptions, checks: Authenticator) -> axum::Router {
-    App::new(route_table(options), checks).into_router()
+    App::new(route_table(options), checks, Services::detached()).into_router()
 }
 
 /// The router of `auth.mode: none`, the debug route and `/metrics` as `options` say.
@@ -456,13 +457,9 @@ fn the_incomplete_record_is_the_one_exception() {
 /// its line here; nothing may be added, and M5 ends with the list empty (decision 5).
 const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
-    ("POST", "/api/agents/enroll", Phase::Hub),
-    ("GET", "/api/agents/connect", Phase::Hub),
-    ("GET", "/api/stream/events", Phase::Hub),
     ("GET", "/api/stream/terminal", Phase::Terminal),
     ("GET", "/api/controller/status", Phase::M5),
     ("POST", "/api/_debug/audit", Phase::Dispatcher),
-    ("GET", "/api/agents", Phase::Hub),
     ("GET", "/api/nodes", Phase::ReadSlice),
     ("GET", "/api/nodes/{id}", Phase::ReadSlice),
     ("GET", "/api/services", Phase::M5),
@@ -495,7 +492,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("POST", "/api/agents/{agentId}/logs", Phase::M5),
     ("DELETE", "/api/streams/{streamId}", Phase::M5),
     ("POST", "/api/streams/{streamId}/keepalive", Phase::M5),
-    ("POST", "/api/stream/tickets", Phase::Hub),
     ("GET", "/api/audit", Phase::M5),
     ("GET", "/api/audit/export", Phase::M5),
     ("GET", "/api/audit/{operationId}", Phase::M5),
@@ -555,7 +551,14 @@ fn the_pending_routes_are_the_listed_ones() {
                 };
                 Some((method, route.pattern, phase))
             }
-            Handler::Healthz | Handler::Readyz | Handler::Me => None,
+            Handler::Healthz
+            | Handler::Readyz
+            | Handler::Me
+            | Handler::AgentsEnroll
+            | Handler::AgentsConnect
+            | Handler::StreamEvents
+            | Handler::AgentsList
+            | Handler::StreamTickets => None,
         })
         .collect();
     let listed: Vec<(String, String, Phase)> = PENDING
@@ -564,7 +567,6 @@ fn the_pending_routes_are_the_listed_ones() {
         .collect();
     assert_eq!(pending, listed);
     for (phase, count) in [
-        (Phase::Hub, 5),
         (Phase::Dispatcher, 2),
         (Phase::Terminal, 3),
         (Phase::ReadSlice, 5),
@@ -624,8 +626,6 @@ fn framed(builder: http::request::Builder, framing: &str, body: String) -> Reque
 /// The phase that replays each route of `bodies.json` this phase does not serve.
 fn replayed_in(method: &str, path: &str) -> Option<Phase> {
     match (method, path) {
-        ("POST", "/api/agents/enroll" | "/api/stream/tickets")
-        | ("GET", "/api/agents/connect" | "/api/stream/events" | "/api/agents") => Some(Phase::Hub),
         ("POST", "/api/_debug/audit" | "/api/agents/no-such-agent/revoke") => {
             Some(Phase::Dispatcher)
         }
@@ -642,16 +642,19 @@ fn replayed_in(method: &str, path: &str) -> Option<Phase> {
 }
 
 /// Decision 3's body policy (`testenv/fixtures/http/bodies.json`): a route that reads no body
-/// answers the same whatever it is sent. The routes this phase serves are replayed here; each
-/// other route is pending for the phase that replays its rows.
+/// answers the same whatever it is sent, and enrollment and the tickets answer Go's status and
+/// code for each capped, trailing, empty and unknown-field body. The routes served so far are
+/// replayed here; each other route is pending for the phase that replays its rows.
 #[tokio::test]
 async fn bodies_are_ignored_as_go_ignores_them() {
     let fixture = fixture("bodies.json");
     let authorization = text(&fixture, "authorization").to_owned();
-    let router = open_router(&TableOptions {
+    let options = TableOptions {
         debug_endpoints: true,
         metrics_path: None,
-    });
+    };
+    let services = Services::for_tests(crate::db::testing::memory().await, body::DEADLINE);
+    let router = App::new(route_table(&options), Authenticator::None, services).into_router();
     let table = route_table(&spec_options());
     let mut replayed = 0;
     for row in fixture["rows"].as_array().expect("rows") {
@@ -678,7 +681,11 @@ async fn bodies_are_ignored_as_go_ignores_them() {
         assert_eq!(answer.code(), text(row, "code"), "{method} {path} {case}");
         replayed += 1;
     }
-    assert_eq!(replayed, 18, "the rows of /healthz, /readyz and /api/me");
+    assert_eq!(
+        replayed, 48,
+        "the rows of /healthz, /readyz, /api/me, enrollment, the agent connect, the event \
+         stream, the agents list and the tickets"
+    );
 }
 
 /// Go: `TestHealthz`
@@ -815,9 +822,13 @@ async fn an_unknown_method_is_chis_bare_405() {
 
 /// chi's priority: a static segment before a parameter before a wildcard, and the first
 /// matching pattern that has the method wins (`GET /api/images/check` reaches the wildcard).
-#[test]
-fn patterns_match_in_chis_order() {
-    let app = App::new(route_table(&spec_options()), Authenticator::Closed);
+#[tokio::test]
+async fn patterns_match_in_chis_order() {
+    let app = App::new(
+        route_table(&spec_options()),
+        Authenticator::Closed,
+        Services::detached(),
+    );
     let find = |method: Method, path: &str| {
         app.api
             .find(&method, path)
@@ -854,3 +865,5 @@ fn patterns_match_in_chis_order() {
     );
     assert!(is_api_path("/api") && is_api_path("/api/x") && !is_api_path("/apix"));
 }
+
+mod agent_flow;

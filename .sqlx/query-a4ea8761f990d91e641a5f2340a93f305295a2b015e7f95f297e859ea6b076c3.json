@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO docker_events (\n             agent_id, type, action, actor_id, actor_name, service_id, container_id,\n             scope, attributes_json, occurred_at, received_at\n         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "a4ea8761f990d91e641a5f2340a93f305295a2b015e7f95f297e859ea6b076c3"
+}

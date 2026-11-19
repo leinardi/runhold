@@ -892,3 +892,32 @@ fn is_non_zero(value: &Value) -> bool {
         Value::Object(_) => true,
     }
 }
+
+/// Finding 98 (decision 7 of the M4 plan): `runhold-protocol` turns on `serde_json`'s
+/// `arbitrary_precision` for every crate in the graph, bollard's models included. An engine
+/// integer past 2^53 and a fraction with no exact binary form still decode to their values and
+/// are written back with Go's digits, as the inspected spec is sent back in the update.
+#[tokio::test]
+async fn engine_numbers_keep_their_value_under_arbitrary_precision() {
+    let inspect = pin_service_inspect()
+        .replace(
+            r#""MemoryBytes": 268435456"#,
+            r#""MemoryBytes": 9007199254740993"#,
+        )
+        .replacen(r#""MaxFailureRatio": 0"#, r#""MaxFailureRatio": 0.1"#, 1);
+    assert!(inspect.contains("9007199254740993") && inspect.contains("0.1,"));
+    let engine = service_engine("svc1", &inspect);
+    engine
+        .client()
+        .restart_service(&engine.cx(), "svc1")
+        .await
+        .unwrap();
+    let update = engine
+        .requests()
+        .into_iter()
+        .find(|request| request.method == "POST")
+        .expect("the update");
+    let body = String::from_utf8(update.body.clone()).unwrap();
+    assert!(body.contains(r#""MemoryBytes":9007199254740993"#), "{body}");
+    assert!(body.contains(r#""MaxFailureRatio":0.1"#), "{body}");
+}

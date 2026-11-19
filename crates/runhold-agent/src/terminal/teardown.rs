@@ -23,7 +23,9 @@
 use std::time::Duration;
 
 use runhold_docker::CallContext;
-use runhold_protocol::wire::{Message, ProcessOutcome, TerminalEndPayload, TerminalOutputPayload};
+use runhold_protocol::wire::{
+    Message, ProcessOutcome, TERMINAL_OUTPUT_CHUNK_BYTES, TerminalEndPayload, TerminalOutputPayload,
+};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, ReadHalf};
 use tokio::time::Instant;
 
@@ -31,10 +33,6 @@ use super::negotiate::{is_shell_not_found_exit, is_shell_not_found_message};
 use super::runner::ExecIo;
 use super::{SESSION_MARKER_ENV, Session, Terminals, Writer};
 use crate::outbound::Outbound;
-
-/// The most one `terminal.output` frame carries (`outputChunkSize`), well under the wire's
-/// message limit.
-const OUTPUT_CHUNK_SIZE: usize = 32 * 1024;
 
 /// How long a frame the pump has started keeps gathering output that is still arriving (no Go
 /// counterpart; difference 20). A TTY hands its output over in reads of about a hundred bytes, so
@@ -291,7 +289,7 @@ async fn pump(
     session_id: String,
     outbound: Outbound,
 ) {
-    let mut buffer = vec![0; OUTPUT_CHUNK_SIZE];
+    let mut buffer = vec![0; TERMINAL_OUTPUT_CHUNK_BYTES];
     loop {
         let read = tokio::select! {
             _ = closing.done() => return,

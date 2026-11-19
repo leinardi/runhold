@@ -36,21 +36,29 @@ use std::future::{Future, ready};
 use std::io::Write;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use clock::{Clock, SystemClock};
 use sqlx::SqlitePool;
 use tokio::time::Instant;
 
+use crate::api::{Services, agents, stream};
 use crate::auth;
 use crate::cli::{self, CliError, Parsed};
 use crate::clientip::Resolver;
 use crate::config::{self, ControllerConfig};
 use crate::db;
+use crate::eventbus::Bus;
 use crate::http::auth::Authenticator;
+use crate::http::body;
 use crate::http::router::{App, DEBUG_ENDPOINTS_ENV, TableOptions, route_table};
 use crate::http::server::{self, HttpServer, ListenError, ServeError};
+use crate::hub::{Hub, PingConfig};
 use crate::logger::{self, Output};
+use crate::metrics;
+use crate::ratelimit::enroll::EnrollLimiter;
 use crate::shutdown::{self, Budgets, ShutdownError, StepError, Target};
+use crate::wsticket;
 
 #[cfg(test)]
 mod tests;
@@ -184,14 +192,14 @@ pub enum ServeFailure {
 /// The controller from startup to the end of its shutdown sequence.
 async fn run(
     config: ControllerConfig,
-    _clock: Arc<dyn Clock>,
+    clock: Arc<dyn Clock>,
     routes: TableOptions,
 ) -> Result<(), RunError> {
     // Go's loadConfig ends with this check, so a controller that could authenticate nobody
     // stops before it opens the database.
     auth::check_auth_files(&config.auth)?;
     let database = db::open(&config.db.path).await?;
-    let result = serve(&config, routes, &database).await;
+    let result = serve(&config, clock, routes, &database).await;
     // Last, as Go's deferred Close: the shutdown sequence settles everything that writes first.
     database.close().await;
     result
@@ -200,6 +208,7 @@ async fn run(
 /// The controller from a database that opened to the end of its shutdown sequence.
 async fn serve(
     config: &ControllerConfig,
+    clock: Arc<dyn Clock>,
     routes: TableOptions,
     database: &SqlitePool,
 ) -> Result<(), RunError> {
@@ -207,15 +216,31 @@ async fn serve(
     db::migrate(database).await?;
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
-    let app = App::new(route_table(&routes), checks);
+    let services = services(config, &clock, database, &clients);
+    let hub = services.hub.clone();
+    // Before the listener, while no agent session can exist (`startBackgroundWork`).
+    reconcile_agent_liveness(database, clock.as_ref()).await;
+    let app = App::new(route_table(&routes), checks, services);
     tracing::info!(addr = %config.server.addr, "listening");
     let (controller, failure) = match server::listen(&config.server.addr).await {
         Ok(listener) => {
             let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
             let http = HttpServer::start(listener, app.into_router(), server::config(drain));
-            (Controller { http: Some(http) }, None)
+            (
+                Controller {
+                    http: Some(http),
+                    hub: Some(hub),
+                },
+                None,
+            )
         }
-        Err(error) => (Controller { http: None }, Some(ServeFailure::Listen(error))),
+        Err(error) => (
+            Controller {
+                http: None,
+                hub: Some(hub),
+            },
+            Some(ServeFailure::Listen(error)),
+        ),
     };
     let failure = if failure.is_some() {
         failure
@@ -242,6 +267,53 @@ async fn serve(
     }
 }
 
+/// The handlers' services as `server.New` wires them: one event bus, the hub probing each
+/// session at the configured cadence, the ticket store, and enrollment throttled per client.
+fn services(
+    config: &ControllerConfig,
+    clock: &Arc<dyn Clock>,
+    database: &SqlitePool,
+    clients: &Resolver,
+) -> Services {
+    let bus = Bus::new();
+    let ping = PingConfig::new(
+        Duration::try_from(config.agents.ping_interval).unwrap_or_default(),
+        Duration::try_from(config.agents.ping_timeout).unwrap_or_default(),
+    );
+    let hub = Hub::new(
+        database.clone(),
+        Some(bus.clone()),
+        Arc::clone(clock),
+        Arc::new(metrics::Noop),
+        ping,
+    );
+    let tickets_store = wsticket::Store::new(Arc::clone(clock));
+    Services {
+        hub,
+        agents: agents::Handler::new(
+            database.clone(),
+            Arc::clone(clock),
+            config.auth.bootstrap_token.clone(),
+            Arc::new(EnrollLimiter::new(clients.clone())),
+            body::DEADLINE,
+        ),
+        tickets: stream::Tickets::new(tickets_store.clone(), body::DEADLINE),
+        events: stream::Events::new(bus, Arc::clone(clock)),
+        tickets_store,
+    }
+}
+
+/// Marks offline every agent a previous process left online (`ReconcileAgentLiveness`). Only
+/// sound before the listener: run later, it would race a reconnecting agent's own online write.
+/// A failure is logged, not fatal: only the unattended node-binding handoff degrades.
+async fn reconcile_agent_liveness(database: &SqlitePool, clock: &dyn Clock) {
+    match db::repo::agents::reconcile_agent_liveness(database, clock.now()).await {
+        Ok(0) => {}
+        Ok(agents) => tracing::info!(agents, "reconciled stale agent liveness at startup"),
+        Err(error) => tracing::warn!(err = %error, "agent liveness reconciliation failed"),
+    }
+}
+
 /// Resolves on the first SIGINT or SIGTERM.
 fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
     use tokio::signal::unix::{SignalKind, signal};
@@ -261,6 +333,8 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
 struct Controller {
     /// The HTTP server; absent when its listener could not be opened.
     http: Option<HttpServer>,
+    /// The agent hub, whose sessions the drain closes.
+    hub: Option<Hub>,
 }
 
 impl Controller {
@@ -293,13 +367,19 @@ impl Target for Controller {
         }
     }
 
+    /// Admission is the operations' (M4 phase 6): nothing in this phase admits work.
     fn close_admission(&self) {}
 
-    fn drain_agent_sessions(
-        &self,
-        _deadline: Instant,
-    ) -> impl Future<Output = Result<(), StepError>> + Send {
-        ready(Ok(()))
+    /// Closes every agent session and waits for each teardown (`DrainAgentSessions`): they are
+    /// not the HTTP server's to wait for, and their writes must land before the database closes.
+    async fn drain_agent_sessions(&self, deadline: Instant) -> Result<(), StepError> {
+        match &self.hub {
+            Some(hub) => hub
+                .drain_sessions(deadline)
+                .await
+                .map_err(|error| StepError::Failed(error.to_string())),
+            None => Ok(()),
+        }
     }
 
     fn wait_operations(

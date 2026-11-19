@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO compose_declaration_coverage (\n             agent_id, session_id, generation, complete, incomplete_reason, collected_at,\n             updated_at\n         )\n         VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT(agent_id) DO UPDATE SET\n             session_id        = excluded.session_id,\n             generation        = excluded.generation,\n             complete          = excluded.complete,\n             incomplete_reason = excluded.incomplete_reason,\n             collected_at      = excluded.collected_at,\n             updated_at        = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "886595c08a48bc42bad5dbae117dac9544bc4ba42fe28a15e6108f9143dc5a56"
+}

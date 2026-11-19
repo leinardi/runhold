@@ -40,7 +40,7 @@ pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 
 use Group::{Admin, Protected, Public, Ticket};
 use Handler::Pending;
-use Phase::{Dispatcher, Hub, M5, ReadSlice, Terminal};
+use Phase::{Dispatcher, M5, ReadSlice, Terminal};
 
 fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
     Route::new(Methods::One(method), pattern, group, handler)
@@ -67,9 +67,13 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         table.push(get(path, Public, Pending(M5)));
     }
     table.extend([
-        post("/api/agents/enroll", Public, Pending(Hub)),
-        get("/api/agents/connect", Public, Pending(Hub)),
-        get("/api/stream/events", Ticket(Role::Viewer), Pending(Hub)),
+        post("/api/agents/enroll", Public, Handler::AgentsEnroll),
+        get("/api/agents/connect", Public, Handler::AgentsConnect),
+        get(
+            "/api/stream/events",
+            Ticket(Role::Viewer),
+            Handler::StreamEvents,
+        ),
         get(
             "/api/stream/terminal",
             Ticket(Role::Admin),
@@ -82,7 +86,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         table.push(post("/api/_debug/audit", Protected, Pending(Dispatcher)));
     }
     table.extend([
-        get("/api/agents", Protected, Pending(Hub)),
+        get("/api/agents", Protected, Handler::AgentsList),
         get("/api/nodes", Protected, Pending(ReadSlice)),
         get("/api/nodes/{id}", Protected, Pending(ReadSlice)),
         get("/api/services", Protected, Pending(M5)),
@@ -119,7 +123,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         post("/api/agents/{agentId}/logs", Protected, Pending(M5)),
         delete("/api/streams/{streamId}", Protected, Pending(M5)),
         post("/api/streams/{streamId}/keepalive", Protected, Pending(M5)),
-        post("/api/stream/tickets", Protected, Pending(Hub)),
+        post("/api/stream/tickets", Protected, Handler::StreamTickets),
         get("/api/audit", Protected, Pending(M5)),
         get("/api/audit/export", Protected, Pending(M5)),
         get("/api/audit/{operationId}", Protected, Pending(M5)),

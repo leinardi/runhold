@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO agent_node_bindings (agent_id, state, node_id, session_id, observed_at)\n         VALUES (?, ?, ?, ?, ?)\n         ON CONFLICT(agent_id) DO UPDATE SET\n             state       = excluded.state,\n             node_id     = excluded.node_id,\n             session_id  = excluded.session_id,\n             observed_at = excluded.observed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "5e6eef121c7a2c03942d0a69a5b680f9bfbf34581a93a71edcd6faf7be6190b7"
+}

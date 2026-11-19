@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO tasks (\n             task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,\n             current_state, desired_state, error, exit_code, container_id, collected_at, version,\n             created_at, started_at, finished_at\n         ) VALUES (\n             ?, ?, ?, ?, ?, ?, ?,\n             ?, ?, ?, ?, ?, ?, ?,\n             ?, ?, ?\n         )\n         ON CONFLICT(task_id) DO UPDATE SET\n             service_id    = excluded.service_id,\n             node_id       = excluded.node_id,\n             agent_id      = excluded.agent_id,\n             slot          = excluded.slot,\n             image_ref     = excluded.image_ref,\n             image_digest  = excluded.image_digest,\n             current_state = excluded.current_state,\n             desired_state = excluded.desired_state,\n             error         = excluded.error,\n             exit_code     = excluded.exit_code,\n             container_id  = excluded.container_id,\n             collected_at  = excluded.collected_at,\n             version       = excluded.version,\n             created_at    = excluded.created_at,\n             started_at    = COALESCE(tasks.started_at, excluded.started_at),\n             finished_at   = excluded.finished_at\n         WHERE (\n                 (excluded.version = 0 OR tasks.version = 0)\n                 AND excluded.collected_at >= tasks.collected_at\n               )\n            OR (\n                 excluded.version > 0 AND tasks.version > 0\n                 AND (\n                       excluded.version > tasks.version\n                    OR (excluded.version = tasks.version\n                        AND excluded.collected_at >= tasks.collected_at)\n                 )\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "05c2930993bfde592340747a39e768c6362e3df78e492b695badd1c52ad3c56b"
+}
