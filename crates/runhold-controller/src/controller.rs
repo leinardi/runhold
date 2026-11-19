@@ -46,7 +46,7 @@ use tokio::net::TcpListener;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::api::{Services, agents, stream};
+use crate::api::{self, Services, agents, stream};
 use crate::audit::{self, AuditPublisher, Auditor, SinkAuditor};
 use crate::auth;
 use crate::cli::{self, CliError, Parsed};
@@ -64,6 +64,7 @@ use crate::logger::{self, Output};
 use crate::metrics;
 use crate::ratelimit::enroll::EnrollLimiter;
 use crate::shutdown::{self, Budgets, ShutdownError, StepError, Target};
+use crate::terminal;
 use crate::wsticket;
 
 #[cfg(test)]
@@ -272,8 +273,8 @@ async fn serve(
 
 /// The handlers' services as `server.New` wires them: one event bus, the hub probing each
 /// session at the configured cadence, the ticket store, enrollment throttled per client, and the
-/// auditor (the database, `sinks` and the bus) behind the dispatcher and the revocation, both
-/// admitted by one operation tracker.
+/// auditor (the database, `sinks` and the bus) behind the dispatcher, the revocation and the
+/// terminal sessions, all admitted by one operation tracker.
 fn services(
     config: &ControllerConfig,
     clock: &Arc<dyn Clock>,
@@ -305,14 +306,24 @@ fn services(
         Arc::new(metrics::Noop),
         Arc::clone(clock),
     );
+    let terminals = terminal::Manager::new(
+        database.clone(),
+        Arc::new(hub.clone()),
+        Arc::new(auditor.clone()),
+        Some(bus.clone()),
+        config.terminal.clone(),
+        Arc::clone(clock),
+        Arc::new(metrics::Noop),
+    );
     Services {
         revoke: agents::Revoker::new(
             database.clone(),
             hub.clone(),
             publisher,
-            tracker,
+            tracker.clone(),
             Arc::clone(clock),
         ),
+        terminal: api::terminal::Handler::new(terminals, tracker),
         auditor,
         dispatcher,
         clock: Arc::clone(clock),
@@ -369,6 +380,8 @@ struct Controller {
     hub: Option<Hub>,
     /// The operations' admission and their open set.
     tracker: Option<Tracker>,
+    /// The terminal sessions, ended first at shutdown.
+    terminal: Option<terminal::Manager>,
     /// The auditor, whose sink workers stop last.
     auditor: Option<Auditor>,
 }
@@ -385,6 +398,7 @@ impl Controller {
         let hub = services.hub.clone();
         let tracker = services.dispatcher.tracker().clone();
         let auditor = services.auditor.clone();
+        let terminal = services.terminal.manager().clone();
         let http = listener.map(|listener| {
             let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
             let app = App::new(route_table(routes), checks, services);
@@ -394,6 +408,7 @@ impl Controller {
             http,
             hub: Some(hub),
             tracker: Some(tracker),
+            terminal: Some(terminal),
             auditor: Some(auditor),
         }
     }
@@ -408,8 +423,18 @@ impl Controller {
 }
 
 impl Target for Controller {
-    fn stop_terminal(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
-        ready(())
+    /// Ends every terminal session and drains their records (`StopTerminal`), first, so every
+    /// agent is asked to stop its sessions while its socket is still open.
+    fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        let terminal = self.terminal.clone();
+        async move {
+            let Some(terminal) = terminal else {
+                return;
+            };
+            if let Err(error) = terminal.close(deadline).await {
+                tracing::error!(err = %error, "stop terminal sessions");
+            }
+        }
     }
 
     fn stop_maintenance(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {

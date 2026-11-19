@@ -457,7 +457,6 @@ fn the_incomplete_record_is_the_one_exception() {
 /// its line here; nothing may be added, and M5 ends with the list empty (decision 5).
 const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
-    ("GET", "/api/stream/terminal", Phase::Terminal),
     ("GET", "/api/controller/status", Phase::M5),
     ("GET", "/api/nodes", Phase::ReadSlice),
     ("GET", "/api/nodes/{id}", Phase::ReadSlice),
@@ -527,12 +526,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("POST", "/api/jobs/{jobName}/run", Phase::M5),
     ("POST", "/api/nodes/{id}/prune/plan", Phase::M5),
     ("POST", "/api/nodes/{id}/prune", Phase::M5),
-    ("GET", "/api/terminal/sessions", Phase::Terminal),
-    (
-        "DELETE",
-        "/api/terminal/sessions/{sessionId}",
-        Phase::Terminal,
-    ),
     ("*", "/*", Phase::M5),
 ];
 
@@ -558,6 +551,9 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AgentsList
             | Handler::StreamTickets
             | Handler::AgentsRevoke
+            | Handler::TerminalStream
+            | Handler::TerminalSessions
+            | Handler::TerminalEnd
             | Handler::DebugAudit => None,
         })
         .collect();
@@ -566,13 +562,11 @@ fn the_pending_routes_are_the_listed_ones() {
         .map(|(method, pattern, phase)| ((*method).to_owned(), (*pattern).to_owned(), *phase))
         .collect();
     assert_eq!(pending, listed);
-    for (phase, count) in [(Phase::Terminal, 3), (Phase::ReadSlice, 5)] {
-        let listed = PENDING
-            .iter()
-            .filter(|(_, _, owner)| *owner == phase)
-            .count();
-        assert_eq!(listed, count, "{phase}");
-    }
+    let read_slice = PENDING
+        .iter()
+        .filter(|(_, _, owner)| *owner == Phase::ReadSlice)
+        .count();
+    assert_eq!(read_slice, 5, "{}", Phase::ReadSlice);
 }
 
 /// A pending route answers 501 `not_implemented`, but only after its group's checks: an admin
@@ -622,8 +616,6 @@ fn framed(builder: http::request::Builder, framing: &str, body: String) -> Reque
 /// The phase that replays each route of `bodies.json` this phase does not serve.
 fn replayed_in(method: &str, path: &str) -> Option<Phase> {
     match (method, path) {
-        ("GET", "/api/stream/terminal" | "/api/terminal/sessions")
-        | ("DELETE", "/api/terminal/sessions/no-such-session") => Some(Phase::Terminal),
         ("GET", "/api/nodes" | "/api/containers") => Some(Phase::ReadSlice),
         ("GET", other)
             if other.starts_with("/api/nodes/") || other.starts_with("/api/containers/") =>
@@ -675,9 +667,10 @@ async fn bodies_are_ignored_as_go_ignores_them() {
         replayed += 1;
     }
     assert_eq!(
-        replayed, 60,
+        replayed, 78,
         "the rows of /healthz, /readyz, /api/me, enrollment, the agent connect, the event \
-         stream, the agents list, the tickets, the revocation and the debug audit write"
+         stream, the agents list, the tickets, the revocation, the debug audit write and the \
+         terminal routes"
     );
 }
 
@@ -878,3 +871,4 @@ mod actions;
 mod agent_flow;
 mod agent_revocation;
 mod audit_coverage;
+mod terminal_stream;

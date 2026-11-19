@@ -371,7 +371,7 @@ impl Hub {
             MessageType::LogsEnd => self.handle_logs_end(session, envelope),
             MessageType::TerminalOutput
             | MessageType::TerminalStarted
-            | MessageType::TerminalEnd => self.route_terminal_frame(envelope),
+            | MessageType::TerminalEnd => self.route_terminal_frame(session, envelope),
             MessageType::ComposeProjectsSnapshot => {
                 self.handle_compose_declarations(session, envelope).await;
             }

@@ -73,6 +73,15 @@ pub(super) async fn run(
             let agent_id = params.first().copied().unwrap_or_default();
             services.revoke.revoke(identity.as_ref(), agent_id).await
         }
+        Handler::TerminalStream => services
+            .terminal
+            .connect(identity.as_ref(), &mut Request::from_parts(head, body)),
+        Handler::TerminalSessions => services.terminal.list().await,
+        Handler::TerminalEnd => {
+            let params = route.params(head.uri.path());
+            let session_id = params.first().copied().unwrap_or_default();
+            services.terminal.end(identity.as_ref(), session_id).await
+        }
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
         Handler::Pending(_) => common::not_implemented(),
     }

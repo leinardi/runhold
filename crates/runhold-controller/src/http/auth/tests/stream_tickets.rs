@@ -245,8 +245,7 @@ fn ticket_tokens() -> (Vec<TempDir>, Auth) {
     ])
 }
 
-/// Go: `TestStreamTickets_UpgradeRoutes`. The terminal route is pending until M4 phase 7, so an
-/// admin's terminal ticket passes the ticket and the role and answers 501 where Go upgrades.
+/// Go: `TestStreamTickets_UpgradeRoutes`
 #[tokio::test]
 async fn stream_tickets_upgrade_routes() {
     let (_dirs, auth) = ticket_tokens();
@@ -258,9 +257,9 @@ async fn stream_tickets_upgrade_routes() {
     let path = with_ticket(&router, events, "viewer-tok").await;
     assert_eq!(dial_status(addr, &path, &[]).await, 101, "viewer events");
 
-    // admin_ticket_upgrades_terminal: pending, so the checks pass, then 501.
+    // admin_ticket_upgrades_terminal
     let path = with_ticket(&router, terminal, "admin-tok").await;
-    assert_eq!(dial_status(addr, &path, &[]).await, 501, "admin terminal");
+    assert_eq!(dial_status(addr, &path, &[]).await, 101, "admin terminal");
 
     // viewer_ticket_rejected_on_terminal
     let path = with_ticket(&router, terminal, "viewer-tok").await;
@@ -363,4 +362,20 @@ async fn stream_tickets_csrf_per_auth_mode() {
             );
         }
     }
+}
+
+/// A viewer may hold a terminal ticket, roles being checked at the upgrade on its identity, and
+/// the upgrade is then refused by the admin gate before any socket exists.
+/// Go: `TestTerminalStream_ViewerForbidden`
+#[tokio::test]
+async fn terminal_stream_viewer_forbidden() {
+    let (_dirs, auth) = ticket_tokens();
+    let (router, addr, _server) = served(&auth).await;
+    let path = with_ticket(
+        &router,
+        "/api/stream/terminal?containerId=whatever",
+        "viewer-tok",
+    )
+    .await;
+    assert_eq!(dial_status(addr, &path, &[]).await, 403);
 }

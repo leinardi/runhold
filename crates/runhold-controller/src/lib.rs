@@ -43,4 +43,5 @@ pub mod logger;
 pub mod metrics;
 pub mod ratelimit;
 pub mod shutdown;
+pub mod terminal;
 pub mod wsticket;

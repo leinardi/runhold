@@ -171,6 +171,36 @@ impl Sink {
     }
 }
 
+/// The agent's end of a sink with no hub around it, for the terminal manager's tests (Go's
+/// `fakeHub` channels).
+#[cfg(test)]
+#[derive(Debug)]
+pub(crate) struct Feed(Sink);
+
+#[cfg(test)]
+impl Feed {
+    /// A sink for `agent_id`, bound to no session, and the manager's end of it.
+    pub(crate) fn new(agent_id: &str) -> (Self, TerminalSink) {
+        let (sink, handed) = Sink::new(agent_id, None);
+        (Self(sink), handed)
+    }
+
+    /// Routes `envelope` as the read loop would.
+    pub(crate) fn deliver(&self, envelope: Envelope) {
+        self.0.route(envelope);
+    }
+
+    /// Fires the disconnect, as the agent's socket going away does.
+    pub(crate) fn disconnect(&self) {
+        self.0.disconnect.cancel();
+    }
+
+    /// Fires the overflow, as a dropped frame does.
+    pub(crate) fn overflow(&self) {
+        self.0.overflow.cancel();
+    }
+}
+
 /// The sinks by terminal session ID (`termSinks`).
 #[derive(Debug, Default)]
 pub(crate) struct Table {
@@ -235,10 +265,14 @@ impl Hub {
             .map(|sink| sink.agent_id.clone())
     }
 
-    /// Forwards an agent's terminal frame to its session's sink, if one is registered
-    /// (`routeTerminalFrame`). Never waits: a frame that does not fit is dropped and the
-    /// overflow fires.
-    pub(crate) fn route_terminal_frame(&self, envelope: &Envelope) {
+    /// Forwards a terminal frame `from` an agent's session to the terminal session's sink, if
+    /// one is registered and bound to that agent session (`routeTerminalFrame`). Never waits: a
+    /// frame that does not fit is dropped and the overflow fires.
+    ///
+    /// A frame naming a terminal session another agent session owns is dropped (finding 132):
+    /// Go routed by the session ID alone, so any enrolled agent that learned an ID could write
+    /// into another node's terminal, or end it.
+    pub(crate) fn route_terminal_frame(&self, from: &Arc<Session>, envelope: &Envelope) {
         let Some(payload) = envelope.payload.as_ref() else {
             return;
         };
@@ -249,9 +283,24 @@ impl Hub {
             return;
         }
         let sinks = lock(&self.inner.terminals.sinks);
-        if let Some(sink) = sinks.get(&ident.session_id) {
-            sink.route(envelope.clone());
+        let Some(sink) = sinks.get(&ident.session_id) else {
+            return;
+        };
+        if !sink
+            .owner
+            .as_ref()
+            .is_some_and(|owner| Arc::ptr_eq(owner, from))
+        {
+            drop(sinks);
+            tracing::warn!(
+                agent_id = from.agent_id(),
+                session_id = ident.session_id,
+                "terminal frame from an agent session that does not own the terminal session; \
+                 dropped"
+            );
+            return;
         }
+        sink.route(envelope.clone());
     }
 
     /// Ends every terminal session `session` owns as its socket goes away

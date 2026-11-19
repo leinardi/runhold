@@ -64,8 +64,6 @@ pub use table::{API_PREFIX, DEBUG_ENDPOINTS_ENV, route_table};
 /// The phase of the port that implements a pending route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Phase {
-    /// M4 phase 7: the terminal sessions.
-    Terminal,
     /// M4 phase 8: the read slice (nodes, containers, container inspect).
     ReadSlice,
     /// M5: everything else.
@@ -75,7 +73,6 @@ pub enum Phase {
 impl fmt::Display for Phase {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Terminal => "M4 phase 7",
             Self::ReadSlice => "M4 phase 8",
             Self::M5 => "M5",
         })
@@ -103,6 +100,12 @@ pub enum Handler {
     StreamTickets,
     /// `POST /api/agents/{agentId}/revoke`.
     AgentsRevoke,
+    /// `GET /api/stream/terminal`: the browser's terminal socket.
+    TerminalStream,
+    /// `GET /api/terminal/sessions`.
+    TerminalSessions,
+    /// `DELETE /api/terminal/sessions/{sessionId}`.
+    TerminalEnd,
     /// `POST /api/_debug/audit`, mounted only with `RUNHOLD_DEBUG_ENDPOINTS=true`.
     DebugAudit,
     /// Not ported yet: 501 `not_implemented`.

@@ -51,11 +51,18 @@ const EXEMPT: &[&str] = &[
 /// The ported mutating routes, each with its audited action and the test asserting its row. The
 /// test is named by its path, not by text, so renaming or deleting it breaks this build
 /// (`#[tokio::test]` leaves a plain `fn()` behind).
-const COVERED: &[(&str, &str, fn())] = &[(
-    "POST /api/agents/{agentId}/revoke",
-    ACTION_AGENT_REVOKE,
-    crate::api::agents::revoke::tests::revoke_withdraws_the_credential_and_records_it,
-)];
+const COVERED: &[(&str, &str, fn())] = &[
+    (
+        "POST /api/agents/{agentId}/revoke",
+        ACTION_AGENT_REVOKE,
+        crate::api::agents::revoke::tests::revoke_withdraws_the_credential_and_records_it,
+    ),
+    (
+        "DELETE /api/terminal/sessions/{sessionId}",
+        "terminal.end_requested",
+        crate::api::terminal::tests::end_session_records_the_request_and_ends,
+    ),
+];
 
 /// `METHOD /path` of the contract as the parity key writes it.
 fn spec_key(route: &str) -> String {

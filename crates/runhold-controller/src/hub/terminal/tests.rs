@@ -115,23 +115,28 @@ async fn routing_hub() -> (Hub, Arc<Session>, mpsc::Receiver<Envelope>) {
 
 /// Routes the largest output frames into the never-drained `sink` while each still fits, and
 /// returns how many fit; the sink has room left for less than one more.
-fn fill_with_largest(hub: &Hub, session_id: &str, sink: &TerminalSink) -> usize {
+fn fill_with_largest(
+    hub: &Hub,
+    from: &Arc<Session>,
+    session_id: &str,
+    sink: &TerminalSink,
+) -> usize {
     let mut routed = 0;
     loop {
         let frame = largest_output(session_id);
         if sink.frames.queued_bytes() + charge(&frame) > SINK_BUDGET {
             return routed;
         }
-        hub.route_terminal_frame(&frame);
+        hub.route_terminal_frame(from, &frame);
         routed += 1;
     }
 }
 
 /// Fills the never-drained `sink` to exactly [`SINK_BUDGET`] without overflowing it.
-fn fill_to_budget(hub: &Hub, session_id: &str, sink: &TerminalSink) {
-    fill_with_largest(hub, session_id, sink);
+fn fill_to_budget(hub: &Hub, from: &Arc<Session>, session_id: &str, sink: &TerminalSink) {
+    fill_with_largest(hub, from, session_id, sink);
     let remaining = SINK_BUDGET - sink.frames.queued_bytes();
-    hub.route_terminal_frame(&output_charged(session_id, remaining));
+    hub.route_terminal_frame(from, &output_charged(session_id, remaining));
     assert_eq!(sink.frames.queued_bytes(), SINK_BUDGET);
     assert!(
         !sink.overflow.is_cancelled(),
@@ -291,8 +296,11 @@ async fn terminal_sink_cleanup_on_agent_disconnect_full_data_channel() {
     fixture.wait_for_session(agent).await;
 
     let sink = hub.register_terminal_sink(SESSION, agent);
-    fill_to_budget(hub, SESSION, &sink);
-    hub.route_terminal_frame(&tiny_output(SESSION));
+    let from = hub
+        .current_session(agent)
+        .expect("the agent's live session");
+    fill_to_budget(hub, &from, SESSION, &sink);
+    hub.route_terminal_frame(&from, &tiny_output(SESSION));
     assert!(
         sink.overflow.is_cancelled(),
         "the full sink did not overflow"
@@ -479,7 +487,7 @@ async fn handle_message_ignores_terminal_envelopes() {
 /// actual size, not a flat per-frame cost.
 #[tokio::test]
 async fn decision6_largest_frames_fit_and_are_charged_their_actual_size() {
-    let (hub, _session, _queue) = routing_hub().await;
+    let (hub, session, _queue) = routing_hub().await;
     let session_id = uuid();
     let mut sink = hub.register_terminal_sink(&session_id, AGENT_ID);
 
@@ -493,7 +501,7 @@ async fn decision6_largest_frames_fit_and_are_charged_their_actual_size() {
         if before + cost > SINK_BUDGET {
             break;
         }
-        hub.route_terminal_frame(&frame);
+        hub.route_terminal_frame(&session, &frame);
         assert_eq!(
             sink.frames.queued_bytes(),
             before + cost,
@@ -521,11 +529,11 @@ async fn decision6_largest_frames_fit_and_are_charged_their_actual_size() {
 /// charged exactly the room still fits.
 #[tokio::test]
 async fn decision6_overflow_on_the_first_frame_past_the_remaining_budget() {
-    let (hub, _session, _queue) = routing_hub().await;
+    let (hub, session, _queue) = routing_hub().await;
     let session_id = uuid();
     let sink = hub.register_terminal_sink(&session_id, AGENT_ID);
 
-    fill_with_largest(&hub, &session_id, &sink);
+    fill_with_largest(&hub, &session, &session_id, &sink);
     assert!(
         !sink.overflow.is_cancelled(),
         "a frame that fit signaled overflow"
@@ -533,7 +541,7 @@ async fn decision6_overflow_on_the_first_frame_past_the_remaining_budget() {
     let before = sink.frames.queued_bytes();
     let remaining = SINK_BUDGET - before;
 
-    hub.route_terminal_frame(&output_charged(&session_id, remaining + 1));
+    hub.route_terminal_frame(&session, &output_charged(&session_id, remaining + 1));
     assert!(
         sink.overflow.is_cancelled(),
         "a frame one byte past the room did not overflow"
@@ -544,7 +552,7 @@ async fn decision6_overflow_on_the_first_frame_past_the_remaining_budget() {
         "the dropped frame was charged"
     );
 
-    hub.route_terminal_frame(&output_charged(&session_id, remaining));
+    hub.route_terminal_frame(&session, &output_charged(&session_id, remaining));
     assert_eq!(
         sink.frames.queued_bytes(),
         SINK_BUDGET,
@@ -558,12 +566,12 @@ async fn decision6_overflow_on_the_first_frame_past_the_remaining_budget() {
 async fn decision6_four_thousand_one_byte_frames_fit() {
     const FRAMES: usize = 4_000;
 
-    let (hub, _session, _queue) = routing_hub().await;
+    let (hub, session, _queue) = routing_hub().await;
     let session_id = uuid();
     let mut sink = hub.register_terminal_sink(&session_id, AGENT_ID);
 
     for _ in 0..FRAMES {
-        hub.route_terminal_frame(&tiny_output(&session_id));
+        hub.route_terminal_frame(&session, &tiny_output(&session_id));
     }
     assert!(
         !sink.overflow.is_cancelled(),
@@ -592,14 +600,14 @@ async fn decision6_four_thousand_one_byte_frames_fit() {
 /// routing returns at once instead of waiting for room.
 #[tokio::test]
 async fn decision6_stalled_consumer_overflows_without_waiting() {
-    let (hub, _session, _queue) = routing_hub().await;
+    let (hub, session, _queue) = routing_hub().await;
     let session_id = uuid();
     let sink = hub.register_terminal_sink(&session_id, AGENT_ID);
-    fill_to_budget(&hub, &session_id, &sink);
+    fill_to_budget(&hub, &session, &session_id, &sink);
 
     let frame = largest_output(&session_id);
     let started = Instant::now();
-    hub.route_terminal_frame(&frame);
+    hub.route_terminal_frame(&session, &frame);
     let elapsed = started.elapsed();
     assert!(
         sink.overflow.is_cancelled(),
@@ -616,11 +624,11 @@ async fn decision6_stalled_consumer_overflows_without_waiting() {
 /// each is dropped and signals overflow, so the manager ends the session rather than missing one.
 #[tokio::test]
 async fn decision6_started_and_end_at_full_budget_overflow() {
-    let (hub, _session, _queue) = routing_hub().await;
+    let (hub, session, _queue) = routing_hub().await;
 
     let started_session = uuid();
     let started_sink = hub.register_terminal_sink(&started_session, AGENT_ID);
-    fill_to_budget(&hub, &started_session, &started_sink);
+    fill_to_budget(&hub, &session, &started_session, &started_sink);
     let started = over_the_wire(
         &Envelope::new(
             MessageType::TerminalStarted,
@@ -634,7 +642,7 @@ async fn decision6_started_and_end_at_full_budget_overflow() {
         )
         .expect("a started envelope"),
     );
-    hub.route_terminal_frame(&started);
+    hub.route_terminal_frame(&session, &started);
     assert!(
         started_sink.overflow.is_cancelled(),
         "terminal.started at a full budget did not overflow"
@@ -643,7 +651,7 @@ async fn decision6_started_and_end_at_full_budget_overflow() {
 
     let end_session = uuid();
     let end_sink = hub.register_terminal_sink(&end_session, AGENT_ID);
-    fill_to_budget(&hub, &end_session, &end_sink);
+    fill_to_budget(&hub, &session, &end_session, &end_sink);
     let end = over_the_wire(
         &Envelope::new(
             MessageType::TerminalEnd,
@@ -657,7 +665,7 @@ async fn decision6_started_and_end_at_full_budget_overflow() {
         )
         .expect("an end envelope"),
     );
-    hub.route_terminal_frame(&end);
+    hub.route_terminal_frame(&session, &end);
     assert!(
         end_sink.overflow.is_cancelled(),
         "terminal.end at a full budget did not overflow"
@@ -672,8 +680,8 @@ async fn decision6_disconnect_delivered_with_queue_full() {
     let (hub, session, _queue) = routing_hub().await;
     let session_id = uuid();
     let sink = hub.register_terminal_sink(&session_id, AGENT_ID);
-    fill_to_budget(&hub, &session_id, &sink);
-    hub.route_terminal_frame(&tiny_output(&session_id));
+    fill_to_budget(&hub, &session, &session_id, &sink);
+    hub.route_terminal_frame(&session, &tiny_output(&session_id));
     assert!(
         sink.overflow.is_cancelled(),
         "the full sink did not overflow"
@@ -705,4 +713,31 @@ fn decision6_largest_real_output_envelope_is_within_max_frame_charge() {
         "the largest real frame is charged {cost}, past {MAX_FRAME_CHARGE}"
     );
     assert!(GO_SINK_FRAMES * cost <= SINK_BUDGET);
+}
+
+/// Finding 132: a terminal frame is routed only from the agent session its sink is bound to. A
+/// frame naming the terminal session from another agent's session, or from a superseded session
+/// of the same agent, is dropped: it neither reaches the manager nor spends the sink's budget.
+#[tokio::test]
+async fn finding132_frame_from_a_session_that_does_not_own_the_sink_is_dropped() {
+    let (hub, owner, _queue) = routing_hub().await;
+    let session_id = uuid();
+    let mut sink = hub.register_terminal_sink(&session_id, AGENT_ID);
+    let (other_agent, _other_queue) = Session::new("agent-other".to_owned(), uuid(), String::new());
+    let (superseded, _superseded_queue) = Session::new(AGENT_ID.to_owned(), uuid(), String::new());
+
+    for intruder in [&other_agent, &superseded] {
+        hub.route_terminal_frame(intruder, &tiny_output(&session_id));
+    }
+    assert_eq!(
+        sink.frames.queued_bytes(),
+        0,
+        "a frame from a non-owning session was queued"
+    );
+    assert!(!sink.overflow.is_cancelled());
+
+    let frame = tiny_output(&session_id);
+    hub.route_terminal_frame(&owner, &frame);
+    let routed = sink.frames.recv().await.expect("the owner's frame routed");
+    assert_eq!(routed.id, frame.id, "the owner's frame did not arrive");
 }

@@ -984,6 +984,9 @@ JSON encoding of a Go `[]byte`).
 > each read of the TTY as its own frame. The bytes and their order are unchanged; a flood such as
 > `yes` reaches the controller as a few hundred frames a second rather than tens of thousands, and
 > an echo can wait up to 2 ms (difference 20).
+>
+> The Rust controller routes a `terminal.*` frame only when it arrives on the agent session that
+> owns its terminal session, and drops any other (difference 27).
 
 #### `terminal.input`
 

@@ -40,7 +40,7 @@ pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 
 use Group::{Admin, Protected, Public, Ticket};
 use Handler::Pending;
-use Phase::{M5, ReadSlice, Terminal};
+use Phase::{M5, ReadSlice};
 
 fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
     Route::new(Methods::One(method), pattern, group, handler)
@@ -77,7 +77,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get(
             "/api/stream/terminal",
             Ticket(Role::Admin),
-            Pending(Terminal),
+            Handler::TerminalStream,
         ),
         get("/api/me", Protected, Handler::Me),
         get("/api/controller/status", Protected, Pending(M5)),
@@ -165,11 +165,11 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         post("/api/jobs/{jobName}/run", Admin, Pending(M5)),
         post("/api/nodes/{id}/prune/plan", Admin, Pending(M5)),
         post("/api/nodes/{id}/prune", Admin, Pending(M5)),
-        get("/api/terminal/sessions", Admin, Pending(Terminal)),
+        get("/api/terminal/sessions", Admin, Handler::TerminalSessions),
         delete(
             "/api/terminal/sessions/{sessionId}",
             Admin,
-            Pending(Terminal),
+            Handler::TerminalEnd,
         ),
         Route::new(Methods::Any, "/*", Public, Pending(M5)),
     ]);

@@ -24,6 +24,7 @@
 pub mod agents;
 pub mod common;
 pub mod stream;
+pub mod terminal;
 
 /// What the ported handlers run on, built once by the controller and shared by every request.
 #[derive(Clone)]
@@ -40,6 +41,8 @@ pub struct Services {
     pub tickets_store: crate::wsticket::Store,
     /// The revocation route.
     pub revoke: agents::Revoker,
+    /// The terminal socket and its sessions.
+    pub terminal: terminal::Handler,
     /// The auditor: the debug audit write and the sinks' state on `/readyz`.
     pub auditor: crate::audit::Auditor,
     /// The dispatcher every action route sends through.
@@ -101,11 +104,22 @@ impl Services {
             db.clone(),
             hub.clone(),
             publisher,
-            tracker,
+            tracker.clone(),
             Arc::clone(&clock),
         );
+        let manager = crate::terminal::Manager::new(
+            db.clone(),
+            Arc::new(hub.clone()),
+            Arc::new(auditor.clone()),
+            Some(bus.clone()),
+            Self::test_terminal(),
+            Arc::clone(&clock),
+            Arc::new(crate::metrics::Noop),
+        );
+        let terminal = terminal::Handler::new(manager, tracker);
         Self {
             revoke,
+            terminal,
             auditor,
             dispatcher,
             hub,
@@ -120,6 +134,15 @@ impl Services {
             events: stream::Events::new(bus, Arc::clone(&clock)),
             tickets_store,
             clock,
+        }
+    }
+
+    /// The terminal configuration of [`Self::for_tests`]: enabled, as `bodies.json` was recorded,
+    /// with the shipped limits.
+    pub(crate) fn test_terminal() -> crate::config::Terminal {
+        crate::config::Terminal {
+            enabled: true,
+            ..crate::config::ControllerConfig::default().terminal
         }
     }
 
