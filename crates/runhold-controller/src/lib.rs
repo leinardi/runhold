@@ -26,6 +26,7 @@
 //! needs live in `runhold-protocol`.
 
 pub mod api;
+pub mod audit;
 pub mod auth;
 pub mod cli;
 pub mod clientip;
@@ -33,6 +34,7 @@ pub mod compose_plan;
 pub mod config;
 pub mod controller;
 pub mod db;
+pub mod dispatcher;
 pub mod eventbus;
 pub mod http;
 pub mod hub;

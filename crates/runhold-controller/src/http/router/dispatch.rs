@@ -49,7 +49,7 @@ pub(super) async fn run(
     };
     match route.handler {
         Handler::Healthz => meta::healthz(),
-        Handler::Readyz => meta::readyz(),
+        Handler::Readyz => meta::readyz(&services.auditor),
         Handler::Me => meta::me(identity.as_ref()),
         Handler::AgentsEnroll => {
             services
@@ -68,6 +68,12 @@ pub(super) async fn run(
             .connect(&mut Request::from_parts(head, body)),
         Handler::AgentsList => services.agents.list().await,
         Handler::StreamTickets => services.tickets.issue(identity.as_ref(), body).await,
+        Handler::AgentsRevoke => {
+            let params = route.params(head.uri.path());
+            let agent_id = params.first().copied().unwrap_or_default();
+            services.revoke.revoke(identity.as_ref(), agent_id).await
+        }
+        Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
         Handler::Pending(_) => common::not_implemented(),
     }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents\n         SET revoked_at = ?,\n             token_hash = '!revoked'\n         WHERE agent_id = ? AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "de3de9fb63c4c840478ef74d805a137db7a7a15495f6c0a11728464a3ac6f38d"
+}

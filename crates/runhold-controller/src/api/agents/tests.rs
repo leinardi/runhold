@@ -32,9 +32,9 @@ use super::*;
 use crate::db::testing::memory;
 use crate::http::router::tests::fixture;
 
-const TEST_BOOTSTRAP: &str = "bootstrap-secret";
+pub(super) const TEST_BOOTSTRAP: &str = "bootstrap-secret";
 
-const VALID_ENROLL_BODY: &str = r#"{"hostname":"castor","os":"linux","arch":"amd64","engineVersion":"27.4.0","swarmRole":"worker"}"#;
+pub(super) const VALID_ENROLL_BODY: &str = r#"{"hostname":"castor","os":"linux","arch":"amd64","engineVersion":"27.4.0","swarmRole":"worker"}"#;
 
 /// An [`EnrollGate`] that never throttles (`allowAll`).
 #[derive(Debug)]
@@ -64,7 +64,7 @@ impl EnrollGate for DenyAll {
     }
 }
 
-fn handler(db: &SqlitePool, bootstrap: &str, limiter: Arc<dyn EnrollGate>) -> Handler {
+pub(super) fn handler(db: &SqlitePool, bootstrap: &str, limiter: Arc<dyn EnrollGate>) -> Handler {
     Handler::new(
         db.clone(),
         crate::hub::testing::test_clock(),
@@ -76,16 +76,16 @@ fn handler(db: &SqlitePool, bootstrap: &str, limiter: Arc<dyn EnrollGate>) -> Ha
 
 /// What an enrollment answered (`enrollResult`).
 #[derive(Debug, Default, Clone)]
-struct Enrolled {
-    status: u16,
+pub(super) struct Enrolled {
+    pub(super) status: u16,
     code: String,
     message: String,
-    agent_id: String,
-    agent_token: String,
+    pub(super) agent_id: String,
+    pub(super) agent_token: String,
     retry_after: String,
 }
 
-async fn post_enroll(handler: &Handler, bearer: &str, body: &str) -> Enrolled {
+pub(super) async fn post_enroll(handler: &Handler, bearer: &str, body: &str) -> Enrolled {
     let authorization = if bearer.is_empty() {
         String::new()
     } else {

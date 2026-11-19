@@ -46,34 +46,53 @@ const POLL: Duration = Duration::from_millis(20);
 
 /// A controller of `auth.mode: none` with the bootstrap token, served on a socket
 /// (`newLiveServer`).
-struct Live {
-    router: axum::Router,
-    addr: SocketAddr,
-    db: SqlitePool,
+pub(super) struct Live {
+    pub(super) router: axum::Router,
+    pub(super) addr: SocketAddr,
+    pub(super) db: SqlitePool,
+    /// The handlers' services, the hub and the dispatcher among them.
+    pub(super) services: Services,
     _server: HttpServer,
 }
 
-async fn live() -> Live {
-    let db = memory().await;
+pub(super) async fn live() -> Live {
+    live_on(memory().await).await
+}
+
+/// A live controller on `db`, as a restarted controller opens the same database.
+pub(super) async fn live_on(db: SqlitePool) -> Live {
     let services = Services::for_tests(db.clone(), crate::http::body::DEADLINE);
-    let router = App::new(
-        route_table(&TableOptions::default()),
-        Authenticator::None,
-        services,
-    )
-    .into_router();
+    live_with(db, services, |router| router).await
+}
+
+/// A live controller on `db` with `services`, its router extended by `extend` (a test's own
+/// routes in front of the table).
+pub(super) async fn live_with(
+    db: SqlitePool,
+    services: Services,
+    extend: impl FnOnce(axum::Router) -> axum::Router,
+) -> Live {
+    let router = extend(
+        App::new(
+            route_table(&TableOptions::default()),
+            Authenticator::None,
+            services.clone(),
+        )
+        .into_router(),
+    );
     let (addr, server) = serve(router.clone()).await;
     Live {
         router,
         addr,
         db,
+        services,
         _server: server,
     }
 }
 
 impl Live {
     /// Enrolls `test-host` as a manager (`enrollTestAgent`): its ID and token.
-    async fn enroll(&self) -> (String, String) {
+    pub(super) async fn enroll(&self) -> (String, String) {
         let body = format!(
             r#"{{"hostname":"test-host","os":"linux","arch":"amd64","engineVersion":"{TEST_ENGINE_VERSION}","swarmRole":"manager"}}"#
         );
@@ -96,14 +115,21 @@ impl Live {
     }
 
     /// `GET /api/agents`, decoded.
-    async fn agents(&self) -> Vec<Value> {
+    pub(super) async fn agents(&self) -> Vec<Value> {
         let answer = call(&self.router, "GET", "/api/agents").await;
         assert_eq!(answer.status, StatusCode::OK);
         serde_json::from_str(&answer.body).expect("an array")
     }
 
     /// Opens the agent's socket on `/api/agents/connect` (`dialTestAgent`).
-    async fn dial(&self, agent_id: &str, token: &str) -> Client {
+    pub(super) async fn dial(&self, agent_id: &str, token: &str) -> Client {
+        self.dial_status(agent_id, token)
+            .await
+            .unwrap_or_else(|status| panic!("the upgrade was refused with {status}"))
+    }
+
+    /// Opens the agent's socket, or returns the status the upgrade was refused with.
+    pub(super) async fn dial_status(&self, agent_id: &str, token: &str) -> Result<Client, u16> {
         let stream = TcpStream::connect(self.addr).await.expect("a connection");
         let mut request = format!("ws://{}/api/agents/connect", self.addr)
             .into_client_request()
@@ -114,8 +140,22 @@ impl Live {
                 .parse()
                 .expect("a header"),
         );
-        client_async(request, stream).await.expect("an upgrade").0
+        match client_async(request, stream).await {
+            Ok((client, _)) => Ok(client),
+            Err(tokio_tungstenite::tungstenite::Error::Http(response)) => {
+                Err(response.status().as_u16())
+            }
+            Err(error) => panic!("dial: {error}"),
+        }
     }
+}
+
+/// Returns once the hub has registered a session for `agent_id`.
+pub(super) async fn wait_registered(live: &Live, agent_id: &str) {
+    crate::hub::testing::wait_for(WAIT, "the hub to register the session", || {
+        live.services.hub.current_session_id(agent_id).is_some()
+    })
+    .await;
 }
 
 /// Polls `check` until it holds, failing after [`WAIT`] (`assert.Eventually`).

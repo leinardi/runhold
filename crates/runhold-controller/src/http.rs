@@ -31,8 +31,8 @@
 //! 3. [`auth`]: the configured mode's check, then the CSRF header rule for ambient credentials,
 //!    then the group's role.
 //!
-//! The operation tracker Go's router installs third (`withOperationTracker`) comes with the
-//! dispatcher, in M4 phase 6.
+//! The operation tracker Go's router installs third (`withOperationTracker`) is no layer here:
+//! `Services` hands the one tracker to the dispatcher and the revocation (finding 121).
 
 pub mod auth;
 pub mod body;

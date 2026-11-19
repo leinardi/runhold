@@ -26,7 +26,7 @@ pub mod common;
 pub mod stream;
 
 /// What the ported handlers run on, built once by the controller and shared by every request.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Services {
     /// The agent hub: the agents' sockets.
     pub hub: crate::hub::Hub,
@@ -38,6 +38,25 @@ pub struct Services {
     pub events: stream::Events,
     /// The tickets the ticket routes redeem, the store [`Services::tickets`] issues from.
     pub tickets_store: crate::wsticket::Store,
+    /// The revocation route.
+    pub revoke: agents::Revoker,
+    /// The auditor: the debug audit write and the sinks' state on `/readyz`.
+    pub auditor: crate::audit::Auditor,
+    /// The dispatcher every action route sends through.
+    pub dispatcher: crate::dispatcher::Dispatcher,
+    /// The controller's clock.
+    pub clock: std::sync::Arc<dyn clock::Clock>,
+}
+
+impl std::fmt::Debug for Services {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Services")
+            .field("hub", &self.hub)
+            .field("agents", &self.agents)
+            .field("dispatcher", &self.dispatcher)
+            .finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]
@@ -48,6 +67,15 @@ impl Services {
     /// Services over `db` for a router test: enrollment open with [`Self::TEST_BOOTSTRAP`] and
     /// never throttled, the hub on the test clock, a body deadline of `body_deadline`.
     pub(crate) fn for_tests(db: sqlx::SqlitePool, body_deadline: std::time::Duration) -> Self {
+        Self::for_tests_with(db, body_deadline, crate::dispatcher::Tracker::new())
+    }
+
+    /// [`Self::for_tests`], the operations admitted by `tracker`.
+    pub(crate) fn for_tests_with(
+        db: sqlx::SqlitePool,
+        body_deadline: std::time::Duration,
+        tracker: crate::dispatcher::Tracker,
+    ) -> Self {
         use std::sync::Arc;
         let clock = crate::hub::testing::test_clock();
         let bus = crate::eventbus::Bus::new();
@@ -59,7 +87,27 @@ impl Services {
             crate::hub::PingConfig::default(),
         );
         let tickets_store = crate::wsticket::Store::new(Arc::clone(&clock));
+        let auditor = crate::audit::Auditor::new(db.clone(), Some(bus.clone()), None);
+        let publisher: Arc<dyn crate::audit::AuditPublisher> = Arc::new(auditor.clone());
+        let dispatcher = crate::dispatcher::Dispatcher::new(
+            hub.clone(),
+            db.clone(),
+            Arc::clone(&publisher),
+            tracker.clone(),
+            Arc::new(crate::metrics::Noop),
+            Arc::clone(&clock),
+        );
+        let revoke = agents::Revoker::new(
+            db.clone(),
+            hub.clone(),
+            publisher,
+            tracker,
+            Arc::clone(&clock),
+        );
         Self {
+            revoke,
+            auditor,
+            dispatcher,
             hub,
             agents: agents::Handler::new(
                 db,
@@ -69,8 +117,9 @@ impl Services {
                 body_deadline,
             ),
             tickets: stream::Tickets::new(tickets_store.clone(), body_deadline),
-            events: stream::Events::new(bus, clock),
+            events: stream::Events::new(bus, Arc::clone(&clock)),
             tickets_store,
+            clock,
         }
     }
 

@@ -145,6 +145,10 @@ credential has been withdrawn cannot report the outcome of a mutation.
 An agent that is revoked while connected sees its socket closed and its next upgrade answered with
 `401`. Enrolling its hostname again issues a fresh token for the same `agentId`.
 
+> **Rust port.** The Rust controller finishes the revoked session's teardown even when the
+> revoke's operation budget has ended, so the agent always reads `offline` afterwards
+> (difference 26).
+
 ---
 
 ## Message envelope

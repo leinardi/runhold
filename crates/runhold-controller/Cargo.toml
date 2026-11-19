@@ -61,8 +61,12 @@ http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
 # The upgraded connection as tokio I/O.
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
-# The system's zoneinfo, which maintenance.timezone is checked against as Go's LoadLocation reads it.
-jiff = { version = "0.2.45", default-features = false, features = ["std", "tzdb-zoneinfo"] }
+# The system's zoneinfo, which maintenance.timezone is checked against as Go's LoadLocation reads it,
+# and the local zone the syslog sink stamps its lines in, as Go's time.Local.
+jiff = { version = "0.2.45", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+# The webhook audit sink's client: rustls on ring with the system's roots, as Go's http.Client
+# trusts the system pool (finding 134).
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }
 # The wire types and the credential redaction every log line goes through.
 runhold-protocol = { path = "../runhold-protocol" }
 # The JSON bodies, as Go's encoding/json writes them (runhold_protocol::go_json).
@@ -81,8 +85,8 @@ thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
 # The database: one SQLite connection, the embedded baseline migration and the compile-checked
 # queries (decision 10, difference 11).
 sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
-# The runtime, SIGTERM and the shutdown budget.
-tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+# The runtime, SIGTERM, the shutdown budget and the syslog sink's writes.
+tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 # The WebSocket on an upgraded connection, its read limit given per route.
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 # The tracker an upgraded socket's task runs on, apart from the HTTP drain, and the cancellation

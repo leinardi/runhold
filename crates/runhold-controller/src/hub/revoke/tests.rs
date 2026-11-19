@@ -40,17 +40,13 @@ use crate::eventbus::{EventType, Subscription};
 #[derive(Debug, PartialEq, Eq)]
 struct CommitRefused;
 
-/// What Go's `RevokeAgent` query writes (M4 phase 6 ports it): the stamp and the sentinel.
+/// The revocation's write (`RevokeAgent`): the stamp and the sentinel.
 async fn revoke_row(db: &SqlitePool, agent_id: &str) -> Result<(), CommitRefused> {
-    sqlx::query(
-        "UPDATE agents SET revoked_at = '2026-11-18T10:00:00Z', token_hash = '!revoked' \
-         WHERE agent_id = ? AND revoked_at IS NULL",
-    )
-    .bind(agent_id)
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| CommitRefused)
+    let revoked_at = "2026-11-18T10:00:00Z".parse().expect("a stamp");
+    crate::db::repo::agents::revoke_agent(db, agent_id, revoked_at)
+        .await
+        .map(|_| ())
+        .map_err(|_| CommitRefused)
 }
 
 /// The revocation run with its commit held until `release` (`revokeFence`): `entered` fires

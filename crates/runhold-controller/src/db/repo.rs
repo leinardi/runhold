@@ -30,9 +30,11 @@
 //! array the statement reads with `json_each` (`id_list`), so every statement stays compile
 //! checked; Go's own swarm-network prune already reads its list that way.
 
+pub mod action_lifecycle;
 pub mod agent_node_bindings;
 pub mod agent_telemetry;
 pub mod agents;
+pub mod audit_events;
 pub mod compose_declarations;
 pub mod configs;
 pub mod containers;

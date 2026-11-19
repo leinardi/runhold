@@ -214,15 +214,13 @@ async fn insert_revocation_agent(pool: &SqlitePool, token_hash: &str) {
     insert_agent(pool, &row).await.unwrap();
 }
 
-/// Revokes `agent-1` as Go's `RevokeAgent` writes it; the query itself is M4 phase 6's.
+/// Revokes `agent-1`.
 async fn revoke(pool: &SqlitePool) {
-    sqlx::query(
-        "UPDATE agents SET revoked_at = '2026-01-15T00:00:00Z', token_hash = '!revoked'
-         WHERE agent_id = 'agent-1'",
-    )
-    .execute(pool)
-    .await
-    .unwrap();
+    assert!(
+        revoke_agent(pool, "agent-1", at("2026-01-15T00:00:00Z"))
+            .await
+            .unwrap()
+    );
 }
 
 fn reenroll<'a>(hostname: &'a str, token_hash: &'a str) -> ReenrollAgent<'a> {
@@ -411,4 +409,43 @@ async fn update_agent_status_keeps_offline_since_in_step() {
     let degraded = get(&pool, "agent-1").await;
     assert_eq!(degraded.offline_since, None);
     assert_eq!(degraded.last_error, None);
+}
+
+/// Go: `TestRevokeAgent_TokenCanNeverVerifyAgain`
+#[tokio::test]
+async fn revoke_agent_token_can_never_verify_again() {
+    let pool = memory().await;
+    let (raw_token, hash) = agent_token::generate().unwrap();
+    insert_revocation_agent(&pool, &hash).await;
+    let revoked_at = at("2026-01-15T00:00:00Z");
+
+    assert!(revoke_agent(&pool, "agent-1", revoked_at).await.unwrap());
+    assert!(
+        !revoke_agent(&pool, "agent-1", at("2026-01-15T01:00:00Z"))
+            .await
+            .unwrap(),
+        "a second revoke changes nothing"
+    );
+    assert!(
+        !revoke_agent(&pool, "no-such-agent", revoked_at)
+            .await
+            .unwrap(),
+        "an unknown agent changes nothing"
+    );
+
+    let by_id = get(&pool, "agent-1").await;
+    assert_eq!(
+        by_id.revoked_at,
+        Some(revoked_at),
+        "the first revoke's time"
+    );
+    assert!(
+        !agent_token::verify(&raw_token, &by_id.token_hash),
+        "the old token still verifies against the revoked row"
+    );
+    // Every read path reports the revocation. Go's `GetAgentByHostname` has no production caller,
+    // so it is not ported.
+    let listed = list_agents(&pool).await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].revoked_at, Some(revoked_at));
 }

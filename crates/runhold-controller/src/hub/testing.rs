@@ -164,6 +164,12 @@ pub(crate) async fn enroll(db: &SqlitePool, agent_id: &str, hostname: &str) {
 pub(crate) async fn setup(options: Options) -> Fixture {
     let db = memory().await;
     enroll(&db, AGENT_ID, "hub-test-host").await;
+    serve_on(db, options).await
+}
+
+/// A fresh hub on `db`, whose [`AGENT_ID`] is already enrolled, its connect route served on
+/// loopback (`freshHub`): a test can run many rounds, each on a new hub, against one database.
+pub(crate) async fn serve_on(db: SqlitePool, options: Options) -> Fixture {
     let bus = options.with_bus.then(Bus::new);
     let gauges = Arc::new(Gauges::default());
     let hub = Hub::new(

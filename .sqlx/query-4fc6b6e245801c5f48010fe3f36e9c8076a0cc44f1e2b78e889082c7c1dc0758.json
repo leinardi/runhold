@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO action_quarantines (target_type, target_id, operation_id, reason, created_at)\n         VALUES (?, ?, ?, ?, ?)\n         ON CONFLICT(target_type, target_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "4fc6b6e245801c5f48010fe3f36e9c8076a0cc44f1e2b78e889082c7c1dc0758"
+}

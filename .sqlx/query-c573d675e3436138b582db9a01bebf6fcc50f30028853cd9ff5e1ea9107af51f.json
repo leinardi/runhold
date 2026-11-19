@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO action_intents (\n             operation_id, trigger, actor, target_type, target_id, target_name, node_id,\n             action, prev_state, run_id, started_at\n         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "c573d675e3436138b582db9a01bebf6fcc50f30028853cd9ff5e1ea9107af51f"
+}

@@ -18,8 +18,8 @@
  *
  */
 
-//! Agent enrollment and the agents list (`internal/api/agents/handler.go`; the revocation is
-//! M4 phase 6's).
+//! Agent enrollment, the agents list (`internal/api/agents/handler.go`) and the revocation
+//! ([`revoke`]).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -44,8 +44,12 @@ use crate::http::auth::retry_after_seconds;
 use crate::http::body::{self, json};
 use crate::ratelimit::enroll::EnrollLimiter;
 
+pub mod revoke;
+
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub use revoke::Revoker;
 
 /// The largest enrollment body (`maxEnrollBodyBytes`); a real one is a few hundred bytes.
 pub const MAX_ENROLL_BODY_BYTES: usize = 4 << 10;

@@ -1,0 +1,682 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! The intent, the lease, the quarantine and the sweep (`lifecycle_test.go`).
+
+use std::time::Duration;
+
+use runhold_protocol::wire::{
+    ActionStatus, ActionType, COMPOSE_REFRESH_RESULT_VERSION, ComposeRefreshResult,
+};
+
+use super::{
+    anonymous, answer_with, as_identity, harness, intent_of, now, quarantine_of, reply_with,
+    require_row, rows_for, seeded_intent, stored_outcome, wait_for_intent,
+};
+use crate::audit::{AuditResult, DigestChange, ErrorCode, Outcome, PruneOutcome, TargetType};
+use crate::auth::identity::{Role, Source};
+use crate::db::repo::action_lifecycle::{self, ActionQuarantine};
+use crate::db::repo::audit_events::NewAuditEvent;
+use crate::dispatcher::{DispatchError, INTENT_EXPIRY};
+
+/// Clears a target's quarantine as the acknowledgement will (`DeleteActionQuarantine` is M5's,
+/// so the seed is plain SQL).
+async fn acknowledge(db: &sqlx::SqlitePool, target_type: TargetType, target_id: &str) -> bool {
+    sqlx::query("DELETE FROM action_quarantines WHERE target_type = ? AND target_id = ?")
+        .bind(target_type.as_str())
+        .bind(target_id)
+        .execute(db)
+        .await
+        .expect("the quarantine is cleared")
+        .rows_affected()
+        > 0
+}
+
+/// One compose case: what the agent reports, and what the row must say.
+struct ComposeCase {
+    determination: &'static str,
+    status: ActionStatus,
+    want: AuditResult,
+    quarantined: bool,
+    keeps_caller_outcome: bool,
+}
+
+/// Go: `TestDispatcher_ComposeTerminalStateDecidesTheAuditResult`
+#[tokio::test]
+async fn compose_terminal_state_decides_the_audit_result() {
+    let cases = [
+        // An observed mixed result.
+        ComposeCase {
+            determination: "mixed",
+            status: ActionStatus::Partial,
+            want: AuditResult::Partial,
+            quarantined: false,
+            keeps_caller_outcome: true,
+        },
+        // A status this build does not know.
+        ComposeCase {
+            determination: "mixed",
+            status: ActionStatus::from_text("half-done"),
+            want: AuditResult::Partial,
+            quarantined: false,
+            keeps_caller_outcome: true,
+        },
+        // A postcondition that could not be evaluated.
+        ComposeCase {
+            determination: "unevaluated",
+            status: ActionStatus::Partial,
+            want: AuditResult::Indeterminate,
+            quarantined: true,
+            keeps_caller_outcome: false,
+        },
+        // A determination this build does not understand.
+        ComposeCase {
+            determination: "something-newer",
+            status: ActionStatus::Partial,
+            want: AuditResult::Indeterminate,
+            quarantined: true,
+            keeps_caller_outcome: false,
+        },
+    ];
+    for case in cases {
+        let harness = harness().await;
+        let client = harness.dial().await;
+        let mut payload = answer_with(case.status.clone());
+        payload.compose_refresh = Some(ComposeRefreshResult {
+            version: COMPOSE_REFRESH_RESULT_VERSION,
+            determination: case.determination.to_owned(),
+            cause: "node-unobservable".to_owned(),
+            ..ComposeRefreshResult::default()
+        });
+        let _replied = reply_with(client, payload);
+        let target_id = format!("cmp_{}{}", case.determination, case.status.as_str());
+        let mut options = harness.options(
+            ActionType::ContainerRestart,
+            TargetType::ComposeService,
+            &target_id,
+            Duration::from_secs(3),
+        );
+        options.quarantine_on_indeterminate = true;
+        options.outcome = Some(Outcome::digest_refresh(
+            DigestChange::Refreshed,
+            "",
+            "",
+            None,
+        ));
+        harness
+            .dispatcher
+            .run(anonymous(), options)
+            .await
+            .unwrap_or_else(|error| panic!("{target_id}: run: {error}"));
+        let rows = super::all_rows(harness.db()).await;
+        assert_eq!(rows.len(), 1, "{target_id}: audit events");
+        assert_eq!(
+            rows[0].result,
+            case.want.as_str(),
+            "{target_id}: audit result"
+        );
+        assert_eq!(
+            rows[0].outcome.is_some(),
+            case.keeps_caller_outcome,
+            "{target_id}: outcome recorded ({:?})",
+            rows[0].outcome
+        );
+        let quarantined = quarantine_of(harness.db(), TargetType::ComposeService, &target_id)
+            .await
+            .is_some();
+        assert_eq!(quarantined, case.quarantined, "{target_id}: quarantined");
+    }
+}
+
+/// Go: `TestDispatcher_LeaseBlocksConcurrentDispatch`
+#[tokio::test]
+async fn lease_blocks_concurrent_dispatch() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-leased",
+        Duration::from_secs(2),
+    );
+    let first = {
+        let dispatcher = harness.dispatcher.clone();
+        let options = options.clone();
+        tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
+    };
+    wait_for_intent(harness.db(), TargetType::Container, "ctr-leased").await;
+    let second = harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect_err("the target is leased");
+    assert!(
+        matches!(second, DispatchError::TargetBusy { .. }),
+        "second dispatch: got {second:?}, want TargetBusy"
+    );
+    assert!(
+        second.to_string().contains("operation "),
+        "busy error must name the holding operation, got {second}"
+    );
+    let first = first.await.expect("the first dispatch ends");
+    assert!(
+        first.is_err(),
+        "precondition: the first dispatch was expected to time out"
+    );
+    assert!(
+        intent_of(harness.db(), TargetType::Container, "ctr-leased")
+            .await
+            .is_none(),
+        "the lease must be released once settled"
+    );
+}
+
+/// Go: `TestDispatcher_TimeoutIsIndeterminateNotFailure`
+#[tokio::test]
+async fn timeout_is_indeterminate_not_failure() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let error = harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ContainerRestart,
+                TargetType::Container,
+                "ctr-timeout",
+                Duration::from_millis(200),
+            ),
+        )
+        .await
+        .expect_err("no answer comes");
+    assert!(matches!(error, DispatchError::AgentTimeout), "{error:?}");
+    let row = require_row(harness.db(), TargetType::Container, "ctr-timeout").await;
+    assert_eq!(row.result, "indeterminate");
+}
+
+/// Go: `TestDispatcher_QuarantineOnIndeterminate`
+#[tokio::test]
+async fn quarantine_on_indeterminate() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let mut options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-quarantined",
+        Duration::from_millis(200),
+    );
+    options.quarantine_on_indeterminate = true;
+    let first = harness
+        .dispatcher
+        .run(anonymous(), options.clone())
+        .await
+        .expect_err("no answer comes");
+    assert!(
+        matches!(first, DispatchError::AgentTimeout),
+        "first run: {first:?}"
+    );
+    let second = harness
+        .dispatcher
+        .run(anonymous(), options.clone())
+        .await
+        .expect_err("the target is quarantined");
+    assert!(
+        matches!(second, DispatchError::TargetQuarantined { .. }),
+        "second run: {second:?}"
+    );
+    // The block is a row, not process state: a restarted controller sees it too.
+    let after_restart = harness
+        .restarted()
+        .run(anonymous(), options)
+        .await
+        .expect_err("the target is still quarantined");
+    assert!(
+        matches!(after_restart, DispatchError::TargetQuarantined { .. }),
+        "after restart: {after_restart:?}"
+    );
+    assert!(
+        acknowledge(harness.db(), TargetType::Container, "ctr-quarantined").await,
+        "the quarantine is cleared"
+    );
+    let client = harness.dial().await;
+    let _replied = reply_with(client, answer_with(ActionStatus::Success));
+    harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ContainerRestart,
+                TargetType::Container,
+                "ctr-quarantined",
+                Duration::from_secs(3),
+            ),
+        )
+        .await
+        .expect("after acknowledgement the target dispatches");
+}
+
+/// Go: `TestDispatcher_QuarantineSurvivesAgentReconnect`
+#[tokio::test]
+async fn quarantine_survives_agent_reconnect() {
+    let harness = harness().await;
+    let client = harness.dial().await;
+    let mut options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-reconnect",
+        Duration::from_millis(200),
+    );
+    options.quarantine_on_indeterminate = true;
+    let first = harness
+        .dispatcher
+        .run(anonymous(), options.clone())
+        .await
+        .expect_err("no answer comes");
+    assert!(
+        matches!(first, DispatchError::AgentTimeout),
+        "first run: {first:?}"
+    );
+    drop(client);
+    let reconnected = harness.dial().await;
+    let _replied = reply_with(reconnected, answer_with(ActionStatus::Success));
+    let error = harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect_err("the target is quarantined");
+    assert!(
+        matches!(error, DispatchError::TargetQuarantined { .. }),
+        "after reconnect: {error:?}"
+    );
+}
+
+/// Go: `TestDispatcher_LeaseBlocksScheduledAgainstManual`
+#[tokio::test]
+async fn lease_blocks_scheduled_against_manual() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let manual = {
+        let dispatcher = harness.dispatcher.clone();
+        let options = harness.options(
+            ActionType::ServiceRestart,
+            TargetType::Service,
+            "svc-contended",
+            Duration::from_secs(2),
+        );
+        tokio::spawn(async move {
+            dispatcher
+                .run(
+                    as_identity("operator", Role::Admin, Source::LocalAdmin),
+                    options,
+                )
+                .await
+        })
+    };
+    wait_for_intent(harness.db(), TargetType::Service, "svc-contended").await;
+    let scheduled = harness
+        .dispatcher
+        .run(
+            as_identity("scheduler", Role::Admin, Source::Scheduler),
+            harness.options(
+                ActionType::ServiceDigestRefresh,
+                TargetType::Service,
+                "svc-contended",
+                Duration::from_secs(2),
+            ),
+        )
+        .await
+        .expect_err("the target is leased");
+    assert!(
+        matches!(scheduled, DispatchError::TargetBusy { .. }),
+        "scheduled dispatch: {scheduled:?}"
+    );
+    let manual = manual.await.expect("the manual dispatch ends");
+    assert!(
+        manual.is_err(),
+        "precondition: the manual dispatch was expected to time out"
+    );
+}
+
+/// Go: `TestDispatcher_RestartMidFlightKeepsTargetLeased`
+#[tokio::test]
+async fn restart_mid_flight_keeps_target_leased() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    action_lifecycle::acquire_action_intent(
+        harness.db(),
+        &seeded_intent(
+            "op-before-restart",
+            TargetType::Container,
+            "ctr-midflight",
+            ActionType::ContainerRestart.as_str(),
+            now(),
+        ),
+    )
+    .await
+    .expect("the in-flight intent is seeded");
+    let error = harness
+        .restarted()
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ContainerRestart,
+                TargetType::Container,
+                "ctr-midflight",
+                Duration::from_secs(2),
+            ),
+        )
+        .await
+        .expect_err("the target is leased");
+    assert!(
+        matches!(error, DispatchError::TargetBusy { .. }),
+        "after restart: {error:?}"
+    );
+    assert!(
+        error.to_string().contains("op-before-restart"),
+        "busy error must name the surviving operation, got {error}"
+    );
+}
+
+/// A seeded row of `operation_id` on the previewed node.
+fn seeded_row(operation_id: &str, started_at: jiff::Timestamp) -> NewAuditEvent<'_> {
+    NewAuditEvent {
+        operation_id,
+        run_id: None,
+        trigger: "manual",
+        actor: "operator",
+        target_type: TargetType::Node.as_str(),
+        target_id: "node-previewed",
+        target_name: None,
+        node_id: None,
+        action: ActionType::NodePrune.as_str(),
+        prev_state: None,
+        result: AuditResult::Indeterminate.as_str(),
+        error_details: None,
+        started_at,
+        ended_at: None,
+        outcome: None,
+    }
+}
+
+/// Go: `TestDispatcher_ReadOnlyActionIgnoresLeaseAndQuarantine`
+#[tokio::test]
+async fn read_only_action_ignores_lease_and_quarantine() {
+    let harness = harness().await;
+    let client = harness.dial().await;
+    let db = harness.db();
+    let now = now();
+    let intent = |operation_id| {
+        seeded_intent(
+            operation_id,
+            TargetType::Node,
+            "node-previewed",
+            ActionType::NodePrune.as_str(),
+            now,
+        )
+    };
+    action_lifecycle::acquire_action_intent(db, &intent("op-earlier"))
+        .await
+        .expect("the earlier intent is seeded");
+    let claimed = action_lifecycle::settle_action(
+        db,
+        &seeded_row("op-earlier", now),
+        Some(&ActionQuarantine {
+            target_type: TargetType::Node.as_str().to_owned(),
+            target_id: "node-previewed".to_owned(),
+            operation_id: "op-earlier".to_owned(),
+            reason: "indeterminate_outcome".to_owned(),
+            created_at: now,
+        }),
+    )
+    .await
+    .expect("the quarantine is seeded");
+    assert!(claimed, "the seeded intent is claimed");
+    action_lifecycle::acquire_action_intent(db, &intent("op-holding-lease"))
+        .await
+        .expect("the in-flight intent is seeded");
+    let _replied = reply_with(client, answer_with(ActionStatus::Success));
+    let mut options = harness.options(
+        ActionType::NodePrune,
+        TargetType::Node,
+        "node-previewed",
+        Duration::from_secs(3),
+    );
+    options.read_only = true;
+    options
+        .params
+        .insert("dry_run".to_owned(), "true".to_owned());
+    options.outcome = Some(Outcome::Prune(PruneOutcome {
+        dry_run: true,
+        reclaimed_bytes: 1024,
+        removed: 2,
+        ..PruneOutcome::default()
+    }));
+    harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect("a read-only dispatch must not be blocked");
+    let rows = rows_for(db, TargetType::Node, "node-previewed").await;
+    assert_eq!(
+        rows.len(),
+        2,
+        "audit events: the seeded outcome and the read"
+    );
+    let read = rows
+        .iter()
+        .find(|row| row.operation_id != "op-earlier")
+        .expect("the read must still produce its own audit event");
+    assert_eq!(read.result, "success", "the read's result");
+    assert!(
+        matches!(stored_outcome(read), Outcome::Prune(arm) if arm.dry_run),
+        "read outcome: want the dry-run prune facts"
+    );
+    let holder = intent_of(db, TargetType::Node, "node-previewed")
+        .await
+        .expect("the mutation's lease must survive the read");
+    assert_eq!(holder.operation_id, "op-holding-lease");
+}
+
+/// Go: `TestDispatcher_SuccessDoesNotQuarantine`
+#[tokio::test]
+async fn success_does_not_quarantine() {
+    let harness = harness().await;
+    let client = harness.dial().await;
+    let _replied = reply_with(client, answer_with(ActionStatus::Success));
+    let mut options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-ok",
+        Duration::from_secs(3),
+    );
+    options.quarantine_on_indeterminate = true;
+    harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect("the action succeeds");
+    assert!(
+        quarantine_of(harness.db(), TargetType::Container, "ctr-ok")
+            .await
+            .is_none(),
+        "a successful action must not quarantine its target"
+    );
+}
+
+/// Go: `TestDispatcher_SweepSettlesOrphanedIntent`
+#[tokio::test]
+async fn sweep_settles_orphaned_intent() {
+    let harness = harness().await;
+    let db = harness.db();
+    let expiry = jiff::SignedDuration::try_from(INTENT_EXPIRY).expect("a duration");
+    let orphaned_at = now() - expiry - expiry;
+    let mut intent = seeded_intent(
+        "op-orphan",
+        TargetType::ComposeService,
+        "cmp_media_api",
+        "compose.refresh_digest",
+        orphaned_at,
+    );
+    intent.actor = "someone".to_owned();
+    action_lifecycle::acquire_action_intent(db, &intent)
+        .await
+        .expect("the orphaned intent is seeded");
+    harness.dispatcher.sweep_expired_intents(now()).await;
+    let row = require_row(db, TargetType::ComposeService, "cmp_media_api").await;
+    assert_eq!(row.result, "indeterminate", "swept result");
+    assert_eq!(
+        row.operation_id, "op-orphan",
+        "the swept event carries the orphan's operation id"
+    );
+    assert!(
+        super::is_error(&stored_outcome(&row), ErrorCode::Orphaned),
+        "swept outcome: want error/orphaned"
+    );
+    let quarantine = quarantine_of(db, TargetType::ComposeService, "cmp_media_api")
+        .await
+        .expect("the sweep must quarantine what it could not resolve");
+    assert_eq!(quarantine.operation_id, "op-orphan");
+    assert!(
+        intent_of(db, TargetType::ComposeService, "cmp_media_api")
+            .await
+            .is_none(),
+        "the lease must be released once settled"
+    );
+}
+
+/// Go: `TestDispatcher_SweepIgnoresFreshIntents`
+#[tokio::test]
+async fn sweep_ignores_fresh_intents() {
+    let harness = harness().await;
+    let db = harness.db();
+    action_lifecycle::acquire_action_intent(
+        db,
+        &seeded_intent(
+            "op-fresh",
+            TargetType::Container,
+            "ctr-fresh",
+            "container.restart",
+            now(),
+        ),
+    )
+    .await
+    .expect("the intent is seeded");
+    harness.dispatcher.sweep_expired_intents(now()).await;
+    assert!(
+        intent_of(db, TargetType::Container, "ctr-fresh")
+            .await
+            .is_some(),
+        "a fresh intent must survive the sweep"
+    );
+}
+
+/// Go: `TestDispatcher_SettleActionClaimsExactlyOnce`
+#[tokio::test]
+async fn settle_action_claims_exactly_once() {
+    let db = crate::db::testing::memory().await;
+    let started = now();
+    action_lifecycle::acquire_action_intent(
+        &db,
+        &seeded_intent(
+            "op-race",
+            TargetType::Container,
+            "ctr-race",
+            "container.restart",
+            started,
+        ),
+    )
+    .await
+    .expect("the intent is seeded");
+    let row = |result: AuditResult| NewAuditEvent {
+        operation_id: "op-race",
+        run_id: None,
+        trigger: "manual",
+        actor: "someone",
+        target_type: "container",
+        target_id: "ctr-race",
+        target_name: None,
+        node_id: None,
+        action: "container.restart",
+        prev_state: None,
+        result: result.as_str(),
+        error_details: None,
+        started_at: started,
+        ended_at: None,
+        outcome: None,
+    };
+    let first = action_lifecycle::settle_action(&db, &row(AuditResult::Success), None)
+        .await
+        .expect("the first settle");
+    assert!(first, "the first settle claims");
+    let second = action_lifecycle::settle_action(&db, &row(AuditResult::Indeterminate), None)
+        .await
+        .expect("the second settle must be a clean no-op");
+    assert!(
+        !second,
+        "a second settle must not claim an intent that is already gone"
+    );
+    let rows = rows_for(&db, TargetType::Container, "ctr-race").await;
+    assert_eq!(rows.len(), 1, "exactly one audit event per operation");
+    assert_eq!(rows[0].result, "success", "the winning outcome must stand");
+}
+
+/// The startup pass settles every intent, however fresh: none can belong to this process, so a
+/// target a crash left leased is quarantined at once rather than blocked for the expiry
+/// (`StartIntentSweep`'s `SweepAllIntents`). No Go test drives it.
+#[tokio::test]
+async fn the_startup_sweep_settles_every_intent() {
+    let harness = harness().await;
+    let db = harness.db();
+    action_lifecycle::acquire_action_intent(
+        db,
+        &seeded_intent(
+            "op-before-crash",
+            TargetType::Container,
+            "ctr-crashed",
+            "container.restart",
+            // A second back: the stamps are whole seconds, and the cutoff is strict, as Go's.
+            now() - jiff::SignedDuration::from_secs(1),
+        ),
+    )
+    .await
+    .expect("the intent is seeded");
+    harness.dispatcher.sweep_expired_intents(now()).await;
+    assert!(
+        intent_of(db, TargetType::Container, "ctr-crashed")
+            .await
+            .is_some(),
+        "the periodic sweep leaves a fresh intent"
+    );
+    harness.dispatcher.sweep_all_intents(now()).await;
+    let row = require_row(db, TargetType::Container, "ctr-crashed").await;
+    assert_eq!(row.result, "indeterminate");
+    assert_eq!(row.operation_id, "op-before-crash");
+    assert!(super::is_error(&stored_outcome(&row), ErrorCode::Orphaned));
+    let quarantine = quarantine_of(db, TargetType::Container, "ctr-crashed")
+        .await
+        .expect("the target is quarantined");
+    assert_eq!(quarantine.reason, "orphaned_intent");
+    assert!(
+        intent_of(db, TargetType::Container, "ctr-crashed")
+            .await
+            .is_none(),
+        "the lease is released"
+    );
+}

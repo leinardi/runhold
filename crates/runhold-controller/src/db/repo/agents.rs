@@ -325,6 +325,35 @@ fn optional(text: Option<&str>) -> Result<Option<Timestamp>, StampError> {
     text.map(stamp::parse).transpose()
 }
 
+/// Withdraws the agent's credential (`RevokeAgent`): `revoked_at` is stamped and the token hash
+/// overwritten with a sentinel that is not a digest, so no token can verify against the row again
+/// even where a reader forgot to check `revoked_at`. The row stays, for its history and audit
+/// references. Guarded on not being revoked already, so `false` means nothing changed: a second
+/// revoke, or no such agent.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn revoke_agent(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+    revoked_at: Timestamp,
+) -> Result<bool, sqlx::Error> {
+    let revoked_at = stamp::rfc3339(revoked_at);
+    let changed = sqlx::query!(
+        "UPDATE agents
+         SET revoked_at = ?,
+             token_hash = '!revoked'
+         WHERE agent_id = ? AND revoked_at IS NULL",
+        revoked_at,
+        agent_id,
+    )
+    .execute(db)
+    .await?
+    .rows_affected();
+    Ok(changed > 0)
+}
+
 /// Gives the revoked agent enrolled under `agent.hostname` a fresh token and clears its
 /// revocation, in one statement that matches only while the row is still revoked: of concurrent
 /// re-enrollments exactly one gets the agent's ID back.

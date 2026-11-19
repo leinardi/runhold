@@ -64,8 +64,6 @@ pub use table::{API_PREFIX, DEBUG_ENDPOINTS_ENV, route_table};
 /// The phase of the port that implements a pending route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Phase {
-    /// M4 phase 6: the dispatcher and audit (the revoke, the debug audit route).
-    Dispatcher,
     /// M4 phase 7: the terminal sessions.
     Terminal,
     /// M4 phase 8: the read slice (nodes, containers, container inspect).
@@ -77,7 +75,6 @@ pub enum Phase {
 impl fmt::Display for Phase {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Dispatcher => "M4 phase 6",
             Self::Terminal => "M4 phase 7",
             Self::ReadSlice => "M4 phase 8",
             Self::M5 => "M5",
@@ -104,6 +101,10 @@ pub enum Handler {
     AgentsList,
     /// `POST /api/stream/tickets`.
     StreamTickets,
+    /// `POST /api/agents/{agentId}/revoke`.
+    AgentsRevoke,
+    /// `POST /api/_debug/audit`, mounted only with `RUNHOLD_DEBUG_ENDPOINTS=true`.
+    DebugAudit,
     /// Not ported yet: 501 `not_implemented`.
     Pending(Phase),
 }
@@ -215,6 +216,20 @@ impl Route {
             }
         }
         parts.len() == self.segments.len()
+    }
+
+    /// The values of the pattern's `{param}` segments in `path`, in order (chi's `URLParam`).
+    /// A value is the segment as sent, still escaped, as chi's is whenever it routes on
+    /// `URL.RawPath`; chi decodes only an escape Go's own escaping would write (a space, a
+    /// non-ASCII character), which no generated ID holds, so an ID is looked up as in Go.
+    fn params<'path>(&self, path: &'path str) -> Vec<&'path str> {
+        let parts = path.strip_prefix('/').unwrap_or(path).split('/');
+        self.segments
+            .iter()
+            .zip(parts)
+            .filter(|(segment, _)| matches!(segment, Segment::Param))
+            .map(|(_, part)| part)
+            .collect()
     }
 
     /// chi's order between two patterns that can match the same path.

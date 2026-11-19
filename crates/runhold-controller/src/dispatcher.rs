@@ -1,0 +1,581 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+//! The dispatcher (`internal/dispatcher`): every agent action goes through it, and every mutation
+//! leaves exactly one audit row.
+//!
+//! [`Dispatcher::begin`] detaches the operation from its request ([`op`]), refuses a quarantined
+//! target, and takes the target's lease by recording the intent; the operation then runs as a task
+//! on the tracker, which owns it through settlement, so dropping the request never cancels the
+//! dispatch, the audit write or the settle. The task sends the request, waits for the agent's
+//! answer (or its budget, or its session's end), classifies the outcome and settles: in one
+//! transaction the intent is claimed, the audit row appended and, for an outcome nobody can know,
+//! the target quarantined. Only then is the event published. [`Dispatcher::call`] is the read-only
+//! twin: nothing is recorded, and a lost agent answers at once.
+//!
+//! The sweep (`sweep`) settles the intents nobody settled: all of them at startup, then every
+//! minute those older than [`INTENT_EXPIRY`].
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
+
+use clock::Clock;
+use runhold_protocol::go_text::quote;
+use runhold_protocol::wire::{ActionResultPayload, ActionType, ComposeRefreshRequest};
+use sqlx::SqlitePool;
+use tokio::sync::oneshot;
+
+use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
+use crate::db::repo::action_lifecycle::ActionIntent;
+use crate::hub::{Hub, SendError};
+use crate::metrics::Recorder;
+
+mod exchange;
+pub mod op;
+mod outcome;
+pub mod route;
+mod settle;
+mod sweep;
+
+#[cfg(test)]
+mod tests;
+
+pub use op::{Caller, Op, ShuttingDown, Tracker};
+pub use route::{Presence, RouteError, Router};
+pub use sweep::{INTENT_EXPIRY, SWEEP_INTERVAL};
+
+/// An action's budget when it names none (`defaultActionTimeout`).
+pub const DEFAULT_ACTION_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// A Compose refresh's action budget (`ComposeRefreshTimeout`): the agent's own escalation fits
+/// inside it, and it stays below the intent expiry, so a live refresh is never swept.
+pub const COMPOSE_REFRESH_TIMEOUT: Duration = Duration::from_mins(14);
+
+const _: () = assert!(
+    COMPOSE_REFRESH_TIMEOUT.as_secs() < INTENT_EXPIRY.as_secs(),
+    "a live Compose refresh must never be swept"
+);
+
+/// What an operation's budget adds to its action's for the settle (`settleHeadroom`).
+const SETTLE_HEADROOM: Duration = Duration::from_secs(30);
+
+/// The operation budget for an action budget (`OperationBudgetFor`): the action's plus the
+/// settle headroom, or zero (the operation default) for an action that names none.
+#[must_use]
+pub fn operation_budget_for(timeout: Duration) -> Duration {
+    if timeout.is_zero() {
+        Duration::ZERO
+    } else {
+        timeout + SETTLE_HEADROOM
+    }
+}
+
+/// An agent's answer read into an outcome (`Options.OutcomeFn`): `Ok(None)` defers to the
+/// dispatcher's own rule, an error records the operation as unreadable.
+pub type OutcomeFn =
+    Arc<dyn Fn(&ActionResultPayload) -> Result<Option<Outcome>, String> + Send + Sync>;
+
+/// One mutation to dispatch (`dispatcher.Options`). An empty text is Go's absent value.
+#[derive(Clone)]
+pub struct Options {
+    /// The agent to send it to.
+    pub agent_id: String,
+    /// What to do.
+    pub action: ActionType,
+    /// The audited target, which the lease and the quarantine are keyed on.
+    pub target_id: String,
+    /// The target on the wire, when it differs from the audited one.
+    pub wire_target_id: String,
+    /// What kind of object.
+    pub target_type: TargetType,
+    /// Its name.
+    pub target_name: String,
+    /// Its node.
+    pub node_id: String,
+    /// Its before-state.
+    pub prev_state: String,
+    /// The action's parameters.
+    pub params: BTreeMap<String, String>,
+    /// A Compose refresh's target.
+    pub compose_refresh: Option<ComposeRefreshRequest>,
+    /// The action budget; zero is [`DEFAULT_ACTION_TIMEOUT`].
+    pub timeout: Duration,
+    /// Quarantine the target when the outcome cannot be known.
+    pub quarantine_on_indeterminate: bool,
+    /// An audited read: no lease, no quarantine check, and an undecided outcome is a failure.
+    pub read_only: bool,
+    /// The outcome of a success, when the caller knows it in advance.
+    pub outcome: Option<Outcome>,
+    /// Reads the outcome from the agent's answer.
+    pub outcome_fn: Option<OutcomeFn>,
+}
+
+impl fmt::Debug for Options {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Options")
+            .field("agent_id", &self.agent_id)
+            .field("action", &self.action)
+            .field("target_id", &self.target_id)
+            .field("target_type", &self.target_type)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Options {
+    /// `action` on `target_type` `target_id`, sent to `agent_id`, with every other option at its
+    /// zero value.
+    #[must_use]
+    pub fn new(
+        agent_id: &str,
+        action: ActionType,
+        target_type: TargetType,
+        target_id: &str,
+    ) -> Self {
+        Self {
+            agent_id: agent_id.to_owned(),
+            action,
+            target_id: target_id.to_owned(),
+            wire_target_id: String::new(),
+            target_type,
+            target_name: String::new(),
+            node_id: String::new(),
+            prev_state: String::new(),
+            params: BTreeMap::new(),
+            compose_refresh: None,
+            timeout: Duration::ZERO,
+            quarantine_on_indeterminate: false,
+            read_only: false,
+            outcome: None,
+            outcome_fn: None,
+        }
+    }
+
+    fn wire_target(&self) -> &str {
+        if self.wire_target_id.is_empty() {
+            &self.target_id
+        } else {
+            &self.wire_target_id
+        }
+    }
+}
+
+/// One read-only call (`dispatcher.CallOptions`).
+#[derive(Debug, Clone, Default)]
+pub struct CallOptions {
+    /// The agent.
+    pub agent_id: String,
+    /// What to read.
+    pub action: ActionType,
+    /// What to read it of.
+    pub target_id: String,
+    /// The parameters.
+    pub params: BTreeMap<String, String>,
+    /// The budget; zero is [`DEFAULT_ACTION_TIMEOUT`].
+    pub timeout: Duration,
+}
+
+/// Where an operation comes from: a request's caller, detached into a new operation, or an
+/// operation already running, whose slot, caller and deadline it shares (a nested `Detach`).
+#[derive(Debug)]
+pub enum Origin<'op> {
+    /// A new operation for this caller.
+    Caller(Caller),
+    /// Part of this operation.
+    Within(&'op Op),
+}
+
+/// Why the caller gave up on a call (Go's `ctx.Err()`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopReason {
+    /// The caller went away (`context.Canceled`).
+    Canceled,
+    /// The caller's deadline passed (`context.DeadlineExceeded`).
+    DeadlineExceeded,
+}
+
+impl fmt::Display for StopReason {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Canceled => "context canceled",
+            Self::DeadlineExceeded => "context deadline exceeded",
+        })
+    }
+}
+
+/// Why a dispatch did not return the agent's answer. Each `Display` is Go's text.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum DispatchError {
+    /// The action budget ran out first (`ErrAgentTimeout`).
+    #[error("agent action timed out")]
+    AgentTimeout,
+    /// The caller gave up first (`ErrDispatchCanceled`).
+    #[error("dispatch canceled before agent replied: {0}")]
+    Canceled(StopReason),
+    /// The agent's session ended before it answered (`ErrAgentDisconnected`); a mutation names
+    /// its operation, whose row is indeterminate (`DisconnectedError`).
+    #[error("agent disconnected before replying{}", operation_suffix(.operation_id.as_deref()))]
+    AgentDisconnected {
+        /// The mutation's operation; `None` for a read.
+        operation_id: Option<String>,
+    },
+    /// Admission is closed (`ErrShuttingDown`).
+    #[error("controller is shutting down")]
+    ShuttingDown,
+    /// Another operation holds the target's lease (`ErrTargetBusy`).
+    #[error("target already has an action in flight{}", holder_suffix(.holder.as_deref()))]
+    TargetBusy {
+        /// `operation <id> (<action>) started <time>`, when the holder could be read.
+        holder: Option<String>,
+    },
+    /// The target is quarantined (`ErrTargetQuarantined`).
+    #[error("target is quarantined pending acknowledgement: operation {operation_id} ({reason})")]
+    TargetQuarantined {
+        /// The unresolved operation.
+        operation_id: String,
+        /// Why.
+        reason: String,
+    },
+    /// The mutation ran but its record could not be written (`IncompleteRecordError`).
+    #[error("mutation performed but its record is incomplete: {operation_id}")]
+    AuditIncomplete {
+        /// The operation whose intent the sweep will settle.
+        operation_id: String,
+    },
+    /// The request never reached the agent.
+    #[error("send action to agent {}: {source}", quote(.agent_id))]
+    Send {
+        /// The agent.
+        agent_id: String,
+        /// Why.
+        #[source]
+        source: SendError,
+    },
+    /// The request could not be encoded.
+    #[error("send action to agent {}: marshal action request: {reason}", quote(.agent_id))]
+    Encode {
+        /// The agent.
+        agent_id: String,
+        /// Why.
+        reason: String,
+    },
+    /// The lifecycle store failed before dispatch.
+    #[error("{0}")]
+    Store(String),
+    /// The operation's task ended without an answer.
+    #[error("the operation ended without a result")]
+    NoResult,
+}
+
+fn operation_suffix(operation_id: Option<&str>) -> String {
+    operation_id.map_or_else(String::new, |id| format!(" (operation {id})"))
+}
+
+fn holder_suffix(holder: Option<&str>) -> String {
+    holder.map_or_else(String::new, |holder| format!(": {holder}"))
+}
+
+impl From<ShuttingDown> for DispatchError {
+    fn from(_: ShuttingDown) -> Self {
+        Self::ShuttingDown
+    }
+}
+
+/// A test's pause between the send and the wait (`SetWaitHookForTest`): a future, so a test can
+/// park the operation without blocking a runtime worker.
+type WaitHook =
+    Arc<dyn Fn(&str) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
+
+/// The dispatcher (`dispatcher.Dispatcher`). Cheap to clone; clones share state.
+#[derive(Clone)]
+pub struct Dispatcher {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    hub: Hub,
+    db: SqlitePool,
+    publisher: Arc<dyn AuditPublisher>,
+    tracker: Tracker,
+    metrics: Arc<dyn Recorder>,
+    clock: Arc<dyn Clock>,
+    before_wait: std::sync::OnceLock<WaitHook>,
+}
+
+impl fmt::Debug for Dispatcher {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Dispatcher")
+            .field("tracker", &self.inner.tracker)
+            .finish_non_exhaustive()
+    }
+}
+
+/// An action whose intent is recorded and whose request is on its way (`PendingAction`).
+#[derive(Debug)]
+pub struct PendingAction {
+    /// The operation's ID, known before the agent answers.
+    pub operation_id: String,
+    done: oneshot::Receiver<Result<ActionResultPayload, DispatchError>>,
+}
+
+impl PendingAction {
+    /// The agent's answer once the outcome is settled (`Wait`). Dropping the pending action
+    /// instead abandons nothing: the operation runs on to its settlement.
+    ///
+    /// # Errors
+    ///
+    /// [`DispatchError`]: the budget, the agent's departure, a send failure, or a settle that
+    /// could not be written.
+    pub async fn wait(self) -> Result<ActionResultPayload, DispatchError> {
+        self.done.await.unwrap_or(Err(DispatchError::NoResult))
+    }
+}
+
+/// The intent and everything the operation's task needs to settle it.
+struct Dispatch {
+    options: Options,
+    op: Op,
+    intent: ActionIntent,
+}
+
+impl Dispatcher {
+    /// A dispatcher sending through `hub`, recording in `db`, announcing through `publisher`
+    /// (`New`), admitting through `tracker`.
+    #[must_use]
+    pub fn new(
+        hub: Hub,
+        db: SqlitePool,
+        publisher: Arc<dyn AuditPublisher>,
+        tracker: Tracker,
+        metrics: Arc<dyn Recorder>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                hub,
+                db,
+                publisher,
+                tracker,
+                metrics,
+                clock,
+                before_wait: std::sync::OnceLock::new(),
+            }),
+        }
+    }
+
+    /// The tracker the operations run on.
+    #[must_use]
+    pub fn tracker(&self) -> &Tracker {
+        &self.inner.tracker
+    }
+
+    /// Awaits `hook` with the operation ID after each request is sent, before the wait.
+    #[cfg(test)]
+    pub(crate) fn set_wait_hook_for_test<F, Paused>(&self, hook: F)
+    where
+        F: Fn(&str) -> Paused + Send + Sync + 'static,
+        Paused: Future<Output = ()> + Send + 'static,
+    {
+        let _ = self
+            .inner
+            .before_wait
+            .set(Arc::new(move |operation_id| Box::pin(hook(operation_id))));
+    }
+
+    /// Dispatches and waits for the settled answer (`Run`).
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::begin`] and [`PendingAction::wait`].
+    pub async fn run(
+        &self,
+        origin: Origin<'_>,
+        options: Options,
+    ) -> Result<ActionResultPayload, DispatchError> {
+        self.begin(origin, options).await?.wait().await
+    }
+
+    /// Detaches the operation, checks the quarantine and takes the lease, then sends the request
+    /// on the operation's own task (`Begin`). Returns once the lease is held, before the agent
+    /// answers.
+    ///
+    /// # Errors
+    ///
+    /// [`DispatchError::ShuttingDown`], [`DispatchError::TargetQuarantined`],
+    /// [`DispatchError::TargetBusy`] or [`DispatchError::Store`]: nothing was sent and no intent
+    /// is left.
+    pub async fn begin(
+        &self,
+        origin: Origin<'_>,
+        options: Options,
+    ) -> Result<PendingAction, DispatchError> {
+        let operation_id = uuid::Uuid::new_v4().to_string();
+        let started_at = self.inner.clock.now();
+        let op = match origin {
+            Origin::Caller(caller) => self
+                .inner
+                .tracker
+                .detach(caller, operation_budget_for(options.timeout))?,
+            Origin::Within(parent) => parent.nested(),
+        };
+        op.label(&operation_id);
+        let caller = op.caller();
+        let intent = ActionIntent {
+            operation_id: operation_id.clone(),
+            trigger: caller.trigger.as_str().to_owned(),
+            actor: caller.actor.clone(),
+            target_type: options.target_type.as_str().to_owned(),
+            target_id: options.target_id.clone(),
+            target_name: present(&options.target_name),
+            node_id: present(&options.node_id),
+            action: options.action.as_str().to_owned(),
+            prev_state: present(&options.prev_state),
+            run_id: present(&caller.run_id),
+            started_at,
+        };
+        let (begun, on_begun) = oneshot::channel();
+        let (done, on_done) = oneshot::channel();
+        let dispatcher = self.clone();
+        self.inner.tracker.spawn(async move {
+            let dispatch = Dispatch {
+                options,
+                op,
+                intent,
+            };
+            if let Err(refused) = dispatcher.lease(&dispatch).await {
+                let _ = begun.send(Err(refused));
+                return;
+            }
+            let _ = begun.send(Ok(()));
+            let answer = dispatcher.complete(&dispatch).await;
+            let _ = done.send(answer);
+            // The slot is released here, after the settle, as Go's deferred Cancel.
+            drop(dispatch);
+        });
+        on_begun.await.unwrap_or(Err(DispatchError::NoResult))?;
+        Ok(PendingAction {
+            operation_id,
+            done: on_done,
+        })
+    }
+
+    /// Sends, waits, classifies and settles (`PendingAction.Wait`'s body).
+    async fn complete(&self, dispatch: &Dispatch) -> Result<ActionResultPayload, DispatchError> {
+        let options = &dispatch.options;
+        let operation_id = &dispatch.intent.operation_id;
+        let deadline = dispatch.op.deadline();
+        let exchanged = self
+            .exchange(
+                exchange::Request {
+                    operation_id,
+                    started_at: dispatch.intent.started_at,
+                    agent_id: &options.agent_id,
+                    action: &options.action,
+                    target_id: options.wire_target(),
+                    params: &options.params,
+                    compose_refresh: options.compose_refresh.as_ref(),
+                    timeout: options.timeout,
+                },
+                async move {
+                    tokio::time::sleep_until(deadline).await;
+                    StopReason::DeadlineExceeded
+                },
+            )
+            .await;
+        let classified = outcome::classify(exchanged.as_ref(), options);
+        let settled = self.settle(dispatch, &classified).await;
+        self.record_metric(&options.action, classified.result);
+        if let Err(error) = settled {
+            tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");
+            return Err(DispatchError::AuditIncomplete {
+                operation_id: operation_id.clone(),
+            });
+        }
+        match exchanged {
+            Ok(result) => Ok(result),
+            Err(exchange::Error::Disconnected) if !options.read_only => {
+                Err(DispatchError::AgentDisconnected {
+                    operation_id: Some(operation_id.clone()),
+                })
+            }
+            Err(error) => Err(error.into_dispatch(&options.agent_id)),
+        }
+    }
+
+    /// Sends a read-only request and waits for its answer, recording nothing (`Call`).
+    ///
+    /// # Errors
+    ///
+    /// [`DispatchError`]: the budget, the agent's departure (at once, with no audit, intent or
+    /// quarantine) or a send failure.
+    pub async fn call(&self, options: &CallOptions) -> Result<ActionResultPayload, DispatchError> {
+        self.call_until(options, std::future::pending()).await
+    }
+
+    /// [`Self::call`], given up when `stop` resolves (Go's request context ending).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::call`], and [`DispatchError::Canceled`] when `stop` resolved first.
+    pub async fn call_until(
+        &self,
+        options: &CallOptions,
+        stop: impl Future<Output = StopReason>,
+    ) -> Result<ActionResultPayload, DispatchError> {
+        let operation_id = uuid::Uuid::new_v4().to_string();
+        self.exchange(
+            exchange::Request {
+                operation_id: &operation_id,
+                started_at: self.inner.clock.now(),
+                agent_id: &options.agent_id,
+                action: &options.action,
+                target_id: &options.target_id,
+                params: &options.params,
+                compose_refresh: None,
+                timeout: options.timeout,
+            },
+            stop,
+        )
+        .await
+        .map_err(|error| error.into_dispatch(&options.agent_id))
+    }
+
+    /// Counts a successful service restart or removal (`recordActionMetric`).
+    fn record_metric(&self, action: &ActionType, result: AuditResult) {
+        if result != AuditResult::Success {
+            return;
+        }
+        // Only the actions with a canonical metric are counted.
+        if *action == ActionType::ServiceRestart {
+            self.inner.metrics.record_service_restart();
+        } else if *action == ActionType::ServiceRemove {
+            self.inner.metrics.record_service_removal();
+        }
+    }
+}
+
+/// `text`, or `None` when it is empty.
+fn present(text: &str) -> Option<String> {
+    (!text.is_empty()).then(|| text.to_owned())
+}

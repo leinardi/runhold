@@ -238,3 +238,78 @@ fn query_values_read_as_go_reads_them() {
     assert_eq!(agent_id_param(Some("agent_id=a1&agentId=a2")), "a2");
     assert_eq!(agent_id_param(Some("agentId=&agent_id=a1")), "a1");
 }
+
+/// Go: `TestWriteDispatchError_DefaultBranchNamesTheAction`
+#[tokio::test]
+async fn a_dispatch_failure_names_the_action() {
+    let (logs, _guard) = capture_logs();
+    let failure = crate::dispatcher::DispatchError::Store("boom".to_owned());
+    let (status, _, _) = parts(dispatch_error("dispatch container.restart", &failure)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let text = logs.text();
+    assert_eq!(
+        text.lines().count(),
+        1,
+        "want one line naming the dispatch: {text}"
+    );
+    assert!(text.contains("dispatch container.restart"), "{text}");
+}
+
+/// Go: `TestWriteDispatchError_RecognizedOutcomeIsNotAFailure`
+#[tokio::test]
+async fn a_recognized_dispatch_outcome_is_not_a_failure() {
+    let (logs, _guard) = capture_logs();
+    let busy = crate::dispatcher::DispatchError::TargetBusy { holder: None };
+    let (status, _, body) = parts(dispatch_error("dispatch container.restart", &busy)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(code_of(&body), CODE_TARGET_BUSY);
+    assert_eq!(logs.text(), "", "a busy target is not a controller failure");
+}
+
+/// The status and code of every outcome the dispatcher decides (`WriteDispatchError`'s cases).
+#[tokio::test]
+async fn each_dispatch_outcome_has_its_answer() {
+    use crate::dispatcher::DispatchError;
+    let cases = [
+        (
+            DispatchError::AgentTimeout,
+            StatusCode::GATEWAY_TIMEOUT,
+            CODE_TIMEOUT,
+        ),
+        (
+            DispatchError::TargetQuarantined {
+                operation_id: "op-1".to_owned(),
+                reason: "indeterminate_outcome".to_owned(),
+            },
+            StatusCode::CONFLICT,
+            CODE_TARGET_QUARANTINED,
+        ),
+        (
+            DispatchError::AuditIncomplete {
+                operation_id: "op-2".to_owned(),
+            },
+            StatusCode::MULTI_STATUS,
+            CODE_AUDIT_RECORD_INCOMPLETE,
+        ),
+        (
+            DispatchError::AgentDisconnected {
+                operation_id: Some("op-3".to_owned()),
+            },
+            StatusCode::BAD_GATEWAY,
+            CODE_AGENT_DISCONNECTED,
+        ),
+        (
+            DispatchError::ShuttingDown,
+            StatusCode::SERVICE_UNAVAILABLE,
+            CODE_SHUTTING_DOWN,
+        ),
+    ];
+    for (error, want_status, want_code) in cases {
+        let (status, headers, body) = parts(dispatch_error("dispatch", &error)).await;
+        assert_eq!(status, want_status, "{error}");
+        assert_eq!(code_of(&body), want_code, "{error}");
+        if want_status == StatusCode::SERVICE_UNAVAILABLE {
+            assert_eq!(headers[RETRY_AFTER], "5");
+        }
+    }
+}

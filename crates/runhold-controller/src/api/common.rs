@@ -25,8 +25,7 @@
 //! Every body is written as Go's `json.Encoder` writes it (`runhold_protocol::go_json`, then a
 //! newline), except [`accepted`]'s, which Go marshals whole without one.
 //!
-//! Not here yet: `WriteDispatchError` maps the dispatcher's errors, which M4 phase 6 ports, and
-//! `LogDegraded` and `IsCanceled` have no caller before M5. A cancelled request has no error of its
+//! Not here yet: `LogDegraded` and `IsCanceled` have no caller before M5. A cancelled request has no error of its
 //! own in Rust: its future is dropped, and nothing is answered or logged, so `WriteInternal`'s
 //! debug branch for one has nothing to catch.
 
@@ -38,6 +37,8 @@ use http::{HeaderValue, StatusCode};
 use runhold_protocol::go_json;
 use runhold_protocol::wire::{ActionResultPayload, ErrorCode};
 use serde::Serialize;
+
+use crate::dispatcher::DispatchError;
 
 #[cfg(test)]
 mod tests;
@@ -433,4 +434,39 @@ pub fn agent_disconnected(operation_id: Option<&str>) -> Response {
         None => AGENT_DISCONNECTED.to_owned(),
     };
     error(StatusCode::BAD_GATEWAY, CODE_AGENT_DISCONNECTED, &message)
+}
+
+/// The answer to a dispatch that returned no result (`WriteDispatchError`): each outcome the
+/// dispatcher decided maps to its own status and code, and only an unrecognized failure reaches
+/// [`internal`], logged under `action`. A busy target is an answer, not a fault, so it logs
+/// nothing.
+#[must_use]
+pub fn dispatch_error(action: &str, error: &DispatchError) -> Response {
+    match error {
+        DispatchError::AgentTimeout => self::error(
+            StatusCode::GATEWAY_TIMEOUT,
+            CODE_TIMEOUT,
+            "agent did not respond in time",
+        ),
+        // 409, not 429: the caller is not being rate limited, it is being told that this target
+        // already has work in flight. The message names the holding operation.
+        DispatchError::TargetBusy { .. } => {
+            self::error(StatusCode::CONFLICT, CODE_TARGET_BUSY, &error.to_string())
+        }
+        DispatchError::TargetQuarantined { .. } => self::error(
+            StatusCode::CONFLICT,
+            CODE_TARGET_QUARANTINED,
+            &error.to_string(),
+        ),
+        DispatchError::AuditIncomplete { operation_id } => incomplete_record(operation_id),
+        DispatchError::AgentDisconnected { operation_id } => {
+            agent_disconnected(operation_id.as_deref())
+        }
+        DispatchError::ShuttingDown => shutting_down(),
+        DispatchError::Canceled(_)
+        | DispatchError::Send { .. }
+        | DispatchError::Encode { .. }
+        | DispatchError::Store(_)
+        | DispatchError::NoResult => internal(action, error),
+    }
 }

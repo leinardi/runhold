@@ -343,6 +343,10 @@ compliance-grade export guarantee: an operator whose compliance posture requires
 reliably reach an external system should treat these sinks as a live-visibility aid, not a system
 of record — the local `audit_events` table remains the durable one.
 
+> **Rust port.** The Rust controller's `/readyz` `lastError` keeps Go's prefix but carries the
+> Rust HTTP client's or runtime's error after it, `lastAttempt` is in UTC, and at shutdown a
+> delivery still in flight is interrupted 100 ms before the drain deadline (difference 25).
+
 ## Related
 
 - [Runtime actions](runtime-actions.md)

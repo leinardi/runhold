@@ -40,7 +40,7 @@ pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 
 use Group::{Admin, Protected, Public, Ticket};
 use Handler::Pending;
-use Phase::{Dispatcher, M5, ReadSlice, Terminal};
+use Phase::{M5, ReadSlice, Terminal};
 
 fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
     Route::new(Methods::One(method), pattern, group, handler)
@@ -83,7 +83,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get("/api/controller/status", Protected, Pending(M5)),
     ]);
     if options.debug_endpoints {
-        table.push(post("/api/_debug/audit", Protected, Pending(Dispatcher)));
+        table.push(post("/api/_debug/audit", Protected, Handler::DebugAudit));
     }
     table.extend([
         get("/api/agents", Protected, Handler::AgentsList),
@@ -161,7 +161,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         delete("/api/secrets/{id}", Admin, Pending(M5)),
         post("/api/images/check", Admin, Pending(M5)),
         post("/api/services/{id}/check", Admin, Pending(M5)),
-        post("/api/agents/{agentId}/revoke", Admin, Pending(Dispatcher)),
+        post("/api/agents/{agentId}/revoke", Admin, Handler::AgentsRevoke),
         post("/api/jobs/{jobName}/run", Admin, Pending(M5)),
         post("/api/nodes/{id}/prune/plan", Admin, Pending(M5)),
         post("/api/nodes/{id}/prune", Admin, Pending(M5)),

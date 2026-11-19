@@ -459,7 +459,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
     ("GET", "/api/stream/terminal", Phase::Terminal),
     ("GET", "/api/controller/status", Phase::M5),
-    ("POST", "/api/_debug/audit", Phase::Dispatcher),
     ("GET", "/api/nodes", Phase::ReadSlice),
     ("GET", "/api/nodes/{id}", Phase::ReadSlice),
     ("GET", "/api/services", Phase::M5),
@@ -525,7 +524,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("DELETE", "/api/secrets/{id}", Phase::M5),
     ("POST", "/api/images/check", Phase::M5),
     ("POST", "/api/services/{id}/check", Phase::M5),
-    ("POST", "/api/agents/{agentId}/revoke", Phase::Dispatcher),
     ("POST", "/api/jobs/{jobName}/run", Phase::M5),
     ("POST", "/api/nodes/{id}/prune/plan", Phase::M5),
     ("POST", "/api/nodes/{id}/prune", Phase::M5),
@@ -558,7 +556,9 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AgentsConnect
             | Handler::StreamEvents
             | Handler::AgentsList
-            | Handler::StreamTickets => None,
+            | Handler::StreamTickets
+            | Handler::AgentsRevoke
+            | Handler::DebugAudit => None,
         })
         .collect();
     let listed: Vec<(String, String, Phase)> = PENDING
@@ -566,11 +566,7 @@ fn the_pending_routes_are_the_listed_ones() {
         .map(|(method, pattern, phase)| ((*method).to_owned(), (*pattern).to_owned(), *phase))
         .collect();
     assert_eq!(pending, listed);
-    for (phase, count) in [
-        (Phase::Dispatcher, 2),
-        (Phase::Terminal, 3),
-        (Phase::ReadSlice, 5),
-    ] {
+    for (phase, count) in [(Phase::Terminal, 3), (Phase::ReadSlice, 5)] {
         let listed = PENDING
             .iter()
             .filter(|(_, _, owner)| *owner == phase)
@@ -626,9 +622,6 @@ fn framed(builder: http::request::Builder, framing: &str, body: String) -> Reque
 /// The phase that replays each route of `bodies.json` this phase does not serve.
 fn replayed_in(method: &str, path: &str) -> Option<Phase> {
     match (method, path) {
-        ("POST", "/api/_debug/audit" | "/api/agents/no-such-agent/revoke") => {
-            Some(Phase::Dispatcher)
-        }
         ("GET", "/api/stream/terminal" | "/api/terminal/sessions")
         | ("DELETE", "/api/terminal/sessions/no-such-session") => Some(Phase::Terminal),
         ("GET", "/api/nodes" | "/api/containers") => Some(Phase::ReadSlice),
@@ -682,9 +675,9 @@ async fn bodies_are_ignored_as_go_ignores_them() {
         replayed += 1;
     }
     assert_eq!(
-        replayed, 48,
+        replayed, 60,
         "the rows of /healthz, /readyz, /api/me, enrollment, the agent connect, the event \
-         stream, the agents list and the tickets"
+         stream, the agents list, the tickets, the revocation and the debug audit write"
     );
 }
 
@@ -742,17 +735,32 @@ async fn the_debug_audit_route_is_absent_by_default() {
     )
     .await;
     assert_eq!(answer.status, StatusCode::NOT_FOUND);
+}
 
-    let enabled = open_router(&TableOptions {
+/// Go: `TestDebugAudit`
+#[tokio::test]
+async fn the_debug_audit_route_records_one_event() {
+    let db = crate::db::testing::memory().await;
+    let options = TableOptions {
         debug_endpoints: true,
         metrics_path: None,
-    });
+    };
+    let services = Services::for_tests(db.clone(), body::DEADLINE);
+    let enabled = App::new(route_table(&options), Authenticator::None, services).into_router();
     let answer = call(&enabled, "POST", "/api/_debug/audit").await;
-    assert_eq!(
-        answer.status,
-        StatusCode::NOT_IMPLEMENTED,
-        "pending for M4 phase 6"
-    );
+    assert_eq!(answer.status, StatusCode::CREATED);
+    assert_eq!(answer.body, r#"{"status":"ok"}"#);
+    assert_eq!(answer.header("content-type"), "application/json");
+    let rows = crate::db::repo::audit_events::list_audit_events(&db, 10, 0)
+        .await
+        .expect("the log reads");
+    assert_eq!(rows.len(), 1, "one row");
+    assert_eq!(rows[0].action, "debug_write");
+    assert_eq!(rows[0].actor, "debug");
+    assert_eq!(rows[0].target_type, "service");
+    assert_eq!(rows[0].target_id, "debug-target");
+    assert_eq!(rows[0].result, "success");
+    assert_eq!(rows[0].ended_at, Some(rows[0].started_at));
 }
 
 /// The `/metrics` row of `options`, if any.
@@ -866,4 +874,7 @@ async fn patterns_match_in_chis_order() {
     assert!(is_api_path("/api") && is_api_path("/api/x") && !is_api_path("/apix"));
 }
 
+mod actions;
 mod agent_flow;
+mod agent_revocation;
+mod audit_coverage;

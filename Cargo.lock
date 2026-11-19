@@ -942,6 +942,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rustls",
+ "rustls-native-certs",
  "tokio",
  "tokio-rustls",
  "tower-service",
@@ -1134,6 +1135,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link",
 ]
 
 [[package]]
@@ -1659,6 +1661,7 @@ dependencies = [
  "pin-project-lite",
  "quinn",
  "rustls",
+ "rustls-native-certs",
  "rustls-pki-types",
  "serde",
  "serde_json",
@@ -1744,6 +1747,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "jiff",
+ "reqwest",
  "runhold-protocol",
  "serde",
  "serde-saphyr",

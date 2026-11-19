@@ -28,7 +28,9 @@
 //! (docs/rust-port.md, M4): the database in phase 2 (opened, then migrated once the signals are
 //! watched, as Go's), the credential check in phase 3, the HTTP server in phase 4 (its listener
 //! opened last, on `server.addr`, as Go's `ListenAndServe`), the agent hub in phase 5, the
-//! operations and the auditor in phase 6 and the terminals in phase 7.
+//! operations, the auditor and its sinks and the intent sweep in phase 6 (the startup pass
+//! settles every intent a previous process left, before the listener) and the terminals in
+//! phase 7.
 //! Maintenance and notifications are M5's, and their shutdown steps stay empty until then.
 
 use std::ffi::OsString;
@@ -40,14 +42,18 @@ use std::time::Duration;
 
 use clock::{Clock, SystemClock};
 use sqlx::SqlitePool;
+use tokio::net::TcpListener;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use crate::api::{Services, agents, stream};
+use crate::audit::{self, AuditPublisher, Auditor, SinkAuditor};
 use crate::auth;
 use crate::cli::{self, CliError, Parsed};
 use crate::clientip::Resolver;
 use crate::config::{self, ControllerConfig};
 use crate::db;
+use crate::dispatcher::{Dispatcher, Tracker};
 use crate::eventbus::Bus;
 use crate::http::auth::Authenticator;
 use crate::http::body;
@@ -160,6 +166,9 @@ pub enum RunError {
     /// The database could not be opened or migrated.
     #[error(transparent)]
     Db(#[from] db::DbError),
+    /// An audit sink of the configuration cannot be built.
+    #[error("build audit sinks: {0}")]
+    AuditSinks(#[source] audit::sink::SinkConfigError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
     Shutdown(#[from] ShutdownError),
@@ -214,34 +223,26 @@ async fn serve(
 ) -> Result<(), RunError> {
     let signal = shutdown_signal().map_err(RunError::Signals)?;
     db::migrate(database).await?;
+    let sinks =
+        audit::sink::sinks_from_config(&config.audit, &clock).map_err(RunError::AuditSinks)?;
+    let sinks = (!sinks.is_empty()).then(|| SinkAuditor::new(sinks, &clock));
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
-    let services = services(config, &clock, database, &clients);
-    let hub = services.hub.clone();
+    let services = services(config, &clock, database, &clients, sinks);
+    let dispatcher = services.dispatcher.clone();
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
-    let app = App::new(route_table(&routes), checks, services);
+    // Also before the listener: every intent left is a previous process's, whose target no
+    // caller must see leased by a dead operation (`StartIntentSweep`).
+    dispatcher.sweep_all_intents(clock.now()).await;
+    let background = CancellationToken::new();
+    dispatcher.start_intent_sweep(background.clone());
     tracing::info!(addr = %config.server.addr, "listening");
-    let (controller, failure) = match server::listen(&config.server.addr).await {
-        Ok(listener) => {
-            let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
-            let http = HttpServer::start(listener, app.into_router(), server::config(drain));
-            (
-                Controller {
-                    http: Some(http),
-                    hub: Some(hub),
-                },
-                None,
-            )
-        }
-        Err(error) => (
-            Controller {
-                http: None,
-                hub: Some(hub),
-            },
-            Some(ServeFailure::Listen(error)),
-        ),
+    let (listener, failure) = match server::listen(&config.server.addr).await {
+        Ok(listener) => (Some(listener), None),
+        Err(error) => (None, Some(ServeFailure::Listen(error))),
     };
+    let controller = Controller::start(services, checks, &routes, listener);
     let failure = if failure.is_some() {
         failure
     } else {
@@ -253,6 +254,8 @@ async fn serve(
             error = controller.serve_failed() => Some(ServeFailure::Accept(error)),
         }
     };
+    // Go's signal context ends here, and with it the periodic sweep.
+    background.cancel();
     let stopped = shutdown::run(&controller, Budgets::default()).await;
     match (failure, stopped) {
         (Some(failure), stopped) => Err(RunError::Serve {
@@ -268,12 +271,15 @@ async fn serve(
 }
 
 /// The handlers' services as `server.New` wires them: one event bus, the hub probing each
-/// session at the configured cadence, the ticket store, and enrollment throttled per client.
+/// session at the configured cadence, the ticket store, enrollment throttled per client, and the
+/// auditor (the database, `sinks` and the bus) behind the dispatcher and the revocation, both
+/// admitted by one operation tracker.
 fn services(
     config: &ControllerConfig,
     clock: &Arc<dyn Clock>,
     database: &SqlitePool,
     clients: &Resolver,
+    sinks: Option<SinkAuditor>,
 ) -> Services {
     let bus = Bus::new();
     let ping = PingConfig::new(
@@ -288,7 +294,28 @@ fn services(
         ping,
     );
     let tickets_store = wsticket::Store::new(Arc::clone(clock));
+    let auditor = Auditor::new(database.clone(), Some(bus.clone()), sinks);
+    let publisher: Arc<dyn AuditPublisher> = Arc::new(auditor.clone());
+    let tracker = Tracker::new();
+    let dispatcher = Dispatcher::new(
+        hub.clone(),
+        database.clone(),
+        Arc::clone(&publisher),
+        tracker.clone(),
+        Arc::new(metrics::Noop),
+        Arc::clone(clock),
+    );
     Services {
+        revoke: agents::Revoker::new(
+            database.clone(),
+            hub.clone(),
+            publisher,
+            tracker,
+            Arc::clone(clock),
+        ),
+        auditor,
+        dispatcher,
+        clock: Arc::clone(clock),
         hub,
         agents: agents::Handler::new(
             database.clone(),
@@ -327,6 +354,11 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
     })
 }
 
+/// How long before the drain deadline the auditor close interrupts a delivery in flight: the
+/// interrupted worker's exit and the close's report must land before the sequence cuts the step
+/// at the deadline itself, which would name only the step (finding 135).
+const CLOSE_MARGIN: Duration = Duration::from_millis(100);
+
 /// The running controller's subsystems, as the shutdown sequence sees them. Each step is empty
 /// until the phase that ports its subsystem fills it (see the module documentation).
 #[derive(Debug, Default)]
@@ -335,9 +367,37 @@ struct Controller {
     http: Option<HttpServer>,
     /// The agent hub, whose sessions the drain closes.
     hub: Option<Hub>,
+    /// The operations' admission and their open set.
+    tracker: Option<Tracker>,
+    /// The auditor, whose sink workers stop last.
+    auditor: Option<Auditor>,
 }
 
 impl Controller {
+    /// The subsystems `services` holds, the HTTP server serving them on `listener` when it
+    /// opened (`ListenAndServe`); without one, the shutdown sequence still settles the rest.
+    fn start(
+        services: Services,
+        checks: Authenticator,
+        routes: &TableOptions,
+        listener: Option<TcpListener>,
+    ) -> Self {
+        let hub = services.hub.clone();
+        let tracker = services.dispatcher.tracker().clone();
+        let auditor = services.auditor.clone();
+        let http = listener.map(|listener| {
+            let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
+            let app = App::new(route_table(routes), checks, services);
+            HttpServer::start(listener, app.into_router(), server::config(drain))
+        });
+        Self {
+            http,
+            hub: Some(hub),
+            tracker: Some(tracker),
+            auditor: Some(auditor),
+        }
+    }
+
     /// Resolves when the server stopped accepting on its own; never without a server.
     async fn serve_failed(&self) -> ServeError {
         match &self.http {
@@ -367,8 +427,12 @@ impl Target for Controller {
         }
     }
 
-    /// Admission is the operations' (M4 phase 6): nothing in this phase admits work.
-    fn close_admission(&self) {}
+    /// Refuses every later operation; returns at once (`CloseAdmission`).
+    fn close_admission(&self) {
+        if let Some(tracker) = &self.tracker {
+            tracker.close_admission();
+        }
+    }
 
     /// Closes every agent session and waits for each teardown (`DrainAgentSessions`): they are
     /// not the HTTP server's to wait for, and their writes must land before the database closes.
@@ -382,17 +446,28 @@ impl Target for Controller {
         }
     }
 
-    fn wait_operations(
-        &self,
-        _deadline: Instant,
-    ) -> impl Future<Output = Result<(), StepError>> + Send {
-        ready(Ok(()))
+    /// Waits for every open operation to settle (`WaitOperations`); the drain before it has
+    /// woken each one whose agent it closed.
+    async fn wait_operations(&self, deadline: Instant) -> Result<(), StepError> {
+        match &self.tracker {
+            Some(tracker) => tracker
+                .wait(deadline)
+                .await
+                .map_err(|error| StepError::Failed(error.to_string())),
+            None => Ok(()),
+        }
     }
 
-    fn close_auditor(
-        &self,
-        _deadline: Instant,
-    ) -> impl Future<Output = Result<(), StepError>> + Send {
-        ready(Ok(()))
+    /// Stops the sink workers (decision 8 of the M4 plan). The delivery still in flight is
+    /// interrupted [`CLOSE_MARGIN`] before the step's own deadline, so the close reports the
+    /// interruption itself, as Go's does, before the sequence cuts the step (finding 135).
+    async fn close_auditor(&self, deadline: Instant) -> Result<(), StepError> {
+        match &self.auditor {
+            Some(auditor) => auditor
+                .close(deadline.checked_sub(CLOSE_MARGIN).unwrap_or(deadline))
+                .await
+                .map_err(|error| StepError::Failed(error.to_string())),
+            None => Ok(()),
+        }
     }
 }

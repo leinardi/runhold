@@ -1,0 +1,195 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+//! No Go test covers these queries directly: `internal/dispatcher`'s lifecycle tests drive them
+//! through the dispatcher, as `crate::dispatcher`'s do. These pin the primitives themselves.
+
+use jiff::Timestamp;
+
+use super::*;
+use crate::db::testing::memory;
+
+fn at(text: &str) -> Timestamp {
+    text.parse().expect("a test timestamp")
+}
+
+fn intent(operation_id: &str, started_at: Timestamp) -> ActionIntent {
+    ActionIntent {
+        operation_id: operation_id.to_owned(),
+        trigger: "manual".to_owned(),
+        actor: "admin".to_owned(),
+        target_type: "service".to_owned(),
+        target_id: "svc-1".to_owned(),
+        target_name: Some("web".to_owned()),
+        node_id: None,
+        action: "service.restart".to_owned(),
+        prev_state: None,
+        run_id: None,
+        started_at,
+    }
+}
+
+fn settled(operation_id: &str) -> NewAuditEvent<'_> {
+    NewAuditEvent {
+        operation_id,
+        run_id: None,
+        trigger: "manual",
+        actor: "admin",
+        target_type: "service",
+        target_id: "svc-1",
+        target_name: Some("web"),
+        node_id: None,
+        action: "service.restart",
+        prev_state: None,
+        result: "indeterminate",
+        error_details: None,
+        started_at: at("2026-03-01T10:00:00Z"),
+        ended_at: Some(at("2026-03-01T10:00:05Z")),
+        outcome: None,
+    }
+}
+
+fn quarantine(operation_id: &str) -> ActionQuarantine {
+    ActionQuarantine {
+        target_type: "service".to_owned(),
+        target_id: "svc-1".to_owned(),
+        operation_id: operation_id.to_owned(),
+        reason: "indeterminate_outcome".to_owned(),
+        created_at: at("2026-03-01T10:00:05Z"),
+    }
+}
+
+/// The unique target index makes a second intent on one target the busy refusal.
+#[tokio::test]
+async fn a_second_intent_on_one_target_is_busy() {
+    let pool = memory().await;
+    let first = intent("op-1", at("2026-03-01T10:00:00Z"));
+    acquire_action_intent(&pool, &first).await.unwrap();
+
+    let refused = acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T10:00:01Z"))).await;
+    assert!(matches!(refused, Err(AcquireError::Busy)), "{refused:?}");
+    let held = get_action_intent_by_target(&pool, "service", "svc-1")
+        .await
+        .unwrap();
+    assert_eq!(held, Some(first));
+}
+
+/// The sweep reads only intents older than its cutoff, oldest first.
+#[tokio::test]
+async fn expired_intents_list_oldest_first() {
+    let pool = memory().await;
+    let mut later = intent("op-later", at("2026-03-01T10:00:02Z"));
+    later.target_id = "svc-2".to_owned();
+    let mut fresh = intent("op-fresh", at("2026-03-01T10:30:00Z"));
+    fresh.target_id = "svc-3".to_owned();
+    acquire_action_intent(&pool, &later).await.unwrap();
+    acquire_action_intent(&pool, &fresh).await.unwrap();
+    acquire_action_intent(&pool, &intent("op-early", at("2026-03-01T10:00:01Z")))
+        .await
+        .unwrap();
+
+    let expired = list_expired_action_intents(&pool, at("2026-03-01T10:15:00Z"))
+        .await
+        .unwrap();
+    let ids: Vec<&str> = expired
+        .iter()
+        .map(|row| row.operation_id.as_str())
+        .collect();
+    assert_eq!(ids, ["op-early", "op-later"]);
+}
+
+/// Settling claims the intent once: the second settler appends nothing, and the first quarantine
+/// stands.
+#[tokio::test]
+async fn settle_claims_the_intent_exactly_once() {
+    let pool = memory().await;
+    acquire_action_intent(&pool, &intent("op-1", at("2026-03-01T10:00:00Z")))
+        .await
+        .unwrap();
+
+    assert!(
+        settle_action(&pool, &settled("op-1"), Some(&quarantine("op-1")))
+            .await
+            .unwrap()
+    );
+    assert!(
+        !settle_action(&pool, &settled("op-1"), Some(&quarantine("op-other")))
+            .await
+            .unwrap(),
+        "a second settle claims nothing"
+    );
+
+    assert_eq!(
+        get_action_intent_by_target(&pool, "service", "svc-1")
+            .await
+            .unwrap(),
+        None,
+        "the lease is released"
+    );
+    assert_eq!(
+        audit_events::list_audit_events(&pool, 10, 0)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let blocked = get_action_quarantine(&pool, "service", "svc-1")
+        .await
+        .unwrap();
+    assert_eq!(blocked, Some(quarantine("op-1")));
+
+    // A later operation's quarantine does not replace the earliest unresolved one.
+    acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T11:00:00Z")))
+        .await
+        .unwrap();
+    assert!(
+        settle_action(&pool, &settled("op-2"), Some(&quarantine("op-2")))
+            .await
+            .unwrap()
+    );
+    let blocked = get_action_quarantine(&pool, "service", "svc-1")
+        .await
+        .unwrap();
+    assert_eq!(blocked.map(|row| row.operation_id), Some("op-1".to_owned()));
+}
+
+/// A failed append rolls the claim back: the intent stays for the sweep.
+#[tokio::test]
+async fn a_failed_append_keeps_the_intent() {
+    let pool = memory().await;
+    acquire_action_intent(&pool, &intent("op-1", at("2026-03-01T10:00:00Z")))
+        .await
+        .unwrap();
+    // An audit row already carrying the operation ID makes the append fail on its unique index.
+    audit_events::insert_audit_event(&pool, &settled("op-1"))
+        .await
+        .unwrap();
+
+    let failed = settle_action(&pool, &settled("op-1"), None).await;
+    assert!(
+        matches!(failed, Err(SettleError::Append { .. })),
+        "{failed:?}"
+    );
+    assert!(
+        get_action_intent_by_target(&pool, "service", "svc-1")
+            .await
+            .unwrap()
+            .is_some()
+    );
+}

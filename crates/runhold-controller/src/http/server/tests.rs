@@ -80,6 +80,55 @@ async fn an_ignored_body_is_never_waited_for() {
         .expect("a clean shutdown");
 }
 
+/// Decision 3, the ignored body, on the one write route that reads none: `POST
+/// /api/_debug/audit` declaring a 1 MiB body and sending none records its event and answers 201
+/// at once, and the connection is closed rather than kept for the body.
+#[tokio::test]
+async fn an_ignored_body_on_the_debug_audit_write_is_never_waited_for() {
+    use crate::api::Services;
+    use crate::http::auth::Authenticator;
+    use crate::http::router::{App, route_table};
+    let db = crate::db::testing::memory().await;
+    let options = TableOptions {
+        debug_endpoints: true,
+        metrics_path: None,
+    };
+    let router = App::new(
+        route_table(&options),
+        Authenticator::None,
+        Services::for_tests(db.clone(), crate::http::body::DEADLINE),
+    )
+    .into_router();
+    let (addr, server) = serve(router).await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    stream
+        .write_all(
+            b"POST /api/_debug/audit HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n\
+              Content-Length: 1048576\r\n\r\n",
+        )
+        .await
+        .expect("the head is sent");
+    let start = Instant::now();
+    let mut buffer = [0_u8; 1024];
+    let read = timeout_at(start + Duration::from_millis(500), stream.read(&mut buffer))
+        .await
+        .expect("the answer does not wait for the body")
+        .expect("a read");
+    let head = String::from_utf8_lossy(buffer.get(..read).unwrap_or_default()).into_owned();
+    assert!(head.starts_with("HTTP/1.1 201 Created\r\n"), "{head}");
+    let (closed, _) = read_to_close(&mut stream, Duration::from_millis(1500)).await;
+    assert!(closed, "the connection was kept open for the unread body");
+    assert!(start.elapsed() < Duration::from_millis(1500));
+    let rows = crate::db::repo::audit_events::list_audit_events(&db, 10, 0)
+        .await
+        .expect("the log reads");
+    assert_eq!(rows.len(), 1, "the event was recorded");
+    server
+        .shutdown(Instant::now() + Duration::from_secs(1))
+        .await
+        .expect("a clean shutdown");
+}
+
 /// The server's settings are difference 7's.
 #[test]
 fn the_settings_are_difference_sevens() {

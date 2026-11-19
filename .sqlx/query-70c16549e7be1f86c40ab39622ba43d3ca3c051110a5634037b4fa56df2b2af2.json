@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO audit_events (\n             operation_id, run_id, trigger, actor, target_type, target_id, target_name,\n             node_id, action, prev_state, result, error_details, started_at, ended_at, outcome\n         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 15
+    },
+    "nullable": []
+  },
+  "hash": "70c16549e7be1f86c40ab39622ba43d3ca3c051110a5634037b4fa56df2b2af2"
+}

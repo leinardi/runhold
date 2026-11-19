@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT operation_id AS \"operation_id!\", trigger, actor, target_type, target_id,\n                  target_name, node_id, action, prev_state, run_id, started_at\n           FROM action_intents\n           WHERE target_type = ? AND target_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "operation_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "operation_id"
+          }
+        }
+      },
+      {
+        "name": "trigger",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "trigger"
+          }
+        }
+      },
+      {
+        "name": "actor",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "actor"
+          }
+        }
+      },
+      {
+        "name": "target_type",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "target_name",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "target_name"
+          }
+        }
+      },
+      {
+        "name": "node_id",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "name": "prev_state",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "prev_state"
+          }
+        }
+      },
+      {
+        "name": "run_id",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "run_id"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "started_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0271a572fcfc3117e13aa891d877f907953fbf9be030600a464985937cf69148"
+}

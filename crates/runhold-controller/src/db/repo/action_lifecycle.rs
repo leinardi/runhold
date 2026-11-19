@@ -1,0 +1,373 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+//! The action lifecycle (`internal/db/queries/action_lifecycle.sql`,
+//! `internal/db/queries_action_lifecycle.go`): the intent that leases a target before an action
+//! is dispatched, the quarantine an unresolved outcome leaves, and the claim-append-delete
+//! transaction that settles both. The quarantine list and the acknowledgement are M5's.
+
+use jiff::Timestamp;
+use sqlx::{SqliteExecutor, SqlitePool};
+
+use super::audit_events::{self, NewAuditEvent};
+use crate::db::stamp::{self, StampError};
+
+#[cfg(test)]
+mod tests;
+
+/// An action about to be dispatched (`db.ActionIntent`): its row is the target's dispatch lease.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionIntent {
+    /// The operation's UUID, which its audit row will carry.
+    pub operation_id: String,
+    /// `manual`, `schedule` or `api_token`.
+    pub trigger: String,
+    /// Who asked.
+    pub actor: String,
+    /// What kind of object.
+    pub target_type: String,
+    /// Which one.
+    pub target_id: String,
+    /// Its name.
+    pub target_name: Option<String>,
+    /// Its node.
+    pub node_id: Option<String>,
+    /// The action.
+    pub action: String,
+    /// The before-state.
+    pub prev_state: Option<String>,
+    /// The maintenance run.
+    pub run_id: Option<String>,
+    /// When it started; stored to the second.
+    pub started_at: Timestamp,
+}
+
+/// A target blocked from dispatch until an operator acknowledges it (`db.ActionQuarantine`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionQuarantine {
+    /// What kind of object.
+    pub target_type: String,
+    /// Which one.
+    pub target_id: String,
+    /// The operation whose outcome was never resolved.
+    pub operation_id: String,
+    /// `indeterminate_outcome` or `orphaned_intent`.
+    pub reason: String,
+    /// When the block was recorded.
+    pub created_at: Timestamp,
+}
+
+/// Why [`acquire_action_intent`] took no lease.
+#[derive(Debug, thiserror::Error)]
+pub enum AcquireError {
+    /// Another operation already holds the target's lease (`ErrTargetBusy`).
+    #[error("target already has an action in flight")]
+    Busy,
+    /// The insert failed otherwise.
+    #[error("acquire action intent for {target_type}/{target_id}: {source}")]
+    Query {
+        /// The target's kind.
+        target_type: String,
+        /// The target.
+        target_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
+}
+
+/// Why a lifecycle row could not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum LifecycleError {
+    /// The query failed.
+    #[error(transparent)]
+    Query(#[from] sqlx::Error),
+    /// A stored stamp did not parse.
+    #[error(transparent)]
+    Stamp(#[from] StampError),
+}
+
+/// Why [`settle_action`] recorded nothing.
+#[derive(Debug, thiserror::Error)]
+pub enum SettleError {
+    /// The transaction could not start.
+    #[error("begin settle transaction: {0}")]
+    Begin(#[source] sqlx::Error),
+    /// The intent could not be claimed.
+    #[error("claim action intent {operation_id:?}: {source}")]
+    Claim {
+        /// The operation.
+        operation_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
+    /// The audit row could not be appended.
+    #[error("append audit event {operation_id:?}: insert audit event: {source}")]
+    Append {
+        /// The operation.
+        operation_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
+    /// The quarantine could not be recorded.
+    #[error("record quarantine for {target_type}/{target_id}: {source}")]
+    Quarantine {
+        /// The target's kind.
+        target_type: String,
+        /// The target.
+        target_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
+    /// The transaction could not commit.
+    #[error("commit settle transaction: {0}")]
+    Commit(#[source] sqlx::Error),
+}
+
+/// Records `intent` and, by doing so, takes the target's dispatch lease (`AcquireActionIntent`):
+/// the unique index on the target makes the insert the acquisition.
+///
+/// # Errors
+///
+/// [`AcquireError::Busy`] when another operation holds the lease; any other failure means the
+/// caller must not dispatch either, since an unrecordable mutation must not happen.
+pub async fn acquire_action_intent(
+    db: impl SqliteExecutor<'_>,
+    intent: &ActionIntent,
+) -> Result<(), AcquireError> {
+    let started_at = stamp::rfc3339(intent.started_at);
+    let inserted = sqlx::query!(
+        "INSERT INTO action_intents (
+             operation_id, trigger, actor, target_type, target_id, target_name, node_id,
+             action, prev_state, run_id, started_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        intent.operation_id,
+        intent.trigger,
+        intent.actor,
+        intent.target_type,
+        intent.target_id,
+        intent.target_name,
+        intent.node_id,
+        intent.action,
+        intent.prev_state,
+        intent.run_id,
+        started_at,
+    )
+    .execute(db)
+    .await;
+    match inserted {
+        Ok(_) => Ok(()),
+        Err(sqlx::Error::Database(database)) if database.is_unique_violation() => {
+            Err(AcquireError::Busy)
+        }
+        Err(source) => Err(AcquireError::Query {
+            target_type: intent.target_type.clone(),
+            target_id: intent.target_id.clone(),
+            source,
+        }),
+    }
+}
+
+/// The intent holding a target's lease (`GetActionIntentByTarget`); `None` when it is free.
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or the stored stamp does not parse.
+pub async fn get_action_intent_by_target(
+    db: impl SqliteExecutor<'_>,
+    target_type: &str,
+    target_id: &str,
+) -> Result<Option<ActionIntent>, LifecycleError> {
+    let row = sqlx::query!(
+        r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
+                  target_name, node_id, action, prev_state, run_id, started_at
+           FROM action_intents
+           WHERE target_type = ? AND target_id = ?"#,
+        target_type,
+        target_id,
+    )
+    .fetch_optional(db)
+    .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    Ok(Some(ActionIntent {
+        operation_id: row.operation_id,
+        trigger: row.trigger,
+        actor: row.actor,
+        target_type: row.target_type,
+        target_id: row.target_id,
+        target_name: row.target_name,
+        node_id: row.node_id,
+        action: row.action,
+        prev_state: row.prev_state,
+        run_id: row.run_id,
+        started_at: stamp::parse(&row.started_at)?,
+    }))
+}
+
+/// The intents started before `before`, oldest first: the sweep's input
+/// (`ListExpiredActionIntents`).
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or a stored stamp does not parse.
+pub async fn list_expired_action_intents(
+    db: impl SqliteExecutor<'_>,
+    before: Timestamp,
+) -> Result<Vec<ActionIntent>, LifecycleError> {
+    let before = stamp::rfc3339(before);
+    let rows = sqlx::query!(
+        r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
+                  target_name, node_id, action, prev_state, run_id, started_at
+           FROM action_intents
+           WHERE started_at < ?
+           ORDER BY started_at ASC"#,
+        before,
+    )
+    .fetch_all(db)
+    .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(ActionIntent {
+                operation_id: row.operation_id,
+                trigger: row.trigger,
+                actor: row.actor,
+                target_type: row.target_type,
+                target_id: row.target_id,
+                target_name: row.target_name,
+                node_id: row.node_id,
+                action: row.action,
+                prev_state: row.prev_state,
+                run_id: row.run_id,
+                started_at: stamp::parse(&row.started_at)?,
+            })
+        })
+        .collect()
+}
+
+/// A target's quarantine (`GetActionQuarantine`); `None` when it is not blocked.
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or the stored stamp does not parse.
+pub async fn get_action_quarantine(
+    db: impl SqliteExecutor<'_>,
+    target_type: &str,
+    target_id: &str,
+) -> Result<Option<ActionQuarantine>, LifecycleError> {
+    let row = sqlx::query!(
+        r#"SELECT target_type AS "target_type!", target_id AS "target_id!", operation_id,
+                  reason, created_at
+           FROM action_quarantines
+           WHERE target_type = ? AND target_id = ?"#,
+        target_type,
+        target_id,
+    )
+    .fetch_optional(db)
+    .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    Ok(Some(ActionQuarantine {
+        target_type: row.target_type,
+        target_id: row.target_id,
+        operation_id: row.operation_id,
+        reason: row.reason,
+        created_at: stamp::parse(&row.created_at)?,
+    }))
+}
+
+/// The claim-append-delete primitive, the only way an in-flight action's outcome is recorded
+/// (`SettleAction`): in one transaction, the intent is claimed (deleted, guarded on it still
+/// existing), exactly one audit row is appended and, when the outcome demands one, the target is
+/// quarantined. `false` means another settler claimed the intent first: nothing was written.
+///
+/// The live operation and the sweep both run this same transaction, so a completing action
+/// racing the sweep can never append twice for one operation.
+///
+/// # Errors
+///
+/// [`SettleError`] naming the step that failed; the transaction is rolled back.
+pub async fn settle_action(
+    db: &SqlitePool,
+    event: &NewAuditEvent<'_>,
+    quarantine: Option<&ActionQuarantine>,
+) -> Result<bool, SettleError> {
+    let mut transaction = db.begin().await.map_err(SettleError::Begin)?;
+    let claimed = sqlx::query!(
+        "DELETE FROM action_intents WHERE operation_id = ?",
+        event.operation_id,
+    )
+    .execute(&mut *transaction)
+    .await
+    .map_err(|source| SettleError::Claim {
+        operation_id: event.operation_id.to_owned(),
+        source,
+    })?
+    .rows_affected();
+    if claimed == 0 {
+        // Settled already by whoever won: the empty transaction ends, and nothing is appended.
+        transaction.commit().await.map_err(SettleError::Commit)?;
+        return Ok(false);
+    }
+    audit_events::insert_audit_event(&mut *transaction, event)
+        .await
+        .map_err(|source| SettleError::Append {
+            operation_id: event.operation_id.to_owned(),
+            source,
+        })?;
+    if let Some(quarantine) = quarantine {
+        upsert_action_quarantine(&mut *transaction, quarantine)
+            .await
+            .map_err(|source| SettleError::Quarantine {
+                target_type: quarantine.target_type.clone(),
+                target_id: quarantine.target_id.clone(),
+                source,
+            })?;
+    }
+    transaction.commit().await.map_err(SettleError::Commit)?;
+    Ok(true)
+}
+
+/// Blocks the target (`UpsertActionQuarantine`). An existing block stands: the earliest
+/// unresolved operation is the one an operator needs to investigate.
+async fn upsert_action_quarantine(
+    db: impl SqliteExecutor<'_>,
+    quarantine: &ActionQuarantine,
+) -> Result<(), sqlx::Error> {
+    let created_at = stamp::rfc3339(quarantine.created_at);
+    sqlx::query!(
+        "INSERT INTO action_quarantines (target_type, target_id, operation_id, reason, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(target_type, target_id) DO NOTHING",
+        quarantine.target_type,
+        quarantine.target_id,
+        quarantine.operation_id,
+        quarantine.reason,
+        created_at,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

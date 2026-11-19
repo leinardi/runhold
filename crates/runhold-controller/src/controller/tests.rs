@@ -21,14 +21,26 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use std::sync::Arc;
+use std::future::Future;
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use clock::FakeClock;
+use tokio::time::Instant;
 
-use super::{CONFIG_EXIT_CODE, RunError, prepare, run};
-use crate::config::ControllerConfig;
+use super::{CONFIG_EXIT_CODE, Controller, RunError, prepare, run, services};
+use crate::audit::sink::{Delivery, DeliveryError, Sink};
+use crate::audit::{AuditPublisher as _, Event, SinkAuditor};
+use crate::clientip::Resolver;
+use crate::config::{AuthMode, ControllerConfig};
 use crate::db::{self, DbError};
+use crate::dispatcher::{Caller, Tracker};
+use crate::http::auth::Authenticator;
 use crate::http::router::TableOptions;
+use crate::http::server;
+use crate::shutdown::{self, Budgets, Step, StepError, Target};
 
 /// What `prepare` answered and wrote.
 fn prepared(args: &[&str], environment: &[(&str, &str)]) -> (Option<ExitCode>, String, String) {
@@ -147,5 +159,243 @@ async fn an_unusable_credential_file_stops_startup_before_the_database() {
     assert!(
         !directory.path().join("runhold.db").exists(),
         "the database was opened"
+    );
+}
+
+/// Short real budgets (Go's `testBudgets`): the shutdown tests assert order and proportion, and a
+/// few hundred milliseconds keep both observable without a slow suite.
+const BUDGETS: Budgets = Budgets {
+    grace: Duration::from_millis(800),
+    terminal: Duration::from_millis(100),
+    reserve: Duration::from_millis(400),
+};
+
+/// The controller as `serve` assembles it, on a fresh database: the real services (hub, tracker,
+/// dispatcher, auditor on `sinks`) and the HTTP server on a loopback port, whose address is
+/// returned with it.
+async fn started(sinks: Option<SinkAuditor>) -> (Controller, SocketAddr) {
+    let mut config = ControllerConfig::default();
+    config.auth.mode = AuthMode::None;
+    let clock = crate::hub::testing::test_clock();
+    let database = db::testing::memory().await;
+    let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
+    let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
+    let services = services(&config, &clock, &database, &clients, sinks);
+    let listener = server::listen("127.0.0.1:0")
+        .await
+        .expect("a loopback listener");
+    let addr = listener.local_addr().expect("its address");
+    let controller = Controller::start(services, checks, &TableOptions::default(), Some(listener));
+    (controller, addr)
+}
+
+/// The controller's tracker.
+fn tracker(controller: &Controller) -> &Tracker {
+    controller.tracker.as_ref().expect("a tracker")
+}
+
+/// Whether `tracker` still admits an operation; one admitted is released at once.
+fn admits(tracker: &Tracker) -> bool {
+    tracker
+        .detach(Caller::from_identity(None, ""), Duration::ZERO)
+        .is_ok()
+}
+
+/// The real controller's steps, each noted as it starts with what the steps before it left.
+struct Watched<'c> {
+    controller: &'c Controller,
+    addr: SocketAddr,
+    steps: Mutex<Vec<&'static str>>,
+}
+
+impl Watched<'_> {
+    fn note(&self, step: &'static str) {
+        self.steps.lock().expect("lock poisoned").push(step);
+    }
+}
+
+impl Target for Watched<'_> {
+    fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        self.note("terminal");
+        self.controller.stop_terminal(deadline)
+    }
+
+    fn stop_maintenance(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        self.note("maintenance");
+        self.controller.stop_maintenance(deadline)
+    }
+
+    fn stop_notifications(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        self.note("notifications");
+        self.controller.stop_notifications(deadline)
+    }
+
+    async fn shutdown_http(&self, deadline: Instant) -> Result<(), StepError> {
+        self.note("http");
+        assert!(
+            tokio::net::TcpStream::connect(self.addr).await.is_ok(),
+            "the server stopped accepting before its step"
+        );
+        self.controller.shutdown_http(deadline).await
+    }
+
+    fn close_admission(&self) {
+        self.note("close_admission");
+        assert!(
+            admits(tracker(self.controller)),
+            "admission closed before its step"
+        );
+        self.controller.close_admission();
+    }
+
+    async fn drain_agent_sessions(&self, deadline: Instant) -> Result<(), StepError> {
+        self.note("drain");
+        assert!(
+            !admits(tracker(self.controller)),
+            "the drain ran with admission open"
+        );
+        assert!(
+            tokio::net::TcpStream::connect(self.addr).await.is_err(),
+            "the drain ran with the server still accepting"
+        );
+        self.controller.drain_agent_sessions(deadline).await
+    }
+
+    async fn wait_operations(&self, deadline: Instant) -> Result<(), StepError> {
+        self.note("wait");
+        self.controller.wait_operations(deadline).await
+    }
+
+    async fn close_auditor(&self, deadline: Instant) -> Result<(), StepError> {
+        self.note("auditor");
+        assert!(
+            tracker(self.controller).open_operations().is_empty(),
+            "the auditor closed with operations open"
+        );
+        self.controller.close_auditor(deadline).await
+    }
+}
+
+/// The sequence over the real controller runs every step in decision 4's order, each after
+/// what the one before it promised: the server serving until its step and refusing after it,
+/// admission open until its step and closed for the drain, nothing open for the auditor close.
+///
+/// Go: `TestRunShutdown_Order`
+#[tokio::test]
+async fn the_real_controller_shuts_down_in_order() {
+    let (controller, addr) = started(None).await;
+    let watched = Watched {
+        controller: &controller,
+        addr,
+        steps: Mutex::default(),
+    };
+    shutdown::run(&watched, BUDGETS)
+        .await
+        .expect("the shutdown is clean");
+    assert_eq!(
+        *watched.steps.lock().expect("lock poisoned"),
+        [
+            "terminal",
+            "maintenance",
+            "notifications",
+            "http",
+            "close_admission",
+            "drain",
+            "wait",
+            "auditor"
+        ]
+    );
+}
+
+/// An operation still open at the deadline is named by the real tracker's wait, and the
+/// sequence still returns within its budget.
+///
+/// Go: `TestRunShutdown_OperationOpenAtTheDeadlineIsNamed`
+#[tokio::test]
+async fn the_real_controller_names_an_operation_open_at_the_deadline() {
+    let (controller, _) = started(None).await;
+    let stuck = tracker(&controller)
+        .detach(Caller::from_identity(None, ""), Duration::from_secs(60))
+        .expect("admission is open");
+    stuck.label("op-stuck");
+    let began = Instant::now();
+    let stopped = shutdown::run(&controller, BUDGETS)
+        .await
+        .expect_err("the operation is still open");
+    let elapsed = began.elapsed();
+    drop(stuck);
+    assert_eq!(stopped.failures.len(), 1, "{stopped}");
+    assert_eq!(
+        stopped.failed(Step::Operations),
+        Some(&StepError::Failed(
+            "operations still open (op-stuck): context deadline exceeded".to_owned()
+        ))
+    );
+    assert!(
+        elapsed < BUDGETS.grace + Duration::from_secs(1),
+        "the shutdown took {elapsed:?}"
+    );
+}
+
+/// A sink whose every delivery hangs until it is interrupted, noting that one started.
+#[derive(Debug, Default)]
+struct Hanging(AtomicBool);
+
+impl Sink for Hanging {
+    fn name(&self) -> &'static str {
+        "hanging"
+    }
+
+    fn target(&self) -> &'static str {
+        "nowhere"
+    }
+
+    fn deliver<'a>(&'a self, _event: &'a Event) -> Delivery<'a> {
+        self.0.store(true, Ordering::SeqCst);
+        Box::pin(std::future::pending())
+    }
+
+    fn timed_out(&self) -> DeliveryError {
+        DeliveryError("timed out".to_owned())
+    }
+}
+
+/// A sink delivery still hanging at the deadline is interrupted, so the real controller's
+/// shutdown returns within the drain budget; the close reports the interruption itself, in Go's
+/// words, rather than as the step's cut (decision 8, finding 135).
+///
+/// Go: `TestRunShutdown_HangingSinkDeliveryIsInterrupted`
+#[tokio::test]
+async fn the_real_controller_interrupts_a_hanging_sink_delivery() {
+    let clock = crate::hub::testing::test_clock();
+    let hanging = Arc::new(Hanging::default());
+    let sinks = SinkAuditor::new(vec![Arc::clone(&hanging) as _], &clock);
+    let (controller, _) = started(Some(sinks)).await;
+    controller
+        .auditor
+        .as_ref()
+        .expect("an auditor")
+        .publish_audit(&crate::audit::tests::event("container.restart"));
+    crate::hub::testing::wait_for(Duration::from_secs(5), "the delivery", || {
+        hanging.0.load(Ordering::SeqCst)
+    })
+    .await;
+    let began = Instant::now();
+    let stopped = shutdown::run(&controller, BUDGETS)
+        .await
+        .expect_err("the delivery was interrupted");
+    let elapsed = began.elapsed();
+    assert!(
+        elapsed < BUDGETS.grace + Duration::from_millis(500),
+        "the hanging delivery outlived the drain budget: {elapsed:?}"
+    );
+    assert!(!admits(tracker(&controller)), "admission is closed");
+    assert_eq!(stopped.failures.len(), 1, "{stopped}");
+    assert_eq!(
+        stopped.failed(Step::Auditor),
+        Some(&StepError::Failed(
+            "audit sink delivery interrupted at close (1 sinks): context deadline exceeded"
+                .to_owned()
+        ))
     );
 }
