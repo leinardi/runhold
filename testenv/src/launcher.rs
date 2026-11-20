@@ -678,9 +678,9 @@ pub struct ControllerLaunch<'binary> {
     /// Sets [`ENV_DEBUG_ENDPOINTS`].
     pub debug_endpoints: bool,
     /// Top-level YAML sections appended to the config as given (`terminal:`, `maintenance:`,
-    /// `registries:`): Go's `controllerOpts` config structs, written as the loader reads them. It
-    /// must not repeat a section the launch writes (`server`, `db`, `auth`, and `agents` when
-    /// [`ControllerLaunch::ping`] is set).
+    /// `registries:`, `audit:`): Go's `controllerOpts` config structs, written as the loader reads
+    /// them. It must not repeat a section the launch writes (`server`, `db`, `auth`, and `agents`
+    /// when [`ControllerLaunch::ping`] is set).
     pub extra_config: String,
     /// The database to open instead of a fresh one in the launch's own directory: a test that
     /// restarts a controller on the state an earlier one left (its audit trail, say) names the

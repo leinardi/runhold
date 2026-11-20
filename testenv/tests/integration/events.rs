@@ -17,18 +17,17 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The live Docker event stream and the collector's start-up ordering
-//! (`test/integration/stream_test.go`): the agent forwards each daemon event as `docker.event`,
-//! which the controller republishes on `/api/stream/events`, never an exec action; and a
-//! container started while the agent comes up is collected.
-//!
-//! Go's `TestStream_InventoryEvents` writes its audit row through the controller's debug endpoint
-//! and involves no agent: it is a controller-domain test, ported in M5.
+//! The browser event stream and the collector's start-up ordering
+//! (`test/integration/stream_test.go`): an audit row is published as `audit.event`; the agent
+//! forwards each daemon event as `docker.event`, which the controller republishes on
+//! `/api/stream/events`, never an exec action; and a container started while the agent comes up
+//! is collected.
 
 use std::time::Duration;
 
 use bollard::models::{ContainerCreateBody, HealthConfig};
 use bollard::query_parameters::StopContainerOptions;
+use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 use testenv::api::Api;
@@ -55,6 +54,10 @@ const MIN_PROBES_IN_WINDOW: usize = 3;
 /// The prefix of [`Stream::read_until`]'s error when its timeout elapsed with nothing picked:
 /// the end of the negative window, where any other read error fails the test.
 const NOTHING_PICKED: &str = "no frame picked within";
+
+/// Go's 5 s `wsCtx` of `TestStream_InventoryEvents`: the dial, the write and the read for its
+/// `audit.event`.
+const AUDIT_EVENT_WAIT: Duration = Duration::from_secs(5);
 
 /// A `docker.event` frame's payload, as Go's test reads it.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -106,6 +109,40 @@ async fn controller_with_nodes(test: &TestHandle) -> Result<(Api, String), Fatal
     })
     .await?;
     Ok((api, agent_id))
+}
+
+/// Go: `TestStream_InventoryEvents`.
+pub async fn inventory_events(test: TestHandle) -> TestResult {
+    let api = start_controller(
+        &test,
+        &ControllerOpts {
+            debug_endpoints: true,
+            ..ControllerOpts::default()
+        },
+    )
+    .await?;
+    let ctx = test.ctx().with_timeout(AUDIT_EVENT_WAIT);
+    let mut stream = Stream::events(&ctx, &api).await.or_fatal(&test)?;
+
+    // The audit publisher puts the debug write's row on the event bus.
+    let (status, body) = api
+        .call(&ctx, Method::POST, "/api/_debug/audit", None)
+        .await
+        .or_fatal(&test)?;
+    if status != 201 {
+        return Err(test.fatal(format!("debug audit write: {status}, want 201: {body}")));
+    }
+
+    stream
+        .read_until(&ctx, AUDIT_EVENT_WAIT, |frame| {
+            (frame["type"] == "audit.event").then_some(())
+        })
+        .await
+        .map_err(|error| {
+            test.fatal(format!(
+                "expected audit.event on WS stream after debug audit write: {error}"
+            ))
+        })
 }
 
 /// Go: `TestStream_DockerEvents`.

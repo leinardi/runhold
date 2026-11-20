@@ -61,9 +61,10 @@ pub struct ControllerOpts {
     pub ping: Option<Ping>,
     /// Sets `RUNHOLD_DEBUG_ENDPOINTS`, which gates `/api/_debug/audit`.
     pub debug_endpoints: bool,
-    /// Go's `terminal`, `maintenance`, `notifications` and `registries` options, as top-level
-    /// YAML sections of the config (`terminal:\n  enabled: true\n`); never `server`, `db`,
-    /// `auth`, nor `agents` with `ping` set.
+    /// Go's `terminal`, `maintenance`, `notifications` and `registries` options, and the audit
+    /// sinks Go's `auditor` option builds, as top-level YAML sections of the config
+    /// (`terminal:\n  enabled: true\n`); never `server`, `db`, `auth`, nor `agents` with `ping`
+    /// set.
     pub extra_config: String,
     /// The database file, for a test that restarts a controller on the state an earlier one
     /// left; `None` opens a fresh one.

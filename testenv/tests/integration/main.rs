@@ -72,6 +72,8 @@ mod stats;
 mod terminal;
 mod terminal_sessions;
 mod terminal_teardown;
+// Suite: audit export.
+mod audit_sink;
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -183,6 +185,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestLogs_AgentOwn",
         run: |test| Box::pin(logs::agent_own(test)),
+    },
+    Test {
+        name: "TestStream_InventoryEvents",
+        run: |test| Box::pin(events::inventory_events(test)),
     },
     Test {
         name: "TestStream_DockerEvents",
@@ -314,6 +320,11 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestTerminal_StopLeavesNoShell",
         run: |test| Box::pin(terminal_teardown::stop_leaves_no_shell(test)),
+    },
+    // Suite: audit export.
+    Test {
+        name: "TestAudit_WebhookSink",
+        run: |test| Box::pin(audit_sink::webhook_sink(test)),
     },
 ];
 

@@ -20,10 +20,10 @@
 //! The test environment: rust-common's `testenv-core` harness, the DinD Swarm, and what the
 //! black-box integration suite needs to run the controller and agent binaries as processes (the
 //! launcher, the identity check, the run mode and its manifest check, the API client with its
-//! completion reads, the browser streams, a test registry and a fake agent). Everything that
-//! reaches a daemon, a process or a socket sits behind the `integration` feature; the names and
-//! labels a run uses ([`config`]) need neither and always compile, so their test runs in a plain
-//! `cargo test`.
+//! completion reads, the browser streams, a test registry, a webhook receiver and a fake agent).
+//! Everything that reaches a daemon, a process or a socket sits behind the `integration` feature;
+//! the names and labels a run uses ([`config`]) need neither and always compile, so their test
+//! runs in a plain `cargo test`.
 
 #[cfg(feature = "integration")]
 pub mod api;
@@ -48,6 +48,8 @@ pub mod registry;
 pub mod stream;
 #[cfg(feature = "integration")]
 pub mod wait;
+#[cfg(feature = "integration")]
+pub mod webhook;
 
 #[cfg(feature = "integration")]
 pub use cluster::{

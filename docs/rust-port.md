@@ -377,6 +377,58 @@ actions answered earlier are polled. A new action adds its row here.
 swap limit, skips on the harness's `docker:27.5-dind` (API 1.47) under Go's own condition; the
 `service.restart` row does not depend on it.
 
+### Rust controller manifest (frozen in M4 phase 9)
+
+`testenv/manifests/rust-controller.txt` is the manifest of the two Rust controller cells,
+rust-controller/go-agent and rust/rust, at the end of M4. It lists the eleven tests that M4's routes
+let run and pass:
+
+- `TestController_Healthz`, `TestAgent_Enrollment`, `TestAgent_PingPongKeepsSessionOnline`,
+  `TestHarness_FakeAgentHello`;
+- `TestInventory_ContainerState`, `TestInventory_MovedTagKeepsDeclaredReference`;
+- `TestStream_InventoryEvents`, `TestStream_DockerEvents`, `TestStream_ExecEventsAreNotForwarded`,
+  `TestStream_ContainerStartedAtAgentStartIsCollected`;
+- `TestAudit_WebhookSink`.
+
+The three `TestTerminal_*` tests are not in it: they read their audit records through
+`GET /api/audit`, pending until M5, and join the manifest with the M5 commit that ports that route
+(finding 142). The runner's manifest check (decision 9) fails a cell when a listed test is missing,
+skipped or failed, or an unlisted test ran. Every other test of the suite is below, with the
+pending route it waits for: an authorized call to a pending route answers 501 (decision 5), so the
+test fails where it wants M5's handler. The route named is the first 501 each test met on rust/rust
+in phase 9's survey run of the whole suite (`target/portgen-phase9/`); a test may need more pending
+routes after it. The twelve tests that start no controller pass on any cell and stay out: they
+exercise no Rust controller code and would only add cell time (finding 143).
+
+| Test | M5 route it waits for |
+| --- | --- |
+| `TestCluster_SwarmSmoke` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
+| `TestHarness_SweepKeepsRetained` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
+| `TestAuth_RolesAndTokens` | `POST /api/services/{id}/restart`: the admin's call gets 501, where the test wants M5's handler answering 404 |
+| `TestInventory_NodesAndAudit` | `GET /api/audit` |
+| `TestInventory_Read` | `GET /api/services` (then the other inventory lists) |
+| `TestAgent_DockerUnavailableAtStartup` | `GET /api/problems` |
+| `TestHarness_SuiteHelpers` | `POST /api/containers/{id}/logs` |
+| `TestDocker_NamesRefuseEscapedCharacters` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
+| `TestLogs_Basic`, `TestLogs_TailSinceUntilAndDriver` | `POST /api/containers/{id}/logs` |
+| `TestLogs_Service`, `TestLogs_ServiceSinceUntil`, `TestLogs_ServiceUnreadableDriver` | `POST /api/services/{id}/logs` |
+| `TestLogs_AgentOwn` | `POST /api/agents/{agentId}/logs` |
+| `TestWorkloads_ComposeProjection` | `GET /api/workloads` |
+| `TestWorkloads_SwarmServiceCreatedAt` | `GET /api/services/{id}` |
+| `TestSwapBytes_SurviveRestartAndRefresh` | `GET /api/services`, past Go's skip on an engine API older than 1.52, which it takes on every cell |
+| `TestComposeCLI_*` (nine tests) | none: the Compose CLI and the DinD engine, no controller; they exercise no Rust controller code, so they stay out (finding 143) |
+| `TestCompose_DigestRefresh`, `TestCompose_RefreshRefusesUnconfiguredProject` | `GET /api/workloads` |
+| `TestActions_RestartRemove`, `TestActions_ProtectLabel` | `GET /api/services` |
+| `TestActions_ContainerLifecycle` | `POST /api/containers/{id}/restart` |
+| `TestActions_ResourceRemoval` | `GET /api/networks/{id}` |
+| `TestDigestRefresh_SwarmService` | `GET /api/services` |
+| `TestPrune_NodeOnRequest` | `POST /api/nodes/{id}/prune` |
+| `TestInspect_RecordsNoAudit` | `GET /api/configs/{id}` |
+| `TestEngineInspect_DescribesTheEngineOnAnyNode` | `GET /api/nodes/{id}/inspect` |
+| `TestLegacyNetworks_ServiceUpdateRefused` | `GET /api/services` |
+| `TestStats_OnDemand` | `GET /api/audit` |
+| `TestTerminal_Session`, `TestTerminal_DetachedSessions`, `TestTerminal_StopLeavesNoShell` | `GET /api/audit` (finding 142) |
+
 ## Cleanup ledger
 
 Changes collected during the port and made after the cutover. Rows owned by M7 phase 3 are made
@@ -544,6 +596,7 @@ observable effect gets a row.
 | 140 | 2026-11-19 | Go's `TestAttach_ReplayTruncatedIsReported` delivers six chunks at once and relies on goroutine scheduling to let the browser read between them. On tokio's current-thread runtime the actor takes all six before the reader runs and detaches it as slow. | Fixed fallback: the port delivers and reads one chunk at a time; the replay and its `replay_truncated` flag are asserted as in Go. The race tests run on a multi-threaded runtime, as Go's run on goroutines. | M4 phase 7 |
 | 141 | 2026-11-19 | The terminal close (`terminal::shutdown`, `Manager::close`) splits its budget into the orderly phase and the audit drain (`budgets`), and the drain's share runs to the step's deadline. When the orderly phase overran, the sequence's cut at that deadline (decision 4) won the race: the close was dropped mid-drain, so its `CloseError` was never reported and the audit and lifecycle tokens were never cancelled, which Go's close, never cut, always does. | Fixed: the drain ends at its share or `shutdown::CLOSE_MARGIN` (100 ms, finding 135's margin, now shared) before the deadline, whichever comes first, so the close reports in time; and a drop guard cancels both tokens, in Go's order, whether the close returns or is dropped. The one difference left is finding 135's: a drain still running is cut 100 ms before the step's deadline, where Go's ran its full share. Tests: `terminal/tests/close.rs` `close_reports_a_stuck_drain_before_the_step_is_cut` and `a_dropped_close_still_cancels_its_tokens`, both failing without the fix. | M4 phase 8 |
 | 142 | 2026-11-19 | The plan's phase 8 adds `TestTerminal_Session`, `TestTerminal_DetachedSessions` and `TestTerminal_StopLeavesNoShell` to the Rust controller cells' manifest, but each reads its audit records through `GET /api/audit` (`action`, `target_id`, `since`, `limit`), which M5 ports (finding 5, M5 phase 2; `internal/api/audit`, 330 lines, with search and export), so on both Rust controller cells every subtest that waits for a `terminal.*` record fails on the 501 after 30 s; the terminal flows themselves pass up to that wait. The three `TestStream_*` pass on both cells. | Maintainer's decision: deferred to M5. The manifest gains only the three `TestStream_*` tests; the three `TestTerminal_*` join it with the M5 commit that ports `GET /api/audit`, so phase 9's frozen manifest leaves them out. | M4 phase 8 (manifest); M5 phase 2 |
+| 143 | 2026-11-20 | Phase 9's survey ran the whole suite on rust/rust with no manifest. Fifteen tests outside the frozen manifest passed: `TestInventory_ContainerState` and `TestInventory_MovedTagKeepsDeclaredReference`, which read only `GET /api/containers` (ported in phase 8); `TestHarness_FakeAgentHello`, on enrollment, the agent socket and `GET /api/agents`; and twelve that start no controller, `TestCluster_SwarmSmoke`, `TestHarness_SweepKeepsRetained`, `TestDocker_NamesRefuseEscapedCharacters` and the nine `TestComposeCLI_*`. The plan has every unlisted test name the M5 route it waits for, and none of these waits for one. | Maintainer's decision: the three that run the controller join the frozen manifest, which holds eleven names. The twelve that start no controller stay out: they exercise no Rust controller code and would only add cell time, and the manifest table says so. | M4 phase 9 |
 
 ## API map
 
@@ -645,7 +698,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestStream_DockerEvents` (`stream_test.go`) | `testenv/tests/integration/events.rs` `docker_events` |  |
 | `TestStream_ExecEventsAreNotForwarded` (`stream_test.go`) | `events.rs` `exec_events_are_not_forwarded`: the quiet window, the stop and the read until `die` run in order, where Go stops the container from a timer |  |
 | `TestStream_ContainerStartedAtAgentStartIsCollected` (`stream_test.go`) | `events.rs` `container_started_at_agent_start_is_collected`; the container is created once the agent is online, a looser race than Go's |  |
-| `TestStream_InventoryEvents` (`stream_test.go`) | — | A controller-domain test (its audit row is written through the debug endpoint, no agent involved): M5 |
+| `TestStream_InventoryEvents` (`stream_test.go`) | `events.rs` `inventory_events`: the debug audit write, then `audit.event` on `/api/stream/events` within Go's 5 s |  |
 | `TestWorkloads_ComposeProjection` (`workloads_test.go`) | `testenv/tests/integration/workloads.rs` `compose_projection` |  |
 | `TestWorkloads_SwarmServiceCreatedAt` (`workloads_test.go`) | `workloads.rs` `swarm_service_created_at`, through `GET /api/services/{id}` where Go reads the stored row |  |
 | `TestSwapBytes_SurviveRestartAndRefresh` (`swap_bytes_test.go`) | `testenv/tests/integration/swap_bytes.rs` `survive_restart_and_refresh`, with Go's skip on an engine API older than 1.52 kept (it skips on the harness's `docker:27.5-dind`) |  |
@@ -668,7 +721,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestPrune_LockedByDigestRefresh`, `TestPrune_NodeOfflineAgentIsRefused`, `TestPrune_ScheduledJob` (`prune_test.go`) | — | The controller's prune scheduling and refusals: M5 |
 | `TestRelease_Detection`, `TestRelease_PrivateRegistry` (`release_test.go`) | — | Controller-domain suites: M5 |
 | `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` (`resource_consumers_test.go`) | — | Controller-domain suites: M5 |
-| `TestAudit_WebhookSink` (`audit_sink_test.go`) | — | A controller-domain suite: M5 |
+| `TestAudit_WebhookSink` (`audit_sink_test.go`) | `testenv/tests/integration/audit_sink.rs` `webhook_sink`: the sink from the controller's `audit.sinks` config, where Go builds the sink auditor in process; the receiver is `testenv::webhook::WebhookReceiver` on the host loopback, adapted from Go's `newWebhookSink` |  |
 | (none: `inventory.refresh`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inventory_refresh_calls_trigger` only | No controller route sends `inventory.refresh` (`executor.go:208` is its only reader), so it has no black-box path (finding 92); M5 adds one if a route appears |
 | `TestParse` (`internal/image/ref_test.go`) | `crates/runhold-protocol/src/image/mod.rs` `parse_cases` |  |
 | `TestIsSameReferenceUpgrade` (`internal/image/ref_test.go`) | `crates/runhold-protocol/src/image/mod.rs` `is_same_reference_upgrade_cases` |  |
