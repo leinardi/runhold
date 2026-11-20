@@ -107,6 +107,16 @@ pub enum Handler {
     StreamTickets,
     /// `POST /api/agents/{agentId}/revoke`.
     AgentsRevoke,
+    /// `GET /api/audit`.
+    AuditList,
+    /// `GET /api/audit/export`.
+    AuditExport,
+    /// `GET /api/audit/{operationId}`.
+    AuditGet,
+    /// `GET /api/quarantines`.
+    QuarantinesList,
+    /// `POST /api/quarantines/{targetType}/{targetId}/acknowledge`.
+    QuarantinesAcknowledge,
     /// `GET /api/stream/terminal`: the browser's terminal socket.
     TerminalStream,
     /// `GET /api/terminal/sessions`.

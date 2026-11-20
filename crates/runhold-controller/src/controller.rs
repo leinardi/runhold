@@ -333,6 +333,13 @@ fn services(
             dispatcher.clone(),
             Some(projector),
         ),
+        audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
+        quarantines: api::quarantines::Handler::new(
+            database.clone(),
+            Arc::clone(&publisher),
+            tracker.clone(),
+            Arc::clone(clock),
+        ),
         revoke: agents::Revoker::new(
             database.clone(),
             hub.clone(),

@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT target_type AS \"target_type!\", target_id AS \"target_id!\", operation_id,\n                  reason, created_at\n           FROM action_quarantines\n           ORDER BY created_at ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "target_type!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_quarantines",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_quarantines",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "operation_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_quarantines",
+            "name": "operation_id"
+          }
+        }
+      },
+      {
+        "name": "reason",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_quarantines",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_quarantines",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "980fb1b2fe2cfd32b23d4f7a76fa022ab8c8ac040227d35384e9d5632fe31ffc"
+}

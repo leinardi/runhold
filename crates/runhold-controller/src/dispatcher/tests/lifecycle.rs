@@ -36,17 +36,12 @@ use crate::db::repo::action_lifecycle::{self, ActionQuarantine};
 use crate::db::repo::audit_events::NewAuditEvent;
 use crate::dispatcher::{DispatchError, INTENT_EXPIRY};
 
-/// Clears a target's quarantine as the acknowledgement will (`DeleteActionQuarantine` is M5's,
-/// so the seed is plain SQL).
+/// Clears a target's quarantine with the acknowledgement's own delete
+/// (`DeleteActionQuarantine`).
 async fn acknowledge(db: &sqlx::SqlitePool, target_type: TargetType, target_id: &str) -> bool {
-    sqlx::query("DELETE FROM action_quarantines WHERE target_type = ? AND target_id = ?")
-        .bind(target_type.as_str())
-        .bind(target_id)
-        .execute(db)
+    action_lifecycle::delete_action_quarantine(db, target_type.as_str(), target_id)
         .await
         .expect("the quarantine is cleared")
-        .rows_affected()
-        > 0
 }
 
 /// One compose case: what the agent reports, and what the row must say.

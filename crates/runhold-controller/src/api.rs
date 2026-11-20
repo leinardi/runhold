@@ -22,9 +22,11 @@
 //! ([`common`], Go's `apierr`), and each resource's handlers as the phase that ports it adds them.
 
 pub mod agents;
+pub mod audit;
 pub mod common;
 pub mod containers;
 pub mod nodes;
+pub mod quarantines;
 pub mod stream;
 pub mod terminal;
 
@@ -42,6 +44,10 @@ pub struct Services {
     pub nodes: nodes::Handler,
     /// The container reads and the container inspect.
     pub containers: containers::Handler,
+    /// The audit log's reads and its export.
+    pub audit: audit::Handler,
+    /// The quarantine list and the acknowledgement.
+    pub quarantines: quarantines::Handler,
     /// The ticket route.
     pub tickets: stream::Tickets,
     /// The event stream.
@@ -115,6 +121,12 @@ impl Services {
             Arc::new(crate::metrics::Noop),
             Arc::clone(&clock),
         );
+        let quarantines = quarantines::Handler::new(
+            db.clone(),
+            Arc::clone(&publisher),
+            tracker.clone(),
+            Arc::clone(&clock),
+        );
         let revoke = agents::Revoker::new(
             db.clone(),
             hub.clone(),
@@ -141,6 +153,8 @@ impl Services {
         Self {
             nodes: nodes::Handler::new(db.clone(), Self::TEST_DISK_STALE_AFTER, Arc::clone(&clock)),
             containers: containers::Handler::new(db.clone(), dispatcher.clone(), Some(projector)),
+            audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
+            quarantines,
             revoke,
             terminal,
             auditor,

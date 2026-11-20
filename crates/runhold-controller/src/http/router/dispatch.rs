@@ -78,6 +78,19 @@ pub(super) async fn run(
             let agent_id = params.first().copied().unwrap_or_default();
             services.revoke.revoke(identity.as_ref(), agent_id).await
         }
+        Handler::AuditList => services.audit.list(head.uri.query()).await,
+        Handler::AuditExport => services.audit.export(head.uri.query()).await,
+        Handler::AuditGet => services.audit.get(first_param(route, &head)).await,
+        Handler::QuarantinesList => services.quarantines.list().await,
+        Handler::QuarantinesAcknowledge => {
+            let params = route.params(head.uri.path());
+            let target_type = params.first().copied().unwrap_or_default();
+            let target_id = params.get(1).copied().unwrap_or_default();
+            services
+                .quarantines
+                .acknowledge(identity.as_ref(), target_type, target_id)
+                .await
+        }
         Handler::TerminalStream => services
             .terminal
             .connect(identity.as_ref(), &mut Request::from_parts(head, body)),

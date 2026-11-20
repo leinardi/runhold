@@ -56,10 +56,10 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 }
 
 /// The manifest the rust-controller cells use parses, against the suite's names for the tests
-/// it lists, and is M4's frozen one: the probe from M4 phase 4, enrollment, the agent's liveness
-/// and the fake agent from phase 5, the container reads and event-stream tests the read slice of
-/// phase 8 lets run, and phase 9's audit stream and webhook export (finding 143; the terminal
-/// tests wait for M5's `GET /api/audit`, finding 142).
+/// it lists: M4's frozen one (the probe from M4 phase 4, enrollment, the agent's liveness and the
+/// fake agent from phase 5, the container reads and event-stream tests the read slice of phase 8
+/// lets run, and phase 9's audit stream and webhook export; finding 143), and the node read and
+/// the three terminal tests that M5 phase 2's `GET /api/audit` lets pass (finding 142).
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -71,10 +71,14 @@ fn the_shipped_manifest_parses() {
         "TestHarness_FakeAgentHello",
         "TestInventory_ContainerState",
         "TestInventory_MovedTagKeepsDeclaredReference",
+        "TestInventory_NodesAndAudit",
         "TestStream_ContainerStartedAtAgentStartIsCollected",
         "TestStream_DockerEvents",
         "TestStream_ExecEventsAreNotForwarded",
         "TestStream_InventoryEvents",
+        "TestTerminal_DetachedSessions",
+        "TestTerminal_Session",
+        "TestTerminal_StopLeavesNoShell",
     ];
     let parsed = Manifest::parse(Path::new("rust-controller.txt"), text, &suite).unwrap();
     assert_eq!(parsed.names().collect::<Vec<_>>(), suite);

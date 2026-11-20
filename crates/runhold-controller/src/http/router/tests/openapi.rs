@@ -49,7 +49,8 @@ const CASES: [&str; 19] = [
 /// One row behind every list a ported route serves (`seedOpenAPIFixtures`): an empty list
 /// satisfies the envelope while checking no item schema at all. The agent enrolls offline with
 /// the `none` Swarm role, its node is bound to it and has a host reading, and the containers are
-/// a running one that stopped before, a Swarm task's and a stopped standalone one.
+/// a running one that stopped before, a Swarm task's and a stopped standalone one, and one audit
+/// row records a removal.
 const SEED: &[&str] = &[
     r"INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
        status, enrolled_at) VALUES ('11111111-1111-4111-8111-111111111111', 'h', 'fixture-host',
@@ -78,6 +79,13 @@ const SEED: &[&str] = &[
       NULL, NULL, NULL, NULL, '2026-11-20T10:00:00Z'),
      ('ctr-stopped-fixture', '11111111-1111-4111-8111-111111111111', NULL, 'fixture-stopped',
       'nginx:1.27', 'exited', NULL, NULL, NULL, NULL, 143, 0, NULL, '2026-11-20T10:00:00Z')",
+    // An audit row carrying an outcome: without one the AuditEvent schema is checked vacuously
+    // for the field the console's Detail column is built from.
+    r#"INSERT INTO audit_events (operation_id, trigger, actor, target_type, target_id, action,
+       result, started_at, outcome) VALUES ('22222222-2222-4222-8222-222222222222', 'manual',
+       'fixture-admin', 'container', 'ctr-fixture', 'container.remove', 'success',
+       '2026-11-20T10:00:00Z',
+       '{"kind":"lifecycle","lifecycle":{"op":"remove","objectKind":"container","priorState":"exited"}}')"#,
 ];
 
 /// The router of Go's `newOpenAPITestHandler` over the seeded rows, and what checks it.

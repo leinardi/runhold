@@ -21,7 +21,7 @@
 //! The action lifecycle (`internal/db/queries/action_lifecycle.sql`,
 //! `internal/db/queries_action_lifecycle.go`): the intent that leases a target before an action
 //! is dispatched, the quarantine an unresolved outcome leaves, and the claim-append-delete
-//! transaction that settles both. The quarantine list and the acknowledgement are M5's.
+//! transaction that settles both, and the quarantine list and the acknowledgement's delete.
 
 use jiff::Timestamp;
 use sqlx::{SqliteExecutor, SqlitePool};
@@ -348,6 +348,56 @@ pub async fn settle_action(
     }
     transaction.commit().await.map_err(SettleError::Commit)?;
     Ok(true)
+}
+
+/// Every blocked target, oldest block first (`ListActionQuarantines`).
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or a stored stamp does not parse.
+pub async fn list_action_quarantines(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<ActionQuarantine>, LifecycleError> {
+    let rows = sqlx::query!(
+        r#"SELECT target_type AS "target_type!", target_id AS "target_id!", operation_id,
+                  reason, created_at
+           FROM action_quarantines
+           ORDER BY created_at ASC"#,
+    )
+    .fetch_all(db)
+    .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(ActionQuarantine {
+                target_type: row.target_type,
+                target_id: row.target_id,
+                operation_id: row.operation_id,
+                reason: row.reason,
+                created_at: stamp::parse(&row.created_at)?,
+            })
+        })
+        .collect()
+}
+
+/// Clears a target's block (`DeleteActionQuarantine`), reporting whether one existed. Only an
+/// audited acknowledgement calls it, and its caller records that acknowledgement.
+///
+/// # Errors
+///
+/// The delete's failure.
+pub async fn delete_action_quarantine(
+    db: impl SqliteExecutor<'_>,
+    target_type: &str,
+    target_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
+        "DELETE FROM action_quarantines WHERE target_type = ? AND target_id = ?",
+        target_type,
+        target_id,
+    )
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Blocks the target (`UpsertActionQuarantine`). An existing block stands: the earliest

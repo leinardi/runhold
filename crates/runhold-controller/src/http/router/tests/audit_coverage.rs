@@ -31,6 +31,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::api::agents::revoke::ACTION_AGENT_REVOKE;
+use crate::api::quarantines::ACTION_QUARANTINE_ACKNOWLEDGE;
 use crate::audit::ACTIONS;
 
 /// The mutating routes that record nothing (`auditExemptSpecRoutes`), with Go's reasons: a
@@ -56,6 +57,11 @@ const COVERED: &[(&str, &str, fn())] = &[
         "POST /api/agents/{agentId}/revoke",
         ACTION_AGENT_REVOKE,
         crate::api::agents::revoke::tests::revoke_withdraws_the_credential_and_records_it,
+    ),
+    (
+        "POST /api/quarantines/{targetType}/{targetId}/acknowledge",
+        ACTION_QUARANTINE_ACKNOWLEDGE,
+        crate::api::quarantines::tests::acknowledge_through_the_router_records_the_clearing,
     ),
     (
         "DELETE /api/terminal/sessions/{sessionId}",

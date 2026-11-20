@@ -19,8 +19,7 @@
  */
 
 //! The `audit_events` table (`internal/db/queries/audit_events.sql`, `internal/db/queries.go`):
-//! the append-only audit log. The filtered list, the export and the search are M5's, with the
-//! audit API.
+//! the append-only audit log, and its filtered reads: the list, its total and the facet counts.
 
 use jiff::Timestamp;
 use runhold_protocol::redact;
@@ -28,8 +27,15 @@ use sqlx::SqliteExecutor;
 
 use crate::db::stamp::{self, StampError};
 
+mod filter;
+
 #[cfg(test)]
 mod tests;
+
+pub use filter::{
+    AuditFilter, Facet, FacetCount, Order, Page, count_audit_event_facets,
+    count_audit_events_filtered, list_audit_events_filtered,
+};
 
 /// One audit row to append (`InsertAuditEventParams`).
 #[derive(Debug, Clone, Copy)]

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM action_quarantines WHERE target_type = ? AND target_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "5364528282bc954be01a91b83baee5b0a672fb9fe31b5dd32a5d322108955127"
+}

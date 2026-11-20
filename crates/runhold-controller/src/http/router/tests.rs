@@ -590,16 +590,12 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("POST", "/api/agents/{agentId}/logs", Phase::M5),
     ("DELETE", "/api/streams/{streamId}", Phase::M5),
     ("POST", "/api/streams/{streamId}/keepalive", Phase::M5),
-    ("GET", "/api/audit", Phase::M5),
-    ("GET", "/api/audit/export", Phase::M5),
-    ("GET", "/api/audit/{operationId}", Phase::M5),
     ("GET", "/api/images", Phase::M5),
     ("GET", "/api/images/*", Phase::M5),
     ("GET", "/api/images/{imageRef}/refresh-history", Phase::M5),
     ("GET", "/api/services/{id}/refresh-history", Phase::M5),
     ("GET", "/api/services/{id}/timeline", Phase::M5),
     ("GET", "/api/images/refresh-history/failed", Phase::M5),
-    ("GET", "/api/quarantines", Phase::M5),
     ("GET", "/api/problems", Phase::M5),
     ("GET", "/api/jobs", Phase::M5),
     ("GET", "/api/maintenance/runs", Phase::M5),
@@ -609,11 +605,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("POST", "/api/services/{id}/refresh-digest", Phase::M5),
     ("POST", "/api/workloads/{id}/refresh-digest", Phase::M5),
     ("DELETE", "/api/services/{id}", Phase::M5),
-    (
-        "POST",
-        "/api/quarantines/{targetType}/{targetId}/acknowledge",
-        Phase::M5,
-    ),
     ("POST", "/api/containers/{id}/restart", Phase::M5),
     ("POST", "/api/containers/{id}/stop", Phase::M5),
     ("DELETE", "/api/containers/{id}", Phase::M5),
@@ -656,6 +647,11 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::ContainersInspect
             | Handler::StreamTickets
             | Handler::AgentsRevoke
+            | Handler::AuditList
+            | Handler::AuditExport
+            | Handler::AuditGet
+            | Handler::QuarantinesList
+            | Handler::QuarantinesAcknowledge
             | Handler::TerminalStream
             | Handler::TerminalSessions
             | Handler::TerminalEnd
@@ -666,6 +662,11 @@ fn the_pending_routes_are_the_listed_ones() {
         .iter()
         .map(|(method, pattern, phase)| ((*method).to_owned(), (*pattern).to_owned(), *phase))
         .collect();
+    // Printed for the phase's survey log, which classifies a failure on one of these routes as
+    // a pending route rather than a parity defect.
+    for (method, pattern, phase) in &pending {
+        let _ = writeln!(std::io::stdout(), "pending: {method} {pattern} ({phase})");
+    }
     assert_eq!(pending, listed);
 }
 
