@@ -25,6 +25,8 @@
 //! restart: `restart_count_changed_at` is stamped with the collection time only when the count goes
 //! up, never on a first insert or a reset.
 
+use std::collections::HashMap;
+
 use sqlx::SqliteExecutor;
 
 use super::id_list;
@@ -312,4 +314,130 @@ pub async fn prune_containers_not_in(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Which containers [`list_containers`] reads, each one of Go's queries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListFilter<'a> {
+    /// Every container (`ListContainers`).
+    All,
+    /// The containers `agent_id` reports (`ListContainersByAgent`).
+    Agent(&'a str),
+    /// The containers on the node `node_id` (`ListContainersByNode`).
+    Node(&'a str),
+    /// The task containers of the Swarm service `service_id` (`ListContainersBySwarmService`).
+    SwarmService(&'a str),
+    /// The containers in the engine status `status` (`ListContainersByStatus`).
+    Status(&'a str),
+}
+
+/// The containers `filter` selects, by name.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_containers(
+    db: impl SqliteExecutor<'_>,
+    filter: ListFilter<'_>,
+) -> Result<Vec<Container>, sqlx::Error> {
+    // One statement per filter, each Go's own text, so SQLite plans and orders ties as for Go.
+    match filter {
+        ListFilter::All => {
+            sqlx::query_as!(
+                Container,
+                r#"SELECT id AS "id!", container_id, agent_id, node_id, name, image_ref, image_id,
+                  image_digest, status, health_status, restart_count, ports, labels,
+                  compose_project, compose_service, swarm_task_id, swarm_service_id, created_at,
+                  started_at, finished_at, collected_at, networks_json, mounts_json, platform_os,
+                  platform_arch, restart_count_changed_at, repo_digests_json, exit_code,
+                  oom_killed, error
+           FROM containers ORDER BY name ASC"#,
+            )
+            .fetch_all(db)
+            .await
+        }
+        ListFilter::Agent(agent_id) => {
+            sqlx::query_as!(
+                Container,
+                r#"SELECT id AS "id!", container_id, agent_id, node_id, name, image_ref, image_id,
+                  image_digest, status, health_status, restart_count, ports, labels,
+                  compose_project, compose_service, swarm_task_id, swarm_service_id, created_at,
+                  started_at, finished_at, collected_at, networks_json, mounts_json, platform_os,
+                  platform_arch, restart_count_changed_at, repo_digests_json, exit_code,
+                  oom_killed, error
+           FROM containers WHERE agent_id = ? ORDER BY name ASC"#,
+                agent_id,
+            )
+            .fetch_all(db)
+            .await
+        }
+        ListFilter::Node(node_id) => {
+            sqlx::query_as!(
+                Container,
+                r#"SELECT id AS "id!", container_id, agent_id, node_id, name, image_ref, image_id,
+                  image_digest, status, health_status, restart_count, ports, labels,
+                  compose_project, compose_service, swarm_task_id, swarm_service_id, created_at,
+                  started_at, finished_at, collected_at, networks_json, mounts_json, platform_os,
+                  platform_arch, restart_count_changed_at, repo_digests_json, exit_code,
+                  oom_killed, error
+           FROM containers WHERE node_id = ? ORDER BY name ASC"#,
+                node_id,
+            )
+            .fetch_all(db)
+            .await
+        }
+        ListFilter::SwarmService(service_id) => {
+            sqlx::query_as!(
+                Container,
+                r#"SELECT id AS "id!", container_id, agent_id, node_id, name, image_ref, image_id,
+                  image_digest, status, health_status, restart_count, ports, labels,
+                  compose_project, compose_service, swarm_task_id, swarm_service_id, created_at,
+                  started_at, finished_at, collected_at, networks_json, mounts_json, platform_os,
+                  platform_arch, restart_count_changed_at, repo_digests_json, exit_code,
+                  oom_killed, error
+           FROM containers WHERE swarm_service_id = ? ORDER BY name ASC"#,
+                service_id,
+            )
+            .fetch_all(db)
+            .await
+        }
+        ListFilter::Status(status) => {
+            sqlx::query_as!(
+                Container,
+                r#"SELECT id AS "id!", container_id, agent_id, node_id, name, image_ref, image_id,
+                  image_digest, status, health_status, restart_count, ports, labels,
+                  compose_project, compose_service, swarm_task_id, swarm_service_id, created_at,
+                  started_at, finished_at, collected_at, networks_json, mounts_json, platform_os,
+                  platform_arch, restart_count_changed_at, repo_digests_json, exit_code,
+                  oom_killed, error
+           FROM containers WHERE status = ? ORDER BY name ASC"#,
+                status,
+            )
+            .fetch_all(db)
+            .await
+        }
+    }
+}
+
+/// How many containers the inventory holds on each Swarm node, by node ID
+/// (`CountContainersByNode`); a container with no node is not counted.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn count_containers_by_node(
+    db: impl SqliteExecutor<'_>,
+) -> Result<HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"SELECT node_id, COUNT(*) AS "container_count!: i64"
+           FROM containers
+           WHERE node_id IS NOT NULL AND node_id != ''
+           GROUP BY node_id"#,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.node_id.unwrap_or_default(), row.container_count))
+        .collect())
 }

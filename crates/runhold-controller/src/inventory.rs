@@ -19,6 +19,8 @@
  */
 
 //! The inventory agents report (docs/rust-port.md, Workspace layout: `inventory`). M4 phase 5
-//! brings the [`store`], which persists the records; the projections that read them come with M5.
+//! brings the [`store`], which persists the records; M4 phase 8 the declared Compose project
+//! model of [`consumers`]; the projections that read the rest come with M5.
 
+pub mod consumers;
 pub mod store;

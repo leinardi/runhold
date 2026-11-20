@@ -134,3 +134,38 @@ pub async fn list_agent_telemetry(
         })
         .collect())
 }
+
+/// One agent's reading (`GetAgentTelemetry`), `None` when it has never reported one.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_agent_telemetry(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Option<AgentTelemetry>, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"SELECT agent_id AS "agent_id!", disk_available, docker_root_dir, disk_total_bytes,
+                  disk_used_bytes, reclaimable_bytes, images_reclaimable_bytes,
+                  containers_reclaimable_bytes, volumes_reclaimable_bytes,
+                  build_cache_reclaimable_bytes, collected_at
+           FROM agent_telemetry
+           WHERE agent_id = ?"#,
+        agent_id,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| AgentTelemetry {
+        agent_id: row.agent_id,
+        disk_available: row.disk_available != 0,
+        docker_root_dir: row.docker_root_dir,
+        disk_total_bytes: row.disk_total_bytes,
+        disk_used_bytes: row.disk_used_bytes,
+        reclaimable_bytes: row.reclaimable_bytes,
+        images_reclaimable_bytes: row.images_reclaimable_bytes,
+        containers_reclaimable_bytes: row.containers_reclaimable_bytes,
+        volumes_reclaimable_bytes: row.volumes_reclaimable_bytes,
+        build_cache_reclaimable_bytes: row.build_cache_reclaimable_bytes,
+        collected_at: row.collected_at,
+    }))
+}

@@ -64,16 +64,13 @@ pub use table::{API_PREFIX, DEBUG_ENDPOINTS_ENV, route_table};
 /// The phase of the port that implements a pending route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Phase {
-    /// M4 phase 8: the read slice (nodes, containers, container inspect).
-    ReadSlice,
-    /// M5: everything else.
+    /// M5: every route M4 does not port.
     M5,
 }
 
 impl fmt::Display for Phase {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::ReadSlice => "M4 phase 8",
             Self::M5 => "M5",
         })
     }
@@ -96,6 +93,16 @@ pub enum Handler {
     StreamEvents,
     /// `GET /api/agents`.
     AgentsList,
+    /// `GET /api/nodes`.
+    NodesList,
+    /// `GET /api/nodes/{id}`.
+    NodesGet,
+    /// `GET /api/containers`.
+    ContainersList,
+    /// `GET /api/containers/{id}`.
+    ContainersGet,
+    /// `GET /api/containers/{id}/inspect`.
+    ContainersInspect,
     /// `POST /api/stream/tickets`.
     StreamTickets,
     /// `POST /api/agents/{agentId}/revoke`.

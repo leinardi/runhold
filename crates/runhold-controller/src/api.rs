@@ -23,8 +23,13 @@
 
 pub mod agents;
 pub mod common;
+pub mod containers;
+pub mod nodes;
 pub mod stream;
 pub mod terminal;
+
+#[cfg(test)]
+pub(crate) mod testing;
 
 /// What the ported handlers run on, built once by the controller and shared by every request.
 #[derive(Clone)]
@@ -33,6 +38,10 @@ pub struct Services {
     pub hub: crate::hub::Hub,
     /// Enrollment and the agents list.
     pub agents: agents::Handler,
+    /// The node reads.
+    pub nodes: nodes::Handler,
+    /// The container reads and the container inspect.
+    pub containers: containers::Handler,
     /// The ticket route.
     pub tickets: stream::Tickets,
     /// The event stream.
@@ -66,6 +75,12 @@ impl std::fmt::Debug for Services {
 impl Services {
     /// The bootstrap token of [`Services::for_tests`] (`bodies.json`'s).
     pub(crate) const TEST_BOOTSTRAP: &'static str = "test-bootstrap-token";
+
+    /// `telemetry.disk.stale_after`'s default, for [`Services::for_tests`].
+    const TEST_DISK_STALE_AFTER: std::time::Duration = std::time::Duration::from_mins(30);
+
+    /// `inventory.completeness_stale_after`'s default, for [`Services::for_tests`].
+    const TEST_COMPLETENESS_STALE_AFTER: std::time::Duration = std::time::Duration::from_mins(15);
 
     /// Services over `db` for a router test: enrollment open with [`Self::TEST_BOOTSTRAP`] and
     /// never throttled, the hub on the test clock, a body deadline of `body_deadline`.
@@ -117,7 +132,15 @@ impl Services {
             Arc::new(crate::metrics::Noop),
         );
         let terminal = terminal::Handler::new(manager, tracker);
+        let projector = crate::inventory::consumers::Projector::new(
+            db.clone(),
+            Arc::new(hub.clone()),
+            Self::TEST_COMPLETENESS_STALE_AFTER,
+            Arc::clone(&clock),
+        );
         Self {
+            nodes: nodes::Handler::new(db.clone(), Self::TEST_DISK_STALE_AFTER, Arc::clone(&clock)),
+            containers: containers::Handler::new(db.clone(), dispatcher.clone(), Some(projector)),
             revoke,
             terminal,
             auditor,

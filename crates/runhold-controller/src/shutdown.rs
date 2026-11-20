@@ -58,6 +58,12 @@ pub const TERMINAL: Duration = Duration::from_secs(16);
 /// What the HTTP shutdown always leaves for the steps after it (`shutdownReserve`).
 pub const RESERVE: Duration = Duration::from_secs(5);
 
+/// How long before a step's deadline a close that reports its own failure stops waiting: its
+/// report must land before the sequence cuts the step at the deadline itself, which would drop
+/// the close and name only the step (findings 135 and 141). The auditor close interrupts its
+/// delivery in flight this much early, and the terminal close ends its audit drain so.
+pub const CLOSE_MARGIN: Duration = Duration::from_millis(100);
+
 /// The three durations [`run`] runs on; tests shorten them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budgets {

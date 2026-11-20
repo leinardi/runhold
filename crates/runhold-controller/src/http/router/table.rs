@@ -40,7 +40,7 @@ pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 
 use Group::{Admin, Protected, Public, Ticket};
 use Handler::Pending;
-use Phase::{M5, ReadSlice};
+use Phase::M5;
 
 fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
     Route::new(Methods::One(method), pattern, group, handler)
@@ -87,14 +87,14 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
     }
     table.extend([
         get("/api/agents", Protected, Handler::AgentsList),
-        get("/api/nodes", Protected, Pending(ReadSlice)),
-        get("/api/nodes/{id}", Protected, Pending(ReadSlice)),
+        get("/api/nodes", Protected, Handler::NodesList),
+        get("/api/nodes/{id}", Protected, Handler::NodesGet),
         get("/api/services", Protected, Pending(M5)),
         get("/api/services/{id}", Protected, Pending(M5)),
         get("/api/tasks", Protected, Pending(M5)),
         get("/api/tasks/{id}", Protected, Pending(M5)),
-        get("/api/containers", Protected, Pending(ReadSlice)),
-        get("/api/containers/{id}", Protected, Pending(ReadSlice)),
+        get("/api/containers", Protected, Handler::ContainersList),
+        get("/api/containers/{id}", Protected, Handler::ContainersGet),
         get("/api/workloads", Protected, Pending(M5)),
         get("/api/workloads/{id}", Protected, Pending(M5)),
         get("/api/networks", Protected, Pending(M5)),
@@ -108,7 +108,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get(
             "/api/containers/{id}/inspect",
             Protected,
-            Pending(ReadSlice),
+            Handler::ContainersInspect,
         ),
         get("/api/services/{id}/inspect", Protected, Pending(M5)),
         get("/api/nodes/{id}/inspect", Protected, Pending(M5)),

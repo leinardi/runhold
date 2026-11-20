@@ -22,10 +22,72 @@
 //! The upsert carries the services' version guard, and keeps the first start it observed: a task
 //! runs once, and a later snapshot's start is the time of a later status change.
 
+use std::collections::HashMap;
+
 use sqlx::SqliteExecutor;
 
 #[cfg(test)]
 mod tests;
+
+/// One Swarm task's current and desired state (`db.TaskState`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TaskState {
+    /// Where the task is.
+    pub current: String,
+    /// Where Swarm wants it.
+    pub desired: String,
+}
+
+/// Every task's current and desired state by task ID (`TaskStatesByID`, `ListTaskStates`),
+/// without the rest of each row.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn task_states_by_id(
+    db: impl SqliteExecutor<'_>,
+) -> Result<HashMap<String, TaskState>, sqlx::Error> {
+    let rows =
+        sqlx::query!("SELECT tasks.task_id, tasks.current_state, tasks.desired_state FROM tasks")
+            .fetch_all(db)
+            .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let state = TaskState {
+                current: row.current_state,
+                desired: row.desired_state,
+            };
+            (row.task_id, state)
+        })
+        .collect())
+}
+
+/// How many distinct services have a task Swarm wants running on each node, by node ID
+/// (`CountServicesByNode`); a node with none is absent rather than zero. Retained shutdown and
+/// replaced tasks do not count, so a service rescheduled elsewhere stops counting here.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn count_services_by_node(
+    db: impl SqliteExecutor<'_>,
+) -> Result<HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"SELECT node_id, COUNT(DISTINCT service_id) AS "service_count!: i64"
+           FROM tasks
+           WHERE node_id IS NOT NULL AND node_id != ''
+             AND service_id IS NOT NULL
+             AND desired_state = 'running'
+           GROUP BY node_id"#,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.node_id.unwrap_or_default(), row.service_count))
+        .collect())
+}
 
 /// What [`upsert_task_rows`] writes (`UpsertTaskParams`). Times are the agent's text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

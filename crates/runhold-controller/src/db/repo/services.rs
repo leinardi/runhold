@@ -27,6 +27,8 @@
 //! stored column comes from a figure that does not move the service's version, so the guard cannot
 //! reject a stale one.
 
+use std::collections::HashMap;
+
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::id_list;
@@ -319,4 +321,22 @@ pub async fn prune_services_not_in(pool: &SqlitePool, keep: &[String]) -> Result
         resource_tombstones::tombstone_all(&mut tx, "service", candidates).await?;
     }
     tx.commit().await
+}
+
+/// Every service's stored label blob by service ID (`ServiceLabelsByID`, `ListServiceLabels`),
+/// without the specs [`list_services`] carries.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn service_labels_by_id(
+    db: impl SqliteExecutor<'_>,
+) -> Result<HashMap<String, Option<String>>, sqlx::Error> {
+    let rows = sqlx::query!("SELECT services.service_id, services.labels FROM services")
+        .fetch_all(db)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.service_id, row.labels))
+        .collect())
 }

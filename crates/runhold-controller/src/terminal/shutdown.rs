@@ -27,9 +27,11 @@ use std::time::Duration;
 
 use futures_util::future::join_all;
 use tokio::time::{Instant, sleep_until, timeout_at};
+use tokio_util::sync::CancellationToken;
 
 use super::session::Request;
 use super::{CLOSE_BUDGET, Handle, Manager, reason};
+use crate::shutdown::CLOSE_MARGIN;
 
 /// The orderly share of the close budget, in tenths (`closeOrderlyShare`); the audit drain gets
 /// the rest.
@@ -50,6 +52,26 @@ pub(super) fn budgets(deadline: Instant) -> (Duration, Duration) {
     let budget = CLOSE_BUDGET.min(deadline.saturating_duration_since(Instant::now()));
     let orderly = budget * ORDERLY_SHARE / TOTAL_SHARE;
     (orderly, budget.saturating_sub(orderly))
+}
+
+/// The audit drain's budget once the orderly phase is over: its share, but never past
+/// [`CLOSE_MARGIN`] before `deadline`, so an orderly phase that overran still leaves the close
+/// time to report [`CloseError`] before the shutdown step is cut at `deadline` (finding 141).
+fn audit_drain_budget(share: Duration, deadline: Instant) -> Duration {
+    let cut = deadline.checked_sub(CLOSE_MARGIN).unwrap_or(deadline);
+    share.min(cut.saturating_duration_since(Instant::now()))
+}
+
+/// Cancels the audit and lifecycle tokens when dropped, so a close the shutdown step cuts
+/// still releases the audit writers and forces the sessions' cleanup (finding 141).
+struct CancelOnDrop<'tokens>(&'tokens [&'tokens CancellationToken; 2]);
+
+impl Drop for CancelOnDrop<'_> {
+    fn drop(&mut self) {
+        for token in self.0 {
+            token.cancel();
+        }
+    }
 }
 
 impl Manager {
@@ -76,6 +98,10 @@ impl Manager {
             registry.closing = true;
         }
         let inner = &self.inner;
+        // The audit lifetime first, then the lifecycle, as Go cancels them, whether the close
+        // returns or is dropped.
+        let tokens = [&inner.audit_closed, &inner.lifecycle];
+        let _cancel = CancelOnDrop(&tokens);
         inner.ops.cancel();
         let orderly_deadline = Instant::now() + orderly;
         self.await_pending_starts(orderly_deadline).await;
@@ -87,9 +113,10 @@ impl Manager {
         {
             tracing::warn!("terminal sessions did not end within the shutdown budget");
         }
-        let drained = inner.audit_queue.drain(audit_budget).await;
-        inner.audit_closed.cancel();
-        inner.lifecycle.cancel();
+        let drained = inner
+            .audit_queue
+            .drain(audit_drain_budget(audit_budget, deadline))
+            .await;
         if drained { Ok(()) } else { Err(CloseError) }
     }
 

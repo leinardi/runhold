@@ -458,14 +458,10 @@ fn the_incomplete_record_is_the_one_exception() {
 const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
     ("GET", "/api/controller/status", Phase::M5),
-    ("GET", "/api/nodes", Phase::ReadSlice),
-    ("GET", "/api/nodes/{id}", Phase::ReadSlice),
     ("GET", "/api/services", Phase::M5),
     ("GET", "/api/services/{id}", Phase::M5),
     ("GET", "/api/tasks", Phase::M5),
     ("GET", "/api/tasks/{id}", Phase::M5),
-    ("GET", "/api/containers", Phase::ReadSlice),
-    ("GET", "/api/containers/{id}", Phase::ReadSlice),
     ("GET", "/api/workloads", Phase::M5),
     ("GET", "/api/workloads/{id}", Phase::M5),
     ("GET", "/api/networks", Phase::M5),
@@ -476,7 +472,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/api/configs/{id}", Phase::M5),
     ("GET", "/api/secrets", Phase::M5),
     ("GET", "/api/secrets/{id}", Phase::M5),
-    ("GET", "/api/containers/{id}/inspect", Phase::ReadSlice),
     ("GET", "/api/services/{id}/inspect", Phase::M5),
     ("GET", "/api/nodes/{id}/inspect", Phase::M5),
     ("GET", "/api/networks/{id}/inspect", Phase::M5),
@@ -549,6 +544,11 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AgentsConnect
             | Handler::StreamEvents
             | Handler::AgentsList
+            | Handler::NodesList
+            | Handler::NodesGet
+            | Handler::ContainersList
+            | Handler::ContainersGet
+            | Handler::ContainersInspect
             | Handler::StreamTickets
             | Handler::AgentsRevoke
             | Handler::TerminalStream
@@ -562,11 +562,6 @@ fn the_pending_routes_are_the_listed_ones() {
         .map(|(method, pattern, phase)| ((*method).to_owned(), (*pattern).to_owned(), *phase))
         .collect();
     assert_eq!(pending, listed);
-    let read_slice = PENDING
-        .iter()
-        .filter(|(_, _, owner)| *owner == Phase::ReadSlice)
-        .count();
-    assert_eq!(read_slice, 5, "{}", Phase::ReadSlice);
 }
 
 /// A pending route answers 501 `not_implemented`, but only after its group's checks: an admin
@@ -613,23 +608,10 @@ fn framed(builder: http::request::Builder, framing: &str, body: String) -> Reque
     }
 }
 
-/// The phase that replays each route of `bodies.json` this phase does not serve.
-fn replayed_in(method: &str, path: &str) -> Option<Phase> {
-    match (method, path) {
-        ("GET", "/api/nodes" | "/api/containers") => Some(Phase::ReadSlice),
-        ("GET", other)
-            if other.starts_with("/api/nodes/") || other.starts_with("/api/containers/") =>
-        {
-            Some(Phase::ReadSlice)
-        }
-        _ => None,
-    }
-}
-
 /// Decision 3's body policy (`testenv/fixtures/http/bodies.json`): a route that reads no body
 /// answers the same whatever it is sent, and enrollment and the tickets answer Go's status and
-/// code for each capped, trailing, empty and unknown-field body. The routes served so far are
-/// replayed here; each other route is pending for the phase that replays its rows.
+/// code for each capped, trailing, empty and unknown-field body. Every row is replayed: each
+/// route the fixture covers is served since M4 phase 8.
 #[tokio::test]
 async fn bodies_are_ignored_as_go_ignores_them() {
     let fixture = fixture("bodies.json");
@@ -640,19 +622,9 @@ async fn bodies_are_ignored_as_go_ignores_them() {
     };
     let services = Services::for_tests(crate::db::testing::memory().await, body::DEADLINE);
     let router = App::new(route_table(&options), Authenticator::None, services).into_router();
-    let table = route_table(&spec_options());
     let mut replayed = 0;
     for row in fixture["rows"].as_array().expect("rows") {
         let (method, path, case) = (text(row, "method"), text(row, "path"), text(row, "case"));
-        if let Some(phase) = replayed_in(method, path) {
-            let pending = table.iter().any(|route| {
-                route.methods.allows(&method.parse().expect("a method"))
-                    && route.matches(path)
-                    && route.handler == Handler::Pending(phase)
-            });
-            assert!(pending, "{method} {path} is not pending for {phase}");
-            continue;
-        }
         let body = row["padBytes"].as_u64().map_or_else(
             || row["body"].as_str().unwrap_or_default().to_owned(),
             |length| padded(usize::try_from(length).expect("a length")),
@@ -667,10 +639,10 @@ async fn bodies_are_ignored_as_go_ignores_them() {
         replayed += 1;
     }
     assert_eq!(
-        replayed, 78,
-        "the rows of /healthz, /readyz, /api/me, enrollment, the agent connect, the event \
-         stream, the agents list, the tickets, the revocation, the debug audit write and the \
-         terminal routes"
+        replayed, 108,
+        "every row: /healthz, /readyz, /api/me, enrollment, the agent connect, the event \
+         stream, the agents list, the node and container reads, the container inspect, the \
+         tickets, the revocation, the debug audit write and the terminal routes"
     );
 }
 

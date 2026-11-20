@@ -1,0 +1,2 @@
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/containers","status":500}
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/containers/c-x","status":500}

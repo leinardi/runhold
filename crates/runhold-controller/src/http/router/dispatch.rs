@@ -67,6 +67,11 @@ pub(super) async fn run(
             .events
             .connect(&mut Request::from_parts(head, body)),
         Handler::AgentsList => services.agents.list().await,
+        Handler::NodesList => services.nodes.list().await,
+        Handler::NodesGet => services.nodes.get(first_param(route, &head)).await,
+        Handler::ContainersList => services.containers.list(head.uri.query()).await,
+        Handler::ContainersGet => services.containers.get(first_param(route, &head)).await,
+        Handler::ContainersInspect => services.containers.inspect(first_param(route, &head)).await,
         Handler::StreamTickets => services.tickets.issue(identity.as_ref(), body).await,
         Handler::AgentsRevoke => {
             let params = route.params(head.uri.path());
@@ -85,6 +90,15 @@ pub(super) async fn run(
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
         Handler::Pending(_) => common::not_implemented(),
     }
+}
+
+/// The first path parameter of `route` in `request`'s path, empty when it has none.
+fn first_param<'path>(route: &Route, request: &'path Parts) -> &'path str {
+    route
+        .params(request.uri.path())
+        .first()
+        .copied()
+        .unwrap_or_default()
 }
 
 /// The group's checks: none, the ticket then the role, or the mode's check then the CSRF rule

@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT node_id, COUNT(*) AS \"container_count!: i64\"\n           FROM containers\n           WHERE node_id IS NOT NULL AND node_id != ''\n           GROUP BY node_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "node_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "containers",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "name": "container_count!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "4c3ce25535d6539b107dc98ac7c8f0e43a490e5fb11a276eb0962f19fd0f4d6d"
+}

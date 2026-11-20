@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT node_id, COUNT(DISTINCT service_id) AS \"service_count!: i64\"\n           FROM tasks\n           WHERE node_id IS NOT NULL AND node_id != ''\n             AND service_id IS NOT NULL\n             AND desired_state = 'running'\n           GROUP BY node_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "node_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "name": "service_count!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "dba015a6dc94e2f158fd19931446f18395d9b1f913bc70374930d5f91108560f"
+}

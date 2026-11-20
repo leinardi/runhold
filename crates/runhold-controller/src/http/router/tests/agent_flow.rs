@@ -34,7 +34,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 
 use super::*;
 use crate::api::Services;
-use crate::db::repo::{agents, nodes};
+use crate::db::repo::agents;
 use crate::db::testing::memory;
 use crate::http::server::HttpServer;
 use crate::http::server::tests::serve;
@@ -117,6 +117,13 @@ impl Live {
     /// `GET /api/agents`, decoded.
     pub(super) async fn agents(&self) -> Vec<Value> {
         let answer = call(&self.router, "GET", "/api/agents").await;
+        assert_eq!(answer.status, StatusCode::OK);
+        serde_json::from_str(&answer.body).expect("an array")
+    }
+
+    /// `GET /api/nodes`, decoded.
+    pub(super) async fn nodes(&self) -> Vec<Value> {
+        let answer = call(&self.router, "GET", "/api/nodes").await;
         assert_eq!(answer.status, StatusCode::OK);
         serde_json::from_str(&answer.body).expect("an array")
     }
@@ -315,8 +322,7 @@ async fn agent_heartbeat_updates_last_seen() {
     .await;
 }
 
-/// Go: `TestInventorySnapshotPopulatesNodes`. `GET /api/nodes` is M4 phase 8's, so the nodes are
-/// read from the database, in the list's order (by hostname).
+/// Go: `TestInventorySnapshotPopulatesNodes`
 #[tokio::test]
 async fn inventory_snapshot_populates_nodes() {
     let live = live().await;
@@ -358,24 +364,23 @@ async fn inventory_snapshot_populates_nodes() {
     )
     .await;
     eventually("the snapshot never wrote both nodes", || async {
-        nodes::list_nodes(&live.db)
-            .await
-            .is_ok_and(|nodes| nodes.len() == 2)
+        live.nodes().await.len() == 2
     })
     .await;
-    let listed = nodes::list_nodes(&live.db).await.expect("the nodes");
+    // By hostname: manager-1 before worker-1.
+    let listed = live.nodes().await;
     let manager = &listed[0];
-    assert_eq!(manager.node_id, "node-aaa");
-    assert_eq!(manager.hostname, "manager-1");
-    assert_eq!(manager.role, "manager");
-    assert_eq!(manager.availability, "active");
-    assert_eq!(manager.status, "ready");
-    assert_eq!(manager.manager_status.as_deref(), Some("leader"));
-    assert_eq!(manager.agent_id.as_deref(), Some(agent_id.as_str()));
-    assert!(manager.last_seen_at.is_some());
+    assert_eq!(manager["nodeId"], "node-aaa");
+    assert_eq!(manager["hostname"], "manager-1");
+    assert_eq!(manager["role"], "manager");
+    assert_eq!(manager["availability"], "active");
+    assert_eq!(manager["status"], "ready");
+    assert_eq!(manager["managerStatus"], "leader");
+    assert_eq!(manager["agentId"], agent_id.as_str());
+    assert!(manager["lastSeenAt"].is_string(), "{manager}");
     let worker = &listed[1];
-    assert_eq!(worker.node_id, "node-bbb");
-    assert_eq!(worker.hostname, "worker-1");
-    assert_eq!(worker.role, "worker");
-    assert_eq!(worker.manager_status, None);
+    assert_eq!(worker["nodeId"], "node-bbb");
+    assert_eq!(worker["hostname"], "worker-1");
+    assert_eq!(worker["role"], "worker");
+    assert_eq!(worker["managerStatus"], Value::Null);
 }

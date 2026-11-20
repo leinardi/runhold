@@ -23,12 +23,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::time::{Instant, timeout_at};
+
 use super::{
-    CONTAINER, HARNESS_ENDING, Harness, SHORT_ENDING, alice, details_of, enabled_config, end_env,
-    far, start_params, started_env,
+    CONTAINER, HARNESS_ENDING, Harness, SHORT_ENDING, alice, await_entered, details_of,
+    enabled_config, end_env, far, start_params, started_env,
 };
 use crate::audit::{Outcome, ProcessOutcome};
-use crate::terminal::TerminalError;
+use crate::terminal::{CloseError, TerminalError, reason};
 
 /// Every live session ends, every end is written, and all of it fits the budget.
 /// Go: `TestClose_EndsEverySessionAndDrainsAudits`
@@ -101,4 +103,50 @@ async fn close_unanswered_session_still_ends() {
         "{:?}",
         end.outcome
     );
+}
+
+/// A close whose orderly phase used its whole share, with the audit drain stuck, still reports
+/// the incomplete drain before the shutdown step cuts it at its deadline, and cancels the audit
+/// and lifecycle tokens (finding 141).
+#[tokio::test]
+async fn close_reports_a_stuck_drain_before_the_step_is_cut() {
+    let harness = Harness::with(enabled_config(), &[], HARNESS_ENDING).await;
+    let attachment = harness.start_started(&alice()).await;
+    let (entered, _release) = harness.auditor.hold_on("terminal.detach");
+    harness
+        .manager
+        .detach(
+            &attachment.session_id,
+            &attachment.id,
+            reason::CLIENT_DISCONNECTED,
+        )
+        .await;
+    await_entered(&entered, "the held detach record").await;
+    // The agent never answers the stop and its ending wait outlasts the orderly share, so the
+    // drain starts late; the step cuts the close at the deadline, as `shutdown::run` does.
+    let deadline = Instant::now() + Duration::from_millis(600);
+    let closed = timeout_at(deadline, harness.manager.close(deadline)).await;
+    assert_eq!(
+        closed.ok(),
+        Some(Err(CloseError)),
+        "the close was cut before it reported"
+    );
+    assert!(harness.manager.inner.audit_closed.is_cancelled());
+    assert!(harness.manager.inner.lifecycle.is_cancelled());
+}
+
+/// A close the shutdown step drops in its orderly phase still cancels the audit and lifecycle
+/// tokens, so no audit writer and no session outlives the shutdown (finding 141).
+#[tokio::test]
+async fn a_dropped_close_still_cancels_its_tokens() {
+    let harness = Harness::with(enabled_config(), &[], HARNESS_ENDING).await;
+    let _attachment = harness.start_started(&alice()).await;
+    let cut = Instant::now() + Duration::from_millis(100);
+    let closed = timeout_at(cut, harness.manager.close(far())).await;
+    assert!(
+        closed.is_err(),
+        "the close finished within its cut: {closed:?}"
+    );
+    assert!(harness.manager.inner.audit_closed.is_cancelled());
+    assert!(harness.manager.inner.lifecycle.is_cancelled());
 }

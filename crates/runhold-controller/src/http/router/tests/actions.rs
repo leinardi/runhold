@@ -22,10 +22,11 @@
 //! refused admission and the shutdown that settles a silent agent's action
 //! (`internal/server/action_lifecycle_test.go`, `agent_disconnect_test.go`).
 //!
-//! No action route is ported before M5, so the tests mount their own in front of the table: a
-//! container restart sent through the dispatcher (`Dispatcher::run`, as Go's handler) and a
-//! container inspect (`Dispatcher::call`), each answering through `common::dispatch_error`. The
-//! target's agent is named in the path, where Go's handler looks it up in the inventory.
+//! The reads go through the real `GET /api/containers/{id}/inspect` (M4 phase 8), the container
+//! seeded in the inventory as Go's tests seed it. No mutating route is ported before M5, so the
+//! tests mount their own container restart in front of the table, sent through the dispatcher
+//! (`Dispatcher::run`, as Go's handler) and answered through `common::dispatch_error`, the
+//! target's agent named in the path where Go's handler looks it up in the inventory (finding 136).
 
 use std::future::Future;
 use std::sync::Mutex;
@@ -44,7 +45,7 @@ use crate::api::common;
 use crate::audit::TargetType;
 use crate::db::repo::{action_lifecycle, audit_events};
 use crate::db::testing::memory;
-use crate::dispatcher::{CallOptions, Caller, Dispatcher, Options, Origin, Tracker};
+use crate::dispatcher::{Caller, Dispatcher, Options, Origin, Tracker};
 use crate::hub::testing::{Client, envelope, write};
 use crate::shutdown::{self, Budgets, StepError, Target};
 
@@ -76,21 +77,21 @@ async fn restart(
     }
 }
 
-/// `GET /test/{agent}/containers/{id}/inspect`: a read through the dispatcher.
-async fn inspect(
-    State(dispatcher): State<Dispatcher>,
-    Path((agent, container)): Path<(String, String)>,
-) -> common::Response {
-    let options = CallOptions {
-        agent_id: agent,
-        action: ActionType::InspectContainer,
-        target_id: container,
-        ..CallOptions::default()
-    };
-    match dispatcher.call(&options).await {
-        Ok(_) => common::json("encode inspect", &serde_json::json!({})),
-        Err(error) => common::dispatch_error("inspect container", &error),
-    }
+/// Seeds [`CONTAINER`] in the inventory, reported by `agent_id` (`seedContainer`).
+async fn seed_container(live: &Live, agent_id: &str) {
+    crate::db::repo::containers::upsert_container(
+        &live.db,
+        &crate::db::repo::containers::UpsertContainer {
+            container_id: CONTAINER.to_owned(),
+            agent_id: Some(agent_id.to_owned()),
+            name: "action-test".to_owned(),
+            image_ref: "nginx:latest".to_owned(),
+            status: "running".to_owned(),
+            ..crate::db::repo::containers::UpsertContainer::default()
+        },
+    )
+    .await
+    .expect("seed container");
 }
 
 /// A live server with the test's action routes, its operations admitted by `tracker`.
@@ -103,10 +104,6 @@ async fn action_live(tracker: Tracker) -> Live {
             .route(
                 "/test/{agent}/containers/{id}/restart",
                 axum::routing::post(restart),
-            )
-            .route(
-                "/test/{agent}/containers/{id}/inspect",
-                axum::routing::get(inspect),
             )
             .with_state(dispatcher)
             .fallback_service(router)
@@ -334,11 +331,8 @@ async fn an_agent_drop_answers_a_mutation_502_naming_the_operation() {
 async fn an_agent_drop_answers_a_read_502_and_records_nothing() {
     let live = action_live(Tracker::new()).await;
     let mut agent = silent_agent(&live).await;
-    let answer = call_later(
-        &live,
-        "GET",
-        format!("/test/{}/containers/{CONTAINER}/inspect", agent.agent_id),
-    );
+    seed_container(&live, &agent.agent_id).await;
+    let answer = call_later(&live, "GET", format!("/api/containers/{CONTAINER}/inspect"));
     let operation_id = agent.request().await;
     agent.drop_socket();
     let answer = await_answer(answer, PROMPT).await;

@@ -25,9 +25,9 @@
 //! Every body is written as Go's `json.Encoder` writes it (`runhold_protocol::go_json`, then a
 //! newline), except [`accepted`]'s, which Go marshals whole without one.
 //!
-//! Not here yet: `LogDegraded` and `IsCanceled` have no caller before M5. A cancelled request has no error of its
-//! own in Rust: its future is dropped, and nothing is answered or logged, so `WriteInternal`'s
-//! debug branch for one has nothing to catch.
+//! `IsCanceled` has no counterpart: a cancelled request has no error of its own in Rust. Its
+//! future is dropped, and nothing is answered or logged, so the debug branch `WriteInternal` and
+//! `LogDegraded` keep for one has nothing to catch.
 
 use std::fmt::Display;
 
@@ -39,6 +39,8 @@ use runhold_protocol::wire::{ActionResultPayload, ErrorCode};
 use serde::Serialize;
 
 use crate::dispatcher::DispatchError;
+
+pub mod inspect;
 
 #[cfg(test)]
 mod tests;
@@ -208,6 +210,26 @@ pub fn log_failure(action: &str, error: &dyn Display) {
     tracing::error!(err = %error, "{action}");
 }
 
+/// Logs a read that failed without failing the request it served (`LogDegraded`): the answer
+/// goes out without what the read would have added.
+pub fn log_degraded(action: &str, error: &dyn Display) {
+    tracing::warn!(err = %error, "{action}");
+}
+
+/// A stored JSON document written as it is, compacted and with Go's escapes (Go's
+/// `json.RawMessage`). A document that does not parse fails the encoding, as Go's `Marshal` of
+/// one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawJson<'text>(pub &'text str);
+
+impl Serialize for RawJson<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde_json::value::RawValue::from_string(self.0.to_owned())
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
+    }
+}
+
 /// Answers `status` with `body` as JSON (`WriteJSONStatus`). Go sends the status before
 /// encoding, so an encode failure only logs, under `action`, and the body stays empty.
 #[must_use]
@@ -315,11 +337,11 @@ pub fn paginate<T>(items: &[T], offset: usize, limit: usize) -> &[T] {
 /// Answers a list request with one page of `rows` (`RespondPage`): the limit and offset from the
 /// query, the total over every row, and only the page's rows mapped to their JSON shape.
 #[must_use]
-pub fn respond_page<R, J: Serialize>(
+pub fn respond_page<'rows, R, J: Serialize>(
     query: Option<&str>,
     action: &str,
-    rows: &[R],
-    map: impl Fn(&R) -> J,
+    rows: &'rows [R],
+    map: impl Fn(&'rows R) -> J,
 ) -> Response {
     let (limit, offset) = parse_pagination(query);
     let items = paginate(rows, offset, limit).iter().map(map).collect();

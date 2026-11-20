@@ -1,3 +1,6 @@
 TestController_Healthz
 TestAgent_Enrollment
 TestAgent_PingPongKeepsSessionOnline
+TestStream_DockerEvents
+TestStream_ExecEventsAreNotForwarded
+TestStream_ContainerStartedAtAgentStartIsCollected

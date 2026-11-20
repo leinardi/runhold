@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT services.service_id, services.labels FROM services",
+  "describe": {
+    "columns": [
+      {
+        "name": "service_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "service_id"
+          }
+        }
+      },
+      {
+        "name": "labels",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "labels"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "b62d5cd54d8cf42421c3a39210735357ce2330f22752032ac3c6094b61e07b51"
+}

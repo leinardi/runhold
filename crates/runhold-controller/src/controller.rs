@@ -60,6 +60,7 @@ use crate::http::body;
 use crate::http::router::{App, DEBUG_ENDPOINTS_ENV, TableOptions, route_table};
 use crate::http::server::{self, HttpServer, ListenError, ServeError};
 use crate::hub::{Hub, PingConfig};
+use crate::inventory::consumers::Projector;
 use crate::logger::{self, Output};
 use crate::metrics;
 use crate::ratelimit::enroll::EnrollLimiter;
@@ -315,7 +316,23 @@ fn services(
         Arc::clone(clock),
         Arc::new(metrics::Noop),
     );
+    let projector = Projector::new(
+        database.clone(),
+        Arc::new(hub.clone()),
+        Duration::try_from(config.inventory.completeness_stale_after).unwrap_or_default(),
+        Arc::clone(clock),
+    );
     Services {
+        nodes: api::nodes::Handler::new(
+            database.clone(),
+            Duration::try_from(config.telemetry.disk.stale_after).unwrap_or_default(),
+            Arc::clone(clock),
+        ),
+        containers: api::containers::Handler::new(
+            database.clone(),
+            dispatcher.clone(),
+            Some(projector),
+        ),
         revoke: agents::Revoker::new(
             database.clone(),
             hub.clone(),
@@ -364,11 +381,6 @@ fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
         }
     })
 }
-
-/// How long before the drain deadline the auditor close interrupts a delivery in flight: the
-/// interrupted worker's exit and the close's report must land before the sequence cuts the step
-/// at the deadline itself, which would name only the step (finding 135).
-const CLOSE_MARGIN: Duration = Duration::from_millis(100);
 
 /// The running controller's subsystems, as the shutdown sequence sees them. Each step is empty
 /// until the phase that ports its subsystem fills it (see the module documentation).
@@ -484,12 +496,16 @@ impl Target for Controller {
     }
 
     /// Stops the sink workers (decision 8 of the M4 plan). The delivery still in flight is
-    /// interrupted [`CLOSE_MARGIN`] before the step's own deadline, so the close reports the
+    /// interrupted [`shutdown::CLOSE_MARGIN`] before the step's own deadline, so the close reports the
     /// interruption itself, as Go's does, before the sequence cuts the step (finding 135).
     async fn close_auditor(&self, deadline: Instant) -> Result<(), StepError> {
         match &self.auditor {
             Some(auditor) => auditor
-                .close(deadline.checked_sub(CLOSE_MARGIN).unwrap_or(deadline))
+                .close(
+                    deadline
+                        .checked_sub(shutdown::CLOSE_MARGIN)
+                        .unwrap_or(deadline),
+                )
                 .await
                 .map_err(|error| StepError::Failed(error.to_string())),
             None => Ok(()),
