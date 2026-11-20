@@ -40,6 +40,11 @@ Required:
 > aliases; `@every` and the `CRON_TZ=` and `TZ=` prefixes are refused, and the zone is
 > `maintenance.timezone`. The dialect is specified in [Backend Design §
 > Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+>
+> Around a half-hour DST shift, such as `Australia/Lord_Howe`'s, a schedule fires on every day its
+> expression names. robfig/cron, which the Go scheduler uses, skips some of those days (`@daily`
+> fires on Apr 5 and then Apr 7), which silently loses a maintenance run, so the Rust scheduler does
+> not reproduce it (difference 28).
 
 Recommended:
 
