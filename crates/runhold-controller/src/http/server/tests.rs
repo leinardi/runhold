@@ -93,12 +93,11 @@ async fn an_ignored_body_on_the_debug_audit_write_is_never_waited_for() {
         debug_endpoints: true,
         metrics_path: None,
     };
-    let router = App::new(
+    let router = crate::http::router::tests::checked(App::new(
         route_table(&options),
         Authenticator::None,
         Services::for_tests(db.clone(), crate::http::body::DEADLINE),
-    )
-    .into_router();
+    ));
     let (addr, server) = serve(router).await;
     let mut stream = TcpStream::connect(addr).await.expect("a connection");
     stream
@@ -308,7 +307,7 @@ async fn a_slow_ticket_body_is_refused_at_the_deadline_then_closed() {
         crate::http::auth::Authenticator::None,
         services,
     );
-    let (addr, server) = serve(app.into_router()).await;
+    let (addr, server) = serve(crate::http::router::tests::checked(app)).await;
     let mut stream = TcpStream::connect(addr).await.expect("a connection");
     stream
         .write_all(

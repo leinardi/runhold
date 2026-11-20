@@ -311,14 +311,11 @@ function getComposeService(c: (typeof DL.containers)[number]): string | null {
   return c.composeService ?? (c.owner === 'Compose service' ? c.workload : null)
 }
 
-function mapContainerPorts(publishedPorts?: { published: number; target: number; proto: string }[]): Record<string, never>[] {
+// As the agent writes a published port (internal/dockerclient/containers.go): host IP, public
+// port, private port and protocol, as text.
+function mapContainerPorts(publishedPorts?: { published: number; target: number; proto: string }[]): string[] {
   if (!publishedPorts) return []
-  return publishedPorts.map(p => ({
-    IP: '0.0.0.0',
-    PrivatePort: p.target,
-    PublicPort: p.published,
-    Type: p.proto,
-  })) as unknown as Record<string, never>[]
+  return publishedPorts.map(p => `0.0.0.0:${p.published}->${p.target}/${p.proto}`)
 }
 
 // serviceId is the Swarm service a container is a task of. A Compose container has none — it is

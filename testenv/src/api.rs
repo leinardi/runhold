@@ -20,8 +20,9 @@
  */
 
 //! A typed client of the controller's REST API, for the endpoints the suite asserts on. Each
-//! response type carries only the fields a test reads; checking whole bodies against
-//! `api/openapi.yaml` is left to the contract tests (M5, M6). The one HTTP client of the
+//! response type carries only the fields a test reads; every answer is also checked whole against
+//! `api/openapi.yaml` (the `contract` crate), on every cell, so the Go controller is held to the
+//! contract too. A 501 `not_implemented` fails as a [`PendingRoute`]. The one HTTP client of the
 //! harness.
 
 use std::time::Duration;
@@ -34,6 +35,15 @@ use testenv_core::redact::Secret;
 use crate::Error;
 
 mod completion;
+
+/// One answer, as the contract reads it.
+struct Exchange<'exchange> {
+    method: &'exchange str,
+    path: &'exchange str,
+    status: u16,
+    headers: &'exchange reqwest::header::HeaderMap,
+    body: &'exchange str,
+}
 
 pub use completion::{
     Accepted, AuditEvent, AuditResult, COMPLETION_WAIT, MaintenanceRun, RunAccepted, RunStatus,
@@ -61,6 +71,43 @@ pub struct Api {
     client: reqwest::Client,
     base_url: String,
     token: Option<Secret>,
+    debug_endpoints: contract::DebugEndpoints,
+    checks: Checks,
+}
+
+/// Whether the answers are held to `api/openapi.yaml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Checks {
+    /// Runhold's controller: every answer is checked.
+    Contract,
+    /// Another server (the Docker engine a test drives directly).
+    Off,
+}
+
+/// A route the controller does not serve yet: it answered 501 `not_implemented`. The survey of
+/// each port phase classifies a failure by this text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingRoute {
+    /// The request's method.
+    pub method: String,
+    /// Its path.
+    pub path: String,
+}
+
+impl std::fmt::Display for PendingRoute {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "PendingRoute {{ method: {}, path: {} }}",
+            self.method, self.path
+        )
+    }
+}
+
+/// Whether `body` is the Error envelope with `not_implemented`.
+fn is_not_implemented(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body)
+        .is_ok_and(|value| value["code"] == "not_implemented")
 }
 
 impl std::fmt::Debug for Api {
@@ -69,6 +116,8 @@ impl std::fmt::Debug for Api {
             .debug_struct("Api")
             .field("base_url", &self.base_url)
             .field("token", &self.token)
+            .field("debug_endpoints", &self.debug_endpoints)
+            .field("checks", &self.checks)
             .finish_non_exhaustive()
     }
 }
@@ -182,7 +231,69 @@ impl Api {
             client,
             base_url: base_url.trim_end_matches('/').to_owned(),
             token: None,
+            debug_endpoints: contract::DebugEndpoints::Off,
+            checks: Checks::Contract,
         })
+    }
+
+    /// This API for a controller started with `RUNHOLD_DEBUG_ENDPOINTS=true`, whose test-only
+    /// routes the contract then accepts.
+    #[must_use]
+    pub const fn with_debug_endpoints(mut self) -> Self {
+        self.debug_endpoints = contract::DebugEndpoints::On;
+        self
+    }
+
+    /// This client for a server that is not Runhold's, such as the Docker engine a test drives
+    /// directly: its answers are not checked against the contract.
+    #[must_use]
+    pub const fn without_contract(mut self) -> Self {
+        self.checks = Checks::Off;
+        self
+    }
+
+    /// Checks one answer against the contract.
+    ///
+    /// # Errors
+    ///
+    /// A [`PendingRoute`] for a 501 `not_implemented`, or the contract's violation.
+    fn check(
+        &self,
+        what: &str,
+        exchange: &Exchange<'_>,
+        opt_out: Option<&str>,
+    ) -> Result<(), String> {
+        if self.checks == Checks::Off {
+            return Ok(());
+        }
+        if exchange.status == 501 && is_not_implemented(exchange.body) {
+            let pending = PendingRoute {
+                method: exchange.method.to_owned(),
+                path: exchange.path.to_owned(),
+            };
+            return Err(format!("{what}: {pending}"));
+        }
+        let request_headers = reqwest::header::HeaderMap::new();
+        contract::Contract::repository()
+            .validate(
+                &contract::Request {
+                    method: exchange.method,
+                    path: exchange.path,
+                    headers: &request_headers,
+                },
+                &contract::Response {
+                    status: exchange.status,
+                    headers: exchange.headers,
+                    body: exchange.body.as_bytes(),
+                },
+                &contract::Options {
+                    debug_endpoints: self.debug_endpoints,
+                    opt_out,
+                    ..contract::Options::default()
+                },
+            )
+            .map(|_rule| ())
+            .map_err(|violation| format!("{what}: the contract refuses the answer: {violation}"))
     }
 
     /// This API with `token` as the bearer of every request.
@@ -216,7 +327,23 @@ impl Api {
             .await
             .map_err(|ended| format!("GET {url}: {ended}"))?
             .map_err(|error| format!("GET {url}: {}", error_chain(&error)))?;
-        Ok(response.status().as_u16())
+        let status = response.status().as_u16();
+        let path = response.url().path().to_owned();
+        let headers = response.headers().clone();
+        let text = ctx
+            .run(response.text())
+            .await
+            .map_err(|ended| format!("GET {url}: {ended}"))?
+            .map_err(|error| format!("GET {url}: read body: {}", error_chain(&error)))?;
+        let exchange = Exchange {
+            method: "GET",
+            path: &path,
+            status,
+            headers: &headers,
+            body: &text,
+        };
+        api.check(&format!("GET {url}"), &exchange, None)?;
+        Ok(status)
     }
 
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
@@ -230,22 +357,34 @@ impl Api {
     }
 
     async fn send<T: DeserializeOwned>(
+        &self,
         ctx: &Context,
-        what: &str,
+        (method, path): (reqwest::Method, &str),
         want: u16,
         builder: reqwest::RequestBuilder,
     ) -> Result<T, String> {
+        let what = format!("{method} {path}");
+        let what = what.as_str();
         let response = ctx
             .run(builder.send())
             .await
             .map_err(|ended| format!("{what}: {ended}"))?
             .map_err(|error| format!("{what}: {}", error_chain(&error)))?;
         let status = response.status().as_u16();
+        let headers = response.headers().clone();
         let body = ctx
             .run(response.text())
             .await
             .map_err(|ended| format!("{what}: {ended}"))?
             .map_err(|error| format!("{what}: read body: {}", error_chain(&error)))?;
+        let exchange = Exchange {
+            method: method.as_str(),
+            path,
+            status,
+            headers: &headers,
+            body: &body,
+        };
+        self.check(what, &exchange, None)?;
         if status != want {
             return Err(format!("{what}: answered {status}, want {want}: {body}"));
         }
@@ -280,8 +419,38 @@ impl Api {
         body: Option<&serde_json::Value>,
         headers: &[(&str, &str)],
     ) -> Result<(u16, String), String> {
+        self.exchange(ctx, (method, path), body, headers, None)
+            .await
+    }
+
+    /// [`Api::call_with`] for a request sent malformed on purpose: hyper's 400 or 431
+    /// (difference 7) is accepted from it, the call named in the check by `name`.
+    ///
+    /// # Errors
+    ///
+    /// The request failed or `ctx` ended.
+    pub async fn call_opting_out(
+        &self,
+        ctx: &Context,
+        name: &str,
+        (method, path): (reqwest::Method, &str),
+        body: Option<&serde_json::Value>,
+        headers: &[(&str, &str)],
+    ) -> Result<(u16, String), String> {
+        self.exchange(ctx, (method, path), body, headers, Some(name))
+            .await
+    }
+
+    async fn exchange(
+        &self,
+        ctx: &Context,
+        (method, path): (reqwest::Method, &str),
+        body: Option<&serde_json::Value>,
+        headers: &[(&str, &str)],
+        opt_out: Option<&str>,
+    ) -> Result<(u16, String), String> {
         let what = format!("{method} {path}");
-        let mut builder = self.request(method, path);
+        let mut builder = self.request(method.clone(), path);
         if let Some(body) = body {
             builder = builder.json(body);
         }
@@ -294,11 +463,20 @@ impl Api {
             .map_err(|ended| format!("{what}: {ended}"))?
             .map_err(|error| format!("{what}: {}", error_chain(&error)))?;
         let status = response.status().as_u16();
+        let response_headers = response.headers().clone();
         let text = ctx
             .run(response.text())
             .await
             .map_err(|ended| format!("{what}: {ended}"))?
             .map_err(|error| format!("{what}: read body: {}", error_chain(&error)))?;
+        let exchange = Exchange {
+            method: method.as_str(),
+            path,
+            status,
+            headers: &response_headers,
+            body: &text,
+        };
+        self.check(&what, &exchange, opt_out)?;
         Ok((status, text))
     }
 
@@ -323,9 +501,9 @@ impl Api {
         ctx: &Context,
         path: &str,
     ) -> Result<T, String> {
-        Self::send(
+        self.send(
             ctx,
-            &format!("GET {path}"),
+            (reqwest::Method::GET, path),
             200,
             self.request(reqwest::Method::GET, path),
         )
@@ -348,11 +526,28 @@ impl Api {
             .post(format!("{}/api/agents/enroll", self.base_url))
             .bearer_auth(bearer.expose())
             .json(body);
-        ctx.run(builder.send())
+        let what = "POST /api/agents/enroll";
+        let response = ctx
+            .run(builder.send())
             .await
-            .map_err(|ended| format!("POST /api/agents/enroll: {ended}"))?
-            .map(|response| response.status().as_u16())
-            .map_err(|error| format!("POST /api/agents/enroll: {}", error_chain(&error)))
+            .map_err(|ended| format!("{what}: {ended}"))?
+            .map_err(|error| format!("{what}: {}", error_chain(&error)))?;
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let text = ctx
+            .run(response.text())
+            .await
+            .map_err(|ended| format!("{what}: {ended}"))?
+            .map_err(|error| format!("{what}: read body: {}", error_chain(&error)))?;
+        let exchange = Exchange {
+            method: "POST",
+            path: "/api/agents/enroll",
+            status,
+            headers: &headers,
+            body: &text,
+        };
+        self.check(what, &exchange, None)?;
+        Ok(status)
     }
 
     /// `GET /api/agents`.
@@ -362,9 +557,9 @@ impl Api {
     /// The request failed, answered other than 200, or its body did not decode.
     pub async fn agents(&self, ctx: &Context) -> Result<Vec<Agent>, String> {
         // A bare array (`api/openapi.yaml`), not the `{items,total}` envelope of the other lists.
-        Self::send(
+        self.send(
             ctx,
-            "GET /api/agents",
+            (reqwest::Method::GET, "/api/agents"),
             200,
             self.request(reqwest::Method::GET, "/api/agents"),
         )
@@ -378,9 +573,9 @@ impl Api {
     /// The request failed, answered other than 200, or its body did not decode.
     pub async fn nodes(&self, ctx: &Context) -> Result<Vec<ClusterNode>, String> {
         // A bare array (`api/openapi.yaml`), as `/api/agents`.
-        Self::send(
+        self.send(
             ctx,
-            "GET /api/nodes",
+            (reqwest::Method::GET, "/api/nodes"),
             200,
             self.request(reqwest::Method::GET, "/api/nodes"),
         )
@@ -403,8 +598,14 @@ impl Api {
             .post(format!("{}/api/agents/enroll", self.base_url))
             .bearer_auth(bootstrap_token.expose())
             .json(body);
-        let enrolled: EnrollResponse =
-            Self::send(ctx, "POST /api/agents/enroll", 201, builder).await?;
+        let enrolled: EnrollResponse = self
+            .send(
+                ctx,
+                (reqwest::Method::POST, "/api/agents/enroll"),
+                201,
+                builder,
+            )
+            .await?;
         Ok(Enrollment {
             agent_id: enrolled.agent_id,
             agent_token: Secret::new(enrolled.agent_token),

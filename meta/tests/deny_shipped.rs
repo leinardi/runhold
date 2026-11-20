@@ -44,7 +44,7 @@ use toml::Table;
 const PRODUCT_CRATES: &[&str] = &["protocol", "docker", "agent", "controller"];
 
 /// The crates no product graph may hold, beside each crate's own cell.
-const TEST_CRATES: &[&str] = &["meta", "testenv", "repo-meta", "testenv-core"];
+const TEST_CRATES: &[&str] = &["meta", "testenv", "contract", "repo-meta", "testenv-core"];
 
 const RECORD: &str = "docs/rust-port.md";
 const PRE_COMMIT_CONFIG: &str = ".pre-commit-config.yaml";

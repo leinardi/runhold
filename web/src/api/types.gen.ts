@@ -292,7 +292,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                401: components["responses"]["Unauthorized"];
+                401: components["responses"]["AgentUnauthorized"];
             };
         };
         put?: never;
@@ -1362,6 +1362,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 /** @description `agent_unsupported` — the manager agent's live session has not advertised protocol version 4 (its Hello has not arrived yet, or its build predates service log streaming). */
                 409: {
@@ -1847,6 +1848,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -1898,6 +1900,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 /** @description `agent_unsupported` — the agent's live session has not advertised protocol version 3 (its Hello has not arrived yet, or its build predates agent log streaming). */
                 409: {
@@ -3253,6 +3256,7 @@ export interface paths {
                     content?: never;
                 };
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -3294,6 +3298,7 @@ export interface paths {
                     content?: never;
                 };
                 401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
             };
@@ -3786,8 +3791,8 @@ export interface components {
             group?: string;
             /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim. */
             description?: string;
-            /** @description The service's published ports, as its endpoint reports them. */
-            ports?: Record<string, never>[] | null;
+            /** @description The service's published ports, as its endpoint reports them, each as text: `<published>:<target>/<protocol>` (`30001:80/tcp`). */
+            ports?: string[] | null;
             labels?: {
                 [key: string]: string;
             } | null;
@@ -3840,7 +3845,8 @@ export interface components {
             labels?: {
                 [key: string]: string;
             } | null;
-            ports?: Record<string, never>[] | null;
+            /** @description The container's ports, each as text: `<private>/<protocol>` (`80/tcp`), or `<host IP>:<public>-><private>/<protocol>` for a published one (`0.0.0.0:8080->80/tcp`). */
+            ports?: string[] | null;
             /** Format: date-time */
             createdAt?: string | null;
             /** Format: date-time */
@@ -5011,6 +5017,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Missing, unknown or revoked agent credential on the agent transport upgrade. The hub refuses it with `http.Error`, so the body is the `text/plain` line `unauthorized`, not the Error envelope; the JSON entry keeps the rule that every failure documents the Error schema. */
+        AgentUnauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
                 "application/json": components["schemas"]["Error"];
             };
         };

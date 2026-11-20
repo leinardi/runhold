@@ -30,6 +30,7 @@ members = [
     "crates/runhold-controller",
     "meta",
     "testenv",
+    "contract",
 ]
 resolver = "3"
 

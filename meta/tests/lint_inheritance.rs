@@ -49,6 +49,7 @@ const MEMBERS: &[&str] = &[
     "crates/runhold-controller",
     "meta",
     "testenv",
+    "contract",
 ];
 
 /// The product crates, each with its own `clippy.toml` carrying the production bans.
@@ -60,7 +61,7 @@ const PRODUCT_CRATES: &[&str] = &[
 ];
 
 /// The test crates, each with its own `clippy.toml` carrying none.
-const TEST_CRATES: &[&str] = &["meta", "testenv"];
+const TEST_CRATES: &[&str] = &["meta", "testenv", "contract"];
 
 /// Every method a product crate's `clippy.toml` must disallow: the file writes, the wall clock and
 /// the process spawns.
@@ -321,7 +322,7 @@ fn a_member_without_the_opt_in_is_refused() {
     let root = parse(
         "[workspace]\nmembers = [\"crates/runhold-protocol\", \"crates/runhold-docker\", \
          \"crates/runhold-agent\", \"crates/runhold-controller\", \"meta\", \"testenv\", \
-         \"crates/*\"]\n",
+         \"contract\", \"crates/*\"]\n",
         "fixture",
     );
     let problems = workspace::member_opt_in_problems(

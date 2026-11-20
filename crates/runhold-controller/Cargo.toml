@@ -107,6 +107,8 @@ tempfile = "3.27.0"
 tower-service = { version = "0.3.3", default-features = false }
 # The OpenAPI contract the route table is checked against (api/openapi.yaml).
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
+# Every answer a router test receives, checked against that contract.
+contract = { path = "../../contract" }
 
 [lints]
 workspace = true

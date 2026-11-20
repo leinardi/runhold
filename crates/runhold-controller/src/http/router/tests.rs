@@ -52,7 +52,112 @@ pub(crate) fn fixture(name: &str) -> Value {
 
 /// The router over `options`' table, authenticating with `checks`.
 pub(crate) fn router(options: &TableOptions, checks: Authenticator) -> axum::Router {
-    App::new(route_table(options), checks, Services::detached()).into_router()
+    checked(App::new(route_table(options), checks, Services::detached()))
+}
+
+/// What the contract checks a router's answers with: its debug route, where its `/metrics`
+/// mounts, and its pending routes (the `PENDING` list, which the table is held to).
+#[derive(Debug, Clone)]
+pub(crate) struct Expected {
+    debug_endpoints: contract::DebugEndpoints,
+    metrics_path: Option<String>,
+    pending: Vec<(String, String)>,
+}
+
+impl Expected {
+    /// What `app`'s table mounts.
+    pub(crate) fn of(app: &App) -> Self {
+        let routes: Vec<&Route> = app.api.routes.iter().chain(&app.top.routes).collect();
+        let debug = routes
+            .iter()
+            .any(|route| matches!(route.handler, Handler::DebugAudit));
+        let metrics_path = app
+            .top
+            .routes
+            .iter()
+            .find(|route| {
+                matches!(route.methods, Methods::One(_))
+                    && !["/healthz", "/readyz"].contains(&route.pattern.as_str())
+            })
+            .map(|route| route.pattern.clone());
+        let pending = routes
+            .iter()
+            .filter(|route| matches!(route.handler, Handler::Pending(_)))
+            .map(|route| {
+                let method = match &route.methods {
+                    Methods::One(method) => method.as_str().to_owned(),
+                    Methods::Any => "*".to_owned(),
+                };
+                (method, route.pattern.clone())
+            })
+            .collect();
+        Self {
+            debug_endpoints: if debug {
+                contract::DebugEndpoints::On
+            } else {
+                contract::DebugEndpoints::Off
+            },
+            metrics_path,
+            pending,
+        }
+    }
+
+    /// Calls `check` with the contract's options for this router.
+    pub(crate) fn with_options<T>(&self, check: impl FnOnce(&contract::Options<'_>) -> T) -> T {
+        let pending: Vec<(&str, &str)> = self
+            .pending
+            .iter()
+            .map(|(method, pattern)| (method.as_str(), pattern.as_str()))
+            .collect();
+        check(&contract::Options {
+            debug_endpoints: self.debug_endpoints,
+            metrics_path: self.metrics_path.as_deref(),
+            pending: &pending,
+            opt_out: None,
+        })
+    }
+}
+
+/// `app`'s router, every answer checked against `api/openapi.yaml` before the test reads it:
+/// a violation fails the test that received it. A `HEAD` answer is checked without its body,
+/// which the server drops on the wire.
+pub(crate) fn checked(app: App) -> axum::Router {
+    let expected = Expected::of(&app);
+    let inner = app.into_router();
+    axum::Router::new().fallback(move |request: Request<Body>| {
+        let (mut inner, expected) = (inner.clone(), expected.clone());
+        async move {
+            let method = request.method().as_str().to_owned();
+            let target = request.uri().path_and_query().map_or_else(
+                || request.uri().path().to_owned(),
+                |target| target.as_str().to_owned(),
+            );
+            let request_headers = request.headers().clone();
+            let response = inner.call(request).await.expect("the router is infallible");
+            let (head, body) = response.into_parts();
+            let bytes = body.collect().await.expect("a body").to_bytes();
+            let wire: &[u8] = if method == "HEAD" { &[] } else { &bytes };
+            let verdict = expected.with_options(|options| {
+                contract::Contract::repository().validate(
+                    &contract::Request {
+                        method: &method,
+                        path: &target,
+                        headers: &request_headers,
+                    },
+                    &contract::Response {
+                        status: head.status.as_u16(),
+                        headers: &head.headers,
+                        body: wire,
+                    },
+                    options,
+                )
+            });
+            if let Err(violation) = verdict {
+                panic!("the contract refuses the answer: {violation}");
+            }
+            http::Response::from_parts(head, Body::from(bytes))
+        }
+    })
 }
 
 /// The router of `auth.mode: none`, the debug route and `/metrics` as `options` say.
@@ -621,7 +726,11 @@ async fn bodies_are_ignored_as_go_ignores_them() {
         metrics_path: None,
     };
     let services = Services::for_tests(crate::db::testing::memory().await, body::DEADLINE);
-    let router = App::new(route_table(&options), Authenticator::None, services).into_router();
+    let router = checked(App::new(
+        route_table(&options),
+        Authenticator::None,
+        services,
+    ));
     let mut replayed = 0;
     for row in fixture["rows"].as_array().expect("rows") {
         let (method, path, case) = (text(row, "method"), text(row, "path"), text(row, "case"));
@@ -711,7 +820,11 @@ async fn the_debug_audit_route_records_one_event() {
         metrics_path: None,
     };
     let services = Services::for_tests(db.clone(), body::DEADLINE);
-    let enabled = App::new(route_table(&options), Authenticator::None, services).into_router();
+    let enabled = checked(App::new(
+        route_table(&options),
+        Authenticator::None,
+        services,
+    ));
     let answer = call(&enabled, "POST", "/api/_debug/audit").await;
     assert_eq!(answer.status, StatusCode::CREATED);
     assert_eq!(answer.body, r#"{"status":"ok"}"#);
@@ -843,4 +956,5 @@ mod actions;
 mod agent_flow;
 mod agent_revocation;
 mod audit_coverage;
+mod openapi;
 mod terminal_stream;

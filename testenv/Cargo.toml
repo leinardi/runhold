@@ -39,6 +39,7 @@ integration = [
     "testenv-core/dind",
     "testenv-core/redact",
     "dep:bollard",
+    "dep:contract",
     "dep:futures-util",
     "dep:jiff",
     "dep:reqwest",
@@ -63,6 +64,8 @@ bollard = { version = "=0.21.1", default-features = false, features = [
     "pipe",
     "ssl",
 ], optional = true }
+# Every answer the API client reads, checked against api/openapi.yaml on every cell.
+contract = { path = "../contract", optional = true }
 # The image pull's progress stream and the WebSocket's sink and stream.
 futures-util = { version = "0.3.34", default-features = false, features = [
     "sink",

@@ -1,0 +1,42 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+[package]
+name = "contract"
+version = "0.0.0"
+description = "Response validation against Runhold's OpenAPI contract, for its tests"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The header maps both callers hold: the controller's router tests and reqwest's responses.
+http = { version = "1.5.0", default-features = false, features = ["std"] }
+# Each response body checked against its schema: draft 2020-12, references resolved inside the
+# contract; no remote retrieval, so no HTTP client or TLS.
+jsonschema = { version = "0.61.2", default-features = false }
+# The contract read as the router tests read it.
+serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }

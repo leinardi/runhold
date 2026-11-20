@@ -443,9 +443,11 @@ mod tests {
     /// A refused ticket is a failure with the controller's answer.
     #[tokio::test]
     async fn a_refused_ticket_fails_the_dial() {
-        let server = StubServer::start(|_| Response::json(403, &json!({"code": "forbidden"})))
-            .await
-            .unwrap();
+        let server = StubServer::start(|_| {
+            Response::json(403, &json!({"code": "forbidden", "message": "forbidden"}))
+        })
+        .await
+        .unwrap();
         let api = Api::new(&server.base_url()).unwrap();
         let error = Stream::events(&Context::background(), &api)
             .await
@@ -483,7 +485,7 @@ mod tests {
         let tickets = StubServer::start(|_| {
             Response::json(
                 201,
-                &json!({"ticket": "t", "route": "events", "expiresAt": "x"}),
+                &json!({"ticket": "t", "route": "events", "expiresAt": "2026-01-01T00:00:00Z"}),
             )
         })
         .await

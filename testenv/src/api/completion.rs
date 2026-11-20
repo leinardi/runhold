@@ -339,7 +339,10 @@ mod tests {
                 }
                 ("GET", path) if path == format!("/api/audit/{OP}") => {
                     if read < pending {
-                        Response::json(404, &json!({"code": "not_found"}))
+                        Response::json(
+                            404,
+                            &json!({"code": "not_found", "message": "resource not found"}),
+                        )
                     } else {
                         Response::json(
                             200,
@@ -365,11 +368,14 @@ mod tests {
                             "runId": RUN, "jobName": "prune", "jobType": "prune",
                             "trigger": "manual", "actor": "admin", "status": status,
                             "dryRun": false, "startedAt": "2026-01-01T00:00:00Z",
-                            "summary": {"targets": 1},
+                            "summary": {"targets": 1, "scanned": 1, "updated": 0, "skipped": 0, "failed": 0},
                         }),
                     )
                 }
-                _ => Response::json(500, &json!({"code": "internal"})),
+                _ => Response::json(
+                    401,
+                    &json!({"code": "unauthorized", "message": "authentication required"}),
+                ),
             }
         })
         .await
@@ -456,7 +462,7 @@ mod tests {
             .unwrap_err();
         assert!(
             error.starts_with(
-                "audit row of operation unknown: GET /api/audit/unknown: answered 500"
+                "audit row of operation unknown: GET /api/audit/unknown: answered 401"
             ),
             "{error}"
         );

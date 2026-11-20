@@ -46,6 +46,7 @@ deny = [
     # Test infrastructure never enters a product crate's graph.
     { name = "meta", reason = "test infrastructure" },
     { name = "testenv", reason = "test infrastructure" },
+    { name = "contract", reason = "test infrastructure" },
     { name = "repo-meta", reason = "test infrastructure" },
     { name = "testenv-core", reason = "test infrastructure" },
 ]

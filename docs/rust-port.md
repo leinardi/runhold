@@ -68,7 +68,7 @@ cleanup ledger, the findings made along the way and the milestone status.
 
 ## Workspace layout
 
-A virtual root manifest with six members. **This departs from BitGauge**, whose workspace has its
+A virtual root manifest with seven members. **This departs from BitGauge**, whose workspace has its
 one product package at the root (`members = [".", "meta", "testenv"]`): Runhold has two binaries
 with disjoint dependency graphs (the agent must not link SQLite or the HTTP server, the controller
 must not link the Docker SDK), and the crate graph is what enforces that. The multi-crate variant is
@@ -83,6 +83,7 @@ follow-up.
 | `crates/runhold-controller` (lib + bin `controller`) | Everything else (tree below) | bollard, docker-client, runhold-docker |
 | `meta` | repo-meta checks | — |
 | `testenv` | testenv-core harness, the DinD Swarm and the black-box integration suite | — |
+| `contract` | Response validation against `api/openapi.yaml` (jsonschema, draft 2020-12): the resolution rules and their named exception tables (the image wildcard, the test-only route, the transitional 501, the router's own answers and the SPA). Test-only: `publish = false`, a dev-dependency of the controller and a dependency of `testenv`, never in the controller's shipped graph (`deny-shipped-controller.toml`); apart from `testenv`, since the controller may not link docker-client even in dev (`meta/tests/docker_boundary.rs`) | — |
 
 The Go controller links `dockerclient` and `composecli` only for **types**. Those types move to
 `runhold-protocol`, so the controller never links bollard.
@@ -610,6 +611,9 @@ observable effect gets a row.
 | 141 | 2026-11-19 | The terminal close (`terminal::shutdown`, `Manager::close`) splits its budget into the orderly phase and the audit drain (`budgets`), and the drain's share runs to the step's deadline. When the orderly phase overran, the sequence's cut at that deadline (decision 4) won the race: the close was dropped mid-drain, so its `CloseError` was never reported and the audit and lifecycle tokens were never cancelled, which Go's close, never cut, always does. | Fixed: the drain ends at its share or `shutdown::CLOSE_MARGIN` (100 ms, finding 135's margin, now shared) before the deadline, whichever comes first, so the close reports in time; and a drop guard cancels both tokens, in Go's order, whether the close returns or is dropped. The one difference left is finding 135's: a drain still running is cut 100 ms before the step's deadline, where Go's ran its full share. Tests: `terminal/tests/close.rs` `close_reports_a_stuck_drain_before_the_step_is_cut` and `a_dropped_close_still_cancels_its_tokens`, both failing without the fix. | M4 phase 8 |
 | 142 | 2026-11-19 | The plan's phase 8 adds `TestTerminal_Session`, `TestTerminal_DetachedSessions` and `TestTerminal_StopLeavesNoShell` to the Rust controller cells' manifest, but each reads its audit records through `GET /api/audit` (`action`, `target_id`, `since`, `limit`), which M5 ports (finding 5, M5 phase 2; `internal/api/audit`, 330 lines, with search and export), so on both Rust controller cells every subtest that waits for a `terminal.*` record fails on the 501 after 30 s; the terminal flows themselves pass up to that wait. The three `TestStream_*` pass on both cells. | Maintainer's decision: deferred to M5. The manifest gains only the three `TestStream_*` tests; the three `TestTerminal_*` join it with the M5 commit that ports `GET /api/audit`, so phase 9's frozen manifest leaves them out. | M4 phase 8 (manifest); M5 phase 2 |
 | 143 | 2026-11-20 | Phase 9's survey ran the whole suite on rust/rust with no manifest. Fifteen tests outside the frozen manifest passed: `TestInventory_ContainerState` and `TestInventory_MovedTagKeepsDeclaredReference`, which read only `GET /api/containers` (ported in phase 8); `TestHarness_FakeAgentHello`, on enrollment, the agent socket and `GET /api/agents`; and twelve that start no controller, `TestCluster_SwarmSmoke`, `TestHarness_SweepKeepsRetained`, `TestDocker_NamesRefuseEscapedCharacters` and the nine `TestComposeCLI_*`. The plan has every unlisted test name the M5 route it waits for, and none of these waits for one. | Maintainer's decision: the three that run the controller join the frozen manifest, which holds eleven names. The twelve that start no controller stay out: they exercise no Rust controller code and would only add cell time, and the manifest table says so. | M4 phase 9 |
+| 144 | 2026-11-20 | The contract checks of M5 phase 1 found five protected unsafe operations that did not document the 403 Go's CSRF rule answers (`csrf_header_required`, `internal/server/csrf.go`): `POST /api/{containers,services}/{id}/logs`, `POST /api/agents/{agentId}/logs`, `DELETE /api/streams/{streamId}` and `POST /api/streams/{streamId}/keepalive`. The Rust router answers them as Go does, so the spec was incomplete. | Spec corrected to Go's shape (shared rules): each operation gains `403` (`Forbidden`); `make api-types` regenerated `web/src/api/types.gen.ts`. No Go or Rust output changed. | M5 phase 1 |
+| 145 | 2026-11-20 | `GET /api/agents/connect` documented its 401 as the Error envelope, but Go's hub refuses an agent credential with `http.Error` (`internal/transport/hub/session.go`): `text/plain`, `unauthorized`. The Rust hub answers alike, so the router tests' contract check refused it. | Spec corrected to Go's shape: the 401 is `AgentUnauthorized`, which lists `text/plain` (what the hub writes) beside the Error envelope, kept so the rule that every failure documents the Error schema (`TestOpenAPIErrorResponsesUseErrorSchema`) still holds without a Go change. | M5 phase 1 |
+| 146 | 2026-11-20 | The black-box suite's contract check (M5 phase 1) refused every container and service list with ports on all four cells: `Container.ports` and `Service.ports` were documented as arrays of objects, but Go writes each port as text, `80/tcp` or `0.0.0.0:8080->80/tcp` for a container (`internal/dockerclient/containers.go`) and `30001:80/tcp` for a service; the Rust controller passes them through alike. Go's `TestOpenAPIResponses` seeds no ports, so it never saw one. | Spec corrected to Go's shape: both are arrays of strings, with the formats described; `make api-types` regenerated `web/src/api/types.gen.ts`, and the demo adapter (`web/src/demo/adapter/mappers.ts`), which wrote Docker's port objects into `Container.ports`, now writes Go's text. No Go or Rust output changed. | M5 phase 1 |
 
 ## API map
 
@@ -1565,10 +1569,10 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestOpenAPIIncompleteRecordIsTheOneException` (`internal/server/openapi_error_schema_test.go`) | `crates/runhold-controller/src/http/router/tests.rs` `the_incomplete_record_is_the_one_exception` |  |
 | `TestOpenAPIAuditActionParity` (`internal/server/openapi_audit_action_test.go`) | `crates/runhold-controller/src/http/router/tests/audit_coverage.rs` `the_audit_actions_are_the_contract_s` |  |
 | `TestAuditActionsCoverWhatIsRecorded` (`internal/server/openapi_audit_action_test.go`) | `crates/runhold-controller/src/http/router/tests/audit_coverage.rs` `the_audit_actions_cover_what_is_recorded` |  |
-| `TestOpenAPIDeclaresNullWithTypesNotNullable` (`internal/server/openapi_nullable_test.go`) | — | M5, with the response validation (`jsonschema`) |
-| `TestOpenAPIProblemKindParity` (`internal/server/openapi_problem_kind_test.go`) | — | M5, with the problem kinds |
-| `TestOpenAPIResponseKeys` (`internal/server/openapi_response_keys_test.go`) | — | M5, with the handlers whose responses it checks |
-| `TestOpenAPIResponses` (`internal/server/openapi_response_test.go`) | — | M5, with the handlers whose responses it checks |
+| `TestOpenAPIDeclaresNullWithTypesNotNullable` (`internal/server/openapi_nullable_test.go`) | `contract/tests/contract.rs` `the_contract_declares_null_with_types_not_nullable` | The `nullable` keys are named by JSON pointer, not YAML line |
+| `TestOpenAPIProblemKindParity` (`internal/server/openapi_problem_kind_test.go`) | — | M5 phase 11, with the problem kinds it compares (`problems.AllKinds`) |
+| `TestOpenAPIResponseKeys` (`internal/server/openapi_response_keys_test.go`) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_carry_only_declared_keys` | Go's nineteen reads; a pending route is skipped until its phase seeds its rows and ports it |
+| `TestOpenAPIResponses` (`internal/server/openapi_response_test.go`) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_answer_as_the_contract_says` | Go's nineteen reads through the checked router; a pending route answers the contract's 501 rule until its phase ports it, which also seeds its rows |
 | `TestWriteNotFound` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `not_found_is_the_error_envelope` |  |
 | `TestIsNotFound` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `only_a_missing_row_is_not_found` | On `sqlx::Error::RowNotFound` |
 | `TestWriteInternal_CanceledLogsAtDebug` (`internal/api/apierr/apierr_test.go`) | — | Not ported: a cancelled request has no error in Rust, its future is dropped and nothing is answered or logged, so the debug branch has nothing to catch |
@@ -2359,7 +2363,9 @@ into the `rust-port-go` skill, which goes back to the maintainer's user skills a
     in BG #40, from Go's `TestOpenAPIRouteParity`; **done** for Runhold in M4 phase 4: the route
     table against `api/openapi.yaml` both ways
     (`crates/runhold-controller/src/http/router/tests.rs`), with decision 5's exclusions. The
-    `jsonschema` response half comes with the handlers it checks (M5).
+    `jsonschema` response half is **done** for Runhold in M5 phase 1: the `contract` crate checks
+    every answer the router tests receive and every answer the black-box suite reads, on all four
+    cells.
 - **After the port, the maintainer:**
   - copies `.agents/skills/rust-port-go/` back over `~/.claude/skills/rust-port-go/` and removes
     the repo copy;

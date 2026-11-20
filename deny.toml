@@ -64,6 +64,9 @@ allow = [
     # foldhash: through hashbrown under sqlx-core, the controller's database layer. Zlib is a
     # permissive licence compatible with GPL-3.0.
     "Zlib",
+    # borrow-or-share: through fluent-uri under jsonschema's referencing, in the test-only contract
+    # crate. MIT No Attribution is MIT without the notice condition, compatible with GPL-3.0.
+    "MIT-0",
 ]
 confidence-threshold = 0.9
 

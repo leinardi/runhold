@@ -398,8 +398,12 @@ async fn agent_readiness_matches_hostname_and_status() {
         Response::json(
             200,
             &serde_json::json!([
-                {"agentId": "a1", "hostname": "host-a", "status": "degraded"},
-                {"agentId": "a2", "hostname": "host-b", "status": "online"},
+                {"agentId": "11111111-1111-4111-8111-111111111111", "hostname": "host-a", "displayName": "host-a", "os": "linux",
+                 "arch": "amd64", "engineVersion": "27.0.0", "status": "degraded",
+                 "enrolledAt": "2026-01-01T00:00:00Z"},
+                {"agentId": "22222222-2222-4222-8222-222222222222", "hostname": "host-b", "displayName": "host-b", "os": "linux",
+                 "arch": "amd64", "engineVersion": "27.0.0", "status": "online",
+                 "enrolledAt": "2026-01-01T00:00:00Z"},
             ]),
         )
     })

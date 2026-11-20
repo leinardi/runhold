@@ -130,7 +130,8 @@ async fn engine_request(
         .manager
         .docker_host
         .replacen("tcp://", "http://", 1);
-    let engine = Api::new(&base).or_fatal(test)?;
+    // The Docker engine, not Runhold: its answers are not the contract's.
+    let engine = Api::new(&base).or_fatal(test)?.without_contract();
     let (status, answer) = engine
         .call(test.ctx(), method.clone(), path, body)
         .await

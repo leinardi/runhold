@@ -434,8 +434,10 @@ components:
         ports:
           type: [array, "null"]
           items:
-            type: object
-          description: The service's published ports, as its endpoint reports them.
+            type: string
+          description: >-
+            The service's published ports, as its endpoint reports them, each as text:
+            `<published>:<target>/<protocol>` (`30001:80/tcp`).
         labels:
           type: [object, "null"]
           additionalProperties:
@@ -536,7 +538,10 @@ components:
         ports:
           type: [array, "null"]
           items:
-            type: object
+            type: string
+          description: >-
+            The container's ports, each as text: `<private>/<protocol>` (`80/tcp`), or
+            `<host IP>:<public>-><private>/<protocol>` for a published one (`0.0.0.0:8080->80/tcp`).
         createdAt:
           type: [string, "null"]
           format: date-time
@@ -2835,6 +2840,19 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    AgentUnauthorized:
+      description: >
+        Missing, unknown or revoked agent credential on the agent transport upgrade. The hub
+        refuses it with `http.Error`, so the body is the `text/plain` line `unauthorized`, not the
+        Error envelope; the JSON entry keeps the rule that every failure documents the Error
+        schema.
+      content:
+        text/plain:
+          schema:
+            type: string
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     TicketUnauthorized:
       description: >
         Missing, unknown, expired, already spent, or mismatched stream ticket. A ticket-authenticated
@@ -3166,7 +3184,7 @@ paths:
         "101":
           description: Switching Protocols (WebSocket upgrade)
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/AgentUnauthorized"
 
   /api/agents:
     get:
@@ -4050,6 +4068,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -4463,6 +4483,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -4508,6 +4530,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -5860,6 +5884,8 @@ paths:
           description: Log stream stopped
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -5886,6 +5912,8 @@ paths:
           description: The stream is still registered, and its lease was extended.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":

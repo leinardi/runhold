@@ -1,0 +1,168 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! `internal/server`'s response contract tests over the routes this controller serves: every
+//! answer of the listed reads is valid for its operation, and carries no key its schema does not
+//! declare. The pending routes answer the contract's 501 rule until their phase ports them.
+
+use super::*;
+
+/// The requests `openAPIResponseCases` holds to the contract.
+const CASES: [&str; 19] = [
+    "/healthz",
+    "/readyz",
+    "/api/agents",
+    "/api/nodes",
+    "/api/services",
+    "/api/tasks",
+    "/api/containers",
+    "/api/workloads",
+    "/api/images",
+    "/api/networks",
+    "/api/volumes",
+    "/api/configs",
+    "/api/secrets",
+    "/api/audit",
+    "/api/jobs",
+    "/api/maintenance/runs",
+    "/api/controller/status",
+    "/api/problems",
+    "/api/terminal/sessions",
+];
+
+/// One row behind every list a ported route serves (`seedOpenAPIFixtures`): an empty list
+/// satisfies the envelope while checking no item schema at all. The agent enrolls offline with
+/// the `none` Swarm role, its node is bound to it and has a host reading, and the containers are
+/// a running one that stopped before, a Swarm task's and a stopped standalone one.
+const SEED: &[&str] = &[
+    r"INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
+       status, enrolled_at) VALUES ('11111111-1111-4111-8111-111111111111', 'h', 'fixture-host',
+       'linux', 'amd64', '27.0.0', 'none', 'offline', '2026-11-20T10:00:00Z')",
+    r"INSERT INTO nodes (node_id, agent_id, hostname, role, availability, status, engine_version,
+       os, arch, collected_at) VALUES ('node-fixture', '11111111-1111-4111-8111-111111111111',
+       'fixture-node.local', 'manager', 'active', 'ready', '27.0.0', 'linux', 'amd64',
+       '2026-11-20T10:00:00Z')",
+    r"INSERT INTO agent_telemetry (agent_id, disk_available, docker_root_dir, disk_total_bytes,
+       disk_used_bytes, reclaimable_bytes, images_reclaimable_bytes, collected_at) VALUES
+     ('11111111-1111-4111-8111-111111111111', 1, '/var/lib/docker', 107374182400, 42949672960,
+      4294967296, 4294967296, '2026-11-20T10:00:00Z')",
+    r"INSERT INTO services (service_id, name, mode, image_ref, collected_at) VALUES
+     ('svc-fixture', 'fixture-svc', 'replicated', 'nginx:1.27', '2026-11-20T10:00:00Z')",
+    r"INSERT INTO tasks (task_id, service_id, node_id, image_ref, current_state, desired_state,
+       collected_at) VALUES ('task-fixture', 'svc-fixture', 'node-fixture', 'nginx:1.27',
+       'running', 'running', '2026-11-20T10:00:00Z')",
+    r"INSERT INTO containers (container_id, agent_id, node_id, name, image_ref, status,
+       swarm_task_id, swarm_service_id, started_at, finished_at, exit_code, oom_killed, error,
+       collected_at) VALUES
+     ('ctr-fixture', '11111111-1111-4111-8111-111111111111', NULL, 'fixture-ctr', 'nginx:1.27',
+      'running', NULL, NULL, '2026-11-20T10:00:00Z', '2026-01-02T15:04:30Z', 137, 1,
+      'fixture error', '2026-11-20T10:00:00Z'),
+     ('ctr-task-fixture', '11111111-1111-4111-8111-111111111111', 'node-fixture',
+      'fixture-svc.1.task-fixture', 'nginx:1.27', 'running', 'task-fixture', 'svc-fixture', NULL,
+      NULL, NULL, NULL, NULL, '2026-11-20T10:00:00Z'),
+     ('ctr-stopped-fixture', '11111111-1111-4111-8111-111111111111', NULL, 'fixture-stopped',
+      'nginx:1.27', 'exited', NULL, NULL, NULL, NULL, 143, 0, NULL, '2026-11-20T10:00:00Z')",
+];
+
+/// The router of Go's `newOpenAPITestHandler` over the seeded rows, and what checks it.
+async fn seeded() -> (axum::Router, Expected) {
+    let db = crate::db::testing::memory().await;
+    crate::api::testing::seed(&db, SEED).await;
+    let app = App::new(
+        route_table(&spec_options()),
+        Authenticator::None,
+        Services::for_tests(db, body::DEADLINE),
+    );
+    let expected = Expected::of(&app);
+    (checked(app), expected)
+}
+
+/// Go: `TestOpenAPIResponses`
+#[tokio::test]
+async fn the_listed_reads_answer_as_the_contract_says() {
+    let (router, _) = seeded().await;
+    for path in CASES {
+        // `checked` fails the test on the first answer the contract refuses.
+        let answer = call(&router, "GET", path).await;
+        assert!(
+            answer.status.is_success() || answer.status == StatusCode::NOT_IMPLEMENTED,
+            "GET {path}: {answer:?}"
+        );
+    }
+}
+
+/// Go: `TestOpenAPIResponseKeys`
+#[tokio::test]
+async fn the_listed_reads_carry_only_declared_keys() {
+    let (router, expected) = seeded().await;
+    let request_headers = HeaderMap::new();
+    for path in CASES {
+        let answer = call(&router, "GET", path).await;
+        if answer.status == StatusCode::NOT_IMPLEMENTED {
+            continue;
+        }
+        let undeclared = expected.with_options(|options| {
+            contract::Contract::repository().undeclared_keys(
+                &contract::Request {
+                    method: "GET",
+                    path,
+                    headers: &request_headers,
+                },
+                &contract::Response {
+                    status: answer.status.as_u16(),
+                    headers: &answer.headers,
+                    body: answer.body.as_bytes(),
+                },
+                options,
+            )
+        });
+        let undeclared = undeclared.unwrap_or_else(|violation| panic!("{violation}"));
+        assert!(
+            undeclared.is_empty(),
+            "GET {path} carries keys its schema does not declare: {undeclared:?}"
+        );
+    }
+}
+
+/// The control: a key the schema does not declare is named.
+#[test]
+fn an_undeclared_key_fails_the_keys_check() {
+    let request_headers = HeaderMap::new();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "content-type",
+        http::HeaderValue::from_static("application/json"),
+    );
+    let keys = contract::Contract::repository()
+        .undeclared_keys(
+            &contract::Request {
+                method: "GET",
+                path: "/api/agents",
+                headers: &request_headers,
+            },
+            &contract::Response {
+                status: 200,
+                headers: &headers,
+                body: br#"[{"agentId":"a","swarmTaskId":"t"}]"#,
+            },
+            &contract::Options::default(),
+        )
+        .expect("an operation");
+    assert_eq!(keys, ["$[0].swarmTaskId"]);
+}

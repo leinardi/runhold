@@ -1,0 +1,102 @@
+{
+  "go": "go1.26.11",
+  "router": "internal/server.(*Server).Handler over the TestOpenAPIResponses fixture rows (newOpenAPITestHandler), auth.mode none",
+  "rows": [
+    {
+      "path": "/api/images/refresh-history/failed",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    },
+    {
+      "path": "/api/images/nginx:1.27",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"imageRef\":\"docker.io/library/nginx:1.27\",\"registry\":\"docker.io\",\"repository\":\"library/nginx\",\"tag\":\"1.27\",\"platforms\":[],\"nodes\":[{\"nodeId\":\"node-fixture\",\"platform\":\"linux/amd64\"}],\"updateState\":\"major-available\",\"policySource\":\"inferred\",\"decision\":\"informational\",\"reason\":\"running 1.27; newer major 2.0.0 exists — informational; adopt via IaC\",\"release\":{\"status\":\"major-available\",\"runningTag\":\"1.27\",\"latestMajor\":\"2.0.0\",\"candidates\":[{\"tag\":\"2.0.0\",\"kind\":\"major\"}],\"checkedAt\":\"2026-11-20T19:45:17Z\",\"lastSuccessAt\":\"2026-11-20T19:45:17Z\",\"policySource\":\"default\"},\"usedByServices\":[\"svc-fixture\",\"svc-fixture-zero\"],\"usedByContainers\":[\"ctr-fixture\",\"ctr-stopped-fixture\"],\"usedBy\":[{\"type\":\"service\",\"id\":\"svc-fixture\",\"name\":\"fixture-svc\"},{\"type\":\"service\",\"id\":\"svc-fixture-zero\",\"name\":\"fixture-zero\"},{\"type\":\"container\",\"id\":\"ctr-fixture\",\"name\":\"fixture-ctr\"},{\"type\":\"container\",\"id\":\"ctr-stopped-fixture\",\"name\":\"fixture-stopped\"}]}\n"
+    },
+    {
+      "path": "/api/images/nginx:1.27/refresh-history",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    },
+    {
+      "path": "/api/images/nginx%3A1.27",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"imageRef\":\"docker.io/library/nginx:1.27\",\"registry\":\"docker.io\",\"repository\":\"library/nginx\",\"tag\":\"1.27\",\"platforms\":[],\"nodes\":[{\"nodeId\":\"node-fixture\",\"platform\":\"linux/amd64\"}],\"updateState\":\"major-available\",\"policySource\":\"inferred\",\"decision\":\"informational\",\"reason\":\"running 1.27; newer major 2.0.0 exists — informational; adopt via IaC\",\"release\":{\"status\":\"major-available\",\"runningTag\":\"1.27\",\"latestMajor\":\"2.0.0\",\"candidates\":[{\"tag\":\"2.0.0\",\"kind\":\"major\"}],\"checkedAt\":\"2026-11-20T19:45:17Z\",\"lastSuccessAt\":\"2026-11-20T19:45:17Z\",\"policySource\":\"default\"},\"usedByServices\":[\"svc-fixture\",\"svc-fixture-zero\"],\"usedByContainers\":[\"ctr-fixture\",\"ctr-stopped-fixture\"],\"usedBy\":[{\"type\":\"service\",\"id\":\"svc-fixture\",\"name\":\"fixture-svc\"},{\"type\":\"service\",\"id\":\"svc-fixture-zero\",\"name\":\"fixture-zero\"},{\"type\":\"container\",\"id\":\"ctr-fixture\",\"name\":\"fixture-ctr\"},{\"type\":\"container\",\"id\":\"ctr-stopped-fixture\",\"name\":\"fixture-stopped\"}]}\n"
+    },
+    {
+      "path": "/api/images/nginx%3A1.27%2Frefresh-history",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    },
+    {
+      "path": "/api/images/library/nginx",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/library%2Fnginx/refresh-history",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    },
+    {
+      "path": "/api/images/registry:5000/ns/app:1.2",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/registry:5000/ns/app:1.2/refresh-history",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    },
+    {
+      "path": "/api/images/registry%3A5000%2Fns%2Fapp%3A1.2",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/check",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/refresh-history",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/a/refresh-history/failed",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/refresh-history%2Ffailed",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images/",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"code\":\"not_found\",\"message\":\"resource not found\"}\n"
+    },
+    {
+      "path": "/api/images//refresh-history",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"items\":[],\"total\":0}\n"
+    }
+  ]
+}

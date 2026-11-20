@@ -72,14 +72,11 @@ pub(super) async fn live_with(
     services: Services,
     extend: impl FnOnce(axum::Router) -> axum::Router,
 ) -> Live {
-    let router = extend(
-        App::new(
-            route_table(&TableOptions::default()),
-            Authenticator::None,
-            services.clone(),
-        )
-        .into_router(),
-    );
+    let router = extend(super::checked(App::new(
+        route_table(&TableOptions::default()),
+        Authenticator::None,
+        services.clone(),
+    )));
     let (addr, server) = serve(router.clone()).await;
     Live {
         router,

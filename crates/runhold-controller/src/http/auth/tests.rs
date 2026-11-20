@@ -63,12 +63,11 @@ async fn router_with(mode: Option<AuthMode>, auth: &Auth, proxies: &[&str]) -> a
         metrics_path: Some("/metrics".to_owned()),
     };
     let services = Services::for_tests(memory().await, crate::http::body::DEADLINE);
-    App::new(
+    crate::http::router::tests::checked(App::new(
         route_table(&options),
         Authenticator::new(mode, auth, &Resolver::new(&trusted)),
         services,
-    )
-    .into_router()
+    ))
 }
 
 async fn loopback_router(auth: &Auth) -> axum::Router {

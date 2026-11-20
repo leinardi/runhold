@@ -142,7 +142,10 @@ pub async fn start_controller_process(
             controller.launched.earlier
         ));
     }
-    let api = Api::new(&controller.base_url).map_err(|error| test.fatal(error))?;
+    let mut api = Api::new(&controller.base_url).map_err(|error| test.fatal(error))?;
+    if opts.debug_endpoints {
+        api = api.with_debug_endpoints();
+    }
     let process = Arc::new(controller.launched.process);
     stop_on_cleanup(test, "controller", Arc::clone(&process), controller.dir);
     Ok((api, process))
