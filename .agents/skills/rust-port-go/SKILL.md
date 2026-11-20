@@ -108,6 +108,12 @@ bugs, never into a guess.
   whether the skip is a difference or a rule to wrap; never "fix" it silently. (portgen table,
   robfig v3.0.1)
 
+- jiff's `subsec_nanosecond` is negative before 1970, so a formatter that writes the second and
+  then the fraction rounds `1969-12-31T23:59:59.5Z` toward zero, to `1970-01-01T00:00:00Z`; Go's
+  `Format` writes the second the instant falls in → floor the second. Go's `UTC().Format(RFC3339)`
+  writes year 10000 with five digits where jiff cannot hold it in UTC → keep such a time in its own
+  offset, or refuse it, and list the choice. (runhold findings 127 and 128, Go run)
+
 ### Strings and numbers
 
 - A Go `string` holds arbitrary bytes and `utf8.DecodeRune` reads each byte of an invalid sequence
@@ -202,6 +208,13 @@ bugs, never into a guess.
   them → rust-common's config-layer pins both at `=2.0.0`, so every consumer's lock resolves
   them there; run config-layer's own tests against the lock the binary ships. (5 config-layer
   tests, runhold M3 phase 4)
+
+- `json.Decoder` over `http.MaxBytesReader` decides on the bytes before the cap and on how the
+  read ended: a valid value followed by white space past the cap passes, because `More()` does not
+  report the cap's error, and the key folding, `null` and duplicate rules above apply to request
+  bodies too; reading the whole capped body and then calling serde answers different requests →
+  scan as the body arrives with Go's rules, and replay a Go-recorded corpus whole and in 1-byte
+  and 7-byte pieces. (runhold finding 119: 129 rows from a Go run)
 
 ### Logging
 
@@ -439,6 +452,25 @@ bugs, never into a guess.
   getservbyname. Reused captures belong to the server they came from (its routes, its deadlines) →
   recapture against the Go server being replaced. (37 Go captures, then 41 of this daemon's;
   paused-clock tests; a pipelining probe against Go 1.26; a static Go binary in busybox)
+- **chi's route matching:** chi tries its patterns in priority order (static, then `{param}`, then
+  a trailing `*`) and takes the first that has the method; an empty `{param}` matches only when
+  more path follows; `HEAD` goes to `GET` unless a route matches `HEAD` itself (a SPA catch-all
+  does, so `HEAD /healthz` reaches the SPA); an unknown method gets a bare 405. axum's matchit
+  picks one pattern per path and lists only its methods → when the route table is large, match it
+  in chi's order yourself and use axum only as the service, with one fallback handler; record the
+  routing rows from a Go run and replay them. (runhold finding 111: 52 rows)
+- **tungstenite and invalid UTF-8:** tungstenite refuses a text frame that is not UTF-8 and ends
+  the connection; coder/websocket does not check, and `wsjson.Read` reads each bad byte as U+FFFD.
+  Its message API has no way around it → list the difference; only a hand-made client sends one.
+  (runhold finding 124)
+- **HTTP client roots:** reqwest's `rustls-tls` feature trusts webpki's bundled roots and ignores
+  the host's store, where Go's `net/http` reads the system's → `rustls-tls-native-roots`. (runhold
+  finding 134, reqwest 0.12.28)
+- **SQLite on sqlx:** `libsqlite3-sys` compiles the bundled SQLite, the binary's first C, so a plain
+  musl cross-build fails on a missing `x86_64-linux-musl-gcc` → cargo-zigbuild. A sqlc
+  `sqlc.slice` parameter becomes a JSON array read with `json_each`, and `sql.ErrNoRows` an
+  `Option`. (runhold findings 108 and 129, sqlx 0.9.1)
+
 - **TCP_NODELAY:** Go's `net` sets it on every TCP connection it accepts or dials; tokio and std
   leave Nagle on. A small write after one still unacknowledged (a WebSocket echo, a ping answer
   behind a transfer) then waits for the peer's delayed ACK: +180 ms of loaded latency on a
@@ -570,6 +602,27 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   same error from `stream::iter(..).map(|x| async move { .. }).buffered(n)` goes away when the
   futures are built by an iterator first and then wrapped. (runhold-docker log streams and stats,
   M3 phase 5)
+
+- A Go shutdown step that is not cut runs to its own end and reports in its own words; a Rust
+  sequence that cuts the step at the deadline drops it, so a close that waits up to that same
+  deadline loses the race, its error is never reported and its cancellations never run → stop
+  the inner wait a margin (100 ms) before the outer deadline, and cancel the tokens from a drop
+  guard, in Go's order, so a cut close still cancels them. Test both with a step that overruns.
+  (runhold findings 135 and 141)
+- A Go handler that passes the operation's context through a commit and then a teardown fails
+  only the teardown's writes when the context expires between them, and still answers success; a
+  Rust `timeout` around the whole call drops the teardown and answers 500 for a change that took
+  effect → bound only the commit, then always finish the teardown, and list the writes that now
+  land. (runhold finding 137)
+- A Go mutex held across a decision and the writes it allows, which synchronous accessors also
+  take, cannot be one lock in Rust: a std mutex cannot be held across `.await`, and a tokio mutex
+  makes the accessors async → split it into an async lock that serialises each decision with its
+  writes and a std lock for the decision and the reads, and record that an accessor can name a
+  holder whose writes are still being applied. (runhold finding 122)
+- A Go test that hands several chunks over at once and relies on goroutine scheduling to let a
+  reader run between them fails on tokio's `current_thread` runtime, where the producer takes all
+  of them first → deliver and read one chunk at a time, and run the race tests on a multi-thread
+  runtime. (runhold finding 140)
 
 ## 5. Tooling, lints and packaging
 

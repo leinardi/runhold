@@ -2266,7 +2266,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | M1b | make-common | `rust-release.mk` and `image.mk`; tag | done, released as make-common `v1.14.0` (`v1.14.1` fixes `rust-dist`'s copy source and refuses an empty `DOCKER_TARGETS`) |
 | M2 | runhold | Workspace beside Go, and the black-box harness | done (rust-common `v1.3.0`; findings 40, 42, 43 and 44 open for the maintainer; 41 done by the maintainer) |
 | M3 | runhold | Protocol and agent, the Rust agent against the Go controller | done (rust-common `v1.5.0`; the Rust agent passes the black-box suite against the Go controller, both matrix cells green; findings 45 to 98) |
-| M4 | runhold | Controller core | in progress. Phase 0's Go build baseline (`-buildvcs=false -trimpath`, `GIT_VERSION=v0.0.0-m4`, `GIT_COMMIT=000000000000`, `BUILD_DATE=2026-01-01T00:00:00Z`), which the end of the run must reproduce: `dist/controller` `2edb151b0a476d3a9498499e7d7e8efb3d908cedd640f7e1ebbce990a22298de`, `dist/agent` `e737a591ea725bdb9ed0ccff25e2dff2c36b1e7193636bfb1b6e41332b413586`, `web/dist` tree `5a12338ee74d41a4f76f956229582bdbb2263f0555168880eb872b5d79e9742d` (sha256 of the sorted `sha256sum` listing of its files) |
+| M4 | runhold | Controller core | done (2026-11-20; rust-common `v2.0.0`, no sibling release; findings 100 to 143). Phases 0 to 9 committed (`41e5a2d6` to `db7a60a1`). The Rust controller passes its [frozen manifest](#rust-controller-manifest-frozen-in-m4-phase-9) of eleven tests with the Go agent and with the Rust agent, and go/go and go-controller/rust-agent stay green, all four cells twice in a row; differences 7 (phase 4), 10 (phase 3), 11 (phase 2) and 20 (the controller's byte budget, phases 5 and 7) are applied in the Rust controller. M5 inherits 61 pending routes, 62 with `/metrics` configured (`http::router::table`), and the open items of findings 104 (zoneinfo, M6), 108 (the static build, M5's image) and 142 (the three `TestTerminal_*` with `GET /api/audit`). Phase 0's Go build baseline (`-buildvcs=false -trimpath`, `GIT_VERSION=v0.0.0-m4`, `GIT_COMMIT=000000000000`, `BUILD_DATE=2026-01-01T00:00:00Z`) reproduced on a clean worktree of `db7a60a1`: `dist/controller` `2edb151b0a476d3a9498499e7d7e8efb3d908cedd640f7e1ebbce990a22298de`, `dist/agent` `e737a591ea725bdb9ed0ccff25e2dff2c36b1e7193636bfb1b6e41332b413586`, `web/dist` tree `5a12338ee74d41a4f76f956229582bdbb2263f0555168880eb872b5d79e9742d` (sha256 of the `LC_ALL=C` sorted `sha256sum` listing of its files), so no Go output changed after phase 0 |
 | M5 | runhold | Controller domains | not started |
 | M6 | runhold | Integration completeness, images, CI and release | not started |
 | M7 | runhold | Cutover and cleanup | not started |
@@ -2280,6 +2280,10 @@ and make-common `v1.15.0` (PR #39), then each sibling against those releases. Th
 leinardi/bitgauge#40, leinardi/swarm-device-access#69, leinardi/swarm-scheduler-exporter#127,
 leinardi/awtrix-controller#72 and leinardi/swarm-rootless-docker#42, open for the maintainer to
 merge; Runhold's own commits are on `main` (`fdc248ab` to `cc9760d5`).
+
+M4 introduces no sibling follow-up: it took rust-common `v2.0.0` as released, and its
+Go-to-Rust traps (findings 108, 111, 119, 122, 124, 127 to 129, 134, 135, 137, 140 and 141) went
+into the `rust-port-go` skill, which goes back to the maintainer's user skills after the port.
 
 - **Shared crates and make files:**
   - BitGauge moves to rust-common `config-layer` and deletes its local raw/load/report code. SDA
