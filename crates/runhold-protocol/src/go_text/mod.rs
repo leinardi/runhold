@@ -18,7 +18,7 @@
  */
 
 //! Go's text functions where Rust's differ: `strconv.Quote` (the `%q` of an error text),
-//! `strings.ToLower`, and the parsers `time.ParseDuration` and `strconv.ParseBool`.
+//! `strings.ToLower`, `unicode.ToUpper`, and the parsers `time.ParseDuration` and `strconv.ParseBool`.
 //!
 //! Both follow Go's Unicode 15 tables, generated from Go into `tables.rs`. Rust's own
 //! `to_lowercase` maps `İ` to two characters and lowercases a final sigma by context, and its
@@ -82,6 +82,19 @@ pub fn to_lower(text: &str) -> String {
     text.chars().map(lower).collect()
 }
 
+/// Go's `unicode.ToUpper` of one code point: its simple upper case, never two characters (Rust's
+/// `to_uppercase` maps `ß` to `SS` and `ᾳ` to `ΑΙ`).
+#[must_use]
+pub fn upper(character: char) -> char {
+    let code = u32::from(character);
+    tables::TO_UPPER
+        .binary_search_by_key(&code, |&(lower, _)| lower)
+        .ok()
+        .and_then(|index| tables::TO_UPPER.get(index))
+        .and_then(|&(_, raised)| char::from_u32(raised))
+        .unwrap_or(character)
+}
+
 fn lower(character: char) -> char {
     let code = u32::from(character);
     tables::TO_LOWER
@@ -117,6 +130,26 @@ mod tests {
         ];
         for (input, want) in cases {
             assert_eq!(quote(input), want, "input {input:?}");
+        }
+    }
+
+    #[test]
+    fn upper_maps_one_code_point_to_one() {
+        // Go: unicode.ToUpper of each (go1.26.11, target/portgen-phase-m5-4/go_to_upper.txt).
+        let cases = [
+            ('a', 'A'),
+            ('é', 'É'),
+            ('ǆ', 'Ǆ'),
+            ('ǅ', 'Ǆ'),
+            ('ß', 'ß'),
+            ('ﬁ', 'ﬁ'),
+            ('ᾳ', 'ᾼ'),
+            ('1', '1'),
+            ('A', 'A'),
+            ('\u{1e943}', '\u{1e921}'),
+        ];
+        for (input, want) in cases {
+            assert_eq!(upper(input), want, "input {input:?}");
         }
     }
 

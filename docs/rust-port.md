@@ -385,7 +385,7 @@ swap limit, skips on the harness's `docker:27.5-dind` (API 1.47) under Go's own 
 `testenv/manifests/rust-controller.txt` is the manifest of the two Rust controller cells,
 rust-controller/go-agent and rust/rust. M4 froze it with the eleven tests that M4's routes let run
 and pass, and each M5 phase adds the tests its routes let pass on both Rust controller cells. It
-now lists seventeen:
+now lists nineteen:
 
 - `TestController_Healthz`, `TestAgent_Enrollment`, `TestAgent_PingPongKeepsSessionOnline`,
   `TestHarness_FakeAgentHello`;
@@ -397,17 +397,19 @@ now lists seventeen:
   (M5 phase 2, with `GET /api/audit`; finding 142);
 - `TestAudit_WebhookSink`;
 - `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` (M5 phase 3, ported
-  with the network, volume, config and secret reads).
+  with the network, volume, config and secret reads);
+- `TestInventory_Read`, `TestWorkloads_SwarmServiceCreatedAt` (M5 phase 4, with the service
+  reads).
 
 The runner's manifest check (decision 9) fails a cell when a listed test is missing, skipped or
 failed, or an unlisted test ran. Every other test of the suite is below, with the pending route it
 waits for: an authorized call to a pending route answers 501 (decision 5), so the test fails where
 it wants M5's handler. The route named is the first 501 each test met on rust/rust in the latest
-survey run of the whole suite (M5 phase 3, `target/portgen-phase-m5-3/`, with its classification
-in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-2/` and M4's
-`target/portgen-phase9/`); a test may need more pending routes after it. The twelve tests that start
-no controller pass on any cell and stay out: they exercise no Rust controller code and would only
-add cell time (finding 143).
+survey run of the whole suite (M5 phase 4, `target/portgen-phase-m5-4/`, with its classification
+in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-3/`,
+`target/portgen-phase-m5-2/` and M4's `target/portgen-phase9/`); a test may need more pending
+routes after it. The twelve tests that start no controller pass on any cell and stay out: they
+exercise no Rust controller code and would only add cell time (finding 143).
 
 The eleven Go integration tests that M3 left without a Rust port are also listed (M5 decision 3;
 nine since M5 phase 3 ported the two consumer-inventory tests):
@@ -420,26 +422,25 @@ assert internals into crate tests.
 | `TestCluster_SwarmSmoke` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestHarness_SweepKeepsRetained` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestAuth_RolesAndTokens` | `POST /api/services/{id}/restart`: the admin's call gets 501, where the test wants M5's handler answering 404 |
-| `TestInventory_Read` | `GET /api/services`; its network, volume, config and secret reads pass since M5 phase 3 |
 | `TestAgent_DockerUnavailableAtStartup` | `GET /api/problems` |
 | `TestHarness_SuiteHelpers` | `POST /api/containers/{id}/logs` |
 | `TestDocker_NamesRefuseEscapedCharacters` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestLogs_Basic`, `TestLogs_TailSinceUntilAndDriver` | `POST /api/containers/{id}/logs` |
 | `TestLogs_Service`, `TestLogs_ServiceSinceUntil`, `TestLogs_ServiceUnreadableDriver` | `POST /api/services/{id}/logs` |
 | `TestLogs_AgentOwn` | `POST /api/agents/{agentId}/logs` |
-| `TestWorkloads_ComposeProjection` | `GET /api/workloads` |
-| `TestWorkloads_SwarmServiceCreatedAt` | `GET /api/services/{id}` |
-| `TestSwapBytes_SurviveRestartAndRefresh` | `GET /api/services`, past Go's skip on an engine API older than 1.52, which it takes on every cell |
+| `TestWorkloads_ComposeProjection` | `POST /api/containers/{id}/restart`; its workload reads pass since M5 phase 4 |
+| `TestSwapBytes_SurviveRestartAndRefresh` | `POST /api/services/{id}/restart`, past Go's skip on an engine API older than 1.52, which it takes on every cell |
 | `TestComposeCLI_*` (nine tests) | none: the Compose CLI and the DinD engine, no controller; they exercise no Rust controller code, so they stay out (finding 143) |
-| `TestCompose_DigestRefresh`, `TestCompose_RefreshRefusesUnconfiguredProject` | `GET /api/workloads` |
-| `TestActions_RestartRemove`, `TestActions_ProtectLabel` | `GET /api/services` |
+| `TestCompose_DigestRefresh`, `TestCompose_RefreshRefusesUnconfiguredProject` | `POST /api/workloads/{id}/refresh-digest` |
+| `TestActions_RestartRemove` | `POST /api/services/{id}/restart` |
+| `TestActions_ProtectLabel` | `DELETE /api/services/{id}`, then `POST /api/containers/{id}/stop` |
 | `TestActions_ContainerLifecycle` | `POST /api/containers/{id}/restart` |
 | `TestActions_ResourceRemoval` | `DELETE /api/networks/{id}`, then `DELETE /api/volumes/{name}`; its config and secret subtests read `unknown` for want of the network's removal: the four resources exist before the agents start, so the manager's second cluster-wide claim, which confirms the Swarm authority they need, is the network list its destroy event sends (M5 phase 3 survey) |
-| `TestDigestRefresh_SwarmService` | `GET /api/services` |
+| `TestDigestRefresh_SwarmService` | `POST /api/services/{id}/refresh-digest` |
 | `TestPrune_NodeOnRequest` | `POST /api/nodes/{id}/prune` |
 | `TestInspect_RecordsNoAudit` | `GET /api/services/{id}/inspect` |
 | `TestEngineInspect_DescribesTheEngineOnAnyNode` | `GET /api/nodes/{id}/inspect` |
-| `TestLegacyNetworks_ServiceUpdateRefused` | `GET /api/services` |
+| `TestLegacyNetworks_ServiceUpdateRefused` | `POST /api/services/{id}/restart`, then `POST /api/services/{id}/check` and `DELETE /api/networks/{id}`; its `service_is_unchanged` subtest passes since M5 phase 4 |
 | `TestStats_OnDemand` | `GET /api/containers/{id}/stats` |
 | `TestStats_NoCgroupAccounting` | not in the Rust suite yet: Go only (`test/integration/stats_test.go`); ported in M5 phase 5 |
 | `TestRelease_Detection`, `TestRelease_PrivateRegistry` | not in the Rust suite yet: Go only (`test/integration/release_test.go`); ported in M5 phase 8 |
@@ -622,6 +623,13 @@ observable effect gets a row.
 | 148 | 2026-11-20 | Go reads `since` and `until` with `time.Parse(time.RFC3339, …)` and binds `UTC().Format(time.RFC3339)` as text, so an instant past 9999-12-31T23:59:59Z (`9999-12-31T23:00:00-05:00`) is bound as `10000-01-01T04:00:00Z`, which the text comparison sorts before every stored stamp. jiff's `Timestamp` ends a day before the year 9999 does. | The Rust handlers clamp an instant past jiff's range to `Timestamp::MAX` (`api::audit` `stamp_param`). The answer differs from Go's only for a bound within about a day of the year 9999's end, which no stored row can reach; noted, not reproduced, as finding 48 notes its exotic input. | M5 phase 2 |
 | 149 | 2026-11-21 | Go's `internal/removal` is read by `dockerclient` (the agent's removal refusals) and by the controller's resource handlers (`consumerview`, `api/networks`, `api/volumes`, `api/configs`, `api/secrets`), and `ComposeOutcomeOf` (`internal/maintenance`) resolves a Compose result with `composecli.TerminalStateOfResult`. M3 placed them in the agent side, `runhold_docker::removal` and `runhold_agent::compose::cli::outcome`, which the controller may not link (the crate graph, [Workspace layout](#workspace-layout)); the plan's phase 6 places `removal` in `inventory`, where the agent side could not read it. | Moved, unchanged, to the shared crate, as the Workspace layout already does for the types the Go controller links from `dockerclient` and `composecli`: `runhold_protocol::removal` and `runhold_protocol::compose_outcome`, re-exported at their old paths (`runhold_docker::removal`, `runhold_agent::compose::cli::outcome`), so their callers and tests did not change. One table each side reads, as in Go; a copy in `inventory` would be a second table to keep in step. | M5 phase 3 |
 | 150 | 2026-11-21 | The plan's phase 3 ports `maintenance::model` with "the settlement types". Of Go's, `DispatchRecord` and `ComposeSettlement` are data over types that exist (`TargetRef`, `ActionResultPayload`, `DispatchError`, the container row), but `Evaluation` holds an `imagecheck.Result`, which phase 8 ports. | `DispatchRecord` (its result and error as one `Result`, since Go's pair encodes exactly that), `ComposeSettlement` and `OutcomeOfDispatch` (with `TestOutcomeOfDispatch`) are ported; `Evaluation` moves with `imagecheck.Result` (M5 phase 8). The writers of the records (`RecordDispatch`, `SettleComposeRefresh`) are phase 10's. | M5 phase 3 |
+| 151 | 2026-11-21 | Go's workload detail renders a Compose refresh's command (`refreshCommand`) with `composecli.RefreshArgs`, the argv builder the agent starts the child with, so the command an operator authorizes is the one the node runs; its paths are joined with `filepath.Join`. M3 placed both in the agent (`runhold_agent::compose::cli::exec::refresh_args` and `invoke::project_args`, `compose::scan::gofs::{is_abs, clean, join}`), which the controller may not link. | Moved, unchanged, to the shared crate, as finding 149 did: `runhold_protocol::compose_argv` (`Project`, `ArgvError`, `project_args`, `refresh_args`) and `runhold_protocol::go_path` (`is_abs`, `clean`, `join`). The agent's `refresh_args` maps `ArgvError` to its own refusals, in the words it wrote before, and `gofs` re-exports the path functions, so the agent's callers and tests did not change. One builder for what is shown and what runs, as in Go. | M5 phase 4 |
+| 152 | 2026-11-21 | The plan ports `composeplan` in phase 10, with the settlement, but the workloads projection reads three of its functions: the registry facts of a running reference (`RegistryFacts`), the command (`Command`, `ProjectInvocation`) and the stored capability reports (`Capabilities`). | Ported with their first caller: `compose_plan::{Facts, registry_facts, command, project_invocation, capabilities}`. A stored report that does not decode is logged and read as not reported, as in Go. The dispatch half (`Instances`, `Binding`, `IsInstance`) and the settlement stay in phase 10. | M5 phase 4 |
+| 153 | 2026-11-21 | The services and workloads reads need queries the plan's API map placed with later phases: `ListImageChecks` and `ListImageReleaseChecks` (row types only in phase 3, their queries with M5 phase 8), and `ListServicesByStack`, `ListFailedTasks`, `ListRecentTasksByService`, `ListServiceUpdateTransitionsByService`, `ListNotificationDispatchesByTarget` and `ListAuditLastActionByTarget`. | Ported with their first caller, as finding 129 does: `db::repo::{image_checks::list_image_checks, image_release_checks::list_image_release_checks, services::list_services_by_stack, tasks::{list_failed_tasks, list_recent_tasks_by_service}, service_update_transitions::list_service_update_transitions_by_service, notification_dispatches::list_notification_dispatches_by_target, audit_events::list_audit_last_action_by_target}`. The writes stay with their phases (the checks and releases in 8, the dispatches in 11). The grouped last-action read names its columns non-null (`AS "x!"`), since sqlx cannot infer a `GROUP BY` column's nullability. | M5 phase 4 |
+| 154 | 2026-11-21 | `releaseview` writes `checkedAt` and `lastSuccessAt` with `time.Unix(n, 0).UTC().Format(time.RFC3339)`, which Go writes for any `int64`, a year past 9999 included. jiff's `Timestamp` ends with the year 9999. | `release_view::unix_rfc3339` answers no time for a second outside jiff's range. The columns hold the Unix second of a check the controller made, so no stored row reaches it; noted, not reproduced, as finding 148. | M5 phase 4 |
+| 155 | 2026-11-21 | Go sorts the service timeline with `slices.SortFunc` (pdqsort, not stable), newest first and then by ID descending; Rust's `sort_by` is stable. | Kept: the two orders differ only for two entries with the same instant and the same ID, and every ID carries its lane and its row's key, so no two entries share one. | M5 phase 4 |
+| 156 | 2026-11-21 | Two decodes read stored JSON as `encoding/json` does: `releaseview`'s `decodeCandidates` (`json.Unmarshal` into `[]Candidate`: keys folded, the last duplicate winning, a stored `null` or a decode failure answering a nil list, which the API writes `null`), and `workloadid.Parse`'s payload, whose keys phase 3 matched with a private fold. | `runhold_protocol::go_json::field_matches` is Go's key match (ASCII folding, `ſ` as `s`, the Kelvin sign as `k`), shared by both. `release_view::Candidate` deserializes through it, and `ReleaseJson.candidates` is `Option<Vec<_>>`, so Go's nil list is `null`; `candidates_decode_as_go_reads_them` holds Go's answers on ten inputs (`target/portgen-phase-m5-4/release_candidates.txt`). `workload_id` now decodes the payload's keys in document order, the last spelling winning, as `json.Unmarshal` does (`keys_decode_in_document_order`, Go's answers in `workload_id_order.txt`; carried over from phase 3's review). | M5 phase 4 |
+| 157 | 2026-11-21 | Go's `sentenceCase` (the refresh-blocked reason) upper-cases the first letter with `unicode.ToUpper`, Go's simple mapping on Unicode 15: one code point for one, so `ß` and `ﬁ` stay and `ǆ` becomes `Ǆ`. Rust's `to_uppercase` maps `ß` to `SS` and `ᾳ` to two characters. | `runhold_protocol::go_text::upper` reads `tables::TO_UPPER`, the 1,450 code points Go's `unicode.ToUpper` changes, generated from a Go run (`target/portgen-phase-m5-4/go_to_upper.txt`), as `to_lower` reads Go's lower-case table; `sentence_case_upper_cases_the_first_letter_as_go_does` holds Go's answers. | M5 phase 4 |
 
 ## API map
 
@@ -699,7 +707,17 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/imagecheck/checkmodel` | `runhold_controller::image::checkmodel` (the `FAILURE_CLASS_*`, `RELEASE_STATUS_*` and `STATE_*` constants, `REASON_UPDATE_DISABLED`, `DecisionClass`, `decision_for_state`, `running_is_current`, `failure_state_ok`, `failure_state`, `failure_reason`, `TargetPlatform`, `CheckTarget::{from_service, from_container}`, `determine_resolve_ref`, `determine_resolve_ref_for_target`) | M5 phase 3 |
 | `internal/imagestate` | `runhold_controller::image::state` (`Derived`, `derive`, `derive_for_target`, `worst_check`, `resolved_image_ref`, `resolved_ref_for_target`, `major_available_overlay`) | M5 phase 3 |
 | `internal/maintenance`, the vocabulary: `EligibilityClass`, `JobType`, the job names, `TargetRef`, the `Outcome*` values, `NeedsAttention`, `DecisionOfOutcome`, `OutcomeOfDispatch`, `DispatchRecord`, `ComposeSettlement`, `ComposeOutcomeOf`, `ErrUnreadableRefresh` | `runhold_controller::maintenance::model` (`EligibilityClass`, `JobType`, `JOB_NAME_*`, `TargetRef`, `OUTCOME_*`, `needs_attention`, `decision_of_outcome`, `outcome_of_dispatch`, `DispatchRecord`, `ComposeSettlement`, `compose_outcome_of`, `UnreadableRefresh`); `Evaluation` holds an `imagecheck.Result` and moves with it (M5 phase 8) | M5 phase 3 |
-| `internal/db` queries for the resource reads: `ListNetworks`, `ListNetworksByAgent`, `GetNetworkByID`, `ListVolumes`, `ListVolumesByAgent`, `GetVolumeByNameAndAgent`, `ListConfigs`, `ListConfigsByAgent`, `GetConfigByID`, `ListSecrets`, `ListSecretsByAgent`, `GetSecretByID`, `ListTasks`, `ListTasksByNode`, `ListTasksByState`, `ListServiceTaskHistory`, `GetTaskByID`, `ListAgentNodeBindings`, `ListResourceTombstonesByKind`; the `ImageCheck` and `ImageReleaseCheck` rows | `runhold_controller::db::repo::{networks, volumes, configs, secrets, tasks}` (`list_*`, `list_*_by_agent`, `get_*_by_id`, `get_volume_by_name_and_agent`, `list_tasks_by_node`, `list_tasks_by_state`, `list_service_task_history`), `agent_node_bindings::list_agent_node_bindings`, `resource_tombstones::list_resource_tombstones_by_kind`; `image_checks::ImageCheck` and `image_release_checks::ImageReleaseCheck` as row types only, their queries moving with their first caller (M5 phase 8) | M5 phase 3 |
+| `internal/db` queries for the resource reads: `ListNetworks`, `ListNetworksByAgent`, `GetNetworkByID`, `ListVolumes`, `ListVolumesByAgent`, `GetVolumeByNameAndAgent`, `ListConfigs`, `ListConfigsByAgent`, `GetConfigByID`, `ListSecrets`, `ListSecretsByAgent`, `GetSecretByID`, `ListTasks`, `ListTasksByNode`, `ListTasksByState`, `ListServiceTaskHistory`, `GetTaskByID`, `ListAgentNodeBindings`, `ListResourceTombstonesByKind`; the `ImageCheck` and `ImageReleaseCheck` rows | `runhold_controller::db::repo::{networks, volumes, configs, secrets, tasks}` (`list_*`, `list_*_by_agent`, `get_*_by_id`, `get_volume_by_name_and_agent`, `list_tasks_by_node`, `list_tasks_by_state`, `list_service_task_history`), `agent_node_bindings::list_agent_node_bindings`, `resource_tombstones::list_resource_tombstones_by_kind`; `image_checks::ImageCheck` and `image_release_checks::ImageReleaseCheck` as row types only, their queries moving with their first caller (M5 phase 4, finding 153) | M5 phase 3 |
+| `internal/api/services`: `New`, `List`, `Get`, `Timeline`, `serviceToJSON`, the forensics and the timeline lanes | `runhold_controller::api::services` (`Handler`: `new`, `list`, `get`, `timeline`; `forensics::{Lookups, build}`, `timeline`) | M5 phase 4 |
+| `internal/api/serviceview` | `runhold_controller::projections::service_view` (`Conditions`, `flags`) | M5 phase 4 |
+| `internal/api/releaseview`, the read side: `Build`, `Aggregate`, `DisabledFor`, `Release`, `Candidate`, `SourceMixed` | `runhold_controller::projections::release_view` (`build`, `aggregate`, `disabled_for`, `ReleaseJson`, `Candidate`, `SOURCE_MIXED`) | M5 phase 4 |
+| `internal/api/workloads`: `New`, `WithRefresh`'s presence, `List`, `Get`, the chips, facets, filters and paging | `runhold_controller::api::workloads` (`Handler`: `new`, `list`, `get`) | M5 phase 4 |
+| `internal/api/workloads`, the projection: `derive`, `workload`, `lookups`, `buildLookups`, the Swarm and Compose grouping, `refreshBlockedReason`, `composeRefreshCommand`, `releaseFor`, `sortWorkloads`, `attentionTier` | `runhold_controller::projections::workloads` (`derive`, `Workload`, `Snapshot`, `Lookups`, `sort_workloads`, `unique_sorted`; `swarm`, `group`, `refresh`, `sort::{Tier, attention_tier}`) | M5 phase 4 |
+| `internal/composeplan`, the read side: `RegistryFacts`, `Command`, `ProjectInvocation`, `Capabilities` | `runhold_controller::compose_plan::{Facts, registry_facts, command, project_invocation, capabilities}` (finding 152) | M5 phase 4 |
+| `internal/composecli`: `RefreshArgs`, `projectArgs`; `path/filepath`'s `IsAbs`, `Clean`, `Join` | `runhold_protocol::compose_argv` (`Project`, `ArgvError`, `project_args`, `refresh_args`), `runhold_protocol::go_path` (`is_abs`, `clean`, `join`) (finding 151) | M5 phase 4 |
+| `internal/transport/wire`: `LabelDefaults` from the image config | `runhold_controller::config::Image::label_defaults` | M5 phase 4 |
+| `unicode.ToUpper`; `encoding/json`'s key match | `runhold_protocol::go_text::upper`, `runhold_protocol::go_json::field_matches` (findings 156, 157) | M5 phase 4 |
+| `internal/db` queries for the services and workloads reads (finding 153) | `runhold_controller::db::repo::{image_checks::list_image_checks, image_release_checks::list_image_release_checks, services::list_services_by_stack, tasks::{list_failed_tasks, list_recent_tasks_by_service}, service_update_transitions::list_service_update_transitions_by_service, notification_dispatches::list_notification_dispatches_by_target, audit_events::list_audit_last_action_by_target}` | M5 phase 4 |
 
 ## Test map
 
@@ -2356,6 +2374,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestKindComesFromThePrefixNotTheShape` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `kind_comes_from_the_prefix_not_the_shape` |  |
 | `TestMalformedIDsAreRefused` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `malformed_ids_are_refused` |  |
 | `TestEncodingMatchesTheBrowser` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `encoding_matches_the_browser` |  |
+| (none: the payload's keys in document order, portgen) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `keys_decode_in_document_order` (finding 156) |  |
 | `TestClassify` (`internal/containerstate/containerstate_test.go`) | `crates/runhold-controller/src/inventory/container_state/tests.rs` `classify_cases` |  |
 | `TestUnhealthy` (`internal/containerstate/containerstate_test.go`) | `crates/runhold-controller/src/inventory/container_state/tests.rs` `unhealthy_only_when_live` |  |
 | `TestOutcomeOfDispatch` (`internal/maintenance/outcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `outcome_of_dispatch_cases` |  |
@@ -2495,6 +2514,134 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | (none: `Inspect`'s `no_agent`) | `crates/runhold-controller/src/api/containers/tests/inspect.rs` `container_inspect_without_an_agent_is_no_agent` |  |
 | (none: the Compose authority alone) | `crates/runhold-controller/src/inventory/consumers/compose_authority/tests.rs` `only_a_configured_project_missing_the_service_proves_an_orphan`, `a_project_declaring_no_services_proves_nothing` |  |
 | (none: finding 141, the terminal close against the step's cut) | `crates/runhold-controller/src/terminal/tests/close.rs` `close_reports_a_stuck_drain_before_the_step_is_cut`, `a_dropped_close_still_cancels_its_tokens` |  |
+| `TestServicesList_Empty` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_empty` |  |
+| `TestServicesGet_NotFound` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_get_not_found` |  |
+| `TestServicesList_WithData` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_with_data` |  |
+| `TestServicesList_MixedPlatformFailure_WorstStateWins` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_mixed_platform_failure_worst_state_wins` |  |
+| `TestServicesList_SemverPinnedState` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_semver_pinned_state` |  |
+| `TestServicesList_GroupAndDescriptionAreLifted` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_group_and_description_are_lifted` |  |
+| `TestServicesList_CreatedAtIsSwarmsOwnOrNull` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_created_at_is_swarms_own_or_null` |  |
+| `TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_pinned_base_with_floating_override_checks_override` |  |
+| `TestServicesList_FloatingBaseWithPinnedOverride_ClassifiesPinned` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_floating_base_with_pinned_override_classifies_pinned` |  |
+| `TestServicesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_monitor_only_with_failure_surfaces_failure_not_monitor` |  |
+| `TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_declared_image_label_override_reason_names_override_host` |  |
+| `TestServicesGet_ForensicsRollbackAndFailures` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_get_forensics_rollback_and_failures` |  |
+| `TestServicesGet_ForensicsTransitions` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_get_forensics_transitions` |  |
+| `TestServicesGet_ForensicsTransitionsCapped` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_get_forensics_transitions_capped` |  |
+| `TestServicesList_OmitsTransitions` (`internal/api/services/handler_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_omits_transitions` |  |
+| `TestServicesList_ReleasePerTargetPolicy` (`internal/api/services/release_test.go`) | `crates/runhold-controller/src/api/services/tests.rs` `services_list_release_per_target_policy` |  |
+| `TestServicesTimeline_NotFound` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_not_found` |  |
+| `TestServicesTimeline_MergesAllLanes` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_merges_all_lanes` |  |
+| `TestServicesTimeline_SwarmLaneShowsFullRolloutHistory` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_swarm_lane_shows_full_rollout_history` |  |
+| `TestServicesTimeline_AuditLaneScopedByTargetType` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_audit_lane_scoped_by_target_type` |  |
+| `TestServicesTimeline_AuditLaneRedactsStoredCredentials` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_audit_lane_redacts_stored_credentials` |  |
+| `TestServicesTimeline_NotifyLaneScopedByTargetType` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_notify_lane_scoped_by_target_type` |  |
+| `TestServicesTimeline_LimitApplies` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_limit_applies` |  |
+| `TestServicesTimeline_TaskLaneKeepsNewestTransitions` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_task_lane_keeps_newest_transitions` |  |
+| `TestServicesTimeline_AuditLaneCarriesOutcome` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_audit_lane_carries_outcome` |  |
+| `TestServicesTimeline_OutcomeReplacesErrorInSummary` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_outcome_replaces_error_in_summary` |  |
+| `TestServicesTimeline_InvalidOutcomeOmitted` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_invalid_outcome_omitted` |  |
+| `TestServicesTimeline_IndeterminateKind` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_indeterminate_kind` |  |
+| `TestServicesTimeline_ResultOnlyOnTheAuditLane` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_result_only_on_the_audit_lane` |  |
+| `TestServicesTimeline_RolloutSummaryDropsARepeatedState` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_rollout_summary_drops_a_repeated_state` |  |
+| `TestServicesTimeline_FallbackRolloutSummaryDropsARepeatedState` (`internal/api/services/timeline_test.go`) | `crates/runhold-controller/src/api/services/tests/timeline.rs` `services_timeline_fallback_rollout_summary_drops_a_repeated_state` |  |
+| `TestWorkloads_ComposeOrphanFlag` (`internal/api/workloads/orphan_flag_test.go`) | `crates/runhold-controller/src/api/workloads/tests/orphan_flag.rs` `compose_orphan_flag` |  |
+| `TestWorkloads_ComposeOrphanFlagNeedsAuthority` (`internal/api/workloads/orphan_flag_test.go`) | `crates/runhold-controller/src/api/workloads/tests/orphan_flag.rs` `compose_orphan_flag_needs_authority` |  |
+| `TestAttentionTier` (`internal/api/workloads/sort_test.go`) | `crates/runhold-controller/src/projections/workloads/sort/tests.rs` `attention_tiers` |  |
+| `TestSortWorkloads_AttentionIsTheDefaultWithNameTiebreak` (`internal/api/workloads/sort_test.go`) | `crates/runhold-controller/src/projections/workloads/sort/tests.rs` `attention_is_the_default_with_a_name_tiebreak` |  |
+| `TestSortWorkloads_Name` (`internal/api/workloads/sort_test.go`) | `crates/runhold-controller/src/projections/workloads/sort/tests.rs` `by_name` |  |
+| `TestSortWorkloads_ProjectMixesStacksAndProjectsStandaloneLast` (`internal/api/workloads/sort_test.go`) | `crates/runhold-controller/src/projections/workloads/sort/tests.rs` `project_mixes_stacks_and_projects_standalone_last` |  |
+| `TestSortWorkloads_LastActionNewestFirstNeverActedLast` (`internal/api/workloads/sort_test.go`) | `crates/runhold-controller/src/projections/workloads/sort/tests.rs` `last_action_newest_first_never_acted_last` |  |
+| `TestFlags` (`internal/api/serviceview/serviceview_test.go`) | `crates/runhold-controller/src/projections/service_view/tests.rs` `flags` |  |
+| `TestBuild_ReportsThePolicyOfTheTargetAsking` (`internal/api/releaseview/releaseview_test.go`) | `crates/runhold-controller/src/projections/release_view/tests.rs` `build_reports_the_policy_of_the_target_asking` |  |
+| `TestBuild_CarriesTheDetectionDetail` (`internal/api/releaseview/releaseview_test.go`) | `crates/runhold-controller/src/projections/release_view/tests.rs` `build_carries_the_detection_detail` |  |
+| `TestBuild_WithoutARowReportsNone` (`internal/api/releaseview/releaseview_test.go`) | `crates/runhold-controller/src/projections/release_view/tests.rs` `build_without_a_row_reports_none` |  |
+| `TestAggregate_FoldsAcrossUsers` (`internal/api/releaseview/releaseview_test.go`) | `crates/runhold-controller/src/projections/release_view/tests.rs` `aggregate_folds_across_users` |  |
+| `TestAggregate_DisabledFoldAlsoReportsMixed` (`internal/api/releaseview/releaseview_test.go`) | `crates/runhold-controller/src/projections/release_view/tests.rs` `aggregate_disabled_fold_also_reports_mixed` |  |
+| `TestRefreshBlockedReason_MajorAvailable` (`internal/api/workloads/refresh_blocked_test.go`) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `major_available_is_current_on_its_reference` |  |
+| `TestRefreshBlockedReason_CurrentIsNotBlocked` (`internal/api/workloads/refresh_blocked_test.go`) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `current_is_not_blocked` |  |
+| `TestRefreshBlockedReason_StandaloneBeforePins` (`internal/api/workloads/refresh_blocked_test.go`) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `standalone_answers_before_pins` |  |
+| `TestRefreshBlockedReason_SentenceCase` (`internal/api/workloads/refresh_blocked_test.go`) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `reasons_read_as_sentences` |  |
+| `TestSentenceCase` (`internal/api/workloads/refresh_blocked_test.go`) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `sentence_case_upper_cases_the_first_letter_only` |  |
+| `TestWorkloads_RemoteDigestComesFromTheCheck` (`internal/api/workloads/remote_digest_test.go`) | `crates/runhold-controller/src/api/workloads/tests/remote_digest.rs` `remote_digest_comes_from_the_check` |  |
+| `TestWorkloads_RepoDigestOnTheIndexReadsCurrentAndUniform` (`internal/api/workloads/remote_digest_test.go`) | `crates/runhold-controller/src/api/workloads/tests/remote_digest.rs` `repo_digest_on_the_index_reads_current_and_uniform` |  |
+| `TestWorkloads_GroupsComposeServicesAndExcludesInstances` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `groups_compose_services_and_excludes_instances` |  |
+| `TestWorkloads_MixedImagesBlockRefresh` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `mixed_images_block_refresh` |  |
+| `TestWorkloads_StoppedComposeProjectIsStoppedNotFailed` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `stopped_compose_project_is_stopped_not_failed` |  |
+| `TestWorkloads_ChipCountsCoverTheWholeFilteredSet` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `chip_counts_cover_the_whole_filtered_set` |  |
+| `TestWorkloads_SearchAndFiltersNarrowTheSet` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `search_and_filters_narrow_the_set` |  |
+| `TestWorkloads_GetReturnsOneAndMissesHonestly` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `get_returns_one_and_misses_honestly` |  |
+| `TestWorkloads_OfflineAgentMarksStale` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `offline_agent_marks_stale` |  |
+| `TestWorkloads_SwarmServiceIgnoresRetainedTerminalTasks` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `swarm_service_ignores_retained_terminal_tasks` |  |
+| `TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `swarm_stale_follows_the_executing_nodes_agent` |  |
+| `TestWorkloads_GlobalServiceIsNotStopped` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `global_service_is_not_stopped` |  |
+| `TestWorkloads_ReplicatedScaledToZeroIsScaledDown` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `replicated_scaled_to_zero_is_scaled_down` |  |
+| `TestWorkloads_JobStateComesFromItsTasks` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `job_state_comes_from_its_tasks` |  |
+| `TestWorkloads_PendingServiceIsNotFailed` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `pending_service_is_not_failed` |  |
+| `TestWorkloads_JobOutcomeIsTerminal` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `job_outcome_is_terminal` |  |
+| `TestWorkloads_NodeFilterMatchesEveryKindOnTheNode` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `node_filter_matches_every_kind_on_the_node` |  |
+| `TestWorkloads_ComposeDetailIsAddressable` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `compose_detail_is_addressable` |  |
+| `TestWorkloads_InstanceStatesAreDistinguished` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `instance_states_are_distinguished` |  |
+| `TestWorkloads_StartFailedContainerIsFailed` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `start_failed_container_is_failed` |  |
+| `TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `needs_attention_counts_only_live_rollbacks` |  |
+| `TestWorkloads_HealthIsTheWorstLiveVerdict` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `health_is_the_worst_live_verdict` |  |
+| `TestWorkloads_PausedRolloutReadsUpdatePaused` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `paused_rollout_reads_update_paused` |  |
+| `TestWorkloads_RolloutStateIsReportedSeparately` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `rollout_state_is_reported_separately` |  |
+| `TestWorkloads_ProtectLabelIsProjected` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `protect_label_is_projected` |  |
+| `TestWorkloads_GroupAndDescriptionAreProjected` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `group_and_description_are_projected` |  |
+| `TestWorkloads_GroupFilterAndGroupList` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `group_filter_and_group_list` |  |
+| `TestWorkloads_FacetCountsIgnoreOnlyTheirOwnFilter` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `facet_counts_ignore_only_their_own_filter` |  |
+| `TestWorkloads_ProjectListIsNotLimitedToThePage` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `project_list_is_not_limited_to_the_page` |  |
+| `TestWorkloads_UpdateStateCarriesItsExplanation` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `update_state_carries_its_explanation` |  |
+| `TestWorkloads_NodesAreHostnames` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `nodes_are_hostnames` |  |
+| `TestWorkloads_FailingServiceNamesTheNodeItLastRanOn` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `failing_service_names_the_node_it_last_ran_on` |  |
+| `TestWorkloads_SameProjectOnTwoAgentsStaysSeparate` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `same_project_on_two_agents_stays_separate` |  |
+| `TestWorkloads_ProjectLabelOnlyIsStandalone` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `project_label_only_is_standalone` |  |
+| `TestWorkloads_ChipFilteringSurvivesPagination` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `chip_filtering_survives_pagination` |  |
+| `TestComposeRefreshAvailability` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/compose_refresh.rs` `compose_refresh_availability` |  |
+| `TestComposeRefreshCommandIsTheOneThatWillRun` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/compose_refresh.rs` `compose_refresh_command_is_the_one_that_will_run` |  |
+| `TestWorkloads_SwarmStackIsTheProject` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `swarm_stack_is_the_project` |  |
+| `TestWorkloads_SwarmCreatedAtIsTheServices` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `swarm_created_at_is_the_services` |  |
+| `TestWorkloads_SortByLastAction` (`internal/api/workloads/workloads_test.go`) | `crates/runhold-controller/src/api/workloads/tests/projection.rs` `sort_by_last_action` |  |
+| `TestWorkloads_ReleaseChipCountsAndFilter` (`internal/api/workloads/release_test.go`) | `crates/runhold-controller/src/api/workloads/tests/release.rs` `release_chip_counts_and_filter` |  |
+| `TestWorkloads_ReleasePolicyIsPerWorkload` (`internal/api/workloads/release_test.go`) | `crates/runhold-controller/src/api/workloads/tests/release.rs` `release_policy_is_per_workload` |  |
+| `TestServiceActions_AcceptedResponse` (`internal/api/services/action_response_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceActions_AgentFailureResponse` (`internal/api/services/action_response_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceActions_FailureWithoutDetailResponse` (`internal/api/services/action_response_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceActions_UpdateRefusalIsAConflict` (`internal/api/services/action_response_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRestart_NotFound` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRestart_NoAgent` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRemove_Protected_Rejected` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRemove_Protected_WithOverride_BypassesCheck` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRestart_Success` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceInspect_ReturnsTheDocumentUnaudited` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
+| `TestServiceInspect_NoManager` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
+| `TestServiceInspect_NotFound` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
+| `TestRefreshDigest_HappyPath` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_RegistryFailure_NeverOverrideEligible` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_Override_Pinned_Dispatched` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_Override_Monitor_Dispatched` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_Override_DigestOnlyPinned_Rejected` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_FailureClass_PropagatedToHistory` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshHistory_Decision_Applied` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestRefreshDigest_Pinned_KeepsItsAnswers` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
+| `TestServiceRemove_ClientDisconnectStillRemoves` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRemove_UnrecordableOverrideDispatchesNothing` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceRemove_AgentFailureKeepsTheRow` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
+| `TestServiceStats_NotFound` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
+| `TestServiceStats_NoRunningContainers` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
+| `TestServiceStats_RunningContainerWithoutAgent_CountedButNotSampled` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
+| `TestServiceStats_UnconfirmedReplicas` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
+| `TestComposeRefreshOperationBudget_IsARungOfItsOwn` (`internal/api/workloads/refresh_budget_test.go`) | — | M5 phase 10, with the Compose digest refresh |
+| `TestComposeRefreshOperation_SurvivesTheDispatchersOwnDetach` (`internal/api/workloads/refresh_budget_test.go`) | — | M5 phase 10, with the Compose digest refresh |
+| `TestRefreshDigestRejectsANonComposeTarget` (`internal/api/workloads/workloads_test.go`) | — | M5 phase 10, with the Compose digest refresh |
+| `TestRefreshDigestNeedsADispatcher` (`internal/api/workloads/workloads_test.go`) | — | M5 phase 10, with the Compose digest refresh |
+| (none: the service bodies, portgen) | `crates/runhold-controller/src/api/services/tests/bodies.rs` `services_bodies_match_go`, against `api/testdata/services_go_bodies.jsonl` over `services_seed.sql` (the portgen program in the commit body) |  |
+| (none: the workload bodies, portgen) | `crates/runhold-controller/src/api/workloads/tests/bodies.rs` `workloads_bodies_match_go`, against `api/testdata/workloads_go_bodies.jsonl` over `workloads_seed.sql` (the portgen program in the commit body) |  |
+| (none: `decodeCandidates`, portgen) | `crates/runhold-controller/src/projections/release_view/tests.rs` `candidates_decode_as_go_reads_them` (finding 156) |  |
+| (none: `sentenceCase` and `unicode.ToUpper`, portgen) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `sentence_case_upper_cases_the_first_letter_as_go_does`, `crates/runhold-protocol/src/go_text/mod.rs` `upper_maps_one_code_point_to_one` (finding 157) |  |
+| (none: `encoding/json`'s key match) | `crates/runhold-protocol/src/go_json/mod.rs` `field_names_fold_as_go_matches_them` (finding 156) |  |
+| (none: the service and workload detail bodies against the contract) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_answer_as_the_contract_says`, `the_listed_reads_carry_only_declared_keys`, whose cases add `/api/services/{id}`, its timeline and `/api/workloads/{id}` to Go's list |  |
 
 ## Milestone status
 

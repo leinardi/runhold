@@ -27,10 +27,11 @@ use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use runhold_docker::{CallContext, ContextError};
+use runhold_protocol::compose_argv::{self, ArgvError};
 use rustix::process::{Pid, Signal, kill_process_group};
 use tokio::process::{Child, Command};
 
-use super::invoke::{project_args, working_dir};
+use super::invoke::{argv_project, working_dir};
 use super::refusal::{Reason, Refusal, quoted, refuse};
 use crate::compose::probe::go_bytes::text;
 use crate::compose::probe::runner::read_bounded;
@@ -200,16 +201,6 @@ pub struct Invocation {
     pub escalation: Escalation,
 }
 
-/// Whether `service` has Compose's own name shape, `^[a-zA-Z0-9][a-zA-Z0-9._-]*$`
-/// (`serviceNamePattern`).
-fn is_service_name(service: &str) -> bool {
-    let mut bytes = service.bytes();
-    bytes
-        .next()
-        .is_some_and(|first| first.is_ascii_alphanumeric())
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-}
-
 /// The argv of a Compose digest refresh, without the plugin itself (`RefreshArgs`).
 ///
 /// Public because the operator is shown the exact command before authorizing it, and the dialog
@@ -228,42 +219,26 @@ pub fn refresh_args(
     service: &str,
     scale: usize,
 ) -> Result<Vec<String>, Refusal> {
-    if service.trim().is_empty() {
-        return Err(refuse(
-            Reason::NoTargetService,
-            "the invocation names no Compose service",
-        ));
-    }
-    if !is_service_name(service) {
-        return Err(refuse(
-            Reason::NoTargetService,
-            format!("{} is not a Compose service name", quoted(service)),
-        ));
-    }
-    if scale < 1 {
-        return Err(refuse(
-            Reason::CliFailed,
-            format!(
-                "the invocation carries no frozen instance count for {}",
-                quoted(service)
+    let working_dir = working_dir(project);
+    compose_argv::refresh_args(&argv_project(project, &working_dir), service, scale).map_err(
+        |error| match error {
+            ArgvError::NoService => refuse(
+                Reason::NoTargetService,
+                "the invocation names no Compose service",
             ),
-        ));
-    }
-    let scale = format!("{service}={scale}");
-    Ok(project_args(
-        project,
-        &[
-            "up",
-            "--detach",
-            "--pull",
-            "always",
-            "--no-deps",
-            "--no-build",
-            "--scale",
-            &scale,
-            service,
-        ],
-    ))
+            ArgvError::NotServiceName => refuse(
+                Reason::NoTargetService,
+                format!("{} is not a Compose service name", quoted(service)),
+            ),
+            ArgvError::NoScale => refuse(
+                Reason::CliFailed,
+                format!(
+                    "the invocation carries no frozen instance count for {}",
+                    quoted(service)
+                ),
+            ),
+        },
+    )
 }
 
 /// Runs one invocation under the whole safety envelope (`Execute`).

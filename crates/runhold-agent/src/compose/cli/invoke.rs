@@ -25,13 +25,13 @@
 //! file-backed secret it references, and none of that is Runhold's to read.
 
 use runhold_docker::CallContext;
+use runhold_protocol::compose_argv;
 
 use super::preflight::Options;
 use super::refusal::{Error, Reason, quoted, refuse};
 use crate::compose::decl::{MAX_NAME_BYTES, MAX_NETWORK_KEYS, MAX_SERVICES, MAX_VOLUME_KEYS};
 use crate::compose::probe::ProbeError;
 use crate::compose::probe::go_bytes::{fields, text, trim_space};
-use crate::compose::scan::gofs;
 use crate::config::ComposeProject;
 
 /// The name lists the preflight asks Compose for.
@@ -76,26 +76,21 @@ impl NameList {
 /// this answers "what will `up` see when it runs", and `up` runs with exactly these profiles.
 pub(super) fn project_args(project: &ComposeProject, tail: &[&str]) -> Vec<String> {
     let working_dir = working_dir(project);
-    let mut argv = vec![
-        "--project-name".to_owned(),
-        project.project_name.clone(),
-        "--project-directory".to_owned(),
-        working_dir.clone(),
-    ];
-    for file in &project.config_files {
-        argv.push("--file".to_owned());
-        argv.push(gofs::join(&working_dir, file));
+    compose_argv::project_args(&argv_project(project, &working_dir), tail)
+}
+
+/// The shared argv builder's view of a configured project, its working directory as text.
+pub(super) fn argv_project<'project>(
+    project: &'project ComposeProject,
+    working_dir: &'project str,
+) -> compose_argv::Project<'project> {
+    compose_argv::Project {
+        project_name: &project.project_name,
+        working_dir,
+        config_files: &project.config_files,
+        env_files: &project.env_files,
+        profiles: &project.profiles,
     }
-    for env_file in &project.env_files {
-        argv.push("--env-file".to_owned());
-        argv.push(gofs::join(&working_dir, env_file));
-    }
-    for profile in &project.profiles {
-        argv.push("--profile".to_owned());
-        argv.push(profile.clone());
-    }
-    argv.extend(tail.iter().map(|word| (*word).to_owned()));
-    argv
 }
 
 /// The project's working directory as the text Go holds; the configuration is read as UTF-8, so

@@ -21,3 +21,6 @@
 //! the phase whose routes read it.
 
 pub mod consumer_view;
+pub mod release_view;
+pub mod service_view;
+pub mod workloads;

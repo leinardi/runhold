@@ -30,10 +30,12 @@ pub mod networks;
 pub mod nodes;
 pub mod quarantines;
 pub mod secrets;
+pub mod services;
 pub mod stream;
 pub mod tasks;
 pub mod terminal;
 pub mod volumes;
+pub mod workloads;
 
 #[cfg(test)]
 pub(crate) mod testing;
@@ -59,6 +61,10 @@ pub struct Services {
     pub secrets: secrets::Handler,
     /// The task reads.
     pub tasks: tasks::Handler,
+    /// The service reads and timeline.
+    pub services: services::Handler,
+    /// The workload projection.
+    pub workloads: workloads::Handler,
     /// The audit log's reads and its export.
     pub audit: audit::Handler,
     /// The quarantine list and the acknowledgement.
@@ -179,8 +185,19 @@ impl Services {
             networks: networks::Handler::new(db.clone(), projector.clone()),
             volumes: volumes::Handler::new(db.clone(), projector.clone()),
             configs: configs::Handler::new(db.clone(), projector.clone()),
-            secrets: secrets::Handler::new(db.clone(), projector),
+            secrets: secrets::Handler::new(db.clone(), projector.clone()),
+            workloads: workloads::Handler::new(
+                db.clone(),
+                runhold_protocol::labels::Defaults::default(),
+                Some(projector),
+                Some(Arc::new(hub.clone())),
+                Arc::clone(&clock),
+            ),
             tasks: tasks::Handler::new(db.clone()),
+            services: services::Handler::new(
+                db.clone(),
+                runhold_protocol::labels::Defaults::default(),
+            ),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
             quarantines,
             revoke,

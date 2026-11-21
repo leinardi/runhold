@@ -66,3 +66,67 @@ pub async fn insert_service_update_transition(
     .await?;
     Ok(())
 }
+
+/// One recorded transition (`db.ServiceUpdateTransition`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceUpdateTransition {
+    /// The row ID.
+    pub id: i64,
+    /// The service.
+    pub service_id: String,
+    /// The state it entered; empty when Docker reported none.
+    pub state: String,
+    /// The state it left; empty for the first one observed.
+    pub previous_state: String,
+    /// Swarm's update message.
+    pub message: String,
+    /// When the controller recorded it.
+    pub occurred_at: Timestamp,
+}
+
+/// Why the transitions could not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum TransitionError {
+    /// The query failed.
+    #[error(transparent)]
+    Query(#[from] sqlx::Error),
+    /// A stored stamp did not parse.
+    #[error(transparent)]
+    Stamp(#[from] stamp::StampError),
+}
+
+/// A service's most recent transitions, newest first, at most `limit`
+/// (`ListServiceUpdateTransitionsByService`).
+///
+/// # Errors
+///
+/// [`TransitionError`] when the query fails or a stored stamp does not parse.
+pub async fn list_service_update_transitions_by_service(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+    limit: i64,
+) -> Result<Vec<ServiceUpdateTransition>, TransitionError> {
+    let rows = sqlx::query!(
+        r#"SELECT id AS "id!", service_id, state, previous_state, message, occurred_at
+           FROM service_update_transitions
+           WHERE service_id = ?
+           ORDER BY occurred_at DESC, id DESC
+           LIMIT ?"#,
+        service_id,
+        limit,
+    )
+    .fetch_all(db)
+    .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(ServiceUpdateTransition {
+                id: row.id,
+                service_id: row.service_id,
+                state: row.state,
+                previous_state: row.previous_state,
+                message: row.message,
+                occurred_at: stamp::parse(&row.occurred_at)?,
+            })
+        })
+        .collect()
+}

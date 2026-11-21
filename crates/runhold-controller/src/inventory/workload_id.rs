@@ -25,9 +25,13 @@
 //! container) get an explicit prefix and a versioned base64url payload: shape detection would have
 //! to guess, and a wrong guess routes an action at the wrong object.
 
+use std::fmt;
+
 use base64::Engine as _;
 use base64::alphabet;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use runhold_protocol::go_json;
+use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::Value;
 
 #[cfg(test)]
@@ -198,8 +202,9 @@ fn push_go_string(out: &mut String, value: &str) {
     out.push('"');
 }
 
-/// Decodes a payload as Go's `json.Unmarshal` fills the struct: keys matched case-insensitively,
-/// the last one winning, unknown keys ignored, a `null` leaving a field as it is.
+/// Decodes a payload as Go's `json.Unmarshal` fills the struct: keys matched case-insensitively
+/// in document order, the last one winning, unknown keys ignored, a `null` leaving a field as it
+/// is.
 fn decode(segment: &str) -> Result<Payload, Malformed> {
     // Go's decoder skips line breaks inside base64 input.
     let segment: String = segment
@@ -210,33 +215,28 @@ fn decode(segment: &str) -> Result<Payload, Malformed> {
         .decode(segment)
         .map_err(|_| Malformed("not base64url".to_owned()))?;
     let not_an_object = || Malformed("payload is not the expected object".to_owned());
-    let value: Value = serde_json::from_slice(&raw).map_err(|_| not_an_object())?;
+    let Entries(entries) = serde_json::from_slice(&raw).map_err(|_| not_an_object())?;
     let mut payload = Payload::default();
-    match value {
-        Value::Null => {}
-        Value::Object(fields) => {
-            for (key, field) in fields {
-                if field.is_null() {
-                    continue;
-                }
-                let key = key.to_lowercase();
-                if key == "v" {
-                    payload.version = field.as_i64().ok_or_else(not_an_object)?;
-                    continue;
-                }
-                let slot = match key.as_str() {
-                    "agentid" => &mut payload.agent_id,
-                    "project" => &mut payload.project,
-                    "service" => &mut payload.service,
-                    "containerid" => &mut payload.container_id,
-                    _ => continue,
-                };
-                field.as_str().ok_or_else(not_an_object)?.clone_into(slot);
-            }
+    for (key, field) in entries.unwrap_or_default() {
+        if field.is_null() {
+            continue;
         }
-        Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
-            return Err(not_an_object());
+        if go_json::field_matches(&key, "v") {
+            payload.version = field.as_i64().ok_or_else(not_an_object)?;
+            continue;
         }
+        let slot = if go_json::field_matches(&key, "agentid") {
+            &mut payload.agent_id
+        } else if go_json::field_matches(&key, "project") {
+            &mut payload.project
+        } else if go_json::field_matches(&key, "service") {
+            &mut payload.service
+        } else if go_json::field_matches(&key, "containerid") {
+            &mut payload.container_id
+        } else {
+            continue;
+        };
+        field.as_str().ok_or_else(not_an_object)?.clone_into(slot);
     }
     if payload.version != PAYLOAD_VERSION {
         return Err(Malformed(format!(
@@ -245,4 +245,36 @@ fn decode(segment: &str) -> Result<Payload, Malformed> {
         )));
     }
     Ok(payload)
+}
+
+/// A payload's top-level entries in document order (`None` for `null`), which a
+/// `serde_json::Value` object, sorted by key, would lose.
+struct Entries(Option<Vec<(String, Value)>>);
+
+impl<'de> Deserialize<'de> for Entries {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct InOrder;
+
+        impl<'de> Visitor<'de> for InOrder {
+            type Value = Entries;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("an object or null")
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<Entries, E> {
+                Ok(Entries(None))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Entries, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(entry) = map.next_entry::<String, Value>()? {
+                    entries.push(entry);
+                }
+                Ok(Entries(Some(entries)))
+            }
+        }
+
+        deserializer.deserialize_any(InOrder)
+    }
 }

@@ -44,6 +44,7 @@ pub mod image_release_checks;
 pub mod inventory_coverage;
 pub mod networks;
 pub mod nodes;
+pub mod notification_dispatches;
 pub mod resource_tombstones;
 pub mod secrets;
 pub mod service_update_transitions;

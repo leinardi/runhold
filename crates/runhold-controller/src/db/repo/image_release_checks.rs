@@ -17,8 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 //! `image_release_checks`: release detection's latest answer per image reference
-//! (`db.ImageReleaseCheck`). The queries arrive with the release checker; the derivations need
-//! only the row's shape.
+//! (`db.ImageReleaseCheck`). The read the services and workloads handlers make is here; the writes
+//! arrive with the release checker (M5 phase 8).
+
+use sqlx::SqliteExecutor;
 
 /// What release detection last found for one reference (`db.ImageReleaseCheck`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,4 +54,24 @@ pub struct ImageReleaseCheck {
     pub notified_major: Option<String>,
     /// The minor or patch release last notified.
     pub notified_minor_patch: Option<String>,
+}
+
+/// Every release row, by reference (`ListImageReleaseChecks`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_image_release_checks(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<ImageReleaseCheck>, sqlx::Error> {
+    sqlx::query_as!(
+        ImageReleaseCheck,
+        r#"SELECT image_ref, repository, running_tag, status, latest_patch, latest_minor,
+                  latest_major, candidates_json, checked_at, last_success_at, failure_class,
+                  failure_detail, notified_major, notified_minor_patch
+           FROM image_release_checks
+           ORDER BY image_ref ASC"#,
+    )
+    .fetch_all(db)
+    .await
 }

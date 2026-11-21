@@ -88,6 +88,54 @@ pub async fn list_tasks(db: impl SqliteExecutor<'_>) -> Result<Vec<Task>, sqlx::
     .await
 }
 
+/// Every failed or rejected task, the latest to finish first, unfinished ones last
+/// (`ListFailedTasks`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_failed_tasks(db: impl SqliteExecutor<'_>) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE current_state IN ('failed', 'rejected')
+           ORDER BY (finished_at IS NULL) ASC, finished_at DESC, created_at DESC, id DESC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// A service's most recently transitioned tasks, at most `limit` (`ListRecentTasksByService`):
+/// ordered by the task's own lifecycle walked backwards, since every task of a snapshot shares
+/// one collection time.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_recent_tasks_by_service(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+    limit: i64,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE service_id = ?
+           ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
+           LIMIT ?"#,
+        service_id,
+        limit,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The tasks scheduled on `node_id`, the latest collected first (`ListTasksByNode`).
 ///
 /// # Errors

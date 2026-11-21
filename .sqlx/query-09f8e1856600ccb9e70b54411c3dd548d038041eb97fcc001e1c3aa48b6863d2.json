@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", service_id, state, previous_state, message, occurred_at\n           FROM service_update_transitions\n           WHERE service_id = ?\n           ORDER BY occurred_at DESC, id DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "service_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "service_id"
+          }
+        }
+      },
+      {
+        "name": "state",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "name": "previous_state",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "previous_state"
+          }
+        }
+      },
+      {
+        "name": "message",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "message"
+          }
+        }
+      },
+      {
+        "name": "occurred_at",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_update_transitions",
+            "name": "occurred_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "09f8e1856600ccb9e70b54411c3dd548d038041eb97fcc001e1c3aa48b6863d2"
+}

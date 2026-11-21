@@ -1,0 +1,182 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT image_ref, repository, running_tag, status, latest_patch, latest_minor,\n                  latest_major, candidates_json, checked_at, last_success_at, failure_class,\n                  failure_detail, notified_major, notified_minor_patch\n           FROM image_release_checks\n           ORDER BY image_ref ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "image_ref",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "image_ref"
+          }
+        }
+      },
+      {
+        "name": "repository",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "repository"
+          }
+        }
+      },
+      {
+        "name": "running_tag",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "running_tag"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "latest_patch",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "latest_patch"
+          }
+        }
+      },
+      {
+        "name": "latest_minor",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "latest_minor"
+          }
+        }
+      },
+      {
+        "name": "latest_major",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "latest_major"
+          }
+        }
+      },
+      {
+        "name": "candidates_json",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "candidates_json"
+          }
+        }
+      },
+      {
+        "name": "checked_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "checked_at"
+          }
+        }
+      },
+      {
+        "name": "last_success_at",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "last_success_at"
+          }
+        }
+      },
+      {
+        "name": "failure_class",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "failure_class"
+          }
+        }
+      },
+      {
+        "name": "failure_detail",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "failure_detail"
+          }
+        }
+      },
+      {
+        "name": "notified_major",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "notified_major"
+          }
+        }
+      },
+      {
+        "name": "notified_minor_patch",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "notified_minor_patch"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a865e2ae136a3329ebc0f00351815c84b0a68055fe3e41802ced69fba61df60c"
+}

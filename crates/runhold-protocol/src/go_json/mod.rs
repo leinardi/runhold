@@ -285,9 +285,40 @@ pub(crate) fn sorted_values_opt<S: serde::Serializer>(
     }
 }
 
+/// Whether an object key names `field` (lower-case ASCII) under `json.Unmarshal`'s matching:
+/// Unicode simple case folding, under which the only non-ASCII letters that fold to ASCII ones
+/// are `ſ` (to `s`) and the Kelvin sign (to `k`). A decoder that keeps Go's answers walks the
+/// keys in document order with this, since Go lets the last matching key win.
+#[must_use]
+pub fn field_matches(key: &str, field: &str) -> bool {
+    let mut wanted = field.chars();
+    for character in key.chars() {
+        let folded = match character {
+            '\u{17f}' => 's',
+            '\u{212a}' => 'k',
+            ascii if ascii.is_ascii() => ascii.to_ascii_lowercase(),
+            _ => return false,
+        };
+        if wanted.next() != Some(folded) {
+            return false;
+        }
+    }
+    wanted.next().is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn field_names_fold_as_go_matches_them() {
+        assert!(field_matches("Kind", "kind"));
+        assert!(field_matches("\u{212a}IND", "kind"));
+        assert!(field_matches("Ta\u{17f}k", "task"));
+        assert!(!field_matches("kinds", "kind"));
+        assert!(!field_matches("kin", "kind"));
+        assert!(!field_matches("k\u{e9}y", "key"));
+    }
 
     #[test]
     fn floats_follow_go_layout() {

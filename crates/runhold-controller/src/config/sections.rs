@@ -185,6 +185,28 @@ pub struct Image {
     pub release_tag_hard_limit: i64,
 }
 
+impl Image {
+    /// The label fallbacks this section configures (`Engine.Defaults`): an unset value is the
+    /// empty one, which reads as the built-in default.
+    #[must_use]
+    pub fn label_defaults(&self) -> runhold_protocol::labels::Defaults {
+        use runhold_protocol::labels::{ReleaseCheckPolicy, UpdatePolicy as Label};
+        runhold_protocol::labels::Defaults {
+            update: match self.update_policy {
+                Some(UpdatePolicy::DigestRefresh) => Label::DigestRefresh,
+                Some(UpdatePolicy::MonitorOnly) => Label::MonitorOnly,
+                Some(UpdatePolicy::Disabled) => Label::Disabled,
+                None => Label::Unspecified,
+            },
+            release_check: match self.release_check {
+                Some(ReleaseCheck::Semver) => ReleaseCheckPolicy::Semver,
+                Some(ReleaseCheck::Off) => ReleaseCheckPolicy::Off,
+                None => ReleaseCheckPolicy::from_text(""),
+            },
+        }
+    }
+}
+
 /// `agents.*`: the controller's own liveness probe of each agent session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agents {

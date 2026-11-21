@@ -276,7 +276,8 @@ impl Projector {
 
     /// Whether one reported set is current evidence (`reportUsable`): a set the agent could not
     /// finish, a set from a replaced connection or none at all, a set from an agent that is not
-    /// online, and a set older than the window are all statements about the past.
+    /// online, and a set older than the window (or dated in the future) are all statements about
+    /// the past.
     fn report_usable(&self, report: &ReportedSet<'_>, agent_status: &str, now: Timestamp) -> bool {
         if !report.complete {
             return false;

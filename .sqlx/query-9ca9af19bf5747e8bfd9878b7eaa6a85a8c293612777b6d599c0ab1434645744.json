@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT target_type AS \"target_type!\", target_id AS \"target_id!\",\n                  CAST(MAX(started_at) AS TEXT) AS \"last_action_at!: String\"\n           FROM audit_events\n           WHERE target_type IN ('service', 'container', 'compose_service')\n           GROUP BY target_type, target_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "target_type!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "last_action_at!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9ca9af19bf5747e8bfd9878b7eaa6a85a8c293612777b6d599c0ab1434645744"
+}

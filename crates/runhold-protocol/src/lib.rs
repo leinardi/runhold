@@ -23,14 +23,17 @@
 //! `PROTOCOL_VERSION` ([`wire`]), Go's JSON encoding of them ([`go_json`]), and the vocabulary both
 //! binaries share: the labels ([`labels`]), image references ([`image`]), platforms
 //! ([`platform`]), registry hosts ([`registry`]), the bounds and sanitizing of a Compose project
-//! set ([`compose_decl`]), the Compose refresh outcome matrix ([`compose_outcome`]) the redaction of free text and inspect documents ([`redact`]) and whether Runhold supports
-//! removing a resource ([`removal`]). It
-//! links no async runtime, no Docker SDK and no database.
+//! set ([`compose_decl`]), the Compose refresh outcome matrix ([`compose_outcome`]) and argv
+//! ([`compose_argv`]), Go's path text ([`go_path`]), the redaction of free text and inspect
+//! documents ([`redact`]), and whether Runhold supports removing a resource ([`removal`]). It links
+//! no async runtime, no Docker SDK and no database.
 
+pub mod compose_argv;
 pub mod compose_decl;
 pub mod compose_outcome;
 mod go_enum;
 pub mod go_json;
+pub mod go_path;
 pub mod go_text;
 pub mod image;
 pub mod labels;

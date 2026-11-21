@@ -247,3 +247,35 @@ pub async fn get_audit_event_by_operation_id(
         outcome: row.outcome,
     }))
 }
+
+/// The newest audit event of one workload-relevant target (`db.AuditLastAction`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditLastAction {
+    /// `service`, `container` or `compose_service`.
+    pub target_type: String,
+    /// The target.
+    pub target_id: String,
+    /// Its newest `started_at`, as stored (RFC 3339 UTC text, so the text maximum is the newest).
+    pub last_action_at: String,
+}
+
+/// The newest audit event per service, container and Compose service target
+/// (`ListAuditLastActionByTarget`), for the workloads' Last action sort.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_audit_last_action_by_target(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<AuditLastAction>, sqlx::Error> {
+    sqlx::query_as!(
+        AuditLastAction,
+        r#"SELECT target_type AS "target_type!", target_id AS "target_id!",
+                  CAST(MAX(started_at) AS TEXT) AS "last_action_at!: String"
+           FROM audit_events
+           WHERE target_type IN ('service', 'container', 'compose_service')
+           GROUP BY target_type, target_id"#,
+    )
+    .fetch_all(db)
+    .await
+}

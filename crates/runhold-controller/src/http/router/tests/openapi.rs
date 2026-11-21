@@ -23,8 +23,9 @@
 
 use super::*;
 
-/// The requests `openAPIResponseCases` holds to the contract.
-const CASES: [&str; 19] = [
+/// The requests `openAPIResponseCases` holds to the contract, and the detail reads of the services
+/// and workloads, whose bodies carry schemas the lists do not.
+const CASES: [&str; 22] = [
     "/healthz",
     "/readyz",
     "/api/agents",
@@ -44,6 +45,9 @@ const CASES: [&str; 19] = [
     "/api/controller/status",
     "/api/problems",
     "/api/terminal/sessions",
+    "/api/services/svc-fixture",
+    "/api/services/svc-fixture/timeline",
+    "/api/workloads/svc-fixture",
 ];
 
 /// One row behind every list a ported route serves (`seedOpenAPIFixtures`): an empty list

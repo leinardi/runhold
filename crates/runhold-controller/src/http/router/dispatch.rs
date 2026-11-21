@@ -69,6 +69,16 @@ pub(super) async fn run(
         Handler::AgentsList => services.agents.list().await,
         Handler::NodesList => services.nodes.list().await,
         Handler::NodesGet => services.nodes.get(first_param(route, &head)).await,
+        Handler::ServicesList => services.services.list(head.uri.query()).await,
+        Handler::ServicesGet => services.services.get(first_param(route, &head)).await,
+        Handler::ServicesTimeline => {
+            services
+                .services
+                .timeline(first_param(route, &head), head.uri.query())
+                .await
+        }
+        Handler::WorkloadsList => services.workloads.list(head.uri.query()).await,
+        Handler::WorkloadsGet => services.workloads.get(first_param(route, &head)).await,
         Handler::ContainersList => services.containers.list(head.uri.query()).await,
         Handler::ContainersGet => services.containers.get(first_param(route, &head)).await,
         Handler::ContainersInspect => services.containers.inspect(first_param(route, &head)).await,

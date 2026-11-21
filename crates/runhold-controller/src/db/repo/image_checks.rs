@@ -17,8 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 //! `image_checks`: the latest registry check per resolved reference and platform
-//! (`db.ImageCheck`). The queries arrive with the engine that writes the rows and the handlers
-//! that read them; the derivations that read a row (`crate::image::state`) need only its shape.
+//! (`db.ImageCheck`). The read the services and workloads handlers make is here; the writes
+//! arrive with the engine (M5 phase 8).
+
+use sqlx::SqliteExecutor;
 
 /// One platform's latest check of a resolved reference (`db.ImageCheck`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -43,4 +45,23 @@ pub struct ImageCheck {
     pub anonymous: i64,
     /// The image's compressed size, when the registry reported it.
     pub size_bytes: Option<i64>,
+}
+
+/// Every check row, the latest attempt first (`ListImageChecks`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_image_checks(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<ImageCheck>, sqlx::Error> {
+    sqlx::query_as!(
+        ImageCheck,
+        r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
+                  last_check_at, last_success_at, anonymous, size_bytes
+           FROM image_checks
+           ORDER BY last_check_at DESC, image_ref ASC, platform ASC"#,
+    )
+    .fetch_all(db)
+    .await
 }

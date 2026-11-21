@@ -15,3 +15,5 @@ TestTerminal_StopLeavesNoShell
 TestAudit_WebhookSink
 TestResources_ConsumerInventory
 TestResources_ComposeProjectCountedOnce
+TestInventory_Read
+TestWorkloads_SwarmServiceCreatedAt

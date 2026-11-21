@@ -97,6 +97,16 @@ pub enum Handler {
     NodesList,
     /// `GET /api/nodes/{id}`.
     NodesGet,
+    /// `GET /api/services`.
+    ServicesList,
+    /// `GET /api/services/{id}`.
+    ServicesGet,
+    /// `GET /api/services/{id}/timeline`.
+    ServicesTimeline,
+    /// `GET /api/workloads`.
+    WorkloadsList,
+    /// `GET /api/workloads/{id}`.
+    WorkloadsGet,
     /// `GET /api/containers`.
     ContainersList,
     /// `GET /api/containers/{id}`.

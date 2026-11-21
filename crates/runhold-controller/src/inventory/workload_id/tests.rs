@@ -130,3 +130,71 @@ fn encoding_matches_the_browser() {
         "cmp_eyJ2IjoxLCJhZ2VudElkIjoiYWdlbnQtMSIsInByb2plY3QiOiJibGFjayZ3aGl0ZSIsInNlcnZpY2UiOiJ3ZWI8MT4ifQ"
     );
 }
+
+/// Keys are matched in document order, the last of a key's spellings winning, as Go's
+/// `json.Unmarshal` fills the payload; `ſ` folds to `s`, and a duplicate `v` is decided by its
+/// last spelling too. The answers are Go's (`target/portgen-phase-m5-4/workload_id_order.txt`).
+#[test]
+fn keys_decode_in_document_order() {
+    let cases = [
+        (
+            r#"{"v":1,"agentId":"n","Project":"a","project":"b","service":"s"}"#,
+            Some(("b", "s")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","project":"b","Project":"a","service":"s"}"#,
+            Some(("a", "s")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","PROJECT":"a","project":"b","proJect":"c","service":"s"}"#,
+            Some(("c", "s")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","project":"a","ſervice":"long-s","service":"s"}"#,
+            Some(("a", "s")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","project":"a","service":"s","ſervice":"long-s"}"#,
+            Some(("a", "long-s")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","project":"a","service":"s","ſervice":"long-s","SERVICE":"upper"}"#,
+            Some(("a", "upper")),
+        ),
+        (
+            r#"{"v":1,"agentId":"n","project":"a","service":"s","project":null}"#,
+            Some(("a", "s")),
+        ),
+        (
+            r#"{"V":1,"AGENTID":"n","project":"a","service":"s"}"#,
+            Some(("a", "s")),
+        ),
+        (
+            r#"{"v":1,"v":2,"agentId":"n","project":"a","service":"s"}"#,
+            None,
+        ),
+        (
+            r#"{"v":2,"v":1,"agentId":"n","project":"a","service":"s"}"#,
+            Some(("a", "s")),
+        ),
+    ];
+    for (payload, want) in cases {
+        let got = parse(&format!("{COMPOSE_PREFIX}{}", encode_raw(payload)));
+        match want {
+            Some((project, service)) => assert_eq!(
+                got,
+                Ok(WorkloadId::Compose {
+                    agent_id: "n".to_owned(),
+                    project: project.to_owned(),
+                    service: service.to_owned(),
+                }),
+                "{payload}"
+            ),
+            None => assert_eq!(
+                got,
+                Err(Malformed("unsupported identity version 2".to_owned())),
+                "{payload}"
+            ),
+        }
+    }
+}

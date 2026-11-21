@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", event, severity, target_type, target_id, channel, outcome,\n                  error_class, summary, dispatched_at\n           FROM notification_dispatches\n           WHERE target_type = ? AND target_id = ?\n           ORDER BY dispatched_at DESC, id DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "event",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "event"
+          }
+        }
+      },
+      {
+        "name": "severity",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "severity"
+          }
+        }
+      },
+      {
+        "name": "target_type",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "channel",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "channel"
+          }
+        }
+      },
+      {
+        "name": "outcome",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "name": "error_class",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "error_class"
+          }
+        }
+      },
+      {
+        "name": "summary",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "summary"
+          }
+        }
+      },
+      {
+        "name": "dispatched_at",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "notification_dispatches",
+            "name": "dispatched_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f6b9d0c11b0c99dba5e1909623603a42d6875d79365a2b29d687c136025f3775"
+}

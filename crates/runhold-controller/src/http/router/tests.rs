@@ -563,10 +563,6 @@ fn the_incomplete_record_is_the_one_exception() {
 const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
     ("GET", "/api/controller/status", Phase::M5),
-    ("GET", "/api/services", Phase::M5),
-    ("GET", "/api/services/{id}", Phase::M5),
-    ("GET", "/api/workloads", Phase::M5),
-    ("GET", "/api/workloads/{id}", Phase::M5),
     ("GET", "/api/services/{id}/inspect", Phase::M5),
     ("GET", "/api/nodes/{id}/inspect", Phase::M5),
     ("GET", "/api/networks/{id}/inspect", Phase::M5),
@@ -584,7 +580,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/api/images/*", Phase::M5),
     ("GET", "/api/images/{imageRef}/refresh-history", Phase::M5),
     ("GET", "/api/services/{id}/refresh-history", Phase::M5),
-    ("GET", "/api/services/{id}/timeline", Phase::M5),
     ("GET", "/api/images/refresh-history/failed", Phase::M5),
     ("GET", "/api/problems", Phase::M5),
     ("GET", "/api/jobs", Phase::M5),
@@ -632,6 +627,11 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AgentsList
             | Handler::NodesList
             | Handler::NodesGet
+            | Handler::ServicesList
+            | Handler::ServicesGet
+            | Handler::ServicesTimeline
+            | Handler::WorkloadsList
+            | Handler::WorkloadsGet
             | Handler::ContainersList
             | Handler::ContainersGet
             | Handler::ContainersInspect

@@ -292,6 +292,37 @@ pub async fn list_services(db: impl SqliteExecutor<'_>) -> Result<Vec<Service>, 
     .await
 }
 
+/// The services of one stack, by name (`ListServicesByStack`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_services_by_stack(
+    db: impl SqliteExecutor<'_>,
+    stack: &str,
+) -> Result<Vec<Service>, sqlx::Error> {
+    sqlx::query_as!(
+        Service,
+        r#"SELECT
+               services.id AS "id!", services.service_id, services.agent_id, services.name,
+               services.mode, services.replicas_desired,
+               (SELECT COUNT(*) FROM tasks
+                  WHERE tasks.service_id = services.service_id
+                    AND tasks.current_state = 'running'
+               ) AS "replicas_running: i64",
+               services.image_ref, services.image_digest, services.stack, services.ports,
+               services.labels, services.spec_json, services.collected_at,
+               services.declared_image_ref, services.update_state, services.update_msg,
+               services.update_started_at, services.update_completed_at, services.previous_image,
+               services.version, services.network_refs_json, services.config_refs_json,
+               services.secret_refs_json, services.created_at
+           FROM services WHERE services.stack = ? ORDER BY services.name ASC"#,
+        stack,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// Deletes every service whose ID is not in `keep` and tombstones each one, in one transaction
 /// (`PruneServicesNotIn`). Services are cluster-wide, so this is not scoped by agent: the caller
 /// calls it only with a confirmed leader's complete list.

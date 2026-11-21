@@ -337,8 +337,16 @@ fn services(
         networks: api::networks::Handler::new(database.clone(), projector.clone()),
         volumes: api::volumes::Handler::new(database.clone(), projector.clone()),
         configs: api::configs::Handler::new(database.clone(), projector.clone()),
-        secrets: api::secrets::Handler::new(database.clone(), projector),
+        secrets: api::secrets::Handler::new(database.clone(), projector.clone()),
+        workloads: api::workloads::Handler::new(
+            database.clone(),
+            config.image.label_defaults(),
+            Some(projector),
+            Some(Arc::new(hub.clone())),
+            Arc::clone(clock),
+        ),
         tasks: api::tasks::Handler::new(database.clone()),
+        services: api::services::Handler::new(database.clone(), config.image.label_defaults()),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
         quarantines: api::quarantines::Handler::new(
             database.clone(),
