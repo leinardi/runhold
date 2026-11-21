@@ -30,6 +30,85 @@ use super::resource_tombstones::{self, Candidate};
 #[cfg(test)]
 mod tests;
 
+/// One config row (`db.Config`): metadata only.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Config {
+    /// The row's key.
+    pub id: i64,
+    /// Swarm's object ID.
+    pub config_id: String,
+    /// The agent that last reported it.
+    pub agent_id: Option<String>,
+    /// The object's name.
+    pub name: String,
+    /// The labels, a JSON object.
+    pub labels: Option<String>,
+    /// When it was created.
+    pub created_at: Option<String>,
+    /// When it was last updated.
+    pub updated_at: Option<String>,
+    /// When the agent collected it.
+    pub collected_at: String,
+    /// Swarm's raft object version.
+    pub version: i64,
+}
+
+/// Every config, by name (`ListConfigs`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_configs(db: impl SqliteExecutor<'_>) -> Result<Vec<Config>, sqlx::Error> {
+    sqlx::query_as!(
+        Config,
+        r#"SELECT id AS "id!", config_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM configs ORDER BY name ASC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The configs `agent_id` last reported, by name (`ListConfigsByAgent`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_configs_by_agent(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Vec<Config>, sqlx::Error> {
+    sqlx::query_as!(
+        Config,
+        r#"SELECT id AS "id!", config_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM configs WHERE agent_id = ? ORDER BY name ASC"#,
+        agent_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The config `config_id` (`GetConfigByID`), `None` when there is none.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_config_by_id(
+    db: impl SqliteExecutor<'_>,
+    config_id: &str,
+) -> Result<Option<Config>, sqlx::Error> {
+    sqlx::query_as!(
+        Config,
+        r#"SELECT id AS "id!", config_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM configs WHERE config_id = ? LIMIT 1"#,
+        config_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// What [`upsert_config`] writes (`UpsertConfigParams`); a secret's is the same shape.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpsertSwarmObject {

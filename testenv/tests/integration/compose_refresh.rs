@@ -160,7 +160,7 @@ fn compose_project_file(reference: &str) -> String {
 }
 
 /// Go's `composeCommand`: the host's Compose plugin against the project, its combined output.
-async fn compose_command(
+pub(crate) async fn compose_command(
     plugin: &str,
     project: &str,
     workdir: &Path,

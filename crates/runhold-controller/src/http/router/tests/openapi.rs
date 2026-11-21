@@ -48,7 +48,8 @@ const CASES: [&str; 19] = [
 
 /// One row behind every list a ported route serves (`seedOpenAPIFixtures`): an empty list
 /// satisfies the envelope while checking no item schema at all. The agent enrolls offline with
-/// the `none` Swarm role, its node is bound to it and has a host reading, and the containers are
+/// the `none` Swarm role, its node is bound to it and has a host reading, it reports one network,
+/// volume, config and secret, and the containers are
 /// a running one that stopped before, a Swarm task's and a stopped standalone one, and one audit
 /// row records a removal.
 const SEED: &[&str] = &[
@@ -63,6 +64,19 @@ const SEED: &[&str] = &[
        disk_used_bytes, reclaimable_bytes, images_reclaimable_bytes, collected_at) VALUES
      ('11111111-1111-4111-8111-111111111111', 1, '/var/lib/docker', 107374182400, 42949672960,
       4294967296, 4294967296, '2026-11-20T10:00:00Z')",
+    r"INSERT INTO networks (network_id, agent_id, name, driver, scope, collected_at) VALUES
+     ('net-fixture', '11111111-1111-4111-8111-111111111111', 'fixture_backend', 'overlay',
+      'swarm', '2026-11-20T10:00:00Z')",
+    r"INSERT INTO volumes (volume_name, agent_id, driver, scope, mountpoint, collected_at,
+       first_seen_at) VALUES ('vol-fixture', '11111111-1111-4111-8111-111111111111', 'local',
+       'local', '/var/lib/docker/volumes/vol-fixture', '2026-11-20T10:00:00Z',
+       '2026-11-20T10:00:00Z')",
+    r"INSERT INTO configs (config_id, agent_id, name, collected_at) VALUES
+     ('cfg-fixture', '11111111-1111-4111-8111-111111111111', 'fixture-conf',
+      '2026-11-20T10:00:00Z')",
+    r"INSERT INTO secrets (secret_id, agent_id, name, collected_at) VALUES
+     ('sec-fixture', '11111111-1111-4111-8111-111111111111', 'fixture-secret',
+      '2026-11-20T10:00:00Z')",
     r"INSERT INTO services (service_id, name, mode, image_ref, collected_at) VALUES
      ('svc-fixture', 'fixture-svc', 'replicated', 'nginx:1.27', '2026-11-20T10:00:00Z')",
     r"INSERT INTO tasks (task_id, service_id, node_id, image_ref, current_state, desired_state,

@@ -1,0 +1,4 @@
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/networks","status":500}
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/networks/net-x","status":500}
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/configs","status":500}
+{"body":"{\"code\":\"internal_error\",\"message\":\"internal server error\"}\n","contentType":"application/json","path":"/api/configs/cfg-x","status":500}

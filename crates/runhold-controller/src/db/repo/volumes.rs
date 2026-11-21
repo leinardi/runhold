@@ -29,6 +29,94 @@ use super::id_list;
 #[cfg(test)]
 mod tests;
 
+/// One volume row (`db.Volume`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Volume {
+    /// The row's key.
+    pub id: i64,
+    /// The volume's name.
+    pub volume_name: String,
+    /// The reporting agent; with the name, the volume's identity.
+    pub agent_id: Option<String>,
+    /// The driver.
+    pub driver: String,
+    /// The scope.
+    pub scope: String,
+    /// The mount point on the host.
+    pub mountpoint: Option<String>,
+    /// The labels, a JSON object.
+    pub labels: Option<String>,
+    /// The driver options, a JSON object; never served, since a CIFS or NFS mount carries its
+    /// credentials there.
+    pub options: Option<String>,
+    /// When the agent collected it.
+    pub collected_at: String,
+    /// When the controller first saw it.
+    pub first_seen_at: Option<String>,
+    /// When a container was last seen mounting it.
+    pub last_seen_used_at: Option<String>,
+}
+
+/// Every volume, by name (`ListVolumes`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_volumes(db: impl SqliteExecutor<'_>) -> Result<Vec<Volume>, sqlx::Error> {
+    sqlx::query_as!(
+        Volume,
+        r#"SELECT id AS "id!", volume_name, agent_id, driver, scope, mountpoint, labels, options,
+                  collected_at, first_seen_at, last_seen_used_at
+           FROM volumes ORDER BY volume_name ASC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The volumes `agent_id` reports, by name (`ListVolumesByAgent`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_volumes_by_agent(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Vec<Volume>, sqlx::Error> {
+    sqlx::query_as!(
+        Volume,
+        r#"SELECT id AS "id!", volume_name, agent_id, driver, scope, mountpoint, labels, options,
+                  collected_at, first_seen_at, last_seen_used_at
+           FROM volumes WHERE agent_id = ? ORDER BY volume_name ASC"#,
+        agent_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// `agent_id`'s volume `volume_name` (`GetVolumeByNameAndAgent`), `None` when there is none.
+/// An empty agent is NULL, as Go binds it, and matches nothing.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_volume_by_name_and_agent(
+    db: impl SqliteExecutor<'_>,
+    volume_name: &str,
+    agent_id: &str,
+) -> Result<Option<Volume>, sqlx::Error> {
+    let agent_id = (!agent_id.is_empty()).then_some(agent_id);
+    sqlx::query_as!(
+        Volume,
+        r#"SELECT id AS "id!", volume_name, agent_id, driver, scope, mountpoint, labels, options,
+                  collected_at, first_seen_at, last_seen_used_at
+           FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1"#,
+        volume_name,
+        agent_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// What [`upsert_volume`] writes (`UpsertVolumeParams`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpsertVolume {

@@ -565,18 +565,8 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/api/controller/status", Phase::M5),
     ("GET", "/api/services", Phase::M5),
     ("GET", "/api/services/{id}", Phase::M5),
-    ("GET", "/api/tasks", Phase::M5),
-    ("GET", "/api/tasks/{id}", Phase::M5),
     ("GET", "/api/workloads", Phase::M5),
     ("GET", "/api/workloads/{id}", Phase::M5),
-    ("GET", "/api/networks", Phase::M5),
-    ("GET", "/api/networks/{id}", Phase::M5),
-    ("GET", "/api/volumes", Phase::M5),
-    ("GET", "/api/volumes/{name}", Phase::M5),
-    ("GET", "/api/configs", Phase::M5),
-    ("GET", "/api/configs/{id}", Phase::M5),
-    ("GET", "/api/secrets", Phase::M5),
-    ("GET", "/api/secrets/{id}", Phase::M5),
     ("GET", "/api/services/{id}/inspect", Phase::M5),
     ("GET", "/api/nodes/{id}/inspect", Phase::M5),
     ("GET", "/api/networks/{id}/inspect", Phase::M5),
@@ -645,6 +635,16 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::ContainersList
             | Handler::ContainersGet
             | Handler::ContainersInspect
+            | Handler::NetworksList
+            | Handler::NetworksGet
+            | Handler::VolumesList
+            | Handler::VolumesGet
+            | Handler::ConfigsList
+            | Handler::ConfigsGet
+            | Handler::SecretsList
+            | Handler::SecretsGet
+            | Handler::TasksList
+            | Handler::TasksGet
             | Handler::StreamTickets
             | Handler::AgentsRevoke
             | Handler::AuditList

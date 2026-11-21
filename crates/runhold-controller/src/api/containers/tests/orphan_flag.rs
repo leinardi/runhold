@@ -21,8 +21,7 @@
 //! The orphaned Compose container flag (`orphan_flag_test.go`): what Runhold must have proved
 //! before it says a container is a leftover, safe to delete.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::SignedDuration;
@@ -33,40 +32,11 @@ use super::{clock, set_agent_status};
 use crate::db::repo::compose_declarations::{self, ProjectDeclaration, Snapshot};
 use crate::db::stamp;
 use crate::db::testing::memory;
+use crate::inventory::consumers::testing::FakeSessions;
 use crate::inventory::consumers::{Projector, SessionSource};
 
 /// `inventory.completeness_stale_after`'s default (`testStaleAfter`).
 const TEST_STALE_AFTER: Duration = Duration::from_mins(15);
-
-/// Each agent's live session; an agent absent from it has none (`consumerstest.FakeSessions`).
-#[derive(Debug, Default)]
-pub(super) struct FakeSessions(Mutex<HashMap<String, String>>);
-
-impl FakeSessions {
-    pub(super) fn set(&self, agent_id: &str, session_id: &str) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(agent_id.to_owned(), session_id.to_owned());
-    }
-
-    fn remove(&self, agent_id: &str) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(agent_id);
-    }
-}
-
-impl SessionSource for FakeSessions {
-    fn current_session_id(&self, agent_id: &str) -> Option<String> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(agent_id)
-            .cloned()
-    }
-}
 
 /// One declaration envelope, as an agent publishes it (`declaration`).
 struct Declaration<'a> {
@@ -151,6 +121,7 @@ impl World {
             self.db.clone(),
             Arc::clone(&self.sessions) as Arc<dyn SessionSource>,
             TEST_STALE_AFTER,
+            crate::api::Services::TEST_RECLAIM_AFTER,
             clock(),
         );
         container_flags_for(&self.db, Some(projector), container_id).await

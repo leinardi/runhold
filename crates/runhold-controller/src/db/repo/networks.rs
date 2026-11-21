@@ -33,6 +33,94 @@ use super::resource_tombstones::{self, Candidate, ResourceTombstone};
 #[cfg(test)]
 mod tests;
 
+/// One network row (`db.Network`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Network {
+    /// The row's key.
+    pub id: i64,
+    /// The engine's network ID.
+    pub network_id: String,
+    /// The agent that last reported it.
+    pub agent_id: Option<String>,
+    /// The network's name.
+    pub name: String,
+    /// The driver.
+    pub driver: String,
+    /// `local`, `swarm` or `global`.
+    pub scope: String,
+    /// The IPAM configuration, a JSON object.
+    pub ipam_json: Option<String>,
+    /// The labels, a JSON object.
+    pub labels: Option<String>,
+    /// Whether it is internal.
+    pub internal: bool,
+    /// Whether it is attachable.
+    pub attachable: bool,
+    /// Whether it is the ingress network.
+    pub ingress: bool,
+    /// When the agent collected it.
+    pub collected_at: String,
+}
+
+/// Every network, by name (`ListNetworks`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_networks(db: impl SqliteExecutor<'_>) -> Result<Vec<Network>, sqlx::Error> {
+    sqlx::query_as!(
+        Network,
+        r#"SELECT id AS "id!", network_id, agent_id, name, driver, scope, ipam_json, labels,
+                  internal AS "internal: bool", attachable AS "attachable: bool",
+                  ingress AS "ingress: bool", collected_at
+           FROM networks ORDER BY name ASC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The networks `agent_id` last reported, by name (`ListNetworksByAgent`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_networks_by_agent(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Vec<Network>, sqlx::Error> {
+    sqlx::query_as!(
+        Network,
+        r#"SELECT id AS "id!", network_id, agent_id, name, driver, scope, ipam_json, labels,
+                  internal AS "internal: bool", attachable AS "attachable: bool",
+                  ingress AS "ingress: bool", collected_at
+           FROM networks WHERE agent_id = ? ORDER BY name ASC"#,
+        agent_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The network `network_id` (`GetNetworkByID`), `None` when there is none.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_network_by_id(
+    db: impl SqliteExecutor<'_>,
+    network_id: &str,
+) -> Result<Option<Network>, sqlx::Error> {
+    sqlx::query_as!(
+        Network,
+        r#"SELECT id AS "id!", network_id, agent_id, name, driver, scope, ipam_json, labels,
+                  internal AS "internal: bool", attachable AS "attachable: bool",
+                  ingress AS "ingress: bool", collected_at
+           FROM networks WHERE network_id = ? LIMIT 1"#,
+        network_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// What [`upsert_network`] writes (`UpsertNetworkParams`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpsertNetwork {

@@ -13,3 +13,5 @@ TestTerminal_Session
 TestTerminal_DetachedSessions
 TestTerminal_StopLeavesNoShell
 TestAudit_WebhookSink
+TestResources_ConsumerInventory
+TestResources_ComposeProjectCountedOnce

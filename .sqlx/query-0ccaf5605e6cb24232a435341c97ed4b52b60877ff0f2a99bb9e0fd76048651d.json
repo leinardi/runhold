@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", volume_name, agent_id, driver, scope, mountpoint, labels, options,\n                  collected_at, first_seen_at, last_seen_used_at\n           FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "volume_name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "volume_name"
+          }
+        }
+      },
+      {
+        "name": "agent_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "driver",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "driver"
+          }
+        }
+      },
+      {
+        "name": "scope",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "scope"
+          }
+        }
+      },
+      {
+        "name": "mountpoint",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "mountpoint"
+          }
+        }
+      },
+      {
+        "name": "labels",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "labels"
+          }
+        }
+      },
+      {
+        "name": "options",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "options"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "collected_at"
+          }
+        }
+      },
+      {
+        "name": "first_seen_at",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "first_seen_at"
+          }
+        }
+      },
+      {
+        "name": "last_seen_used_at",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "volumes",
+            "name": "last_seen_used_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "0ccaf5605e6cb24232a435341c97ed4b52b60877ff0f2a99bb9e0fd76048651d"
+}

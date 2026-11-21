@@ -47,7 +47,6 @@ mod ops;
 mod ops_tests;
 mod prune;
 mod refs;
-pub mod removal;
 mod secrets;
 mod servicelogs;
 mod services;
@@ -76,6 +75,8 @@ pub use networks::NetworkInfo;
 pub use nodes::NodeInfo;
 pub use prune::{PruneCategoryResult, PrunePolicy, PruneResult};
 pub use refs::{MountRef, ObjectRef};
+/// The removal verdicts the removals re-check, shared with the controller's answers.
+pub use runhold_protocol::removal;
 pub use secrets::SecretInfo;
 pub use servicelogs::ServiceLogOptions;
 pub use services::ServiceInfo;

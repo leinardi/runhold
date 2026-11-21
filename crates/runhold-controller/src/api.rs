@@ -24,11 +24,16 @@
 pub mod agents;
 pub mod audit;
 pub mod common;
+pub mod configs;
 pub mod containers;
+pub mod networks;
 pub mod nodes;
 pub mod quarantines;
+pub mod secrets;
 pub mod stream;
+pub mod tasks;
 pub mod terminal;
+pub mod volumes;
 
 #[cfg(test)]
 pub(crate) mod testing;
@@ -44,6 +49,16 @@ pub struct Services {
     pub nodes: nodes::Handler,
     /// The container reads and the container inspect.
     pub containers: containers::Handler,
+    /// The network reads.
+    pub networks: networks::Handler,
+    /// The volume reads.
+    pub volumes: volumes::Handler,
+    /// The config reads, metadata only.
+    pub configs: configs::Handler,
+    /// The secret reads, metadata only.
+    pub secrets: secrets::Handler,
+    /// The task reads.
+    pub tasks: tasks::Handler,
     /// The audit log's reads and its export.
     pub audit: audit::Handler,
     /// The quarantine list and the acknowledgement.
@@ -87,6 +102,9 @@ impl Services {
 
     /// `inventory.completeness_stale_after`'s default, for [`Services::for_tests`].
     const TEST_COMPLETENESS_STALE_AFTER: std::time::Duration = std::time::Duration::from_mins(15);
+
+    /// `resources.reclaim_candidate_after`'s default, for [`Services::for_tests`].
+    pub(crate) const TEST_RECLAIM_AFTER: std::time::Duration = std::time::Duration::from_hours(720);
 
     /// Services over `db` for a router test: enrollment open with [`Self::TEST_BOOTSTRAP`] and
     /// never throttled, the hub on the test clock, a body deadline of `body_deadline`.
@@ -148,11 +166,21 @@ impl Services {
             db.clone(),
             Arc::new(hub.clone()),
             Self::TEST_COMPLETENESS_STALE_AFTER,
+            Self::TEST_RECLAIM_AFTER,
             Arc::clone(&clock),
         );
         Self {
             nodes: nodes::Handler::new(db.clone(), Self::TEST_DISK_STALE_AFTER, Arc::clone(&clock)),
-            containers: containers::Handler::new(db.clone(), dispatcher.clone(), Some(projector)),
+            containers: containers::Handler::new(
+                db.clone(),
+                dispatcher.clone(),
+                Some(projector.clone()),
+            ),
+            networks: networks::Handler::new(db.clone(), projector.clone()),
+            volumes: volumes::Handler::new(db.clone(), projector.clone()),
+            configs: configs::Handler::new(db.clone(), projector.clone()),
+            secrets: secrets::Handler::new(db.clone(), projector),
+            tasks: tasks::Handler::new(db.clone()),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
             quarantines,
             revoke,

@@ -66,6 +66,7 @@ mod digest_refresh;
 mod inspect;
 mod legacy_networks;
 mod prune;
+mod resource_consumers;
 mod resource_removal;
 mod stats;
 // Suite: terminal.
@@ -279,6 +280,14 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestActions_ContainerLifecycle",
         run: |test| Box::pin(actions::container_lifecycle(test)),
+    },
+    Test {
+        name: "TestResources_ConsumerInventory",
+        run: |test| Box::pin(resource_consumers::consumer_inventory(test)),
+    },
+    Test {
+        name: "TestResources_ComposeProjectCountedOnce",
+        run: |test| Box::pin(resource_consumers::compose_project_counted_once(test)),
     },
     Test {
         name: "TestActions_ResourceRemoval",

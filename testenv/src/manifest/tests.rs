@@ -59,7 +59,8 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// it lists: M4's frozen one (the probe from M4 phase 4, enrollment, the agent's liveness and the
 /// fake agent from phase 5, the container reads and event-stream tests the read slice of phase 8
 /// lets run, and phase 9's audit stream and webhook export; finding 143), and the node read and
-/// the three terminal tests that M5 phase 2's `GET /api/audit` lets pass (finding 142).
+/// the three terminal tests that M5 phase 2's `GET /api/audit` lets pass (finding 142), and the
+/// two consumer-inventory tests M5 phase 3 ports with the resource reads.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -72,6 +73,8 @@ fn the_shipped_manifest_parses() {
         "TestInventory_ContainerState",
         "TestInventory_MovedTagKeepsDeclaredReference",
         "TestInventory_NodesAndAudit",
+        "TestResources_ComposeProjectCountedOnce",
+        "TestResources_ConsumerInventory",
         "TestStream_ContainerStartedAtAgentStartIsCollected",
         "TestStream_DockerEvents",
         "TestStream_ExecEventsAreNotForwarded",

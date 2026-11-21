@@ -29,6 +29,159 @@ use sqlx::SqliteExecutor;
 #[cfg(test)]
 mod tests;
 
+/// One task row (`db.Task`). Times are the agent's text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Task {
+    /// The row's key.
+    pub id: i64,
+    /// Swarm's task ID.
+    pub task_id: String,
+    /// The service it belongs to.
+    pub service_id: Option<String>,
+    /// The node it is scheduled on.
+    pub node_id: Option<String>,
+    /// The reporting agent.
+    pub agent_id: Option<String>,
+    /// The replica slot; `None` for a global service's task.
+    pub slot: Option<i64>,
+    /// The image reference.
+    pub image_ref: String,
+    /// The image's digest.
+    pub image_digest: Option<String>,
+    /// The observed state.
+    pub current_state: String,
+    /// The desired state.
+    pub desired_state: String,
+    /// The task's error message.
+    pub error: Option<String>,
+    /// The container's exit code.
+    pub exit_code: Option<i64>,
+    /// The task's container.
+    pub container_id: Option<String>,
+    /// When the agent collected it (RFC 3339 UTC).
+    pub collected_at: String,
+    /// When the task was created.
+    pub created_at: Option<String>,
+    /// When the task started.
+    pub started_at: Option<String>,
+    /// When the task finished.
+    pub finished_at: Option<String>,
+    /// Swarm's raft object version.
+    pub version: i64,
+}
+
+/// Every task, the latest collected first (`ListTasks`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_tasks(db: impl SqliteExecutor<'_>) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           ORDER BY collected_at DESC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The tasks scheduled on `node_id`, the latest collected first (`ListTasksByNode`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_tasks_by_node(
+    db: impl SqliteExecutor<'_>,
+    node_id: &str,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE node_id = ? ORDER BY collected_at DESC"#,
+        node_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The tasks in `current_state`, the latest collected first (`ListTasksByState`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_tasks_by_state(
+    db: impl SqliteExecutor<'_>,
+    current_state: &str,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE current_state = ? ORDER BY collected_at DESC"#,
+        current_state,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Every task Swarm still retains for `service_id`, so a replaced or failed attempt stays
+/// visible: the tasks Swarm still wants first, then by slot, then the newest attempt first by the
+/// latest moment its lifecycle reached (`ListServiceTaskHistory`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_service_task_history(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE service_id = ?
+           ORDER BY
+               CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
+               slot ASC NULLS LAST,
+               COALESCE(finished_at, started_at, created_at) DESC,
+               task_id ASC"#,
+        service_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The task `task_id` (`GetTaskByID`), `None` when there is none.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_task_by_id(
+    db: impl SqliteExecutor<'_>,
+    task_id: &str,
+) -> Result<Option<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks WHERE task_id = ? LIMIT 1"#,
+        task_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// One Swarm task's current and desired state (`db.TaskState`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TaskState {

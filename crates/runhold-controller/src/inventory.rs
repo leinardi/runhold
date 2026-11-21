@@ -18,9 +18,16 @@
  *
  */
 
-//! The inventory agents report (docs/rust-port.md, Workspace layout: `inventory`). M4 phase 5
-//! brings the [`store`], which persists the records; M4 phase 8 the declared Compose project
-//! model of [`consumers`]; the projections that read the rest come with M5.
+//! The inventory agents report and what the controller reads from it (docs/rust-port.md,
+//! Workspace layout: `inventory`): the [`store`] that persists the records, the [`consumers`]
+//! projection and the readings every surface shares, so a container, a task or a rollout reads
+//! the same on each.
 
 pub mod consumers;
+pub mod container_state;
+pub mod protect_override;
+pub mod rollout;
+pub mod runtime_stats;
 pub mod store;
+pub mod task_failure;
+pub mod workload_id;

@@ -72,6 +72,21 @@ pub(super) async fn run(
         Handler::ContainersList => services.containers.list(head.uri.query()).await,
         Handler::ContainersGet => services.containers.get(first_param(route, &head)).await,
         Handler::ContainersInspect => services.containers.inspect(first_param(route, &head)).await,
+        Handler::NetworksList => services.networks.list(head.uri.query()).await,
+        Handler::NetworksGet => services.networks.get(first_param(route, &head)).await,
+        Handler::VolumesList => services.volumes.list(head.uri.query()).await,
+        Handler::VolumesGet => {
+            services
+                .volumes
+                .get(first_param(route, &head), head.uri.query())
+                .await
+        }
+        Handler::ConfigsList => services.configs.list(head.uri.query()).await,
+        Handler::ConfigsGet => services.configs.get(first_param(route, &head)).await,
+        Handler::SecretsList => services.secrets.list(head.uri.query()).await,
+        Handler::SecretsGet => services.secrets.get(first_param(route, &head)).await,
+        Handler::TasksList => services.tasks.list(head.uri.query()).await,
+        Handler::TasksGet => services.tasks.get(first_param(route, &head)).await,
         Handler::StreamTickets => services.tickets.issue(identity.as_ref(), body).await,
         Handler::AgentsRevoke => {
             let params = route.params(head.uri.path());

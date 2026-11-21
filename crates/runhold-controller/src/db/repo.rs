@@ -39,6 +39,8 @@ pub mod compose_declarations;
 pub mod configs;
 pub mod containers;
 pub mod docker_events;
+pub mod image_checks;
+pub mod image_release_checks;
 pub mod inventory_coverage;
 pub mod networks;
 pub mod nodes;

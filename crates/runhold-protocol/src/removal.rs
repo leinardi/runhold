@@ -23,9 +23,10 @@
 //!
 //! The policy is an allowlist: a driver or a scope Runhold has not reasoned about is refused, never
 //! removed on the assumption that it behaves like the known ones. The controller's API answers
-//! with these verdicts, and the removals re-check them against the live object before acting.
+//! with these verdicts, and the agent's removals re-check them against the live object before
+//! acting; both binaries ask this one module.
 
-use runhold_protocol::go_text::quote;
+use crate::go_text::quote;
 
 /// Docker's `local` scope.
 pub const SCOPE_LOCAL: &str = "local";

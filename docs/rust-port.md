@@ -77,7 +77,7 @@ follow-up.
 
 | Crate | Contents | Must not link (checked) |
 | --- | --- | --- |
-| `crates/runhold-protocol` | The wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and the shared vocabulary: compose determinations and audit classes, prune and stats DTOs, accounting enums. Also `labels` (stack, compose and protect-override; replaces `labels`, `stacklabels` and `composelabels`), `image::reference` and `platform`, `redact` and workload ids. Depends on serde, serde_json, jiff, uuid, regex and thiserror. No tokio. | tokio, bollard, sqlx |
+| `crates/runhold-protocol` | The wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and the shared vocabulary: compose determinations and audit classes (`compose_outcome`), removal verdicts (`removal`; both moved here in M5 phase 3, finding 149), prune and stats DTOs, accounting enums. Also `labels` (stack, compose and protect-override; replaces `labels`, `stacklabels` and `composelabels`), `image::reference` and `platform`, `redact` and workload ids. Depends on serde, serde_json, jiff, uuid, regex and thiserror. No tokio. | tokio, bollard, sqlx |
 | `crates/runhold-docker` | **The SDK boundary**, on `docker-client`: the read side, a closed list of mutations, exec, logs, stats and events. No bollard type appears in its public API. | sqlx, axum |
 | `crates/runhold-agent` (lib + bin `agent`) | `config`, `state`, `enroll`, `link` (WS client), `collector`, `executor`, `logstream`, `terminal`, `health`, `compose::{probe,scan,auth,cli,report,refresh}` | sqlx, libsqlite3-sys, axum, reqwest, lettre |
 | `crates/runhold-controller` (lib + bin `controller`) | Everything else (tree below) | bollard, docker-client, runhold-docker |
@@ -105,7 +105,7 @@ The controller module tree. These consolidations replace the Go cycle-breaker pa
 - `audit` (+`sinks::{syslog,webhook}`)
 - `terminal`
 - `inventory`: `inventorystore`, `consumers`, `containerstate`, `taskfailure`, `rollout`,
-  `workloadid` and `runtimestats`
+  `workloadid`, `runtimestats` and `protectoverride`
 - `image`: `imagecheck`, `checkmodel`, `imagestate`, `semvertag`, `registry`, `hostnorm` and
   release detection, all in one tree
 - `maintenance` (+`scheduler`), `compose_plan` (`composeplan` + `composecap`), `notify`,
@@ -385,7 +385,7 @@ swap limit, skips on the harness's `docker:27.5-dind` (API 1.47) under Go's own 
 `testenv/manifests/rust-controller.txt` is the manifest of the two Rust controller cells,
 rust-controller/go-agent and rust/rust. M4 froze it with the eleven tests that M4's routes let run
 and pass, and each M5 phase adds the tests its routes let pass on both Rust controller cells. It
-now lists fifteen:
+now lists seventeen:
 
 - `TestController_Healthz`, `TestAgent_Enrollment`, `TestAgent_PingPongKeepsSessionOnline`,
   `TestHarness_FakeAgentHello`;
@@ -395,18 +395,22 @@ now lists fifteen:
   `TestStream_ContainerStartedAtAgentStartIsCollected`;
 - `TestTerminal_Session`, `TestTerminal_DetachedSessions`, `TestTerminal_StopLeavesNoShell`
   (M5 phase 2, with `GET /api/audit`; finding 142);
-- `TestAudit_WebhookSink`.
+- `TestAudit_WebhookSink`;
+- `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` (M5 phase 3, ported
+  with the network, volume, config and secret reads).
 
 The runner's manifest check (decision 9) fails a cell when a listed test is missing, skipped or
 failed, or an unlisted test ran. Every other test of the suite is below, with the pending route it
 waits for: an authorized call to a pending route answers 501 (decision 5), so the test fails where
 it wants M5's handler. The route named is the first 501 each test met on rust/rust in the latest
-survey run of the whole suite (M5 phase 2, `target/portgen-phase-m5-2/`; M4's was
+survey run of the whole suite (M5 phase 3, `target/portgen-phase-m5-3/`, with its classification
+in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-2/` and M4's
 `target/portgen-phase9/`); a test may need more pending routes after it. The twelve tests that start
 no controller pass on any cell and stay out: they exercise no Rust controller code and would only
 add cell time (finding 143).
 
-The eleven Go integration tests that M3 left without a Rust port are also listed (M5 decision 3):
+The eleven Go integration tests that M3 left without a Rust port are also listed (M5 decision 3;
+nine since M5 phase 3 ported the two consumer-inventory tests):
 each is ported in the M5 phase that owns its domain, runs on all four cells and joins the manifest
 once it passes on both Rust controller cells. M6 phase 1 keeps only the reworking of tests that
 assert internals into crate tests.
@@ -416,7 +420,7 @@ assert internals into crate tests.
 | `TestCluster_SwarmSmoke` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestHarness_SweepKeepsRetained` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestAuth_RolesAndTokens` | `POST /api/services/{id}/restart`: the admin's call gets 501, where the test wants M5's handler answering 404 |
-| `TestInventory_Read` | `GET /api/services` (then the other inventory lists) |
+| `TestInventory_Read` | `GET /api/services`; its network, volume, config and secret reads pass since M5 phase 3 |
 | `TestAgent_DockerUnavailableAtStartup` | `GET /api/problems` |
 | `TestHarness_SuiteHelpers` | `POST /api/containers/{id}/logs` |
 | `TestDocker_NamesRefuseEscapedCharacters` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
@@ -430,14 +434,13 @@ assert internals into crate tests.
 | `TestCompose_DigestRefresh`, `TestCompose_RefreshRefusesUnconfiguredProject` | `GET /api/workloads` |
 | `TestActions_RestartRemove`, `TestActions_ProtectLabel` | `GET /api/services` |
 | `TestActions_ContainerLifecycle` | `POST /api/containers/{id}/restart` |
-| `TestActions_ResourceRemoval` | `GET /api/networks/{id}` |
+| `TestActions_ResourceRemoval` | `DELETE /api/networks/{id}`, then `DELETE /api/volumes/{name}`; its config and secret subtests read `unknown` for want of the network's removal: the four resources exist before the agents start, so the manager's second cluster-wide claim, which confirms the Swarm authority they need, is the network list its destroy event sends (M5 phase 3 survey) |
 | `TestDigestRefresh_SwarmService` | `GET /api/services` |
 | `TestPrune_NodeOnRequest` | `POST /api/nodes/{id}/prune` |
-| `TestInspect_RecordsNoAudit` | `GET /api/configs/{id}` |
+| `TestInspect_RecordsNoAudit` | `GET /api/services/{id}/inspect` |
 | `TestEngineInspect_DescribesTheEngineOnAnyNode` | `GET /api/nodes/{id}/inspect` |
 | `TestLegacyNetworks_ServiceUpdateRefused` | `GET /api/services` |
 | `TestStats_OnDemand` | `GET /api/containers/{id}/stats` |
-| `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` | not in the Rust suite yet: Go only (`test/integration/resource_consumers_test.go`); ported in M5 phase 3 |
 | `TestStats_NoCgroupAccounting` | not in the Rust suite yet: Go only (`test/integration/stats_test.go`); ported in M5 phase 5 |
 | `TestRelease_Detection`, `TestRelease_PrivateRegistry` | not in the Rust suite yet: Go only (`test/integration/release_test.go`); ported in M5 phase 8 |
 | `TestMaintenance_Jobs` | not in the Rust suite yet: Go only (`test/integration/maintenance_test.go`); ported in M5 phase 10, not 9, since its real run needs the digest refresh to converge and its audit row |
@@ -617,6 +620,8 @@ observable effect gets a row.
 | 146 | 2026-11-20 | The black-box suite's contract check (M5 phase 1) refused every container and service list with ports on all four cells: `Container.ports` and `Service.ports` were documented as arrays of objects, but Go writes each port as text, `80/tcp` or `0.0.0.0:8080->80/tcp` for a container (`internal/dockerclient/containers.go`) and `30001:80/tcp` for a service; the Rust controller passes them through alike. Go's `TestOpenAPIResponses` seeds no ports, so it never saw one. | Spec corrected to Go's shape: both are arrays of strings, with the formats described; `make api-types` regenerated `web/src/api/types.gen.ts`, and the demo adapter (`web/src/demo/adapter/mappers.ts`), which wrote Docker's port objects into `Container.ports`, now writes Go's text. No Go or Rust output changed. | M5 phase 1 |
 | 147 | 2026-11-20 | Go's `TestAuditSearch_ReadsErrorTextRedacted` stores a credential raw with plain SQL, as a row from before the insert site redacted, and asserts that the search (through `runhold_redact_credentials`) does not match it. The Rust controller has no such function and cannot open a database holding such a row (difference 11). | Fixed fallback: `db::repo::audit_events::tests` `audit_search_reads_error_text_redacted` writes the row through `insert_audit_event`, the one insert site, which redacts, and asserts Go's two searches. The handler tests that store raw text (`list_redacts_stored_credentials`, `export_redacts_stored_credentials`) keep Go's plain SQL: they check the projection's own redaction, which the Rust handlers keep. | M5 phase 2 |
 | 148 | 2026-11-20 | Go reads `since` and `until` with `time.Parse(time.RFC3339, …)` and binds `UTC().Format(time.RFC3339)` as text, so an instant past 9999-12-31T23:59:59Z (`9999-12-31T23:00:00-05:00`) is bound as `10000-01-01T04:00:00Z`, which the text comparison sorts before every stored stamp. jiff's `Timestamp` ends a day before the year 9999 does. | The Rust handlers clamp an instant past jiff's range to `Timestamp::MAX` (`api::audit` `stamp_param`). The answer differs from Go's only for a bound within about a day of the year 9999's end, which no stored row can reach; noted, not reproduced, as finding 48 notes its exotic input. | M5 phase 2 |
+| 149 | 2026-11-21 | Go's `internal/removal` is read by `dockerclient` (the agent's removal refusals) and by the controller's resource handlers (`consumerview`, `api/networks`, `api/volumes`, `api/configs`, `api/secrets`), and `ComposeOutcomeOf` (`internal/maintenance`) resolves a Compose result with `composecli.TerminalStateOfResult`. M3 placed them in the agent side, `runhold_docker::removal` and `runhold_agent::compose::cli::outcome`, which the controller may not link (the crate graph, [Workspace layout](#workspace-layout)); the plan's phase 6 places `removal` in `inventory`, where the agent side could not read it. | Moved, unchanged, to the shared crate, as the Workspace layout already does for the types the Go controller links from `dockerclient` and `composecli`: `runhold_protocol::removal` and `runhold_protocol::compose_outcome`, re-exported at their old paths (`runhold_docker::removal`, `runhold_agent::compose::cli::outcome`), so their callers and tests did not change. One table each side reads, as in Go; a copy in `inventory` would be a second table to keep in step. | M5 phase 3 |
+| 150 | 2026-11-21 | The plan's phase 3 ports `maintenance::model` with "the settlement types". Of Go's, `DispatchRecord` and `ComposeSettlement` are data over types that exist (`TargetRef`, `ActionResultPayload`, `DispatchError`, the container row), but `Evaluation` holds an `imagecheck.Result`, which phase 8 ports. | `DispatchRecord` (its result and error as one `Result`, since Go's pair encodes exactly that), `ComposeSettlement` and `OutcomeOfDispatch` (with `TestOutcomeOfDispatch`) are ported; `Evaluation` moves with `imagecheck.Result` (M5 phase 8). The writers of the records (`RecordDispatch`, `SettleComposeRefresh`) are phase 10's. | M5 phase 3 |
 
 ## API map
 
@@ -633,7 +638,7 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/registry/hostnorm` (with go-containerregistry's `checkRegistry` under Go 1.26 `net/url`) | `runhold_protocol::registry::hostnorm` | M3 phase 1 |
 | `internal/redact`: `URLUserinfo`, `QueryTicket`, `Credentials`, `InspectEnv`, `ConfigData`, `Marker` | `runhold_protocol::redact` | M3 phase 1 |
 | `internal/dockerclient`, the read side: `New` (`FromEnv`, the API version range, moby's ping), `Info`, `EngineInspect`, `CgroupAccounting`, `ListContainers`, `ListNetworks`, `ListVolumes`, `ListConfigs`, `ListSecrets`, `NodeList`, `ListTasks`, `ListServices` (the raw list with its legacy networks), the `Inspect*JSON` documents, `InspectContainerHealth`, `DiskUsage`, `ContainerLogDriver`, `ServiceLogTarget`, `ResolveTask`, `NodeHostname`, `Subscribe` | `runhold_docker::Client` (`from_env`, `daemon_host`, `info`, `engine_inspect`, `cgroup_accounting`, `list_containers`, `list_networks`, `list_volumes`, `list_configs`, `list_secrets`, `node_list`, `list_tasks`, `list_services`, `inspect_*_json`, `inspect_container_health`, `disk_usage`, `container_log_driver`, `service_log_target`, `resolve_task`, `node_hostname`, `subscribe`), with `CallContext` for Go's `ctx`, `Error` with an `ErrorKind`, `ids` for decision 2, and the `*Info` types | M3 phase 2 |
-| `internal/dockerclient`, the mutations and the streams: `RestartContainer`, `StopContainer`, `RemoveContainer`, `RestartService`, `RefreshServiceImageDigest`, `RemoveService`, `RemoveNetwork`, `RemoveVolume`, `RemoveConfig`, `RemoveSecret`, `ContainerExecStart`, `ContainerExecResize`, `ContainerExecInspect`, `ContainerExecRun`, `ContainerStats`, `StreamContainerLogs`, `StreamServiceLogs`, `PruneNode`; `internal/removal` | `runhold_docker::Client` (`restart_container`, `stop_container`, `remove_container`, `restart_service`, `refresh_service_image_digest`, `remove_service`, `remove_network`, `remove_volume`, `remove_config`, `remove_secret`, `container_exec_start`, `container_exec_resize`, `container_exec_inspect`, `container_exec_run`, `container_stats`, `stream_container_logs`, `stream_service_logs`, `prune_node`), with `ExecOptions`, `ExecState`, `ExecStream`, `ContainerStats`, `LogStreamOptions`, `ServiceLogOptions`, `LogStreamError`, `PrunePolicy`, `PruneResult`, `PruneCategoryResult`; `runhold_docker::removal` (`Verdict`, `network`, `volume`, `swarm_object`) | M3 phase 3 |
+| `internal/dockerclient`, the mutations and the streams: `RestartContainer`, `StopContainer`, `RemoveContainer`, `RestartService`, `RefreshServiceImageDigest`, `RemoveService`, `RemoveNetwork`, `RemoveVolume`, `RemoveConfig`, `RemoveSecret`, `ContainerExecStart`, `ContainerExecResize`, `ContainerExecInspect`, `ContainerExecRun`, `ContainerStats`, `StreamContainerLogs`, `StreamServiceLogs`, `PruneNode`; `internal/removal` | `runhold_docker::Client` (`restart_container`, `stop_container`, `remove_container`, `restart_service`, `refresh_service_image_digest`, `remove_service`, `remove_network`, `remove_volume`, `remove_config`, `remove_secret`, `container_exec_start`, `container_exec_resize`, `container_exec_inspect`, `container_exec_run`, `container_stats`, `stream_container_logs`, `stream_service_logs`, `prune_node`), with `ExecOptions`, `ExecState`, `ExecStream`, `ContainerStats`, `LogStreamOptions`, `ServiceLogOptions`, `LogStreamError`, `PrunePolicy`, `PruneResult`, `PruneCategoryResult`; `runhold_protocol::removal` (`Verdict`, `network`, `volume`, `swarm_object`; moved from `runhold_docker::removal`, which re-exports it, so the controller reads the verdicts without linking the SDK boundary) | M3 phase 3; M5 phase 3 (moved) |
 | `internal/config`, the agent's half: `LoadAgent`, `AgentConfig` and its sections, the agent defaults and validation | `runhold_agent::config` (`load`, `AgentConfig`, `Controller`, `Tls`, `Telemetry`, `Log`, `ComposeProject`, `BootstrapToken`, `LoadError`) | M3 phase 4 |
 | `cmd/agent`: the flags, `run`, `buildHello`, `buildTLSConfig`, `enroll` and its policy; `internal/buildinfo` for the agent | `runhold_agent::cli` (`parse`, `Parsed`, `CliError`), `runhold_agent::agent::main`, `runhold_agent::tls::client_config`, `runhold_agent::enroll` (`Attempt`, `EnrollBody`, `enroll`, `EnrollError`), `runhold_agent::buildinfo::version` | M3 phase 4 |
 | `internal/logger` for the agent: `ConfigureWithRing`, `ParseLevel`, the redacting writer, `Ring` | `runhold_agent::logger` (`build`, `level_filter`, `Output`, `Ring`, `Subscription`) | M3 phase 4 |
@@ -649,7 +654,7 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/composescan` | `runhold_agent::compose::scan` (`scan`, `Limits`, `Project`, `Findings`, `Error`, the manifest) | M3 phase 6 |
 | `internal/composeauth` | `runhold_agent::compose::auth` (`Config`, `Refusal`, `PermitError`, `Resolution`) | M3 phase 6 |
 | `internal/composedecl` | `runhold_protocol::compose_decl` (`sanitize`, `fits_wire`, `Snapshot`, the caps; moved from `runhold_agent::compose::decl` so the controller's hub sanitizes with the same code) | M3 phase 6; M4 phase 5 (moved) |
-| `internal/composecli` | `runhold_agent::compose::cli` (`bind`, `preflight`, `refresh`, `execute`, `Gate`, `Node`, `Outcome`, `Refusal`, `Reason`, `terminal_state_of_result`, the budgets) | M3 phase 6 |
+| `internal/composecli` | `runhold_agent::compose::cli` (`bind`, `preflight`, `refresh`, `execute`, `Gate`, `Node`, `Outcome`, `Refusal`, `Reason`, `terminal_state_of_result`, the budgets); its outcome matrix (`outcome.go`: `TerminalState`, `terminal`, `resolve_terminal`, `terminal_state_of_result`, the vocabularies) is `runhold_protocol::compose_outcome`, re-exported by `compose::cli::outcome`, so the controller resolves a result with the agent's table | M3 phase 6; M5 phase 3 (moved) |
 | `internal/agent/composereport` | `runhold_agent::compose::report` (`Builder`, `Options`), the link's `ComposeReporter` | M3 phase 6 |
 | `internal/agent/composerefresh`, the executor's `ComposeRefresher` | `runhold_agent::compose::refresh` (`Refresher`, `Options`), `runhold_agent::executor::ComposeRefresher` | M3 phase 6 |
 | `internal/auth/identity`, `internal/auth/rbac`, `internal/auth/admission`, `internal/auth/bearer` | `runhold_controller::auth::{identity, rbac, admission, bearer}` (`Identity`, `Role`, `Source`, `require_role`, `Gate`, `Attempt`, `Refusal`, `ClosedGate`, `token`); the request view `auth::Request` and the decision `auth::Denial` | M4 phase 3 |
@@ -680,6 +685,21 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/api/audit`: `New`, `List`, `Get`, `Export`, `parseFilters`, `groupFacets`, `auditEventToJSON`, the export writer and `cell` | `runhold_controller::api::audit` (`Handler`: `new`, `list`, `get`, `export`) | M5 phase 2 |
 | `internal/api/quarantines`: `New`, `List`, `Acknowledge`, `ActionQuarantineAcknowledge` | `runhold_controller::api::quarantines` (`Handler`: `new`, `list`, `acknowledge`; `ACTION_QUARANTINE_ACKNOWLEDGE`) | M5 phase 2 |
 | `internal/db` queries for the audit list and the quarantines: `AuditFilterParams`, `ListAuditEventsFiltered`, `CountAuditEventsFiltered`, `CountAuditEventFacets`, `AuditFacetCount`, `ListActionQuarantines`, `DeleteActionQuarantine` | `runhold_controller::db::repo::audit_events` (`AuditFilter`, `Order`, `Page`, `Facet`, `FacetCount`, `list_audit_events_filtered`, `count_audit_events_filtered`, `count_audit_event_facets`, on the one `QueryBuilder`), `db::repo::action_lifecycle::{list_action_quarantines, delete_action_quarantine}` | M5 phase 2 |
+| `internal/api/networks`, `internal/api/volumes`, `internal/api/configs`, `internal/api/secrets`: `New`, `List`, `Get` | `runhold_controller::api::{networks, volumes, configs, secrets}` (`Handler`: `new`, `list`, `get`); configs and secrets serve metadata only, and a volume's options are never served | M5 phase 3 |
+| `internal/api/tasks`: `New`, `List`, `Get` | `runhold_controller::api::tasks` (`Handler`: `new`, `list`, `get`) | M5 phase 3 |
+| `internal/api/consumerview` | `runhold_controller::projections::consumer_view` (`Consumer`, `Fields`, `from`, `missing`, `missing_verdict`) | M5 phase 3 |
+| `internal/consumers`, the rest: `Projector.Project`, `Projection`, `Verdict`, `VolumeVerdict`, `VolumeKey`, `Safety`, `ConsumerType`, `Consumer`, the coverage, the index and the snapshot | `runhold_controller::inventory::consumers` (`Projector::project`, `Projection`, `Verdict`, `VolumeVerdict`, `VolumeKey`, `Safety`, `ConsumerType`, `Consumer`; `coverage`, `index`, `snapshot::LoadError`) | M5 phase 3 |
+| `internal/sessionsource`: `CurrentSessionSource` | `runhold_controller::inventory::consumers::SessionSource`, implemented by the hub; the dispatcher's own view is `dispatcher::route::Presence` (M4 phase 6) | M5 phase 3 |
+| `internal/containerstate` | `runhold_controller::inventory::container_state` (`Reading`, `classify`, `start_failed`, `live`, `unhealthy`, `live_health`, `worse_health`, the `HEALTH_*` constants) | M5 phase 3 |
+| `internal/taskfailure` | `runhold_controller::inventory::task_failure` (`WINDOW`, `is_failure`, `finished_recently`, `recent`) | M5 phase 3 |
+| `internal/rollout` | `runhold_controller::inventory::rollout` (`phase`, `is_active`, `is_rollback`) | M5 phase 3 |
+| `internal/workloadid` | `runhold_controller::inventory::workload_id` (`WorkloadId`, `Malformed`, `swarm`, `compose`, `standalone`, `parse`) | M5 phase 3 |
+| `internal/runtimestats` | `runhold_controller::inventory::runtime_stats` (`Sampler`, `sample_agent`, `sample_all`, `ContainerStats`, `SampleError`, `Aggregate`, `sum`, `accounting_warning`, the `ACCOUNTING_*` constants) | M5 phase 3 |
+| `internal/protectoverride` | `runhold_controller::inventory::protect_override` (`ACTION`, `requested`, `Target`, `RecordError`, `record`) | M5 phase 3 |
+| `internal/imagecheck/checkmodel` | `runhold_controller::image::checkmodel` (the `FAILURE_CLASS_*`, `RELEASE_STATUS_*` and `STATE_*` constants, `REASON_UPDATE_DISABLED`, `DecisionClass`, `decision_for_state`, `running_is_current`, `failure_state_ok`, `failure_state`, `failure_reason`, `TargetPlatform`, `CheckTarget::{from_service, from_container}`, `determine_resolve_ref`, `determine_resolve_ref_for_target`) | M5 phase 3 |
+| `internal/imagestate` | `runhold_controller::image::state` (`Derived`, `derive`, `derive_for_target`, `worst_check`, `resolved_image_ref`, `resolved_ref_for_target`, `major_available_overlay`) | M5 phase 3 |
+| `internal/maintenance`, the vocabulary: `EligibilityClass`, `JobType`, the job names, `TargetRef`, the `Outcome*` values, `NeedsAttention`, `DecisionOfOutcome`, `OutcomeOfDispatch`, `DispatchRecord`, `ComposeSettlement`, `ComposeOutcomeOf`, `ErrUnreadableRefresh` | `runhold_controller::maintenance::model` (`EligibilityClass`, `JobType`, `JOB_NAME_*`, `TargetRef`, `OUTCOME_*`, `needs_attention`, `decision_of_outcome`, `outcome_of_dispatch`, `DispatchRecord`, `ComposeSettlement`, `compose_outcome_of`, `UnreadableRefresh`); `Evaluation` holds an `imagecheck.Result` and moves with it (M5 phase 8) | M5 phase 3 |
+| `internal/db` queries for the resource reads: `ListNetworks`, `ListNetworksByAgent`, `GetNetworkByID`, `ListVolumes`, `ListVolumesByAgent`, `GetVolumeByNameAndAgent`, `ListConfigs`, `ListConfigsByAgent`, `GetConfigByID`, `ListSecrets`, `ListSecretsByAgent`, `GetSecretByID`, `ListTasks`, `ListTasksByNode`, `ListTasksByState`, `ListServiceTaskHistory`, `GetTaskByID`, `ListAgentNodeBindings`, `ListResourceTombstonesByKind`; the `ImageCheck` and `ImageReleaseCheck` rows | `runhold_controller::db::repo::{networks, volumes, configs, secrets, tasks}` (`list_*`, `list_*_by_agent`, `get_*_by_id`, `get_volume_by_name_and_agent`, `list_tasks_by_node`, `list_tasks_by_state`, `list_service_task_history`), `agent_node_bindings::list_agent_node_bindings`, `resource_tombstones::list_resource_tombstones_by_kind`; `image_checks::ImageCheck` and `image_release_checks::ImageReleaseCheck` as row types only, their queries moving with their first caller (M5 phase 8) | M5 phase 3 |
 
 ## Test map
 
@@ -743,7 +763,8 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestNotifications_ServiceUpdateFailed`, `TestNotifications_WebhookBatchAndDedup` (`notifications_test.go`) | — | Controller-domain suites: M5 |
 | `TestPrune_LockedByDigestRefresh`, `TestPrune_NodeOfflineAgentIsRefused`, `TestPrune_ScheduledJob` (`prune_test.go`) | — | The controller's prune scheduling and refusals: M5 |
 | `TestRelease_Detection`, `TestRelease_PrivateRegistry` (`release_test.go`) | — | Controller-domain suites: M5 |
-| `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` (`resource_consumers_test.go`) | — | Controller-domain suites: M5 |
+| `TestResources_ConsumerInventory` (`resource_consumers_test.go`) | `testenv/tests/integration/resource_consumers.rs` `consumer_inventory`: the network and the volume made with the removal test's helper, so they carry the run's label |  |
+| `TestResources_ComposeProjectCountedOnce` (`resource_consumers_test.go`) | `resource_consumers.rs` `compose_project_counted_once`: the Compose agent runs natively behind `compose_fixture::unix_proxy`, with an empty `DOCKER_CONFIG` for Go's none |  |
 | `TestAudit_WebhookSink` (`audit_sink_test.go`) | `testenv/tests/integration/audit_sink.rs` `webhook_sink`: the sink from the controller's `audit.sinks` config, where Go builds the sink auditor in process; the receiver is `testenv::webhook::WebhookReceiver` on the host loopback, adapted from Go's `newWebhookSink` |  |
 | (none: `inventory.refresh`) | `crates/runhold-agent/src/executor/tests.rs` `execute_inventory_refresh_calls_trigger` only | No controller route sends `inventory.refresh` (`executor.go:208` is its only reader), so it has no black-box path (finding 92); M5 adds one if a route appears |
 | `TestParse` (`internal/image/ref_test.go`) | `crates/runhold-protocol/src/image/mod.rs` `parse_cases` |  |
@@ -950,9 +971,9 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestComputedPin_PruneRealRun` (`internal/dockerclient/computedpin_internal_test.go`) | `crates/runhold-docker/src/prune_tests.rs` `computed_pin_prune_real_run` |  |
 | `TestComputedPin_PrunePlan` (`internal/dockerclient/computedpin_internal_test.go`) | `crates/runhold-docker/src/prune_tests.rs` `computed_pin_prune_plan` |  |
 | `TestPrunePlan_SameFiguresInBothResponseShapes` (`internal/dockerclient/diskusageshape_internal_test.go`) | `crates/runhold-docker/src/prune_tests.rs` `prune_plan_same_figures_in_both_response_shapes` |  |
-| `TestNetwork` (`internal/removal/removal_test.go`) | `crates/runhold-docker/src/removal.rs` `network_verdicts` |  |
-| `TestVolume` (`internal/removal/removal_test.go`) | `crates/runhold-docker/src/removal.rs` `volume_verdicts` |  |
-| `TestSwarmObject` (`internal/removal/removal_test.go`) | `crates/runhold-docker/src/removal.rs` `swarm_objects_are_eligible` |  |
+| `TestNetwork` (`internal/removal/removal_test.go`) | `crates/runhold-protocol/src/removal.rs` `network_verdicts` |  |
+| `TestVolume` (`internal/removal/removal_test.go`) | `crates/runhold-protocol/src/removal.rs` `volume_verdicts` |  |
+| `TestSwarmObject` (`internal/removal/removal_test.go`) | `crates/runhold-protocol/src/removal.rs` `swarm_objects_are_eligible` |  |
 | `TestWireAllowances_LeaveThePinsAlone` (`internal/dockerclient/wirepin_internal_test.go`) | (none) | the Rust pins hold moby v0.6.2's own requests, with no allowance to check (finding 62) |
 | (none: the change rules) | `meta/tests/docker_boundary.rs` `the_docker_crate_calls_the_engine_only_through_its_client`, the raw-change and change-method rules with their negative controls in `the_client_call_rule_rejects_each_escape` |  |
 | `TestBuildHelloReportsTheBuild` (`cmd/agent/main_test.go`) | `crates/runhold-agent/src/agent/tests.rs` `build_hello_reports_the_build` |  |
@@ -2265,46 +2286,208 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestContainerRemove_UnrecordableOverrideDispatchesNothing` (`internal/api/containers/remove_flow_test.go`) | — | M5, with the container actions |
 | `TestContainerRemove_AgentFailureKeepsTheRow` (`internal/api/containers/remove_flow_test.go`) | — | M5, with the container actions |
 | `TestContainerStats_AccountingWarning` (`internal/api/containers/stats_flow_test.go`) | — | M5, with `GET /api/containers/{id}/stats` |
-| `TestProject_SwarmAbsentCoversLeaderEvidenceVacuously` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_SwarmPresentWithNoAuthorityYieldsUnknown` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_DepartedSwarmDoesNotRequireLeaderForever` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ConfigRowAloneEstablishesSwarm` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_UnreportedSwarmStateIsUnknownNotAbsent` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_StaleBindingIsNotCurrentSwarmEvidence` (`internal/consumers/authority_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ComposeDeclarationKeepsAStoppedProjectsResourcesInUse` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ARunningProjectIsNotCountedBesideItsContainers` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ComposeDeclarationsMatchLabelsAndNeverNames` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ComposeDeclarationsMatchASwarmScopedNetworkClusterWide` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_AnUnresolvedDeclarationOnlyCloudsWhatItCouldBe` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ComposeDeclarationsAreScopedToTheDeclaringAgent` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_UnusableComposeDeclarationsYieldUnknownRatherThanSafe` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ADepartedNodesAgentDoesNotPinSwarmNetworksToUnknown` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_AnAgentThatNeverPublishesDeclarationsIsUnaffected` (`internal/consumers/compose_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_UnusedResourceIsSafeWhenCovered` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ContainerAttachmentMakesNetworkInUse` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_StoppedContainerStillConsumes` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ScaledToZeroServiceStillHoldsConfigAndSecret` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_TombstonedServiceDoesNotSustainInUse` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_TaskContainerCountsAsItsService` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_OfflineAgentYieldsUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_DegradedAgentYieldsUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ReconnectInvalidatesCoverage` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_NoLiveSessionYieldsUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_StaleCoverageYieldsUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_IncompleteCoverageYieldsUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_FailedCoverageFlipsInUseToUnknown` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_LocalNetworkUsesOwningAgentEvidence` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_MissingSecretInventoryDoesNotAffectNetworks` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_MemberNodeWithNoBoundAgentIsUncovered` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_DepartedNodeDoesNotBlockCoverage` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_FutureCollectedAtIsNotFresh` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_UndecidableNetworkTargetResolvesBothWays` (`internal/consumers/coverage_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestMarkVolumeUsed_NeverMovesBackwards` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_VolumeCoverageIsOwnerScoped` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_VolumeMountMakesItInUse` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_BindMountsDoNotConsumeVolumes` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_ReclaimCandidateBoundaries` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
-| `TestProject_VolumeWithNoFirstSeenAtIsNotReclaimable` (`internal/consumers/volumes_test.go`) | — | M5, with `Projector::project` (the consumer projection); phase 8 ports only the Compose authority, which no Go test targets alone |
+| `TestProject_SwarmAbsentCoversLeaderEvidenceVacuously` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `swarm_absent_covers_leader_evidence_vacuously` |  |
+| `TestProject_SwarmPresentWithNoAuthorityYieldsUnknown` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `swarm_present_with_no_authority_yields_unknown` |  |
+| `TestProject_DepartedSwarmDoesNotRequireLeaderForever` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `departed_swarm_does_not_require_leader_forever` |  |
+| `TestProject_ConfigRowAloneEstablishesSwarm` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `config_row_alone_establishes_swarm` |  |
+| `TestProject_UnreportedSwarmStateIsUnknownNotAbsent` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `unreported_swarm_state_is_unknown_not_absent` |  |
+| `TestProject_StaleBindingIsNotCurrentSwarmEvidence` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `stale_binding_is_not_current_swarm_evidence` |  |
+| `TestProject_ComposeDeclarationKeepsAStoppedProjectsResourcesInUse` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `compose_declaration_keeps_a_stopped_projects_resources_in_use` |  |
+| `TestProject_ARunningProjectIsNotCountedBesideItsContainers` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `a_running_project_is_not_counted_beside_its_containers` |  |
+| `TestProject_ComposeDeclarationsMatchLabelsAndNeverNames` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `compose_declarations_match_labels_and_never_names` |  |
+| `TestProject_ComposeDeclarationsMatchASwarmScopedNetworkClusterWide` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `compose_declarations_match_a_swarm_scoped_network_cluster_wide` |  |
+| `TestProject_AnUnresolvedDeclarationOnlyCloudsWhatItCouldBe` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `an_unresolved_declaration_only_clouds_what_it_could_be` |  |
+| `TestProject_ComposeDeclarationsAreScopedToTheDeclaringAgent` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `compose_declarations_are_scoped_to_the_declaring_agent` |  |
+| `TestProject_UnusableComposeDeclarationsYieldUnknownRatherThanSafe` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `unusable_compose_declarations_yield_unknown_rather_than_safe` |  |
+| `TestProject_ADepartedNodesAgentDoesNotPinSwarmNetworksToUnknown` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `a_departed_nodes_agent_does_not_pin_swarm_networks_to_unknown` |  |
+| `TestProject_AnAgentThatNeverPublishesDeclarationsIsUnaffected` (`internal/consumers/compose_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/compose.rs` `an_agent_that_never_publishes_declarations_is_unaffected` |  |
+| `TestProject_UnusedResourceIsSafeWhenCovered` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `unused_resource_is_safe_when_covered` |  |
+| `TestProject_ContainerAttachmentMakesNetworkInUse` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `container_attachment_makes_network_in_use` |  |
+| `TestProject_StoppedContainerStillConsumes` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `stopped_container_still_consumes` |  |
+| `TestProject_ScaledToZeroServiceStillHoldsConfigAndSecret` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `scaled_to_zero_service_still_holds_config_and_secret` |  |
+| `TestProject_TombstonedServiceDoesNotSustainInUse` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `tombstoned_service_does_not_sustain_in_use` |  |
+| `TestProject_TaskContainerCountsAsItsService` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `task_container_counts_as_its_service` |  |
+| `TestProject_OfflineAgentYieldsUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `offline_agent_yields_unknown` |  |
+| `TestProject_DegradedAgentYieldsUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `degraded_agent_yields_unknown` |  |
+| `TestProject_ReconnectInvalidatesCoverage` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `reconnect_invalidates_coverage` |  |
+| `TestProject_NoLiveSessionYieldsUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `no_live_session_yields_unknown` |  |
+| `TestProject_StaleCoverageYieldsUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `stale_coverage_yields_unknown` |  |
+| `TestProject_IncompleteCoverageYieldsUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `incomplete_coverage_yields_unknown` |  |
+| `TestProject_FailedCoverageFlipsInUseToUnknown` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `failed_coverage_flips_in_use_to_unknown` |  |
+| `TestProject_LocalNetworkUsesOwningAgentEvidence` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `local_network_uses_owning_agent_evidence` |  |
+| `TestProject_MissingSecretInventoryDoesNotAffectNetworks` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `missing_secret_inventory_does_not_affect_networks` |  |
+| `TestProject_MemberNodeWithNoBoundAgentIsUncovered` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `member_node_with_no_bound_agent_is_uncovered` |  |
+| `TestProject_DepartedNodeDoesNotBlockCoverage` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `departed_node_does_not_block_coverage` |  |
+| `TestProject_FutureCollectedAtIsNotFresh` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `future_collected_at_is_not_fresh` |  |
+| `TestProject_UndecidableNetworkTargetResolvesBothWays` (`internal/consumers/coverage_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/coverage.rs` `undecidable_network_target_resolves_both_ways` |  |
+| `TestMarkVolumeUsed_NeverMovesBackwards` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `mark_volume_used_never_moves_backwards` |  |
+| `TestProject_VolumeCoverageIsOwnerScoped` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `volume_coverage_is_owner_scoped` |  |
+| `TestProject_VolumeMountMakesItInUse` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `volume_mount_makes_it_in_use` |  |
+| `TestProject_BindMountsDoNotConsumeVolumes` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `bind_mounts_do_not_consume_volumes` |  |
+| `TestProject_ReclaimCandidateBoundaries` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `reclaim_candidate_boundaries` |  |
+| `TestProject_VolumeWithNoFirstSeenAtIsNotReclaimable` (`internal/consumers/volumes_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/volumes.rs` `volume_with_no_first_seen_at_is_not_reclaimable` |  |
+| `TestFailureState` (`internal/imagecheck/checkmodel/failure_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `failure_state_maps_every_class` |  |
+| `TestFailureStateOK` (`internal/imagecheck/checkmodel/failure_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `failure_state_ok_tells_mapped_from_unmapped` |  |
+| `TestFailureReason_NonEmpty` (`internal/imagecheck/checkmodel/failure_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `failure_reason_non_empty` |  |
+| `TestFailureReason_NoCredentialNamesHost` (`internal/imagecheck/checkmodel/failure_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `failure_reason_no_credential_names_host` |  |
+| `TestDetermineResolveRefForTarget_KeepsTheServicePrecedence` (`internal/imagecheck/checkmodel/target_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `determine_resolve_ref_for_target_keeps_the_service_precedence` |  |
+| `TestTargetFromContainer_RunsTheBareDigest` (`internal/imagecheck/checkmodel/target_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `target_from_container_runs_the_bare_digest` |  |
+| `TestRunningIsCurrent` (`internal/imagecheck/checkmodel/target_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `running_is_current_cases` |  |
+| `TestTargetFromService_StackLabelDeclaresTheTag` (`internal/imagecheck/checkmodel/target_test.go`) | `crates/runhold-controller/src/image/checkmodel/tests.rs` `target_from_service_stack_label_declares_the_tag` |  |
+| `TestSecrets_Conformance` (`internal/api/secrets/handler_test.go`) | `crates/runhold-controller/src/api/secrets/tests.rs` `secrets_conformance_reads` |  |
+| `TestConfigs_Conformance` (`internal/api/configs/handler_test.go`) | `crates/runhold-controller/src/api/configs/tests.rs` `configs_conformance_reads` |  |
+| `TestNetworks_Conformance` (`internal/api/networks/handler_test.go`) | `crates/runhold-controller/src/api/networks/tests.rs` `networks_conformance_reads` |  |
+| `TestNetworksList_CarriesConsumerAndRemovalFields` (`internal/api/networks/consumer_fields_test.go`) | `crates/runhold-controller/src/api/networks/tests.rs` `networks_list_carries_consumer_and_removal_fields` |  |
+| `TestVolumes_Conformance` (`internal/api/volumes/handler_test.go`) | `crates/runhold-controller/src/api/volumes/tests.rs` `volumes_conformance_reads` |  |
+| `TestTasksList_Empty` (`internal/api/tasks/handler_test.go`) | `crates/runhold-controller/src/api/tasks/tests.rs` `tasks_list_empty` |  |
+| `TestTasksGet_NotFound` (`internal/api/tasks/handler_test.go`) | `crates/runhold-controller/src/api/tasks/tests.rs` `tasks_get_not_found` |  |
+| `TestTasksList_FiltersAcceptBothSpellings` (`internal/api/tasks/handler_test.go`) | `crates/runhold-controller/src/api/tasks/tests.rs` `tasks_list_filters_accept_both_spellings` |  |
+| `TestTasksList_ServiceHistoryIsOrdered` (`internal/api/tasks/handler_test.go`) | `crates/runhold-controller/src/api/tasks/tests.rs` `tasks_list_service_history_is_ordered` |  |
+| `TestDeriveForTarget_MajorAvailableOverlay` (`internal/imagestate/imagestate_test.go`) | `crates/runhold-controller/src/image/state/tests.rs` `derive_for_target_major_available_overlay` |  |
+| `TestDeriveForTarget_MajorAvailableReasonNamesBothTags` (`internal/imagestate/imagestate_test.go`) | `crates/runhold-controller/src/image/state/tests.rs` `derive_for_target_major_available_reason_names_both_tags` |  |
+| `TestDecisionForState_MajorAvailableIsInformational` (`internal/imagestate/imagestate_test.go`) | `crates/runhold-controller/src/image/state/tests.rs` `decision_for_state_major_available_is_informational` |  |
+| `TestDeriveForTarget_EitherDigestOfTheCheckIsCurrent` (`internal/imagestate/imagestate_test.go`) | `crates/runhold-controller/src/image/state/tests.rs` `derive_for_target_either_digest_of_the_check_is_current` |  |
+| `TestDeriveForTarget_LabelPrecedenceOverPins` (`internal/imagestate/imagestate_test.go`) | `crates/runhold-controller/src/image/state/tests.rs` `derive_for_target_label_precedence_over_pins` |  |
+| `TestRecent_KeepsOnlyTheWindow` (`internal/taskfailure/taskfailure_test.go`) | `crates/runhold-controller/src/inventory/task_failure/tests.rs` `recent_keeps_only_the_window` |  |
+| `TestIsFailure` (`internal/taskfailure/taskfailure_test.go`) | `crates/runhold-controller/src/inventory/task_failure/tests.rs` `is_failure_states` |  |
+| `TestRoundTrip` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `round_trip` |  |
+| `TestSwarmIDsStayBare` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `swarm_ids_stay_bare` |  |
+| `TestIDsSurviveAURLPathSegment` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `ids_survive_a_url_path_segment` |  |
+| `TestKindComesFromThePrefixNotTheShape` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `kind_comes_from_the_prefix_not_the_shape` |  |
+| `TestMalformedIDsAreRefused` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `malformed_ids_are_refused` |  |
+| `TestEncodingMatchesTheBrowser` (`internal/workloadid/workloadid_test.go`) | `crates/runhold-controller/src/inventory/workload_id/tests.rs` `encoding_matches_the_browser` |  |
+| `TestClassify` (`internal/containerstate/containerstate_test.go`) | `crates/runhold-controller/src/inventory/container_state/tests.rs` `classify_cases` |  |
+| `TestUnhealthy` (`internal/containerstate/containerstate_test.go`) | `crates/runhold-controller/src/inventory/container_state/tests.rs` `unhealthy_only_when_live` |  |
+| `TestOutcomeOfDispatch` (`internal/maintenance/outcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `outcome_of_dispatch_cases` |  |
+| `TestNeedsAttention` (`internal/maintenance/outcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `needs_attention_cases` |  |
+| `TestComposeOutcomeOf_EveryDetermination` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_every_determination` |  |
+| `TestComposeOutcomeOf_Refusal` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_refusal` |  |
+| `TestComposeOutcomeOf_RefusalSlugUnknown` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_refusal_slug_unknown` |  |
+| `TestComposeOutcomeOf_UnchangedAfterFailure` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_unchanged_after_failure` |  |
+| `TestComposeOutcomeOf_Instances` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_instances` |  |
+| `TestComposeOutcomeOf_RepoDigestIsRecordedBare` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_repo_digest_is_recorded_bare` |  |
+| `TestComposeOutcomeOf_Unreadable` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_unreadable` |  |
+| `TestComposeOutcomeOf_NoPayload` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_no_payload` |  |
+| `TestVolumesInspect_RequiresAgentID` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestVolumesInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestVolumesInspect_WrongAgentIsNotFound` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestVolumesRemove_RequiresAgentID` (`internal/api/volumes/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestVolumesRemove_WrongAgentIsNotFound` (`internal/api/volumes/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestSecretsInspect_GoesThroughCallUnaudited` (`internal/api/secrets/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestConfigsInspect_GoesThroughCallUnaudited` (`internal/api/configs/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestConfigsInspect_RedactsThePayloadAnOlderAgentSends` (`internal/api/configs/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestJobsFromConfig_ReturnsAllJobsEvenWhenDisabled` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestJobsFromConfig_PruneCarriesConfigThrough` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestJobsFromConfig_PruneDefaultsConcurrencyToOne` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestJobsFromConfig_DefaultsConcurrencyToOne` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestJobsFromConfig_InvalidTimezone` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestJobsFromConfig_ImageScanNotifyAndStaleAfterPropagate` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestResolveJobTargets_Scan_EveryWorkload` (`internal/maintenance/targets_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestResolveJobTargets_Prune_LabelFiltered` (`internal/maintenance/targets_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestResolveJobTargets_Prune_NoAgentEnrolled_IsAgentStateNone` (`internal/maintenance/targets_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestResolveJobTargets_DigestRefresh_NodesHostingFilteredServices` (`internal/maintenance/targets_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestResolveJobTargets_DigestRefresh_ByTargetKind` (`internal/maintenance/targets_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNetworksRemove_IneligibleIsRefusedBeforeSafety` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksRemove_ProtectedLabelBlocks` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksRemove_AuditNamesTheNode` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestNetworksInspect_RoutesByScope` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestNetworksInspect_UnknownNetworkIs404` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestNetworksInspect_SwarmScopeWithoutManager` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestNoteRefreshSkip_WritesOnChangeStaysSilentOnRepeat` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNoteRefreshSkip_WritesAgainAfterAnotherEvent` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNoteRefreshSkip_DryRunRecordsNothing` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNoteRefreshSkip_UnwritableTriggerRecordsNothing` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNoteRefreshSkip_PinnedServiceRecordsItsPolicy` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefresh_ServiceUpdateRefusal` (`internal/maintenance/refusal_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestLockManager_TryAcquire_SelfConflict` (`internal/maintenance/lock_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestLockManager_TryAcquire_ScanNeverSelfConflicts` (`internal/maintenance/lock_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestLockManager_TryAcquire_DifferentTypesDoNotConflict` (`internal/maintenance/lock_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestLockManager_TryAcquire_PruneConflictsWithDigestRefresh` (`internal/maintenance/lock_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestLockManager_TryAcquire_PruneDoesNotConflictWithScan` (`internal/maintenance/lock_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_ComposeTargets` (`internal/maintenance/compose_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_ComposeTargetsAreOnlyEvaluatedWhenEnabled` (`internal/maintenance/compose_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_ComposeTargetSelector` (`internal/maintenance/compose_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DiscoverTargetsFailure_MarksPersistedRunFailed` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_LockedJobIsSkippedAndRecorded` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_LockedJobIsSkippedAndRecorded_EffectiveDryRun` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_Completes_WarnOrderedAfterTerminalBookkeeping` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_PartialStatusOnMixedOutcome` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RecoverOrphans` (`internal/maintenance/bookkeeping_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_UnknownJob` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DisabledJob_StillRunsManually` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefresh_AppliesEligibleService` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefresh_UnresolvedOutcomeCountsAsFailed` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefresh_RefusalIsReportedAsItsReason` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefresh_SkipsQuarantinedService` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DryRun_NeverDispatches` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_NeverDispatchesEvenWithoutDryRunFlag` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_ChecksReleasesOncePerRun` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_DigestRefreshJob_ChecksNoReleases` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_ReleaseFailureDoesNotFailTheRun` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_ChecksEveryWorkload` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_ScanJob_PinnedIsNotUpToDate` (`internal/maintenance/runner_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestComposeRefreshHasOneCompletion` (`internal/maintenance/composesettle_paths_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_DispatchesToAllOnlineNodes` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_OfflineAgentReportsFailed` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_AllNodesOfflineReportsFailedRun` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_ExplicitNodeListFiltersTargets` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_NodeLabelIncludeFiltersTargets` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_NodeLabelExcludeFiltersTargets` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_DryRunNeverDispatchesDeletion` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_ConflictsWithActiveDigestRefresh` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestPruner_Prune_FormatsPerCategoryDetail` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestPruner_Prune_DryRun_HasNoSeparatePlan` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestPruner_Prune_DryRunDispatchesReadOnly` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestPruner_PruneOutcome` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_ManualOverrideSetsProtectOverrideParam` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_ScheduledTriggerIgnoresOverride` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNewPrunePolicySummary_UntilReadsAsConfigured` (`internal/maintenance/prune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Success_AuditEventCarriesRunID` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Skipped_AuditEventCarriesRunID` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Failed_AuditEventCarriesRunID` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_PruneJobAuditReadsAsAPrune` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_FailedPruneJobAuditKeepsItsCounts` (`internal/maintenance/runner_audit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_LabelFiltering` (`internal/maintenance/discovery_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_Run_LabelFiltering_Exclude` (`internal/maintenance/discovery_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Evaluate_ClassificationTable` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Evaluate_OverrideUsesCheckForce` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Evaluate_CheckerError_Propagates` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_Success` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_DispatcherError_RecordsFailedOutcome` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_AgentReportedFailure_RecordsFailedOutcome` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_ComposeNothingToDo_RecordsSkipped` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_Apply_ComposeUnchangedAfterAFailedCommand_RecordsFailed` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_RecordSkip_InsertsSkippedHistoryRow` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRefresher_EvaluateImages_ClassifiesLikeAService` (`internal/maintenance/refresh_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_PlanNodePrune_ReturnsDryRunTarget` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_PlanNodePrune_QuarantinedNodeStillPlans` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_PlanNodePrune_OfflineAgentReportsFailed` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_PlanNodePrune_UnknownNodeReturnsError` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RunNodePrune_RecordsAPruneJobRun` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RunNodePrune_OfflineAgentIsRefused` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RunNodePrune_LockedByAnotherPruneRun` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RunNodePrune_OverrideOnlyOnManualTrigger` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_RunNodePrune_HonoursConfiguredDryRun` (`internal/maintenance/nodeprune_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestNetworksRemove_RefusedOverrideRecordsNothing` (`internal/api/networks/override_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksRemove_UnrecordableOverrideRefusesRemoval` (`internal/api/networks/override_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestNetworksRemove_NoOverrideRecordsNothing` (`internal/api/networks/override_test.go`) | — | M5 phase 6, with the resource removals |
+| `TestSettleComposeRefresh_RecordsWhatRanThenRechecks` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestSettleComposeRefresh_MovingTagKeepsWhatRan` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestSettleComposeRefresh_RecheckFailureChangesNothing` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestSettleComposeRefresh_NoReportedDigestIsUnconfirmed` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestSettleComposeRefresh_NoRecheckWhenNothingRan` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| `TestRunner_ComposeRefreshSettlesThroughTheSharedCompletion` (`internal/maintenance/composesettle_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
+| (none: the network, volume, config, secret and task bodies, portgen) | `crates/runhold-controller/src/api/networks/tests.rs` `networks_bodies_are_gos`, `api/volumes/tests.rs` `volumes_bodies_are_gos`, `api/configs/tests.rs` `configs_bodies_are_gos`, `api/secrets/tests.rs` `secrets_bodies_are_gos`, `api/tasks/tests.rs` `tasks_bodies_are_gos`, against `api/testdata/resources_go_bodies.jsonl` (`target/portgen-phase-m5-3/resources_zz_portgen_test.go.txt`) |  |
+| (none: a network's or a config's labels that do not parse, portgen) | `crates/runhold-controller/src/api/networks/tests.rs` `a_network_whose_labels_do_not_parse_answers_500`, `api/configs/tests.rs` `a_config_whose_labels_do_not_parse_answers_500`, against `api/testdata/resources_go_bad_labels.jsonl` |  |
+| (none: `DecisionOfOutcome`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `decision_of_outcome_cases` |  |
+| (none: `internal/rollout`, `internal/runtimestats`, `internal/protectoverride`, `internal/sessionsource` and `internal/api/consumerview` have no Go test) | — | Covered by their callers' tests: the consumer view by the resource bodies above; `rollout` with services and workloads (M5 phase 4), `runtimestats` with the stats routes (M5 phase 5), `protectoverride` with the removals (M5 phase 6); `sessionsource` is `dispatcher::route::Presence` and `consumers::SessionSource`, covered by the consumer and router tests |
 | (none: the node bodies, portgen) | `crates/runhold-controller/src/api/nodes/tests.rs` `node_bodies_are_gos`, against `api/testdata/nodes_go_bodies.jsonl` (`target/portgen-phase8/nodes_zz_portgen_test.go.txt`) |  |
 | (none: a node's labels that do not parse, portgen) | `crates/runhold-controller/src/api/nodes/tests.rs` `a_node_whose_labels_do_not_parse_answers_200_without_a_body`, against `api/testdata/nodes_go_bad_labels.jsonl` |  |
 | (none: the container bodies, portgen) | `crates/runhold-controller/src/api/containers/tests/bodies.rs` `container_bodies_are_gos`, against `api/testdata/containers_go_bodies.jsonl` (`target/portgen-phase8/containers_zz_portgen_test.go.txt`) |  |

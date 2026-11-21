@@ -29,6 +29,8 @@ use sqlx::SqlitePool;
 
 use super::common::Response;
 
+pub(crate) mod resources;
+
 /// A response read whole.
 #[derive(Debug)]
 pub(crate) struct Read {

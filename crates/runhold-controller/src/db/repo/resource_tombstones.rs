@@ -64,6 +64,26 @@ pub async fn upsert_resource_tombstone(
     Ok(())
 }
 
+/// Every tombstoned resource ID of `kind` (`ListResourceTombstonesByKind`), read as a set once per
+/// consumer projection: a consumer the controller has concluded no longer exists must not
+/// sustain an "in use" answer.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_resource_tombstones_by_kind(
+    db: impl SqliteExecutor<'_>,
+    kind: &str,
+) -> Result<std::collections::HashSet<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT resource_id FROM resource_tombstones WHERE kind = ?",
+        kind,
+    )
+    .fetch_all(db)
+    .await
+    .map(|ids| ids.into_iter().collect())
+}
+
 /// The tombstone of `kind`/`resource_id` (`GetResourceTombstone`), `None` when there is none.
 ///
 /// # Errors

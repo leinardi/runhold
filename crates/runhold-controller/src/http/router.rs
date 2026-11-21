@@ -103,6 +103,26 @@ pub enum Handler {
     ContainersGet,
     /// `GET /api/containers/{id}/inspect`.
     ContainersInspect,
+    /// `GET /api/networks`.
+    NetworksList,
+    /// `GET /api/networks/{id}`.
+    NetworksGet,
+    /// `GET /api/volumes`.
+    VolumesList,
+    /// `GET /api/volumes/{name}`.
+    VolumesGet,
+    /// `GET /api/configs`.
+    ConfigsList,
+    /// `GET /api/configs/{id}`.
+    ConfigsGet,
+    /// `GET /api/secrets`.
+    SecretsList,
+    /// `GET /api/secrets/{id}`.
+    SecretsGet,
+    /// `GET /api/tasks`.
+    TasksList,
+    /// `GET /api/tasks/{id}`.
+    TasksGet,
     /// `POST /api/stream/tickets`.
     StreamTickets,
     /// `POST /api/agents/{agentId}/revoke`.

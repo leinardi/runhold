@@ -31,6 +31,85 @@ use super::resource_tombstones::{self, Candidate};
 #[cfg(test)]
 mod tests;
 
+/// One secret row (`db.Secret`): metadata only.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Secret {
+    /// The row's key.
+    pub id: i64,
+    /// Swarm's object ID.
+    pub secret_id: String,
+    /// The agent that last reported it.
+    pub agent_id: Option<String>,
+    /// The object's name.
+    pub name: String,
+    /// The labels, a JSON object.
+    pub labels: Option<String>,
+    /// When it was created.
+    pub created_at: Option<String>,
+    /// When it was last updated.
+    pub updated_at: Option<String>,
+    /// When the agent collected it.
+    pub collected_at: String,
+    /// Swarm's raft object version.
+    pub version: i64,
+}
+
+/// Every secret, by name (`ListSecrets`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_secrets(db: impl SqliteExecutor<'_>) -> Result<Vec<Secret>, sqlx::Error> {
+    sqlx::query_as!(
+        Secret,
+        r#"SELECT id AS "id!", secret_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM secrets ORDER BY name ASC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The secrets `agent_id` last reported, by name (`ListSecretsByAgent`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_secrets_by_agent(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Vec<Secret>, sqlx::Error> {
+    sqlx::query_as!(
+        Secret,
+        r#"SELECT id AS "id!", secret_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM secrets WHERE agent_id = ? ORDER BY name ASC"#,
+        agent_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The secret `secret_id` (`GetSecretByID`), `None` when there is none.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_secret_by_id(
+    db: impl SqliteExecutor<'_>,
+    secret_id: &str,
+) -> Result<Option<Secret>, sqlx::Error> {
+    sqlx::query_as!(
+        Secret,
+        r#"SELECT id AS "id!", secret_id, agent_id, name, labels, created_at, updated_at,
+                  collected_at, version
+           FROM secrets WHERE secret_id = ? LIMIT 1"#,
+        secret_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// Inserts or updates a secret (`UpsertSecret`); the guard skips a stale write.
 ///
 /// # Errors

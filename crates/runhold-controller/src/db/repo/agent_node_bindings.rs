@@ -128,6 +128,25 @@ pub async fn get_agent_node_binding(
     .await
 }
 
+/// Every binding, by agent (`ListAgentNodeBindings`), for the consumer projection's coverage:
+/// each current member node is mapped to the agent expected to report its containers.
+///
+/// # Errors
+///
+/// When the query fails.
+pub async fn list_agent_node_bindings(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<AgentNodeBinding>, sqlx::Error> {
+    sqlx::query_as!(
+        AgentNodeBinding,
+        r#"SELECT agent_id AS "agent_id!", state, node_id, session_id, observed_at
+           FROM agent_node_bindings
+           ORDER BY agent_id ASC"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The current holder of `node_id`'s Swarm binding; `None` when no agent claims it.
 ///
 /// # Errors

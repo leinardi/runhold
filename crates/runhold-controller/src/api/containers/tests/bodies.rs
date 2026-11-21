@@ -28,7 +28,7 @@ use crate::api::testing::{assert_go_body, go_bodies, read, seed, split_target};
 use crate::db::testing::memory;
 use crate::inventory::consumers::{Projector, SessionSource};
 
-use super::orphan_flag::FakeSessions;
+use crate::inventory::consumers::testing::FakeSessions;
 
 /// The rows the Go run was made over; `DECL_AT` is the run's own now.
 const CONTAINER_SEED: &[&str] = &[
@@ -97,6 +97,7 @@ async fn container_bodies_are_gos() {
         db.clone(),
         sessions as Arc<dyn SessionSource>,
         std::time::Duration::from_mins(15),
+        crate::api::Services::TEST_RECLAIM_AFTER,
         clock(),
     );
     let handler = handler(&db, Some(projector));

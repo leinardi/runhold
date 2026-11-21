@@ -320,6 +320,7 @@ fn services(
         database.clone(),
         Arc::new(hub.clone()),
         Duration::try_from(config.inventory.completeness_stale_after).unwrap_or_default(),
+        Duration::try_from(config.resources.reclaim_candidate_after).unwrap_or_default(),
         Arc::clone(clock),
     );
     Services {
@@ -331,8 +332,13 @@ fn services(
         containers: api::containers::Handler::new(
             database.clone(),
             dispatcher.clone(),
-            Some(projector),
+            Some(projector.clone()),
         ),
+        networks: api::networks::Handler::new(database.clone(), projector.clone()),
+        volumes: api::volumes::Handler::new(database.clone(), projector.clone()),
+        configs: api::configs::Handler::new(database.clone(), projector.clone()),
+        secrets: api::secrets::Handler::new(database.clone(), projector),
+        tasks: api::tasks::Handler::new(database.clone()),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
         quarantines: api::quarantines::Handler::new(
             database.clone(),
