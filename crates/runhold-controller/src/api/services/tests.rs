@@ -20,6 +20,7 @@
 //! The service reads (`internal/api/services`: `handler_test.go`, `release_test.go`, and the
 //! timeline below), and every body of a Go run over the same rows, byte for byte.
 
+mod actions;
 mod bodies;
 mod timeline;
 
@@ -36,7 +37,12 @@ use crate::db::testing::memory;
 
 /// The handlers over `db` with the built-in label defaults (`services.New` with no checker).
 pub(super) fn handler(db: &SqlitePool) -> Handler {
-    Handler::new(db.clone(), Defaults::default())
+    Handler::new(
+        db.clone(),
+        Defaults::default(),
+        crate::api::testing::idle_reader(db),
+        crate::hub::testing::test_clock(),
+    )
 }
 
 /// Runs `statement` on `db`.

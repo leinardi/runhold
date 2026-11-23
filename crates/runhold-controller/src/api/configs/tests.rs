@@ -18,7 +18,10 @@
  */
 //! `api/configs`'s read tests, and its bodies against a Go run.
 
+mod inspect;
+
 use super::Handler;
+use crate::api::testing::idle_reader;
 use crate::api::testing::resources::{
     assert_metadata_only, go_bad_label_rows, go_rows, resource_world, seed_conformance_agent,
     sessionless_projector,
@@ -31,7 +34,7 @@ use crate::db::testing::memory;
 #[tokio::test]
 async fn configs_bodies_are_gos() {
     let (db, projector) = resource_world().await;
-    let handler = Handler::new(db, projector);
+    let handler = Handler::new(db.clone(), projector, idle_reader(&db));
     let want = go_rows("configs");
     assert!(!want.is_empty());
     for row in &want {
@@ -54,7 +57,7 @@ async fn a_config_whose_labels_do_not_parse_answers_500() {
         &[r"INSERT INTO configs (config_id, name, labels, collected_at) VALUES ('cfg-x', 'x', 'nope', '')"],
     )
     .await;
-    let handler = Handler::new(db.clone(), sessionless_projector(&db));
+    let handler = Handler::new(db.clone(), sessionless_projector(&db), idle_reader(&db));
     let want = go_bad_label_rows("configs");
     assert_eq!(want.len(), 2);
     for row in &want {
@@ -72,7 +75,7 @@ async fn a_config_whose_labels_do_not_parse_answers_500() {
 async fn configs_conformance_reads() {
     // ListEmpty.
     let db = memory().await;
-    let handler = Handler::new(db.clone(), sessionless_projector(&db));
+    let handler = Handler::new(db.clone(), sessionless_projector(&db), idle_reader(&db));
     assert_eq!(read(handler.list(None).await).await.status, 200);
     // Get_NotFound.
     let answer = read(handler.get("nonexistent").await).await;

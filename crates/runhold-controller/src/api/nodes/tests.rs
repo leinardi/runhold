@@ -21,6 +21,8 @@
 //! The node reads (`internal/api/nodes/handler_test.go`: the telemetry and count tests), and
 //! every body of a Go run over the same rows, byte for byte.
 
+mod inspect;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -48,7 +50,12 @@ fn clock() -> Arc<dyn Clock> {
 }
 
 fn handler(db: &SqlitePool) -> Handler {
-    Handler::new(db.clone(), TEST_STALE_AFTER, clock())
+    Handler::new(
+        db.clone(),
+        crate::api::testing::dispatcher(db, crate::api::testing::idle_hub(db)),
+        TEST_STALE_AFTER,
+        clock(),
+    )
 }
 
 /// An agent bound to a node, which is what makes a host reading reachable from the node at all

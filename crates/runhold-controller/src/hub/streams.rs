@@ -329,7 +329,7 @@ impl Hub {
     }
 
     /// The `logs.stop` action for `stream_id` (`logsStopEnvelope`).
-    fn logs_stop_envelope(&self, stream_id: &str) -> Result<Envelope, PayloadError> {
+    pub(crate) fn logs_stop_envelope(&self, stream_id: &str) -> Result<Envelope, PayloadError> {
         Envelope::new(
             MessageType::ActionRequest,
             uuid::Uuid::new_v4().to_string(),

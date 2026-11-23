@@ -385,7 +385,7 @@ swap limit, skips on the harness's `docker:27.5-dind` (API 1.47) under Go's own 
 `testenv/manifests/rust-controller.txt` is the manifest of the two Rust controller cells,
 rust-controller/go-agent and rust/rust. M4 froze it with the eleven tests that M4's routes let run
 and pass, and each M5 phase adds the tests its routes let pass on both Rust controller cells. It
-now lists nineteen:
+now lists twenty-nine:
 
 - `TestController_Healthz`, `TestAgent_Enrollment`, `TestAgent_PingPongKeepsSessionOnline`,
   `TestHarness_FakeAgentHello`;
@@ -399,20 +399,26 @@ now lists nineteen:
 - `TestResources_ConsumerInventory`, `TestResources_ComposeProjectCountedOnce` (M5 phase 3, ported
   with the network, volume, config and secret reads);
 - `TestInventory_Read`, `TestWorkloads_SwarmServiceCreatedAt` (M5 phase 4, with the service
-  reads).
+  reads);
+- `TestLogs_Basic`, `TestLogs_TailSinceUntilAndDriver`, `TestLogs_Service`,
+  `TestLogs_ServiceSinceUntil`, `TestLogs_ServiceUnreadableDriver`, `TestLogs_AgentOwn`,
+  `TestInspect_RecordsNoAudit`, `TestEngineInspect_DescribesTheEngineOnAnyNode`,
+  `TestStats_OnDemand`, `TestStats_NoCgroupAccounting` (M5 phase 5, with the inspect, stats and
+  log stream routes; the last ported in this phase).
 
 The runner's manifest check (decision 9) fails a cell when a listed test is missing, skipped or
 failed, or an unlisted test ran. Every other test of the suite is below, with the pending route it
 waits for: an authorized call to a pending route answers 501 (decision 5), so the test fails where
 it wants M5's handler. The route named is the first 501 each test met on rust/rust in the latest
-survey run of the whole suite (M5 phase 4, `target/portgen-phase-m5-4/`, with its classification
-in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-3/`,
-`target/portgen-phase-m5-2/` and M4's `target/portgen-phase9/`); a test may need more pending
-routes after it. The twelve tests that start no controller pass on any cell and stay out: they
-exercise no Rust controller code and would only add cell time (finding 143).
+survey run of the whole suite (M5 phase 5, `target/portgen-phase-m5-5/`, with its classification in
+`survey-classification.txt`; earlier ones in `target/portgen-phase-m5-4/`,
+`target/portgen-phase-m5-3/`, `target/portgen-phase-m5-2/` and M4's `target/portgen-phase9/`); a
+test may need more pending routes after it. The twelve tests that start no controller pass on any
+cell and stay out: they exercise no Rust controller code and would only add cell time (finding 143).
 
 The eleven Go integration tests that M3 left without a Rust port are also listed (M5 decision 3;
-nine since M5 phase 3 ported the two consumer-inventory tests):
+nine since M5 phase 3 ported the two consumer-inventory tests, eight since M5 phase 5 ported
+`TestStats_NoCgroupAccounting`):
 each is ported in the M5 phase that owns its domain, runs on all four cells and joins the manifest
 once it passes on both Rust controller cells. M6 phase 1 keeps only the reworking of tests that
 assert internals into crate tests.
@@ -423,11 +429,8 @@ assert internals into crate tests.
 | `TestHarness_SweepKeepsRetained` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestAuth_RolesAndTokens` | `POST /api/services/{id}/restart`: the admin's call gets 501, where the test wants M5's handler answering 404 |
 | `TestAgent_DockerUnavailableAtStartup` | `GET /api/problems` |
-| `TestHarness_SuiteHelpers` | `POST /api/containers/{id}/logs` |
+| `TestHarness_SuiteHelpers` | `POST /api/services/{id}/refresh-digest` (its `registry_digest_refresh` subtest); its log stream subtests pass since M5 phase 5 |
 | `TestDocker_NamesRefuseEscapedCharacters` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
-| `TestLogs_Basic`, `TestLogs_TailSinceUntilAndDriver` | `POST /api/containers/{id}/logs` |
-| `TestLogs_Service`, `TestLogs_ServiceSinceUntil`, `TestLogs_ServiceUnreadableDriver` | `POST /api/services/{id}/logs` |
-| `TestLogs_AgentOwn` | `POST /api/agents/{agentId}/logs` |
 | `TestWorkloads_ComposeProjection` | `POST /api/containers/{id}/restart`; its workload reads pass since M5 phase 4 |
 | `TestSwapBytes_SurviveRestartAndRefresh` | `POST /api/services/{id}/restart`, past Go's skip on an engine API older than 1.52, which it takes on every cell |
 | `TestComposeCLI_*` (nine tests) | none: the Compose CLI and the DinD engine, no controller; they exercise no Rust controller code, so they stay out (finding 143) |
@@ -438,11 +441,7 @@ assert internals into crate tests.
 | `TestActions_ResourceRemoval` | `DELETE /api/networks/{id}`, then `DELETE /api/volumes/{name}`; its config and secret subtests read `unknown` for want of the network's removal: the four resources exist before the agents start, so the manager's second cluster-wide claim, which confirms the Swarm authority they need, is the network list its destroy event sends (M5 phase 3 survey) |
 | `TestDigestRefresh_SwarmService` | `POST /api/services/{id}/refresh-digest` |
 | `TestPrune_NodeOnRequest` | `POST /api/nodes/{id}/prune` |
-| `TestInspect_RecordsNoAudit` | `GET /api/services/{id}/inspect` |
-| `TestEngineInspect_DescribesTheEngineOnAnyNode` | `GET /api/nodes/{id}/inspect` |
 | `TestLegacyNetworks_ServiceUpdateRefused` | `POST /api/services/{id}/restart`, then `POST /api/services/{id}/check` and `DELETE /api/networks/{id}`; its `service_is_unchanged` subtest passes since M5 phase 4 |
-| `TestStats_OnDemand` | `GET /api/containers/{id}/stats` |
-| `TestStats_NoCgroupAccounting` | not in the Rust suite yet: Go only (`test/integration/stats_test.go`); ported in M5 phase 5 |
 | `TestRelease_Detection`, `TestRelease_PrivateRegistry` | not in the Rust suite yet: Go only (`test/integration/release_test.go`); ported in M5 phase 8 |
 | `TestMaintenance_Jobs` | not in the Rust suite yet: Go only (`test/integration/maintenance_test.go`); ported in M5 phase 10, not 9, since its real run needs the digest refresh to converge and its audit row |
 | `TestPrune_ScheduledJob`, `TestPrune_LockedByDigestRefresh`, `TestPrune_NodeOfflineAgentIsRefused` | not in the Rust suite yet: Go only (`test/integration/prune_test.go`); ported in M5 phase 10 |
@@ -630,6 +629,11 @@ observable effect gets a row.
 | 155 | 2026-11-21 | Go sorts the service timeline with `slices.SortFunc` (pdqsort, not stable), newest first and then by ID descending; Rust's `sort_by` is stable. | Kept: the two orders differ only for two entries with the same instant and the same ID, and every ID carries its lane and its row's key, so no two entries share one. | M5 phase 4 |
 | 156 | 2026-11-21 | Two decodes read stored JSON as `encoding/json` does: `releaseview`'s `decodeCandidates` (`json.Unmarshal` into `[]Candidate`: keys folded, the last duplicate winning, a stored `null` or a decode failure answering a nil list, which the API writes `null`), and `workloadid.Parse`'s payload, whose keys phase 3 matched with a private fold. | `runhold_protocol::go_json::field_matches` is Go's key match (ASCII folding, `ſ` as `s`, the Kelvin sign as `k`), shared by both. `release_view::Candidate` deserializes through it, and `ReleaseJson.candidates` is `Option<Vec<_>>`, so Go's nil list is `null`; `candidates_decode_as_go_reads_them` holds Go's answers on ten inputs (`target/portgen-phase-m5-4/release_candidates.txt`). `workload_id` now decodes the payload's keys in document order, the last spelling winning, as `json.Unmarshal` does (`keys_decode_in_document_order`, Go's answers in `workload_id_order.txt`; carried over from phase 3's review). | M5 phase 4 |
 | 157 | 2026-11-21 | Go's `sentenceCase` (the refresh-blocked reason) upper-cases the first letter with `unicode.ToUpper`, Go's simple mapping on Unicode 15: one code point for one, so `ß` and `ﬁ` stay and `ǆ` becomes `Ǆ`. Rust's `to_uppercase` maps `ß` to `SS` and `ᾳ` to two characters. | `runhold_protocol::go_text::upper` reads `tables::TO_UPPER`, the 1,450 code points Go's `unicode.ToUpper` changes, generated from a Go run (`target/portgen-phase-m5-4/go_to_upper.txt`), as `to_lower` reads Go's lower-case table; `sentence_case_upper_cases_the_first_letter_as_go_does` holds Go's answers. | M5 phase 4 |
+| 158 | 2026-11-23 | The contract check over the phase's routes (`the_agent_reads_answer_as_the_contract_says`) found statuses Go answers that the spec did not document: the seven `GET …/inspect` operations no 500, which `apierr.WriteDispatchError` answers for an agent known but not connected (a node's or a container's) and `apierr.Internal` for a failed lookup; `GET /api/volumes/{volumeName}/inspect` no 400 (`agent_id_required`); `POST /api/containers/{containerId}/logs` no 502 (`no_agent`, `agent_unavailable`); the three log stream starts and the two stats reads no 500 (a failed lookup). The Rust handlers answer as Go's do. | Spec corrected to Go's shape (shared rules): each operation gains the missing `InternalError`, `BadRequest` or `BadGateway`; `make api-types` regenerated `web/src/api/types.gen.ts`. No Go or Rust output changed. | M5 phase 5 |
+| 159 | 2026-11-23 | Phase 3's `runtime_stats::sample_agent` decoded the agent's `stats.containers` answer as `Vec<ContainerStats>`, so a `null` answer (Go's nil slice, finding 76) or a `null` element failed as a decode error; Go's `json.Unmarshal` reads the first as no readings and the second as a zero reading. | Fixed: it decodes `Option<Vec<Option<ContainerStats>>>`, a `null` answer is the empty sample (`agent returned no sample`, as Go's handler writes it) and a `null` element the default reading; `container_stats_empty_answers` and the Go run's rows (`container_stats_go_bodies.jsonl`) hold it. | M5 phase 5 |
+| 160 | 2026-11-23 | A container reading's `error` field carries the sampler's error text, and an agent answer that does not decode reaches it as `decode container stats:` and serde_json's text, where Go writes `encoding/json`'s. Finding 47 keeps serde's wording where a decode error reaches only a log; here it reaches an API body. Only a malformed agent answer reaches it: the Rust and Go agents both write the shape the controller reads. | Open question for the maintainer: keep serde's wording here as finding 47 does (the current code), or port the `encoding/json` message for this one site. No test pins the text. | M5 phase 5 (open) |
+| 161 | 2026-11-23 | Go's log stream starts read the body with `json.NewDecoder(r.Body)` and no `http.MaxBytesReader`: the container and service starts decode `logsStartRequest` (unknown keys ignored; `More()` refusing trailing data), the agent start `agentLogsStartRequest` with `DisallowUnknownFields`; an empty body keeps the defaults. | Ported on `http::body::json` (finding 119's emulation), with no cap as in Go (the route's 30 s body deadline still bounds the read, difference 7): `read_optional_value` takes a body that is only white space as none, and `decode_fields` decodes the flat fields with Go's key folding, the last duplicate winning, `null` leaving a field unset, and a mistyped or composite value refused; unknown keys are skipped or refused per route. 158 bodies from a Go run of the three handlers (`testdata/logs_go_bodies.jsonl`) answer alike, status, code and message. Log contents never pass through the controller's logs or storage. | M5 phase 5 |
+| 162 | 2026-11-23 | Go's `StartNoCgroupEngine` (`internal/testenv/nocgroup.go`) lives in the harness library and checks the engine with `dockerclient.CgroupAccounting`; its test enrolls an in-process agent under a fixed name. The Rust `testenv` library cannot link `runhold-docker` (a dev-dependency only), the binary agent enrolls under the name its engine reports, and bollard refuses a Unix socket path that does not exist yet. | The fixture is a module of the black-box suite (`testenv/tests/integration/nocgroup.rs`), which reads `runhold_docker::cgroup_accounting`; the agent's target hostname is the engine's `docker info` name; the client is made once the socket answers. The engine runs in the suite's environment less its `RUNHOLD_TEST_*` variables (the launcher refuses those), stops with SIGTERM and a 20 s grace, and its directory is removed through `rootlesskit rm -rf`, as in Go. An engine that exits before it answers is reported at once with its output, where Go waits out the 60 s; the outcome is the same unavailable fixture. Passed on rust/rust on this host (Docker 29.10.0, `dockerd-rootless.sh`). | M5 phase 5 |
 
 ## API map
 
@@ -718,6 +722,10 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/transport/wire`: `LabelDefaults` from the image config | `runhold_controller::config::Image::label_defaults` | M5 phase 4 |
 | `unicode.ToUpper`; `encoding/json`'s key match | `runhold_protocol::go_text::upper`, `runhold_protocol::go_json::field_matches` (findings 156, 157) | M5 phase 4 |
 | `internal/db` queries for the services and workloads reads (finding 153) | `runhold_controller::db::repo::{image_checks::list_image_checks, image_release_checks::list_image_release_checks, services::list_services_by_stack, tasks::{list_failed_tasks, list_recent_tasks_by_service}, service_update_transitions::list_service_update_transitions_by_service, notification_dispatches::list_notification_dispatches_by_target, audit_events::list_audit_last_action_by_target}` | M5 phase 4 |
+| `internal/api/inspectdispatch`: `WriteRedacted`, the routed reads; `internal/api/apierr`: `WriteDispatchError`'s route refusals | `runhold_controller::api::common::inspect::{Reader, Redactor, write_redacted}`, `api::common::{route_error, marshaled, no_content}`, `dispatcher::SharedRouter` | M5 phase 5 |
+| `internal/api/{services,nodes,networks,volumes,configs,secrets}`: `Inspect` | `runhold_controller::api::{services, nodes, networks, volumes, configs, secrets}::Handler::inspect` (the node's in `nodes::inspect`, with the Runhold block) | M5 phase 5 |
+| `internal/api/containers`: `Stats`, `statsToJSON`; `internal/api/services`: `Stats` | `runhold_controller::api::containers::Handler::stats` (`containers::stats`), `api::services::Handler::stats` (`services::stats`) | M5 phase 5 |
+| `internal/api/logs`: `New`, `StartContainerLogs`, `StartServiceLogs`, `StartAgentLogs`, `StopStream`, `KeepaliveStream`, the body decode and `validateLogsOptions` | `runhold_controller::api::logs` (`Handler`: `new`, `start_container`, `start_service`, `start_agent`, `stop`, `renew`); the bodies through `http::body::json::{read_optional_value, decode_fields, Kind, Scalar, UnknownFields}` | M5 phase 5 |
 
 ## Test map
 
@@ -749,7 +757,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestEngineInspect_DescribesTheEngineOnAnyNode` (`engine_inspect_test.go`) | `inspect.rs` `describes_the_engine_on_any_node`, through `GET /api/nodes/{id}/inspect` on every node, an agent per node (fixed fallback 1, finding 87) |  |
 | `TestLegacyNetworks_ServiceUpdateRefused` (`legacy_networks_test.go`) | `testenv/tests/integration/legacy_networks.rs` `service_update_refused`, with Go's skip on an engine API of 1.52 or newer kept |  |
 | `TestStats_OnDemand` (`stats_test.go`) | `testenv/tests/integration/stats.rs` `on_demand`, the no-audit check on `meta.total` (finding 90) |  |
-| `TestStats_NoCgroupAccounting` (`stats_test.go`) | — | Needs a rootless engine, which the harness gains in M6 phase 1 |
+| `TestStats_NoCgroupAccounting` (`stats_test.go`) | `testenv/tests/integration/stats.rs` `no_cgroup_accounting`, on `testenv/tests/integration/nocgroup.rs`, the port of `internal/testenv/nocgroup.go`: the host's `dockerd-rootless.sh` with `native.cgroupdriver=cgroupfs`, skipped with the reason where the rootless tooling is missing or the engine does not report `none`, failed instead under `RUNHOLD_TEST_REQUIRE_NOCGROUP=1`; the agent enrolls under the name the engine's `docker info` reports (finding 162) |  |
 | `TestLogs_Basic` (`logs_test.go`) | `testenv/tests/integration/logs.rs` `basic`, on the global nginx task's container, extended with `stop` (the `logs.stop` row: 204, no `logs.chunk` for 3 s, a second DELETE 404) |  |
 | `TestLogs_TailSinceUntilAndDriver` (`logs_test.go`) | `logs.rs` `tail_since_until_and_driver`, with its three subtests |  |
 | `TestLogs_Service` (`logs_test.go`) | `logs.rs` `service`; `waitServiceLogsContain` reads each running task's logs, bollard having no `details` |  |
@@ -2267,8 +2275,8 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestNodePruneConflictsAreDistinguished` (`internal/api/nodes/handler_test.go`) | — | M5, with `POST /api/nodes/{id}/prune` |
 | `TestNodePruneUnknownNodeIsNotFound` (`internal/api/nodes/handler_test.go`) | — | M5, with `POST /api/nodes/{id}/prune` |
 | `TestNodePruneMalformedBodyIsRejected` (`internal/api/nodes/handler_test.go`) | — | M5, with `POST /api/nodes/{id}/prune` |
-| `TestNodeInspectIsDecoratedWithTheAgentsView` (`internal/api/nodes/handler_test.go`) | — | M5, with `GET /api/nodes/{id}/inspect` |
-| `TestNodeInspectRejectsANonObjectPayload` (`internal/api/nodes/handler_test.go`) | — | M5, with `GET /api/nodes/{id}/inspect` |
+| `TestNodeInspectIsDecoratedWithTheAgentsView` (`internal/api/nodes/handler_test.go`) | `crates/runhold-controller/src/api/nodes/tests/inspect.rs` `node_inspect_is_decorated_with_the_agents_view` |  |
+| `TestNodeInspectRejectsANonObjectPayload` (`internal/api/nodes/handler_test.go`) | `crates/runhold-controller/src/api/nodes/tests/inspect.rs` `node_inspect_rejects_a_non_object_payload` |  |
 | `TestContainersList_Empty` (`internal/api/containers/handler_test.go`) | `crates/runhold-controller/src/api/containers/tests.rs` `containers_list_empty` |  |
 | `TestContainersGet_NotFound` (`internal/api/containers/handler_test.go`) | `crates/runhold-controller/src/api/containers/tests.rs` `containers_get_not_found` |  |
 | `TestContainersList_TaskStates` (`internal/api/containers/handler_test.go`) | `crates/runhold-controller/src/api/containers/tests.rs` `containers_list_task_states` |  |
@@ -2303,7 +2311,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestContainerRemove_ClientDisconnectStillRemoves` (`internal/api/containers/remove_flow_test.go`) | — | M5, with the container actions |
 | `TestContainerRemove_UnrecordableOverrideDispatchesNothing` (`internal/api/containers/remove_flow_test.go`) | — | M5, with the container actions |
 | `TestContainerRemove_AgentFailureKeepsTheRow` (`internal/api/containers/remove_flow_test.go`) | — | M5, with the container actions |
-| `TestContainerStats_AccountingWarning` (`internal/api/containers/stats_flow_test.go`) | — | M5, with `GET /api/containers/{id}/stats` |
+| `TestContainerStats_AccountingWarning` (`internal/api/containers/stats_flow_test.go`) | `crates/runhold-controller/src/api/containers/tests/stats.rs` `container_stats_accounting_warning` |  |
 | `TestProject_SwarmAbsentCoversLeaderEvidenceVacuously` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `swarm_absent_covers_leader_evidence_vacuously` |  |
 | `TestProject_SwarmPresentWithNoAuthorityYieldsUnknown` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `swarm_present_with_no_authority_yields_unknown` |  |
 | `TestProject_DepartedSwarmDoesNotRequireLeaderForever` (`internal/consumers/authority_test.go`) | `crates/runhold-controller/src/inventory/consumers/tests/authority.rs` `departed_swarm_does_not_require_leader_forever` |  |
@@ -2387,14 +2395,14 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestComposeOutcomeOf_RepoDigestIsRecordedBare` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_repo_digest_is_recorded_bare` |  |
 | `TestComposeOutcomeOf_Unreadable` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_unreadable` |  |
 | `TestComposeOutcomeOf_NoPayload` (`internal/maintenance/composeoutcome_test.go`) | `crates/runhold-controller/src/maintenance/model/tests.rs` `compose_outcome_of_no_payload` |  |
-| `TestVolumesInspect_RequiresAgentID` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestVolumesInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestVolumesInspect_WrongAgentIsNotFound` (`internal/api/volumes/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestVolumesInspect_RequiresAgentID` (`internal/api/volumes/inspect_test.go`) | `crates/runhold-controller/src/api/volumes/tests/inspect.rs` `volumes_inspect_requires_agent_id` |  |
+| `TestVolumesInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/volumes/inspect_test.go`) | `crates/runhold-controller/src/api/volumes/tests/inspect.rs` `volumes_inspect_returns_the_daemon_document_unaudited` |  |
+| `TestVolumesInspect_WrongAgentIsNotFound` (`internal/api/volumes/inspect_test.go`) | `crates/runhold-controller/src/api/volumes/tests/inspect.rs` `volumes_inspect_wrong_agent_is_not_found` |  |
 | `TestVolumesRemove_RequiresAgentID` (`internal/api/volumes/remove_test.go`) | — | M5 phase 6, with the resource removals |
 | `TestVolumesRemove_WrongAgentIsNotFound` (`internal/api/volumes/remove_test.go`) | — | M5 phase 6, with the resource removals |
-| `TestSecretsInspect_GoesThroughCallUnaudited` (`internal/api/secrets/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestConfigsInspect_GoesThroughCallUnaudited` (`internal/api/configs/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestConfigsInspect_RedactsThePayloadAnOlderAgentSends` (`internal/api/configs/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestSecretsInspect_GoesThroughCallUnaudited` (`internal/api/secrets/inspect_test.go`) | `crates/runhold-controller/src/api/secrets/tests/inspect.rs` `secrets_inspect_goes_through_call_unaudited` |  |
+| `TestConfigsInspect_GoesThroughCallUnaudited` (`internal/api/configs/inspect_test.go`) | `crates/runhold-controller/src/api/configs/tests/inspect.rs` `configs_inspect_goes_through_call_unaudited` |  |
+| `TestConfigsInspect_RedactsThePayloadAnOlderAgentSends` (`internal/api/configs/inspect_test.go`) | `crates/runhold-controller/src/api/configs/tests/inspect.rs` `configs_inspect_redacts_the_payload_an_older_agent_sends` |  |
 | `TestJobsFromConfig_ReturnsAllJobsEvenWhenDisabled` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
 | `TestJobsFromConfig_PruneCarriesConfigThrough` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
 | `TestJobsFromConfig_PruneDefaultsConcurrencyToOne` (`internal/maintenance/jobs_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
@@ -2410,10 +2418,10 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestNetworksRemove_ProtectedLabelBlocks` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
 | `TestNetworksRemove_SwarmScopeRefusesAnUnconfirmedClaimant` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
 | `TestNetworksRemove_AuditNamesTheNode` (`internal/api/networks/remove_test.go`) | — | M5 phase 6, with the resource removals |
-| `TestNetworksInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestNetworksInspect_RoutesByScope` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestNetworksInspect_UnknownNetworkIs404` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
-| `TestNetworksInspect_SwarmScopeWithoutManager` (`internal/api/networks/inspect_test.go`) | — | M5 phase 5, with `GET …/inspect` |
+| `TestNetworksInspect_ReturnsTheDaemonDocumentUnaudited` (`internal/api/networks/inspect_test.go`) | `crates/runhold-controller/src/api/networks/tests/inspect.rs` `networks_inspect_returns_the_daemon_document_unaudited` |  |
+| `TestNetworksInspect_RoutesByScope` (`internal/api/networks/inspect_test.go`) | `crates/runhold-controller/src/api/networks/tests/inspect.rs` `networks_inspect_routes_by_scope` |  |
+| `TestNetworksInspect_UnknownNetworkIs404` (`internal/api/networks/inspect_test.go`) | `crates/runhold-controller/src/api/networks/tests/inspect.rs` `networks_inspect_unknown_network_is_404` |  |
+| `TestNetworksInspect_SwarmScopeWithoutManager` (`internal/api/networks/inspect_test.go`) | `crates/runhold-controller/src/api/networks/tests/inspect.rs` `networks_inspect_swarm_scope_without_manager` |  |
 | `TestNoteRefreshSkip_WritesOnChangeStaysSilentOnRepeat` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
 | `TestNoteRefreshSkip_WritesAgainAfterAnotherEvent` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
 | `TestNoteRefreshSkip_DryRunRecordsNothing` (`internal/maintenance/skipaudit_test.go`) | — | M5 phases 9 and 10, with `maintenance`'s runner, jobs, refresh and prune |
@@ -2614,9 +2622,9 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestServiceRemove_Protected_Rejected` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
 | `TestServiceRemove_Protected_WithOverride_BypassesCheck` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
 | `TestServiceRestart_Success` (`internal/api/services/actions_test.go`) | — | M5 phase 6, with the service restart and removal |
-| `TestServiceInspect_ReturnsTheDocumentUnaudited` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
-| `TestServiceInspect_NoManager` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
-| `TestServiceInspect_NotFound` (`internal/api/services/actions_test.go`) | — | M5 phase 5, with the inspect routes |
+| `TestServiceInspect_ReturnsTheDocumentUnaudited` (`internal/api/services/actions_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_inspect_returns_the_document_unaudited` |  |
+| `TestServiceInspect_NoManager` (`internal/api/services/actions_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_inspect_no_manager` |  |
+| `TestServiceInspect_NotFound` (`internal/api/services/actions_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_inspect_not_found` |  |
 | `TestRefreshDigest_HappyPath` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
 | `TestRefreshDigest_RegistryFailure_NeverOverrideEligible` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
 | `TestRefreshDigest_Override_Pinned_Dispatched` (`internal/api/services/actions_test.go`) | — | M5 phase 10, with the digest refresh |
@@ -2628,10 +2636,35 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestServiceRemove_ClientDisconnectStillRemoves` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
 | `TestServiceRemove_UnrecordableOverrideDispatchesNothing` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
 | `TestServiceRemove_AgentFailureKeepsTheRow` (`internal/api/services/remove_flow_test.go`) | — | M5 phase 6, with the service restart and removal |
-| `TestServiceStats_NotFound` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
-| `TestServiceStats_NoRunningContainers` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
-| `TestServiceStats_RunningContainerWithoutAgent_CountedButNotSampled` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
-| `TestServiceStats_UnconfirmedReplicas` (`internal/api/services/stats_test.go`) | — | M5 phase 5, with the stats routes |
+| `TestServiceStats_NotFound` (`internal/api/services/stats_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_stats_not_found` |  |
+| `TestServiceStats_NoRunningContainers` (`internal/api/services/stats_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_stats_no_running_containers` |  |
+| `TestServiceStats_RunningContainerWithoutAgent_CountedButNotSampled` (`internal/api/services/stats_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_stats_running_container_without_agent_counted_but_not_sampled` |  |
+| `TestServiceStats_UnconfirmedReplicas` (`internal/api/services/stats_test.go`) | `crates/runhold-controller/src/api/services/tests/actions.rs` `service_stats_unconfirmed_replicas` |  |
+| `TestStartContainerLogs_InvalidBody` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_invalid_body` |  |
+| `TestStartContainerLogs_TrailingGarbage` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_trailing_garbage` |  |
+| `TestStartContainerLogs_InvalidTail` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_invalid_tail` |  |
+| `TestStartContainerLogs_TailAll` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_tail_all` |  |
+| `TestStartContainerLogs_InvalidSinceUntil` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_invalid_since_until` |  |
+| `TestStartContainerLogs_NoBody_DefaultsPreserved` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_container_logs_no_body_defaults_preserved` |  |
+| `TestStartServiceLogs_InvalidBody` (`internal/api/logs/handler_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_invalid_body` |  |
+| `TestStartServiceLogs_NoManager` (`internal/api/logs/service_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_no_manager` |  |
+| `TestStartServiceLogs_UnknownService` (`internal/api/logs/service_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_unknown_service` |  |
+| `TestStartServiceLogs_OldAgentIsRefused` (`internal/api/logs/service_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_old_agent_is_refused` |  |
+| `TestStartServiceLogs_ManagerNotConnected` (`internal/api/logs/service_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_manager_not_connected` |  |
+| `TestStartServiceLogs_AsksTheLeaderClaimant` (`internal/api/logs/service_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_service_logs_asks_the_leader_claimant` |  |
+| `TestStartAgentLogs_RejectsAMalformedBody` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_rejects_a_malformed_body` |  |
+| `TestStartAgentLogs_RejectsANegativeTail` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_rejects_a_negative_tail` |  |
+| `TestStartAgentLogs_UnknownAgent` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_unknown_agent` |  |
+| `TestStartAgentLogs_AgentNotConnected` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_agent_not_connected` |  |
+| `TestStartAgentLogs_TheLiveSessionDecidesSupport` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_the_live_session_decides_support` |  |
+| `TestStartAgentLogs_StartsAndAsksTheAgentWithDefaults` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_starts_and_asks_the_agent_with_defaults` |  |
+| `TestStartAgentLogs_FifthStreamIsRefused` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_fifth_stream_is_refused` |  |
+| `TestStartAgentLogs_AbandonedStreamsDoNotHoldTheCap` (`internal/api/logs/agent_logs_test.go`) | `crates/runhold-controller/src/api/logs/tests.rs` `start_agent_logs_abandoned_streams_do_not_hold_the_cap` |  |
+| (none: the Go run of the log stream starts, `testdata/logs_go_bodies.jsonl`) | `crates/runhold-controller/src/api/logs/tests.rs` `bodies_answer_as_gos_handlers`, 158 bodies on the three start routes, each answer's status, code and message as Go's handlers gave them (finding 161) |  |
+| (none: the stop route's `logs.stop`) | `crates/runhold-controller/src/api/logs/tests.rs` `stop_unregisters_and_tells_the_agent` |  |
+| (none: the Go run of the node inspect, `testdata/node_inspect_go_bodies.jsonl`) | `crates/runhold-controller/src/api/nodes/tests/inspect.rs` `node_inspect_bodies_are_gos`, 24 agent documents on an online and a degraded agent, byte for byte |  |
+| (none: the Go run of the container stats, `testdata/container_stats_go_bodies.jsonl`) | `crates/runhold-controller/src/api/containers/tests/stats.rs` `container_stats_bodies_are_gos`, 8 agent answers byte for byte; `container_stats_empty_answers` and `container_stats_without_an_agent_is_unavailable` (finding 159) |  |
+| (none: the contract of the inspect, stats and log stream routes) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_agent_reads_answer_as_the_contract_says`, 17 requests with no agent connected (finding 158) |  |
 | `TestComposeRefreshOperationBudget_IsARungOfItsOwn` (`internal/api/workloads/refresh_budget_test.go`) | — | M5 phase 10, with the Compose digest refresh |
 | `TestComposeRefreshOperation_SurvivesTheDispatchersOwnDetach` (`internal/api/workloads/refresh_budget_test.go`) | — | M5 phase 10, with the Compose digest refresh |
 | `TestRefreshDigestRejectsANonComposeTarget` (`internal/api/workloads/workloads_test.go`) | — | M5 phase 10, with the Compose digest refresh |

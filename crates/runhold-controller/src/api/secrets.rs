@@ -17,17 +17,20 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 //! The `/api/secrets` reads (`api/secrets`): metadata only, never the secret's payload.
-//! Inspect and removal arrive with their phases.
+//! The inspect; the removal arrives with its phase.
 
 #[cfg(test)]
 mod tests;
 
 use runhold_protocol::removal;
+use runhold_protocol::wire::ActionType;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
+use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
 use crate::db::repo::secrets::{self, Secret};
+use crate::dispatcher::CallOptions;
 use crate::inventory::consumers::{Projection, Projector};
 use crate::projections::consumer_view::{self, Fields};
 
@@ -52,13 +55,19 @@ struct SecretJson<'row> {
 pub struct Handler {
     db: SqlitePool,
     projector: Projector,
+    reader: Reader,
 }
 
 impl Handler {
-    /// The handlers over `db`, the consumer answers from `projector` (`New`).
+    /// The handlers over `db`, the consumer answers from `projector`, the inspect read through
+    /// `reader` (`New`).
     #[must_use]
-    pub const fn new(db: SqlitePool, projector: Projector) -> Self {
-        Self { db, projector }
+    pub const fn new(db: SqlitePool, projector: Projector, reader: Reader) -> Self {
+        Self {
+            db,
+            projector,
+            reader,
+        }
     }
 
     /// `GET /api/secrets`: one page, filtered by agent (`List`).
@@ -97,6 +106,31 @@ impl Handler {
             "encode secret",
             &secret_json(&row, consumer_fields(&projection, &row.secret_id)),
         )
+    }
+
+    /// `GET /api/secrets/{id}/inspect` (`Inspect`): the daemon's own document, metadata only (the daemon never returns a secret's value on any read path, so nothing is filtered here),
+    /// read through the unaudited path, so it takes no lease and records nothing.
+    ///
+    /// Routed to a manager: secrets live in the Raft store, and the agent that last reported the
+    /// row may be any node. Unlike a removal it takes the leader claimant without waiting for the
+    /// claim to be confirmed: the worst a stale claim does to a read is an error from that node.
+    pub async fn inspect(&self, secret_id: &str) -> Response {
+        let row = match secrets::get_secret_by_id(&self.db, secret_id).await {
+            Ok(Some(row)) => row,
+            Ok(None) => return common::not_found(),
+            Err(error) => return common::internal("get secret", &error),
+        };
+        let agent_id = match self.reader.router.swarm_reader() {
+            Ok(agent_id) => agent_id,
+            Err(refused) => return common::route_error(&refused),
+        };
+        let options = CallOptions {
+            agent_id,
+            action: ActionType::InspectSecret,
+            target_id: row.secret_id,
+            ..CallOptions::default()
+        };
+        common::inspect::write(&self.reader.dispatcher, &options).await
     }
 }
 

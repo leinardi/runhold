@@ -17,17 +17,20 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 //! The `/api/configs` reads (`api/configs`): metadata only, never the config's payload.
-//! Inspect and removal arrive with their phases.
+//! The inspect, the payload redacted; the removal arrives with its phase.
 
 #[cfg(test)]
 mod tests;
 
-use runhold_protocol::removal;
+use runhold_protocol::wire::ActionType;
+use runhold_protocol::{redact, removal};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
+use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
 use crate::db::repo::configs::{self, Config};
+use crate::dispatcher::CallOptions;
 use crate::inventory::consumers::{Projection, Projector};
 use crate::projections::consumer_view::{self, Fields};
 
@@ -52,13 +55,19 @@ struct ConfigJson<'row> {
 pub struct Handler {
     db: SqlitePool,
     projector: Projector,
+    reader: Reader,
 }
 
 impl Handler {
-    /// The handlers over `db`, the consumer answers from `projector` (`New`).
+    /// The handlers over `db`, the consumer answers from `projector`, the inspect read through
+    /// `reader` (`New`).
     #[must_use]
-    pub const fn new(db: SqlitePool, projector: Projector) -> Self {
-        Self { db, projector }
+    pub const fn new(db: SqlitePool, projector: Projector, reader: Reader) -> Self {
+        Self {
+            db,
+            projector,
+            reader,
+        }
     }
 
     /// `GET /api/configs`: one page, filtered by agent (`List`).
@@ -97,6 +106,34 @@ impl Handler {
             "encode config",
             &config_json(&row, consumer_fields(&projection, &row.config_id)),
         )
+    }
+
+    /// `GET /api/configs/{id}/inspect` (`Inspect`): the daemon's own document, its payload (`Spec.Data`) redacted,
+    /// read through the unaudited path, so it takes no lease and records nothing.
+    ///
+    /// Routed to a manager: configs live in the Raft store, and the agent that last reported the
+    /// row may be any node. Unlike a removal it takes the leader claimant without waiting for the
+    /// claim to be confirmed: the worst a stale claim does to a read is an error from that node.
+    pub async fn inspect(&self, config_id: &str) -> Response {
+        let row = match configs::get_config_by_id(&self.db, config_id).await {
+            Ok(Some(row)) => row,
+            Ok(None) => return common::not_found(),
+            Err(error) => return common::internal("get config", &error),
+        };
+        let agent_id = match self.reader.router.swarm_reader() {
+            Ok(agent_id) => agent_id,
+            Err(refused) => return common::route_error(&refused),
+        };
+        let options = CallOptions {
+            agent_id,
+            action: ActionType::InspectConfig,
+            target_id: row.config_id,
+            ..CallOptions::default()
+        };
+        // The agent redacts the payload itself; this second pass covers an agent older than that,
+        // so no agent version decides whether a config's content leaves the controller.
+        common::inspect::write_redacted(&self.reader.dispatcher, &options, &[redact::config_data])
+            .await
     }
 }
 

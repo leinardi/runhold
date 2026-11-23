@@ -21,6 +21,8 @@
 //! never from the inventory row's `agent_id`, which names whoever reported the object last. A
 //! removal goes to the confirmed manager; a read to the leader claimant.
 
+use std::sync::Arc;
+
 use crate::hub::Hub;
 
 #[cfg(test)]
@@ -32,7 +34,7 @@ pub const SCOPE_LOCAL: &str = "local";
 pub const SCOPE_SWARM: &str = "swarm";
 
 /// The session state routing reads (`dispatcher.Presence`), which the hub implements.
-pub trait Presence: Send + Sync {
+pub trait Presence: Send + Sync + std::fmt::Debug {
     /// The agent's live session, when it has one.
     fn current_session_id(&self, agent_id: &str) -> Option<String>;
     /// The agent confirmed as the cluster-wide authority.
@@ -54,6 +56,24 @@ impl Presence for Hub {
         Self::cluster_leader_claim_agent_id(self)
     }
 }
+
+impl<P: Presence + ?Sized> Presence for Arc<P> {
+    fn current_session_id(&self, agent_id: &str) -> Option<String> {
+        (**self).current_session_id(agent_id)
+    }
+
+    fn cluster_authority_agent_id(&self) -> Option<String> {
+        (**self).cluster_authority_agent_id()
+    }
+
+    fn cluster_leader_claim_agent_id(&self) -> Option<String> {
+        (**self).cluster_leader_claim_agent_id()
+    }
+}
+
+/// The router the handlers share (`*dispatcher.Router`): the hub in the controller, a fixed view
+/// in a handler test.
+pub type SharedRouter = Router<Arc<dyn Presence>>;
 
 /// Why no agent can take the action. Each `Display` is Go's text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

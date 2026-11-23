@@ -141,7 +141,13 @@ impl Sampler {
             .map(|output| output.inline)
             .filter(|inline| !inline.is_empty())
             .ok_or(SampleError::NoSamples)?;
-        Ok(serde_json::from_slice(&inline)?)
+        // Go's `json.Unmarshal` reads `null` as no readings and a `null` element as a zero one.
+        let samples: Option<Vec<Option<ContainerStats>>> = serde_json::from_slice(&inline)?;
+        Ok(samples
+            .unwrap_or_default()
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect())
     }
 
     /// Every owning agent's readings, one round trip each (`SampleAll`). An agent that fails is

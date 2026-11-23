@@ -89,6 +89,7 @@ async fn inspect(fixture: &Fixture, container_id: &str) -> Read {
         fixture.db.clone(),
         dispatcher(&fixture.db, fixture.hub.clone()),
         None,
+        super::clock(),
     );
     read(handler.inspect(container_id).await).await
 }

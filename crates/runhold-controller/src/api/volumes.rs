@@ -16,20 +16,28 @@
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
-//! The `/api/volumes` reads (`api/volumes`). Inspect and removal arrive with their phases.
+//! The `/api/volumes` reads and the inspect (`api/volumes`). The removal arrives with its
+//! phase.
 
 #[cfg(test)]
 mod tests;
 
+use http::StatusCode;
 use runhold_protocol::removal;
+use runhold_protocol::wire::ActionType;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
+use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
 use crate::db::repo::volumes::{self, Volume};
+use crate::dispatcher::CallOptions;
 use crate::inventory::consumers::{Projection, Projector};
 use crate::inventory::consumers::{VolumeKey, VolumeVerdict};
 use crate::projections::consumer_view::{self, Fields};
+
+/// The inspect's agent parameter, the spec's spelling only (`queryAgentID`).
+const QUERY_AGENT_ID: &str = "agentId";
 
 /// One volume (`volumeJSON`). The driver options are never served: a CIFS or NFS volume carries
 /// its mount credentials in them, and every viewer can list volumes.
@@ -55,13 +63,19 @@ struct VolumeJson<'row> {
 pub struct Handler {
     db: SqlitePool,
     projector: Projector,
+    reader: Reader,
 }
 
 impl Handler {
-    /// The handlers over `db`, the consumer answers from `projector` (`New`).
+    /// The handlers over `db`, the consumer answers from `projector`, the inspect read through
+    /// `reader` (`New`).
     #[must_use]
-    pub const fn new(db: SqlitePool, projector: Projector) -> Self {
-        Self { db, projector }
+    pub const fn new(db: SqlitePool, projector: Projector, reader: Reader) -> Self {
+        Self {
+            db,
+            projector,
+            reader,
+        }
     }
 
     /// `GET /api/volumes`: one page, filtered by agent (`List`).
@@ -101,6 +115,46 @@ impl Handler {
             Err(error) => return common::internal("project volume consumers", &error),
         };
         common::json("encode volume", &volume_json(&row, &projection))
+    }
+
+    /// `GET /api/volumes/{name}/inspect` (`Inspect`): the daemon's own document, redacted, read
+    /// through the unaudited path, so it takes no lease and records nothing.
+    ///
+    /// `agentId` is required, as it is for a removal and for the same reason: a volume name
+    /// identifies a volume only together with its node, and inspecting whichever row matched
+    /// first would describe another machine's data under this one's name.
+    pub async fn inspect(&self, volume_name: &str, query: Option<&str>) -> Response {
+        let agent_id = common::query_value(query, QUERY_AGENT_ID).unwrap_or_default();
+        if agent_id.is_empty() {
+            return common::error(
+                StatusCode::BAD_REQUEST,
+                "agent_id_required",
+                "agentId is required: a volume name identifies a volume only together with its node",
+            );
+        }
+        let row =
+            match volumes::get_volume_by_name_and_agent(&self.db, volume_name, &agent_id).await {
+                Ok(Some(row)) => row,
+                Ok(None) => return common::not_found(),
+                Err(error) => return common::internal("get volume", &error),
+            };
+        let target = match self
+            .reader
+            .router
+            .volume(row.agent_id.as_deref().unwrap_or_default())
+        {
+            Ok(target) => target,
+            Err(refused) => return common::route_error(&refused),
+        };
+        let options = CallOptions {
+            agent_id: target,
+            action: ActionType::InspectVolume,
+            // The bare name: the node is which agent is asked. The node-qualified identity a
+            // removal uses exists only for its lease and audit row, and a read has neither.
+            target_id: row.volume_name,
+            ..CallOptions::default()
+        };
+        common::inspect::write(&self.reader.dispatcher, &options).await
     }
 }
 

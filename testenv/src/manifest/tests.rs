@@ -61,7 +61,9 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// lets run, and phase 9's audit stream and webhook export; finding 143), and the node read and
 /// the three terminal tests that M5 phase 2's `GET /api/audit` lets pass (finding 142), the
 /// two consumer-inventory tests M5 phase 3 ports with the resource reads, and the inventory read
-/// and the service creation time that M5 phase 4's service reads let pass.
+/// and the service creation time that M5 phase 4's service reads let pass, and the six log
+/// stream tests, the two inspect tests and the two stats tests M5 phase 5 ports with the
+/// inspect, stats and log stream routes.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -70,13 +72,23 @@ fn the_shipped_manifest_parses() {
         "TestAgent_PingPongKeepsSessionOnline",
         "TestAudit_WebhookSink",
         "TestController_Healthz",
+        "TestEngineInspect_DescribesTheEngineOnAnyNode",
         "TestHarness_FakeAgentHello",
+        "TestInspect_RecordsNoAudit",
         "TestInventory_ContainerState",
         "TestInventory_MovedTagKeepsDeclaredReference",
         "TestInventory_NodesAndAudit",
         "TestInventory_Read",
+        "TestLogs_AgentOwn",
+        "TestLogs_Basic",
+        "TestLogs_Service",
+        "TestLogs_ServiceSinceUntil",
+        "TestLogs_ServiceUnreadableDriver",
+        "TestLogs_TailSinceUntilAndDriver",
         "TestResources_ComposeProjectCountedOnce",
         "TestResources_ConsumerInventory",
+        "TestStats_NoCgroupAccounting",
+        "TestStats_OnDemand",
         "TestStream_ContainerStartedAtAgentStartIsCollected",
         "TestStream_DockerEvents",
         "TestStream_ExecEventsAreNotForwarded",

@@ -82,6 +82,30 @@ enum End {
 /// Reads the first JSON value of `body`, as Go's decoder over a `cap`-byte `MaxBytesReader`
 /// reads it, within `deadline`, and returns its bytes once `More()` would accept what follows.
 pub async fn read_value(body: Body, cap: usize, deadline: Instant) -> Read<Vec<u8>> {
+    let (value, close, _blank) = read_first(body, cap, deadline).await;
+    Read { value, close }
+}
+
+/// [`read_value`] for a route whose body is optional: a body that ends before any byte but white
+/// space is `None`, Go's `io.EOF` from `Decode`, which such a route reads as "no options".
+/// A body that breaks or passes the cap first is still refused, as Go's read error is.
+pub async fn read_optional_value(
+    body: Body,
+    cap: usize,
+    deadline: Instant,
+) -> Read<Option<Vec<u8>>> {
+    let (value, close, blank) = read_first(body, cap, deadline).await;
+    let value = if blank { Ok(None) } else { value.map(Some) };
+    Read { value, close }
+}
+
+/// The value [`read_value`] reads, whether the connection must close, and whether the body ended
+/// holding only white space.
+async fn read_first(
+    body: Body,
+    cap: usize,
+    deadline: Instant,
+) -> (Result<Vec<u8>, JsonBodyError>, bool, bool) {
     let mut body = std::pin::pin!(body);
     let mut read = BytesMut::new();
     let end = loop {
@@ -101,17 +125,12 @@ pub async fn read_value(body: Body, cap: usize, deadline: Instant) -> Read<Vec<u
             break End::TooLarge;
         }
         if let Some(value) = decide(&read, None) {
-            return Read {
-                value: value.map(<[u8]>::to_vec),
-                close: false,
-            };
+            return (value.map(<[u8]>::to_vec), false, false);
         }
     };
+    let blank = end == End::Eof && read.iter().all(|byte| is_space(*byte));
     let value = decide(&read, Some(end)).unwrap_or(Err(JsonBodyError::Invalid));
-    Read {
-        value: value.map(<[u8]>::to_vec),
-        close: end != End::Eof,
-    }
+    (value.map(<[u8]>::to_vec), end != End::Eof, blank)
 }
 
 /// The answer the bytes read so far settle, given how the read ended (`None`: more may come);
@@ -478,6 +497,122 @@ pub fn decode_strings<const N: usize>(
     }
 }
 
+/// One field's value, as a struct field of a scalar type receives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Scalar {
+    /// A string, decoded as Go's `unquote` decodes it.
+    String(String),
+    /// `true` or `false`.
+    Bool(bool),
+    /// A number, as its literal.
+    Number(String),
+}
+
+/// A field's value as [`decode_fields`] meets it.
+enum FieldValue {
+    /// `null`, which leaves the field as it was.
+    Null,
+    /// A scalar, admitted or not by the field's kind.
+    Scalar(Scalar),
+    /// An object or an array, which no scalar field takes.
+    Composite,
+}
+
+/// What a decode does with a key that names no field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnknownFields {
+    /// Refuse the body (`DisallowUnknownFields`).
+    Refuse,
+    /// Skip the value, as a plain `Decode` does.
+    Skip,
+}
+
+/// What a field of a decoded struct may hold (its Go type, for the scalar kinds Runhold's bodies
+/// use): a value of another JSON type is `encoding/json`'s `UnmarshalTypeError`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A `string` (or `*string`) field.
+    String,
+    /// A `bool` (or `*bool`) field.
+    Bool,
+    /// An integer (`int`, `*int`) field: the literal must be an integer in `i64`'s range.
+    Int,
+}
+
+impl Kind {
+    fn admits(self, value: &Scalar) -> bool {
+        match (self, value) {
+            (Self::String, Scalar::String(_)) | (Self::Bool, Scalar::Bool(_)) => true,
+            (Self::Int, Scalar::Number(literal)) => literal.parse::<i64>().is_ok(),
+            (Self::String | Self::Bool | Self::Int, _) => false,
+        }
+    }
+}
+
+/// Decodes `value`, a whole JSON value [`read_value`] returned, into a struct of scalar fields,
+/// as `encoding/json` decodes one: each field is named with its kind, and each entry is the
+/// field's last value, or `None` when it had none. A key matches as [`decode_strings`] says; a
+/// `null` leaves the field as it was; a key naming no field is refused or skipped as `unknown`
+/// says. Go goes on past a value of the wrong type and fails the decode at its end, so any such
+/// value refuses the body.
+///
+/// # Errors
+///
+/// [`JsonBodyError::Invalid`] for a refused unknown key, a value of the wrong type, or a
+/// top-level value that is not an object or `null`.
+pub fn decode_fields<const N: usize>(
+    value: &[u8],
+    fields: [(&str, Kind); N],
+    unknown: UnknownFields,
+) -> Result<[Option<Scalar>; N], JsonBodyError> {
+    let mut decoded: [Option<Scalar>; N] = std::array::from_fn(|_| None);
+    let names: [&str; N] = fields.map(|(name, _)| name);
+    let mut cursor = Cursor::new(value);
+    cursor.skip_space();
+    match cursor.peek() {
+        Some(b'n') => return Ok(decoded),
+        Some(b'{') => cursor.index += 1,
+        _ => return Err(JsonBodyError::Invalid),
+    }
+    cursor.skip_space();
+    if cursor.peek() == Some(b'}') {
+        return Ok(decoded);
+    }
+    let mut mistyped = false;
+    loop {
+        cursor.skip_space();
+        let key = cursor.string()?;
+        // The colon the scan saw.
+        cursor.skip_space();
+        cursor.index += 1;
+        cursor.skip_space();
+        match field(&key, &names) {
+            None if unknown == UnknownFields::Refuse => return Err(JsonBodyError::Invalid),
+            None => cursor.skip_value()?,
+            Some(slot) => match cursor.field_value()? {
+                FieldValue::Null => {}
+                FieldValue::Scalar(scalar) => {
+                    let admitted = fields
+                        .get(slot)
+                        .is_some_and(|(_, kind)| kind.admits(&scalar));
+                    match decoded.get_mut(slot) {
+                        Some(entry) if admitted => *entry = Some(scalar),
+                        _ => mistyped = true,
+                    }
+                }
+                FieldValue::Composite => mistyped = true,
+            },
+        }
+        cursor.skip_space();
+        match cursor.peek() {
+            Some(b',') => cursor.index += 1,
+            Some(b'}') if mistyped => return Err(JsonBodyError::Invalid),
+            Some(b'}') => return Ok(decoded),
+            _ => return Err(JsonBodyError::Invalid),
+        }
+    }
+}
+
 /// The field `key` names: an exact match first, then Go's folded match.
 pub(crate) fn field(key: &str, fields: &[&str]) -> Option<usize> {
     fields.iter().position(|name| *name == key).or_else(|| {
@@ -554,6 +689,38 @@ impl<'input> Cursor<'input> {
                     self.index += 1;
                 }
                 Ok(())
+            }
+            None => Err(JsonBodyError::Invalid),
+        }
+    }
+
+    /// The value at the cursor, as a field of a scalar type sees it; an object or an array is
+    /// stepped past.
+    fn field_value(&mut self) -> Result<FieldValue, JsonBodyError> {
+        let start = self.index;
+        match self.peek() {
+            Some(b'"') => self
+                .string()
+                .map(|text| FieldValue::Scalar(Scalar::String(text))),
+            Some(b'n') => {
+                self.index += 4;
+                Ok(FieldValue::Null)
+            }
+            Some(b't') => {
+                self.index += 4;
+                Ok(FieldValue::Scalar(Scalar::Bool(true)))
+            }
+            Some(b'f') => {
+                self.index += 5;
+                Ok(FieldValue::Scalar(Scalar::Bool(false)))
+            }
+            Some(b'{' | b'[') => self.skip_value().map(|()| FieldValue::Composite),
+            Some(_) => {
+                self.skip_value()?;
+                let literal = self.input.get(start..self.index).unwrap_or_default();
+                Ok(FieldValue::Scalar(Scalar::Number(
+                    String::from_utf8_lossy(literal).into_owned(),
+                )))
             }
             None => Err(JsonBodyError::Invalid),
         }

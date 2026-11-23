@@ -20,13 +20,15 @@
 
 //! The `/api/containers` reads (`internal/api/containers`: `List`, `Get`, `Inspect`): each
 //! container with its condition flags and image facts, and its engine document through the
-//! agent. The actions, the stats and the logs come with M5.
+//! agent, and its live stats. The actions come with their phase.
 
 mod flags;
 mod image_facts;
+mod stats;
 
 use std::sync::{Arc, Mutex};
 
+use clock::Clock;
 use http::StatusCode;
 use runhold_protocol::image;
 use runhold_protocol::wire::ActionType;
@@ -39,6 +41,7 @@ use super::common::{self, RawJson, Response};
 use crate::db::repo::containers::{self, Container, ListFilter};
 use crate::dispatcher::{CallOptions, Dispatcher};
 use crate::inventory::consumers::Projector;
+use crate::inventory::runtime_stats::Sampler;
 
 #[cfg(test)]
 mod tests;
@@ -54,6 +57,9 @@ pub struct Handler {
     projector: Option<Projector>,
     /// The rows whose malformed repo digests were already warned about.
     warned: Arc<Mutex<WarnedRows>>,
+    /// The live readings, through the dispatcher.
+    sampler: Sampler,
+    clock: Arc<dyn Clock>,
 }
 
 impl std::fmt::Debug for Handler {
@@ -107,15 +113,22 @@ struct ContainerJson<'row> {
 }
 
 impl Handler {
-    /// The handlers over `db`, inspecting through `dispatcher`, classifying orphans with
-    /// `projector` (`New`).
+    /// The handlers over `db`, inspecting and sampling through `dispatcher`, classifying
+    /// orphans with `projector` (`New`).
     #[must_use]
-    pub fn new(db: SqlitePool, dispatcher: Dispatcher, projector: Option<Projector>) -> Self {
+    pub fn new(
+        db: SqlitePool,
+        dispatcher: Dispatcher,
+        projector: Option<Projector>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             db,
+            sampler: Sampler::new(dispatcher.clone()),
             dispatcher,
             projector,
             warned: Arc::default(),
+            clock,
         }
     }
 

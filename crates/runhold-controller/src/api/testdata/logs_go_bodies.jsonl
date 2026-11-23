@@ -1,0 +1,158 @@
+{"body":"","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":" ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":" ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"\n\t ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"\n\t ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"null","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"null","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":" null ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":" null ","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"[]","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"[]","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"\"x\"","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"\"x\"","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"5","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"5","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"true","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"true","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{not json","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{not json","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"50\"}{\"tail\":\"60\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"50\"}{\"tail\":\"60\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"50\"}garbage","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"50\"}garbage","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{} }","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{} }","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{}]","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{}]","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{} ,","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{} ,","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"soon\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"soon\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"1.5\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"1.5\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"all\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"all\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\"ALL\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"ALL\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"+5\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"+5\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\"007\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"007\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\"-0\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"-0\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\" 5\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\" 5\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"99999999999999999999\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"99999999999999999999\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":5}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":5}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":null}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":null}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"TAIL\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"TAIL\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"ſince\":\"bad\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"ſince\":\"bad\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"not-a-timestamp\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"not-a-timestamp\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"until\":\"x\"}","response":"{\"code\":\"invalid_param\",\"message\":\"until must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"until\":\"x\"}","response":"{\"code\":\"invalid_param\",\"message\":\"until must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-02T00:00:00Z\",\"until\":\"2026-01-01T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must not be after until\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-02T00:00:00Z\",\"until\":\"2026-01-01T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must not be after until\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01T00:00:00Z\",\"until\":\"2026-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00Z\",\"until\":\"2026-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-02T00:00:00+01:00\",\"until\":\"2026-01-01T23:30:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-02T00:00:00+01:00\",\"until\":\"2026-01-01T23:30:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"0001-01-01T00:00:00Z\",\"until\":\"0001-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"0001-01-01T00:00:00Z\",\"until\":\"0001-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-02T00:00:00Z\",\"until\":\"0001-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-02T00:00:00Z\",\"until\":\"0001-01-01T00:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00.123Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00.123Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-01t00:00:00z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01t00:00:00z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01 00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01 00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-02-30T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-02-30T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01T24:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01T24:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01T00:00:60Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01T00:00:60Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-1-01T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-1-01T00:00:00Z\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01T0:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-01T0:00:00Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00+24:00\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00+24:00\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00,5Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00,5Z\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"2026-01-01T00:00:00\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01T00:00:00\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"since\":\"2026-01-01\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"container","status":400}
+{"body":"{\"since\":\"2026-01-01\"}","response":"{\"code\":\"invalid_param\",\"message\":\"since must be RFC3339 date-time\"}\n","route":"service","status":400}
+{"body":"{\"follow\":\"true\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"follow\":\"true\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"follow\":1}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"follow\":1}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"follow\":false,\"timestamps\":true}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"follow\":false,\"timestamps\":true}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"timestamps\":null}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"timestamps\":null}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"unknown\":[1,{\"a\":2}],\"tail\":\"3\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"unknown\":[1,{\"a\":2}],\"tail\":\"3\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":[\"1\"]}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":[\"1\"]}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":{}}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":{}}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"follow\":[]}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"follow\":[]}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"5\",\"tail\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"5\",\"tail\":\"-1\"}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be \\\"all\\\" or a non-negative integer\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"-1\",\"tail\":\"5\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"-1\",\"tail\":\"5\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":5,\"tail\":\"5\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":5,\"tail\":\"5\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"{\"tail\":\"\\u0035\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"\\u0035\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"since\":\"\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"since\":\"\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\"\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"container","status":404}
+{"body":"{\"tail\":\"\"}","response":"{\"code\":\"not_found\",\"message\":\"resource not found\"}\n","route":"service","status":404}
+{"body":"{\"tail\":\"-1\",\"follow\":\"x\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"container","status":400}
+{"body":"{\"tail\":\"-1\",\"follow\":\"x\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"service","status":400}
+{"body":"","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"null","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{not json","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":5}garbage","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"since\":\"2026-01-01T00:00:00Z\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":\"all\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":-1}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be a non-negative integer\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":0}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":5}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":5.0}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":1e2}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":-0}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":9223372036854775807}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":9223372036854775808}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":-9223372036854775808}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be a non-negative integer\"}\n","route":"agent","status":400}
+{"body":"{\"TAIL\":3}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"follow\":false}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"follow\":\"no\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":null}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":-1,\"tail\":5}","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"{\"tail\":5,\"tail\":-1}","response":"{\"code\":\"invalid_param\",\"message\":\"tail must be a non-negative integer\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":-1,\"bogus\":1}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{} }","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}
+{"body":"[]","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":[1]}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":"{\"tail\":-1,\"follow\":\"x\"}","response":"{\"code\":\"invalid_body\",\"message\":\"invalid request body\"}\n","route":"agent","status":400}
+{"body":" ","response":"{\"code\":\"agent_unavailable\",\"message\":\"agent not connected\"}\n","route":"agent","status":502}

@@ -111,8 +111,8 @@ pub enum Handler {
     ContainersList,
     /// `GET /api/containers/{id}`.
     ContainersGet,
-    /// `GET /api/containers/{id}/inspect`.
-    ContainersInspect,
+    /// A route that reaches an agent at request time.
+    Live(Live),
     /// `GET /api/networks`.
     NetworksList,
     /// `GET /api/networks/{id}`.
@@ -157,6 +157,40 @@ pub enum Handler {
     DebugAudit,
     /// Not ported yet: 501 `not_implemented`.
     Pending(Phase),
+}
+
+/// The routes that reach an agent at request time rather than read the inventory: the inspects,
+/// the live readings and the log streams.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Live {
+    /// `GET /api/containers/{id}/inspect`.
+    ContainersInspect,
+    /// `GET /api/services/{id}/inspect`.
+    ServicesInspect,
+    /// `GET /api/nodes/{id}/inspect`.
+    NodesInspect,
+    /// `GET /api/networks/{id}/inspect`.
+    NetworksInspect,
+    /// `GET /api/volumes/{name}/inspect`.
+    VolumesInspect,
+    /// `GET /api/configs/{id}/inspect`.
+    ConfigsInspect,
+    /// `GET /api/secrets/{id}/inspect`.
+    SecretsInspect,
+    /// `GET /api/containers/{id}/stats`.
+    ContainersStats,
+    /// `GET /api/services/{id}/stats`.
+    ServicesStats,
+    /// `POST /api/containers/{id}/logs`.
+    ContainersLogs,
+    /// `POST /api/services/{id}/logs`.
+    ServicesLogs,
+    /// `POST /api/agents/{agentId}/logs`.
+    AgentsLogs,
+    /// `DELETE /api/streams/{streamId}`.
+    StreamsStop,
+    /// `POST /api/streams/{streamId}/keepalive`.
+    StreamsKeepalive,
 }
 
 /// The checks a route's group runs before its handler, as `buildRouter` groups them.

@@ -19,8 +19,8 @@
  */
 
 //! The `/api/nodes` reads (`internal/api/nodes`: `List`, `Get`): each node with its counts, its
-//! agent's status and its agent's host reading. The inspect, the prune plan and the prune come
-//! with M5.
+//! agent's status and its agent's host reading, and the engine inspect (`Inspect`). The prune
+//! plan and the prune come with their phase.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -37,6 +37,9 @@ use crate::db::repo::agent_telemetry::{self, AgentTelemetry};
 use crate::db::repo::nodes::{self, Node};
 use crate::db::repo::{agents, containers, tasks};
 use crate::db::stamp;
+use crate::dispatcher::Dispatcher;
+
+mod inspect;
 
 #[cfg(test)]
 mod tests;
@@ -51,6 +54,8 @@ pub struct Handler {
     /// `telemetry.disk.stale_after`: a reading older than this is omitted, by the rule the
     /// problems feed applies.
     disk_stale_after: Duration,
+    /// The inspect's unaudited read.
+    dispatcher: Dispatcher,
     clock: Arc<dyn Clock>,
 }
 
@@ -117,12 +122,19 @@ impl Counts {
 }
 
 impl Handler {
-    /// The handlers over `db`, omitting readings older than `disk_stale_after` (`New`).
+    /// The handlers over `db`, inspecting through `dispatcher`, omitting readings older than
+    /// `disk_stale_after` (`New`).
     #[must_use]
-    pub fn new(db: SqlitePool, disk_stale_after: Duration, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(
+        db: SqlitePool,
+        dispatcher: Dispatcher,
+        disk_stale_after: Duration,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             db,
             disk_stale_after,
+            dispatcher,
             clock,
         }
     }

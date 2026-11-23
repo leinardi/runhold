@@ -60,7 +60,7 @@ mod sweep;
 mod tests;
 
 pub use op::{Caller, Op, ShuttingDown, Tracker};
-pub use route::{Presence, RouteError, Router};
+pub use route::{Presence, RouteError, Router, SharedRouter};
 pub use sweep::{INTENT_EXPIRY, SWEEP_INTERVAL};
 
 /// An action's budget when it names none (`defaultActionTimeout`).

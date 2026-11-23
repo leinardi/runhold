@@ -16,17 +16,21 @@
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
-//! The `/api/networks` reads (`api/networks`). Inspect and removal arrive with their phases.
+//! The `/api/networks` reads and the inspect (`api/networks`). The removal arrives with its
+//! phase.
 
 #[cfg(test)]
 mod tests;
 
 use runhold_protocol::removal;
+use runhold_protocol::wire::ActionType;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
+use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
 use crate::db::repo::networks::{self, Network};
+use crate::dispatcher::CallOptions;
 use crate::inventory::consumers::{Projection, Projector};
 use crate::projections::consumer_view::{self, Fields};
 
@@ -54,13 +58,19 @@ struct NetworkJson<'row> {
 pub struct Handler {
     db: SqlitePool,
     projector: Projector,
+    reader: Reader,
 }
 
 impl Handler {
-    /// The handlers over `db`, the consumer answers from `projector` (`New`).
+    /// The handlers over `db`, the consumer answers from `projector`, the inspect read through
+    /// `reader` (`New`).
     #[must_use]
-    pub const fn new(db: SqlitePool, projector: Projector) -> Self {
-        Self { db, projector }
+    pub const fn new(db: SqlitePool, projector: Projector, reader: Reader) -> Self {
+        Self {
+            db,
+            projector,
+            reader,
+        }
     }
 
     /// `GET /api/networks`: one page, filtered by agent (`List`). The projection is read per
@@ -100,6 +110,37 @@ impl Handler {
             "encode network",
             &network_json(&row, consumer_fields(&projection, &row)),
         )
+    }
+
+    /// `GET /api/networks/{id}/inspect` (`Inspect`): the daemon's own document, redacted, read
+    /// through the unaudited path, so it takes no lease and records nothing.
+    ///
+    /// Routed by scope, as a removal is: every node of a Swarm reports the same overlay network,
+    /// so the row's agent names whoever collected it last, and a worker would answer with its
+    /// local view of an object the managers own. A swarm-scoped network goes to the leader
+    /// claimant without waiting for the claim to be confirmed: the worst a stale claim does to a
+    /// read is an error from that node.
+    pub async fn inspect(&self, network_id: &str) -> Response {
+        let row = match networks::get_network_by_id(&self.db, network_id).await {
+            Ok(Some(row)) => row,
+            Ok(None) => return common::not_found(),
+            Err(error) => return common::internal("get network", &error),
+        };
+        let agent_id = match self
+            .reader
+            .router
+            .network_reader(&row.scope, row.agent_id.as_deref().unwrap_or_default())
+        {
+            Ok(agent_id) => agent_id,
+            Err(refused) => return common::route_error(&refused),
+        };
+        let options = CallOptions {
+            agent_id,
+            action: ActionType::InspectNetwork,
+            target_id: row.network_id,
+            ..CallOptions::default()
+        };
+        common::inspect::write(&self.reader.dispatcher, &options).await
     }
 }
 

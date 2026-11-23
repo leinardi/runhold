@@ -26,6 +26,7 @@ mod compose_flags;
 mod image_facts;
 mod inspect;
 mod orphan_flag;
+mod stats;
 
 use std::sync::Arc;
 
@@ -77,7 +78,7 @@ pub(super) fn handler(db: &SqlitePool, projector: Option<Projector>) -> Handler 
         Arc::new(crate::metrics::Noop),
         PingConfig::default(),
     );
-    Handler::new(db.clone(), dispatcher(db, hub), projector)
+    Handler::new(db.clone(), dispatcher(db, hub), projector, clock())
 }
 
 /// Upserts `container` (`apitest.SeedContainer`).

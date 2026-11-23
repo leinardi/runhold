@@ -133,6 +133,50 @@ async fn the_listed_reads_answer_as_the_contract_says() {
     }
 }
 
+/// The inspect, stats and log stream routes over the seeded rows, with no agent connected: every
+/// failure they answer (the missing manager, the absent agent, the unknown stream, the
+/// unavailable reading) is one the contract documents.
+#[tokio::test]
+async fn the_agent_reads_answer_as_the_contract_says() {
+    let (router, _) = seeded().await;
+    for (method, path, status) in [
+        ("GET", "/api/services/svc-fixture/inspect", 502),
+        // The node's agent is known but not connected: Go's `WriteDispatchError` default.
+        ("GET", "/api/nodes/node-fixture/inspect", 500),
+        ("GET", "/api/networks/net-fixture/inspect", 502),
+        ("GET", "/api/volumes/vol-fixture/inspect", 400),
+        (
+            "GET",
+            "/api/volumes/vol-fixture/inspect?agentId=11111111-1111-4111-8111-111111111111",
+            502,
+        ),
+        ("GET", "/api/configs/cfg-fixture/inspect", 502),
+        ("GET", "/api/secrets/sec-fixture/inspect", 502),
+        ("GET", "/api/services/missing/inspect", 404),
+        ("GET", "/api/containers/ctr-fixture/stats", 200),
+        ("GET", "/api/services/svc-fixture/stats", 200),
+        ("GET", "/api/containers/missing/stats", 404),
+        ("POST", "/api/containers/ctr-fixture/logs", 502),
+        ("POST", "/api/services/svc-fixture/logs", 502),
+        (
+            "POST",
+            "/api/agents/11111111-1111-4111-8111-111111111111/logs",
+            502,
+        ),
+        ("POST", "/api/agents/missing/logs", 404),
+        ("DELETE", "/api/streams/missing", 404),
+        ("POST", "/api/streams/missing/keepalive", 404),
+    ] {
+        // `checked` fails the test on the first answer the contract refuses.
+        let answer = call(&router, method, path).await;
+        assert_eq!(
+            answer.status.as_u16(),
+            status,
+            "{method} {path}: {answer:?}"
+        );
+    }
+}
+
 /// Go: `TestOpenAPIResponseKeys`
 #[tokio::test]
 async fn the_listed_reads_carry_only_declared_keys() {

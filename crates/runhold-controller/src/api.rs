@@ -26,6 +26,7 @@ pub mod audit;
 pub mod common;
 pub mod configs;
 pub mod containers;
+pub mod logs;
 pub mod networks;
 pub mod nodes;
 pub mod quarantines;
@@ -65,6 +66,8 @@ pub struct Services {
     pub services: services::Handler,
     /// The workload projection.
     pub workloads: workloads::Handler,
+    /// The log streams: their start, stop and lease renewal.
+    pub logs: logs::Handler,
     /// The audit log's reads and its export.
     pub audit: audit::Handler,
     /// The quarantine list and the acknowledgement.
@@ -119,6 +122,10 @@ impl Services {
     }
 
     /// [`Self::for_tests`], the operations admitted by `tracker`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the composition root: one field per handler of Services, which grows with each ported route; the shared Core is already extracted, and splitting the rest would only scatter the wiring"
+    )]
     pub(crate) fn for_tests_with(
         db: sqlx::SqlitePool,
         body_deadline: std::time::Duration,
@@ -126,25 +133,21 @@ impl Services {
     ) -> Self {
         use std::sync::Arc;
         let clock = crate::hub::testing::test_clock();
-        let bus = crate::eventbus::Bus::new();
-        let hub = crate::hub::Hub::new(
-            db.clone(),
-            Some(bus.clone()),
-            Arc::clone(&clock),
-            Arc::new(crate::metrics::Noop),
+        let crate::controller::Core {
+            bus,
+            hub,
+            auditor,
+            publisher,
+            tracker,
+            dispatcher,
+        } = crate::controller::Core::new(
+            &db,
+            &clock,
             crate::hub::PingConfig::default(),
+            None,
+            tracker,
         );
         let tickets_store = crate::wsticket::Store::new(Arc::clone(&clock));
-        let auditor = crate::audit::Auditor::new(db.clone(), Some(bus.clone()), None);
-        let publisher: Arc<dyn crate::audit::AuditPublisher> = Arc::new(auditor.clone());
-        let dispatcher = crate::dispatcher::Dispatcher::new(
-            hub.clone(),
-            db.clone(),
-            Arc::clone(&publisher),
-            tracker.clone(),
-            Arc::new(crate::metrics::Noop),
-            Arc::clone(&clock),
-        );
         let quarantines = quarantines::Handler::new(
             db.clone(),
             Arc::clone(&publisher),
@@ -175,17 +178,36 @@ impl Services {
             Self::TEST_RECLAIM_AFTER,
             Arc::clone(&clock),
         );
+        let reader = common::inspect::Reader {
+            dispatcher: dispatcher.clone(),
+            router: crate::dispatcher::Router::new(
+                Arc::new(hub.clone()) as Arc<dyn crate::dispatcher::Presence>
+            ),
+        };
         Self {
-            nodes: nodes::Handler::new(db.clone(), Self::TEST_DISK_STALE_AFTER, Arc::clone(&clock)),
+            nodes: nodes::Handler::new(
+                db.clone(),
+                dispatcher.clone(),
+                Self::TEST_DISK_STALE_AFTER,
+                Arc::clone(&clock),
+            ),
             containers: containers::Handler::new(
                 db.clone(),
                 dispatcher.clone(),
                 Some(projector.clone()),
+                Arc::clone(&clock),
             ),
-            networks: networks::Handler::new(db.clone(), projector.clone()),
-            volumes: volumes::Handler::new(db.clone(), projector.clone()),
-            configs: configs::Handler::new(db.clone(), projector.clone()),
-            secrets: secrets::Handler::new(db.clone(), projector.clone()),
+            networks: networks::Handler::new(db.clone(), projector.clone(), reader.clone()),
+            volumes: volumes::Handler::new(db.clone(), projector.clone(), reader.clone()),
+            configs: configs::Handler::new(db.clone(), projector.clone(), reader.clone()),
+            secrets: secrets::Handler::new(db.clone(), projector.clone(), reader.clone()),
+            logs: logs::Handler::new(
+                db.clone(),
+                hub.clone(),
+                reader.router.clone(),
+                Arc::clone(&clock),
+                body_deadline,
+            ),
             workloads: workloads::Handler::new(
                 db.clone(),
                 runhold_protocol::labels::Defaults::default(),
@@ -197,6 +219,8 @@ impl Services {
             services: services::Handler::new(
                 db.clone(),
                 runhold_protocol::labels::Defaults::default(),
+                reader,
+                Arc::clone(&clock),
             ),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
             quarantines,

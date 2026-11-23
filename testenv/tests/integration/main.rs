@@ -54,6 +54,7 @@ mod testing;
 // Suite: logs, event stream, workloads, swap bytes.
 mod events;
 mod logs;
+mod nocgroup;
 mod swap_bytes;
 mod workloads;
 // Compose suites.
@@ -316,6 +317,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestStats_OnDemand",
         run: |test| Box::pin(stats::on_demand(test)),
+    },
+    Test {
+        name: "TestStats_NoCgroupAccounting",
+        run: |test| Box::pin(stats::no_cgroup_accounting(test)),
     },
     // Suite: terminal.
     Test {

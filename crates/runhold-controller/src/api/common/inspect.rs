@@ -32,11 +32,47 @@ use runhold_protocol::redact;
 use runhold_protocol::wire::ActionStatus;
 
 use super::{CODE_ACTION_FAILED, CONTENT_TYPE_JSON, Response, dispatch_error, error};
-use crate::dispatcher::{CallOptions, Dispatcher};
+use crate::dispatcher::{CallOptions, Dispatcher, SharedRouter};
+
+/// What a resource's inspect reads through: the dispatcher's unaudited path, and the router that
+/// picks the agent able to answer.
+#[derive(Debug, Clone)]
+pub struct Reader {
+    /// Sends the read.
+    pub dispatcher: Dispatcher,
+    /// Picks its agent from live session state.
+    pub router: SharedRouter,
+}
+
+/// What one kind of document must not carry beyond what [`fetch`] redacts (`Redactor`).
+pub type Redactor = fn(&[u8]) -> Result<Vec<u8>, redact::InspectError>;
 
 /// Dispatches the inspect `options` describe and answers its redacted document (`Write`).
 pub async fn write(dispatcher: &Dispatcher, options: &CallOptions) -> Response {
-    match fetch(dispatcher, options).await {
+    write_redacted(dispatcher, options, &[]).await
+}
+
+/// [`write()`], the document passed through each of `extra` in turn after [`fetch`]'s redaction
+/// (`Write` with its extra redactors).
+pub async fn write_redacted(
+    dispatcher: &Dispatcher,
+    options: &CallOptions,
+    extra: &[Redactor],
+) -> Response {
+    let redacted = fetch(dispatcher, options).await.and_then(|document| {
+        extra.iter().try_fold(document, |document, redactor| {
+            // Unreachable for a document `fetch` could parse, and still refused rather than
+            // sent: a redaction that did not run is a document nobody checked.
+            redactor(&document).map_err(|_| {
+                Box::new(error(
+                    StatusCode::BAD_GATEWAY,
+                    "bad_agent_output",
+                    "agent returned an inspect payload that could not be redacted",
+                ))
+            })
+        })
+    });
+    match redacted {
         Ok(document) => {
             let mut response = Response::new(Body::from(document));
             response

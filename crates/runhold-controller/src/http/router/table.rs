@@ -23,7 +23,7 @@
 
 use http::Method;
 
-use super::{Group, Handler, Methods, Phase, Route, TableOptions};
+use super::{Group, Handler, Live, Methods, Phase, Route, TableOptions};
 use crate::auth::identity::Role;
 
 /// The API mount.
@@ -46,19 +46,98 @@ fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route
     Route::new(Methods::One(method), pattern, group, handler)
 }
 
+fn get(pattern: &str, group: Group, handler: Handler) -> Route {
+    route(Method::GET, pattern, group, handler)
+}
+
+fn post(pattern: &str, group: Group, handler: Handler) -> Route {
+    route(Method::POST, pattern, group, handler)
+}
+
+fn delete(pattern: &str, group: Group, handler: Handler) -> Route {
+    route(Method::DELETE, pattern, group, handler)
+}
+
+/// The protected group's [`Live`] routes, in `buildRouter`'s order.
+fn live_routes() -> [Route; 14] {
+    [
+        get(
+            "/api/containers/{id}/inspect",
+            Protected,
+            Handler::Live(Live::ContainersInspect),
+        ),
+        get(
+            "/api/services/{id}/inspect",
+            Protected,
+            Handler::Live(Live::ServicesInspect),
+        ),
+        get(
+            "/api/nodes/{id}/inspect",
+            Protected,
+            Handler::Live(Live::NodesInspect),
+        ),
+        get(
+            "/api/networks/{id}/inspect",
+            Protected,
+            Handler::Live(Live::NetworksInspect),
+        ),
+        get(
+            "/api/volumes/{name}/inspect",
+            Protected,
+            Handler::Live(Live::VolumesInspect),
+        ),
+        get(
+            "/api/configs/{id}/inspect",
+            Protected,
+            Handler::Live(Live::ConfigsInspect),
+        ),
+        get(
+            "/api/secrets/{id}/inspect",
+            Protected,
+            Handler::Live(Live::SecretsInspect),
+        ),
+        get(
+            "/api/containers/{id}/stats",
+            Protected,
+            Handler::Live(Live::ContainersStats),
+        ),
+        get(
+            "/api/services/{id}/stats",
+            Protected,
+            Handler::Live(Live::ServicesStats),
+        ),
+        post(
+            "/api/containers/{id}/logs",
+            Protected,
+            Handler::Live(Live::ContainersLogs),
+        ),
+        post(
+            "/api/services/{id}/logs",
+            Protected,
+            Handler::Live(Live::ServicesLogs),
+        ),
+        post(
+            "/api/agents/{agentId}/logs",
+            Protected,
+            Handler::Live(Live::AgentsLogs),
+        ),
+        delete(
+            "/api/streams/{streamId}",
+            Protected,
+            Handler::Live(Live::StreamsStop),
+        ),
+        post(
+            "/api/streams/{streamId}/keepalive",
+            Protected,
+            Handler::Live(Live::StreamsKeepalive),
+        ),
+    ]
+}
+
 /// The routes `options` mount, in `buildRouter`'s order: the probes and `/metrics`, the public
 /// API, the two ticket routes, the protected group, its admin group, and the SPA catch-all.
 #[must_use]
 pub fn route_table(options: &TableOptions) -> Vec<Route> {
-    let get =
-        |pattern: &str, group: Group, handler: Handler| route(Method::GET, pattern, group, handler);
-    let post = |pattern: &str, group: Group, handler: Handler| {
-        route(Method::POST, pattern, group, handler)
-    };
-    let delete = |pattern: &str, group: Group, handler: Handler| {
-        route(Method::DELETE, pattern, group, handler)
-    };
-
     let mut table = vec![
         get("/healthz", Public, Handler::Healthz),
         get("/readyz", Public, Handler::Readyz),
@@ -105,24 +184,9 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get("/api/configs/{id}", Protected, Handler::ConfigsGet),
         get("/api/secrets", Protected, Handler::SecretsList),
         get("/api/secrets/{id}", Protected, Handler::SecretsGet),
-        get(
-            "/api/containers/{id}/inspect",
-            Protected,
-            Handler::ContainersInspect,
-        ),
-        get("/api/services/{id}/inspect", Protected, Pending(M5)),
-        get("/api/nodes/{id}/inspect", Protected, Pending(M5)),
-        get("/api/networks/{id}/inspect", Protected, Pending(M5)),
-        get("/api/volumes/{name}/inspect", Protected, Pending(M5)),
-        get("/api/configs/{id}/inspect", Protected, Pending(M5)),
-        get("/api/secrets/{id}/inspect", Protected, Pending(M5)),
-        get("/api/containers/{id}/stats", Protected, Pending(M5)),
-        get("/api/services/{id}/stats", Protected, Pending(M5)),
-        post("/api/containers/{id}/logs", Protected, Pending(M5)),
-        post("/api/services/{id}/logs", Protected, Pending(M5)),
-        post("/api/agents/{agentId}/logs", Protected, Pending(M5)),
-        delete("/api/streams/{streamId}", Protected, Pending(M5)),
-        post("/api/streams/{streamId}/keepalive", Protected, Pending(M5)),
+    ]);
+    table.extend(live_routes());
+    table.extend([
         post("/api/stream/tickets", Protected, Handler::StreamTickets),
         get("/api/audit", Protected, Handler::AuditList),
         get("/api/audit/export", Protected, Handler::AuditExport),

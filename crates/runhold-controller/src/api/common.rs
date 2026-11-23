@@ -38,7 +38,7 @@ use runhold_protocol::go_json;
 use runhold_protocol::wire::{ActionResultPayload, ErrorCode};
 use serde::Serialize;
 
-use crate::dispatcher::DispatchError;
+use crate::dispatcher::{DispatchError, RouteError};
 
 pub mod inspect;
 
@@ -68,6 +68,14 @@ pub const CODE_AUDIT_RECORD_INCOMPLETE: &str = "audit_record_incomplete";
 pub const CODE_AGENT_DISCONNECTED: &str = "agent_disconnected";
 /// The controller has stopped admitting operations.
 pub const CODE_SHUTTING_DOWN: &str = "shutting_down";
+/// No agent owns the resource (`resourceremove.CodeNoAgent`).
+pub const CODE_NO_AGENT: &str = "no_agent";
+/// The owning agent is not connected (`CodeAgentOffline`).
+pub const CODE_AGENT_OFFLINE: &str = "agent_offline";
+/// No Swarm manager is connected to take the action (`CodeNoManager`).
+pub const CODE_NO_MANAGER: &str = "no_manager";
+/// The resource's scope cannot be routed (`CodeRemovalUnsupported`).
+pub const CODE_REMOVAL_UNSUPPORTED: &str = "removal_unsupported";
 /// The fallback code of an action the agent refused without saying why.
 pub const CODE_ACTION_FAILED: &str = "action_failed";
 /// A route of the route table that a later phase of the port implements (decision 5 of the M4
@@ -251,6 +259,42 @@ pub fn json<T: ?Sized + Serialize>(action: &str, body: &T) -> Response {
         Ok(bytes) => json_response(StatusCode::OK, bytes),
         Err(error) => internal(action, &error),
     }
+}
+
+/// Answers 200 with `body` marshaled whole, without the encoder's newline, as a handler that
+/// writes `json.Marshal`'s bytes itself does; an encode failure is a 500 logged under `action`.
+#[must_use]
+pub fn marshaled<T: ?Sized + Serialize>(action: &str, body: &T) -> Response {
+    match go_json::to_vec(body) {
+        Ok(bytes) => json_response(StatusCode::OK, bytes),
+        Err(error) => internal(action, &error),
+    }
+}
+
+/// The answer to a route no agent can take (`resourceremove.WriteRouteError`): 502 with the
+/// missing owner or manager named, 409 for a scope that cannot be routed. A removal waits for a
+/// confirmed manager and a read only for a leader claimant, but either way the missing piece is
+/// a manager, so both answer `no_manager`. Go's fallback to `WriteInternal` under the route's
+/// action has no case here: every [`RouteError`] has its own answer.
+#[must_use]
+pub fn route_error(error: &RouteError) -> Response {
+    let (status, code) = match error {
+        RouteError::OwnerUnknown => (StatusCode::BAD_GATEWAY, CODE_NO_AGENT),
+        RouteError::OwnerOffline(_) => (StatusCode::BAD_GATEWAY, CODE_AGENT_OFFLINE),
+        RouteError::NoConfirmedManager | RouteError::NoManager => {
+            (StatusCode::BAD_GATEWAY, CODE_NO_MANAGER)
+        }
+        RouteError::UnroutableScope(_) => (StatusCode::CONFLICT, CODE_REMOVAL_UNSUPPORTED),
+    };
+    self::error(status, code, &error.to_string())
+}
+
+/// 204 with no body, as a handler that only writes the status answers.
+#[must_use]
+pub fn no_content() -> Response {
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = StatusCode::NO_CONTENT;
+    response
 }
 
 /// Answers 200 with the list envelope (`WriteList`).

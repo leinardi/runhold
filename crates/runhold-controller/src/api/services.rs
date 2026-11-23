@@ -18,22 +18,30 @@
  */
 
 //! `/api/services` (`internal/api/services`): the Swarm services with their image state, release
-//! answer, rollout forensics and condition badges, and the combined event timeline. The actions,
-//! the stats and the refresh history come with later M5 phases.
+//! answer, rollout forensics and condition badges, the combined event timeline, the inspect and
+//! the live stats. The actions and the refresh history come with later M5 phases.
 
+mod actions;
 mod forensics;
+mod stats;
 mod timeline;
+
+use std::sync::Arc;
+
+use clock::Clock;
 
 use runhold_protocol::labels::{self, Defaults};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
 use self::forensics::{ForensicsJson, Lookups, TransitionJson};
+use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
 use crate::db::repo::service_update_transitions;
 use crate::db::repo::services::{self, Service};
 use crate::db::stamp;
 use crate::image::{checkmodel, state};
+use crate::inventory::runtime_stats::Sampler;
 use crate::projections::release_view::{self, ReleaseJson};
 use crate::projections::service_view::{self, Conditions};
 
@@ -45,11 +53,26 @@ mod tests;
 const FORENSICS_TRANSITION_LIMIT: i64 = 10;
 
 /// The `/api/services` handlers (`services.Handler`).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Handler {
     db: SqlitePool,
     /// The controller-wide label fallbacks (`checkerDefaults`), from `image.*`.
     defaults: Defaults,
+    /// The inspect's dispatch and the manager it goes to.
+    reader: Reader,
+    /// The live readings, through the same dispatcher.
+    sampler: Sampler,
+    clock: Arc<dyn Clock>,
+}
+
+impl std::fmt::Debug for Handler {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Handler")
+            .field("defaults", &self.defaults)
+            .field("reader", &self.reader)
+            .finish_non_exhaustive()
+    }
 }
 
 /// One service (`serviceJSON`).
@@ -94,10 +117,18 @@ struct ServiceJson<'row> {
 }
 
 impl Handler {
-    /// The handlers over `db`, resolving label policies with `defaults` (`New`).
+    /// The handlers over `db`, resolving label policies with `defaults`, inspecting and
+    /// sampling through `reader` (`New`).
     #[must_use]
-    pub fn new(db: SqlitePool, defaults: Defaults) -> Self {
-        Self { db, defaults }
+    pub fn new(db: SqlitePool, defaults: Defaults, reader: Reader, clock: Arc<dyn Clock>) -> Self {
+        let sampler = Sampler::new(reader.dispatcher.clone());
+        Self {
+            db,
+            defaults,
+            reader,
+            sampler,
+            clock,
+        }
     }
 
     /// `GET /api/services` (`List`): every service, or one stack's, paged.

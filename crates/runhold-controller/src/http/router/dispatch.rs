@@ -25,7 +25,7 @@ use http::Request;
 use http::request::Parts;
 use service_kit::http::Peer;
 
-use super::{Group, Handler, Route};
+use super::{Group, Handler, Live, Route};
 use crate::api::Services;
 use crate::api::common::{self, Response};
 use crate::auth::identity::{Identity, Role};
@@ -81,7 +81,10 @@ pub(super) async fn run(
         Handler::WorkloadsGet => services.workloads.get(first_param(route, &head)).await,
         Handler::ContainersList => services.containers.list(head.uri.query()).await,
         Handler::ContainersGet => services.containers.get(first_param(route, &head)).await,
-        Handler::ContainersInspect => services.containers.inspect(first_param(route, &head)).await,
+        Handler::Live(live) => {
+            let id = first_param(route, &head);
+            run_live(live, services, id, head.uri.query(), body).await
+        }
         Handler::NetworksList => services.networks.list(head.uri.query()).await,
         Handler::NetworksGet => services.networks.get(first_param(route, &head)).await,
         Handler::VolumesList => services.volumes.list(head.uri.query()).await,
@@ -127,6 +130,32 @@ pub(super) async fn run(
         }
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
         Handler::Pending(_) => common::not_implemented(),
+    }
+}
+
+/// Runs the [`Live`] route `live` on `id`, its first path parameter.
+async fn run_live(
+    live: Live,
+    services: &Services,
+    id: &str,
+    query: Option<&str>,
+    body: Body,
+) -> Response {
+    match live {
+        Live::ContainersInspect => services.containers.inspect(id).await,
+        Live::ServicesInspect => services.services.inspect(id).await,
+        Live::NodesInspect => services.nodes.inspect(id).await,
+        Live::NetworksInspect => services.networks.inspect(id).await,
+        Live::VolumesInspect => services.volumes.inspect(id, query).await,
+        Live::ConfigsInspect => services.configs.inspect(id).await,
+        Live::SecretsInspect => services.secrets.inspect(id).await,
+        Live::ContainersStats => services.containers.stats(id).await,
+        Live::ServicesStats => services.services.stats(id).await,
+        Live::ContainersLogs => services.logs.start_container(id, body).await,
+        Live::ServicesLogs => services.logs.start_service(id, body).await,
+        Live::AgentsLogs => services.logs.start_agent(id, body).await,
+        Live::StreamsStop => services.logs.stop(id),
+        Live::StreamsKeepalive => services.logs.renew(id),
     }
 }
 

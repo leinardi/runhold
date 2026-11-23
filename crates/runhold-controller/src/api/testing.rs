@@ -31,6 +31,201 @@ use super::common::Response;
 
 pub(crate) mod resources;
 
+/// A fixed view of the cluster (`apitest.Presence` and `apitest.NoSessions`): with
+/// [`Self::all_connected`] every agent has a session, `session-<agentID>`; the confirmed
+/// holder is also a claimant.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FakePresence {
+    /// Whether every agent reports a session (`Presence`), or none does (`NoSessions`).
+    pub(crate) all_connected: bool,
+    /// The agent holding confirmed cluster-wide authority.
+    pub(crate) authority: Option<String>,
+    /// The agent claiming the Swarm leadership without confirmation.
+    pub(crate) claimant: Option<String>,
+}
+
+impl FakePresence {
+    /// `apitest.NoSessions`: nobody is connected and nobody holds or claims anything.
+    pub(crate) fn no_sessions() -> Self {
+        Self::default()
+    }
+
+    /// `apitest.Presence{Claimant: agent_id}`.
+    pub(crate) fn claimant(agent_id: &str) -> Self {
+        Self {
+            all_connected: true,
+            authority: None,
+            claimant: Some(agent_id.to_owned()),
+        }
+    }
+
+    /// `apitest.Presence{Authority: agent_id}`.
+    pub(crate) fn authority(agent_id: &str) -> Self {
+        Self {
+            all_connected: true,
+            authority: Some(agent_id.to_owned()),
+            claimant: None,
+        }
+    }
+
+    /// The router over this view.
+    pub(crate) fn router(self) -> crate::dispatcher::SharedRouter {
+        crate::dispatcher::Router::new(std::sync::Arc::new(self))
+    }
+}
+
+impl crate::dispatcher::Presence for FakePresence {
+    fn current_session_id(&self, agent_id: &str) -> Option<String> {
+        self.all_connected.then(|| format!("session-{agent_id}"))
+    }
+
+    fn cluster_authority_agent_id(&self) -> Option<String> {
+        self.authority.clone()
+    }
+
+    fn cluster_leader_claim_agent_id(&self) -> Option<String> {
+        self.claimant
+            .clone()
+            .or_else(|| self.cluster_authority_agent_id())
+    }
+}
+
+/// A dispatcher over `hub` and `db`, recording through a plain auditor.
+pub(crate) fn dispatcher(db: &SqlitePool, hub: crate::hub::Hub) -> crate::dispatcher::Dispatcher {
+    use std::sync::Arc;
+    let publisher: Arc<dyn crate::audit::AuditPublisher> =
+        Arc::new(crate::audit::Auditor::new(db.clone(), None, None));
+    crate::dispatcher::Dispatcher::new(
+        hub,
+        db.clone(),
+        publisher,
+        crate::dispatcher::Tracker::new(),
+        Arc::new(crate::metrics::Noop),
+        crate::hub::testing::test_clock(),
+    )
+}
+
+/// A hub on `db` no agent connects to, for a handler whose test reaches no agent.
+pub(crate) fn idle_hub(db: &SqlitePool) -> crate::hub::Hub {
+    crate::hub::Hub::new(
+        db.clone(),
+        None,
+        crate::hub::testing::test_clock(),
+        std::sync::Arc::new(crate::metrics::Noop),
+        crate::hub::PingConfig::default(),
+    )
+}
+
+/// A reader whose hub no agent connects to and whose router sees nobody, for a handler test that
+/// reaches no agent.
+pub(crate) fn idle_reader(db: &SqlitePool) -> super::common::inspect::Reader {
+    super::common::inspect::Reader {
+        dispatcher: dispatcher(db, idle_hub(db)),
+        router: FakePresence::no_sessions().router(),
+    }
+}
+
+/// What an agent answering one action saw: the action and its target, and its parameters; and
+/// its socket, held so the session outlives the answer until the test drops it.
+#[derive(Debug)]
+pub(crate) struct Asked {
+    pub(crate) action: String,
+    pub(crate) target_id: String,
+    pub(crate) params: Value,
+    pub(crate) _client: crate::hub::testing::Client,
+}
+
+/// Answers the next action request `client` reads with `inline` as its output, and hands back
+/// what it was asked (`apitest.AnswerOnce`).
+pub(crate) fn answer_once(
+    mut client: crate::hub::testing::Client,
+    inline: Vec<u8>,
+) -> tokio::task::JoinHandle<Asked> {
+    use crate::hub::testing::{self, SESSION_WAIT};
+    use runhold_protocol::wire::{ActionResultPayload, ActionStatus, MessageType, OutputRef};
+    tokio::spawn(async move {
+        let request = loop {
+            let envelope = testing::read(&mut client, SESSION_WAIT).await;
+            if envelope.message_type == MessageType::ActionRequest {
+                break envelope;
+            }
+        };
+        let payload: Value = serde_json::from_str(
+            request
+                .payload
+                .as_deref()
+                .map_or("null", serde_json::value::RawValue::get),
+        )
+        .expect("a payload");
+        let answer = ActionResultPayload {
+            status: ActionStatus::Success,
+            output_ref: Some(OutputRef {
+                inline,
+                ..OutputRef::default()
+            }),
+            ..ActionResultPayload::default()
+        };
+        testing::write(
+            &mut client,
+            &testing::envelope(MessageType::ActionResult, &request.id, &answer),
+        )
+        .await;
+        Asked {
+            action: payload["action"].as_str().unwrap_or_default().to_owned(),
+            target_id: payload["targetId"].as_str().unwrap_or_default().to_owned(),
+            params: payload["params"].clone(),
+            _client: client,
+        }
+    })
+}
+
+/// A hub served on loopback over `db`, each of `agent_ids` enrolled and connected, in order.
+pub(crate) async fn served(
+    db: &SqlitePool,
+    agent_ids: &[&str],
+) -> (
+    crate::hub::testing::Fixture,
+    Vec<crate::hub::testing::Client>,
+) {
+    for agent_id in agent_ids {
+        let enrolled: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agents WHERE agent_id = ?")
+            .bind(agent_id)
+            .fetch_one(db)
+            .await
+            .expect("the agents count");
+        if enrolled == 0 {
+            crate::hub::testing::enroll(db, agent_id, agent_id).await;
+        }
+    }
+    let fixture =
+        crate::hub::testing::serve_on(db.clone(), crate::hub::testing::Options::default()).await;
+    let mut clients = Vec::with_capacity(agent_ids.len());
+    for agent_id in agent_ids {
+        clients.push(fixture.dial(agent_id).await);
+    }
+    (fixture, clients)
+}
+
+/// A reader through `hub`'s sessions, routed by `presence`.
+pub(crate) fn reader(
+    db: &SqlitePool,
+    hub: crate::hub::Hub,
+    presence: FakePresence,
+) -> super::common::inspect::Reader {
+    super::common::inspect::Reader {
+        dispatcher: dispatcher(db, hub),
+        router: presence.router(),
+    }
+}
+
+/// How many audit rows `db` holds (`apitest.RequireNoAuditRows`'s count).
+pub(crate) async fn audit_rows(db: &SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM audit_events")
+        .fetch_one(db)
+        .await
+        .expect("the audit rows count")
+}
+
 /// A response read whole.
 #[derive(Debug)]
 pub(crate) struct Read {

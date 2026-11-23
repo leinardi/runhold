@@ -529,6 +529,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 /** @description `no_agent` when the node has no bound agent, `no_output` when the agent returned nothing, `bad_agent_output` when its payload is not a JSON object, `agent_disconnected` when the agent's session ended before it answered. */
                 502: {
                     headers: {
@@ -783,6 +784,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
@@ -1081,6 +1083,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1374,6 +1377,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
             };
         };
@@ -1651,6 +1655,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
@@ -1697,6 +1702,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1851,6 +1857,8 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
+                502: components["responses"]["BadGateway"];
             };
         };
         delete?: never;
@@ -1920,6 +1928,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                500: components["responses"]["InternalError"];
                 /** @description `agent_unavailable` — the agent is not connected. */
                 502: {
                     headers: {
@@ -2476,6 +2485,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
@@ -2655,9 +2665,11 @@ export interface paths {
                         "application/json": Record<string, never>;
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
@@ -2834,6 +2846,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };
@@ -2964,6 +2977,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 504: components["responses"]["GatewayTimeout"];
             };

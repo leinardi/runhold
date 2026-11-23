@@ -53,7 +53,7 @@ use crate::cli::{self, CliError, Parsed};
 use crate::clientip::Resolver;
 use crate::config::{self, ControllerConfig};
 use crate::db;
-use crate::dispatcher::{Dispatcher, Tracker};
+use crate::dispatcher::{Dispatcher, Presence, Router, Tracker};
 use crate::eventbus::Bus;
 use crate::http::auth::Authenticator;
 use crate::http::body;
@@ -272,10 +272,65 @@ async fn serve(
     }
 }
 
+/// The services every handler shares: the event bus, the hub, the auditor and what publishes
+/// through it, the operation tracker and the dispatcher.
+pub(crate) struct Core {
+    pub(crate) bus: Bus,
+    pub(crate) hub: Hub,
+    pub(crate) auditor: Auditor,
+    pub(crate) publisher: Arc<dyn AuditPublisher>,
+    pub(crate) tracker: Tracker,
+    pub(crate) dispatcher: Dispatcher,
+}
+
+impl Core {
+    /// [`Core`] as `server.New` builds it: the hub probing each session at `ping`'s cadence,
+    /// and the auditor (the database, `sinks` and the bus) behind the dispatcher, admitted by
+    /// `tracker`.
+    pub(crate) fn new(
+        database: &SqlitePool,
+        clock: &Arc<dyn Clock>,
+        ping: PingConfig,
+        sinks: Option<SinkAuditor>,
+        tracker: Tracker,
+    ) -> Self {
+        let bus = Bus::new();
+        let hub = Hub::new(
+            database.clone(),
+            Some(bus.clone()),
+            Arc::clone(clock),
+            Arc::new(metrics::Noop),
+            ping,
+        );
+        let auditor = Auditor::new(database.clone(), Some(bus.clone()), sinks);
+        let publisher: Arc<dyn AuditPublisher> = Arc::new(auditor.clone());
+        let dispatcher = Dispatcher::new(
+            hub.clone(),
+            database.clone(),
+            Arc::clone(&publisher),
+            tracker.clone(),
+            Arc::new(metrics::Noop),
+            Arc::clone(clock),
+        );
+        Self {
+            bus,
+            hub,
+            auditor,
+            publisher,
+            tracker,
+            dispatcher,
+        }
+    }
+}
+
 /// The handlers' services as `server.New` wires them: one event bus, the hub probing each
 /// session at the configured cadence, the ticket store, enrollment throttled per client, and the
 /// auditor (the database, `sinks` and the bus) behind the dispatcher, the revocation and the
 /// terminal sessions, all admitted by one operation tracker.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the composition root: one field per handler of Services, which grows with each ported route; the shared Core is already extracted, and splitting the rest would only scatter the wiring"
+)]
 fn services(
     config: &ControllerConfig,
     clock: &Arc<dyn Clock>,
@@ -283,30 +338,24 @@ fn services(
     clients: &Resolver,
     sinks: Option<SinkAuditor>,
 ) -> Services {
-    let bus = Bus::new();
-    let ping = PingConfig::new(
-        Duration::try_from(config.agents.ping_interval).unwrap_or_default(),
-        Duration::try_from(config.agents.ping_timeout).unwrap_or_default(),
-    );
-    let hub = Hub::new(
-        database.clone(),
-        Some(bus.clone()),
-        Arc::clone(clock),
-        Arc::new(metrics::Noop),
-        ping,
+    let Core {
+        bus,
+        hub,
+        auditor,
+        publisher,
+        tracker,
+        dispatcher,
+    } = Core::new(
+        database,
+        clock,
+        PingConfig::new(
+            Duration::try_from(config.agents.ping_interval).unwrap_or_default(),
+            Duration::try_from(config.agents.ping_timeout).unwrap_or_default(),
+        ),
+        sinks,
+        Tracker::new(),
     );
     let tickets_store = wsticket::Store::new(Arc::clone(clock));
-    let auditor = Auditor::new(database.clone(), Some(bus.clone()), sinks);
-    let publisher: Arc<dyn AuditPublisher> = Arc::new(auditor.clone());
-    let tracker = Tracker::new();
-    let dispatcher = Dispatcher::new(
-        hub.clone(),
-        database.clone(),
-        Arc::clone(&publisher),
-        tracker.clone(),
-        Arc::new(metrics::Noop),
-        Arc::clone(clock),
-    );
     let terminals = terminal::Manager::new(
         database.clone(),
         Arc::new(hub.clone()),
@@ -323,9 +372,14 @@ fn services(
         Duration::try_from(config.resources.reclaim_candidate_after).unwrap_or_default(),
         Arc::clone(clock),
     );
+    let reader = api::common::inspect::Reader {
+        dispatcher: dispatcher.clone(),
+        router: Router::new(Arc::new(hub.clone()) as Arc<dyn Presence>),
+    };
     Services {
         nodes: api::nodes::Handler::new(
             database.clone(),
+            dispatcher.clone(),
             Duration::try_from(config.telemetry.disk.stale_after).unwrap_or_default(),
             Arc::clone(clock),
         ),
@@ -333,11 +387,19 @@ fn services(
             database.clone(),
             dispatcher.clone(),
             Some(projector.clone()),
+            Arc::clone(clock),
         ),
-        networks: api::networks::Handler::new(database.clone(), projector.clone()),
-        volumes: api::volumes::Handler::new(database.clone(), projector.clone()),
-        configs: api::configs::Handler::new(database.clone(), projector.clone()),
-        secrets: api::secrets::Handler::new(database.clone(), projector.clone()),
+        networks: api::networks::Handler::new(database.clone(), projector.clone(), reader.clone()),
+        volumes: api::volumes::Handler::new(database.clone(), projector.clone(), reader.clone()),
+        configs: api::configs::Handler::new(database.clone(), projector.clone(), reader.clone()),
+        secrets: api::secrets::Handler::new(database.clone(), projector.clone(), reader.clone()),
+        logs: api::logs::Handler::new(
+            database.clone(),
+            hub.clone(),
+            reader.router.clone(),
+            Arc::clone(clock),
+            body::DEADLINE,
+        ),
         workloads: api::workloads::Handler::new(
             database.clone(),
             config.image.label_defaults(),
@@ -346,7 +408,12 @@ fn services(
             Arc::clone(clock),
         ),
         tasks: api::tasks::Handler::new(database.clone()),
-        services: api::services::Handler::new(database.clone(), config.image.label_defaults()),
+        services: api::services::Handler::new(
+            database.clone(),
+            config.image.label_defaults(),
+            reader,
+            Arc::clone(clock),
+        ),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
         quarantines: api::quarantines::Handler::new(
             database.clone(),
