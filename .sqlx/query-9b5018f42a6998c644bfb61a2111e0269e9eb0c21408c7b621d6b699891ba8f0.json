@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO ops_history (\n               run_id, job_name, job_type, trigger, actor, status, dry_run, started_at\n           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "9b5018f42a6998c644bfb61a2111e0269e9eb0c21408c7b621d6b699891ba8f0"
+}

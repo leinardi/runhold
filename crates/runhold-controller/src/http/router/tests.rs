@@ -564,13 +564,9 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/metrics", Phase::M5),
     ("GET", "/api/controller/status", Phase::M5),
     ("GET", "/api/problems", Phase::M5),
-    ("GET", "/api/jobs", Phase::M5),
-    ("GET", "/api/maintenance/runs", Phase::M5),
-    ("GET", "/api/maintenance/runs/{runId}", Phase::M5),
     ("GET", "/api/server/info", Phase::M5),
     ("POST", "/api/services/{id}/refresh-digest", Phase::M5),
     ("POST", "/api/workloads/{id}/refresh-digest", Phase::M5),
-    ("POST", "/api/jobs/{jobName}/run", Phase::M5),
     ("POST", "/api/nodes/{id}/prune/plan", Phase::M5),
     ("POST", "/api/nodes/{id}/prune", Phase::M5),
     ("*", "/*", Phase::M5),
@@ -625,6 +621,10 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AuditGet
             | Handler::QuarantinesList
             | Handler::QuarantinesAcknowledge
+            | Handler::JobsList
+            | Handler::JobsRun
+            | Handler::MaintenanceRunsList
+            | Handler::MaintenanceRunsGet
             | Handler::TerminalStream
             | Handler::TerminalSessions
             | Handler::TerminalEnd

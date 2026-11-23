@@ -346,6 +346,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrono"
+version = "0.4.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "cipher"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -398,7 +407,7 @@ name = "clock"
 version = "2.0.0"
 source = "git+https://github.com/leinardi/rust-common?tag=v2.0.0#2907baef99248113a9b6784c7df1679a32c1afcb"
 dependencies = [
- "jiff",
+ "jiff 0.2.45",
  "tokio",
 ]
 
@@ -414,7 +423,7 @@ version = "2.0.0"
 source = "git+https://github.com/leinardi/rust-common?tag=v2.0.0#2907baef99248113a9b6784c7df1679a32c1afcb"
 dependencies = [
  "granit-parser",
- "jiff",
+ "jiff 0.2.45",
  "serde-saphyr",
  "serde_core",
  "thiserror",
@@ -482,6 +491,17 @@ name = "crc-catalog"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853"
+
+[[package]]
+name = "croner"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c0d18af839fad650d1673db4e2e40cfad3288dcb84a13670a9014e8d0978008"
+dependencies = [
+ "chrono",
+ "jiff 1.0.2",
+ "serde",
+]
 
 [[package]]
 name = "crossbeam-queue"
@@ -1241,13 +1261,27 @@ version = "0.2.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34e6d07feb763c647199bd9072192b9639da3b5ffde49afd73c08b1d5ceb1469"
 dependencies = [
- "jiff-core",
- "jiff-static",
+ "jiff-core 0.1.7",
+ "jiff-static 0.2.45",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
  "windows-link",
+]
+
+[[package]]
+name = "jiff"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c5e77cbfb9fff4798e283c2d69dff39fc2c45e7da017e5ce95b654e46ea41236"
+dependencies = [
+ "jiff-core 1.0.1",
+ "jiff-static 1.0.2",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
 ]
 
 [[package]]
@@ -1260,15 +1294,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6b46a105a9874634dd96231021526bf24ca04955a5998c59a9c7666e634b7b8"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-static"
 version = "0.2.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d93b8289f811027d18f228ae410cbadc766419d50b79185fa0084b10cc172d03"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.7",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9067a0b23e5be3147d56b2dcf652b18e6b1364caca93fb157653b6fbcab23a9"
+dependencies = [
+ "jiff-core 1.0.1",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1978,7 +2033,7 @@ dependencies = [
  "httpdate",
  "hyper",
  "hyper-util",
- "jiff",
+ "jiff 0.2.45",
  "rcgen",
  "runhold-docker",
  "runhold-protocol",
@@ -2011,6 +2066,7 @@ dependencies = [
  "clock",
  "config-layer",
  "contract",
+ "croner",
  "futures-util",
  "getrandom 0.4.3",
  "hmac",
@@ -2018,7 +2074,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
- "jiff",
+ "jiff 0.2.45",
  "regex",
  "reqwest",
  "runhold-protocol",
@@ -2051,7 +2107,7 @@ dependencies = [
  "docker-client",
  "futures-util",
  "http",
- "jiff",
+ "jiff 0.2.45",
  "runhold-protocol",
  "serde",
  "serde_json",
@@ -2065,7 +2121,7 @@ name = "runhold-protocol"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "jiff",
+ "jiff 0.2.45",
  "regex",
  "serde",
  "serde_json",
@@ -2673,7 +2729,7 @@ dependencies = [
  "bollard",
  "contract",
  "futures-util",
- "jiff",
+ "jiff 0.2.45",
  "reqwest",
  "runhold-agent",
  "runhold-controller",
@@ -2696,7 +2752,7 @@ source = "git+https://github.com/leinardi/rust-common?tag=v2.0.0#2907baef9924811
 dependencies = [
  "bollard",
  "futures-util",
- "jiff",
+ "jiff 0.2.45",
  "regex",
  "rustix",
  "tempfile",

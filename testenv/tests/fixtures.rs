@@ -218,7 +218,8 @@ fn wire_matches_index() {
     assert_eq!(present, listed, "wire/ files against index.json");
 }
 
-/// Each cron row expects `same`, except the forms difference 4 refuses, which Go accepts.
+/// Each cron row expects `same`, except the forms difference 4 refuses, which Go accepts, and the
+/// rows difference 28 lists, whose Rust fires differ from Go's only in `Australia/Lord_Howe`.
 #[test]
 fn cron_expectations_follow_difference_4() {
     let table = json("cron/next_fire.json");
@@ -233,6 +234,13 @@ fn cron_expectations_follow_difference_4() {
             assert_eq!(row["expect"]["rust"], "refuse", "{input}");
             assert_eq!(row["expect"]["difference"], 4, "{input}");
             assert!(row["go"]["fires"].is_array(), "{input}: Go accepts it");
+        } else if row["expect"]["rust"] == "differs" {
+            assert_eq!(row["expect"]["difference"], 28, "{input}");
+            let zones = row["expect"]["fires"].as_array().expect("Rust's fires");
+            assert!(!zones.is_empty(), "{input}: no Rust fires");
+            for zone in zones {
+                assert_eq!(zone["zone"], "Australia/Lord_Howe", "{input}");
+            }
         } else {
             assert_eq!(
                 row["expect"],

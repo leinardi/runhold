@@ -108,8 +108,7 @@ pub(super) async fn run(
         Handler::TasksGet => services.tasks.get(first_param(route, &head)).await,
         Handler::StreamTickets => services.tickets.issue(identity.as_ref(), body).await,
         Handler::AgentsRevoke => {
-            let params = route.params(head.uri.path());
-            let agent_id = params.first().copied().unwrap_or_default();
+            let agent_id = first_param(route, &head);
             services.revoke.revoke(identity.as_ref(), agent_id).await
         }
         Handler::AuditList => services.audit.list(head.uri.query()).await,
@@ -125,13 +124,16 @@ pub(super) async fn run(
                 .acknowledge(identity.as_ref(), target_type, target_id)
                 .await
         }
+        Handler::JobsList => services.jobs.list().await,
+        Handler::JobsRun => run_job(route, services, identity.as_ref(), &head, body).await,
+        Handler::MaintenanceRunsList => services.jobs.list_runs(head.uri.query()).await,
+        Handler::MaintenanceRunsGet => services.jobs.get_run(first_param(route, &head)).await,
         Handler::TerminalStream => services
             .terminal
             .connect(identity.as_ref(), &mut Request::from_parts(head, body)),
         Handler::TerminalSessions => services.terminal.list().await,
         Handler::TerminalEnd => {
-            let params = route.params(head.uri.path());
-            let session_id = params.first().copied().unwrap_or_default();
+            let session_id = first_param(route, &head);
             services.terminal.end(identity.as_ref(), session_id).await
         }
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
@@ -139,7 +141,21 @@ pub(super) async fn run(
     }
 }
 
-/// Runs the [`Live`] route `live` on `id`, its first path parameter.
+/// A manual job run.
+async fn run_job(
+    route: &Route,
+    services: &Services,
+    identity: Option<&Identity>,
+    head: &Parts,
+    body: Body,
+) -> Response {
+    let job_name = first_param(route, head);
+    services
+        .jobs
+        .run(identity, job_name, &head.headers, head.uri.query(), body)
+        .await
+}
+
 /// An image route.
 async fn run_image(
     image: Image,
@@ -169,6 +185,7 @@ async fn run_image(
     }
 }
 
+/// Runs the [`Live`] route `live` on `id`, its first path parameter.
 async fn run_live(
     live: Live,
     services: &Services,

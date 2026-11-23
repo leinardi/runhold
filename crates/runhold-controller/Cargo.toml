@@ -72,6 +72,9 @@ reqwest = { version = "0.12.28", default-features = false, features = ["rustls-t
 rustls = { version = "0.23.46", default-features = false }
 # The wire types and the credential redaction every log line goes through.
 runhold-protocol = { path = "../runhold-protocol" }
+# When a maintenance schedule fires: robfig's field bits searched in the maintenance zone, on jiff
+# through croner's own date and time trait (no chrono, no second jiff).
+croner = { version = "5.0.0", default-features = false, features = ["std"] }
 # The semver-like tag shapes release detection reads, with Go's leftmost-first submatches.
 regex = { version = "1.13.1", default-features = false, features = ["perf", "std", "unicode"] }
 # The JSON bodies, as Go's encoding/json writes them (runhold_protocol::go_json).

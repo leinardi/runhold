@@ -31,7 +31,9 @@
 //! operations, the auditor and its sinks and the intent sweep in phase 6 (the startup pass
 //! settles every intent a previous process left, before the listener) and the terminals in
 //! phase 7.
-//! Maintenance and notifications are M5's, and their shutdown steps stay empty until then.
+//! Maintenance is M5's: its runner and scheduler start after the startup sweep, once the runs a
+//! previous process left `running` are failed (phase 9). The notifications' shutdown step stays
+//! empty until phase 11.
 
 use std::ffi::OsString;
 use std::future::{Future, ready};
@@ -62,6 +64,12 @@ use crate::http::server::{self, HttpServer, ListenError, ServeError};
 use crate::hub::{Hub, PingConfig};
 use crate::inventory::consumers::Projector;
 use crate::logger::{self, Output};
+use crate::maintenance::jobs::jobs_from_config;
+use crate::maintenance::lock::LockManager;
+use crate::maintenance::model::JOB_NAME_IMAGE_SCAN;
+use crate::maintenance::refresh::{Checker, ReleaseChecker};
+use crate::maintenance::runner::{Runner, RunnerParts};
+use crate::maintenance::scheduler::Scheduler;
 use crate::metrics;
 use crate::ratelimit::enroll::EnrollLimiter;
 use crate::shutdown::{self, Budgets, ShutdownError, StepError, Target};
@@ -250,11 +258,22 @@ async fn serve(
         database: database.clone(),
         bus: services.images.bus(),
         hosts: images::registry_hosts(config),
-        stale_after: Duration::try_from(config.maintenance.image_scan.stale_after)
+        // From the normalized job the scheduled scan uses, so both read one source of truth.
+        stale_after: services
+            .runner
+            .job(JOB_NAME_IMAGE_SCAN)
+            .map(|job| job.stale_after)
             .unwrap_or_default(),
         clock: Arc::clone(&clock),
     }
     .start(background.clone());
+    // The event, task and service-update-history retention starts here once ported (phase 12).
+    // Then the maintenance: a run a crashed controller left `running` is failed before the
+    // scheduler can start one beside it (`StartMaintenance`).
+    if let Err(error) = services.runner.recover_orphans().await {
+        tracing::error!(err = %error, "recover orphaned maintenance runs");
+    }
+    services.scheduler.start();
     tracing::info!(addr = %config.server.addr, "listening");
     let (listener, failure) = match server::listen(&config.server.addr).await {
         Ok(listener) => (Some(listener), None),
@@ -339,6 +358,47 @@ impl Core {
     }
 }
 
+/// The maintenance runner and scheduler (`maintenanceJobs`, `NewRunner`, `wireRunnerInputs` and
+/// `scheduler.New`). An invalid maintenance configuration is logged and leaves scheduling
+/// disabled rather than failing startup, and a schedule that does not register is logged.
+fn maintenance(
+    config: &ControllerConfig,
+    database: &SqlitePool,
+    engine: &Arc<crate::image::check::Engine>,
+    auditor: &Auditor,
+    bus: &Bus,
+    clock: &Arc<dyn Clock>,
+) -> (Runner, Arc<Scheduler>) {
+    let jobs = jobs_from_config(&config.maintenance).unwrap_or_else(|error| {
+        tracing::error!(err = %error, "invalid maintenance config — maintenance scheduling disabled");
+        Vec::new()
+    });
+    let zone = jobs
+        .first()
+        .map_or(jiff::tz::TimeZone::UTC, |job| job.location.clone());
+    let runner = Runner::new(RunnerParts {
+        db: database.clone(),
+        checker: Arc::clone(engine) as Arc<dyn Checker>,
+        auditor: auditor.clone(),
+        bus: Some(bus.clone()),
+        locks: LockManager::new(),
+        clock: Arc::clone(clock),
+        jobs: jobs.clone(),
+        registry_hosts: images::registry_hosts(config),
+        // Its own seam, apart from the checker: a refresh evaluation must never wait on a tag list.
+        release_checker: Some(Arc::clone(engine) as Arc<dyn ReleaseChecker>),
+    });
+    let scheduler = Arc::new(Scheduler::new(
+        zone,
+        Arc::new(runner.clone()),
+        Arc::clone(clock),
+    ));
+    if let Err(error) = scheduler.register(&jobs) {
+        tracing::error!(err = %error, "register maintenance jobs");
+    }
+    (runner, scheduler)
+}
+
 /// The handlers' services as `server.New` wires them: one event bus, the hub probing each
 /// session at the configured cadence, the ticket store, enrollment throttled per client, and the
 /// auditor (the database, `sinks` and the bus) behind the dispatcher, the revocation and the
@@ -400,6 +460,13 @@ fn services(
         secrets,
     } = api::Resources::new(database, &projector, &reader, &auditor);
     let engine = Arc::new(images::engine(config, database, registry, &bus, clock));
+    let (runner, scheduler) = maintenance(config, database, &engine, &auditor, &bus, clock);
+    let jobs = api::jobs::Handler::new(
+        database.clone(),
+        Arc::new(runner.clone()),
+        Arc::clone(&scheduler) as Arc<dyn api::jobs::NextRuns>,
+        body::DEADLINE,
+    );
     let images = api::images::Handler::new(
         database.clone(),
         engine,
@@ -415,6 +482,9 @@ fn services(
     );
     Services {
         images,
+        jobs,
+        runner,
+        scheduler,
         nodes: api::nodes::Handler::new(
             database.clone(),
             dispatcher.clone(),
@@ -524,6 +594,8 @@ struct Controller {
     terminal: Option<terminal::Manager>,
     /// The auditor, whose sink workers stop last.
     auditor: Option<Auditor>,
+    /// The maintenance scheduler, stopped after the terminals.
+    scheduler: Option<Arc<Scheduler>>,
 }
 
 impl Controller {
@@ -539,6 +611,7 @@ impl Controller {
         let tracker = services.dispatcher.tracker().clone();
         let auditor = services.auditor.clone();
         let terminal = services.terminal.manager().clone();
+        let scheduler = Arc::clone(&services.scheduler);
         let http = listener.map(|listener| {
             let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
             let app = App::new(route_table(routes), checks, services);
@@ -550,6 +623,7 @@ impl Controller {
             tracker: Some(tracker),
             terminal: Some(terminal),
             auditor: Some(auditor),
+            scheduler: Some(scheduler),
         }
     }
 
@@ -577,8 +651,18 @@ impl Target for Controller {
         }
     }
 
-    fn stop_maintenance(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
-        ready(())
+    /// Stops the maintenance scheduler and waits for its runs in flight, up to `deadline`
+    /// (`StopMaintenance`).
+    fn stop_maintenance(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        let scheduler = self.scheduler.clone();
+        async move {
+            let Some(scheduler) = scheduler else {
+                return;
+            };
+            if let Err(error) = scheduler.stop(deadline).await {
+                tracing::error!(err = %error, "stop maintenance scheduler");
+            }
+        }
     }
 
     fn stop_notifications(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {

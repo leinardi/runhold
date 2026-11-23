@@ -151,6 +151,14 @@ pub enum Handler {
     QuarantinesList,
     /// `POST /api/quarantines/{targetType}/{targetId}/acknowledge`.
     QuarantinesAcknowledge,
+    /// `GET /api/jobs`.
+    JobsList,
+    /// `POST /api/jobs/{jobName}/run`.
+    JobsRun,
+    /// `GET /api/maintenance/runs`.
+    MaintenanceRunsList,
+    /// `GET /api/maintenance/runs/{runId}`.
+    MaintenanceRunsGet,
     /// `GET /api/stream/terminal`: the browser's terminal socket.
     TerminalStream,
     /// `GET /api/terminal/sessions`.

@@ -328,7 +328,7 @@ fn cron_specs_parse_as_robfig() {
         "5/10 * * * *",
         "0 0 * jan-dec/2 *",
     ] {
-        assert_eq!(cron::parse_standard(spec), Ok(()), "{spec:?}");
+        assert_eq!(cron::parse_standard(spec).map(drop), Ok(()), "{spec:?}");
     }
     for (spec, reason) in [
         ("@reboot", "unrecognized descriptor: @reboot"),
@@ -366,7 +366,7 @@ fn cron_specs_parse_as_robfig() {
         ),
     ] {
         assert_eq!(
-            cron::parse_standard(spec),
+            cron::parse_standard(spec).map(drop),
             Err(reason.to_owned()),
             "{spec:?}"
         );
@@ -384,7 +384,7 @@ fn the_cron_fixture_rows_parse_as_go() {
     assert_eq!(rows.len(), 35, "the fixture's rows");
     for row in rows {
         let spec = row["input"].as_str().expect("an input");
-        let got = cron::parse_standard(spec);
+        let got = cron::parse_standard(spec).map(drop);
         if row["expect"]["rust"] == "refuse" {
             assert_eq!(row["expect"]["difference"], 4, "{spec}");
             assert!(got.is_err(), "{spec}: difference 4");

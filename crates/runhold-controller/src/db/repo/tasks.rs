@@ -439,3 +439,22 @@ pub async fn upsert_task_rows(
     .await?;
     Ok(done.rows_affected())
 }
+/// The nodes holding a service task Swarm still wants (`ListServiceTaskNodeIDs`): desired
+/// running, or complete for a job's; a node a service moved away from is not listed.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_service_task_node_ids(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT DISTINCT node_id AS "node_id!" FROM tasks
+           WHERE node_id IS NOT NULL AND node_id != ''
+             AND service_id IS NOT NULL
+             AND desired_state IN ('running', 'complete')
+           ORDER BY node_id"#,
+    )
+    .fetch_all(db)
+    .await
+}

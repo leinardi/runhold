@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_history\n           SET status = ?, ended_at = ?, summary_json = ?, detail_json = ?\n           WHERE run_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "765684ede67bd95672d0a1c2a728eaca8d9a85116878bec845f5c5d9eab37da8"
+}

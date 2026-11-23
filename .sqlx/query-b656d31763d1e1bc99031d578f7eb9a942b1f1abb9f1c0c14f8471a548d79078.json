@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT node_id AS \"node_id!\" FROM tasks\n           WHERE node_id IS NOT NULL AND node_id != ''\n             AND service_id IS NOT NULL\n             AND desired_state IN ('running', 'complete')\n           ORDER BY node_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "node_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "b656d31763d1e1bc99031d578f7eb9a942b1f1abb9f1c0c14f8471a548d79078"
+}

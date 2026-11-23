@@ -27,6 +27,7 @@ pub mod common;
 pub mod configs;
 pub mod containers;
 pub mod images;
+pub mod jobs;
 pub mod logs;
 pub mod networks;
 pub mod nodes;
@@ -69,6 +70,12 @@ pub struct Services {
     pub workloads: workloads::Handler,
     /// The image list, detail, history and checks.
     pub images: images::Handler,
+    /// The maintenance jobs, their manual trigger and the run history.
+    pub jobs: jobs::Handler,
+    /// The maintenance runner the scheduler and the trigger share.
+    pub runner: crate::maintenance::runner::Runner,
+    /// The maintenance scheduler, started and stopped by the controller.
+    pub scheduler: std::sync::Arc<crate::maintenance::scheduler::Scheduler>,
     /// The log streams: their start, stop and lease renewal.
     pub logs: logs::Handler,
     /// The audit log's reads and its export.
@@ -236,9 +243,33 @@ impl Services {
             Arc::clone(&clock),
             Arc::new(crate::metrics::Noop),
         );
+        let engine = Arc::new(engine);
+        let runner =
+            crate::maintenance::runner::Runner::new(crate::maintenance::runner::RunnerParts {
+                db: db.clone(),
+                checker: Arc::clone(&engine) as Arc<dyn crate::maintenance::refresh::Checker>,
+                auditor: auditor.clone(),
+                bus: Some(bus.clone()),
+                locks: crate::maintenance::lock::LockManager::new(),
+                clock: Arc::clone(&clock),
+                jobs: Vec::new(),
+                registry_hosts: Vec::new(),
+                release_checker: None,
+            });
+        let scheduler = Arc::new(crate::maintenance::scheduler::Scheduler::new(
+            jiff::tz::TimeZone::UTC,
+            Arc::new(runner.clone()),
+            Arc::clone(&clock),
+        ));
+        let jobs = jobs::Handler::new(
+            db.clone(),
+            Arc::new(runner.clone()),
+            Arc::clone(&scheduler) as Arc<dyn jobs::NextRuns>,
+            body_deadline,
+        );
         let images = images::Handler::new(
             db.clone(),
-            Arc::new(engine),
+            engine,
             images::ScanRunDiagnostics {
                 bus: Some(bus.clone()),
                 stale_after: std::time::Duration::ZERO,
@@ -250,6 +281,9 @@ impl Services {
         );
         Self {
             images,
+            jobs,
+            runner,
+            scheduler,
             nodes: nodes::Handler::new(
                 db.clone(),
                 dispatcher.clone(),

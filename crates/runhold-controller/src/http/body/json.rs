@@ -104,6 +104,26 @@ pub async fn read_optional_value(
 /// (the images check's body). A body that holds no value, or one Go's scanner refuses, is
 /// [`JsonBodyError::Invalid`].
 pub async fn read_leading_value(body: Body, deadline: Instant) -> Read<Vec<u8>> {
+    leading(body, deadline).await.0
+}
+
+/// [`read_leading_value`] for a route whose body is optional: a body that ends holding only white
+/// space is `None`, Go's `io.EOF` from `Decode` (the job trigger's body).
+pub async fn read_optional_leading_value(body: Body, deadline: Instant) -> Read<Option<Vec<u8>>> {
+    let (read, blank) = leading(body, deadline).await;
+    let value = if blank {
+        Ok(None)
+    } else {
+        read.value.map(Some)
+    };
+    Read {
+        value,
+        close: read.close,
+    }
+}
+
+/// The value [`read_leading_value`] reads, and whether the body ended holding only white space.
+async fn leading(body: Body, deadline: Instant) -> (Read<Vec<u8>>, bool) {
     let mut body = std::pin::pin!(body);
     let mut read = BytesMut::new();
     let end = loop {
@@ -119,30 +139,34 @@ pub async fn read_leading_value(body: Body, deadline: Instant) -> Read<Vec<u8>> 
         read.extend_from_slice(&data);
         match scan(&read) {
             Scan::Syntax => {
-                return Read {
+                let refused = Read {
                     value: Err(JsonBodyError::Invalid),
                     close: false,
                 };
+                return (refused, false);
             }
             Scan::Complete { end } => {
-                return Read {
+                let value = Read {
                     value: Ok(read.get(..end).unwrap_or(&read).to_vec()),
                     close: false,
                 };
+                return (value, false);
             }
             Scan::Partial { .. } => {}
         }
     };
+    let blank = end == End::Eof && read.iter().all(|byte| is_space(*byte));
     let value = match scan(&read) {
         Scan::Partial {
             complete_at_eof: true,
         } if end == End::Eof => Ok(read.to_vec()),
         Scan::Complete { .. } | Scan::Partial { .. } | Scan::Syntax => Err(JsonBodyError::Invalid),
     };
-    Read {
+    let read = Read {
         value,
         close: end != End::Eof,
-    }
+    };
+    (read, blank)
 }
 
 /// The value [`read_value`] reads, whether the connection must close, and whether the body ended

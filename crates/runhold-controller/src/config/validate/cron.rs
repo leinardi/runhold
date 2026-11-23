@@ -21,7 +21,8 @@
 //! texts: five fields (minute, hour, day of month, month, day of week) of lists, ranges, steps,
 //! `*`, `?` and the month and day names, or an `@` alias. Refused as difference 4 says: `@every`,
 //! and a `CRON_TZ=` or `TZ=` prefix, since the time zone is `maintenance.timezone`. Only whether a
-//! schedule parses is decided here; when it fires is the scheduler's.
+//! schedule parses is decided here, into robfig's field bits ([`Spec`]); when it fires is the
+//! scheduler's (`maintenance::cron`).
 
 /// A field's range and its names.
 struct Bounds {
@@ -77,22 +78,74 @@ const DAYS_OF_WEEK: Bounds = Bounds {
     ],
 };
 
-const ALIASES: &[&str] = &[
-    "@yearly",
-    "@annually",
-    "@monthly",
-    "@weekly",
-    "@daily",
-    "@midnight",
-    "@hourly",
-];
+/// robfig's `starBit`: set on a field written `*` or `?` without a step above 1. Only the day
+/// fields' star decides anything (`dayMatches`).
+const STAR_BIT: u64 = 1 << 63;
 
-/// Whether `spec` is a schedule.
+/// A schedule robfig's `ParseStandard` accepts, as its `SpecSchedule`: one bit per value of each
+/// field (bit `n` is value `n`, Sunday 0), with the star bit kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Spec {
+    /// The minutes, 0 to 59.
+    pub(crate) minute: u64,
+    /// The hours, 0 to 23.
+    pub(crate) hour: u64,
+    /// The days of the month, 1 to 31.
+    pub(crate) dom: u64,
+    /// The months, 1 to 12.
+    pub(crate) month: u64,
+    /// The days of the week, 0 (Sunday) to 6.
+    pub(crate) dow: u64,
+}
+
+impl Spec {
+    /// Whether the day of the month was written as `*` or `?`.
+    pub(crate) const fn star_dom(&self) -> bool {
+        self.dom & STAR_BIT != 0
+    }
+
+    /// Whether the day of the week was written as `*` or `?`.
+    pub(crate) const fn star_dow(&self) -> bool {
+        self.dow & STAR_BIT != 0
+    }
+}
+
+/// robfig's `all`: every value of a field, with the star bit.
+const fn all(bounds: &Bounds) -> u64 {
+    bits(bounds.min, bounds.max, 1) | STAR_BIT
+}
+
+/// robfig's `parseDescriptor` for the aliases the standard parser takes.
+fn descriptor(spec: &str) -> Option<Spec> {
+    let (dom, month, dow) = match spec {
+        "@yearly" | "@annually" => (1 << DAYS_OF_MONTH.min, 1 << MONTHS.min, all(&DAYS_OF_WEEK)),
+        "@monthly" => (1 << DAYS_OF_MONTH.min, all(&MONTHS), all(&DAYS_OF_WEEK)),
+        "@weekly" => (all(&DAYS_OF_MONTH), all(&MONTHS), 1 << DAYS_OF_WEEK.min),
+        "@daily" | "@midnight" | "@hourly" => {
+            (all(&DAYS_OF_MONTH), all(&MONTHS), all(&DAYS_OF_WEEK))
+        }
+        _ => return None,
+    };
+    let hour = if spec == "@hourly" {
+        all(&HOURS)
+    } else {
+        1 << HOURS.min
+    };
+    Some(Spec {
+        minute: 1 << MINUTES.min,
+        hour,
+        dom,
+        month,
+        dow,
+    })
+}
+
+/// The schedule `spec` is, as robfig's `ParseStandard` reads it.
 ///
 /// # Errors
 ///
 /// robfig's reason for a spec it refuses, or difference 4's for one it takes.
-pub(super) fn parse_standard(spec: &str) -> Result<(), String> {
+pub(crate) fn parse_standard(spec: &str) -> Result<Spec, String> {
     if spec.is_empty() {
         return Err("empty spec string".to_owned());
     }
@@ -102,8 +155,8 @@ pub(super) fn parse_standard(spec: &str) -> Result<(), String> {
         );
     }
     if spec.starts_with('@') {
-        if ALIASES.contains(&spec) {
-            return Ok(());
+        if let Some(parsed) = descriptor(spec) {
+            return Ok(parsed);
         }
         if spec.starts_with("@every ") {
             return Err("@every is not supported: write the schedule as five fields".to_owned());
@@ -118,23 +171,34 @@ pub(super) fn parse_standard(spec: &str) -> Result<(), String> {
             fields.join(" ")
         ));
     }
-    for (field, bounds) in
-        fields
-            .iter()
-            .zip([&MINUTES, &HOURS, &DAYS_OF_MONTH, &MONTHS, &DAYS_OF_WEEK])
+    let mut parsed = [0; 5];
+    for ((field, bounds), slot) in fields
+        .iter()
+        .zip([&MINUTES, &HOURS, &DAYS_OF_MONTH, &MONTHS, &DAYS_OF_WEEK])
+        .zip(&mut parsed)
     {
+        // robfig's getField: FieldsFunc on ',' skips the empty items.
         for expr in field.split(',').filter(|expr| !expr.is_empty()) {
-            range(expr, bounds)?;
+            *slot |= range(expr, bounds)?;
         }
     }
-    Ok(())
+    let [minute, hour, dom, month, dow] = parsed;
+    Ok(Spec {
+        minute,
+        hour,
+        dom,
+        month,
+        dow,
+    })
 }
 
-/// robfig's `getRange`: `*`, `?`, a number or name, or `a-b`, each with an optional `/step`.
-fn range(expr: &str, bounds: &Bounds) -> Result<(), String> {
+/// robfig's `getRange`: `*`, `?`, a number or name, or `a-b`, each with an optional `/step`;
+/// its bits, the star bit set for `*` or `?` unless a step above 1 follows.
+fn range(expr: &str, bounds: &Bounds) -> Result<u64, String> {
     let range_and_step: Vec<&str> = expr.split('/').collect();
     let low_and_high: Vec<&str> = range_and_step[0].split('-').collect();
-    let (start, mut end) = if matches!(low_and_high[0], "*" | "?") {
+    let star = matches!(low_and_high[0], "*" | "?");
+    let (start, mut end) = if star {
         (bounds.min, bounds.max)
     } else {
         let start = int_or_name(low_and_high[0], bounds)?;
@@ -175,7 +239,20 @@ fn range(expr: &str, bounds: &Bounds) -> Result<(), String> {
     if step == 0 {
         return Err(format!("step of range should be a positive number: {expr}"));
     }
-    Ok(())
+    let extra = if star && step <= 1 { STAR_BIT } else { 0 };
+    Ok(bits(start, end, step) | extra)
+}
+
+/// robfig's `getBits`: every `step`th value from `min` to `max`; both are at most 59, so no
+/// shift overflows.
+const fn bits(min: u64, max: u64, step: u64) -> u64 {
+    let mut bits = 0;
+    let mut value = min;
+    while value <= max {
+        bits |= 1 << value;
+        value += step;
+    }
+    bits
 }
 
 fn int_or_name(expr: &str, bounds: &Bounds) -> Result<u64, String> {

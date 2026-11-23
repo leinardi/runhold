@@ -38,7 +38,7 @@ mod bytesize;
 mod decode;
 mod prefix;
 mod sections;
-mod validate;
+pub(crate) mod validate;
 
 #[cfg(test)]
 mod conversion_tests;

@@ -43,11 +43,11 @@ mod walk;
 mod yaml;
 
 use std::collections::{BTreeMap, HashSet};
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::time::Duration;
 
 use runhold_docker::{CallContext, ContextError};
-use runhold_protocol::go_text::quote;
+use runhold_protocol::go_text::{format_duration as go_duration, quote};
 
 pub use self::manifest::{
     Class, MANIFEST_SOURCE, Manifest, ManifestError, PinnedPlugin, load_manifest, parse_manifest,
@@ -285,52 +285,6 @@ impl Scanner<'_> {
         self.walk(&doc)?;
         self.inspect_top_level(&doc, rel)
     }
-}
-
-/// Go's `time.Duration.String` (`2s`, `1ns`, `1.5ms`), for the deadline refusal.
-fn go_duration(duration: Duration) -> String {
-    let nanos = duration.as_nanos();
-    if nanos == 0 {
-        return "0s".to_owned();
-    }
-    let mut text = String::new();
-    if nanos < 1_000_000_000 {
-        let (precision, unit) = match nanos {
-            0..1_000 => (0, "ns"),
-            1_000..1_000_000 => (3, "\u{b5}s"),
-            _ => (6, "ms"),
-        };
-        let (fraction, whole) = go_fraction(nanos, precision);
-        let _ = write!(text, "{whole}{fraction}{unit}");
-        return text;
-    }
-    let (fraction, seconds) = go_fraction(nanos, 9);
-    let minutes = seconds / 60;
-    let hours = minutes / 60;
-    if hours > 0 {
-        let _ = write!(text, "{hours}h");
-    }
-    if minutes > 0 {
-        let _ = write!(text, "{}m", minutes % 60);
-    }
-    let _ = write!(text, "{}{fraction}s", seconds % 60);
-    text
-}
-
-/// Go's `fmtFrac`: the last `precision` digits of `value` as a fraction without its trailing
-/// zeros (empty when all are zero), and what is left of `value`.
-fn go_fraction(value: u128, precision: u32) -> (String, u128) {
-    let divisor = 10_u128.pow(precision);
-    let digits = value % divisor;
-    if digits == 0 {
-        return (String::new(), value / divisor);
-    }
-    let width = usize::try_from(precision).unwrap_or_default();
-    let written = format!("{digits:0width$}");
-    (
-        format!(".{}", written.trim_end_matches('0')),
-        value / divisor,
-    )
 }
 
 #[cfg(test)]

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_history SET status = 'failed', ended_at = ? WHERE status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7d1b86cd8b19c2c3c2ede193a6e74b211fec889ceca3457bc4c892bcfb673ae4"
+}

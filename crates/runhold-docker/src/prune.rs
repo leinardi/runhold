@@ -36,7 +36,7 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::go_json::GoTime;
-use runhold_protocol::go_text::quote;
+use runhold_protocol::go_text::{format_duration as go_duration, quote};
 use runhold_protocol::labels::{KEY_PRUNE_PROTECT, is_protected};
 use serde::{Deserialize, Serialize};
 
@@ -740,54 +740,6 @@ fn build_cache_filters(policy: &PrunePolicy) -> Filters {
         filters.add("until", go_duration(policy.until));
     }
     filters
-}
-
-/// Go's `time.Duration.String`: `72h3m0.5s`, a span under a second in the largest unit that keeps
-/// it at one or more (`1.5ms`, `999ns`, `µs` with the micro sign), `0s` for zero.
-fn go_duration(duration: Duration) -> String {
-    let nanos = duration.as_nanos();
-    if nanos == 0 {
-        return "0s".to_owned();
-    }
-    if nanos < 1_000_000_000 {
-        let (precision, unit) = if nanos < 1_000 {
-            (0, "ns")
-        } else if nanos < 1_000_000 {
-            (3, "\u{b5}s")
-        } else {
-            (6, "ms")
-        };
-        let (fraction, whole) = go_fraction(nanos, precision);
-        return format!("{whole}{fraction}{unit}");
-    }
-    let (fraction, seconds) = go_fraction(nanos, 9);
-    let minutes = seconds / 60;
-    let hours = minutes / 60;
-    let mut text = String::new();
-    if hours > 0 {
-        let _ = write!(text, "{hours}h");
-    }
-    if minutes > 0 {
-        let _ = write!(text, "{}m", minutes % 60);
-    }
-    let _ = write!(text, "{}{fraction}s", seconds % 60);
-    text
-}
-
-/// Go's `fmtFrac`: the last `precision` digits of `value` as a fraction with its trailing zeros
-/// dropped (empty when all are zero), and what is left of `value`.
-fn go_fraction(value: u128, precision: u32) -> (String, u128) {
-    let divisor = 10_u128.pow(precision);
-    let digits = value % divisor;
-    if digits == 0 {
-        return (String::new(), value / divisor);
-    }
-    let width = usize::try_from(precision).unwrap_or_default();
-    let written = format!("{digits:0width$}");
-    (
-        format!(".{}", written.trim_end_matches('0')),
-        value / divisor,
-    )
 }
 
 #[cfg(test)]

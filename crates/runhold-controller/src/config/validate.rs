@@ -25,7 +25,7 @@
 //! time zone, a concurrency below 1, an empty scan mode) are rewritten first, as Go reads them.
 
 mod auth;
-mod cron;
+pub(crate) mod cron;
 mod hostnorm;
 mod maintenance;
 mod notifications;
