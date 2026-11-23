@@ -23,6 +23,8 @@
 
 use serde::Deserialize;
 
+use super::go_json::{self, Shape};
+
 use super::error::{Error, Failure};
 use super::name::{GoUrl, Repository};
 use super::session::{Redirects, Session};
@@ -48,7 +50,16 @@ const TOO_LARGE: &str = "registry transport error: tag list exceeds the configur
 struct Page {
     name: String,
     tags: Option<Vec<String>>,
+    /// Decoded, never read: Go's field refuses a `next` that is not a string.
+    next: String,
 }
+
+/// `remote.Tags`'s keys.
+const PAGE: Shape = Shape::Object(&[
+    ("name", Shape::Leaf),
+    ("tags", Shape::Leaf),
+    ("next", Shape::Leaf),
+]);
 
 /// What a page holds and where the next one is.
 #[derive(Debug, Default)]
@@ -80,11 +91,8 @@ pub(super) async fn list_page(
     // Go's decoder reads only as far as the first value; it hits the cap only when that value
     // runs past it.
     let readable = &bytes[..bytes.len().min(MAX_PAGE_BYTES)];
-    let first = serde_json::Deserializer::from_slice(readable)
-        .into_iter::<Option<Page>>()
-        .next();
-    let page = match first {
-        Some(Ok(page)) => page.unwrap_or_default(),
+    let page = match go_json::decode_first::<Page>(readable, PAGE) {
+        Some(Ok(page)) => page,
         Some(Err(error)) if over && error.is_eof() => return Err(Failure::BodyTooLarge),
         Some(Err(error)) => return Err(Failure::message(error.to_string())),
         None => return Err(Failure::message("EOF")),

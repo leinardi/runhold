@@ -23,7 +23,9 @@
 //! Go runs go-containerregistry's in-process registry behind `httptest` and pushes a one-layer
 //! image to it over the registry API. Here a test publishes the image straight into the store
 //! ([`Registry::push`]), and the server only answers what a digest lookup reads: the `/v2/` ping
-//! and `GET`/`HEAD` of a manifest by tag or digest, and of a blob by digest. The image is the
+//! `GET`/`HEAD` of a manifest by tag or digest and of a blob by digest, and a repository's tag
+//! list, which release detection reads. [`Registry::basic_auth_door`] puts a second, authenticated
+//! door on the same store (Go's `basicAuthRegistry`). The image is the
 //! same shape as Go's: one uncompressed tar layer holding `content.txt`, so different content
 //! under the same tag gives a different manifest digest.
 //!
@@ -35,7 +37,7 @@
 //! `registry:2` with htpasswd authentication, on a node's daemon, for the Compose suites and the
 //! registry client's own test.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::future::Future;
 use std::net::SocketAddr;
@@ -69,6 +71,8 @@ struct Store {
     manifests: HashMap<(String, String), Vec<u8>>,
     /// Digest to the blob's bytes, for every repository.
     blobs: HashMap<String, Vec<u8>>,
+    /// Each repository's tags, in the lexical order a registry lists them.
+    tags: HashMap<String, BTreeSet<String>>,
 }
 
 /// A running registry; it stops when dropped.
@@ -177,6 +181,12 @@ fn answer(store: &Mutex<Store>, request: &Request) -> Response {
             None => registry_error(404, "MANIFEST_UNKNOWN"),
         };
     }
+    if let Some(repository) = rest.strip_suffix("/tags/list") {
+        return match store.tags.get(repository) {
+            Some(tags) => Response::json(200, &json!({"name": repository, "tags": tags})),
+            None => registry_error(404, "NAME_UNKNOWN"),
+        };
+    }
     if let Some((_, digest)) = rest.rsplit_once("/blobs/") {
         return match store.blobs.get(digest) {
             Some(blob) => Response::new(200)
@@ -246,7 +256,60 @@ impl Registry {
         store
             .manifests
             .insert((repository.to_owned(), tag.to_owned()), manifest);
+        store
+            .tags
+            .entry(repository.to_owned())
+            .or_default()
+            .insert(tag.to_owned());
         Ok(digest)
+    }
+
+    /// A second front door to the same store that demands `user` and `password` over Basic
+    /// authentication, as Go's `basicAuthRegistry` wraps the in-process registry: a request
+    /// without them is answered 401 with `WWW-Authenticate: Basic realm="runhold"`.
+    ///
+    /// # Errors
+    ///
+    /// The listener could not be bound.
+    pub async fn basic_auth_door(&self, user: &str, password: &str) -> Result<AuthDoor, Error> {
+        let expected = format!(
+            "Basic {}",
+            crate::stream::encode_bytes(format!("{user}:{password}").as_bytes())
+        );
+        let store = Arc::clone(&self.store);
+        let server = StubServer::start(move |request| {
+            let admitted = request
+                .headers
+                .iter()
+                .any(|(name, value)| name == "authorization" && *value == expected);
+            if admitted {
+                answer(&store, request)
+            } else {
+                Response::new(401).header("WWW-Authenticate", r#"Basic realm="runhold""#)
+            }
+        })
+        .await?;
+        Ok(AuthDoor { server })
+    }
+
+    /// Every request answered so far, as `METHOD target`.
+    #[must_use]
+    pub fn seen(&self) -> Vec<String> {
+        self.server.seen()
+    }
+}
+
+/// A [`Registry`]'s authenticated front door; it stops when dropped.
+#[derive(Debug)]
+pub struct AuthDoor {
+    server: StubServer,
+}
+
+impl AuthDoor {
+    /// `127.0.0.1:<port>`, the registry part of a reference through this door.
+    #[must_use]
+    pub fn host(&self) -> String {
+        self.server.addr().to_string()
     }
 
     /// Every request answered so far, as `METHOD target`.
@@ -496,5 +559,44 @@ mod tests {
             assert_eq!(response.status().as_u16(), 404, "{missing}");
         }
         assert!(registry.push("test/app", "sha256:abc", "x").is_err());
+
+        let tags: Value = client
+            .get(format!("{base}/v2/test/app/tags/list"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            tags,
+            serde_json::json!({"name": "test/app", "tags": ["v1"]})
+        );
+    }
+
+    /// The authenticated door refuses a request without the credential, with the Basic challenge,
+    /// and serves the same store to one with it.
+    #[tokio::test]
+    async fn the_auth_door_demands_the_credential() {
+        let registry = Registry::start().await.unwrap();
+        registry.push("test/private", "1.2.3", "x\n").unwrap();
+        let door = registry.basic_auth_door("user", "secret").await.unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let url = format!("http://{}/v2/test/private/tags/list", door.host());
+
+        let refused = client.get(&url).send().await.unwrap();
+        assert_eq!(refused.status().as_u16(), 401);
+        assert_eq!(
+            refused.headers()["www-authenticate"],
+            r#"Basic realm="runhold""#
+        );
+
+        let admitted = client
+            .get(&url)
+            .basic_auth("user", Some("secret"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(admitted.status().as_u16(), 200);
     }
 }

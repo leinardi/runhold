@@ -1,0 +1,170 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", target_type, target_id, target_name, image_ref, old_digest,\n                      new_digest, outcome, failure_class, failure_detail, actor, started_at,\n                      finished_at\n               FROM image_update_history\n               WHERE instr(image_ref, ?) > 0\n               ORDER BY started_at DESC, id DESC\n               LIMIT ? OFFSET ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "target_type",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "target_name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "target_name"
+          }
+        }
+      },
+      {
+        "name": "image_ref",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "image_ref"
+          }
+        }
+      },
+      {
+        "name": "old_digest",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "old_digest"
+          }
+        }
+      },
+      {
+        "name": "new_digest",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "new_digest"
+          }
+        }
+      },
+      {
+        "name": "outcome",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "name": "failure_class",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "failure_class"
+          }
+        }
+      },
+      {
+        "name": "failure_detail",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "failure_detail"
+          }
+        }
+      },
+      {
+        "name": "actor",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "actor"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "finished_at",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_update_history",
+            "name": "finished_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "9a1ff4cd051d451503515f744e4e19789cae35ee2f70a1b18e364f2e52cb1bb9"
+}

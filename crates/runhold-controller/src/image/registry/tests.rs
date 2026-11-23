@@ -21,9 +21,11 @@
 mod auth;
 mod credentials;
 mod gates;
+mod go_keys;
 mod resolve;
 mod tags;
 mod throttle;
+mod tls;
 
 use std::sync::Arc;
 

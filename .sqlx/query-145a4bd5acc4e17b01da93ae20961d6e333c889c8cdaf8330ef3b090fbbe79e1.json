@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,\n                  last_check_at, last_success_at, anonymous, size_bytes\n           FROM image_checks\n           WHERE image_ref = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "image_ref",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "image_ref"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "remote_digest",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "remote_digest"
+          }
+        }
+      },
+      {
+        "name": "index_digest",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "index_digest"
+          }
+        }
+      },
+      {
+        "name": "failure_class",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "failure_class"
+          }
+        }
+      },
+      {
+        "name": "failure_detail",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "failure_detail"
+          }
+        }
+      },
+      {
+        "name": "last_check_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "last_check_at"
+          }
+        }
+      },
+      {
+        "name": "last_success_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "last_success_at"
+          }
+        }
+      },
+      {
+        "name": "anonymous",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "anonymous"
+          }
+        }
+      },
+      {
+        "name": "size_bytes",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "size_bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "145a4bd5acc4e17b01da93ae20961d6e333c889c8cdaf8330ef3b090fbbe79e1"
+}

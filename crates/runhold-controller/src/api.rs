@@ -26,6 +26,7 @@ pub mod audit;
 pub mod common;
 pub mod configs;
 pub mod containers;
+pub mod images;
 pub mod logs;
 pub mod networks;
 pub mod nodes;
@@ -66,6 +67,8 @@ pub struct Services {
     pub services: services::Handler,
     /// The workload projection.
     pub workloads: workloads::Handler,
+    /// The image list, detail, history and checks.
+    pub images: images::Handler,
     /// The log streams: their start, stop and lease renewal.
     pub logs: logs::Handler,
     /// The audit log's reads and its export.
@@ -221,7 +224,32 @@ impl Services {
             configs,
             secrets,
         } = Resources::new(&db, &projector, &reader, &auditor);
+        let registry = crate::image::registry::Client::builder(None)
+            .clock(Arc::clone(&clock))
+            .build()
+            .expect("a registry client without TLS options builds");
+        let engine = crate::image::check::Engine::new(
+            db.clone(),
+            Arc::new(registry.clone()),
+            Some(bus.clone()),
+            runhold_protocol::labels::Defaults::default(),
+            Arc::clone(&clock),
+            Arc::new(crate::metrics::Noop),
+        );
+        let images = images::Handler::new(
+            db.clone(),
+            Arc::new(engine),
+            images::ScanRunDiagnostics {
+                bus: Some(bus.clone()),
+                stale_after: std::time::Duration::ZERO,
+                registry_hosts: Vec::new(),
+                budget: images::DEFAULT_DIAGNOSTIC_BUDGET,
+                clock: Arc::clone(&clock),
+            },
+            body_deadline,
+        );
         Self {
+            images,
             nodes: nodes::Handler::new(
                 db.clone(),
                 dispatcher.clone(),

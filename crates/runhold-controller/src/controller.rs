@@ -68,6 +68,7 @@ use crate::shutdown::{self, Budgets, ShutdownError, StepError, Target};
 use crate::terminal;
 use crate::wsticket;
 
+mod images;
 #[cfg(test)]
 mod tests;
 
@@ -171,6 +172,9 @@ pub enum RunError {
     /// An audit sink of the configuration cannot be built.
     #[error("build audit sinks: {0}")]
     AuditSinks(#[source] audit::sink::SinkConfigError),
+    /// The registry client cannot be built.
+    #[error(transparent)]
+    Registry(#[from] images::RegistryError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
     Shutdown(#[from] ShutdownError),
@@ -230,7 +234,8 @@ async fn serve(
     let sinks = (!sinks.is_empty()).then(|| SinkAuditor::new(sinks, &clock));
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
-    let services = services(config, &clock, database, &clients, sinks);
+    let registry = images::build_registry(config, database, &clock)?;
+    let services = services(config, &clock, database, &clients, sinks, &registry);
     let dispatcher = services.dispatcher.clone();
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
@@ -239,6 +244,17 @@ async fn serve(
     dispatcher.sweep_all_intents(clock.now()).await;
     let background = CancellationToken::new();
     dispatcher.start_intent_sweep(background.clone());
+    // The notifications start here once ported (phase 11), then the startup sweep.
+    images::StartupSweep {
+        engine: services.images.engine(),
+        database: database.clone(),
+        bus: services.images.bus(),
+        hosts: images::registry_hosts(config),
+        stale_after: Duration::try_from(config.maintenance.image_scan.stale_after)
+            .unwrap_or_default(),
+        clock: Arc::clone(&clock),
+    }
+    .start(background.clone());
     tracing::info!(addr = %config.server.addr, "listening");
     let (listener, failure) = match server::listen(&config.server.addr).await {
         Ok(listener) => (Some(listener), None),
@@ -337,6 +353,7 @@ fn services(
     database: &SqlitePool,
     clients: &Resolver,
     sinks: Option<SinkAuditor>,
+    registry: &crate::image::registry::Client,
 ) -> Services {
     let Core {
         bus,
@@ -382,7 +399,22 @@ fn services(
         configs,
         secrets,
     } = api::Resources::new(database, &projector, &reader, &auditor);
+    let engine = Arc::new(images::engine(config, database, registry, &bus, clock));
+    let images = api::images::Handler::new(
+        database.clone(),
+        engine,
+        api::images::ScanRunDiagnostics {
+            bus: Some(bus.clone()),
+            stale_after: Duration::try_from(config.maintenance.image_scan.stale_after)
+                .unwrap_or_default(),
+            registry_hosts: images::registry_hosts(config),
+            budget: api::images::DEFAULT_DIAGNOSTIC_BUDGET,
+            clock: Arc::clone(clock),
+        },
+        body::DEADLINE,
+    );
     Services {
+        images,
         nodes: api::nodes::Handler::new(
             database.clone(),
             dispatcher.clone(),

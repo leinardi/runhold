@@ -102,6 +102,10 @@ impl Recorder for Gauges {
     fn inc_terminal_sessions(&self) {}
 
     fn dec_terminal_sessions(&self) {}
+
+    fn record_image_scan(&self) {}
+
+    fn record_release_check(&self) {}
 }
 
 /// What [`setup`] builds (`hubServerOptions`).

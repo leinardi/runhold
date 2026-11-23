@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO image_update_history (\n               id, target_type, target_id, target_name, image_ref, old_digest, new_digest,\n               outcome, failure_class, failure_detail, actor, started_at, finished_at\n           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 13
+    },
+    "nullable": []
+  },
+  "hash": "20a318f76cb9b36b9419cc550f915c82ebb10c25cbcf127b810ea486a634141b"
+}

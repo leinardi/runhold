@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT image_ref FROM image_release_checks ORDER BY image_ref ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "image_ref",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_release_checks",
+            "name": "image_ref"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "10bf8232c8439ac63e5864af5e01f1ef0af02dcd50cdb84b5752b43a280353f4"
+}

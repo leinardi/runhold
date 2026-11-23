@@ -84,6 +84,10 @@ impl Recorder for Counters {
     fn inc_terminal_sessions(&self) {}
 
     fn dec_terminal_sessions(&self) {}
+
+    fn record_image_scan(&self) {}
+
+    fn record_release_check(&self) {}
 }
 
 /// A hub, its database and a dispatcher on both (`setupHub` plus `dispatcher.New`).

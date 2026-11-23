@@ -36,8 +36,11 @@ use crate::db::repo::image_release_checks::ImageReleaseCheck;
 use crate::db::stamp;
 use crate::image::checkmodel::{RELEASE_STATUS_DISABLED, RELEASE_STATUS_NONE};
 
+mod refresh_run;
 #[cfg(test)]
 mod tests;
+
+pub use self::refresh_run::{RefreshRunJson, refresh_runs};
 
 /// The policy source of an Images-tab row whose users disagree (`SourceMixed`); a per-target
 /// view never reports it.

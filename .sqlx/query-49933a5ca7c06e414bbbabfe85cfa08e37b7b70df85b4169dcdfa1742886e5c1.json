@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO image_checks (\n               image_ref, platform, remote_digest, index_digest,\n               failure_class, failure_detail, last_check_at, last_success_at, anonymous, size_bytes\n           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n           ON CONFLICT(image_ref, platform) DO UPDATE SET\n               remote_digest   = COALESCE(excluded.remote_digest, image_checks.remote_digest),\n               index_digest    = COALESCE(excluded.index_digest, image_checks.index_digest),\n               size_bytes      = CASE\n                                      WHEN excluded.remote_digest IS NULL THEN image_checks.size_bytes\n                                      WHEN excluded.size_bytes IS NOT NULL THEN excluded.size_bytes\n                                      WHEN excluded.remote_digest IS image_checks.remote_digest\n                                          THEN image_checks.size_bytes\n                                      ELSE NULL\n                                  END,\n               failure_class   = excluded.failure_class,\n               failure_detail  = excluded.failure_detail,\n               last_check_at   = excluded.last_check_at,\n               last_success_at = COALESCE(excluded.last_success_at, image_checks.last_success_at),\n               anonymous       = CASE\n                                      WHEN excluded.remote_digest IS NOT NULL THEN excluded.anonymous\n                                      ELSE image_checks.anonymous\n                                  END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "49933a5ca7c06e414bbbabfe85cfa08e37b7b70df85b4169dcdfa1742886e5c1"
+}

@@ -3766,6 +3766,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/services/{serviceId}/refresh-history:
     get:
@@ -3794,6 +3796,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/services/{serviceId}/timeline:
     get:
@@ -3906,6 +3910,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/images/{imageRef}:
     get:
@@ -3939,6 +3945,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/images/refresh-history/failed:
     get:
@@ -3963,6 +3971,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/images/{imageRef}/refresh-history:
     get:
@@ -3996,6 +4006,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/images/check:
     post:
@@ -4005,7 +4017,7 @@ paths:
         If a request body with `ref` is provided, checks only the services and containers whose
         imageRef has that value's base reference — the Images tab's row — each under its own
         reference, and returns an array of per-target results.
-        Without a body (or with `all=true` query param) sweeps all services and
+        Without a body, or with an empty `ref`, sweeps every service and container and
         returns an aggregate summary.
         Requires admin role.
       requestBody:
@@ -4030,12 +4042,16 @@ paths:
                   - type: array
                     items:
                       $ref: "#/components/schemas/ImageCheckResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/services/{serviceId}/logs:
     post:

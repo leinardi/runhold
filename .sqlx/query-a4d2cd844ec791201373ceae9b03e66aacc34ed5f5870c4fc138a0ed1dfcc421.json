@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO image_tag_lists (\n               repository, tags_json, fetched_at, last_success_at,\n               failure_class, failure_detail, next_attempt_at\n           ) VALUES (?, ?, ?, ?, ?, ?, ?)\n           ON CONFLICT(repository) DO UPDATE SET\n               tags_json       = COALESCE(excluded.tags_json, image_tag_lists.tags_json),\n               fetched_at      = excluded.fetched_at,\n               last_success_at = COALESCE(excluded.last_success_at, image_tag_lists.last_success_at),\n               failure_class   = excluded.failure_class,\n               failure_detail  = excluded.failure_detail,\n               next_attempt_at = excluded.next_attempt_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "a4d2cd844ec791201373ceae9b03e66aacc34ed5f5870c4fc138a0ed1dfcc421"
+}

@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT repository AS \"repository!\", tags_json, fetched_at, last_success_at,\n                  failure_class, failure_detail, next_attempt_at\n           FROM image_tag_lists\n           WHERE repository = ?\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "repository!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "repository"
+          }
+        }
+      },
+      {
+        "name": "tags_json",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "tags_json"
+          }
+        }
+      },
+      {
+        "name": "fetched_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "fetched_at"
+          }
+        }
+      },
+      {
+        "name": "last_success_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "last_success_at"
+          }
+        }
+      },
+      {
+        "name": "failure_class",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "failure_class"
+          }
+        }
+      },
+      {
+        "name": "failure_detail",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "failure_detail"
+          }
+        }
+      },
+      {
+        "name": "next_attempt_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_tag_lists",
+            "name": "next_attempt_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fe762296e5b7ee4300d1e58eabc0e346146101d0650c272ffd13a5c4a58f14e4"
+}

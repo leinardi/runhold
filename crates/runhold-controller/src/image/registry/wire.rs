@@ -246,10 +246,7 @@ pub(super) fn network(error: &reqwest::Error) -> Failure {
             untrusted_certificate |= untrusted(rustls);
         }
         if let Some(io) = cause.downcast_ref::<std::io::Error>() {
-            if let Some(rustls) = io
-                .get_ref()
-                .and_then(|inner| inner.downcast_ref::<rustls::Error>())
-            {
+            if let Some(rustls) = rustls_in(io) {
                 untrusted_certificate |= untrusted(rustls);
             }
             temporary |= matches!(
@@ -277,6 +274,15 @@ pub(super) fn network(error: &reqwest::Error) -> Failure {
         untrusted_certificate,
         temporary,
     }
+}
+
+/// The rustls error an `io::Error` carries, however deep: `source()` skips an `io::Error`'s own
+/// payload, and hyper-util wraps rustls's `io::Error` in another.
+fn rustls_in(io: &std::io::Error) -> Option<&rustls::Error> {
+    let inner = io.get_ref()?;
+    inner
+        .downcast_ref::<rustls::Error>()
+        .or_else(|| inner.downcast_ref::<std::io::Error>().and_then(rustls_in))
 }
 
 /// Go's `isTLSError`: an unknown authority or an invalid certificate, but not a host name the

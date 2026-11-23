@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM image_release_checks WHERE image_ref = ? AND checked_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "85784a3862ab5e49ddfa0e15a250dc99bbb6e5aa373ae15ecbee432dda924e71"
+}

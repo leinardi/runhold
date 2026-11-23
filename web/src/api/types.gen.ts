@@ -952,6 +952,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         delete?: never;
@@ -992,6 +993,7 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1135,6 +1137,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1180,6 +1183,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1222,6 +1226,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1267,6 +1272,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         put?: never;
@@ -1288,7 +1294,7 @@ export interface paths {
         put?: never;
         /**
          * Check image digests — per-image or all services
-         * @description If a request body with `ref` is provided, checks only the services and containers whose imageRef has that value's base reference — the Images tab's row — each under its own reference, and returns an array of per-target results. Without a body (or with `all=true` query param) sweeps all services and returns an aggregate summary. Requires admin role.
+         * @description If a request body with `ref` is provided, checks only the services and containers whose imageRef has that value's base reference — the Images tab's row — each under its own reference, and returns an array of per-target results. Without a body, or with an empty `ref`, sweeps every service and container and returns an aggregate summary. Requires admin role.
          */
         post: {
             parameters: {
@@ -1315,9 +1321,11 @@ export interface paths {
                         "application/json": components["schemas"]["ImageCheckSummary"] | components["schemas"]["ImageCheckResult"][];
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
             };
         };
         delete?: never;

@@ -99,6 +99,52 @@ pub async fn read_optional_value(
     Read { value, close }
 }
 
+/// Reads the first JSON value of `body` as a plain `json.NewDecoder(body).Decode` reads it, with no
+/// cap and no `More()`: the bytes after the value are never looked at, so trailing data passes
+/// (the images check's body). A body that holds no value, or one Go's scanner refuses, is
+/// [`JsonBodyError::Invalid`].
+pub async fn read_leading_value(body: Body, deadline: Instant) -> Read<Vec<u8>> {
+    let mut body = std::pin::pin!(body);
+    let mut read = BytesMut::new();
+    let end = loop {
+        let frame = match timeout_at(deadline, body.as_mut().frame()).await {
+            Err(_elapsed) => break End::Failed,
+            Ok(None) => break End::Eof,
+            Ok(Some(Err(_))) => break End::Failed,
+            Ok(Some(Ok(frame))) => frame,
+        };
+        let Ok(data) = frame.into_data() else {
+            continue;
+        };
+        read.extend_from_slice(&data);
+        match scan(&read) {
+            Scan::Syntax => {
+                return Read {
+                    value: Err(JsonBodyError::Invalid),
+                    close: false,
+                };
+            }
+            Scan::Complete { end } => {
+                return Read {
+                    value: Ok(read.get(..end).unwrap_or(&read).to_vec()),
+                    close: false,
+                };
+            }
+            Scan::Partial { .. } => {}
+        }
+    };
+    let value = match scan(&read) {
+        Scan::Partial {
+            complete_at_eof: true,
+        } if end == End::Eof => Ok(read.to_vec()),
+        Scan::Complete { .. } | Scan::Partial { .. } | Scan::Syntax => Err(JsonBodyError::Invalid),
+    };
+    Read {
+        value,
+        close: end != End::Eof,
+    }
+}
+
 /// The value [`read_value`] reads, whether the connection must close, and whether the body ended
 /// holding only white space.
 async fn read_first(

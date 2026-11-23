@@ -68,6 +68,7 @@ mod digest_refresh;
 mod inspect;
 mod legacy_networks;
 mod prune;
+mod release;
 mod resource_consumers;
 mod resource_removal;
 mod stats;
@@ -302,6 +303,14 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestDigestRefresh_SwarmService",
         run: |test| Box::pin(digest_refresh::swarm_service(test)),
+    },
+    Test {
+        name: "TestRelease_Detection",
+        run: |test| Box::pin(release::detection(test)),
+    },
+    Test {
+        name: "TestRelease_PrivateRegistry",
+        run: |test| Box::pin(release::private_registry(test)),
     },
     Test {
         name: "TestPrune_NodeOnRequest",

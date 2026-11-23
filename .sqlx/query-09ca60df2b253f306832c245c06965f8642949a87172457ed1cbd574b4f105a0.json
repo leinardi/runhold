@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO image_release_checks (\n               image_ref, repository, running_tag, status,\n               latest_patch, latest_minor, latest_major, candidates_json,\n               checked_at, last_success_at, failure_class, failure_detail\n           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n           ON CONFLICT(image_ref) DO UPDATE SET\n               repository      = excluded.repository,\n               running_tag     = excluded.running_tag,\n               status          = excluded.status,\n               latest_patch    = excluded.latest_patch,\n               latest_minor    = excluded.latest_minor,\n               latest_major    = excluded.latest_major,\n               candidates_json = excluded.candidates_json,\n               checked_at      = excluded.checked_at,\n               last_success_at = COALESCE(excluded.last_success_at,\n                                          image_release_checks.last_success_at),\n               failure_class   = excluded.failure_class,\n               failure_detail  = excluded.failure_detail",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "09ca60df2b253f306832c245c06965f8642949a87172457ed1cbd574b4f105a0"
+}

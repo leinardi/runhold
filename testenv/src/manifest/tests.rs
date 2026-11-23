@@ -66,7 +66,8 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// inspect, stats and log stream routes, and the four action tests, the roles test and the
 /// Compose projection that M5 phase 6's restarts, stops and removals let pass, and the registry
 /// client's own test M5 phase 7 adds, which starts no controller process but runs the
-/// controller's registry client in the suite (finding 164).
+/// controller's registry client in the suite (finding 164), and the two release-detection tests
+/// M5 phase 8 ports with the image routes (finding 165).
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -94,6 +95,8 @@ fn the_shipped_manifest_parses() {
         "TestLogs_ServiceUnreadableDriver",
         "TestLogs_TailSinceUntilAndDriver",
         "TestRegistry_PrivateRegistryClient",
+        "TestRelease_Detection",
+        "TestRelease_PrivateRegistry",
         "TestResources_ComposeProjectCountedOnce",
         "TestResources_ConsumerInventory",
         "TestStats_NoCgroupAccounting",

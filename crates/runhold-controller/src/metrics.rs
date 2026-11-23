@@ -25,7 +25,7 @@
 
 use jiff::Timestamp;
 
-/// The metric calls of the agent hub, the dispatcher and the terminal manager.
+/// The metric calls of the agent hub, the dispatcher, the terminal manager and the image checks.
 pub trait Recorder: Send + Sync + std::fmt::Debug {
     /// `SetAgentConnected`: the agent's session went up or down.
     fn set_agent_connected(&self, agent_id: &str, connected: bool);
@@ -39,6 +39,10 @@ pub trait Recorder: Send + Sync + std::fmt::Debug {
     fn inc_terminal_sessions(&self);
     /// `DecTerminalSessions`: a terminal session ended.
     fn dec_terminal_sessions(&self);
+    /// `RecordImageScan`: one registry image check ran.
+    fn record_image_scan(&self);
+    /// `RecordReleaseCheck`: release detection answered one image reference.
+    fn record_release_check(&self);
 }
 
 /// A recorder that records nothing.
@@ -57,4 +61,8 @@ impl Recorder for Noop {
     fn inc_terminal_sessions(&self) {}
 
     fn dec_terminal_sessions(&self) {}
+
+    fn record_image_scan(&self) {}
+
+    fn record_release_check(&self) {}
 }

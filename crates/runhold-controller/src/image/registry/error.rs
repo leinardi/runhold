@@ -110,6 +110,14 @@ impl Error {
     }
 }
 
+#[cfg(test)]
+impl Error {
+    /// A failure of `kind` saying `text`, as a test double of the client returns one.
+    pub(crate) fn for_tests(kind: Kind, text: &str) -> Self {
+        Self::new(kind, text.to_owned())
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.text)

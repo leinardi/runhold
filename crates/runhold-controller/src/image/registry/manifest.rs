@@ -24,6 +24,9 @@ use std::collections::HashMap;
 
 use reqwest::header::ACCEPT;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
+
+use super::go_json::{self, Shape};
 use sha2::{Digest as _, Sha256};
 
 use super::error::Failure;
@@ -231,22 +234,60 @@ pub(super) struct IndexManifest {
     subject: Option<Descriptor>,
 }
 
-/// The first JSON value of `bytes`, as `json.NewDecoder(r).Decode` reads it (trailing data is
-/// never read).
-fn decode_first<T: for<'de> Deserialize<'de> + Default>(
+/// `v1.Platform`'s keys.
+const PLATFORM: Shape = Shape::Object(&[
+    ("architecture", Shape::Leaf),
+    ("os", Shape::Leaf),
+    ("os.version", Shape::Leaf),
+    ("os.features", Shape::Leaf),
+    ("variant", Shape::Leaf),
+    ("features", Shape::Leaf),
+]);
+
+/// `v1.Descriptor`'s keys.
+const DESCRIPTOR: Shape = Shape::Object(&[
+    ("mediaType", Shape::Leaf),
+    ("size", Shape::Leaf),
+    ("digest", Shape::Leaf),
+    ("data", Shape::Leaf),
+    ("urls", Shape::Leaf),
+    ("annotations", Shape::Leaf),
+    ("platform", PLATFORM),
+    ("artifactType", Shape::Leaf),
+]);
+
+/// `v1.Manifest`'s keys.
+const MANIFEST: Shape = Shape::Object(&[
+    ("schemaVersion", Shape::Leaf),
+    ("mediaType", Shape::Leaf),
+    ("config", DESCRIPTOR),
+    ("layers", Shape::Array(&DESCRIPTOR)),
+    ("annotations", Shape::Leaf),
+    ("subject", DESCRIPTOR),
+]);
+
+/// `v1.IndexManifest`'s keys.
+const INDEX: Shape = Shape::Object(&[
+    ("schemaVersion", Shape::Leaf),
+    ("mediaType", Shape::Leaf),
+    ("manifests", Shape::Array(&DESCRIPTOR)),
+    ("annotations", Shape::Leaf),
+    ("subject", DESCRIPTOR),
+]);
+
+/// The first JSON value of `bytes` as `T`, as `json.NewDecoder(r).Decode` reads it: keys
+/// matched as `encoding/json` matches them, trailing data never read, an empty body `EOF`.
+fn decode_first<T: DeserializeOwned + Default>(
     bytes: &[u8],
+    shape: Shape,
 ) -> Result<T, serde_json::Error> {
-    // A `null` decodes into nothing, leaving the zero value, as in Go.
-    serde_json::Deserializer::from_slice(bytes)
-        .into_iter::<Option<T>>()
-        .next()
-        .unwrap_or_else(|| serde_json::from_slice(b""))
-        .map(Option::unwrap_or_default)
+    go_json::decode_first(bytes, shape)
+        .unwrap_or_else(|| serde_json::from_slice::<()>(b"").map(|()| T::default()))
 }
 
 /// `v1.ParseIndexManifest`.
 pub(super) fn parse_index(bytes: &[u8]) -> Result<IndexManifest, Failure> {
-    decode_first(bytes).map_err(|error| Failure::message(error.to_string()))
+    decode_first(bytes, INDEX).map_err(|error| Failure::message(error.to_string()))
 }
 
 /// `descriptorSize` of a fetched image manifest: the config blob plus every layer, or 0 when
@@ -260,7 +301,7 @@ pub(super) fn image_size(fetched: &Fetched) -> i64 {
     {
         return 0;
     }
-    decode_first::<Manifest>(&fetched.bytes).map_or(0, |manifest| {
+    decode_first::<Manifest>(&fetched.bytes, MANIFEST).map_or(0, |manifest| {
         manifest
             .layers
             .unwrap_or_default()

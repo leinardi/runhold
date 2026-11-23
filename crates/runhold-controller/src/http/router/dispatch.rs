@@ -25,7 +25,7 @@ use http::Request;
 use http::request::Parts;
 use service_kit::http::Peer;
 
-use super::{Action, Group, Handler, Live, Route};
+use super::{Action, Group, Handler, Image, Live, Route};
 use crate::api::Services;
 use crate::api::common::{self, Mutation, Response};
 use crate::auth::identity::{Identity, Role};
@@ -81,6 +81,7 @@ pub(super) async fn run(
         Handler::WorkloadsGet => services.workloads.get(first_param(route, &head)).await,
         Handler::ContainersList => services.containers.list(head.uri.query()).await,
         Handler::ContainersGet => services.containers.get(first_param(route, &head)).await,
+        Handler::Image(image) => run_image(image, route, services, head, body).await,
         Handler::Live(live) => {
             let id = first_param(route, &head);
             run_live(live, services, id, head.uri.query(), body).await
@@ -139,6 +140,35 @@ pub(super) async fn run(
 }
 
 /// Runs the [`Live`] route `live` on `id`, its first path parameter.
+/// An image route.
+async fn run_image(
+    image: Image,
+    route: &Route,
+    services: &Services,
+    head: Parts,
+    body: Body,
+) -> Response {
+    let images = &services.images;
+    match image {
+        Image::List => images.list(head.uri.query()).await,
+        Image::GetOrHistory => images.get_or_history(route.wildcard(head.uri.path())).await,
+        Image::RefreshHistory => {
+            images
+                .refresh_history_by_param(first_param(route, &head))
+                .await
+        }
+        Image::RefreshHistoryFailed => images.refresh_history_failed().await,
+        Image::ServiceRefreshHistory => {
+            services
+                .services
+                .refresh_history(first_param(route, &head))
+                .await
+        }
+        Image::Check => images.check_all(&head.headers, body).await,
+        Image::ServiceCheck => images.check_service(first_param(route, &head)).await,
+    }
+}
+
 async fn run_live(
     live: Live,
     services: &Services,

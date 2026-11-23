@@ -23,7 +23,7 @@
 
 use http::Method;
 
-use super::{Action, Group, Handler, Live, Methods, Phase, Route, TableOptions};
+use super::{Action, Group, Handler, Image, Live, Methods, Phase, Route, TableOptions};
 use crate::auth::identity::Role;
 
 /// The API mount.
@@ -191,20 +191,32 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get("/api/audit", Protected, Handler::AuditList),
         get("/api/audit/export", Protected, Handler::AuditExport),
         get("/api/audit/{operationId}", Protected, Handler::AuditGet),
-        get("/api/images", Protected, Pending(M5)),
-        get("/api/images/*", Protected, Pending(M5)),
+        get("/api/images", Protected, Handler::Image(Image::List)),
+        get(
+            "/api/images/*",
+            Protected,
+            Handler::Image(Image::GetOrHistory),
+        ),
         get(
             "/api/images/{imageRef}/refresh-history",
             Protected,
-            Pending(M5),
+            Handler::Image(Image::RefreshHistory),
         ),
-        get("/api/services/{id}/refresh-history", Protected, Pending(M5)),
+        get(
+            "/api/services/{id}/refresh-history",
+            Protected,
+            Handler::Image(Image::ServiceRefreshHistory),
+        ),
         get(
             "/api/services/{id}/timeline",
             Protected,
             Handler::ServicesTimeline,
         ),
-        get("/api/images/refresh-history/failed", Protected, Pending(M5)),
+        get(
+            "/api/images/refresh-history/failed",
+            Protected,
+            Handler::Image(Image::RefreshHistoryFailed),
+        ),
         get("/api/quarantines", Protected, Handler::QuarantinesList),
         get("/api/problems", Protected, Pending(M5)),
         get("/api/jobs", Protected, Pending(M5)),
@@ -263,8 +275,12 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Admin,
             Handler::Action(Action::SecretsRemove),
         ),
-        post("/api/images/check", Admin, Pending(M5)),
-        post("/api/services/{id}/check", Admin, Pending(M5)),
+        post("/api/images/check", Admin, Handler::Image(Image::Check)),
+        post(
+            "/api/services/{id}/check",
+            Admin,
+            Handler::Image(Image::ServiceCheck),
+        ),
         post("/api/agents/{agentId}/revoke", Admin, Handler::AgentsRevoke),
         post("/api/jobs/{jobName}/run", Admin, Pending(M5)),
         post("/api/nodes/{id}/prune/plan", Admin, Pending(M5)),

@@ -31,6 +31,7 @@ mod backoff_db;
 mod challenge;
 mod credentials;
 mod error;
+mod go_json;
 mod manifest;
 mod name;
 mod session;

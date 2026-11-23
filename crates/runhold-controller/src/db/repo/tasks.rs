@@ -88,6 +88,45 @@ pub async fn list_tasks(db: impl SqliteExecutor<'_>) -> Result<Vec<Task>, sqlx::
     .await
 }
 
+/// The latest task of each slot of one service (`ListCurrentTasksByService`): per slot (a global
+/// service's task is its own slot) the task not shutting down first, then the latest collected;
+/// by slot, slotless last, then task ID.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_current_tasks_by_service(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"WITH ranked AS (
+               SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+                      current_state, desired_state, error, exit_code, container_id, collected_at,
+                      created_at, started_at, finished_at, version,
+                      ROW_NUMBER() OVER (
+                          PARTITION BY COALESCE(CAST(slot AS TEXT), 't_' || task_id) ORDER BY
+                          CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
+                          collected_at DESC
+                      ) AS rn
+               FROM tasks
+               WHERE service_id = ?
+           )
+           SELECT id AS "id!", task_id AS "task_id!", service_id, node_id, agent_id, slot,
+                  image_ref AS "image_ref!", image_digest, current_state AS "current_state!",
+                  desired_state AS "desired_state!", error, exit_code, container_id,
+                  collected_at AS "collected_at!", created_at, started_at, finished_at,
+                  version AS "version!"
+           FROM ranked
+           WHERE rn = 1
+           ORDER BY slot ASC NULLS LAST, task_id ASC"#,
+        service_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// Every failed or rejected task, the latest to finish first, unfinished ones last
 /// (`ListFailedTasks`).
 ///

@@ -16,10 +16,12 @@
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
-//! The image-check vocabulary the controller reads back: what a check row means
-//! ([`checkmodel`], Go's `imagecheck/checkmodel`) and the update state a surface derives from it
-//! ([`state`], Go's `imagestate`). The engine that runs the checks arrives with its own phase.
+//! Image checks: the engine that resolves digests and detects releases ([`check`], Go's
+//! `imagecheck`), what a check row means ([`checkmodel`]), the update state a surface derives
+//! from it ([`state`], Go's `imagestate`), the registry client ([`registry`]) and the version
+//! comparison release detection reads ([`semver_tag`]).
 
+pub mod check;
 pub mod checkmodel;
 pub mod registry;
 pub mod semver_tag;

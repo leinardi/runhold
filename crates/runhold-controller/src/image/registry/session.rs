@@ -31,6 +31,8 @@ use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, LOCATION, REFERER, USER_AGENT};
 use serde::Deserialize;
+
+use super::go_json::{self, Shape};
 use tokio::sync::oneshot;
 
 use super::challenge::{self, Challenge};
@@ -91,6 +93,14 @@ struct Issued {
     )]
     expires_in: Option<i64>,
 }
+
+/// `transport.Token`'s keys.
+const ISSUED: Shape = Shape::Object(&[
+    ("token", Shape::Leaf),
+    ("access_token", Shape::Leaf),
+    ("refresh_token", Shape::Leaf),
+    ("expires_in", Shape::Leaf),
+]);
 
 /// What the requests authenticate with (`authn.AuthConfig` as the transports read it).
 #[derive(Debug, Clone, Default)]
@@ -380,7 +390,7 @@ impl Bearer {
                 self.refresh_basic(session, &login, &scopes).await
             }
         }?;
-        let token: Issued = serde_json::from_slice(&content)
+        let token: Issued = go_json::unmarshal(&content, ISSUED)
             .map_err(|error| Failure::message(error.to_string()))?;
         let access = token.access_token.filter(|token| !token.is_empty());
         let bearer = access.or(token.token).filter(|token| !token.is_empty());

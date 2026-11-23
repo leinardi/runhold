@@ -16,11 +16,14 @@
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
-//! `image_checks`: the latest registry check per resolved reference and platform
-//! (`db.ImageCheck`). The read the services and workloads handlers make is here; the writes
-//! arrive with the engine (M5 phase 8).
+//! `image_checks` (`queries_image_checks.go`, `queries/image_checks.sql`): the latest registry
+//! check per resolved reference and platform (`db.ImageCheck`), written by the image-check engine
+//! and read by every surface that shows an image's state.
 
 use sqlx::SqliteExecutor;
+
+#[cfg(test)]
+mod tests;
 
 /// One platform's latest check of a resolved reference (`db.ImageCheck`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -64,4 +67,151 @@ pub async fn list_image_checks(
     )
     .fetch_all(db)
     .await
+}
+
+/// One check to record (`UpsertImageCheckParams`). The upsert decides what the row keeps of the
+/// previous one: a failed check leaves the digests, the last success, `anonymous` and the size as
+/// they were; a successful one without a size keeps the stored size only while the digest is the
+/// same.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpsertImageCheck {
+    /// The resolved reference.
+    pub image_ref: String,
+    /// `os/arch[/variant]`.
+    pub platform: String,
+    /// The resolved digest; `None` on a failed check.
+    pub remote_digest: Option<String>,
+    /// The index digest above it.
+    pub index_digest: Option<String>,
+    /// The failure class, `None` on success.
+    pub failure_class: Option<String>,
+    /// The failure's detail.
+    pub failure_detail: Option<String>,
+    /// This attempt, Unix seconds.
+    pub last_check_at: i64,
+    /// This attempt when it succeeded.
+    pub last_success_at: Option<i64>,
+    /// Whether a successful resolution matched no credential.
+    pub anonymous: bool,
+    /// The size the registry declared, when this check established one.
+    pub size_bytes: Option<i64>,
+}
+
+/// Records one check (`UpsertImageCheck`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn upsert_image_check(
+    db: impl SqliteExecutor<'_>,
+    check: &UpsertImageCheck,
+) -> Result<(), sqlx::Error> {
+    let anonymous = i64::from(check.anonymous);
+    sqlx::query!(
+        r#"INSERT INTO image_checks (
+               image_ref, platform, remote_digest, index_digest,
+               failure_class, failure_detail, last_check_at, last_success_at, anonymous, size_bytes
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(image_ref, platform) DO UPDATE SET
+               remote_digest   = COALESCE(excluded.remote_digest, image_checks.remote_digest),
+               index_digest    = COALESCE(excluded.index_digest, image_checks.index_digest),
+               size_bytes      = CASE
+                                      WHEN excluded.remote_digest IS NULL THEN image_checks.size_bytes
+                                      WHEN excluded.size_bytes IS NOT NULL THEN excluded.size_bytes
+                                      WHEN excluded.remote_digest IS image_checks.remote_digest
+                                          THEN image_checks.size_bytes
+                                      ELSE NULL
+                                  END,
+               failure_class   = excluded.failure_class,
+               failure_detail  = excluded.failure_detail,
+               last_check_at   = excluded.last_check_at,
+               last_success_at = COALESCE(excluded.last_success_at, image_checks.last_success_at),
+               anonymous       = CASE
+                                      WHEN excluded.remote_digest IS NOT NULL THEN excluded.anonymous
+                                      ELSE image_checks.anonymous
+                                  END"#,
+        check.image_ref,
+        check.platform,
+        check.remote_digest,
+        check.index_digest,
+        check.failure_class,
+        check.failure_detail,
+        check.last_check_at,
+        check.last_success_at,
+        anonymous,
+        check.size_bytes,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// One platform's check of a reference (`GetImageCheck`); `None` when there is none.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_image_check(
+    db: impl SqliteExecutor<'_>,
+    image_ref: &str,
+    platform: &str,
+) -> Result<Option<ImageCheck>, sqlx::Error> {
+    sqlx::query_as!(
+        ImageCheck,
+        r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
+                  last_check_at, last_success_at, anonymous, size_bytes
+           FROM image_checks
+           WHERE image_ref = ? AND platform = ?
+           LIMIT 1"#,
+        image_ref,
+        platform,
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Every platform's check of one resolved reference (`ListImageChecksForRef`), in no order Go
+/// names: the rows as SQLite returns them, by key.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_image_checks_for_ref(
+    db: impl SqliteExecutor<'_>,
+    image_ref: &str,
+) -> Result<Vec<ImageCheck>, sqlx::Error> {
+    sqlx::query_as!(
+        ImageCheck,
+        r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
+                  last_check_at, last_success_at, anonymous, size_bytes
+           FROM image_checks
+           WHERE image_ref = ?"#,
+        image_ref,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Deletes one platform's row only when nothing refreshed it at or after `not_refreshed_since`
+/// (`DeleteImageCheckIfNotRefreshed`): reconciliation decides from a list read earlier, and the
+/// predicate makes that decision atomic with the delete.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn delete_image_check_if_not_refreshed(
+    db: impl SqliteExecutor<'_>,
+    image_ref: &str,
+    platform: &str,
+    not_refreshed_since: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM image_checks WHERE image_ref = ? AND platform = ? AND last_check_at < ?",
+        image_ref,
+        platform,
+        not_refreshed_since,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }

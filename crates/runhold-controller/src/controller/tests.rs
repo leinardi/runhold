@@ -180,7 +180,9 @@ async fn started(sinks: Option<SinkAuditor>) -> (Controller, SocketAddr) {
     let database = db::testing::memory().await;
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
-    let services = services(&config, &clock, &database, &clients, sinks);
+    let registry =
+        super::images::build_registry(&config, &database, &clock).expect("a registry client");
+    let services = services(&config, &clock, &database, &clients, sinks, &registry);
     let listener = server::listen("127.0.0.1:0")
         .await
         .expect("a loopback listener");

@@ -38,9 +38,9 @@ use sqlx::SqlitePool;
 use self::forensics::{ForensicsJson, Lookups, TransitionJson};
 use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
-use crate::audit::Auditor;
-use crate::db::repo::service_update_transitions;
+use crate::audit::{Auditor, TargetType};
 use crate::db::repo::services::{self, Service};
+use crate::db::repo::{image_update_history, service_update_transitions};
 use crate::db::stamp;
 use crate::image::{checkmodel, state};
 use crate::inventory::runtime_stats::Sampler;
@@ -179,6 +179,25 @@ impl Handler {
         let mut record = self.service_json(&row, &lookups);
         record.forensics.transitions = transitions;
         common::json("encode service", &record)
+    }
+
+    /// `GET /api/services/{id}/refresh-history` (`RefreshHistory`): the service's digest-refresh
+    /// runs, newest first.
+    pub async fn refresh_history(&self, service_id: &str) -> Response {
+        match image_update_history::list_image_update_runs_by_target(
+            &self.db,
+            TargetType::Service.as_str(),
+            service_id,
+        )
+        .await
+        {
+            Ok(runs) => {
+                let items = release_view::refresh_runs(runs);
+                let total = items.len();
+                common::list("encode refresh history response", items, total)
+            }
+            Err(error) => common::internal("list refresh runs for service", &error),
+        }
     }
 
     /// `GET /api/services/{id}/timeline` (`Timeline`).

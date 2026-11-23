@@ -34,3 +34,5 @@ TestActions_ProtectLabel
 TestActions_ContainerLifecycle
 TestActions_ResourceRemoval
 TestRegistry_PrivateRegistryClient
+TestRelease_Detection
+TestRelease_PrivateRegistry

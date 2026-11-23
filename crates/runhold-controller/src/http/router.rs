@@ -111,6 +111,8 @@ pub enum Handler {
     ContainersList,
     /// `GET /api/containers/{id}`.
     ContainersGet,
+    /// An image route: the tracked images, their refresh history and the checks.
+    Image(Image),
     /// A route that reaches an agent at request time.
     Live(Live),
     /// An admin's runtime action on one object, dispatched to an agent and audited.
@@ -159,6 +161,25 @@ pub enum Handler {
     DebugAudit,
     /// Not ported yet: 501 `not_implemented`.
     Pending(Phase),
+}
+
+/// An image route (`api/images`, and the two under `/api/services/{id}` it serves).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Image {
+    /// `GET /api/images`.
+    List,
+    /// `GET /api/images/*`: an image's row, or its history.
+    GetOrHistory,
+    /// `GET /api/images/{imageRef}/refresh-history`.
+    RefreshHistory,
+    /// `GET /api/images/refresh-history/failed`.
+    RefreshHistoryFailed,
+    /// `GET /api/services/{id}/refresh-history`.
+    ServiceRefreshHistory,
+    /// `POST /api/images/check`.
+    Check,
+    /// `POST /api/services/{id}/check`.
+    ServiceCheck,
 }
 
 /// The routes that reach an agent at request time rather than read the inventory: the inspects,
@@ -340,6 +361,19 @@ impl Route {
             .filter(|(segment, _)| matches!(segment, Segment::Param))
             .map(|(_, part)| part)
             .collect()
+    }
+
+    /// The path's tail the pattern's trailing `*` matches, still escaped (chi's `URLParam("*")`);
+    /// empty for a pattern without one.
+    fn wildcard<'path>(&self, path: &'path str) -> &'path str {
+        if self.segments.last() != Some(&Segment::Wildcard) {
+            return "";
+        }
+        path.strip_prefix('/')
+            .unwrap_or(path)
+            .splitn(self.segments.len(), '/')
+            .nth(self.segments.len() - 1)
+            .unwrap_or_default()
     }
 
     /// chi's order between two patterns that can match the same path.
