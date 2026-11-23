@@ -29,6 +29,7 @@ use sqlx::SqlitePool;
 
 use super::common::Response;
 
+pub(crate) mod actions;
 pub(crate) mod resources;
 
 /// A fixed view of the cluster (`apitest.Presence` and `apitest.NoSessions`): with
@@ -138,11 +139,67 @@ pub(crate) struct Asked {
 /// Answers the next action request `client` reads with `inline` as its output, and hands back
 /// what it was asked (`apitest.AnswerOnce`).
 pub(crate) fn answer_once(
-    mut client: crate::hub::testing::Client,
+    client: crate::hub::testing::Client,
     inline: Vec<u8>,
 ) -> tokio::task::JoinHandle<Asked> {
+    use runhold_protocol::wire::{ActionResultPayload, ActionStatus, OutputRef};
+    answer_with(
+        client,
+        ActionResultPayload {
+            status: ActionStatus::Success,
+            output_ref: Some(OutputRef {
+                inline,
+                ..OutputRef::default()
+            }),
+            ..ActionResultPayload::default()
+        },
+    )
+}
+
+/// Answers the next action request with a failure carrying `code` and `message`
+/// (`apitest.FailOnce`).
+pub(crate) fn fail_once(
+    client: crate::hub::testing::Client,
+    code: runhold_protocol::wire::ErrorCode,
+    message: &str,
+) -> tokio::task::JoinHandle<Asked> {
+    use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ErrorPayload};
+    answer_with(
+        client,
+        ActionResultPayload {
+            status: ActionStatus::Failure,
+            error: Some(ErrorPayload {
+                code,
+                message: message.to_owned(),
+            }),
+            ..ActionResultPayload::default()
+        },
+    )
+}
+
+/// Answers the next action request with a failure that says nothing
+/// (`apitest.FailOnceWithoutDetail`).
+pub(crate) fn fail_once_without_detail(
+    client: crate::hub::testing::Client,
+) -> tokio::task::JoinHandle<Asked> {
+    use runhold_protocol::wire::{ActionResultPayload, ActionStatus};
+    answer_with(
+        client,
+        ActionResultPayload {
+            status: ActionStatus::Failure,
+            ..ActionResultPayload::default()
+        },
+    )
+}
+
+/// Answers the next action request `client` reads with `answer`, under the request's operation,
+/// and hands back what it was asked.
+pub(crate) fn answer_with(
+    mut client: crate::hub::testing::Client,
+    mut answer: runhold_protocol::wire::ActionResultPayload,
+) -> tokio::task::JoinHandle<Asked> {
     use crate::hub::testing::{self, SESSION_WAIT};
-    use runhold_protocol::wire::{ActionResultPayload, ActionStatus, MessageType, OutputRef};
+    use runhold_protocol::wire::MessageType;
     tokio::spawn(async move {
         let request = loop {
             let envelope = testing::read(&mut client, SESSION_WAIT).await;
@@ -157,14 +214,7 @@ pub(crate) fn answer_once(
                 .map_or("null", serde_json::value::RawValue::get),
         )
         .expect("a payload");
-        let answer = ActionResultPayload {
-            status: ActionStatus::Success,
-            output_ref: Some(OutputRef {
-                inline,
-                ..OutputRef::default()
-            }),
-            ..ActionResultPayload::default()
-        };
+        answer.operation_id.clone_from(&request.id);
         testing::write(
             &mut client,
             &testing::envelope(MessageType::ActionResult, &request.id, &answer),

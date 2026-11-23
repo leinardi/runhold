@@ -1,0 +1,278 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", node_id, agent_id, hostname, role, availability, status,\n                  manager_status, engine_version, os, arch, addr, labels, cpu_count, mem_bytes,\n                  last_seen_at, last_prune_at, last_prune_result, collected_at, version,\n                  removed_at, membership_confirmed_at\n           FROM nodes\n           WHERE agent_id = ?\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "node_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "name": "agent_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "name": "hostname",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "hostname"
+          }
+        }
+      },
+      {
+        "name": "role",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "name": "availability",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "availability"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "manager_status",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "manager_status"
+          }
+        }
+      },
+      {
+        "name": "engine_version",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "engine_version"
+          }
+        }
+      },
+      {
+        "name": "os",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "os"
+          }
+        }
+      },
+      {
+        "name": "arch",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "arch"
+          }
+        }
+      },
+      {
+        "name": "addr",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "addr"
+          }
+        }
+      },
+      {
+        "name": "labels",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "labels"
+          }
+        }
+      },
+      {
+        "name": "cpu_count",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "cpu_count"
+          }
+        }
+      },
+      {
+        "name": "mem_bytes",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "mem_bytes"
+          }
+        }
+      },
+      {
+        "name": "last_seen_at",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "name": "last_prune_at",
+        "ordinal": 16,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "last_prune_at"
+          }
+        }
+      },
+      {
+        "name": "last_prune_result",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "last_prune_result"
+          }
+        }
+      },
+      {
+        "name": "collected_at",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "collected_at"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "ordinal": 19,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "name": "removed_at",
+        "ordinal": 20,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "removed_at"
+          }
+        }
+      },
+      {
+        "name": "membership_confirmed_at",
+        "ordinal": 21,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "membership_confirmed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "23acb77eaf2862c94b6560c556b4c4d30f829c23be700fea6469ea46cb62136b"
+}

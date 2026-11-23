@@ -376,6 +376,12 @@ fn services(
         dispatcher: dispatcher.clone(),
         router: Router::new(Arc::new(hub.clone()) as Arc<dyn Presence>),
     };
+    let api::Resources {
+        networks,
+        volumes,
+        configs,
+        secrets,
+    } = api::Resources::new(database, &projector, &reader, &auditor);
     Services {
         nodes: api::nodes::Handler::new(
             database.clone(),
@@ -388,11 +394,12 @@ fn services(
             dispatcher.clone(),
             Some(projector.clone()),
             Arc::clone(clock),
-        ),
-        networks: api::networks::Handler::new(database.clone(), projector.clone(), reader.clone()),
-        volumes: api::volumes::Handler::new(database.clone(), projector.clone(), reader.clone()),
-        configs: api::configs::Handler::new(database.clone(), projector.clone(), reader.clone()),
-        secrets: api::secrets::Handler::new(database.clone(), projector.clone(), reader.clone()),
+        )
+        .with_auditor(auditor.clone()),
+        networks,
+        volumes,
+        configs,
+        secrets,
         logs: api::logs::Handler::new(
             database.clone(),
             hub.clone(),
@@ -413,7 +420,8 @@ fn services(
             config.image.label_defaults(),
             reader,
             Arc::clone(clock),
-        ),
+        )
+        .with_auditor(auditor.clone()),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
         quarantines: api::quarantines::Handler::new(
             database.clone(),

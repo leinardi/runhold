@@ -177,6 +177,42 @@ async fn the_agent_reads_answer_as_the_contract_says() {
     }
 }
 
+/// The restarts, the stop and the removals over the seeded rows, with no agent connected: every
+/// refusal they answer (the missing agent, the agent known but not connected, the missing
+/// `agentId`, the unknown object, the unproven safety) is one the contract documents.
+#[tokio::test]
+async fn the_actions_answer_as_the_contract_says() {
+    let (router, _) = seeded().await;
+    for (method, path, status) in [
+        ("POST", "/api/services/svc-fixture/restart", 502),
+        ("DELETE", "/api/services/svc-fixture", 502),
+        ("POST", "/api/services/missing/restart", 404),
+        // The container's agent is known but not connected: Go's `WriteDispatchError` default.
+        ("POST", "/api/containers/ctr-fixture/restart", 500),
+        ("POST", "/api/containers/ctr-fixture/stop", 500),
+        ("DELETE", "/api/containers/ctr-fixture", 500),
+        ("DELETE", "/api/containers/missing", 404),
+        ("DELETE", "/api/networks/net-fixture", 409),
+        ("DELETE", "/api/volumes/vol-fixture", 400),
+        (
+            "DELETE",
+            "/api/volumes/vol-fixture?agentId=11111111-1111-4111-8111-111111111111",
+            409,
+        ),
+        ("DELETE", "/api/configs/cfg-fixture", 409),
+        ("DELETE", "/api/secrets/sec-fixture", 409),
+        ("DELETE", "/api/secrets/missing", 404),
+    ] {
+        // `checked` fails the test on the first answer the contract refuses.
+        let answer = call(&router, method, path).await;
+        assert_eq!(
+            answer.status.as_u16(),
+            status,
+            "{method} {path}: {answer:?}"
+        );
+    }
+}
+
 /// Go: `TestOpenAPIResponseKeys`
 #[tokio::test]
 async fn the_listed_reads_carry_only_declared_keys() {

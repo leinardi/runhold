@@ -25,9 +25,9 @@ use http::Request;
 use http::request::Parts;
 use service_kit::http::Peer;
 
-use super::{Group, Handler, Live, Route};
+use super::{Action, Group, Handler, Live, Route};
 use crate::api::Services;
-use crate::api::common::{self, Response};
+use crate::api::common::{self, Mutation, Response};
 use crate::auth::identity::{Identity, Role};
 use crate::http::auth::{self, Authenticator};
 use crate::http::{Rejection, meta};
@@ -84,6 +84,11 @@ pub(super) async fn run(
         Handler::Live(live) => {
             let id = first_param(route, &head);
             run_live(live, services, id, head.uri.query(), body).await
+        }
+        Handler::Action(action) => {
+            let mutation = Mutation::of(identity.as_ref(), &head.headers, head.uri.query());
+            let id = first_param(route, &head);
+            run_action(action, services, mutation, id, head.uri.query()).await
         }
         Handler::NetworksList => services.networks.list(head.uri.query()).await,
         Handler::NetworksGet => services.networks.get(first_param(route, &head)).await,
@@ -156,6 +161,27 @@ async fn run_live(
         Live::AgentsLogs => services.logs.start_agent(id, body).await,
         Live::StreamsStop => services.logs.stop(id),
         Live::StreamsKeepalive => services.logs.renew(id),
+    }
+}
+
+/// Runs the [`Action`] `action` on `id`, its first path parameter.
+async fn run_action(
+    action: Action,
+    services: &Services,
+    mutation: Mutation<'_>,
+    id: &str,
+    query: Option<&str>,
+) -> Response {
+    match action {
+        Action::ServicesRestart => services.services.restart(mutation, id).await,
+        Action::ServicesRemove => services.services.remove(mutation, id).await,
+        Action::ContainersRestart => services.containers.restart(mutation, id).await,
+        Action::ContainersStop => services.containers.stop(mutation, id).await,
+        Action::ContainersRemove => services.containers.remove(mutation, id).await,
+        Action::NetworksRemove => services.networks.remove(mutation, id).await,
+        Action::VolumesRemove => services.volumes.remove(mutation, id, query).await,
+        Action::ConfigsRemove => services.configs.remove(mutation, id).await,
+        Action::SecretsRemove => services.secrets.remove(mutation, id).await,
     }
 }
 

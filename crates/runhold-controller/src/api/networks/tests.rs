@@ -19,6 +19,7 @@
 //! `api/networks`'s read tests, and its bodies against a Go run.
 
 mod inspect;
+mod remove;
 
 use super::Handler;
 use crate::api::testing::idle_reader;
@@ -72,7 +73,7 @@ async fn a_network_whose_labels_do_not_parse_answers_500() {
     }
 }
 
-/// The read cases every removable kind shares; the removal cases arrive with the removal routes.
+/// The read cases every removable kind shares; `remove` runs its removal cases.
 /// Go: `TestNetworks_Conformance`
 #[tokio::test]
 async fn networks_conformance_reads() {

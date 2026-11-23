@@ -237,6 +237,30 @@ pub async fn get_node_by_id(
     .await
 }
 
+/// The node `agent_id` is bound to (`GetNodeByAgentID`), if any.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_node_by_agent_id(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+) -> Result<Option<Node>, sqlx::Error> {
+    sqlx::query_as!(
+        Node,
+        r#"SELECT id AS "id!", node_id, agent_id, hostname, role, availability, status,
+                  manager_status, engine_version, os, arch, addr, labels, cpu_count, mem_bytes,
+                  last_seen_at, last_prune_at, last_prune_result, collected_at, version,
+                  removed_at, membership_confirmed_at
+           FROM nodes
+           WHERE agent_id = ?
+           LIMIT 1"#,
+        agent_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// Records Swarm membership as a state, in one transaction (`ApplyNodeMembership`): every node in
 /// `present` is a confirmed member (`removed_at` cleared, `membership_confirmed_at` stamped), and
 /// every other node not already removed is removed as of `removed_at`. A node that rejoins keeps

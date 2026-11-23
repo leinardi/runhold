@@ -19,6 +19,7 @@
 //! `api/volumes`'s read tests, and its bodies against a Go run.
 
 mod inspect;
+mod remove;
 
 use super::Handler;
 use crate::api::testing::idle_reader;
@@ -46,7 +47,7 @@ async fn volumes_bodies_are_gos() {
     }
 }
 
-/// The read cases every removable kind shares; the removal cases arrive with the removal routes.
+/// The read cases every removable kind shares; `remove` runs its removal cases.
 /// Go: `TestVolumes_Conformance`
 #[tokio::test]
 async fn volumes_conformance_reads() {

@@ -737,6 +737,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["AgentDisconnected"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -844,6 +845,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["AgentDisconnected"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -1610,6 +1612,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["AgentDisconnected"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -1752,6 +1755,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["AgentDisconnected"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -1802,6 +1806,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["AgentDisconnected"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -2064,6 +2069,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -2573,6 +2579,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -2754,6 +2761,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];
@@ -2931,6 +2939,7 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
                 429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
                 503: components["responses"]["ShuttingDown"];
                 504: components["responses"]["GatewayTimeout"];

@@ -19,7 +19,8 @@
 
 //! `/api/services` (`internal/api/services`): the Swarm services with their image state, release
 //! answer, rollout forensics and condition badges, the combined event timeline, the inspect and
-//! the live stats. The actions and the refresh history come with later M5 phases.
+//! the live stats, the restart and the removal. The digest refresh and the refresh history come
+//! with later M5 phases.
 
 mod actions;
 mod forensics;
@@ -37,6 +38,7 @@ use sqlx::SqlitePool;
 use self::forensics::{ForensicsJson, Lookups, TransitionJson};
 use super::common::inspect::Reader;
 use super::common::{self, RawJson, Response};
+use crate::audit::Auditor;
 use crate::db::repo::service_update_transitions;
 use crate::db::repo::services::{self, Service};
 use crate::db::stamp;
@@ -62,6 +64,8 @@ pub struct Handler {
     reader: Reader,
     /// The live readings, through the same dispatcher.
     sampler: Sampler,
+    /// The protect override's auditor; `None` refuses every override.
+    auditor: Option<Auditor>,
     clock: Arc<dyn Clock>,
 }
 
@@ -127,8 +131,16 @@ impl Handler {
             defaults,
             reader,
             sampler,
+            auditor: None,
             clock,
         }
+    }
+
+    /// The handlers recording protect overrides with `auditor`.
+    #[must_use]
+    pub fn with_auditor(mut self, auditor: Auditor) -> Self {
+        self.auditor = Some(auditor);
+        self
     }
 
     /// `GET /api/services` (`List`): every service, or one stack's, paged.

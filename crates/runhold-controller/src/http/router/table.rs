@@ -23,7 +23,7 @@
 
 use http::Method;
 
-use super::{Group, Handler, Live, Methods, Phase, Route, TableOptions};
+use super::{Action, Group, Handler, Live, Methods, Phase, Route, TableOptions};
 use crate::auth::identity::Role;
 
 /// The API mount.
@@ -211,22 +211,58 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get("/api/maintenance/runs", Protected, Pending(M5)),
         get("/api/maintenance/runs/{runId}", Protected, Pending(M5)),
         get("/api/server/info", Admin, Pending(M5)),
-        post("/api/services/{id}/restart", Admin, Pending(M5)),
+        post(
+            "/api/services/{id}/restart",
+            Admin,
+            Handler::Action(Action::ServicesRestart),
+        ),
         post("/api/services/{id}/refresh-digest", Admin, Pending(M5)),
         post("/api/workloads/{id}/refresh-digest", Admin, Pending(M5)),
-        delete("/api/services/{id}", Admin, Pending(M5)),
+        delete(
+            "/api/services/{id}",
+            Admin,
+            Handler::Action(Action::ServicesRemove),
+        ),
         post(
             "/api/quarantines/{targetType}/{targetId}/acknowledge",
             Admin,
             Handler::QuarantinesAcknowledge,
         ),
-        post("/api/containers/{id}/restart", Admin, Pending(M5)),
-        post("/api/containers/{id}/stop", Admin, Pending(M5)),
-        delete("/api/containers/{id}", Admin, Pending(M5)),
-        delete("/api/networks/{id}", Admin, Pending(M5)),
-        delete("/api/volumes/{name}", Admin, Pending(M5)),
-        delete("/api/configs/{id}", Admin, Pending(M5)),
-        delete("/api/secrets/{id}", Admin, Pending(M5)),
+        post(
+            "/api/containers/{id}/restart",
+            Admin,
+            Handler::Action(Action::ContainersRestart),
+        ),
+        post(
+            "/api/containers/{id}/stop",
+            Admin,
+            Handler::Action(Action::ContainersStop),
+        ),
+        delete(
+            "/api/containers/{id}",
+            Admin,
+            Handler::Action(Action::ContainersRemove),
+        ),
+        delete(
+            "/api/networks/{id}",
+            Admin,
+            Handler::Action(Action::NetworksRemove),
+        ),
+        delete(
+            "/api/volumes/{name}",
+            Admin,
+            Handler::Action(Action::VolumesRemove),
+        ),
+        delete(
+            "/api/configs/{id}",
+            Admin,
+            Handler::Action(Action::ConfigsRemove),
+        ),
+        delete(
+            "/api/secrets/{id}",
+            Admin,
+            Handler::Action(Action::SecretsRemove),
+        ),
         post("/api/images/check", Admin, Pending(M5)),
         post("/api/services/{id}/check", Admin, Pending(M5)),
         post("/api/agents/{agentId}/revoke", Admin, Handler::AgentsRevoke),

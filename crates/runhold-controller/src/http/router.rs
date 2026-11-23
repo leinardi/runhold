@@ -113,6 +113,8 @@ pub enum Handler {
     ContainersGet,
     /// A route that reaches an agent at request time.
     Live(Live),
+    /// An admin's runtime action on one object, dispatched to an agent and audited.
+    Action(Action),
     /// `GET /api/networks`.
     NetworksList,
     /// `GET /api/networks/{id}`.
@@ -191,6 +193,30 @@ pub enum Live {
     StreamsStop,
     /// `POST /api/streams/{streamId}/keepalive`.
     StreamsKeepalive,
+}
+
+/// The admin's runtime actions: the restarts, the stop and the removals. Each changes runtime
+/// state only, never what a service or stack declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Action {
+    /// `POST /api/services/{id}/restart`.
+    ServicesRestart,
+    /// `DELETE /api/services/{id}`.
+    ServicesRemove,
+    /// `POST /api/containers/{id}/restart`.
+    ContainersRestart,
+    /// `POST /api/containers/{id}/stop`.
+    ContainersStop,
+    /// `DELETE /api/containers/{id}`.
+    ContainersRemove,
+    /// `DELETE /api/networks/{id}`.
+    NetworksRemove,
+    /// `DELETE /api/volumes/{name}`.
+    VolumesRemove,
+    /// `DELETE /api/configs/{id}`.
+    ConfigsRemove,
+    /// `DELETE /api/secrets/{id}`.
+    SecretsRemove,
 }
 
 /// The checks a route's group runs before its handler, as `buildRouter` groups them.

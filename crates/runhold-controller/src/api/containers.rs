@@ -20,8 +20,9 @@
 
 //! The `/api/containers` reads (`internal/api/containers`: `List`, `Get`, `Inspect`): each
 //! container with its condition flags and image facts, and its engine document through the
-//! agent, and its live stats. The actions come with their phase.
+//! agent, its live stats, and the restart, the stop and the removal.
 
+mod actions;
 mod flags;
 mod image_facts;
 mod stats;
@@ -38,6 +39,7 @@ use sqlx::SqlitePool;
 use self::flags::Lookups;
 use self::image_facts::WarnedRows;
 use super::common::{self, RawJson, Response};
+use crate::audit::Auditor;
 use crate::db::repo::containers::{self, Container, ListFilter};
 use crate::dispatcher::{CallOptions, Dispatcher};
 use crate::inventory::consumers::Projector;
@@ -59,6 +61,8 @@ pub struct Handler {
     warned: Arc<Mutex<WarnedRows>>,
     /// The live readings, through the dispatcher.
     sampler: Sampler,
+    /// The protect override's auditor; `None` refuses every override.
+    auditor: Option<Auditor>,
     clock: Arc<dyn Clock>,
 }
 
@@ -128,8 +132,16 @@ impl Handler {
             dispatcher,
             projector,
             warned: Arc::default(),
+            auditor: None,
             clock,
         }
+    }
+
+    /// The handlers recording protect overrides with `auditor`.
+    #[must_use]
+    pub fn with_auditor(mut self, auditor: Auditor) -> Self {
+        self.auditor = Some(auditor);
+        self
     }
 
     /// `GET /api/containers` (`List`): the agent, node, service or status filter (the first one

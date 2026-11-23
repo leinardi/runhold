@@ -21,6 +21,7 @@
 //! The container reads (`internal/api/containers`: `handler_test.go`, and by file below), and
 //! every body of a Go run over the same rows, byte for byte.
 
+mod actions;
 mod bodies;
 mod compose_flags;
 mod image_facts;

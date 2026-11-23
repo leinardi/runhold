@@ -22,30 +22,25 @@
 //! refused admission and the shutdown that settles a silent agent's action
 //! (`internal/server/action_lifecycle_test.go`, `agent_disconnect_test.go`).
 //!
-//! The reads go through the real `GET /api/containers/{id}/inspect` (M4 phase 8), the container
-//! seeded in the inventory as Go's tests seed it. No mutating route is ported before M5, so the
-//! tests mount their own container restart in front of the table, sent through the dispatcher
-//! (`Dispatcher::run`, as Go's handler) and answered through `common::dispatch_error`, the
-//! target's agent named in the path where Go's handler looks it up in the inventory (finding 136).
+//! The mutation is the real `POST /api/containers/{id}/restart` (M5 phase 6) and the read the
+//! real `GET /api/containers/{id}/inspect` (M4 phase 8), the container seeded in the inventory
+//! as Go's tests seed it (finding 136).
 
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use axum::extract::{Path, State};
 use futures_util::StreamExt as _;
-use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ActionType, MessageType};
+use runhold_protocol::wire::{ActionResultPayload, ActionStatus, MessageType};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::Message;
 
 use super::agent_flow::{Live, live_with, wait_registered};
 use super::*;
-use crate::api::common;
-use crate::audit::TargetType;
 use crate::db::repo::{action_lifecycle, audit_events};
 use crate::db::testing::memory;
-use crate::dispatcher::{Caller, Dispatcher, Options, Origin, Tracker};
+use crate::dispatcher::Tracker;
 use crate::hub::testing::{Client, envelope, write};
 use crate::shutdown::{self, Budgets, StepError, Target};
 
@@ -55,27 +50,6 @@ const CONTAINER: &str = "c-action-test";
 const PROMPT: Duration = Duration::from_secs(1);
 /// How long a test waits for an asynchronous effect (`waitTimeout`).
 const WAIT: Duration = Duration::from_secs(5);
-
-/// `POST /test/{agent}/containers/{id}/restart`: a mutation through the dispatcher.
-async fn restart(
-    State(dispatcher): State<Dispatcher>,
-    Path((agent, container)): Path<(String, String)>,
-) -> common::Response {
-    let options = Options::new(
-        &agent,
-        ActionType::ContainerRestart,
-        TargetType::Container,
-        &container,
-    );
-    let caller = Origin::Caller(Caller::from_identity(None, ""));
-    match dispatcher.run(caller, options).await {
-        Ok(result) if result.status == ActionStatus::Success => {
-            common::action_accepted(&result.operation_id, "restarted")
-        }
-        Ok(result) => common::action_failure(&result),
-        Err(error) => common::dispatch_error("dispatch container.restart", &error),
-    }
-}
 
 /// Seeds [`CONTAINER`] in the inventory, reported by `agent_id` (`seedContainer`).
 async fn seed_container(live: &Live, agent_id: &str) {
@@ -94,21 +68,11 @@ async fn seed_container(live: &Live, agent_id: &str) {
     .expect("seed container");
 }
 
-/// A live server with the test's action routes, its operations admitted by `tracker`.
+/// A live server whose operations `tracker` admits.
 async fn action_live(tracker: Tracker) -> Live {
     let db = memory().await;
     let services = Services::for_tests_with(db.clone(), crate::http::body::DEADLINE, tracker);
-    let dispatcher = services.dispatcher.clone();
-    live_with(db, services, move |router| {
-        axum::Router::new()
-            .route(
-                "/test/{agent}/containers/{id}/restart",
-                axum::routing::post(restart),
-            )
-            .with_state(dispatcher)
-            .fallback_service(router)
-    })
-    .await
+    live_with(db, services, |router| router).await
 }
 
 /// An enrolled agent whose socket reports each action request and answers none
@@ -238,8 +202,10 @@ async fn assert_disconnected_row(live: &Live, operation_id: &str) {
     assert_no_intent(live).await;
 }
 
-fn restart_path(agent_id: &str) -> String {
-    format!("/test/{agent_id}/containers/{CONTAINER}/restart")
+/// The restart of [`CONTAINER`], which `agent_id` reports.
+async fn restart_path(live: &Live, agent_id: &str) -> String {
+    seed_container(live, agent_id).await;
+    format!("/api/containers/{CONTAINER}/restart")
 }
 
 /// A client that gives up before the agent answers does not lose the audit row: the
@@ -278,7 +244,7 @@ async fn a_client_that_leaves_still_audits() {
     });
     let gave_up = tokio::time::timeout(
         Duration::from_millis(100),
-        call(&live.router, "POST", &restart_path(&agent_id)),
+        call(&live.router, "POST", &restart_path(&live, &agent_id).await),
     )
     .await;
     assert!(
@@ -311,7 +277,7 @@ async fn a_client_that_leaves_still_audits() {
 async fn an_agent_drop_answers_a_mutation_502_naming_the_operation() {
     let live = action_live(Tracker::new()).await;
     let mut agent = silent_agent(&live).await;
-    let answer = call_later(&live, "POST", restart_path(&agent.agent_id));
+    let answer = call_later(&live, "POST", restart_path(&live, &agent.agent_id).await);
     let operation_id = agent.request().await;
     agent.drop_socket();
     let answer = await_answer(answer, PROMPT).await;
@@ -377,7 +343,7 @@ async fn admission_closed_before_registration_answers_503() {
     });
     let live = action_live(tracker.clone()).await;
     let mut agent = silent_agent(&live).await;
-    let answer = call_later(&live, "POST", restart_path(&agent.agent_id));
+    let answer = call_later(&live, "POST", restart_path(&live, &agent.agent_id).await);
     tokio::task::spawn_blocking(move || on_paused.recv_timeout(WAIT))
         .await
         .expect("the wait ran")
@@ -469,7 +435,7 @@ async fn shutdown_settles_a_silent_agent_s_action() {
     let tracker = Tracker::new();
     let live = action_live(tracker.clone()).await;
     let mut agent = silent_agent(&live).await;
-    let _answer = call_later(&live, "POST", restart_path(&agent.agent_id));
+    let _answer = call_later(&live, "POST", restart_path(&live, &agent.agent_id).await);
     let operation_id = agent.request().await;
     let recording = Recording {
         tracker,

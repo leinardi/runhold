@@ -68,6 +68,51 @@ const COVERED: &[(&str, &str, fn())] = &[
         "terminal.end_requested",
         crate::api::terminal::tests::end_session_records_the_request_and_ends,
     ),
+    (
+        "POST /api/containers/{containerId}/restart",
+        "container.restart",
+        super::audit_rows::the_workload_actions_produce_their_audit_rows,
+    ),
+    (
+        "POST /api/containers/{containerId}/stop",
+        "container.stop",
+        super::audit_rows::the_workload_actions_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/containers/{containerId}",
+        "container.remove",
+        super::audit_rows::the_workload_actions_produce_their_audit_rows,
+    ),
+    (
+        "POST /api/services/{serviceId}/restart",
+        "service.restart",
+        super::audit_rows::the_workload_actions_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/services/{serviceId}",
+        "service.remove",
+        super::audit_rows::the_workload_actions_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/networks/{networkId}",
+        "network.remove",
+        super::audit_rows::the_resource_removals_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/volumes/{volumeName}",
+        "volume.remove",
+        super::audit_rows::the_resource_removals_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/configs/{configId}",
+        "config.remove",
+        super::audit_rows::the_resource_removals_produce_their_audit_rows,
+    ),
+    (
+        "DELETE /api/secrets/{secretId}",
+        "secret.remove",
+        super::audit_rows::the_resource_removals_produce_their_audit_rows,
+    ),
 ];
 
 /// `METHOD /path` of the contract as the parity key writes it.

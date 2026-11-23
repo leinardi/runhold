@@ -179,6 +179,35 @@ pub async fn upsert_config(
     Ok(())
 }
 
+/// Deletes a config and tombstones it, in one transaction (`ForgetConfig`), so a manager snapshot
+/// collected before the removal and delivered after it cannot insert it back.
+///
+/// # Errors
+///
+/// What SQLite answers; on any error nothing changes.
+pub async fn forget_config(
+    pool: &SqlitePool,
+    config_id: &str,
+    collected_at: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query!("DELETE FROM configs WHERE config_id = ?", config_id)
+        .execute(&mut *tx)
+        .await?;
+    resource_tombstones::upsert_resource_tombstone(
+        &mut *tx,
+        &resource_tombstones::ResourceTombstone {
+            kind: "config".to_owned(),
+            resource_id: config_id.to_owned(),
+            // A permanent per-ID block: Swarm never reuses an ID.
+            version: 0,
+            collected_at: collected_at.to_owned(),
+        },
+    )
+    .await?;
+    tx.commit().await
+}
+
 /// Deletes every config not in `keep` and tombstones each one, in one transaction
 /// (`PruneConfigsNotIn`); called only with a confirmed leader's complete list.
 ///

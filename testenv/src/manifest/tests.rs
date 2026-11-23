@@ -63,14 +63,20 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// two consumer-inventory tests M5 phase 3 ports with the resource reads, and the inventory read
 /// and the service creation time that M5 phase 4's service reads let pass, and the six log
 /// stream tests, the two inspect tests and the two stats tests M5 phase 5 ports with the
-/// inspect, stats and log stream routes.
+/// inspect, stats and log stream routes, and the four action tests, the roles test and the
+/// Compose projection that M5 phase 6's restarts, stops and removals let pass.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
     let suite = [
+        "TestActions_ContainerLifecycle",
+        "TestActions_ProtectLabel",
+        "TestActions_ResourceRemoval",
+        "TestActions_RestartRemove",
         "TestAgent_Enrollment",
         "TestAgent_PingPongKeepsSessionOnline",
         "TestAudit_WebhookSink",
+        "TestAuth_RolesAndTokens",
         "TestController_Healthz",
         "TestEngineInspect_DescribesTheEngineOnAnyNode",
         "TestHarness_FakeAgentHello",
@@ -96,6 +102,7 @@ fn the_shipped_manifest_parses() {
         "TestTerminal_DetachedSessions",
         "TestTerminal_Session",
         "TestTerminal_StopLeavesNoShell",
+        "TestWorkloads_ComposeProjection",
         "TestWorkloads_SwarmServiceCreatedAt",
     ];
     let parsed = Manifest::parse(Path::new("rust-controller.txt"), text, &suite).unwrap();

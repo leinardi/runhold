@@ -90,6 +90,37 @@ pub struct Services {
     pub clock: std::sync::Arc<dyn clock::Clock>,
 }
 
+/// The four removable resource kinds' handlers (networks, volumes, configs and secrets), over one
+/// consumer projector, one inspect reader and one auditor for their protect overrides.
+#[derive(Debug, Clone)]
+pub(crate) struct Resources {
+    pub(crate) networks: networks::Handler,
+    pub(crate) volumes: volumes::Handler,
+    pub(crate) configs: configs::Handler,
+    pub(crate) secrets: secrets::Handler,
+}
+
+impl Resources {
+    /// The handlers over `db`.
+    pub(crate) fn new(
+        db: &sqlx::SqlitePool,
+        projector: &crate::inventory::consumers::Projector,
+        reader: &common::inspect::Reader,
+        auditor: &crate::audit::Auditor,
+    ) -> Self {
+        Self {
+            networks: networks::Handler::new(db.clone(), projector.clone(), reader.clone())
+                .with_auditor(auditor.clone()),
+            volumes: volumes::Handler::new(db.clone(), projector.clone(), reader.clone())
+                .with_auditor(auditor.clone()),
+            configs: configs::Handler::new(db.clone(), projector.clone(), reader.clone())
+                .with_auditor(auditor.clone()),
+            secrets: secrets::Handler::new(db.clone(), projector.clone(), reader.clone())
+                .with_auditor(auditor.clone()),
+        }
+    }
+}
+
 impl std::fmt::Debug for Services {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -184,6 +215,12 @@ impl Services {
                 Arc::new(hub.clone()) as Arc<dyn crate::dispatcher::Presence>
             ),
         };
+        let Resources {
+            networks,
+            volumes,
+            configs,
+            secrets,
+        } = Resources::new(&db, &projector, &reader, &auditor);
         Self {
             nodes: nodes::Handler::new(
                 db.clone(),
@@ -196,11 +233,12 @@ impl Services {
                 dispatcher.clone(),
                 Some(projector.clone()),
                 Arc::clone(&clock),
-            ),
-            networks: networks::Handler::new(db.clone(), projector.clone(), reader.clone()),
-            volumes: volumes::Handler::new(db.clone(), projector.clone(), reader.clone()),
-            configs: configs::Handler::new(db.clone(), projector.clone(), reader.clone()),
-            secrets: secrets::Handler::new(db.clone(), projector.clone(), reader.clone()),
+            )
+            .with_auditor(auditor.clone()),
+            networks,
+            volumes,
+            configs,
+            secrets,
             logs: logs::Handler::new(
                 db.clone(),
                 hub.clone(),
@@ -221,7 +259,8 @@ impl Services {
                 runhold_protocol::labels::Defaults::default(),
                 reader,
                 Arc::clone(&clock),
-            ),
+            )
+            .with_auditor(auditor.clone()),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
             quarantines,
             revoke,

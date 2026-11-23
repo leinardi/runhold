@@ -265,6 +265,21 @@ pub async fn get_service_by_id(
     .await
 }
 
+/// Deletes the service `service_id` (`DeleteServiceByID`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn delete_service_by_id(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM services WHERE service_id = ?", service_id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// Every service, by name (`ListServices`).
 ///
 /// # Errors

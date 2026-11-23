@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM configs WHERE config_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "9c612607b7b0e4974d6f7dcd00612f195b405265e7f3eb2cddf00773517da81a"
+}

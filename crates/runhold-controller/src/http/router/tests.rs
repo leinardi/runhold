@@ -573,17 +573,8 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/api/maintenance/runs", Phase::M5),
     ("GET", "/api/maintenance/runs/{runId}", Phase::M5),
     ("GET", "/api/server/info", Phase::M5),
-    ("POST", "/api/services/{id}/restart", Phase::M5),
     ("POST", "/api/services/{id}/refresh-digest", Phase::M5),
     ("POST", "/api/workloads/{id}/refresh-digest", Phase::M5),
-    ("DELETE", "/api/services/{id}", Phase::M5),
-    ("POST", "/api/containers/{id}/restart", Phase::M5),
-    ("POST", "/api/containers/{id}/stop", Phase::M5),
-    ("DELETE", "/api/containers/{id}", Phase::M5),
-    ("DELETE", "/api/networks/{id}", Phase::M5),
-    ("DELETE", "/api/volumes/{name}", Phase::M5),
-    ("DELETE", "/api/configs/{id}", Phase::M5),
-    ("DELETE", "/api/secrets/{id}", Phase::M5),
     ("POST", "/api/images/check", Phase::M5),
     ("POST", "/api/services/{id}/check", Phase::M5),
     ("POST", "/api/jobs/{jobName}/run", Phase::M5),
@@ -622,6 +613,7 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::ContainersList
             | Handler::ContainersGet
             | Handler::Live(_)
+            | Handler::Action(_)
             | Handler::NetworksList
             | Handler::NetworksGet
             | Handler::VolumesList
@@ -662,13 +654,13 @@ fn the_pending_routes_are_the_listed_ones() {
 #[tokio::test]
 async fn a_pending_route_answers_501_after_its_group() {
     let router = open_router(&TableOptions::default());
-    let answer = call(&router, "POST", "/api/services/svc-1/restart").await;
+    let answer = call(&router, "POST", "/api/services/svc-1/refresh-digest").await;
     assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
     assert_eq!(answer.code(), "not_implemented");
     assert_eq!(answer.header("cache-control"), "no-store");
 
     let closed = router_closed();
-    let answer = call(&closed, "POST", "/api/services/svc-1/restart").await;
+    let answer = call(&closed, "POST", "/api/services/svc-1/refresh-digest").await;
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
@@ -944,5 +936,6 @@ mod actions;
 mod agent_flow;
 mod agent_revocation;
 mod audit_coverage;
+mod audit_rows;
 mod openapi;
 mod terminal_stream;

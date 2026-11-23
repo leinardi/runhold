@@ -19,6 +19,7 @@
 //! `api/secrets`'s read tests, and its bodies against a Go run.
 
 mod inspect;
+mod remove;
 
 use super::Handler;
 use crate::api::testing::idle_reader;
@@ -46,7 +47,7 @@ async fn secrets_bodies_are_gos() {
     }
 }
 
-/// The read cases every removable kind shares; the removal cases arrive with the removal routes.
+/// The read cases every removable kind shares; `remove` runs its removal cases.
 /// Go: `TestSecrets_Conformance`
 #[tokio::test]
 async fn secrets_conformance_reads() {

@@ -33,14 +33,16 @@ use std::fmt::Display;
 
 use axum::body::Body;
 use http::header::{CONTENT_TYPE, LOCATION, RETRY_AFTER};
-use http::{HeaderValue, StatusCode};
+use http::{HeaderMap, HeaderValue, StatusCode};
 use runhold_protocol::go_json;
-use runhold_protocol::wire::{ActionResultPayload, ErrorCode};
+use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ActionType, ErrorCode};
 use serde::Serialize;
 
+use crate::auth::identity::Identity;
 use crate::dispatcher::{DispatchError, RouteError};
 
 pub mod inspect;
+pub mod removal;
 
 #[cfg(test)]
 mod tests;
@@ -455,6 +457,61 @@ pub fn action_failure(result: &ActionResultPayload) -> Response {
             "action failed",
         ),
     }
+}
+
+/// The answer to an action dispatched for its client (`Run`'s callers): the dispatch's refusal
+/// (`WriteDispatchError` under `dispatch <action>`), the agent's (`WriteActionFailure`), or
+/// 202 with `accepted` (`WriteActionAccepted`). Only a failure is a refusal: a partial
+/// outcome is accepted, as Go's handlers compare with `failure` alone.
+#[must_use]
+pub fn action_answer(
+    action: &ActionType,
+    outcome: &Result<ActionResultPayload, DispatchError>,
+    accepted: &str,
+) -> Response {
+    match outcome {
+        Ok(result) if result.status == ActionStatus::Failure => action_failure(result),
+        Ok(result) => action_accepted(&result.operation_id, accepted),
+        Err(error) => dispatch_error(&format!("dispatch {action}"), error),
+    }
+}
+
+/// What a mutating route reads off its request besides its path: who asks, and whether they
+/// override the protect label (`protectoverride.Requested`).
+#[derive(Debug, Clone, Copy)]
+pub struct Mutation<'req> {
+    /// The caller.
+    pub identity: Option<&'req Identity>,
+    /// Whether the caller drops the protect label for this action.
+    pub protect: ProtectLabel,
+}
+
+impl<'req> Mutation<'req> {
+    /// The mutation `identity` asks for with `headers` and `query`.
+    #[must_use]
+    pub fn of(identity: Option<&'req Identity>, headers: &HeaderMap, query: Option<&str>) -> Self {
+        let protect = if crate::inventory::protect_override::requested(headers, query) {
+            ProtectLabel::Override
+        } else {
+            ProtectLabel::Honor
+        };
+        Self { identity, protect }
+    }
+
+    /// Whether the caller overrides the protect label.
+    #[must_use]
+    pub fn overrides(&self) -> bool {
+        self.protect == ProtectLabel::Override
+    }
+}
+
+/// Whether an admin's action honors `runhold.prune.protect` or overrides it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProtectLabel {
+    /// The label blocks the action.
+    Honor,
+    /// The admin drops the label for this action (`X-Runhold-Override: true`).
+    Override,
 }
 
 /// The 207 for a performed but unrecorded mutation (`WriteIncompleteRecord`).

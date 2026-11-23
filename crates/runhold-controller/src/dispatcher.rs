@@ -390,6 +390,12 @@ impl Dispatcher {
         &self.inner.tracker
     }
 
+    /// The controller's clock, which the dispatcher stamps its rows with.
+    #[must_use]
+    pub fn clock(&self) -> &Arc<dyn Clock> {
+        &self.inner.clock
+    }
+
     /// Awaits `hook` with the operation ID after each request is sent, before the wait.
     #[cfg(test)]
     pub(crate) fn set_wait_hook_for_test<F, Paused>(&self, hook: F)

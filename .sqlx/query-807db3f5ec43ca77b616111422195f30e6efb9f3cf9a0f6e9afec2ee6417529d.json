@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM services WHERE service_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "807db3f5ec43ca77b616111422195f30e6efb9f3cf9a0f6e9afec2ee6417529d"
+}
