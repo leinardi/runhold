@@ -61,6 +61,7 @@ mod workloads;
 mod compose_cli;
 mod compose_fixture;
 mod compose_refresh;
+mod registry_client;
 // Suite: actions, digest refresh, prune, inspect, engine inspect, legacy networks, stats.
 mod actions;
 mod digest_refresh;
@@ -268,6 +269,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestCompose_RefreshRefusesUnconfiguredProject",
         run: |test| Box::pin(compose_refresh::refresh_refuses_unconfigured_project(test)),
+    },
+    Test {
+        name: "TestRegistry_PrivateRegistryClient",
+        run: |test| Box::pin(registry_client::private_registry_client(test)),
     },
     // Suite: actions, digest refresh, prune, inspect, engine inspect, legacy networks, stats.
     Test {

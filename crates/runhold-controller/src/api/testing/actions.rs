@@ -193,13 +193,11 @@ pub(crate) trait RemovalKind {
     /// Whether the kind lives in the Raft store, so its removal needs a confirmed manager.
     const MANAGER_ONLY: bool;
 
-    /// The handlers over `db`, recording overrides with `auditor`.
-    fn handler(
-        db: &SqlitePool,
-        projector: Projector,
-        reader: Reader,
-        auditor: Option<Auditor>,
-    ) -> Self::Handler;
+    /// The handlers over `db`, recording no override.
+    fn handler(db: &SqlitePool, projector: Projector, reader: Reader) -> Self::Handler;
+
+    /// `handler` recording overrides with `auditor`.
+    fn with_auditor(handler: Self::Handler, auditor: Auditor) -> Self::Handler;
 
     /// Seeds one resource `id` owned by [`AGENT`], with `labels`.
     fn seed(db: &SqlitePool, id: &str, labels: Option<&str>) -> impl Future<Output = ()>;
@@ -214,6 +212,20 @@ pub(crate) trait RemovalKind {
     /// The target an override event names for `id` (`AuditTargetID`).
     fn audit_target(id: &str) -> String {
         id.to_owned()
+    }
+}
+
+/// `K`'s handlers over `db`, recording overrides with `auditor` when one is given.
+fn handler_for<K: RemovalKind>(
+    db: &SqlitePool,
+    projector: Projector,
+    reader: Reader,
+    auditor: Option<Auditor>,
+) -> K::Handler {
+    let handler = K::handler(db, projector, reader);
+    match auditor {
+        Some(auditor) => K::with_auditor(handler, auditor),
+        None => handler,
     }
 }
 
@@ -232,7 +244,7 @@ async fn refused_removals<K: RemovalKind>() {
     // Remove_NotFound.
     let db = memory().await;
     enroll_manager(&db, AGENT).await;
-    let handler = K::handler(
+    let handler = handler_for::<K>(
         &db,
         super::resources::sessionless_projector(&db),
         unreachable_reader(&db, authority()),
@@ -247,7 +259,7 @@ async fn refused_removals<K: RemovalKind>() {
     enroll_manager(&db, AGENT).await;
     let id = format!("{}-1", K::ID_PREFIX);
     K::seed(&db, &id, None).await;
-    let handler = K::handler(
+    let handler = handler_for::<K>(
         &db,
         super::resources::sessionless_projector(&db),
         unreachable_reader(&db, authority()),
@@ -272,7 +284,7 @@ async fn refused_removals<K: RemovalKind>() {
             let db = memory().await;
             enroll_manager(&db, AGENT).await;
             K::seed(&db, &id, None).await;
-            let handler = K::handler(
+            let handler = handler_for::<K>(
                 &db,
                 safe_projector(&db).await,
                 unreachable_reader(&db, presence.clone()),
@@ -302,7 +314,7 @@ async fn protect_label_removals<K: RemovalKind>() {
     enroll_manager(&db, AGENT).await;
     let protected_id = format!("{}-protected", K::ID_PREFIX);
     K::seed(&db, &protected_id, Some(PROTECTED)).await;
-    let handler = K::handler(
+    let handler = handler_for::<K>(
         &db,
         safe_projector(&db).await,
         unreachable_reader(&db, authority()),
@@ -327,7 +339,7 @@ async fn protect_label_removals<K: RemovalKind>() {
     let asked = answer_once(clients.remove(0), Vec::new());
     let override_id = format!("{}-override", K::ID_PREFIX);
     K::seed(&db, &override_id, Some(PROTECTED)).await;
-    let handler = K::handler(
+    let handler = handler_for::<K>(
         &db,
         safe_projector(&db).await,
         reader(&db, fixture.hub.clone(), authority()),

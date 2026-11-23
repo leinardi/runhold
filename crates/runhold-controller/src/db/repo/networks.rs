@@ -28,7 +28,7 @@
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::id_list;
-use super::resource_tombstones::{self, Candidate, ResourceTombstone};
+use super::resource_tombstones::{self, Candidate, Forgotten};
 
 #[cfg(test)]
 mod tests;
@@ -228,22 +228,8 @@ pub async fn forget_network(
     network_id: &str,
     collected_at: &str,
 ) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    sqlx::query!("DELETE FROM networks WHERE network_id = ?", network_id)
-        .execute(&mut *tx)
-        .await?;
-    resource_tombstones::upsert_resource_tombstone(
-        &mut *tx,
-        &ResourceTombstone {
-            kind: "network".to_owned(),
-            resource_id: network_id.to_owned(),
-            // A permanent per-ID block, never a version race.
-            version: 0,
-            collected_at: collected_at.to_owned(),
-        },
-    )
-    .await?;
-    tx.commit().await
+    resource_tombstones::forget_and_tombstone(pool, Forgotten::Network, network_id, collected_at)
+        .await
 }
 
 /// Deletes `agent_id`'s local networks whose ID is not in `keep` (`PruneLocalNetworksNotIn`); a

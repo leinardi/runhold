@@ -21,4 +21,6 @@
 //! ([`state`], Go's `imagestate`). The engine that runs the checks arrives with its own phase.
 
 pub mod checkmodel;
+pub mod registry;
+pub mod semver_tag;
 pub mod state;

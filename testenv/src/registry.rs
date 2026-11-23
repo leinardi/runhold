@@ -30,17 +30,31 @@
 //! As in Go, the registry is reachable at `127.0.0.1:<port>` from the host (the controller's
 //! registry client treats a loopback registry as plain HTTP) and not from inside a `DinD` node, so
 //! a Swarm service on such an image never runs a task: the cases that use it need only its spec.
+//!
+//! The other registry is a real one: [`start_private`] runs Go's `startPrivateRegistry`, a
+//! `registry:2` with htpasswd authentication, on a node's daemon, for the Compose suites and the
+//! registry client's own test.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
+use bollard::Docker;
+use bollard::errors::Error as DockerError;
+use bollard::models::{ContainerCreateBody, HostConfig, PortBinding};
+use bollard::query_parameters::{
+    CreateContainerOptions, RemoveContainerOptions, StartContainerOptions, UploadToContainerOptions,
+};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
+use testenv_core::context::Context;
 
-use crate::Error;
+use crate::config::LABELS;
 use crate::http_stub::{Request, Response, StubServer};
+use crate::{Error, Node};
 
 /// The manifest's media type: an OCI image manifest.
 pub const MANIFEST_MEDIA_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
@@ -240,6 +254,161 @@ impl Registry {
     pub fn seen(&self) -> Vec<String> {
         self.server.seen()
     }
+}
+
+/// Go's `registryImage`.
+pub const PRIVATE_IMAGE: &str = "registry:2";
+/// Go's `registryUser`.
+pub const PRIVATE_USER: &str = "runhold";
+/// Go's `registryPassword`: the test registry's own throwaway password.
+pub const PRIVATE_PASSWORD: &str = "correct-horse-battery-staple";
+/// Go's `registryPort`.
+pub const PRIVATE_PORT: u16 = 5000;
+/// Go's `registryHost`: the node's loopback, which Docker treats as an insecure registry.
+pub const PRIVATE_HOST: &str = "127.0.0.1:5000";
+/// Go's `htpasswdLine`, for the account above. Go hashes at run time; registry:2 verifies any
+/// bcrypt salt alike, so one hash printed by Go's `bcrypt.GenerateFromPassword` (the portgen run
+/// under `.arl/phase7/compose/`) serves every run without a bcrypt dependency.
+const HTPASSWD: &str = "runhold:$2a$10$eE.jl6ktzTTohE.0Pqh3AOjI8ibFH.GNNPgJAZMiCU1ad4bPIYl6K\n";
+
+/// A tar archive of regular files (`name`, `content`), mode 0600, owned by root, as Go's
+/// `archive/tar` writes a `Header{Name, Mode, Size}`.
+#[must_use]
+pub fn tar_files(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut archive = Vec::new();
+    for (name, content) in files {
+        let mut header = [0_u8; BLOCK];
+        let mut put = |offset: usize, field: &[u8]| {
+            header[offset..offset + field.len()].copy_from_slice(field);
+        };
+        put(0, name.as_bytes());
+        put(100, b"0000600\0");
+        put(108, b"0000000\0");
+        put(116, b"0000000\0");
+        put(124, format!("{:011o}\0", content.len()).as_bytes());
+        put(136, b"00000000000\0");
+        put(148, b"        ");
+        put(156, b"0");
+        put(257, b"ustar\0");
+        put(263, b"00");
+        let checksum: u32 = header.iter().map(|byte| u32::from(*byte)).sum();
+        header[148..156].copy_from_slice(format!("{checksum:06o}\0 ").as_bytes());
+        archive.extend_from_slice(&header);
+        archive.extend_from_slice(content);
+        archive.resize(archive.len().div_ceil(BLOCK) * BLOCK, 0);
+    }
+    archive.resize(archive.len() + 2 * BLOCK, 0);
+    archive
+}
+
+/// One Docker call bounded by `wait` on a background context, so a call made during a
+/// teardown still runs.
+async fn bounded<V>(
+    wait: Duration,
+    what: &str,
+    call: impl Future<Output = Result<V, DockerError>>,
+) -> Result<V, Error> {
+    Context::background()
+        .with_timeout(wait)
+        .run(call)
+        .await
+        .map_err(|ended| Error::new(format!("{what}: {ended}")))?
+        .map_err(|error| Error::new(format!("{what}: {error}")))
+}
+
+/// Go's `startPrivateRegistry`, without the image pull and the cleanup, which the suite owns:
+/// a container `name` of `registry:2` with htpasswd authentication on `docker`, the daemon of
+/// `node`, labelled with the run's `env_id`. It is published on the node's loopback
+/// ([`PRIVATE_HOST`], where its daemon pushes and pulls) and on the node's bridge address, where
+/// a client on the host reaches it. Each Docker call is bounded by `wait`. Returns the
+/// container's ID, for the caller to remove; a container that was created but could not start is
+/// removed here.
+///
+/// # Errors
+///
+/// The container could not be created, given its password file or started.
+pub async fn start_private(
+    docker: &Docker,
+    node: &Node,
+    name: &str,
+    env_id: &str,
+    wait: Duration,
+) -> Result<String, Error> {
+    let binding = |host_ip: &str| PortBinding {
+        host_ip: Some(host_ip.to_owned()),
+        host_port: Some(PRIVATE_PORT.to_string()),
+    };
+    let body = ContainerCreateBody {
+        image: Some(PRIVATE_IMAGE.to_owned()),
+        env: Some(vec![
+            "REGISTRY_AUTH=htpasswd".to_owned(),
+            "REGISTRY_AUTH_HTPASSWD_REALM=Runhold Test Registry".to_owned(),
+            "REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd".to_owned(),
+        ]),
+        labels: Some(HashMap::from([(
+            LABELS.env_id.to_owned(),
+            env_id.to_owned(),
+        )])),
+        host_config: Some(HostConfig {
+            port_bindings: Some(HashMap::from([(
+                format!("{PRIVATE_PORT}/tcp"),
+                Some(vec![binding("127.0.0.1"), binding(&node.bridge_ip)]),
+            )])),
+            ..HostConfig::default()
+        }),
+        ..ContainerCreateBody::default()
+    };
+    let created = bounded(
+        wait,
+        "create the private registry",
+        docker.create_container(
+            Some(CreateContainerOptions {
+                name: Some(name.to_owned()),
+                ..CreateContainerOptions::default()
+            }),
+            body,
+        ),
+    )
+    .await?;
+    let started = async {
+        bounded(
+            wait,
+            "copy the password file into the private registry",
+            docker.upload_to_container(
+                &created.id,
+                Some(UploadToContainerOptions {
+                    path: "/".to_owned(),
+                    ..UploadToContainerOptions::default()
+                }),
+                bollard::body_full(
+                    tar_files(&[("auth/htpasswd".to_owned(), HTPASSWD.as_bytes().to_vec())]).into(),
+                ),
+            ),
+        )
+        .await?;
+        bounded(
+            wait,
+            "start the private registry",
+            docker.start_container(&created.id, None::<StartContainerOptions>),
+        )
+        .await
+    };
+    if let Err(error) = started.await {
+        let _ = bounded(
+            wait,
+            "remove the private registry",
+            docker.remove_container(
+                &created.id,
+                Some(RemoveContainerOptions {
+                    force: true,
+                    ..RemoveContainerOptions::default()
+                }),
+            ),
+        )
+        .await;
+        return Err(error);
+    }
+    Ok(created.id)
 }
 
 #[cfg(test)]

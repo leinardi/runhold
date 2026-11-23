@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM registry_host_backoff WHERE host = ? AND class = ? AND set_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "950d3bbafbace6cab13fdfcea33baa15bfed027bb52c9259dcec2742ee2e11f7"
+}

@@ -37,6 +37,7 @@ use crate::auth::reverse_proxy::ReverseProxy;
 use crate::auth::{Denial, Request};
 use crate::clientip::Resolver;
 use crate::config::{Auth, AuthMode};
+use crate::dispatcher::retry_after;
 use crate::http::Rejection;
 use crate::ratelimit::failed_auth::FailedAuthLimiter;
 use crate::wsticket::{self, Route, Target};
@@ -158,16 +159,9 @@ fn rate_limited(refused: Refusal) -> Response {
     );
     response.headers_mut().insert(
         http::header::RETRY_AFTER,
-        HeaderValue::from(retry_after_seconds(refused.retry_after)),
+        HeaderValue::from(retry_after::seconds(refused.retry_after)),
     );
     response
-}
-
-/// `retryafter.Seconds`: whole seconds, rounded up, at least one.
-#[must_use]
-pub fn retry_after_seconds(delay: std::time::Duration) -> u64 {
-    let whole = delay.as_secs() + u64::from(delay.subsec_nanos() > 0);
-    whole.max(1)
 }
 
 /// The CSRF rule (`requireCSRFHeader`): an unsafe request whose identity comes from an ambient

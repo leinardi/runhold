@@ -98,7 +98,7 @@ pub enum ListenError {
 
 /// An OS error as Go's `syscall.Errno` prints it: the C library's text, lowercase, without
 /// Rust's ` (os error N)`.
-fn errno_text(error: &io::Error) -> String {
+pub(crate) fn errno_text(error: &io::Error) -> String {
     let text = error.to_string();
     let text = text
         .rsplit_once(" (os error ")

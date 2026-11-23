@@ -24,7 +24,7 @@
 //! A tombstone is permanent: Swarm never reuses an object ID, so no later write for that ID can be a
 //! legitimate revival, only a stale write from a superseded source (migration 027).
 
-use sqlx::{SqliteConnection, SqliteExecutor};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 
 /// One tombstone (`ResourceTombstone`). `version` and `collected_at` are the deleted row's own last
 /// known values, kept for forensics only.
@@ -119,6 +119,70 @@ pub async fn resource_tombstone_blocks(
     Ok(get_resource_tombstone(db, kind, resource_id)
         .await?
         .is_some())
+}
+
+/// A resource whose removal leaves a tombstone (the `kind` Go's `forgetAndTombstone` takes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Forgotten {
+    /// A row of `networks`.
+    Network,
+    /// A row of `configs`.
+    Config,
+    /// A row of `secrets`.
+    Secret,
+}
+
+impl Forgotten {
+    /// The tombstone's `kind`.
+    const fn kind(self) -> &'static str {
+        match self {
+            Self::Network => "network",
+            Self::Config => "config",
+            Self::Secret => "secret",
+        }
+    }
+}
+
+/// Deletes one resource row and tombstones it, in one transaction (`forgetAndTombstone`). Both
+/// halves land together: the tombstone is what keeps a snapshot collected before the removal, and
+/// delivered after it, from inserting the resource back (migration 027).
+pub(crate) async fn forget_and_tombstone(
+    pool: &SqlitePool,
+    resource: Forgotten,
+    resource_id: &str,
+    collected_at: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    match resource {
+        Forgotten::Network => {
+            sqlx::query!("DELETE FROM networks WHERE network_id = ?", resource_id)
+                .execute(&mut *tx)
+                .await?
+        }
+        Forgotten::Config => {
+            sqlx::query!("DELETE FROM configs WHERE config_id = ?", resource_id)
+                .execute(&mut *tx)
+                .await?
+        }
+        Forgotten::Secret => {
+            sqlx::query!("DELETE FROM secrets WHERE secret_id = ?", resource_id)
+                .execute(&mut *tx)
+                .await?
+        }
+    };
+    upsert_resource_tombstone(
+        &mut *tx,
+        &ResourceTombstone {
+            kind: resource.kind().to_owned(),
+            resource_id: resource_id.to_owned(),
+            // A permanent per-ID block (Swarm never reuses an ID, and a network carries no Swarm
+            // version), never a version race.
+            version: 0,
+            collected_at: collected_at.to_owned(),
+        },
+    )
+    .await?;
+    tx.commit().await
 }
 
 /// One row a prune deletes, with the values its tombstone records (`pruneCandidate`).

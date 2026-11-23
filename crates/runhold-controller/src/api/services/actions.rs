@@ -160,11 +160,7 @@ impl Handler {
             accepted: REMOVE_ACCEPTED,
             refusal: Refusal::Action,
         };
-        let remover = Remover {
-            dispatcher: self.reader.dispatcher.clone(),
-            db: self.db.clone(),
-            auditor: self.auditor.clone(),
-        };
+        let remover = Remover::new(&self.reader.dispatcher, &self.db, self.auditor.as_ref());
         remover.run(mutation.identity, removal).await
     }
 }

@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT host, class, attempt, next_attempt_at, set_at, last_error, updated_at\n         FROM registry_host_backoff WHERE host = ? AND class = ? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "host",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "host"
+          }
+        }
+      },
+      {
+        "name": "class",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "class"
+          }
+        }
+      },
+      {
+        "name": "attempt",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "attempt"
+          }
+        }
+      },
+      {
+        "name": "next_attempt_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "next_attempt_at"
+          }
+        }
+      },
+      {
+        "name": "set_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "set_at"
+          }
+        }
+      },
+      {
+        "name": "last_error",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "registry_host_backoff",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "16dbac1f8f3845276114204a8deb1270dd4bafd561fd43600db4f742f24a72bd"
+}

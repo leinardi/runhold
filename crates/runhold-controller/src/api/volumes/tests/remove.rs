@@ -45,17 +45,12 @@ impl RemovalKind for Volumes {
     const ACTION: &'static str = "volume.remove";
     const MANAGER_ONLY: bool = false;
 
-    fn handler(
-        db: &SqlitePool,
-        projector: Projector,
-        reader: Reader,
-        auditor: Option<Auditor>,
-    ) -> Handler {
-        let handler = Handler::new(db.clone(), projector, reader);
-        match auditor {
-            Some(auditor) => handler.with_auditor(auditor),
-            None => handler,
-        }
+    fn handler(db: &SqlitePool, projector: Projector, reader: Reader) -> Handler {
+        Handler::new(db.clone(), projector, reader)
+    }
+
+    fn with_auditor(handler: Handler, auditor: Auditor) -> Handler {
+        handler.with_auditor(auditor)
     }
 
     async fn seed(db: &SqlitePool, id: &str, labels: Option<&str>) {

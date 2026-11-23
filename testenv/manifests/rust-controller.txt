@@ -33,3 +33,4 @@ TestActions_RestartRemove
 TestActions_ProtectLabel
 TestActions_ContainerLifecycle
 TestActions_ResourceRemoval
+TestRegistry_PrivateRegistryClient

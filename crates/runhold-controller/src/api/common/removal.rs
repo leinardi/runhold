@@ -196,6 +196,17 @@ pub struct Remover {
 }
 
 impl Remover {
+    /// A remover over `dispatcher` and `db`, recording overrides with `auditor` (`None` refuses
+    /// every override).
+    #[must_use]
+    pub fn new(dispatcher: &Dispatcher, db: &SqlitePool, auditor: Option<&Auditor>) -> Self {
+        Self {
+            dispatcher: dispatcher.clone(),
+            db: db.clone(),
+            auditor: auditor.cloned(),
+        }
+    }
+
     /// Performs `removal` for `identity` and answers it (`removedispatch.Run`), the whole
     /// sequence on a task of the operation's own, so the request going away stops none of it.
     pub async fn run(&self, identity: Option<&Identity>, removal: Removal) -> Response {

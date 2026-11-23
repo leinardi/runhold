@@ -67,8 +67,13 @@ jiff = { version = "0.2.45", default-features = false, features = ["std", "tz-sy
 # The webhook audit sink's client: rustls on ring with the system's roots, as Go's http.Client
 # trusts the system pool (finding 134).
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }
+# The registry client's certificate failures, told apart as Go's x509 errors are (reqwest's own
+# rustls; no feature of its own).
+rustls = { version = "0.23.46", default-features = false }
 # The wire types and the credential redaction every log line goes through.
 runhold-protocol = { path = "../runhold-protocol" }
+# The semver-like tag shapes release detection reads, with Go's leftmost-first submatches.
+regex = { version = "1.13.1", default-features = false, features = ["perf", "std", "unicode"] }
 # The JSON bodies, as Go's encoding/json writes them (runhold_protocol::go_json).
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 # The JSON values the handlers write, and in tests the Go fixtures.

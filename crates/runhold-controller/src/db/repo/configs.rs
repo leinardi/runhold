@@ -25,7 +25,7 @@
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::id_list;
-use super::resource_tombstones::{self, Candidate};
+use super::resource_tombstones::{self, Candidate, Forgotten};
 
 #[cfg(test)]
 mod tests;
@@ -190,22 +190,8 @@ pub async fn forget_config(
     config_id: &str,
     collected_at: &str,
 ) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    sqlx::query!("DELETE FROM configs WHERE config_id = ?", config_id)
-        .execute(&mut *tx)
-        .await?;
-    resource_tombstones::upsert_resource_tombstone(
-        &mut *tx,
-        &resource_tombstones::ResourceTombstone {
-            kind: "config".to_owned(),
-            resource_id: config_id.to_owned(),
-            // A permanent per-ID block: Swarm never reuses an ID.
-            version: 0,
-            collected_at: collected_at.to_owned(),
-        },
-    )
-    .await?;
-    tx.commit().await
+    resource_tombstones::forget_and_tombstone(pool, Forgotten::Config, config_id, collected_at)
+        .await
 }
 
 /// Deletes every config not in `keep` and tombstones each one, in one transaction

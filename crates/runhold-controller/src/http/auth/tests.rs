@@ -505,14 +505,4 @@ async fn a_ticket_route_wants_an_upgrade_then_a_ticket() {
     }
 }
 
-/// `retryafter.Seconds`: rounded up, at least one.
-#[test]
-fn retry_after_rounds_up_to_whole_seconds() {
-    use std::time::Duration;
-    assert_eq!(retry_after_seconds(Duration::ZERO), 1);
-    assert_eq!(retry_after_seconds(Duration::from_millis(1)), 1);
-    assert_eq!(retry_after_seconds(Duration::from_millis(1001)), 2);
-    assert_eq!(retry_after_seconds(Duration::from_secs(6)), 6);
-}
-
 mod stream_tickets;

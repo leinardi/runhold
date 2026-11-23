@@ -40,7 +40,7 @@ use crate::auth::{agent_token, bearer};
 use crate::config::Secret;
 use crate::db::repo::agents::{self, Agent, InsertAgent, InsertAgentError, ReenrollAgent};
 use crate::db::stamp;
-use crate::http::auth::retry_after_seconds;
+use crate::dispatcher::retry_after;
 use crate::http::body::{self, json};
 use crate::ratelimit::enroll::EnrollLimiter;
 
@@ -216,7 +216,7 @@ impl Handler {
             );
             response.headers_mut().insert(
                 RETRY_AFTER,
-                HeaderValue::from(retry_after_seconds(self.limiter.retry_after())),
+                HeaderValue::from(retry_after::seconds(self.limiter.retry_after())),
             );
             return response;
         }

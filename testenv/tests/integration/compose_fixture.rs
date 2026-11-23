@@ -36,8 +36,7 @@ use bollard::auth::DockerCredentials;
 use bollard::container::LogOutput;
 use bollard::errors::Error as DockerError;
 use bollard::models::{
-    ContainerCreateBody, ContainerSummary, HostConfig, NetworkCreateRequest, PortBinding,
-    VolumeCreateRequest,
+    ContainerCreateBody, ContainerSummary, HostConfig, NetworkCreateRequest, VolumeCreateRequest,
 };
 use bollard::query_parameters::{
     CreateContainerOptions, ListContainersOptions, ListNetworksOptions, ListVolumesOptions,
@@ -47,6 +46,7 @@ use bollard::query_parameters::{
 use futures_util::StreamExt as _;
 use runhold_protocol::labels::compose as compose_labels;
 use testenv::config::{ENV_IDS, LABELS};
+use testenv::registry::{self, tar_files};
 use testenv::wait::{Attempt, poll_for};
 use testenv_core::context::Context;
 use tokio::io::copy_bidirectional;
@@ -74,29 +74,18 @@ pub const BASE_PROJECT: &str = "services:
     command: [\"sleep\", \"600\"]
 ";
 
-/// Go's `registryImage`.
-const REGISTRY_IMAGE: &str = "registry:2";
 /// Go's `registryUser`.
-const REGISTRY_USER: &str = "runhold";
-/// Go's `registryPassword`: the test registry's own throwaway password.
-const REGISTRY_PASSWORD: &str = "correct-horse-battery-staple";
-/// Go's `registryPort`.
-const REGISTRY_PORT: &str = "5000";
-/// Go's `registryHost`: the node's loopback, which Docker treats as an insecure registry.
-pub const REGISTRY_HOST: &str = "127.0.0.1:5000";
-/// Go's `htpasswdLine`, for the account above. Go hashes at run time; registry:2 verifies any
-/// bcrypt salt alike, so one hash printed by Go's `bcrypt.GenerateFromPassword` (the portgen run
-/// under `.arl/phase7/compose/`) serves every run without a bcrypt dependency.
-const HTPASSWD: &str = "runhold:$2a$10$eE.jl6ktzTTohE.0Pqh3AOjI8ibFH.GNNPgJAZMiCU1ad4bPIYl6K\n";
+const REGISTRY_USER: &str = registry::PRIVATE_USER;
+/// Go's `registryPassword`.
+const REGISTRY_PASSWORD: &str = registry::PRIVATE_PASSWORD;
+/// Go's `registryHost`.
+pub const REGISTRY_HOST: &str = registry::PRIVATE_HOST;
 /// base64 of `runhold:correct-horse-battery-staple`, the inline `auth` of Go's
 /// `inlineAuthConfig`.
 const INLINE_AUTH: &str = "cnVuaG9sZDpjb3JyZWN0LWhvcnNlLWJhdHRlcnktc3RhcGxl";
 /// How often a push into a registry that has just started is retried (Go's `require.Eventually`
 /// tick).
 const PUSH_RETRY: Duration = Duration::from_secs(2);
-
-/// A tar block.
-const BLOCK: usize = 512;
 
 /// One Docker call under Go's `opCtx()`: [`COMPOSE_WAIT`] on a background context, so a
 /// teardown that runs after the test's context ended still cleans up.
@@ -127,35 +116,6 @@ pub fn compose_bin_image(test: &TestHandle) -> Result<String, Fatal> {
         "{}:{}@{}",
         plugin.image, plugin.version, plugin.digest
     ))
-}
-
-/// A tar archive of regular files (`name`, `content`), mode 0600, owned by root, as Go's
-/// `archive/tar` writes a `Header{Name, Mode, Size}`.
-pub fn tar_files(files: &[(String, Vec<u8>)]) -> Vec<u8> {
-    let mut archive = Vec::new();
-    for (name, content) in files {
-        let mut header = [0_u8; BLOCK];
-        let mut put = |offset: usize, field: &[u8]| {
-            header[offset..offset + field.len()].copy_from_slice(field);
-        };
-        put(0, name.as_bytes());
-        put(100, b"0000600\0");
-        put(108, b"0000000\0");
-        put(116, b"0000000\0");
-        put(124, format!("{:011o}\0", content.len()).as_bytes());
-        put(136, b"00000000000\0");
-        put(148, b"        ");
-        put(156, b"0");
-        put(257, b"ustar\0");
-        put(263, b"00");
-        let checksum: u32 = header.iter().map(|byte| u32::from(*byte)).sum();
-        header[148..156].copy_from_slice(format!("{checksum:06o}\0 ").as_bytes());
-        archive.extend_from_slice(&header);
-        archive.extend_from_slice(content);
-        archive.resize(archive.len().div_ceil(BLOCK) * BLOCK, 0);
-    }
-    archive.resize(archive.len() + 2 * BLOCK, 0);
-    archive
 }
 
 /// Go's `copyInto`: `files` written into a created container before it starts.
@@ -703,54 +663,22 @@ pub fn inline_auth_config() -> String {
 }
 
 /// Go's `startPrivateRegistry`: `registry:2` with htpasswd authentication, published on the
-/// node's loopback, removed when `test` ends.
+/// node's loopback (and its bridge address, for a client on the host), removed when `test` ends.
 pub async fn start_private_registry(test: &TestHandle) -> Result<(), Fatal> {
     let docker = swarm();
-    pull_image(test, docker, REGISTRY_IMAGE).await?;
-    let body = ContainerCreateBody {
-        image: Some(REGISTRY_IMAGE.to_owned()),
-        env: Some(vec![
-            "REGISTRY_AUTH=htpasswd".to_owned(),
-            "REGISTRY_AUTH_HTPASSWD_REALM=Runhold Test Registry".to_owned(),
-            "REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd".to_owned(),
-        ]),
-        labels: Some(HashMap::from([(
-            LABELS.env_id.to_owned(),
-            cluster().spec.env_id.clone(),
-        )])),
-        host_config: Some(HostConfig {
-            port_bindings: Some(HashMap::from([(
-                format!("{REGISTRY_PORT}/tcp"),
-                Some(vec![PortBinding {
-                    host_ip: Some("127.0.0.1".to_owned()),
-                    host_port: Some(REGISTRY_PORT.to_owned()),
-                }]),
-            )])),
-            ..HostConfig::default()
-        }),
-        ..ContainerCreateBody::default()
-    };
-    let name = ENV_IDS.resource_name(&cluster().spec.env_id, "registry");
-    let created = Box::pin(compose_op(docker.create_container(
-        Some(CreateContainerOptions {
-            name: Some(name),
-            ..CreateContainerOptions::default()
-        }),
-        body,
-    )))
-    .await
-    .map_err(|error| test.fatal(format!("create the private registry: {error}")))?;
-    remove_on_cleanup(test, docker, &created.id);
-    copy_into(
+    pull_image(test, docker, registry::PRIVATE_IMAGE).await?;
+    let env_id = &cluster().spec.env_id;
+    let id = registry::start_private(
         docker,
-        &created.id,
-        &[("auth/htpasswd".to_owned(), HTPASSWD.as_bytes().to_vec())],
+        &cluster().manager,
+        &ENV_IDS.resource_name(env_id, "registry"),
+        env_id,
+        COMPOSE_WAIT,
     )
     .await
-    .or_fatal(test)?;
-    compose_op(docker.start_container(&created.id, None::<StartContainerOptions>))
-        .await
-        .map_err(|error| test.fatal(format!("start the private registry: {error}")))
+    .map_err(|error| test.fatal(error.to_string()))?;
+    remove_on_cleanup(test, docker, &id);
+    Ok(())
 }
 
 /// Go's `pushPrivateImage`: pushes with the credentials, retrying while the registry finishes

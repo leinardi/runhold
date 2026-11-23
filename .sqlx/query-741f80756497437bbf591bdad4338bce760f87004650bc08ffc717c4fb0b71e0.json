@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO registry_host_backoff (\n             host, class, attempt, next_attempt_at, set_at, last_error, updated_at\n         ) VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT(host, class) DO UPDATE SET\n             attempt         = excluded.attempt,\n             next_attempt_at = excluded.next_attempt_at,\n             set_at          = excluded.set_at,\n             last_error      = excluded.last_error,\n             updated_at      = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "741f80756497437bbf591bdad4338bce760f87004650bc08ffc717c4fb0b71e0"
+}

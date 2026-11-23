@@ -26,7 +26,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::configs::UpsertSwarmObject;
 use super::id_list;
-use super::resource_tombstones::{self, Candidate};
+use super::resource_tombstones::{self, Candidate, Forgotten};
 
 #[cfg(test)]
 mod tests;
@@ -170,22 +170,8 @@ pub async fn forget_secret(
     secret_id: &str,
     collected_at: &str,
 ) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    sqlx::query!("DELETE FROM secrets WHERE secret_id = ?", secret_id)
-        .execute(&mut *tx)
-        .await?;
-    resource_tombstones::upsert_resource_tombstone(
-        &mut *tx,
-        &resource_tombstones::ResourceTombstone {
-            kind: "secret".to_owned(),
-            resource_id: secret_id.to_owned(),
-            // A permanent per-ID block: Swarm never reuses an ID.
-            version: 0,
-            collected_at: collected_at.to_owned(),
-        },
-    )
-    .await?;
-    tx.commit().await
+    resource_tombstones::forget_and_tombstone(pool, Forgotten::Secret, secret_id, collected_at)
+        .await
 }
 
 /// Deletes every secret not in `keep` and tombstones each one, in one transaction
