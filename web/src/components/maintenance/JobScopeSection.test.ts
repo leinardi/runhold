@@ -136,4 +136,25 @@ describe('JobScopeSection', () => {
     expect(kv(wrapper)).toHaveProperty('Never touched')
     expect(Object.values(kv(wrapper)).some((v) => v.startsWith('until=168h'))).toBe(true)
   })
+
+  // QA-147: on a phone every prune row was cut to one line, hiding the end of the policy.
+  it('wraps every prune text row, leaving the node chips alone', () => {
+    const wrapper = mountWithI18n(JobScopeSection, {
+      props: {
+        job: makeJob({
+          type: 'prune',
+          scope: { nodes: { all: true, nodeIds: [], ...everything } },
+          prunePolicy: { until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false },
+          targetNodes: [{ nodeId: 'n1', hostname: 'castor', agentState: 'online' }],
+        }),
+      },
+    })
+
+    const keys = wrapper.findAll('.kv .k').map((k) => k.text())
+    const wrapped = wrapper.findAll('.kv .v').map((v) => v.classes('wrap'))
+    const byKey = Object.fromEntries(keys.map((k, i) => [k, wrapped[i]]))
+    expect(byKey).toMatchObject({ 'Targets': true, 'Never touched': true, 'Nodes': false })
+    // The until row and the six flag rows.
+    expect(wrapped.filter(Boolean)).toHaveLength(9)
+  })
 })

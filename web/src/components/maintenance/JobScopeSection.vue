@@ -86,13 +86,14 @@ const POLICY_BOOL_KEYS = [
 // fallow-ignore-next-line complexity
 function prunePolicyRows(policy: Job['prunePolicy']) {
   if (!policy) return []
-  const rows: { k: string; v: string; mono: boolean }[] = [
+  const rows: { k: string; v: string; mono: boolean; wrap: boolean }[] = [
     {
       k: t('maintenance.detail.policy.until.label'),
       v: policy.until
         ? `until=${policy.until} — ${t('maintenance.detail.policy.until.onGloss', { value: policy.until })}`
         : `until=— — ${t('maintenance.detail.policy.until.offGloss')}`,
       mono: true,
+      wrap: true,
     },
   ]
   for (const [field, configKey] of POLICY_BOOL_KEYS) {
@@ -101,7 +102,7 @@ function prunePolicyRows(policy: Job['prunePolicy']) {
     const label = t(`maintenance.detail.policy.${field}.label`)
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
     const gloss = t(`maintenance.detail.policy.${field}.${value ? 'onGloss' : 'offGloss'}`)
-    rows.push({ k: label, v: `${configKey}=${value} — ${gloss}`, mono: true })
+    rows.push({ k: label, v: `${configKey}=${value} — ${gloss}`, mono: true, wrap: true })
   }
   return rows
 }
@@ -112,15 +113,16 @@ const rows = computed(() => {
   const job = props.job
   if (job.type === 'prune') {
     return [
-      { k: t('maintenance.detail.fields.targets'), v: scopeText.value },
+      // Every text row wraps: each is a sentence, and on a phone a one-line cut hid its end.
+      { k: t('maintenance.detail.fields.targets'), v: scopeText.value, wrap: true },
       ...nodesRow.value,
       ...prunePolicyRows(job.prunePolicy),
-      { k: t('maintenance.detail.fields.neverTouched'), v: t('maintenance.detail.fields.neverTouchedValue') },
+      { k: t('maintenance.detail.fields.neverTouched'), v: t('maintenance.detail.fields.neverTouchedValue'), wrap: true },
     ]
   }
   const isScan = job.type === 'scan'
   return [
-    { k: t('maintenance.detail.fields.scope'), v: scopeText.value },
+    { k: t('maintenance.detail.fields.scope'), v: scopeText.value, wrap: true },
     ...(job.workloadCount == null
       ? []
       : [{
@@ -133,10 +135,12 @@ const rows = computed(() => {
     {
       k: t('maintenance.detail.fields.policyExclusions'),
       v: isScan ? t('maintenance.detail.fields.policyExclusionsScan') : t('maintenance.detail.fields.policyExclusionsRefresh'),
+      wrap: true,
     },
     {
       k: isScan ? t('maintenance.detail.fields.whatRun') : t('maintenance.detail.fields.whatRefresh'),
       v: isScan ? t('maintenance.detail.fields.whatRunScan') : t('maintenance.detail.fields.whatRunRefresh'),
+      wrap: true,
     },
   ]
 })

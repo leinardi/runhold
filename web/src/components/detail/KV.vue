@@ -25,6 +25,8 @@ interface KVRow {
   muted?: boolean
   /** A value that is a control (a copyable ID, a link, a pill): the caller fills the named slot. */
   slot?: string
+  /** A value that is prose: it wraps instead of being cut to one line, which hides its end. */
+  wrap?: boolean
 }
 
 defineProps<{ rows: KVRow[] }>()
@@ -39,7 +41,7 @@ defineProps<{ rows: KVRow[] }>()
       <span class="k">{{ row.k }}</span>
       <span
         class="v"
-        :class="{ mono: row.mono, muted: row.muted }"
+        :class="{ mono: row.mono, muted: row.muted, wrap: row.wrap }"
       >
         <slot
           v-if="row.slot"
@@ -61,5 +63,6 @@ defineProps<{ rows: KVRow[] }>()
 .v { font-size: var(--text-sm); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
 .v.muted { color: var(--fg-muted); }
+.v.wrap { white-space: normal; overflow-wrap: anywhere; }
 .faint { color: var(--fg-faint); }
 </style>
