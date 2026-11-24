@@ -52,6 +52,129 @@ async fn read_to_close(stream: &mut TcpStream, limit: Duration) -> (bool, String
     }
 }
 
+/// One raw request on a fresh connection to a server on the open router: what came back, read to
+/// the close or two seconds.
+async fn exchange(raw: &str) -> (bool, String) {
+    let (addr, _server) = serve(open_router(&TableOptions::default())).await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    stream.write_all(raw.as_bytes()).await.expect("the request");
+    read_to_close(&mut stream, Duration::from_secs(2)).await
+}
+
+/// `net/http`'s own `Host` checks (`readRequest`), answered before any handler as a Go 1.26 run
+/// over raw TCP answers them: an HTTP/1.1 request with no `Host`, with two, or with one that is
+/// not a valid host is a 400 whose reason phrase and body name why (two `Host`s name nothing),
+/// and the connection closes. An empty `Host`, a bracketed IPv6 host and an HTTP/1.0 request
+/// with none reach the router, as in Go.
+#[tokio::test]
+async fn the_host_header_is_checked_as_net_http_checks_it() {
+    for (raw, status) in [
+        (
+            "GET /healthz HTTP/1.1\r\n\r\n",
+            "HTTP/1.1 400 Bad Request: missing required Host header\r\n",
+        ),
+        (
+            "GET http://x/healthz HTTP/1.1\r\n\r\n",
+            "HTTP/1.1 400 Bad Request: missing required Host header\r\n",
+        ),
+        (
+            "GET /healthz HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n",
+            "HTTP/1.1 400 Bad Request\r\n",
+        ),
+        (
+            "GET /healthz HTTP/1.1\r\nHost: a b\r\n\r\n",
+            "HTTP/1.1 400 Bad Request: malformed Host header\r\n",
+        ),
+        (
+            "GET /healthz HTTP/1.1\r\nHost: a/b\r\n\r\n",
+            "HTTP/1.1 400 Bad Request: malformed Host header\r\n",
+        ),
+        (
+            "GET /healthz HTTP/1.1\r\nHost: a\"b\r\n\r\n",
+            "HTTP/1.1 400 Bad Request: malformed Host header\r\n",
+        ),
+    ] {
+        let (closed, answer) = exchange(raw).await;
+        assert!(answer.starts_with(status), "{raw:?}: {answer:?}");
+        let text = status
+            .strip_prefix("HTTP/1.1 ")
+            .and_then(|line| line.strip_suffix("\r\n"))
+            .expect("a status line");
+        assert!(
+            answer.ends_with(&format!("\r\n\r\n{text}")),
+            "{raw:?}: {answer:?}"
+        );
+        assert!(
+            answer.contains("\r\ncontent-type: text/plain; charset=utf-8\r\n")
+                && answer.contains("\r\nconnection: close\r\n"),
+            "{raw:?}: {answer:?}"
+        );
+        assert!(
+            !answer.contains("x-content-type-options"),
+            "{raw:?}: {answer:?}"
+        );
+        assert!(closed, "{raw:?}: the connection stayed open");
+    }
+    for raw in [
+        "GET /healthz HTTP/1.1\r\nHost:\r\nConnection: close\r\n\r\n",
+        "GET /healthz HTTP/1.1\r\nHost: [::1]:80\r\nConnection: close\r\n\r\n",
+        "GET /healthz HTTP/1.0\r\n\r\n",
+    ] {
+        let (_, answer) = exchange(raw).await;
+        assert!(answer.starts_with("HTTP/1."), "{raw:?}: {answer:?}");
+        assert!(answer.contains(" 200 OK\r\n"), "{raw:?}: {answer:?}");
+    }
+}
+
+/// `OPTIONS *` is answered by `net/http` itself (`globalOptionsHandler`): 200 with an empty
+/// body and `Content-Length: 0`, none of the router's headers; without a `Host` it is the
+/// missing-host 400 first.
+#[tokio::test]
+async fn options_asterisk_is_net_http_s_own_answer() {
+    let (_, answer) = exchange("OPTIONS * HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await;
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer:?}");
+    assert!(answer.contains("\r\ncontent-length: 0\r\n"), "{answer:?}");
+    assert!(answer.ends_with("\r\n\r\n"), "{answer:?}");
+    assert!(!answer.contains("x-content-type-options"), "{answer:?}");
+    let (_, refused) = exchange("OPTIONS * HTTP/1.1\r\n\r\n").await;
+    assert!(
+        refused.starts_with("HTTP/1.1 400 Bad Request: missing required Host header\r\n"),
+        "{refused:?}"
+    );
+}
+
+/// A CONNECT needs no `Host` (`readRequest` exempts it) and reaches the router, which routes its
+/// empty path as `/`, as chi does: the answer to `GET /` (the SPA's index, or Go's plain 404 on a
+/// build without one), never the router's JSON 404 for an unknown path.
+#[tokio::test]
+async fn connect_needs_no_host_and_routes_as_the_root() {
+    let services = crate::api::Services::for_tests(
+        crate::db::testing::memory().await,
+        crate::http::body::DEADLINE,
+    );
+    let router = crate::http::router::App::new(
+        crate::http::router::route_table(&TableOptions::default()),
+        crate::http::auth::Authenticator::None,
+        services,
+    )
+    .into_router();
+    let (addr, _server) = serve(router).await;
+    let mut stream = TcpStream::connect(addr).await.expect("a connection");
+    stream
+        .write_all(b"CONNECT 127.0.0.1:22 HTTP/1.1\r\n\r\n")
+        .await
+        .expect("the request");
+    let (_, answer) = read_to_close(&mut stream, Duration::from_secs(2)).await;
+    let mut root = TcpStream::connect(addr).await.expect("a connection");
+    root.write_all(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        .await
+        .expect("the request");
+    let (_, index) = read_to_close(&mut root, Duration::from_secs(2)).await;
+    let status = |text: &str| text.lines().next().unwrap_or_default().to_owned();
+    assert_eq!(status(&answer), status(&index), "{answer:?}");
+    assert!(!answer.contains("\"not_found\""), "{answer:?}");
+}
+
 /// Decision 3, the ignored body: `GET /healthz` declaring a 1 MiB body and sending none is
 /// answered at once, and the server closes the connection within service-kit's linger (500 ms)
 /// rather than waiting for the body.

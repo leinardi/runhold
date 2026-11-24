@@ -30,6 +30,7 @@
 !Cargo.lock
 !rust-toolchain.toml
 !.cargo/config.toml
+!contract/**
 !crates/**
 !meta/**
 !testenv/**

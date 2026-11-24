@@ -25,6 +25,12 @@
 //! writer to stdout (difference 1: tracing's rendering, Go's messages, fields and levels). Unlike
 //! the agent's, it keeps no ring: nothing reads the controller's logs back.
 //!
+//! The controller's dependencies log below info only to explain themselves (hyper-util's connection
+//! pool, reqwest's redirects), which Go's `net/http` never did: their records under info are
+//! dropped (`QUIET_CRATES`), so `log.level: debug` shows Runhold's own lines (the QA round of M5
+//! phase 13, finding 216). `log.level` is the only filter an operator sets, so nothing overrides
+//! it: these crates still log from info up.
+//!
 //! Every line is redacted after it is formatted, so the message and every field are covered
 //! alike, whatever the format: URL userinfo and WebSocket ticket parameters an error carried never
 //! reach stdout or a log collector.
@@ -33,8 +39,8 @@ use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
 use runhold_protocol::redact;
-use tracing::Dispatch;
 use tracing::level_filters::LevelFilter;
+use tracing::{Dispatch, Level, Metadata};
 use tracing_setup::Options;
 use tracing_subscriber::fmt::MakeWriter;
 
@@ -49,6 +55,21 @@ pub const fn level_filter(level: LogLevel) -> LevelFilter {
         LogLevel::Warn => LevelFilter::WARN,
         LogLevel::Error => LevelFilter::ERROR,
     }
+}
+
+/// The crates whose records under info are dropped: the HTTP stack under the registry, webhook and
+/// notification clients, whose debug lines are per-connection noise.
+const QUIET_CRATES: &[&str] = &["hyper", "hyper_util", "reqwest", "h2", "rustls", "tower"];
+
+/// Whether a record is one of [`QUIET_CRATES`]'s under info.
+fn is_quiet(metadata: &Metadata<'_>) -> bool {
+    *metadata.level() > Level::INFO
+        && QUIET_CRATES.iter().any(|name| {
+            metadata
+                .target()
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+        })
 }
 
 /// The subscriber for `log`, writing through `output`.
@@ -110,10 +131,42 @@ impl<'writer, W> MakeWriter<'writer> for Output<W>
 where
     W: Write + 'writer,
 {
-    type Writer = &'writer Self;
+    type Writer = Record<'writer, W>;
 
     fn make_writer(&'writer self) -> Self::Writer {
-        self
+        Record::Kept(self)
+    }
+
+    fn make_writer_for(&'writer self, metadata: &Metadata<'_>) -> Self::Writer {
+        if is_quiet(metadata) {
+            Record::Dropped
+        } else {
+            Record::Kept(self)
+        }
+    }
+}
+
+/// Where one formatted record goes: the output, or nowhere for a dependency's record under info.
+pub enum Record<'writer, W> {
+    /// Redacted and written to the output.
+    Kept(&'writer Output<W>),
+    /// Discarded.
+    Dropped,
+}
+
+impl<W: Write> Write for Record<'_, W> {
+    fn write(&mut self, payload: &[u8]) -> io::Result<usize> {
+        match self {
+            Self::Kept(output) => output.write(payload),
+            Self::Dropped => Ok(payload.len()),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Self::Kept(output) => output.flush(),
+            Self::Dropped => Ok(()),
+        }
     }
 }
 

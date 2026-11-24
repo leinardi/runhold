@@ -65,16 +65,20 @@ DOCKER_CONTEXT ?= .
 
 # One entry per image, which is not the same list as GO_BINARIES: agent-compose has no cmd package
 # of its own — it is the agent binary plus the Docker CLI and Compose plugin. The rust-* images are
-# the Rust port's agents (docs/rust-port.md), built locally only until the release takes them (M6).
-DOCKER_TARGETS                  := controller agent agent-compose rust-agent rust-agent-compose
+# the Rust port's controller and agents (docs/rust-port.md), built locally only until the release
+# takes them (M6).
+DOCKER_TARGETS                  := controller agent agent-compose rust-controller rust-agent \
+                                   rust-agent-compose
 IMAGE_NAME_controller           := $(IMAGE_REPO)-controller
 IMAGE_NAME_agent                := $(IMAGE_REPO)-agent
 IMAGE_NAME_agent-compose        := $(IMAGE_REPO)-agent-compose
+IMAGE_NAME_rust-controller      := $(IMAGE_REPO)-rust-controller
 IMAGE_NAME_rust-agent           := $(IMAGE_REPO)-rust-agent
 IMAGE_NAME_rust-agent-compose   := $(IMAGE_REPO)-rust-agent-compose
 DOCKERFILE_controller           := deployments/docker/controller.Dockerfile
 DOCKERFILE_agent                := deployments/docker/agent.Dockerfile
 DOCKERFILE_agent-compose        := deployments/docker/agent-compose.Dockerfile
+DOCKERFILE_rust-controller      := deployments/docker/rust/controller.Dockerfile
 DOCKERFILE_rust-agent           := deployments/docker/rust/agent.Dockerfile
 DOCKERFILE_rust-agent-compose   := deployments/docker/rust/agent-compose.Dockerfile
 

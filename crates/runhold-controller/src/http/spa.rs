@@ -110,7 +110,12 @@ impl Spa {
         let Some(file) = self.dist.get_file(name) else {
             return not_found();
         };
-        let mut response = serve_content(&request.headers, base(name), file.contents());
+        let mut response = serve_content(
+            &request.method,
+            &request.headers,
+            base(name),
+            file.contents(),
+        );
         if let Some(cache) = cache
             && response.status() != StatusCode::RANGE_NOT_SATISFIABLE
         {
@@ -129,7 +134,12 @@ impl Spa {
         let Some(page) = self.dist.get_file(INDEX_FILE) else {
             return not_found();
         };
-        let mut response = serve_content(&request.headers, INDEX_FILE, page.contents());
+        let mut response = serve_content(
+            &request.method,
+            &request.headers,
+            INDEX_FILE,
+            page.contents(),
+        );
         let range_error = response.status() == StatusCode::RANGE_NOT_SATISFIABLE;
         if !range_error {
             set(&mut response, CACHE_CONTROL, INDEX_CACHE_CONTROL);

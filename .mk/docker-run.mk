@@ -47,6 +47,15 @@ DOCKER_RUN_AUTH_MODE ?= none
 # Set it to another address only on a network you trust.
 DOCKER_RUN_BIND ?= 127.0.0.1
 
+# Which controller image make docker-run starts: controller (the default), or its Rust build
+# rust-controller. Checked against that exact list when the Makefile is read, as the agent image
+# below is, because the value names a make target and must never reach a recipe as anything else.
+# Both images take the same environment and need no command-line flag, so nothing else follows it.
+DOCKER_RUN_CONTROLLER_IMAGE ?= controller
+ifeq ($(and $(filter 1,$(words $(DOCKER_RUN_CONTROLLER_IMAGE))),$(filter controller rust-controller,$(DOCKER_RUN_CONTROLLER_IMAGE))),)
+$(error DOCKER_RUN_CONTROLLER_IMAGE must be exactly one of controller or rust-controller)
+endif
+
 # Which agent image make docker-run starts: agent, or agent-compose (the default, so Compose
 # refresh works), or their Rust builds rust-agent and rust-agent-compose. Checked against that
 # exact list when the Makefile is read, because the value names a make target and must never reach
@@ -95,7 +104,7 @@ docker-run-agent: ## Run the agent image locally (mounts Docker socket)
 # Makefile's DOCKER_BUILD_CMD, so docker run finds them.
 ifneq ($(filter docker-run,$(MAKECMDGOALS)),)
 export IMAGE_TAG := $(IMAGE_TAG)
-export DOCKER_RUN_CONTROLLER_IMAGE := $(IMAGE_NAME_controller):$(IMAGE_TAG)
+export DOCKER_RUN_CONTROLLER_REF := $(IMAGE_NAME_$(DOCKER_RUN_CONTROLLER_IMAGE)):$(IMAGE_TAG)
 export DOCKER_RUN_AGENT_REF := $(IMAGE_NAME_$(DOCKER_RUN_AGENT_IMAGE)):$(IMAGE_TAG)
 export DOCKER_RUN_AGENT_IMPL
 export DOCKER_RUN_BIND
@@ -108,7 +117,8 @@ endif
 
 .PHONY: docker-run
 docker-run: ## Build the controller and agent images and run them as a dev stack on loopback (Ctrl+C stops both)
-	@$(MAKE) --no-print-directory docker-build-controller docker-build-$(DOCKER_RUN_AGENT_IMAGE)
+	@$(MAKE) --no-print-directory docker-build-$(DOCKER_RUN_CONTROLLER_IMAGE) \
+		docker-build-$(DOCKER_RUN_AGENT_IMAGE)
 	@"$(REPO_ROOT)/scripts/docker-run.sh"
 
 # Removes the fixed names make docker-run uses, whoever created them; absence is not an error.

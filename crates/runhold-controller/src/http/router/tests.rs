@@ -560,20 +560,41 @@ fn concrete(pattern: &str) -> String {
 }
 
 /// Every row of the table has its handler: each, asked with its method on a fresh database and
-/// no agent, answers, and never 501 (the pending list, `Phase` and the 501 rule went with the
-/// last ported routes, M5 phase 12). The router is not the contract-checked one: a test database
+/// no agent, reaches its own row and answers, never with 501 (the pending list, `Phase` and the
+/// 501 rule went with the last ported routes, M5 phase 12). Reaching its own row is checked on
+/// the routing itself, since a handler's 404 for a missing resource is the same envelope as the
+/// router's unknown-path 404: the concrete path, with its method, must route to the row it was
+/// made from, so no /api row falls through to the router's 404 or 405. An /api row's answer is
+/// never the router's 405 either. The router is not the contract-checked one: a test database
 /// with no maintenance jobs gives answers no deployment gives.
 #[tokio::test]
 async fn every_table_row_is_served() {
     let options = spec_options();
     let services = Services::for_tests(crate::db::testing::memory().await, body::DEADLINE);
-    let router = App::new(route_table(&options), Authenticator::None, services).into_router();
+    let app = App::new(route_table(&options), Authenticator::None, services);
+    let routing = App::new(
+        route_table(&options),
+        Authenticator::None,
+        Services::for_tests(crate::db::testing::memory().await, body::DEADLINE),
+    );
+    let router = app.into_router();
     for route in route_table(&options) {
         let method = match &route.methods {
             Methods::One(method) => method.as_str().to_owned(),
             Methods::Any => "GET".to_owned(),
         };
         let path = concrete(&route.pattern);
+        let api = is_api_path(&path);
+        let scope = if api { &routing.api } else { &routing.top };
+        let probe = Method::from_bytes(method.as_bytes()).expect("a method");
+        let found = scope
+            .find(&probe, &path)
+            .map(|found| found.pattern.as_str());
+        assert_eq!(
+            found,
+            Some(route.pattern.as_str()),
+            "{method} {path} routes to another row, or to none"
+        );
         let answer = tokio::time::timeout(
             std::time::Duration::from_secs(10),
             call(&router, &method, &path),
@@ -585,6 +606,13 @@ async fn every_table_row_is_served() {
             StatusCode::NOT_IMPLEMENTED,
             "{method} {path}: {answer:?}"
         );
+        if api {
+            assert_ne!(
+                answer.status,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {path}: {answer:?}"
+            );
+        }
     }
 }
 

@@ -48,4 +48,17 @@ go-test-image: ## Build the shipped images and smoke-test them (requires Docker)
 go-vet-image: ## Static checks for the image-tagged package
 	$(GO) vet -tags=image $(IMAGE_TEST_PKG)
 
+# The Rust controller image's acceptance (scripts/rust-controller-image-check.sh): what M5's image
+# adds to the controller's runtime needs, on the Rust image and, where the two must agree, on the Go
+# image. It does not replace go-test-image, which guards the shipped images; the Rust image tiers
+# come with M6. Every input reaches the script through its environment, as docker-run's do.
+.PHONY: rust-controller-image-check
+rust-controller-image-check: docker-build-rust-controller docker-build-controller rust-test-agent-build ## Build the Rust and Go controller images and check the Rust one's identity, runtime, zoneinfo and trust roots (requires Docker and the network)
+	RUST_CONTROLLER_IMAGE='$(IMAGE_NAME_rust-controller):$(IMAGE_TAG)' \
+	GO_CONTROLLER_IMAGE='$(IMAGE_NAME_controller):$(IMAGE_TAG)' \
+	RUST_CONTROLLER_DOCKERFILE='$(DOCKERFILE_rust-controller)' \
+	EXPECTED_VERSION='$(GIT_VERSION)' \
+	RUST_AGENT_BINARY='$(REPO_ROOT)/target/release/agent' \
+	  "$(REPO_ROOT)/scripts/rust-controller-image-check.sh"
+
 endif  # MK_LOCAL_IMAGE_TEST_INCLUDED

@@ -33,9 +33,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use sqlx::SqlitePool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
+use sqlx::{ConnectOptions as _, SqlitePool};
 
 pub mod repo;
 pub mod stamp;
@@ -80,9 +80,13 @@ pub enum DbError {
     Migrate(#[source] MigrateError),
 }
 
-/// The connection options for `path`: Go's pragmas, and the file created when missing.
+/// The connection options for `path`: Go's pragmas, the file created when missing, and no
+/// statement logging. sqlx logs every statement at debug and a slow one at warn, which Go's
+/// `database/sql` never did: `log.level: debug` drowned Runhold's own lines in SQL text (the QA
+/// round of M5 phase 13).
 fn options(path: &Path) -> SqliteConnectOptions {
     SqliteConnectOptions::new()
+        .disable_statement_logging()
         .filename(path)
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)

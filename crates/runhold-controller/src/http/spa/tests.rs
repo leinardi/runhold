@@ -22,7 +22,7 @@
 //! server's rules beyond it: the redirect of a file asked for as a directory, the escapes, the
 //! ranges and the conditional headers.
 
-use http::{Request, StatusCode};
+use http::{Method, Request, StatusCode};
 use http_body_util::BodyExt as _;
 use include_dir::{Dir, DirEntry, File};
 
@@ -243,6 +243,53 @@ async fn ranges_and_conditions_follow_serve_content() {
     assert_eq!(cached.header("cache-control"), "no-cache");
     let refused = serve_with(&TEST_DIST, request("/favicon.svg", "if-match", "\"x\"")).await;
     assert_eq!(refused.status, StatusCode::PRECONDITION_FAILED);
+}
+
+/// The method decides two conditions, as Go's `checkPreconditions` and `checkIfRange` read it
+/// (a Go run of `http.ServeContent`): `If-None-Match: *` is a 304 to a GET or HEAD and a 412 to
+/// any other method, and `If-Range` drops a GET's range but not a POST's or a DELETE's. The SPA
+/// catch-all answers every method.
+#[tokio::test]
+async fn the_method_decides_if_none_match_and_if_range() {
+    let request = |method: Method, path: &str, headers: &[(&str, &str)]| {
+        let mut builder = Request::builder().method(method).uri(path);
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+        builder.body(()).expect("a request")
+    };
+    for (method, want) in [
+        (Method::GET, StatusCode::NOT_MODIFIED),
+        (Method::HEAD, StatusCode::NOT_MODIFIED),
+        (Method::POST, StatusCode::PRECONDITION_FAILED),
+        (Method::PUT, StatusCode::PRECONDITION_FAILED),
+    ] {
+        let served = serve_with(
+            &TEST_DIST,
+            request(method.clone(), "/favicon.svg", &[("if-none-match", "*")]),
+        )
+        .await;
+        assert_eq!(served.status, want, "{method} with If-None-Match: *");
+        assert!(served.body.is_empty(), "{method}: {:?}", served.body);
+    }
+    let ranged = [("range", "bytes=0-6"), ("if-range", "\"x\"")];
+    for method in [Method::POST, Method::DELETE] {
+        let served = serve_with(
+            &TEST_DIST,
+            request(method.clone(), "/assets/index-abc.js", &ranged),
+        )
+        .await;
+        assert_eq!(served.status, StatusCode::PARTIAL_CONTENT, "{method}");
+        assert_eq!(served.body, "console", "{method}");
+        assert_eq!(served.header("content-range"), "bytes 0-6/14", "{method}");
+    }
+    let whole = serve_with(
+        &TEST_DIST,
+        request(Method::GET, "/assets/index-abc.js", &ranged),
+    )
+    .await;
+    assert_eq!(whole.status, StatusCode::OK);
+    assert_eq!(whole.header("content-range"), "");
 }
 
 /// The build `include_dir!` embeds is `web/dist`, whatever it holds: its `.gitkeep` at least.

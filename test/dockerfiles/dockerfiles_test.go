@@ -35,6 +35,7 @@ const (
 	controllerDockerfile       = "../../deployments/docker/controller.Dockerfile"
 	agentDockerfile            = "../../deployments/docker/agent.Dockerfile"
 	agentComposeDockerfile     = "../../deployments/docker/agent-compose.Dockerfile"
+	rustControllerDockerfile   = "../../deployments/docker/rust/controller.Dockerfile"
 	rustAgentDockerfile        = "../../deployments/docker/rust/agent.Dockerfile"
 	rustAgentComposeDockerfile = "../../deployments/docker/rust/agent-compose.Dockerfile"
 

@@ -25,6 +25,7 @@
 //! times out, or its agent goes away. Nothing written here is logged or stored: the bytes go from
 //! the session's ring to the socket and nowhere else.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -292,6 +293,7 @@ impl Handler {
         let (pongs, pong_queue) = mpsc::channel(PONG_BUFFER);
         let (notices, notice_queue) = mpsc::channel(SIDE_BUFFER);
         let closing = Arc::new(Mutex::new(None));
+        let peer_closed = Arc::new(AtomicBool::new(false));
         let mut reading = tokio::spawn(read_loop(
             self.manager.clone(),
             stream,
@@ -300,6 +302,7 @@ impl Handler {
                 pongs,
                 notices,
                 closing: Arc::clone(&closing),
+                peer_closed: Arc::clone(&peer_closed),
             },
             self.read_deadline,
         ));
@@ -327,6 +330,10 @@ impl Handler {
             .take();
         if let Some(frame) = close_frame {
             close(&mut sink, frame).await;
+        } else if peer_closed.load(Ordering::Acquire) {
+            // The browser closed: tungstenite queued the echo of its close frame when it read it
+            // and sends it on the next flush, as coder/websocket's read answers a close.
+            let _ = timeout(CLOSE_WAIT, sink.flush()).await;
         }
         reading.abort();
     }
@@ -339,6 +346,8 @@ struct Channels {
     /// The close the read ended on, set before the reader detaches: the detach aborts the
     /// writer, which then writes it.
     closing: Arc<Mutex<Option<CloseFrame>>>,
+    /// Whether the read ended on the browser's own close frame, whose echo is still to be sent.
+    peer_closed: Arc<AtomicBool>,
 }
 
 /// Browser to controller (`readLoop`). Each message is awaited until a deadline set before it,
@@ -367,7 +376,11 @@ async fn read_loop(
                         Some(read_limited(MAX_MESSAGE_BYTES)),
                     ));
                 }
-                Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) => {
+                Ok(Some(Ok(Message::Close(_)))) => {
+                    channels.peer_closed.store(true, Ordering::Release);
+                    break Err((reason::CLIENT_DISCONNECTED, None));
+                }
+                Ok(Some(Err(_)) | None) => {
                     break Err((reason::CLIENT_DISCONNECTED, None));
                 }
             }

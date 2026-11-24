@@ -85,16 +85,18 @@ fn single_dash_help_is_refused_with_exit_two() {
     );
 }
 
-/// A configuration that cannot run exits 2 and names the problem on stderr (difference 5).
+/// A configuration that cannot run exits 1, as Go's `main` does, and names the problem on
+/// stderr (finding 219).
 #[test]
-fn a_config_that_cannot_run_exits_two() {
+fn a_config_that_cannot_run_exits_one() {
+    assert_eq!(CONFIG_EXIT_CODE, 1);
     let (code, _, stderr) = prepared(&[], &[("RUNHOLD_NOT_A_KEY", "x")]);
-    assert_eq!(code, Some(ExitCode::from(CONFIG_EXIT_CODE)));
+    assert_eq!(code, Some(ExitCode::FAILURE));
     assert!(stderr.starts_with("controller: load config: "), "{stderr}");
     assert!(stderr.contains("not_a_key"), "{stderr}");
 
     let (code, _, stderr) = prepared(&["--config", "/nonexistent/controller.yaml"], &[]);
-    assert_eq!(code, Some(ExitCode::from(CONFIG_EXIT_CODE)));
+    assert_eq!(code, Some(ExitCode::FAILURE));
     assert!(stderr.starts_with("controller: load config: "), "{stderr}");
 }
 

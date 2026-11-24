@@ -28,7 +28,7 @@ use http::header::{
     ACCEPT_RANGES, CONTENT_RANGE, CONTENT_TYPE, IF_MATCH, IF_NONE_MATCH, IF_RANGE, RANGE,
     X_CONTENT_TYPE_OPTIONS,
 };
-use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 
 use crate::api::common::Response;
 
@@ -75,15 +75,20 @@ fn plain_error(status: StatusCode, text: &'static str) -> Response {
     response
 }
 
-/// The answer for `content`, the file `name`, to a request with `headers`.
-pub(super) fn serve_content(headers: &HeaderMap, name: &str, content: &'static [u8]) -> Response {
-    let mut response = match precondition(headers) {
+/// The answer for `content`, the file `name`, to a `method` request with `headers`.
+pub(super) fn serve_content(
+    method: &Method,
+    headers: &HeaderMap,
+    name: &str,
+    content: &'static [u8],
+) -> Response {
+    let mut response = match precondition(method, headers) {
         Some(status) => {
             let mut response = Response::new(Body::empty());
             *response.status_mut() = status;
             response
         }
-        None => ranged(headers, content),
+        None => ranged(method, headers, content),
     };
     if matches!(
         response.status(),
@@ -130,8 +135,9 @@ fn condition<'header>(
 }
 
 /// The conditional headers that can decide for a file with no `ETag` and no modification
-/// time: `If-Match` without `*` fails (412), and `If-None-Match` with `*` matches (304).
-fn precondition(headers: &HeaderMap) -> Option<StatusCode> {
+/// time: `If-Match` without `*` fails (412), and `If-None-Match` with `*` matches, which Go's
+/// `checkPreconditions` answers 304 to a GET or HEAD and 412 to any other method.
+fn precondition(method: &Method, headers: &HeaderMap) -> Option<StatusCode> {
     let listed = |value: &HeaderValue| {
         value
             .to_str()
@@ -142,19 +148,30 @@ fn precondition(headers: &HeaderMap) -> Option<StatusCode> {
     {
         return Some(StatusCode::PRECONDITION_FAILED);
     }
-    condition(headers, &IF_NONE_MATCH)
-        .is_some_and(listed)
-        .then_some(StatusCode::NOT_MODIFIED)
+    let matched = condition(headers, &IF_NONE_MATCH).is_some_and(listed);
+    matched.then(|| {
+        if is_read(method) {
+            StatusCode::NOT_MODIFIED
+        } else {
+            StatusCode::PRECONDITION_FAILED
+        }
+    })
+}
+
+/// GET or HEAD, the methods Go's `checkIfNoneMatch` answer and `checkIfRange` apply to.
+fn is_read(method: &Method) -> bool {
+    method == Method::GET || method == Method::HEAD
 }
 
 /// The whole file, a single range of it as 206, or 416; several ranges answer the whole file,
 /// and so does a range of an empty file that cannot overlap it. An `If-Range` can never match a
-/// file with no `ETag` and no modification time, so it makes the range ignored.
-fn ranged(headers: &HeaderMap, content: &'static [u8]) -> Response {
+/// file with no `ETag` and no modification time, so it makes a GET's or HEAD's range ignored; Go's
+/// `checkIfRange` does not read it for any other method, whose range applies.
+fn ranged(method: &Method, headers: &HeaderMap, content: &'static [u8]) -> Response {
     let size = content.len();
     let range = headers
         .get(RANGE)
-        .filter(|_| condition(headers, &IF_RANGE).is_none())
+        .filter(|_| !is_read(method) || condition(headers, &IF_RANGE).is_none())
         .and_then(|value| value.to_str().ok());
     let (status, body, content_range) = match range.map(|range| parse_range(range, size)) {
         None | Some(Ok(Ranges::None | Ranges::Several)) => (StatusCode::OK, content, None),

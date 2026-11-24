@@ -481,7 +481,11 @@ impl App {
         if !is_chi_method(request.method()) {
             return bare_method_not_allowed();
         }
-        let path = request.uri().path().to_owned();
+        // chi routes an empty path, a CONNECT's authority-form target, as `/` (`routeHTTP`).
+        let path = match request.uri().path() {
+            "" => "/".to_owned(),
+            path => path.to_owned(),
+        };
         let api = is_api_path(&path);
         let scope = if api { &self.api } else { &self.top };
         let mut response = self.route(scope, api, &path, request).await;

@@ -499,9 +499,12 @@ bugs, never into a guess.
   (bitgauge router, axum 0.8.9)
 - **Serving files (`http.ServeContent`):** with no `ETag` and no modification time, only
   `If-Match` without `*` (412) and `If-None-Match: *` (304) decide; an `If-Range` can never
-  match, so it drops the range. A range that cannot overlap an empty file is ignored (200, not
-  416), the end of a range is signed (an empty suffix of an empty file is `bytes 0--1/0`), and the
-  416 bodies are `invalid range: failed to overlap` with `Content-Range: bytes */size`, or
+  match, so it drops the range. Both read the method: `If-None-Match: *` is a 304 only to a GET or
+  HEAD and a 412 to any other method, and `If-Range` is read only on a GET or HEAD, so a POST's
+  range applies (a catch-all that serves every method sees all of it; Go run of `ServeContent`).
+  A range that cannot overlap an empty file is ignored (200, not 416), the end of a range is
+  signed (an empty suffix of an empty file is `bytes 0--1/0`), and the 416 bodies are
+  `invalid range: failed to overlap` with `Content-Range: bytes */size`, or
   `invalid range` without it. `Header.Get` reads an empty conditional header as absent. A
   handler that `path.Clean`s a request path serves `a//b`, `./a` and `a/` as `a` → port `Clean`
   rather than refusing unclean names. The content type comes from Go's built-in table, then
@@ -644,7 +647,11 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   Rust build stage: cargo refuses a manifest whose `[[test]]` target file is missing, and the
   host's `target/` floods the context → a `Dockerfile.<name>.dockerignore` beside the Rust
   Dockerfile, which BuildKit reads in place of the root one, re-including `tests/*.rs` and
-  excluding `target`. (bitgauge candidate image)
+  excluding `target`. (bitgauge candidate image) Such an allow-list goes stale silently: a
+  workspace member added later and not re-included fails the image build alone (cargo reads every
+  member's manifest), which no host build or test sees → a meta-test that the context re-includes
+  every `[workspace] members` entry, or one shared list across the Rust images. (runhold
+  `contract/`, finding 207)
 - `t.Skip` has no libtest equivalent → a gated test returns early with a note, and an
   environment variable CI sets turns the missing tool into a failure. (ported meta-tests)
 - An integration test that must read kernel state only root may read (the BPF programs attached

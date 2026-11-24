@@ -127,6 +127,7 @@ func TestNodeLineIsOneValue(t *testing.T) {
 
 	pinsExpectOneValue(t, "Node line", []pinSource{
 		{file: "deployments/docker/controller.Dockerfile", pattern: pinsNodeImage},
+		{file: "deployments/docker/rust/controller.Dockerfile", pattern: pinsNodeImage},
 		{
 			file:    "web/package.json",
 			pattern: regexp.MustCompile(`"@types/node":\s*"[\^~]?(\d+)\.`),

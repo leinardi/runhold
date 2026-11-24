@@ -97,6 +97,12 @@ only). `make lab-docker-run DOCKER_RUN_AGENT_IMAGE=rust-agent-compose` runs the 
 `scripts/docker-run.sh` reads the implementation from `DOCKER_RUN_AGENT_IMPL`, which the make target
 derives from the image name, and refuses to start without it.
 
+The Rust controller can stand in the same way: `make lab-run CONTROLLER_IMPL=rust` builds the SPA,
+then `target/release/controller`, which embeds it, and runs it with the same environment; with
+`AGENT_IMPL=rust` too, the whole stack is Rust. `make lab-docker-run
+DOCKER_RUN_CONTROLLER_IMAGE=rust-controller` runs the Rust controller image, which takes the same
+environment as the Go one.
+
 ## Scenario catalog
 
 All fixtures carry `runhold.managed=true` except exactly one per scope, named `*-unmanaged`. Every

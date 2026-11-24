@@ -24,7 +24,7 @@
 # line is a Bash array with quoted expansions, so no value can become shell syntax and a path with
 # spaces works:
 #
-#   DOCKER_RUN_CONTROLLER_IMAGE  controller image reference (required)
+#   DOCKER_RUN_CONTROLLER_REF    controller image reference (required)
 #   DOCKER_RUN_AGENT_REF         agent image reference (required)
 #   DOCKER_RUN_AGENT_IMPL        the agent image's implementation, go or rust (required): it picks
 #                                the config flag's spelling, -config for Go, --config for Rust
@@ -97,7 +97,7 @@ if ((BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1))); 
   die "Bash 5.1 or newer is required (this is ${BASH_VERSION})"
 fi
 
-controller_image=${DOCKER_RUN_CONTROLLER_IMAGE:?DOCKER_RUN_CONTROLLER_IMAGE is required}
+controller_image=${DOCKER_RUN_CONTROLLER_REF:?DOCKER_RUN_CONTROLLER_REF is required}
 agent_image=${DOCKER_RUN_AGENT_REF:?DOCKER_RUN_AGENT_REF is required}
 agent_impl=${DOCKER_RUN_AGENT_IMPL:-}
 bind=${DOCKER_RUN_BIND:-127.0.0.1}

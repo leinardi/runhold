@@ -730,6 +730,42 @@ async fn stream_undecodable_frame_closes_1007_and_detaches() {
     server.wait_for_detached().await;
 }
 
+/// The browser's own close is answered with its echo, as `wsjson.Read` (coder/websocket) answers
+/// it inside the read, so a detach ends with a clean close (1000 and its reason) rather than the
+/// browser's 1006; the session is only detached (the QA round of M5 phase 13).
+#[tokio::test]
+async fn stream_browser_close_is_echoed_and_detaches() {
+    let server = Server::new().await;
+    let mut client = server
+        .dial(&format!("containerId={CONTAINER}&cols=80&rows=24"))
+        .await;
+    server.deliver_started().await;
+    assert_eq!(read_frame(&mut client).await["type"], "started");
+    client
+        .send(Message::Close(Some(
+            tokio_tungstenite::tungstenite::protocol::CloseFrame {
+                code: tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode::Normal,
+                reason: "bye".into(),
+            },
+        )))
+        .await
+        .expect("the close");
+    let echo = loop {
+        match timeout(Duration::from_secs(5), client.next())
+            .await
+            .expect("an echo in time")
+        {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            other => panic!("socket ended without echoing the close: {other:?}"),
+        }
+    };
+    let echo = echo.expect("a close frame");
+    assert_eq!(u16::from(echo.code), 1000);
+    assert_eq!(echo.reason.as_str(), "bye");
+    server.wait_for_detached().await;
+}
+
 /// The routes refuse before the upgrade when terminals are off: 403 `terminal_disabled`, and an
 /// empty list.
 #[tokio::test]

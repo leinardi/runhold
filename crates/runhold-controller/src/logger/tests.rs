@@ -158,3 +158,30 @@ fn the_level_filters_records() {
     });
     assert!(!out.contains("quiet") && out.contains("loud"), "{out}");
 }
+
+/// The HTTP stack's records under info are dropped at `log.level: debug` (finding 216), and its
+/// warnings and Runhold's own debug lines are kept; a crate whose name only starts like one is
+/// not quiet.
+#[test]
+fn dependency_debug_records_are_dropped() {
+    let debug = Log {
+        level: LogLevel::Debug,
+        ..log(LogFormat::Text, false)
+    };
+    let out = logged(debug, || {
+        tracing::debug!(target: "hyper_util::client::legacy::pool", "pooling idle connection");
+        tracing::debug!(target: "hyper_util::client::legacy::connect::http", "connecting to x");
+        tracing::trace!(target: "reqwest::connect", "starting new connection");
+        tracing::debug!(target: "hyper", "flushed");
+        tracing::warn!(target: "hyper_util::client::legacy::pool", "pool warning kept");
+        tracing::debug!(target: "hyperion", "lookalike kept");
+        tracing::debug!("runhold debug kept");
+    });
+    assert!(!out.contains("pooling"), "{out}");
+    assert!(!out.contains("connecting"), "{out}");
+    assert!(!out.contains("starting new connection"), "{out}");
+    assert!(!out.contains("flushed"), "{out}");
+    assert!(out.contains("pool warning kept"), "{out}");
+    assert!(out.contains("lookalike kept"), "{out}");
+    assert!(out.contains("runhold debug kept"), "{out}");
+}

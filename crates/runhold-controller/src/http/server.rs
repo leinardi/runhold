@@ -42,6 +42,7 @@ use tokio::time::{Instant, timeout_at};
 
 use crate::shutdown::StepError;
 
+mod edge;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -352,9 +353,11 @@ pub struct HttpServer {
 }
 
 impl HttpServer {
-    /// Serves `router` on `listener` with `config` until [`HttpServer::shutdown`].
+    /// Serves `router` on `listener` with `config` until [`HttpServer::shutdown`], behind
+    /// what `net/http` answers itself before any handler (`edge`).
     #[must_use]
     pub fn start(listener: TcpListener, router: axum::Router, config: ServerConfig) -> Self {
+        let router = router.layer(axum::middleware::from_fn(edge::layer));
         let lifecycle = Lifecycle::new();
         let (sender, ended) = watch::channel(None);
         let serving = lifecycle.clone();

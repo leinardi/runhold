@@ -35,6 +35,26 @@ ifeq ($(and $(filter 1,$(words $(AGENT_IMPL))),$(filter go rust,$(AGENT_IMPL))),
 $(error AGENT_IMPL must be exactly one of go or rust)
 endif
 
+# Which controller make run starts: go (dist/controller, from build) or rust
+# (target/release/controller, built by rust-test-controller-build). Checked when the Makefile is
+# read, as AGENT_IMPL is. Both read the same environment and take no flag here.
+CONTROLLER_IMPL ?= go
+ifeq ($(and $(filter 1,$(words $(CONTROLLER_IMPL))),$(filter go rust,$(CONTROLLER_IMPL))),)
+$(error CONTROLLER_IMPL must be exactly one of go or rust)
+endif
+
+ifeq ($(CONTROLLER_IMPL),rust)
+RUN_CONTROLLER_BINARY := $(REPO_ROOT)/target/release/controller
+RUN_CONTROLLER_BUILD  := rust-test-controller-build
+# The Rust controller embeds web/dist when it compiles (include_dir!), so the SPA is built first;
+# only for this goal, so the integration suites' builds do not rebuild the web UI.
+.PHONY: rust-test-controller-build
+rust-test-controller-build: web-build
+else
+RUN_CONTROLLER_BINARY := $(REPO_ROOT)/$(DIST_DIR)/controller
+RUN_CONTROLLER_BUILD  :=
+endif
+
 ifeq ($(AGENT_IMPL),rust)
 RUN_AGENT_BINARY  := $(REPO_ROOT)/target/release/agent
 RUN_AGENT_BUILD   := rust-test-agent-build
@@ -45,8 +65,16 @@ RUN_AGENT_BUILD   :=
 AGENT_CONFIG_FLAG := -config
 endif
 
+# A Rust build make run starts is stamped as the Go binaries are (GO_LDFLAGS), so the dev stack
+# reports the git version rather than devel. Exported for the whole invocation, since a
+# target-specific variable would define the build targets a second time in this file; only when
+# a Rust binary is run, so the integration suites' unstamped builds are not rebuilt otherwise.
+ifneq ($(filter rust,$(CONTROLLER_IMPL) $(AGENT_IMPL)),)
+export RUNHOLD_VERSION := $(GIT_VERSION)
+endif
+
 .PHONY: run
-run: build $(RUN_AGENT_BUILD) ## Build the SPA, the controller and the agent, then start the dev stack (AGENT_IMPL=rust for the Rust agent; Ctrl+C stops both)
+run: build $(RUN_CONTROLLER_BUILD) $(RUN_AGENT_BUILD) ## Build the SPA, the controller and the agent, then start the dev stack (CONTROLLER_IMPL=rust and AGENT_IMPL=rust for the Rust builds; Ctrl+C stops both)
 	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
 	DATA_DIR="$${TMPDIR:-/tmp}/runhold-agent-dev"; \
 	CTRL_DATA_DIR="$${TMPDIR:-/tmp}/runhold-controller-dev"; \
@@ -57,7 +85,7 @@ run: build $(RUN_AGENT_BUILD) ## Build the SPA, the controller and the agent, th
 	RUNHOLD_AUTH__MODE=none \
 	RUNHOLD_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
 	RUNHOLD_DB__PATH="$$CTRL_DATA_DIR/runhold.db" \
-	  ./dist/controller & CTRL_PID=$$!; \
+	  "$(RUN_CONTROLLER_BINARY)" & CTRL_PID=$$!; \
 	sleep 1; \
 	RUNHOLD_LOG__LEVEL=debug \
 	RUNHOLD_CONTROLLER__URL=ws://localhost:8080 \

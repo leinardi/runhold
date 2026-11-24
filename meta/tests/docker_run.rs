@@ -140,7 +140,7 @@ fn run(implementation: Option<&str>) -> Run {
         "-i".to_owned(),
         format!("PATH={path}"),
         format!("DOCKER_STUB_LOG={}", utf8(&log)),
-        "DOCKER_RUN_CONTROLLER_IMAGE=runhold-controller:test".to_owned(),
+        "DOCKER_RUN_CONTROLLER_REF=runhold-controller:test".to_owned(),
         format!("DOCKER_RUN_AGENT_REF={AGENT_IMAGE}"),
         format!("DOCKER_SOCKET={}", utf8(&socket)),
         format!("DOCKER_RUN_IDENTITY_DIR={identity_dir}"),

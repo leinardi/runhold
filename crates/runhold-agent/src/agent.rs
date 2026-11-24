@@ -50,8 +50,10 @@ use crate::state::{self, State};
 use crate::terminal::{ExecRunner, Terminals};
 use crate::{buildinfo, tls};
 
-/// The exit status of a configuration that cannot run (difference 5).
-const CONFIG_EXIT_CODE: u8 = 2;
+/// The exit status of a configuration that cannot run: 1, as Go's `main` exits on any error
+/// `run` returns (the QA round of M5 phase 13, finding 219); a refused command line exits 2, as
+/// Go's `flag` package does.
+const CONFIG_EXIT_CODE: u8 = 1;
 
 /// How long the exit waits for terminal sessions to end (`terminalDrainBudget`, decision 4): each
 /// one's teardown takes up to 4 s and its final inspect up to 1 s.

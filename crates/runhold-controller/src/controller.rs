@@ -84,9 +84,10 @@ mod retention;
 #[cfg(test)]
 mod tests;
 
-/// The exit status of a configuration that cannot run (difference 5), as a command line that
-/// cannot run is [`CliError::EXIT_CODE`].
-pub const CONFIG_EXIT_CODE: u8 = 2;
+/// The exit status of a configuration that cannot run: 1, as Go's `main` exits on any error
+/// `run` returns (the QA round of M5 phase 13, finding 219). A refused command line exits 2
+/// instead ([`CliError::EXIT_CODE`]), as Go's `flag` package does.
+pub const CONFIG_EXIT_CODE: u8 = 1;
 
 /// Runs the controller with the process's arguments and environment.
 #[must_use]
@@ -144,7 +145,8 @@ pub fn main() -> ExitCode {
 }
 
 /// The command line and the configuration: the configuration to run, or the exit code of a
-/// help request (0, the usage on `stdout`) or of what cannot run (2, the reason on `stderr`).
+/// help request (0, the usage on `stdout`), of a refused command line (2) or of a configuration
+/// that cannot run (1), the reason on `stderr`.
 fn prepare(
     args: impl IntoIterator<Item = OsString>,
     environment: &[(String, String)],

@@ -30,9 +30,13 @@ import (
 // shippedDockerfiles are the three images the release builds.
 var shippedDockerfiles = []string{controllerDockerfile, agentDockerfile, agentComposeDockerfile}
 
-// rustDockerfiles are the Rust port's agent images, built by make only until the release takes
-// them; their bases are pinned by the same rules as the shipped ones.
-var rustDockerfiles = []string{rustAgentDockerfile, rustAgentComposeDockerfile}
+// rustAgentDockerfiles are the Rust port's agent images, which build the same binary from the
+// same context.
+var rustAgentDockerfiles = []string{rustAgentDockerfile, rustAgentComposeDockerfile}
+
+// rustDockerfiles are the Rust port's images, the controller and the agents, built by make only
+// until the release takes them; their bases are pinned by the same rules as the shipped ones.
+var rustDockerfiles = append([]string{rustControllerDockerfile}, rustAgentDockerfiles...)
 
 // pinnedDockerfiles is every Dockerfile whose bases and frontend are held to the pin rules.
 var pinnedDockerfiles = append(append([]string{}, shippedDockerfiles...), rustDockerfiles...)
