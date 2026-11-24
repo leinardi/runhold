@@ -168,6 +168,15 @@ bugs, never into a guess.
   reported differently → port `parse`, `parseHost` and `unescape` from GOROOT and test the
   refusals. (go1.26.10 `net/url/url.go`)
 
+- Go's `unicode.ToUpper` is a simple mapping on Unicode 15, one code point for one (`ß` and `ﬁ`
+  stay, `ǆ` becomes `Ǆ`); Rust's `to_uppercase` is the full mapping (`ß` → `SS`, `ᾳ` → two
+  characters) → generate Go's upper-case table (every code point `ToUpper` changes) from a Go
+  run and map through it, as for `ToLower`. (runhold finding 157: 1,450 code points)
+- `slices.SortFunc` and `sort.Slice` are not stable; Rust's `sort_by` is, so elements with
+  equal keys can come out in another order than Go's, which Go itself does not define → prove the
+  keys unique (an ID in the key) or record the order as a note, rather than porting pdqsort for
+  it. (runhold findings 155 and 177)
+
 ### JSON and YAML
 
 - `encoding/json` escapes `<>&` as `\u003c` and so on; serde_json does not. It matches keys
@@ -216,6 +225,11 @@ bugs, never into a guess.
   scan as the body arrives with Go's rules, and replay a Go-recorded corpus whole and in 1-byte
   and 7-byte pieces. (runhold finding 119: 129 rows from a Go run)
 
+- `json.Unmarshal` reads `null` into a slice as a nil slice and a `null` element as the zero
+  value; serde fails both into `Vec<T>` → decode `Option<Vec<Option<T>>>` where a Go peer can
+  send them (a nil slice marshals as `null`), and test both with Go-written bodies. (runhold
+  finding 159)
+
 ### Logging
 
 - `slog` prints before anything is configured; `tracing` drops every event until a subscriber
@@ -244,6 +258,13 @@ bugs, never into a guess.
   splits the record) → reuse the sibling port, but diff it against this repo's Go goldens before
   trusting it, and compare golden files whole, not line by line. (golden diff)
 
+- Go's `database/sql`, `net/http` and most Go libraries log nothing; their Rust counterparts log
+  through `tracing` (sqlx's `db.statement` for every query, hyper-util's pool, reqwest, rustls,
+  h2, tower), so an operator's `debug` floods the log (12,559 sqlx lines of 14,260, against Go's
+  52 in all) → turn off sqlx's statement logging on its connect options and drop the dependency
+  crates' records under info in the writer, leaving the operator's level the only filter for
+  the binary's own records. (runhold finding 216)
+
 ### CLI
 
 - `flag` accepts `-long`; clap 4 reads `-config` as `-c onfig`, `-unknown` as `-u` and exits 0
@@ -257,6 +278,11 @@ bugs, never into a guess.
 - clap's missing-value error (`--config` last) has no usage line, unlike its other errors → do
   not assert one on every refusal. A help request is an `Err` whose `use_stderr()` is false →
   print it on stdout with exit 0. (clap 4.6.7)
+
+- Go's `main` usually ends `os.Exit(1)` on any error `run` returns, configuration errors
+  included; only `flag` exits 2, on a bad command line. A Rust port that gives config errors a
+  code of their own (2, as clap's usage errors) changes the exit status → 1 for every error but
+  the command line's. (runhold finding 219)
 
 ### BPF instructions and fmt verbs
 
@@ -463,9 +489,27 @@ bugs, never into a guess.
   the connection; coder/websocket does not check, and `wsjson.Read` reads each bad byte as U+FFFD.
   Its message API has no way around it → list the difference; only a hand-made client sends one.
   (runhold finding 124)
+- **tungstenite and a peer's Close:** tungstenite answers a peer's Close frame by queueing the
+  echo, which leaves only on the next write or flush; a serve loop that stops writing once the
+  peer closed drops the socket with the echo unsent, and the browser sees 1006 where Go's
+  coder/websocket answered 1000 → note the peer's Close in the read loop and flush the sink, within
+  a bounded wait, before dropping the socket. (runhold finding 215)
 - **HTTP client roots:** reqwest's `rustls-tls` feature trusts webpki's bundled roots and ignores
   the host's store, where Go's `net/http` reads the system's → `rustls-tls-native-roots`. (runhold
   finding 134, reqwest 0.12.28)
+- **OCI registries (go-containerregistry):** oci-client 0.18.0 hands back no response headers from
+  a manifest, tag-list or token call (no `Retry-After`, no `Link` for paging), reports a failed
+  token exchange without its status (401 and 403 cannot be told apart), reads every body whole
+  (no cap) and builds reqwest 0.13 on aws-lc-sys → a client on reqwest that ports
+  go-containerregistry's `remote/transport` (the Accept list, the `WWW-Authenticate` challenge,
+  the token exchange, `Link` paging, `transport.Error`'s texts) and `net/http`'s redirect
+  rules, with streaming caps, tested against an in-crate stub and `registry:2` with htpasswd.
+  Its JSON keys match case-insensitively as `encoding/json`'s do. (runhold finding 164)
+- **Classifying a TLS failure under hyper-util:** hyper-util wraps rustls's `io::Error` in a
+  second `io::Error`, and `source()` skips an `io::Error`'s own payload, so a lookup of
+  `rustls::Error` one `get_ref` deep never finds it and every untrusted certificate reads as a
+  transport failure → walk nested `io::Error`s through `get_ref` as well as `source()`, and
+  test the class against a server with a throwaway self-signed certificate. (runhold finding 166)
 - **SQLite on sqlx:** `libsqlite3-sys` compiles the bundled SQLite, the binary's first C, so a plain
   musl cross-build fails on a missing `x86_64-linux-musl-gcc` → cargo-zigbuild. A sqlc
   `sqlc.slice` parameter becomes a JSON array read with `json_each`, and `sql.ErrNoRows` an
@@ -497,6 +541,12 @@ bugs, never into a guess.
   Rust handler returns before its body streams, so whatever Go did after the handler returned
   (log the request, release a limit slot) moves into the response body's end or drop.
   (bitgauge router, axum 0.8.9)
+- **`net/http`'s request checks:** Go's `readRequest` refuses an HTTP/1.1 request with no
+  `Host`, two of them or a malformed one (400, the reason in the status line and the body,
+  `Connection: close`), answers `OPTIONS *` itself (200, empty) and routes `CONNECT host:port`'s
+  empty path as `/`; hyper does none of it, so a handler sees requests Go never passed on → a
+  layer outside the router with Go's answers, texts taken from a Go run over raw TCP and the host
+  byte set from `httpguts.ValidHostHeader`. (runhold finding 214, Go 1.26)
 - **Serving files (`http.ServeContent`):** with no `ETag` and no modification time, only
   `If-Match` without `*` (412) and `If-None-Match: *` (304) decide; an `If-Range` can never
   match, so it drops the range. Both read the method: `If-None-Match: *` is a 304 only to a GET or
@@ -511,6 +561,13 @@ bugs, never into a guess.
   sniffing; `include_dir!` gives neither, and on a stable toolchain it does not make cargo watch
   the directory → a `build.rs` with `rerun-if-changed`. Take each case from a Go run.
   (go1.26 `ServeContent`, include_dir 0.7.4)
+- **`http.FileServer` beyond `ServeContent`:** a file asked for with a trailing slash is a 301 to
+  `../<name>` (the query kept); the content type is `mime.TypeByExtension`, which also reads the
+  host's `/etc/mime.types` (absent from a distroless image), then sniffing; the path is
+  `URL.Path`, decoded, then cleaned → port the redirect and the built-in table plus the types
+  the build ships, decode before `path.Clean`, and port only the part of the sniffing table that
+  a shipped file reaches.
+  (runhold finding 199)
 - **Prometheus (client_golang, expfmt):** no crate writes Go's text (float formats, `charset`,
   `escaping=`, HELP escaping, sort order) → an in-tree registry and encoder porting `writeFloat`
   and `Gather`'s normalisation. promhttp negotiates `escaping=` over all four formats, protobuf
@@ -533,6 +590,22 @@ bugs, never into a guess.
   collector's, and compare a family as the sorted set of its lines, never byte for byte. A
   family with no children is left out entirely, as Go's `Gather` does. (prometheus-client
   0.25.1)
+  promhttp gzips when the scrape accepts it and Go's counters and gauges are `float64`, where
+  prometheus-client writes integer counters and gauges uncompressed → list both as a difference
+  (a Prometheus server reads either), and floor a timestamp gauge to whole seconds as Go's
+  `Time.Unix` already does. (runhold finding 204)
+
+- **Cron (robfig/cron v3):** croner 5 has no jiff support; its search runs on its own
+  `CronDateTime` trait → implement it over `jiff::Zoned` (no chrono, one zone database), and hand
+  croner robfig's parsed field bits as value lists, never the text, so a form only robfig reads
+  cannot parse differently; wrap the gap and fold rows that still disagree, and compare against a
+  Go next-fire table (see the robfig DST entry under Time). (runhold findings 170 and 171)
+- **SMTP (`net/smtp`):** `smtp.SendMail` upgrades with STARTTLS only when the server offers it
+  and otherwise sends in plain text, while `smtp.PlainAuth` refuses to send a password unencrypted
+  except to `localhost`, `127.0.0.1` or `::1`; lettre's `Tls::Required` refuses a server without
+  STARTTLS, a new refusal → drive lettre's `AsyncSmtpConnection` step by step (EHLO, STARTTLS when
+  offered, `AUTH PLAIN` under Go's rule, `MAIL`, `RCPT`, `DATA` with bare LF made CRLF, `QUIT`),
+  or decide to require TLS as a listed difference. (runhold findings 189 and 201)
 
 ## 4. Concurrency and shutdown
 
@@ -626,6 +699,13 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   reader run between them fails on tokio's `current_thread` runtime, where the producer takes all
   of them first → deliver and read one chunk at a time, and run the race tests on a multi-thread
   runtime. (runhold finding 140)
+
+- A Go job cancelled through its context does not stop where it is: every later step still runs,
+  the writes on that context fail, and what runs without it (an event published, a report, a
+  pass on a detached context) still happens; a Rust job that `select!`s on a cancellation token
+  drops all of it → on cancellation start no further target, read a dispatch under way as
+  `context canceled`, skip the writes Go's cancelled context fails, and still do what Go still
+  does, each pinned by a test. (runhold findings 174 and 181)
 
 ## 5. Tooling, lints and packaging
 
