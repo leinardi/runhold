@@ -35,11 +35,11 @@ import {
 } from './useConnectionState'
 
 let ws: WebSocket | null = null
-// The live socket and the invalidation queue that belongs to it. Held at module level because
-// disconnect() has no access to connect()'s closure and must flush the queue on teardown; the socket
-// callbacks close over their own queue instead, so a late onclose from a superseded socket flushes
+// The live socket and the invalidation queues that belong to it. Held at module level because
+// disconnect() has no access to connect()'s closure and must flush the queues on teardown; the
+// socket callbacks close over their own queues instead, so a late onclose from a superseded socket flushes
 // only what it queued itself and never touches the connection that replaced it.
-let connection: { socket: WebSocket; queue: InvalidationQueue } | null = null
+let connection: { socket: WebSocket; queues: InvalidationQueue[] } | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let refCount = 0
 // A ticket request is in flight: connect() must not start a second one.
@@ -60,6 +60,11 @@ let streamClient: ReturnType<typeof useQueryClient> | null = null
 // recording, toasts, and dispatchLogChunk/dispatchLogEnd, because a log stream must stay live and
 // ordered.
 const INVALIDATION_WINDOW_MS = 250
+// The Resources lists get a window of their own. inventory.updated says only that something moved,
+// and a rollout sends dozens of them: at the 250 ms window, one forced update of a three-replica
+// service refetched all four lists 13 times. Five seconds cuts that to three, and still shows a
+// network removed outside the console within seconds.
+const RESOURCE_INVALIDATION_WINDOW_MS = 5000
 
 // Every connection — the first and each reconnect — fetches its own single-use ticket first: the
 // upgrade is authenticated by nothing else, and a ticket is spent by the socket it opened.
@@ -97,12 +102,13 @@ async function connect(queryClient: ReturnType<typeof useQueryClient>) {
 
   const socket = new WebSocket(streamUrl('/api/stream/events', ticket))
   const queue = createInvalidationQueue(queryClient, { windowMs: INVALIDATION_WINDOW_MS })
-  const handlers = buildHandlers(queue, () => {
+  const resourceQueue = createInvalidationQueue(queryClient, { windowMs: RESOURCE_INVALIDATION_WINDOW_MS })
+  const handlers = buildHandlers(queue, resourceQueue, () => {
     recordHeartbeat()
     armOverdueTimer()
   })
   ws = socket
-  connection = { socket, queue }
+  connection = { socket, queues: [queue, resourceQueue] }
 
   ws.onopen = () => {
     streamConnected.value = true
@@ -130,6 +136,7 @@ async function connect(queryClient: ReturnType<typeof useQueryClient>) {
     // A queued invalidation lost here would leave a page showing what the stream already said
     // was stale.
     queue.flush()
+    resourceQueue.flush()
     // A socket that was torn down on purpose has nothing more to report: close() is asynchronous,
     // and by the time it lands a resumed stream may already be live on a newer socket.
     if (connection?.socket !== socket) return
@@ -187,7 +194,7 @@ function teardown() {
   }
   // Synchronously, before the socket goes: close() is asynchronous in a browser, so waiting for
   // onclose could strand the pending batch.
-  connection?.queue.flush()
+  connection?.queues.forEach((pending) => pending.flush())
   connection = null
   ws?.close()
   ws = null

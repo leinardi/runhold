@@ -30,6 +30,8 @@ import { maintenanceKeys } from '@/api/maintenance'
 import { problemKeys } from '@/api/problems'
 import { terminalSessionKeys } from '@/api/terminal'
 import { taskKeys } from '@/api/tasks'
+import { configKeys, networkKeys, secretKeys } from '@/api/swarmResources'
+import { volumeKeys } from '@/api/volumes'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
 import type { InvalidationQueue } from '@/lib/queryInvalidationQueue'
@@ -139,7 +141,11 @@ function invalidateAgentViews(queue: InvalidationQueue) {
 
 // onBeat is the stream's own heartbeat bookkeeping: the overdue timer belongs to the connection,
 // not to the handlers.
-export function buildHandlers(queue: InvalidationQueue, onBeat: () => void): Record<string, EventHandler> {
+export function buildHandlers(
+  queue: InvalidationQueue,
+  resourceQueue: InvalidationQueue,
+  onBeat: () => void,
+): Record<string, EventHandler> {
   return {
     'inventory.updated': () => {
       queue.add(serviceKeys.all)
@@ -147,6 +153,14 @@ export function buildHandlers(queue: InvalidationQueue, onBeat: () => void): Rec
       queue.add(containerKeys.all)
       queue.add(workloadKeys.all)
       queue.add(taskKeys.all)
+      // The resource tabs read the same inventory, and no other event names them. Configs and
+      // secrets move only when the agent resyncs, which the spec allows (navigation.md). They go
+      // through the slower queue: a rollout's burst names no resource kind, yet every Resources tab
+      // keeps all four lists active for its counts.
+      resourceQueue.add(networkKeys.all)
+      resourceQueue.add(volumeKeys.all)
+      resourceQueue.add(configKeys.all)
+      resourceQueue.add(secretKeys.all)
     },
     'service.status_changed': (payload) => {
       invalidateService(queue, (payload as GenericPayload | undefined)?.serviceId)

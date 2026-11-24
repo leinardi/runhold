@@ -115,6 +115,12 @@ function deliver(data: unknown) {
 }
 
 const INVALIDATION_WINDOW_MS = 250
+const RESOURCE_INVALIDATION_WINDOW_MS = 5000
+
+function networkInvalidations(): number {
+  return mockInvalidateQueries.mock.calls.filter(([filters]) =>
+    JSON.stringify((filters as { queryKey: unknown[] }).queryKey) === '["networks"]').length
+}
 
 describe('useEventStream / onmessage dispatch', () => {
   let wrapper: ReturnType<typeof mount>
@@ -175,6 +181,32 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
+  // QA-146: the Resources tabs read the inventory too, and nothing else refreshed them.
+  it.each([['networks'], ['volumes'], ['configs'], ['secrets']])(
+    'inventory.updated invalidates the %s list',
+    async (root) => {
+      deliver({ type: 'inventory.updated' })
+      await vi.advanceTimersByTimeAsync(RESOURCE_INVALIDATION_WINDOW_MS)
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: [root] })
+    },
+  )
+
+  // A rollout sends inventory.updated every few hundred milliseconds, and every Resources tab keeps
+  // all four lists active: one refetch per resource window, not one per message.
+  it('coalesces a burst of inventory.updated into one resource refetch', async () => {
+    for (let i = 0; i < 10; i++) await fireMessage({ type: 'inventory.updated' })
+    expect(networkInvalidations()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(RESOURCE_INVALIDATION_WINDOW_MS)
+    expect(networkInvalidations()).toBe(1)
+  })
+
+  it('flushes the queued resource refetch when the stream closes', async () => {
+    deliver({ type: 'inventory.updated' })
+    lastWs!.onclose!(new CloseEvent('close'))
+    expect(networkInvalidations()).toBe(1)
   })
 
   // QA-71: every event that can replace or move a service's tasks refreshes the task lists, which
