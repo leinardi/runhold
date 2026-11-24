@@ -116,16 +116,11 @@ pub(super) async fn run(
         Handler::AuditGet => services.audit.get(first_param(route, &head)).await,
         Handler::QuarantinesList => services.quarantines.list().await,
         Handler::QuarantinesAcknowledge => {
-            let params = route.params(head.uri.path());
-            let target_type = params.first().copied().unwrap_or_default();
-            let target_id = params.get(1).copied().unwrap_or_default();
-            services
-                .quarantines
-                .acknowledge(identity.as_ref(), target_type, target_id)
-                .await
+            acknowledge_quarantine(route, services, identity.as_ref(), &head).await
         }
         Handler::JobsList => services.jobs.list().await,
         Handler::JobsRun => run_job(route, services, identity.as_ref(), &head, body).await,
+        Handler::NodesPrune => prune_node(route, services, identity.as_ref(), &head, body).await,
         Handler::MaintenanceRunsList => services.jobs.list_runs(head.uri.query()).await,
         Handler::MaintenanceRunsGet => services.jobs.get_run(first_param(route, &head)).await,
         Handler::TerminalStream => services
@@ -139,6 +134,37 @@ pub(super) async fn run(
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
         Handler::Pending(_) => common::not_implemented(),
     }
+}
+
+/// A quarantine acknowledged, by its target's type and ID.
+async fn acknowledge_quarantine(
+    route: &Route,
+    services: &Services,
+    identity: Option<&Identity>,
+    head: &Parts,
+) -> Response {
+    let params = route.params(head.uri.path());
+    let target_type = params.first().copied().unwrap_or_default();
+    let target_id = params.get(1).copied().unwrap_or_default();
+    services
+        .quarantines
+        .acknowledge(identity, target_type, target_id)
+        .await
+}
+
+/// A node pruned now, its override read from the body, the header or the query.
+async fn prune_node(
+    route: &Route,
+    services: &Services,
+    identity: Option<&Identity>,
+    head: &Parts,
+    body: Body,
+) -> Response {
+    let node_id = first_param(route, head);
+    services
+        .nodes
+        .prune(identity, node_id, &head.headers, head.uri.query(), body)
+        .await
 }
 
 /// A manual job run.
@@ -229,6 +255,14 @@ async fn run_action(
         Action::VolumesRemove => services.volumes.remove(mutation, id, query).await,
         Action::ConfigsRemove => services.configs.remove(mutation, id).await,
         Action::SecretsRemove => services.secrets.remove(mutation, id).await,
+        Action::ServicesRefreshDigest => services.services.refresh_digest(mutation, id).await,
+        Action::WorkloadsRefreshDigest => {
+            services
+                .workloads
+                .refresh_digest(mutation.identity, id)
+                .await
+        }
+        Action::NodesPrunePlan => services.nodes.prune_plan(mutation.identity, id).await,
     }
 }
 

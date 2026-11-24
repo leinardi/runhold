@@ -25,8 +25,8 @@ mod tests;
 
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::go_text::format_duration;
+use runhold_protocol::wire::PruneResult;
 use serde::{Deserialize, Serialize, Serializer};
-use serde_json::value::RawValue;
 
 use super::jobs::NotifyPolicy;
 use super::model::{JobType, TargetRef};
@@ -97,13 +97,14 @@ pub struct TargetResult {
     /// How long the target took.
     #[serde(default, rename = "durationMs")]
     pub duration_ms: i64,
-    /// A prune line's per-category outcome, kept as written: the prune engine that reads it is
-    /// M5 phase 10's.
+    /// A prune line's per-category outcome: the real outcome for a real run, the estimate for a
+    /// dry run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prune: Option<Box<RawValue>>,
-    /// A real prune's preview, kept as written.
+    pub prune: Option<PruneResult>,
+    /// The preview a real prune computed just before it ran (maintenance.md §10.6); none for a
+    /// dry run, whose `prune` already is the preview.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prune_plan: Option<Box<RawValue>>,
+    pub prune_plan: Option<PruneResult>,
 }
 
 impl TargetResult {

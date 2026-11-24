@@ -244,10 +244,27 @@ impl Services {
             Arc::new(crate::metrics::Noop),
         );
         let engine = Arc::new(engine);
+        let dispatch: Arc<dyn crate::maintenance::refresh::Dispatch> = Arc::new(dispatcher.clone());
+        let refresher = crate::maintenance::refresh::Refresher::new(
+            crate::maintenance::refresh::RefresherParts {
+                db: db.clone(),
+                checker: Arc::clone(&engine) as Arc<dyn crate::maintenance::refresh::Checker>,
+                dispatch: Arc::clone(&dispatch),
+                bus: Some(bus.clone()),
+                metrics: Arc::new(crate::metrics::Noop),
+                clock: Arc::clone(&clock),
+            },
+        );
         let runner =
             crate::maintenance::runner::Runner::new(crate::maintenance::runner::RunnerParts {
                 db: db.clone(),
-                checker: Arc::clone(&engine) as Arc<dyn crate::maintenance::refresh::Checker>,
+                refresher: refresher.clone(),
+                pruner: crate::maintenance::prune::Pruner::new(
+                    dispatch,
+                    Arc::new(crate::metrics::Noop),
+                ),
+                defaults: runhold_protocol::labels::Defaults::default(),
+                sessions: Some(Arc::new(hub.clone())),
                 auditor: auditor.clone(),
                 bus: Some(bus.clone()),
                 locks: crate::maintenance::lock::LockManager::new(),
@@ -279,6 +296,7 @@ impl Services {
             },
             body_deadline,
         );
+        let planner = runner.clone();
         Self {
             images,
             jobs,
@@ -289,7 +307,8 @@ impl Services {
                 dispatcher.clone(),
                 Self::TEST_DISK_STALE_AFTER,
                 Arc::clone(&clock),
-            ),
+            )
+            .with_planner(planner),
             containers: containers::Handler::new(
                 db.clone(),
                 dispatcher.clone(),
@@ -314,7 +333,8 @@ impl Services {
                 Some(projector),
                 Some(Arc::new(hub.clone())),
                 Arc::clone(&clock),
-            ),
+            )
+            .with_refresh(dispatcher.clone(), refresher.clone()),
             tasks: tasks::Handler::new(db.clone()),
             services: services::Handler::new(
                 db.clone(),
@@ -322,7 +342,8 @@ impl Services {
                 reader,
                 Arc::clone(&clock),
             )
-            .with_auditor(auditor.clone()),
+            .with_auditor(auditor.clone())
+            .with_refresher(refresher),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
             quarantines,
             revoke,

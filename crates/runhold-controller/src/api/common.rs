@@ -565,6 +565,14 @@ pub fn agent_disconnected(operation_id: Option<&str>) -> Response {
 /// nothing.
 #[must_use]
 pub fn dispatch_error(action: &str, error: &DispatchError) -> Response {
+    dispatch_error_as(action, error, error)
+}
+
+/// [`dispatch_error`] for a dispatch error a caller wrapped (the refresher's `ApplyError`): the
+/// same mapping, with the busy and quarantined refusals and the logged failure carrying
+/// `wrapped`'s text, as Go's `WriteDispatchError` writes `err.Error()` of whatever it is handed.
+#[must_use]
+pub fn dispatch_error_as(action: &str, error: &DispatchError, wrapped: &dyn Display) -> Response {
     match error {
         DispatchError::AgentTimeout => self::error(
             StatusCode::GATEWAY_TIMEOUT,
@@ -574,12 +582,12 @@ pub fn dispatch_error(action: &str, error: &DispatchError) -> Response {
         // 409, not 429: the caller is not being rate limited, it is being told that this target
         // already has work in flight. The message names the holding operation.
         DispatchError::TargetBusy { .. } => {
-            self::error(StatusCode::CONFLICT, CODE_TARGET_BUSY, &error.to_string())
+            self::error(StatusCode::CONFLICT, CODE_TARGET_BUSY, &wrapped.to_string())
         }
         DispatchError::TargetQuarantined { .. } => self::error(
             StatusCode::CONFLICT,
             CODE_TARGET_QUARANTINED,
-            &error.to_string(),
+            &wrapped.to_string(),
         ),
         DispatchError::AuditIncomplete { operation_id } => incomplete_record(operation_id),
         DispatchError::AgentDisconnected { operation_id } => {
@@ -590,6 +598,6 @@ pub fn dispatch_error(action: &str, error: &DispatchError) -> Response {
         | DispatchError::Send { .. }
         | DispatchError::Encode { .. }
         | DispatchError::Store(_)
-        | DispatchError::NoResult => internal(action, error),
+        | DispatchError::NoResult => internal(action, wrapped),
     }
 }

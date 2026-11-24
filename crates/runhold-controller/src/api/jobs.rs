@@ -37,6 +37,7 @@ use jiff::Zoned;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use crate::api::common::{self, Response};
 use crate::audit::Trigger;
@@ -44,6 +45,7 @@ use crate::auth::identity::Identity;
 use crate::config::TargetSelector;
 use crate::db::repo::ops_history::{self, OpsRun, OpsRunFilter};
 use crate::db::stamp;
+use crate::dispatcher::Caller;
 use crate::http::body::{self, json};
 use crate::maintenance::jobs::JobDefinition;
 use crate::maintenance::model::JobType;
@@ -362,6 +364,10 @@ impl Handler {
             dry_run,
             persist: !dry_run,
             override_protect,
+            caller: Caller::from_identity(identity, ""),
+            // A manual run is not stopped by a controller shutdown: only the scheduler's runs
+            // carry its token, as only Go's scheduler context carries the shutdown signal.
+            cancel: CancellationToken::new(),
         };
         if dry_run {
             return match self.jobs.run(job_name, options).await {
@@ -469,11 +475,10 @@ fn run_error(error: &RunError) -> Response {
             "job_locked",
             "a conflicting maintenance job is already running",
         ),
-        // The engine this run needs is M5 phase 10's; the route answers as a pending one does.
-        RunError::Unported { .. } => common::not_implemented(),
-        RunError::Insert(_) | RunError::Discovery { .. } | RunError::NotPersisted { .. } => {
-            common::internal("run maintenance job", error)
-        }
+        RunError::Insert(_)
+        | RunError::Canceled(_)
+        | RunError::Discovery { .. }
+        | RunError::NotPersisted { .. } => common::internal("run maintenance job", error),
     }
 }
 

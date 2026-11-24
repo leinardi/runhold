@@ -22,13 +22,14 @@
 //! locks ([`lock`]) and the runner the scheduler and the manual trigger share ([`runner`]), with
 //! the vocabulary the read routes serve ([`model`]).
 //!
-//! The runner carries out the image scan and a digest refresh's dry run; the refresh, Compose
-//! refresh and prune engines are M5 phase 10's.
+//! The engines the runner and the manual routes share are the digest refresh ([`refresh`]) and
+//! the node prune ([`prune`]).
 
 pub mod cron;
 pub mod jobs;
 pub mod lock;
 pub mod model;
+pub mod prune;
 pub mod refresh;
 pub mod report;
 pub mod runner;

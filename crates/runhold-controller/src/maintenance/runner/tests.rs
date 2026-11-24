@@ -27,13 +27,13 @@ use std::sync::atomic::Ordering;
 
 use jiff::Timestamp;
 use sqlx::SqlitePool;
+use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::auth::tests::capture_logs;
 use crate::config::Maintenance;
 use crate::db::repo::ops_history;
 use crate::db::testing::memory;
-use crate::hub::testing::test_clock;
 use crate::image::check::CheckError;
 use crate::image::check::CheckResult;
 use crate::image::checkmodel::{
@@ -42,9 +42,16 @@ use crate::image::checkmodel::{
 use crate::inventory::workload_id;
 use crate::maintenance::jobs::jobs_from_config;
 use crate::maintenance::model::{JOB_NAME_DIGEST_REFRESH, JOB_NAME_IMAGE_SCAN, JOB_NAME_PRUNE};
+use crate::maintenance::refresh::{Checker, Dispatch};
 use crate::maintenance::testing::{
-    FakeChecker, FakeReleases, Seeded, seed_container, seed_node, seed_service,
+    FakeChecker, FakeDispatch, FakeReleases, Seeded, runner_parts, seed_container, seed_node,
+    seed_service,
 };
+
+mod compose;
+mod dispatching;
+mod prune;
+mod skip_audit;
 
 const BARE_ID: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -88,20 +95,37 @@ impl Harness {
         jobs: Vec<JobDefinition>,
         registry_hosts: Vec<String>,
     ) -> Self {
-        let checker = Arc::new(checker);
-        let releases = Arc::new(releases);
-        let locks = LockManager::new();
-        let runner = Runner::new(RunnerParts {
-            db: db.clone(),
-            checker: Arc::clone(&checker) as Arc<dyn Checker>,
-            auditor: Auditor::new(db.clone(), None, None),
-            bus: None,
-            locks: locks.clone(),
-            clock: test_clock(),
+        Self::dispatching(
+            db,
+            checker,
+            FakeDispatch::succeeding(),
+            releases,
             jobs,
             registry_hosts,
-            release_checker: Some(Arc::clone(&releases) as Arc<dyn ReleaseChecker>),
-        });
+        )
+    }
+
+    fn dispatching(
+        db: SqlitePool,
+        checker: FakeChecker,
+        dispatch: FakeDispatch,
+        releases: FakeReleases,
+        jobs: Vec<JobDefinition>,
+        registry_hosts: Vec<String>,
+    ) -> Self {
+        let checker = Arc::new(checker);
+        let dispatch = Arc::new(dispatch);
+        let releases = Arc::new(releases);
+        let mut parts = runner_parts(
+            &db,
+            Arc::clone(&checker) as Arc<dyn Checker>,
+            Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+            jobs,
+        );
+        parts.registry_hosts = registry_hosts;
+        parts.release_checker = Some(Arc::clone(&releases) as Arc<dyn ReleaseChecker>);
+        let locks = parts.locks.clone();
+        let runner = Runner::new(parts);
         Self {
             db,
             runner,
@@ -121,6 +145,8 @@ impl Harness {
                     dry_run,
                     persist,
                     override_protect: false,
+                    caller: Caller::from_identity(None, ""),
+                    cancel: CancellationToken::new(),
                 },
             )
             .await
@@ -159,23 +185,6 @@ async fn an_unknown_job_is_refused() {
         error.to_string(),
         "unknown maintenance job: \"does-not-exist\""
     );
-}
-
-/// A run that would dispatch is refused before it takes the lock or writes anything: its engine
-/// is M5 phase 10's.
-#[tokio::test]
-async fn a_run_that_would_dispatch_is_refused() {
-    let harness = Harness::new(FakeChecker::default()).await;
-    for (job, dry_run) in [(JOB_NAME_DIGEST_REFRESH, false), (JOB_NAME_PRUNE, true)] {
-        let error = harness.run(job, dry_run, true).await.expect_err("unported");
-        assert!(matches!(error, RunError::Unported { .. }), "{job}: {error}");
-    }
-    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ops_history")
-        .fetch_one(&harness.db)
-        .await
-        .expect("count runs");
-    assert_eq!(rows, 0);
-    assert!(harness.job_audit().await.is_empty());
 }
 
 /// Go: `TestRunner_Run_DigestRefresh_SkipsQuarantinedService`, as a dry run: a quarantined
@@ -885,23 +894,23 @@ async fn the_end_of_scan_passes_follow_the_bookkeeping() {
         db: db.clone(),
         seen: std::sync::Mutex::new(None),
     });
-    let runner = Runner::new(RunnerParts {
-        db: db.clone(),
-        checker: Arc::new(FakeChecker::default()),
-        auditor: Auditor::new(db.clone(), None, None),
-        bus: None,
-        locks: LockManager::new(),
-        clock: test_clock(),
-        jobs: test_jobs(|_| {}),
-        registry_hosts: vec!["ghrc.io".to_owned()],
-        release_checker: Some(Arc::clone(&observing) as Arc<dyn ReleaseChecker>),
-    });
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(FakeChecker::default()),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    );
+    parts.registry_hosts = vec!["ghrc.io".to_owned()];
+    parts.release_checker = Some(Arc::clone(&observing) as Arc<dyn ReleaseChecker>);
+    let runner = Runner::new(parts);
     let options = RunOptions {
         trigger: Trigger::Schedule,
         actor: "scheduler".to_owned(),
         dry_run: false,
         persist: true,
         override_protect: false,
+        caller: Caller::from_identity(None, ""),
+        cancel: CancellationToken::new(),
     };
     runner
         .run(JOB_NAME_IMAGE_SCAN, options)
@@ -990,6 +999,8 @@ async fn a_disabled_job_still_runs_manually() {
         dry_run: true,
         persist: true,
         override_protect: false,
+        caller: Caller::from_identity(None, ""),
+        cancel: CancellationToken::new(),
     };
     let report = harness
         .runner

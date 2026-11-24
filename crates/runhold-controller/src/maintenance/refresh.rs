@@ -17,23 +17,41 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! Go's `internal/maintenance/refresh.go`, its evaluation half: a target's digest-refresh
-//! eligibility, read from one check. `Apply`, `RecordDispatch` and `RecordSkip`, which dispatch
-//! and record a refresh, are M5 phase 10's.
+//! Go's `internal/maintenance/refresh.go` (split): a target's digest-refresh eligibility, read
+//! from one check, here; the [`Refresher`] that dispatches and records a refresh, shared by the
+//! manual routes and the scheduled job, in `apply`; the one completion every Compose refresh
+//! runs in `settle`.
+//!
+//! Infrastructure-as-code safety: a Swarm refresh sends the agent the checked digest of the reference the service
+//! already declares, and the agent re-pins the runtime digest only; the declared reference, its
+//! tag and every other spec field stay as they are.
 
+mod apply;
+mod settle;
+
+pub(crate) use apply::run_until;
 #[cfg(test)]
 mod tests;
 
-use futures_util::future::BoxFuture;
+use std::sync::Arc;
 
+use clock::Clock;
+use futures_util::future::BoxFuture;
+use runhold_protocol::wire::ActionResultPayload;
+use sqlx::SqlitePool;
+
+pub use self::apply::{Applied, ApplyError, ApplyResult, DIGEST_REFRESH_ACTION};
 use super::model::EligibilityClass;
 use crate::db::repo::services::Service;
+use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin};
+use crate::eventbus::Bus;
 use crate::image::check::{CheckError, CheckResult, Engine, ReleaseSummary, TargetCheck};
 use crate::image::checkmodel::{
     CheckTarget, FAILURE_CLASS_DIGEST_ONLY_PINNED, STATE_AUTH_FAILED, STATE_FORBIDDEN,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED,
     STATE_REGISTRY_ERROR, STATE_SEMVER_PINNED, STATE_UPDATE_AVAILABLE,
 };
+use crate::metrics::Recorder;
 
 /// What evaluates an image (`Checker`, the subset of `imagecheck.Engine` the runner uses).
 pub trait Checker: Send + Sync {
@@ -46,6 +64,12 @@ pub trait Checker: Send + Sync {
         &'call self,
         targets: &'call [CheckTarget],
     ) -> BoxFuture<'call, Vec<TargetCheck>>;
+    /// Re-resolves a target after a refresh, keeping the last good check for any platform the
+    /// registry fails for (`RecheckImage`).
+    fn recheck_image<'call>(
+        &'call self,
+        target: &'call CheckTarget,
+    ) -> BoxFuture<'call, TargetCheck>;
 }
 
 impl Checker for Engine {
@@ -62,6 +86,113 @@ impl Checker for Engine {
         targets: &'call [CheckTarget],
     ) -> BoxFuture<'call, Vec<TargetCheck>> {
         Box::pin(Engine::check_targets(self, targets))
+    }
+
+    fn recheck_image<'call>(
+        &'call self,
+        target: &'call CheckTarget,
+    ) -> BoxFuture<'call, TargetCheck> {
+        Box::pin(Engine::recheck_image(self, target))
+    }
+}
+
+/// What a refresh or a prune dispatches through (`Dispatcher`, the subset of the dispatcher the
+/// maintenance engines use), so a test can answer for the agent.
+pub trait Dispatch: Send + Sync {
+    /// Dispatches and waits for the settled answer (`Run`).
+    fn run<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>>;
+}
+
+impl Dispatch for Dispatcher {
+    fn run<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        Box::pin(Dispatcher::run(self, origin, options))
+    }
+}
+
+/// Evaluates and applies same-reference digest refreshes (`Refresher`), shared by the manual
+/// routes and the scheduled job so both behave alike. Cheap to clone.
+#[derive(Clone)]
+pub struct Refresher {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    db: SqlitePool,
+    checker: Arc<dyn Checker>,
+    dispatch: Arc<dyn Dispatch>,
+    bus: Option<Bus>,
+    metrics: Arc<dyn Recorder>,
+    clock: Arc<dyn Clock>,
+}
+
+impl std::fmt::Debug for Refresher {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Refresher").finish_non_exhaustive()
+    }
+}
+
+/// What a [`Refresher`] is built from (`NewRefresher`).
+pub struct RefresherParts {
+    /// The database the history rows go to.
+    pub db: SqlitePool,
+    /// What evaluates an image.
+    pub checker: Arc<dyn Checker>,
+    /// What sends a refresh to its agent.
+    pub dispatch: Arc<dyn Dispatch>,
+    /// The bus each outcome is announced on.
+    pub bus: Option<Bus>,
+    /// The refresh counters.
+    pub metrics: Arc<dyn Recorder>,
+    /// The clock the history rows are stamped with.
+    pub clock: Arc<dyn Clock>,
+}
+
+impl Refresher {
+    /// A refresher over `parts`.
+    #[must_use]
+    pub fn new(parts: RefresherParts) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                db: parts.db,
+                checker: parts.checker,
+                dispatch: parts.dispatch,
+                bus: parts.bus,
+                metrics: parts.metrics,
+                clock: parts.clock,
+            }),
+        }
+    }
+
+    /// What evaluates an image.
+    #[must_use]
+    pub fn checker(&self) -> &dyn Checker {
+        self.inner.checker.as_ref()
+    }
+
+    /// What dispatches, for the Compose half of a run, which builds its own options.
+    pub(crate) fn dispatch(&self) -> &dyn Dispatch {
+        self.inner.dispatch.as_ref()
+    }
+
+    /// A service's eligibility ([`evaluate`] through this refresher's checker).
+    ///
+    /// # Errors
+    ///
+    /// [`EvaluateError`] when the check itself failed.
+    pub async fn evaluate(
+        &self,
+        service: &Service,
+        override_policy: bool,
+    ) -> Result<Evaluation, EvaluateError> {
+        evaluate(self.checker(), service, override_policy).await
     }
 }
 

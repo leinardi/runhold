@@ -363,7 +363,10 @@ pub fn scan_line(
             RESULT_FAILED.clone_into(&mut line.result);
             line.detail = error.to_string();
         }
-        Some(Ok(evaluation)) => super::runner::evaluation_line(evaluation, &mut line),
+        Some(Ok(evaluation)) => {
+            // A scan is a preview: its skips are never audited.
+            let _skip = super::runner::evaluation_line(evaluation, &mut line);
+        }
     }
     line
 }

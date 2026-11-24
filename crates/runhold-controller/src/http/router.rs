@@ -155,6 +155,8 @@ pub enum Handler {
     JobsList,
     /// `POST /api/jobs/{jobName}/run`.
     JobsRun,
+    /// `POST /api/nodes/{id}/prune`: it reads a body, so it is no [`Action`].
+    NodesPrune,
     /// `GET /api/maintenance/runs`.
     MaintenanceRunsList,
     /// `GET /api/maintenance/runs/{runId}`.
@@ -224,8 +226,8 @@ pub enum Live {
     StreamsKeepalive,
 }
 
-/// The admin's runtime actions: the restarts, the stop and the removals. Each changes runtime
-/// state only, never what a service or stack declares.
+/// The admin's runtime actions: the restarts, the stop, the removals, the digest refreshes and
+/// the prune preview. Each changes runtime state only, never what a service or stack declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     /// `POST /api/services/{id}/restart`.
@@ -246,6 +248,12 @@ pub enum Action {
     ConfigsRemove,
     /// `DELETE /api/secrets/{id}`.
     SecretsRemove,
+    /// `POST /api/services/{id}/refresh-digest`.
+    ServicesRefreshDigest,
+    /// `POST /api/workloads/{id}/refresh-digest`: a Compose workload's.
+    WorkloadsRefreshDigest,
+    /// `POST /api/nodes/{id}/prune/plan`.
+    NodesPrunePlan,
 }
 
 /// The checks a route's group runs before its handler, as `buildRouter` groups them.

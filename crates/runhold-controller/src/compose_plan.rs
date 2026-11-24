@@ -22,8 +22,9 @@
 //! what an agent's capability report allows, and the plan of a refresh.
 //!
 //! M4 ported [`cap`], which the agent hub needs to store a report. M5 phase 4 ports the reads the
-//! workloads projection makes of a plan (the registry facts, the command and the stored reports);
-//! the dispatch half (`Instances`, `Binding`, `IsInstance`) comes with the refresh itself.
+//! workloads projection makes of a plan (the registry facts, the command and the stored reports),
+//! and M5 phase 10 the dispatch half ([`instances`], [`binding`], [`is_instance`]).
+//! `IsBacking` and `IsOneOff` live with the image check's targets, their first caller.
 
 pub mod cap;
 
@@ -32,10 +33,59 @@ use std::collections::HashMap;
 use runhold_protocol::compose_argv;
 use runhold_protocol::image;
 use runhold_protocol::registry::hostnorm;
+use runhold_protocol::wire::ComposeRefreshBinding;
 
 use self::cap::{Capability, Invocation};
 use crate::db::repo::agents::Agent;
+use crate::db::repo::containers::Container;
 use crate::db::repo::image_checks::ImageCheck;
+use crate::image::check::is_backing;
+
+/// The only state an instance may be in (`statusRunning`): a stopped one is what `up` would
+/// start, a deployment rather than a refresh, and counting it would pin `--scale` to a number
+/// that is not what is deployed.
+const STATUS_RUNNING: &str = "running";
+
+/// The containers backing one Compose service on one agent, right now (`Instances`): scoped to
+/// the agent, since two nodes each running a project called "media" run two projects; one-offs and
+/// Swarm task containers excluded, as the workload projection excludes them.
+#[must_use]
+pub fn instances<'rows>(
+    containers: &'rows [Container],
+    agent_id: &str,
+    project: &str,
+    service: &str,
+) -> Vec<&'rows Container> {
+    containers
+        .iter()
+        .filter(|container| {
+            container.agent_id.as_deref() == Some(agent_id)
+                && container.compose_project.as_deref().unwrap_or_default() == project
+                && container.compose_service.as_deref().unwrap_or_default() == service
+                && is_instance(container)
+        })
+        .collect()
+}
+
+/// Whether a container is one of a Compose service's running instances (`IsInstance`).
+#[must_use]
+pub fn is_instance(container: &Container) -> bool {
+    container.status == STATUS_RUNNING && is_backing(container)
+}
+
+/// The facts the agent re-verifies before it runs anything (`Binding`), from one instance: the
+/// instances were already shown to agree, a group that did not is reported mixed and never gets
+/// here.
+#[must_use]
+pub fn binding(instance: &Container, facts: &Facts) -> ComposeRefreshBinding {
+    ComposeRefreshBinding {
+        image_ref: instance.image_ref.clone(),
+        platform_os: instance.platform_os.clone().unwrap_or_default(),
+        platform_arch: instance.platform_arch.clone().unwrap_or_default(),
+        registry_host: facts.registry_host.clone(),
+        anonymously_resolved: facts.anonymously_resolved,
+    }
+}
 
 /// The registry facts a refresh is authorized against (`composeplan.Facts`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

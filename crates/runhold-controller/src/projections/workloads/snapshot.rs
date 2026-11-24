@@ -70,6 +70,11 @@ fn wrap<E: Display>(action: &'static str) -> impl FnOnce(E) -> SnapshotError {
 }
 
 impl Snapshot {
+    /// The containers it read, which a Compose refresh's instances are drawn from.
+    pub(crate) fn containers(&self) -> &[Container] {
+        &self.containers
+    }
+
     /// Reads every input table inside one read transaction (`readSnapshot`): sequential reads
     /// could describe a replica count from one moment and its instances from another, and
     /// consistency is the reason this endpoint exists.

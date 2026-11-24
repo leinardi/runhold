@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT action AS \"action!\", outcome FROM audit_events\n           WHERE target_type = ? AND target_id = ?\n           ORDER BY started_at DESC, id DESC\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "action!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "name": "outcome",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "outcome"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "47e839db1b1e70db2a355e4a2c1a268f6d0d36905b29717bc4612abd7b80a4a9"
+}

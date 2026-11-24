@@ -236,8 +236,16 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Admin,
             Handler::Action(Action::ServicesRestart),
         ),
-        post("/api/services/{id}/refresh-digest", Admin, Pending(M5)),
-        post("/api/workloads/{id}/refresh-digest", Admin, Pending(M5)),
+        post(
+            "/api/services/{id}/refresh-digest",
+            Admin,
+            Handler::Action(Action::ServicesRefreshDigest),
+        ),
+        post(
+            "/api/workloads/{id}/refresh-digest",
+            Admin,
+            Handler::Action(Action::WorkloadsRefreshDigest),
+        ),
         delete(
             "/api/services/{id}",
             Admin,
@@ -291,8 +299,12 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         ),
         post("/api/agents/{agentId}/revoke", Admin, Handler::AgentsRevoke),
         post("/api/jobs/{jobName}/run", Admin, Handler::JobsRun),
-        post("/api/nodes/{id}/prune/plan", Admin, Pending(M5)),
-        post("/api/nodes/{id}/prune", Admin, Pending(M5)),
+        post(
+            "/api/nodes/{id}/prune/plan",
+            Admin,
+            Handler::Action(Action::NodesPrunePlan),
+        ),
+        post("/api/nodes/{id}/prune", Admin, Handler::NodesPrune),
         get("/api/terminal/sessions", Admin, Handler::TerminalSessions),
         delete(
             "/api/terminal/sessions/{sessionId}",

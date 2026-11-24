@@ -88,6 +88,14 @@ impl Recorder for Counters {
     fn record_image_scan(&self) {}
 
     fn record_release_check(&self) {}
+
+    fn record_digest_refresh(&self, _failed: bool) {}
+
+    fn record_prune_run(&self, _failed: bool) {}
+
+    fn add_prune_reclaimed_bytes(&self, _bytes: u64) {}
+
+    fn record_rollback_detected(&self) {}
 }
 
 /// A hub, its database and a dispatcher on both (`setupHub` plus `dispatcher.New`).

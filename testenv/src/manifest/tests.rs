@@ -67,7 +67,10 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// Compose projection that M5 phase 6's restarts, stops and removals let pass, and the registry
 /// client's own test M5 phase 7 adds, which starts no controller process but runs the
 /// controller's registry client in the suite (finding 164), and the two release-detection tests
-/// M5 phase 8 ports with the image routes (finding 165).
+/// M5 phase 8 ports with the image routes (finding 165), and the maintenance jobs, the four prune
+/// tests, the Swarm digest refresh and the two Compose refresh tests M5 phase 10 lets pass with
+/// the digest refresh, prune and Compose plan routes, with the suite helpers' control, whose
+/// registry digest refresh subtest those routes let pass.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -80,9 +83,13 @@ fn the_shipped_manifest_parses() {
         "TestAgent_PingPongKeepsSessionOnline",
         "TestAudit_WebhookSink",
         "TestAuth_RolesAndTokens",
+        "TestCompose_DigestRefresh",
+        "TestCompose_RefreshRefusesUnconfiguredProject",
         "TestController_Healthz",
+        "TestDigestRefresh_SwarmService",
         "TestEngineInspect_DescribesTheEngineOnAnyNode",
         "TestHarness_FakeAgentHello",
+        "TestHarness_SuiteHelpers",
         "TestInspect_RecordsNoAudit",
         "TestInventory_ContainerState",
         "TestInventory_MovedTagKeepsDeclaredReference",
@@ -94,6 +101,11 @@ fn the_shipped_manifest_parses() {
         "TestLogs_ServiceSinceUntil",
         "TestLogs_ServiceUnreadableDriver",
         "TestLogs_TailSinceUntilAndDriver",
+        "TestMaintenance_Jobs",
+        "TestPrune_LockedByDigestRefresh",
+        "TestPrune_NodeOfflineAgentIsRefused",
+        "TestPrune_NodeOnRequest",
+        "TestPrune_ScheduledJob",
         "TestRegistry_PrivateRegistryClient",
         "TestRelease_Detection",
         "TestRelease_PrivateRegistry",

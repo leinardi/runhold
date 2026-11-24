@@ -22,6 +22,7 @@
 //! every body of a Go run over the same rows, byte for byte.
 
 mod inspect;
+mod prune;
 
 use std::sync::Arc;
 use std::time::Duration;

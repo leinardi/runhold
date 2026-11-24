@@ -565,10 +565,6 @@ const PENDING: &[(&str, &str, Phase)] = &[
     ("GET", "/api/controller/status", Phase::M5),
     ("GET", "/api/problems", Phase::M5),
     ("GET", "/api/server/info", Phase::M5),
-    ("POST", "/api/services/{id}/refresh-digest", Phase::M5),
-    ("POST", "/api/workloads/{id}/refresh-digest", Phase::M5),
-    ("POST", "/api/nodes/{id}/prune/plan", Phase::M5),
-    ("POST", "/api/nodes/{id}/prune", Phase::M5),
     ("*", "/*", Phase::M5),
 ];
 
@@ -623,6 +619,7 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::QuarantinesAcknowledge
             | Handler::JobsList
             | Handler::JobsRun
+            | Handler::NodesPrune
             | Handler::MaintenanceRunsList
             | Handler::MaintenanceRunsGet
             | Handler::TerminalStream
@@ -648,13 +645,13 @@ fn the_pending_routes_are_the_listed_ones() {
 #[tokio::test]
 async fn a_pending_route_answers_501_after_its_group() {
     let router = open_router(&TableOptions::default());
-    let answer = call(&router, "POST", "/api/services/svc-1/refresh-digest").await;
+    let answer = call(&router, "GET", "/api/server/info").await;
     assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
     assert_eq!(answer.code(), "not_implemented");
     assert_eq!(answer.header("cache-control"), "no-store");
 
     let closed = router_closed();
-    let answer = call(&closed, "POST", "/api/services/svc-1/refresh-digest").await;
+    let answer = call(&closed, "GET", "/api/server/info").await;
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 

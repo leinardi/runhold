@@ -68,12 +68,30 @@ const COVERED: &[(&str, &str, fn())] = &[
         "terminal.end_requested",
         crate::api::terminal::tests::end_session_records_the_request_and_ends,
     ),
-    // Go's row runs the digest refresh for real and reads `job.run`; until M5 phase 10 ports its
-    // engine, the image scan's `job.dry_run` is the row this route can produce.
     (
         "POST /api/jobs/{jobName}/run",
-        "job.dry_run",
+        "job.run",
         crate::api::jobs::tests::a_triggered_run_is_audited,
+    ),
+    (
+        "POST /api/services/{serviceId}/refresh-digest",
+        "service.image_digest_refresh",
+        super::audit_rows::maintenance::the_maintenance_actions_produce_their_audit_rows,
+    ),
+    (
+        "POST /api/nodes/{nodeId}/prune/plan",
+        "node.prune",
+        super::audit_rows::maintenance::the_maintenance_actions_produce_their_audit_rows,
+    ),
+    (
+        "POST /api/nodes/{nodeId}/prune",
+        "job.run",
+        super::audit_rows::maintenance::the_maintenance_actions_produce_their_audit_rows,
+    ),
+    (
+        "POST /api/workloads/{workloadId}/refresh-digest",
+        "compose.image_digest_refresh",
+        super::audit_rows::maintenance::the_maintenance_actions_produce_their_audit_rows,
     ),
     (
         "POST /api/containers/{containerId}/restart",

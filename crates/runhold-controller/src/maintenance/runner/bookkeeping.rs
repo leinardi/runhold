@@ -25,13 +25,16 @@ use runhold_protocol::go_json::{self, GoTime};
 
 use super::{ActiveRun, Runner};
 use crate::audit::{
-    AuditResult, ErrorCode, ErrorOutcome, Event as AuditEvent, Outcome, ReasonOutcome, ReasonPhase,
-    ReasonSlug, RunOutcome, TargetType,
+    AuditResult, ErrorCode, ErrorOutcome, Event as AuditEvent, Outcome, PruneOutcome,
+    ReasonOutcome, ReasonPhase, ReasonSlug, RunOutcome, TargetType,
 };
 use crate::db::repo::ops_history::{self, FinishedOpsRun, NewOpsRun};
 use crate::eventbus::{Event, EventType};
+use crate::inventory::protect_override;
 use crate::maintenance::jobs::JobDefinition;
 use crate::maintenance::lock::HolderInfo;
+use crate::maintenance::model::JobType;
+use crate::maintenance::prune::prune_outcome_of;
 use crate::maintenance::report::{
     RESULT_SKIPPED, RunReport, RunSummary, STATUS_FAILED, STATUS_PARTIAL, STATUS_SKIPPED,
     TargetResult,
@@ -47,7 +50,10 @@ impl Runner {
     /// a failure is audited and `job.run_completed` announces it, so no row stays `running`.
     pub(super) async fn fail_run(&self, run: &ActiveRun<'_>, cause: String) -> RunError {
         let ended = self.inner.clock.now();
+        // Go's row and audit writes fail on a cancelled context; its announcement does not.
+        let cancelled = run.options.cancel.is_cancelled();
         if run.options.persist
+            && !cancelled
             && let Err(error) = self
                 .finish_run(
                     run.run_id,
@@ -74,7 +80,7 @@ impl Runner {
             status: 0,
             reason: None,
         }));
-        if let Err(error) = self.inner.auditor.record(&mut event).await {
+        if !cancelled && let Err(error) = self.inner.auditor.record(&mut event).await {
             tracing::warn!(job = run.job.name, err = %error, "record job run failure audit");
         }
         let report = RunReport {
@@ -259,6 +265,7 @@ impl Runner {
         ended: Timestamp,
         status: &str,
         summary: &RunSummary,
+        targets: &[TargetResult],
     ) {
         let mut event = job_event(run.run_id, run.job, run.options, run.started, ended);
         let action = if run.dry_run {
@@ -276,16 +283,47 @@ impl Runner {
             tracing::warn!(job = run.job.name, err = %error, "marshal run summary for audit");
             String::new()
         });
-        event.outcome = Some(run_outcome(summary, run.dry_run));
+        event.outcome = Some(run_outcome(run.job.job_type, summary, targets, run.dry_run));
         if let Err(error) = self.inner.auditor.record(&mut event).await {
             tracing::warn!(job = run.job.name, err = %error, "record job run audit");
         }
     }
+
+    /// The `prune.protect_override` event a manual prune run that drops the protect label owes
+    /// (`recordProtectOverrideAudit`, labels.md), beside its own run event.
+    pub(super) async fn record_protect_override_audit(
+        &self,
+        run: &ActiveRun<'_>,
+        ended: Timestamp,
+    ) {
+        let mut event = job_event(run.run_id, run.job, run.options, run.started, ended);
+        protect_override::ACTION.clone_into(&mut event.action);
+        event.result = AuditResult::Success;
+        event.outcome = Some(Outcome::Reason(ReasonOutcome {
+            phase: ReasonPhase::Cleared,
+            reason: ReasonSlug::ProtectOverridden,
+            registry_host: String::new(),
+        }));
+        if let Err(error) = self.inner.auditor.record(&mut event).await {
+            tracing::warn!(job = run.job.name, err = %error, "record prune protect override audit");
+        }
+    }
 }
 
-/// A run's outcome phrase (`runOutcome`): what it covered. A prune run's is the sum of its
-/// targets' prunes, which M5 phase 10 adds with the prune engine.
-fn run_outcome(summary: &RunSummary, dry_run: bool) -> Outcome {
+/// A run's outcome phrase (`runOutcome`): a prune job's is a prune's, summed over its targets,
+/// so it reads what was (or would be) reclaimed, as each node's own event does; any other job's,
+/// and a prune run no target of which reported a prune, is what the run covered.
+fn run_outcome(
+    job_type: JobType,
+    summary: &RunSummary,
+    targets: &[TargetResult],
+    dry_run: bool,
+) -> Outcome {
+    if job_type == JobType::Prune
+        && let Some(pruned) = prune_run_outcome(targets, dry_run)
+    {
+        return pruned;
+    }
     let count = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
     Outcome::Run(RunOutcome {
         dry_run,
@@ -294,6 +332,29 @@ fn run_outcome(summary: &RunSummary, dry_run: bool) -> Outcome {
         skipped: count(summary.skipped),
         failed: count(summary.failed),
     })
+}
+
+/// Each target's prune outcome summed (`pruneRunOutcome`); `None` when no target carried one.
+/// The bytes saturate rather than wrap, as one target's are clamped.
+fn prune_run_outcome(targets: &[TargetResult], dry_run: bool) -> Option<Outcome> {
+    let mut total = PruneOutcome {
+        dry_run,
+        ..PruneOutcome::default()
+    };
+    let mut reported = false;
+    for prune in targets.iter().filter_map(|target| target.prune.as_ref()) {
+        reported = true;
+        let arm = prune_outcome_of(prune, dry_run);
+        total.removed = total.removed.wrapping_add(arm.removed);
+        total.containers = total.containers.wrapping_add(arm.containers);
+        total.networks = total.networks.wrapping_add(arm.networks);
+        total.images = total.images.wrapping_add(arm.images);
+        total.build_cache = total.build_cache.wrapping_add(arm.build_cache);
+        total.volumes = total.volumes.wrapping_add(arm.volumes);
+        total.protected_skipped = total.protected_skipped.wrapping_add(arm.protected_skipped);
+        total.reclaimed_bytes = total.reclaimed_bytes.saturating_add(arm.reclaimed_bytes);
+    }
+    reported.then_some(Outcome::Prune(total))
 }
 
 /// The audit event about a job run, its action, result and outcome still to be set.

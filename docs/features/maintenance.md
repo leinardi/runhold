@@ -236,6 +236,11 @@ Heads-up:
 - Image prune behavior depends on whether all unused images are included.
 - Volume pruning is dangerous and should be disabled by default.
 
+> **Rust implementation (from the cutover):** a node's prune answer that the controller cannot read
+> still reports the node `pruned`, with the decode error as its detail and its audit error, since
+> the prune ran and only its account is unreadable. The error after `decode prune result:` is
+> worded by the Rust JSON decoder, not Go's (difference 33).
+
 ### 10.6 Prune Plan Preview
 
 Before scheduled or manual prune runs, Runhold should be able to calculate and display what would be

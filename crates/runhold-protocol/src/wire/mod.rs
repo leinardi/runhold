@@ -29,6 +29,7 @@ mod events;
 mod inventory;
 mod logs;
 mod messages;
+mod prune;
 mod terminal;
 
 use serde::de::DeserializeOwned;
@@ -57,6 +58,7 @@ pub use self::messages::{
     ComposeProjectsSnapshot, DiskTelemetry, ErrorPayload, HeartbeatPayload, HelloPayload,
     NodeRecord, PingPayload, ReclaimableBytes,
 };
+pub use self::prune::{PruneCategoryResult, PruneResult};
 pub use self::terminal::{
     ProcessOutcome, TERMINAL_END_BUDGET, TERMINAL_FINAL_INSPECT_BUDGET,
     TERMINAL_OUTPUT_CHUNK_BYTES, TERMINAL_TEARDOWN_BUDGET, TerminalEndPayload,

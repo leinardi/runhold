@@ -24,6 +24,7 @@
 
 mod actions;
 mod forensics;
+mod refresh;
 mod stats;
 mod timeline;
 
@@ -66,6 +67,8 @@ pub struct Handler {
     sampler: Sampler,
     /// The protect override's auditor; `None` refuses every override.
     auditor: Option<Auditor>,
+    /// The digest refresh, shared with the scheduled job; `None` refuses every refresh.
+    refresher: Option<crate::maintenance::refresh::Refresher>,
     clock: Arc<dyn Clock>,
 }
 
@@ -132,8 +135,16 @@ impl Handler {
             reader,
             sampler,
             auditor: None,
+            refresher: None,
             clock,
         }
+    }
+
+    /// The handlers refreshing digests through `refresher`.
+    #[must_use]
+    pub fn with_refresher(mut self, refresher: crate::maintenance::refresh::Refresher) -> Self {
+        self.refresher = Some(refresher);
+        self
     }
 
     /// The handlers recording protect overrides with `auditor`.

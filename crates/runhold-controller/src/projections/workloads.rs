@@ -135,6 +135,21 @@ pub struct Workload {
     platform: String,
 }
 
+impl Workload {
+    /// The platform its instances agree on; empty when they do not.
+    pub(crate) fn platform(&self) -> &str {
+        &self.platform
+    }
+
+    /// The registry facts its refresh decision rests on, for the dispatch to carry.
+    pub(crate) fn registry_facts(&self) -> crate::compose_plan::Facts {
+        crate::compose_plan::Facts {
+            registry_host: self.registry_host.clone(),
+            anonymously_resolved: self.anonymously_resolved,
+        }
+    }
+}
+
 /// The workload list of one snapshot (`derive`): the Swarm services, then the containers that
 /// are workloads of their own.
 #[must_use]

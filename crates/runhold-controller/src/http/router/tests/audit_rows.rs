@@ -28,9 +28,9 @@ use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use runhold_protocol::wire::{
-    ActionResultPayload, ActionStatus, ConfigRecord, ContainerRecord, Envelope, HelloPayload,
-    InventoryKind, InventorySnapshotPayload, MessageType, NetworkRecord, NodeRecord, SecretRecord,
-    ServiceRecord, VolumeRecord,
+    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ConfigRecord,
+    ContainerRecord, Envelope, HelloPayload, InventoryKind, InventorySnapshotPayload, MessageType,
+    NetworkRecord, NodeRecord, SecretRecord, ServiceRecord, VolumeRecord,
 };
 use tokio_tungstenite::tungstenite::Message;
 
@@ -38,6 +38,9 @@ use super::agent_flow::{Live, live, wait_registered};
 use super::*;
 use crate::db::stamp;
 use crate::hub::testing::{Client, envelope, write};
+
+#[path = "audit_rows/maintenance.rs"]
+pub(super) mod maintenance;
 
 const NODE: &str = "node-audit";
 const CONTAINER: &str = "c-audit";
@@ -147,11 +150,21 @@ fn respond(mut client: Client) {
             if request.message_type != MessageType::ActionRequest {
                 continue;
             }
-            let answer = ActionResultPayload {
+            let mut answer = ActionResultPayload {
                 operation_id: request.id.clone(),
                 status: ActionStatus::Success,
                 ..ActionResultPayload::default()
             };
+            let action: Option<ActionRequestPayload> = request
+                .payload
+                .as_ref()
+                .and_then(|raw| serde_json::from_str(raw.get()).ok());
+            if action.is_some_and(|action| action.action == ActionType::ComposeDigestRefresh) {
+                // A bare success carries nothing to build a phrase from: a real agent answers a
+                // Compose refresh with what it observed afterwards, and the audited outcome is
+                // derived from exactly that.
+                answer.compose_refresh = Some(maintenance::landed());
+            }
             write(
                 &mut client,
                 &envelope(MessageType::ActionResult, &request.id, &answer),
@@ -163,7 +176,12 @@ fn respond(mut client: Client) {
 
 /// A live controller whose manager agent has reported the inventory and answers every action.
 async fn seeded() -> (Live, String) {
-    let live = live().await;
+    seeded_on(live().await, |_| {}).await
+}
+
+/// [`seeded`] on `live`, the agent's hello and snapshot adjusted by `adjust` before they are
+/// sent; `adjust` may also write to the agent first.
+async fn seeded_on(live: Live, adjust: impl FnOnce(&mut Seeding)) -> (Live, String) {
     let (agent_id, token) = live.enroll().await;
     let mut client = live.dial(&agent_id, &token).await;
     let hello = HelloPayload {
@@ -176,19 +194,37 @@ async fn seeded() -> (Live, String) {
         self_node_id: NODE.to_owned(),
         ..HelloPayload::default()
     };
+    let collected_at = stamp::rfc3339(live.services.clock.now());
+    let mut seeding = Seeding {
+        hello,
+        snapshot: snapshot(&collected_at),
+        after: Vec::new(),
+    };
+    adjust(&mut seeding);
+    let Seeding {
+        hello,
+        snapshot,
+        after,
+    } = seeding;
     write(
         &mut client,
         &envelope(MessageType::Hello, "hello-1", &hello),
     )
     .await;
     wait_registered(&live, &agent_id).await;
-    let collected_at = stamp::rfc3339(live.services.clock.now());
     // Twice: cluster-wide authority is confirmed only after consecutive leader claims from one
     // session, and configs and secrets need it for their coverage and their routing.
     for id in ["snapshot-1", "snapshot-2"] {
         write(
             &mut client,
-            &envelope(MessageType::InventorySnapshot, id, &snapshot(&collected_at)),
+            &envelope(MessageType::InventorySnapshot, id, &snapshot),
+        )
+        .await;
+    }
+    for (index, (message_type, payload)) in after.into_iter().enumerate() {
+        write(
+            &mut client,
+            &envelope(message_type, &format!("after-{index}"), &payload),
         )
         .await;
     }
@@ -211,6 +247,13 @@ async fn seeded() -> (Live, String) {
     }
     respond(client);
     (live, agent_id)
+}
+
+/// What [`seeded_on`] sends: the hello, the snapshot (twice), then each message of `after`.
+struct Seeding {
+    hello: HelloPayload,
+    snapshot: InventorySnapshotPayload,
+    after: Vec<(MessageType, Value)>,
 }
 
 /// The lifecycle outcome of `fields`, as the audit API writes it.

@@ -18,6 +18,8 @@
  */
 
 use super::*;
+
+mod settle;
 use crate::image::checkmodel::REASON_UPDATE_DISABLED;
 use crate::image::checkmodel::{STATE_CURRENT, STATE_UPDATE_AVAILABLE};
 use crate::maintenance::testing::{FakeChecker, service};
@@ -217,4 +219,279 @@ async fn images_classify_as_services_do() {
     assert!(error.to_string().ends_with("parse image ref"), "{error}");
     assert_eq!(checker.calls(), 0);
     assert_eq!(checker.image_checks.lock().expect("lock").len(), ids.len());
+}
+
+/// An eligible evaluation of `sha256:new`.
+fn eligible() -> Evaluation {
+    Evaluation {
+        check: check(STATE_UPDATE_AVAILABLE, "sha256:new"),
+        class: EligibilityClass::Eligible,
+    }
+}
+
+/// A refresher over a fresh database dispatching through `dispatch`, announcing on `bus`.
+async fn applying(
+    dispatch: crate::maintenance::testing::FakeDispatch,
+    bus: Option<crate::eventbus::Bus>,
+) -> (
+    sqlx::SqlitePool,
+    Refresher,
+    std::sync::Arc<crate::maintenance::testing::FakeDispatch>,
+) {
+    let db = crate::db::testing::memory().await;
+    let dispatch = std::sync::Arc::new(dispatch);
+    let refresher = Refresher::new(RefresherParts {
+        db: db.clone(),
+        checker: std::sync::Arc::new(FakeChecker::default()),
+        dispatch: std::sync::Arc::clone(&dispatch) as std::sync::Arc<dyn Dispatch>,
+        bus,
+        metrics: std::sync::Arc::new(crate::metrics::Noop),
+        clock: crate::hub::testing::test_clock(),
+    });
+    (db, refresher, dispatch)
+}
+
+/// A manual caller, as the route's.
+fn roberto() -> Origin<'static> {
+    Origin::Caller(crate::dispatcher::Caller {
+        actor: "roberto".to_owned(),
+        trigger: crate::audit::Trigger::Manual,
+        run_id: String::new(),
+    })
+}
+
+/// The one event `events` holds now.
+fn only_event(events: &mut crate::eventbus::Subscription) -> crate::eventbus::EventType {
+    events.try_recv().expect("an announcement").event_type
+}
+
+/// Go: `TestRefresher_Apply_Success`: the dispatch, `applied` with the new digest, and the
+/// announcement.
+#[tokio::test]
+async fn an_applied_refresh_records_and_announces_it() {
+    let bus = crate::eventbus::Bus::new();
+    let mut events = bus.subscribe();
+    let (_db, refresher, dispatch) = applying(
+        crate::maintenance::testing::FakeDispatch::succeeding(),
+        Some(bus),
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    assert!(applied.error.is_none(), "{:?}", applied.error);
+    assert_eq!(applied.result.outcome, "applied");
+    assert_eq!(applied.result.new_digest, "sha256:new");
+    let sent = dispatch.sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].action, DIGEST_REFRESH_ACTION);
+    assert_eq!(sent[0].params["digest"], "sha256:new");
+    assert_eq!(
+        only_event(&mut events),
+        crate::eventbus::EventType::DigestRefreshApplied
+    );
+}
+
+/// Go: `TestRefresher_Apply_DispatcherError_RecordsFailedOutcome`: the dispatch's own error is
+/// the apply's, the outcome `failed` with no digest, announced as a failure.
+#[tokio::test]
+async fn a_dispatch_error_is_a_failed_refresh() {
+    let bus = crate::eventbus::Bus::new();
+    let mut events = bus.subscribe();
+    let (_db, refresher, _) = applying(
+        crate::maintenance::testing::FakeDispatch::answering(|_| {
+            Err(crate::dispatcher::DispatchError::Store(
+                "agent unreachable".to_owned(),
+            ))
+        }),
+        Some(bus),
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    let error = applied.error.expect("the dispatch failed");
+    assert!(matches!(
+        error.source,
+        crate::dispatcher::DispatchError::Store(_)
+    ));
+    assert_eq!(
+        error.to_string(),
+        "dispatch digest refresh for service \"svc-1\": agent unreachable"
+    );
+    assert_eq!(applied.result.outcome, "failed");
+    assert_eq!(applied.result.new_digest, "");
+    assert_eq!(
+        only_event(&mut events),
+        crate::eventbus::EventType::DigestRefreshFailed
+    );
+}
+
+/// Go: `TestRefresher_Apply_AgentReportedFailure_RecordsFailedOutcome`
+#[tokio::test]
+async fn an_agent_failure_is_a_failed_refresh() {
+    let (_db, refresher, _) = applying(
+        crate::maintenance::testing::FakeDispatch::answering(|_| {
+            Ok(ActionResultPayload {
+                status: runhold_protocol::wire::ActionStatus::Failure,
+                ..crate::maintenance::testing::success(None)
+            })
+        }),
+        None,
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    assert!(applied.error.is_none());
+    assert_eq!(applied.result.outcome, "failed");
+    assert_eq!(applied.result.new_digest, "");
+}
+
+/// Go: `TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome`: an agent that stopped answering
+/// says nothing about whether the mutation ran, so the history row says `timeout` and records no
+/// digest.
+#[tokio::test]
+async fn an_agent_timeout_is_a_timeout_with_no_digest() {
+    let (db, refresher, _) = applying(
+        crate::maintenance::testing::FakeDispatch::answering(|_| {
+            Err(crate::dispatcher::DispatchError::AgentTimeout)
+        }),
+        None,
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    assert_eq!(
+        applied.result.outcome,
+        crate::maintenance::model::OUTCOME_TIMEOUT
+    );
+    let runs = crate::db::repo::image_update_history::list_image_update_runs_by_target(
+        &db, "service", "svc-1",
+    )
+    .await
+    .expect("the history");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].outcome, crate::maintenance::model::OUTCOME_TIMEOUT);
+    assert_eq!(runs[0].new_digest, None, "no digest for an unknown outcome");
+}
+
+/// A dispatcher answering a Compose result of `determination`, `status` and `exit_code`.
+fn compose_answer(
+    status: runhold_protocol::wire::ActionStatus,
+    exit_code: i64,
+) -> crate::maintenance::testing::FakeDispatch {
+    crate::maintenance::testing::FakeDispatch::answering(move |_| {
+        Ok(ActionResultPayload {
+            status: status.clone(),
+            compose_refresh: Some(runhold_protocol::wire::ComposeRefreshResult {
+                version: runhold_protocol::wire::COMPOSE_REFRESH_RESULT_VERSION,
+                determination: "unchanged".to_owned(),
+                exit_code,
+                ..runhold_protocol::wire::ComposeRefreshResult::default()
+            }),
+            ..crate::maintenance::testing::success(None)
+        })
+    })
+}
+
+/// Go: `TestRefresher_Apply_ComposeNothingToDo_RecordsSkipped`: a success whose terminal state
+/// says nothing changed is `skipped`, announced as one.
+#[tokio::test]
+async fn an_unchanged_compose_answer_is_skipped() {
+    let bus = crate::eventbus::Bus::new();
+    let mut events = bus.subscribe();
+    let (_db, refresher, _) = applying(
+        compose_answer(runhold_protocol::wire::ActionStatus::Success, 0),
+        Some(bus),
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    assert!(applied.error.is_none());
+    assert_eq!(
+        applied.result.outcome,
+        crate::maintenance::model::OUTCOME_SKIPPED
+    );
+    assert_eq!(applied.result.new_digest, "");
+    assert_eq!(
+        only_event(&mut events),
+        crate::eventbus::EventType::DigestRefreshSkipped
+    );
+}
+
+/// Go: `TestRefresher_Apply_ComposeUnchangedAfterAFailedCommand_RecordsFailed`: the same
+/// determination after a failed command is the proof it changed nothing.
+#[tokio::test]
+async fn an_unchanged_compose_answer_after_a_failed_command_is_failed() {
+    let (_db, refresher, _) = applying(
+        compose_answer(runhold_protocol::wire::ActionStatus::Failure, 1),
+        None,
+    )
+    .await;
+    let applied = refresher
+        .apply(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+        )
+        .await;
+    assert_eq!(
+        applied.result.outcome,
+        crate::maintenance::model::OUTCOME_FAILED
+    );
+}
+
+/// Go: `TestRefresher_RecordSkip_InsertsSkippedHistoryRow`
+#[tokio::test]
+async fn a_recorded_skip_is_one_skipped_row() {
+    let (db, refresher, dispatch) = applying(
+        crate::maintenance::testing::FakeDispatch::succeeding(),
+        None,
+    )
+    .await;
+    let evaluation = Evaluation {
+        check: CheckResult::default(),
+        class: EligibilityClass::NoRemoteDigest,
+    };
+    refresher
+        .record_skip(&service("svc-1", Some("agent-1")), &evaluation, "scheduler")
+        .await
+        .expect("record the skip");
+    let runs = crate::db::repo::image_update_history::list_image_update_runs_by_target(
+        &db, "service", "svc-1",
+    )
+    .await
+    .expect("the history");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].outcome, "skipped");
+    assert!(dispatch.sent().is_empty(), "a skip never dispatches");
 }

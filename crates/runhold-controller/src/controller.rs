@@ -67,7 +67,8 @@ use crate::logger::{self, Output};
 use crate::maintenance::jobs::jobs_from_config;
 use crate::maintenance::lock::LockManager;
 use crate::maintenance::model::JOB_NAME_IMAGE_SCAN;
-use crate::maintenance::refresh::{Checker, ReleaseChecker};
+use crate::maintenance::prune::Pruner;
+use crate::maintenance::refresh::{Checker, Dispatch, Refresher, RefresherParts, ReleaseChecker};
 use crate::maintenance::runner::{Runner, RunnerParts};
 use crate::maintenance::scheduler::Scheduler;
 use crate::metrics;
@@ -363,12 +364,11 @@ impl Core {
 /// disabled rather than failing startup, and a schedule that does not register is logged.
 fn maintenance(
     config: &ControllerConfig,
+    core: &Core,
     database: &SqlitePool,
     engine: &Arc<crate::image::check::Engine>,
-    auditor: &Auditor,
-    bus: &Bus,
     clock: &Arc<dyn Clock>,
-) -> (Runner, Arc<Scheduler>) {
+) -> (Runner, Arc<Scheduler>, Refresher) {
     let jobs = jobs_from_config(&config.maintenance).unwrap_or_else(|error| {
         tracing::error!(err = %error, "invalid maintenance config — maintenance scheduling disabled");
         Vec::new()
@@ -376,11 +376,15 @@ fn maintenance(
     let zone = jobs
         .first()
         .map_or(jiff::tz::TimeZone::UTC, |job| job.location.clone());
+    let (refresher, pruner) = maintenance_engines(core, database, engine, clock);
     let runner = Runner::new(RunnerParts {
         db: database.clone(),
-        checker: Arc::clone(engine) as Arc<dyn Checker>,
-        auditor: auditor.clone(),
-        bus: Some(bus.clone()),
+        refresher: refresher.clone(),
+        pruner,
+        defaults: config.image.label_defaults(),
+        sessions: Some(Arc::new(core.hub.clone())),
+        auditor: core.auditor.clone(),
+        bus: Some(core.bus.clone()),
         locks: LockManager::new(),
         clock: Arc::clone(clock),
         jobs: jobs.clone(),
@@ -396,7 +400,28 @@ fn maintenance(
     if let Err(error) = scheduler.register(&jobs) {
         tracing::error!(err = %error, "register maintenance jobs");
     }
-    (runner, scheduler)
+    (runner, scheduler, refresher)
+}
+
+/// The digest refresh and node prune engines (`NewRefresher`, `NewPruner`), dispatching through
+/// `core`'s dispatcher, shared by the runner and the manual routes.
+pub(crate) fn maintenance_engines(
+    core: &Core,
+    database: &SqlitePool,
+    engine: &Arc<crate::image::check::Engine>,
+    clock: &Arc<dyn Clock>,
+) -> (Refresher, Pruner) {
+    let dispatch: Arc<dyn Dispatch> = Arc::new(core.dispatcher.clone());
+    let refresher = Refresher::new(RefresherParts {
+        db: database.clone(),
+        checker: Arc::clone(engine) as Arc<dyn Checker>,
+        dispatch: Arc::clone(&dispatch),
+        bus: Some(core.bus.clone()),
+        metrics: Arc::new(metrics::Noop),
+        clock: Arc::clone(clock),
+    });
+    let pruner = Pruner::new(dispatch, Arc::new(metrics::Noop));
+    (refresher, pruner)
 }
 
 /// The handlers' services as `server.New` wires them: one event bus, the hub probing each
@@ -415,14 +440,7 @@ fn services(
     sinks: Option<SinkAuditor>,
     registry: &crate::image::registry::Client,
 ) -> Services {
-    let Core {
-        bus,
-        hub,
-        auditor,
-        publisher,
-        tracker,
-        dispatcher,
-    } = Core::new(
+    let core = Core::new(
         database,
         clock,
         PingConfig::new(
@@ -432,6 +450,16 @@ fn services(
         sinks,
         Tracker::new(),
     );
+    let engine = Arc::new(images::engine(config, database, registry, &core.bus, clock));
+    let (runner, scheduler, refresher) = maintenance(config, &core, database, &engine, clock);
+    let Core {
+        bus,
+        hub,
+        auditor,
+        publisher,
+        tracker,
+        dispatcher,
+    } = core;
     let tickets_store = wsticket::Store::new(Arc::clone(clock));
     let terminals = terminal::Manager::new(
         database.clone(),
@@ -459,8 +487,6 @@ fn services(
         configs,
         secrets,
     } = api::Resources::new(database, &projector, &reader, &auditor);
-    let engine = Arc::new(images::engine(config, database, registry, &bus, clock));
-    let (runner, scheduler) = maintenance(config, database, &engine, &auditor, &bus, clock);
     let jobs = api::jobs::Handler::new(
         database.clone(),
         Arc::new(runner.clone()),
@@ -480,6 +506,7 @@ fn services(
         },
         body::DEADLINE,
     );
+    let planner = runner.clone();
     Services {
         images,
         jobs,
@@ -490,7 +517,8 @@ fn services(
             dispatcher.clone(),
             Duration::try_from(config.telemetry.disk.stale_after).unwrap_or_default(),
             Arc::clone(clock),
-        ),
+        )
+        .with_planner(planner),
         containers: api::containers::Handler::new(
             database.clone(),
             dispatcher.clone(),
@@ -515,7 +543,8 @@ fn services(
             Some(projector),
             Some(Arc::new(hub.clone())),
             Arc::clone(clock),
-        ),
+        )
+        .with_refresh(dispatcher.clone(), refresher.clone()),
         tasks: api::tasks::Handler::new(database.clone()),
         services: api::services::Handler::new(
             database.clone(),
@@ -523,7 +552,8 @@ fn services(
             reader,
             Arc::clone(clock),
         )
-        .with_auditor(auditor.clone()),
+        .with_auditor(auditor.clone())
+        .with_refresher(refresher),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
         quarantines: api::quarantines::Handler::new(
             database.clone(),

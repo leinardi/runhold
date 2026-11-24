@@ -248,6 +248,33 @@ pub async fn get_audit_event_by_operation_id(
     }))
 }
 
+/// The newest audit event about one target, its action and stored outcome
+/// (`GetLastAuditEventForTarget`): whether the record already tells the same story about it, which
+/// keeps a condition that persists across scan ticks from writing one row per tick. Ordered by
+/// `id` as well as by time, since `started_at` has one-second resolution. `None` when nothing
+/// was recorded about it.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn get_last_audit_event_for_target(
+    db: impl SqliteExecutor<'_>,
+    target_type: &str,
+    target_id: &str,
+) -> Result<Option<(String, Option<String>)>, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"SELECT action AS "action!", outcome FROM audit_events
+           WHERE target_type = ? AND target_id = ?
+           ORDER BY started_at DESC, id DESC
+           LIMIT 1"#,
+        target_type,
+        target_id,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| (row.action, row.outcome)))
+}
+
 /// The newest audit event of one workload-relevant target (`db.AuditLastAction`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuditLastAction {

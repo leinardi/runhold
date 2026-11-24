@@ -43,6 +43,7 @@ use crate::projections::workloads::{
     self, Lookups, STATUS_FAILED, Snapshot, Workload, unique_sorted,
 };
 
+mod refresh;
 #[cfg(test)]
 mod tests;
 
@@ -62,6 +63,8 @@ pub struct Handler {
     /// Each agent's live hub session, which makes a stored capability report current; `None`
     /// shows nothing as refreshable.
     presence: Option<Arc<dyn SessionSource>>,
+    /// The Compose refresh's dispatch and its completion; `None` refuses every refresh.
+    refresh: Option<refresh::Refresh>,
     clock: Arc<dyn Clock>,
 }
 
@@ -182,8 +185,24 @@ impl Handler {
             defaults,
             projector,
             presence,
+            refresh: None,
             clock,
         }
+    }
+
+    /// The handlers refreshing Compose digests through `dispatcher`, settled by `refresher`
+    /// (`WithRefresh`).
+    #[must_use]
+    pub fn with_refresh(
+        mut self,
+        dispatcher: crate::dispatcher::Dispatcher,
+        refresher: crate::maintenance::refresh::Refresher,
+    ) -> Self {
+        self.refresh = Some(refresh::Refresh {
+            dispatcher,
+            refresher,
+        });
+        self
     }
 
     /// `GET /api/workloads` (`List`): search, type, project, group and node narrow the set,

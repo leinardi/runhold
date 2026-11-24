@@ -37,19 +37,18 @@ use sqlx::SqlitePool;
 
 use super::{Handler, Jobs, NextRuns};
 use crate::api::testing::read;
-use crate::audit::{Auditor, Trigger};
+use crate::audit::Trigger;
 use crate::auth::identity::{Identity, Role, Source};
 use crate::config::{Maintenance, PrunePolicy};
 use crate::db::repo::ops_history::{self, FinishedOpsRun, NewOpsRun};
 use crate::db::testing::memory;
 use crate::hub::testing::test_clock;
 use crate::maintenance::jobs::{JobDefinition, jobs_from_config};
-use crate::maintenance::lock::LockManager;
 use crate::maintenance::model::{
     JOB_NAME_DIGEST_REFRESH, JOB_NAME_IMAGE_SCAN, JOB_NAME_PRUNE, JobType,
 };
 use crate::maintenance::report::{RunReport, RunSummary, TargetResult};
-use crate::maintenance::runner::{RunError, RunOptions, Runner, RunnerParts};
+use crate::maintenance::runner::{RunError, RunOptions, Runner};
 use crate::maintenance::targets::{JobTargetNode, JobTargets, TargetsError};
 use crate::maintenance::testing::FakeChecker;
 
@@ -584,29 +583,6 @@ async fn a_locked_job_answers_409() {
     );
 }
 
-/// A run whose engine this build lacks answers as a pending route does.
-#[tokio::test]
-async fn a_run_this_build_cannot_carry_out_answers_501() {
-    let db = memory().await;
-    let jobs = FakeJobs {
-        run_async: || {
-            Err(RunError::Unported {
-                job_name: JOB_NAME_PRUNE.to_owned(),
-                job_type: "prune",
-            })
-        },
-        ..FakeJobs::default()
-    };
-    let answer = trigger(
-        &handler(&db, jobs, FakeNextRuns::default()),
-        None,
-        Body::empty(),
-    )
-    .await;
-    assert_eq!(answer.status, 501);
-    assert_eq!(answer.code(), "not_implemented");
-}
-
 /// Go: `TestRun_ViewerRole_Returns403` and `TestRun_AdminRole_PassesRBACAndReaches202`: the
 /// trigger sits in the admin group, whose role check the router's group tests prove refuses a
 /// viewer and admits an admin.
@@ -747,17 +723,12 @@ async fn an_unknown_run_answers_404() {
 pub(crate) fn services_with_jobs(db: &SqlitePool) -> crate::api::Services {
     let mut services = crate::api::Services::for_tests(db.clone(), crate::http::body::DEADLINE);
     let clock: Arc<dyn Clock> = test_clock();
-    let runner = Runner::new(RunnerParts {
-        db: db.clone(),
-        checker: Arc::new(FakeChecker::default()),
-        auditor: Auditor::new(db.clone(), None, None),
-        bus: None,
-        locks: LockManager::new(),
-        clock: Arc::clone(&clock),
-        jobs: default_jobs(),
-        registry_hosts: Vec::new(),
-        release_checker: None,
-    });
+    let runner = Runner::new(crate::maintenance::testing::runner_parts(
+        db,
+        Arc::new(FakeChecker::default()),
+        Arc::new(crate::maintenance::testing::FakeDispatch::succeeding()),
+        default_jobs(),
+    ));
     let scheduler = Arc::new(crate::maintenance::scheduler::Scheduler::new(
         TimeZone::UTC,
         Arc::new(runner.clone()),
@@ -775,13 +746,12 @@ pub(crate) fn services_with_jobs(db: &SqlitePool) -> crate::api::Services {
 }
 
 /// Go: `TestMutatingRoutesProduceAuditEvents` (`maintenance job run`): through the router, a
-/// triggered run answers 202 `running`, and `GET /api/audit` lists its `job.dry_run` row once
-/// it ends. Go's row runs the digest refresh for real (`job.run`), which needs M5 phase 10's
-/// engine; until then the image scan, a dry run by definition, stands in for it.
+/// real digest refresh run answers 202 `running`, and `GET /api/audit` lists its `job.run` row
+/// once it ends; with no services it has no target, so it ends at once.
 #[tokio::test]
 pub(crate) async fn a_triggered_run_is_audited() {
     use crate::http::auth::Authenticator;
-    use crate::http::router::tests::{call, checked};
+    use crate::http::router::tests::{call, checked, request, send};
     use crate::http::router::{App, TableOptions, route_table};
 
     let db = memory().await;
@@ -790,7 +760,14 @@ pub(crate) async fn a_triggered_run_is_audited() {
         Authenticator::None,
         services_with_jobs(&db),
     ));
-    let answer = call(&router, "POST", "/api/jobs/image-scan/run").await;
+    let answer = send(
+        &router,
+        request("POST", "/api/jobs/digest-refresh/run")
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"dryRun":false}"#))
+            .expect("a request"),
+    )
+    .await;
     assert_eq!(answer.status, StatusCode::ACCEPTED, "{answer:?}");
     let accepted: Value = serde_json::from_str(&answer.body).expect("a JSON body");
     assert_eq!(accepted["status"], "running");
@@ -800,7 +777,7 @@ pub(crate) async fn a_triggered_run_is_audited() {
         let audit = call(
             &router,
             "GET",
-            "/api/audit?target_id=image-scan&action=job.dry_run",
+            "/api/audit?target_id=digest-refresh&action=job.run",
         )
         .await;
         listed = serde_json::from_str(&audit.body).expect("a JSON body");
@@ -820,7 +797,7 @@ pub(crate) async fn a_triggered_run_is_audited() {
     assert_eq!(run.status, StatusCode::OK, "{run:?}");
     let run: Value = serde_json::from_str(&run.body).expect("a JSON body");
     assert_eq!(run["status"], "completed");
-    assert_eq!(run["dryRun"], true);
+    assert_eq!(run["dryRun"], false);
 }
 
 /// Through the router, whose responses are checked against the contract: the list with every
@@ -879,16 +856,9 @@ async fn the_routes_answer_in_the_contract_s_shape() {
     assert_eq!(runs.status, StatusCode::OK, "{runs:?}");
     let runs: Value = serde_json::from_str(&runs.body).expect("a JSON body");
     assert_eq!(runs["total"], 0, "a dry-run preview is not persisted");
-    // Outside the contract's check: the 501 stands until M5 phase 10, and Go never answers it.
-    let unchecked = App::new(
-        route_table(&TableOptions::default()),
-        Authenticator::None,
-        services_with_jobs(&db),
-    )
-    .into_router();
-    let refused = call(&unchecked, "POST", "/api/jobs/prune/run").await;
-    assert_eq!(refused.status, StatusCode::NOT_IMPLEMENTED, "{refused:?}");
-    assert_eq!(refused.code(), "not_implemented");
+    // A real prune run is accepted as any other job's.
+    let prune = call(&router, "POST", "/api/jobs/prune/run").await;
+    assert_eq!(prune.status, StatusCode::ACCEPTED, "{prune:?}");
 }
 
 /// Through the checked router: a malformed trigger body answers `400 invalid_body`, and a failed

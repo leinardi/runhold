@@ -38,7 +38,8 @@ use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::go_text::{format_duration as go_duration, quote};
 use runhold_protocol::labels::{KEY_PRUNE_PROTECT, is_protected};
-use serde::{Deserialize, Serialize};
+pub use runhold_protocol::wire::{PruneCategoryResult, PruneResult};
+use serde::Deserialize;
 
 use crate::client::{Client, first_value, path_id};
 use crate::context::CallContext;
@@ -82,42 +83,6 @@ pub struct PrunePolicy {
     /// Drops the `runhold.prune.protect` guard for this run. Only a manual trigger may set it
     /// (labels.md); the caller gates that.
     pub protect_override: bool,
-}
-
-/// One category's outcome, or its estimate in a plan (`PruneCategoryResult`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PruneCategoryResult {
-    pub count: u64,
-    pub space_reclaimed: u64,
-    /// Candidates left only for `runhold.prune.protect=true`; zero under an override. Computed
-    /// for containers and images, the two categories whose real run lists no candidates.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub protected_skipped: u64,
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's skip_serializing_if takes a reference"
-)]
-const fn is_zero(value: &u64) -> bool {
-    *value == 0
-}
-
-/// Every category's outcome (`PruneResult`); a category the policy left out is `None`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PruneResult {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub containers: Option<PruneCategoryResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub networks: Option<PruneCategoryResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub images: Option<PruneCategoryResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub build_cache: Option<PruneCategoryResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub volumes: Option<PruneCategoryResult>,
 }
 
 type Labels = Option<BTreeMap<String, String>>;

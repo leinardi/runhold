@@ -84,7 +84,7 @@ async fn refresh(
 }
 
 /// The service's spec image on the daemon.
-async fn spec_image(test: &TestHandle, service_id: &str) -> Result<String, String> {
+pub async fn spec_image(test: &TestHandle, service_id: &str) -> Result<String, String> {
     let service = op(test.ctx(), swarm().inspect_service(service_id, None))
         .await
         .map_err(|error| format!("inspect service {service_id}: {error}"))?;

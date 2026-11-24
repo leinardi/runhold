@@ -17,16 +17,22 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The maintenance tests' shared fakes (`runner_test.go`'s `fakeChecker`).
+//! The maintenance tests' shared fakes (`runner_test.go`'s `fakeChecker`, `refresh_test.go`'s
+//! `fakeDispatcher`).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use futures_util::future::BoxFuture;
+use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ActionType, OutputRef};
 
-use super::refresh::{Checker, ReleaseChecker};
+use super::prune::Pruner;
+use super::refresh::{Checker, Dispatch, Refresher, RefresherParts, ReleaseChecker};
 use crate::db::repo::services::Service;
+use crate::dispatcher::{Caller, DispatchError, Options, Origin};
+
+pub(crate) mod compose;
 use crate::image::check::{CheckError, CheckResult, ReleaseSummary, TargetCheck};
 use crate::image::checkmodel::{CheckTarget, STATE_CURRENT};
 
@@ -46,6 +52,8 @@ pub(crate) struct FakeChecker {
     pub force_calls: AtomicUsize,
     /// The targets the sweep was asked about, in order.
     pub image_checks: Mutex<Vec<CheckTarget>>,
+    /// The targets re-checked after a refresh, in order (`rechecks`).
+    pub rechecks: Mutex<Vec<CheckTarget>>,
 }
 
 impl FakeChecker {
@@ -107,6 +115,22 @@ impl Checker for FakeChecker {
                     }
                 })
                 .collect()
+        })
+    }
+
+    fn recheck_image<'call>(
+        &'call self,
+        target: &'call CheckTarget,
+    ) -> BoxFuture<'call, TargetCheck> {
+        Box::pin(async move {
+            self.rechecks
+                .lock()
+                .expect("lock poisoned")
+                .push(target.clone());
+            TargetCheck {
+                result: self.by_id.get(&target.id).cloned().unwrap_or_else(current),
+                error: self.target_errors.get(&target.id).cloned(),
+            }
         })
     }
 }
@@ -293,14 +317,143 @@ pub(crate) async fn seed_task(
     .expect("seed the task");
 }
 
-/// A runner over `db` with a checker answering current, no auditor sink and no release pass.
+/// A runner over `db` with a checker answering current and a dispatcher answering success.
 pub(crate) fn runner(
     db: &sqlx::SqlitePool,
     jobs: Vec<super::jobs::JobDefinition>,
 ) -> super::runner::Runner {
-    super::runner::Runner::new(super::runner::RunnerParts {
+    super::runner::Runner::new(runner_parts(
+        db,
+        std::sync::Arc::new(FakeChecker::default()),
+        std::sync::Arc::new(FakeDispatch::succeeding()),
+        jobs,
+    ))
+}
+
+/// What one dispatch asked for (`fakeDispatcher`'s recorded options).
+#[derive(Debug, Clone)]
+pub(crate) struct Sent {
+    pub action: ActionType,
+    pub agent_id: String,
+    pub target_id: String,
+    pub params: std::collections::BTreeMap<String, String>,
+    pub read_only: bool,
+    /// The caller of a dispatch that started its own operation.
+    pub caller: Option<Caller>,
+    /// The outcome its `outcome_fn` read from the answer, as text.
+    pub outcome: Option<Result<Option<crate::audit::Outcome>, String>>,
+}
+
+/// The answer a [`FakeDispatch`] gives one dispatch.
+pub(crate) type Answer =
+    Box<dyn Fn(&Options) -> Result<ActionResultPayload, DispatchError> + Send + Sync>;
+
+/// A dispatcher answering for the agent (`fakeDispatcher`), recording what it was sent.
+pub(crate) struct FakeDispatch {
+    answer: Answer,
+    sent: Mutex<Vec<Sent>>,
+}
+
+impl std::fmt::Debug for FakeDispatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FakeDispatch")
+            .finish_non_exhaustive()
+    }
+}
+
+impl FakeDispatch {
+    /// A dispatcher answering every dispatch with `answer`.
+    pub fn answering(
+        answer: impl Fn(&Options) -> Result<ActionResultPayload, DispatchError> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            answer: Box::new(answer),
+            sent: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// A dispatcher answering every dispatch with a success carrying no output.
+    pub fn succeeding() -> Self {
+        Self::answering(|_| Ok(success(None)))
+    }
+
+    /// What it was sent, in order.
+    pub fn sent(&self) -> Vec<Sent> {
+        self.sent.lock().expect("lock poisoned").clone()
+    }
+}
+
+impl Dispatch for FakeDispatch {
+    fn run<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        let answer = (self.answer)(&options);
+        let outcome = match (&answer, &options.outcome_fn) {
+            (Ok(result), Some(outcome_fn)) => Some(outcome_fn(result)),
+            _ => None,
+        };
+        self.sent.lock().expect("lock poisoned").push(Sent {
+            action: options.action,
+            agent_id: options.agent_id.clone(),
+            target_id: options.target_id.clone(),
+            params: options.params.clone(),
+            read_only: options.read_only,
+            caller: match origin {
+                Origin::Caller(caller) => Some(caller),
+                Origin::Within(_) => None,
+            },
+            outcome,
+        });
+        Box::pin(std::future::ready(answer))
+    }
+}
+
+/// A success carrying `inline` as its output.
+pub(crate) fn success(inline: Option<&str>) -> ActionResultPayload {
+    ActionResultPayload {
+        operation_id: "op-1".to_owned(),
+        status: ActionStatus::Success,
+        output_ref: inline.map(|inline| OutputRef {
+            inline: inline.as_bytes().to_vec(),
+            url: String::new(),
+        }),
+        ..ActionResultPayload::default()
+    }
+}
+
+/// A refresher over `db`, checking with `checker` and dispatching through `dispatch`.
+pub(crate) fn refresher(
+    db: &sqlx::SqlitePool,
+    checker: std::sync::Arc<dyn Checker>,
+    dispatch: std::sync::Arc<dyn Dispatch>,
+) -> Refresher {
+    Refresher::new(RefresherParts {
         db: db.clone(),
-        checker: std::sync::Arc::new(FakeChecker::default()),
+        checker,
+        dispatch,
+        bus: None,
+        metrics: std::sync::Arc::new(crate::metrics::Noop),
+        clock: crate::hub::testing::test_clock(),
+    })
+}
+
+/// The runner's parts over `db`: the checker and dispatcher given, no sessions, no auditor
+/// sink, no bus and no release pass.
+pub(crate) fn runner_parts(
+    db: &sqlx::SqlitePool,
+    checker: std::sync::Arc<dyn Checker>,
+    dispatch: std::sync::Arc<dyn Dispatch>,
+    jobs: Vec<super::jobs::JobDefinition>,
+) -> super::runner::RunnerParts {
+    super::runner::RunnerParts {
+        db: db.clone(),
+        refresher: refresher(db, checker, std::sync::Arc::clone(&dispatch)),
+        pruner: Pruner::new(dispatch, std::sync::Arc::new(crate::metrics::Noop)),
+        defaults: runhold_protocol::labels::Defaults::default(),
+        sessions: None,
         auditor: crate::audit::Auditor::new(db.clone(), None, None),
         bus: None,
         locks: super::lock::LockManager::new(),
@@ -308,5 +461,5 @@ pub(crate) fn runner(
         jobs,
         registry_hosts: Vec::new(),
         release_checker: None,
-    })
+    }
 }

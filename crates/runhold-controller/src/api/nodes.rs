@@ -40,6 +40,7 @@ use crate::db::stamp;
 use crate::dispatcher::Dispatcher;
 
 mod inspect;
+mod prune;
 
 #[cfg(test)]
 mod tests;
@@ -56,6 +57,9 @@ pub struct Handler {
     disk_stale_after: Duration,
     /// The inspect's unaudited read.
     dispatcher: Dispatcher,
+    /// The prune job's runner, which plans and runs a node prune; `None` answers as a controller
+    /// with no prune job.
+    planner: Option<crate::maintenance::runner::Runner>,
     clock: Arc<dyn Clock>,
 }
 
@@ -135,8 +139,16 @@ impl Handler {
             db,
             disk_stale_after,
             dispatcher,
+            planner: None,
             clock,
         }
+    }
+
+    /// The handlers planning and running node prunes through `runner`.
+    #[must_use]
+    pub fn with_planner(mut self, runner: crate::maintenance::runner::Runner) -> Self {
+        self.planner = Some(runner);
+        self
     }
 
     /// `GET /api/nodes`: every node, as a bare array (`List`).

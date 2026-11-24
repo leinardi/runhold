@@ -49,6 +49,7 @@ use super::jobs::JobDefinition;
 use super::report::RunReport;
 use super::runner::{RunError, RunOptions, Runner};
 use crate::audit::Trigger;
+use crate::dispatcher::Caller;
 use crate::hub::lock;
 
 /// The actor a scheduled run is recorded as (`identity.SourceScheduler`).
@@ -242,6 +243,13 @@ impl Scheduler {
             dry_run: false,
             persist: true,
             override_protect: false,
+            caller: Caller {
+                actor: ACTOR_SCHEDULER.to_owned(),
+                trigger: Trigger::Schedule,
+                run_id: String::new(),
+            },
+            // Shutdown cancels the run in flight, as Go's scheduler context does.
+            cancel: self.cancel.clone(),
         };
         match self.runner.run(job_name, options).await {
             Ok(_) | Err(RunError::Locked(_)) => {}

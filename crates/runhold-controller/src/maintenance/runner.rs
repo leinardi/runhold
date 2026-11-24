@@ -21,12 +21,20 @@
 //! share (maintenance.md §10.12). It never queues: a run that meets a conflicting one is recorded
 //! as skipped.
 //!
-//! This build runs the image scan and a digest refresh's Swarm dry run. A run that would dispatch
-//! (a digest refresh that applies, a Compose refresh, a prune) needs M5 phase 10's engines and is
-//! refused before it takes the lock, with [`RunError::Unported`]; the API answers it 501.
+//! A run's dispatches go through the shared [`Refresher`] and [`Pruner`], as the run's caller
+//! (`RunOptions::caller`, Go's context identity) with the run's ID. A run is cancelled through
+//! [`RunOptions::cancel`], the scheduler's stop as Go's scheduler cancels its base context: no
+//! further target starts, a dispatch under way reads `context canceled` (it settles on the
+//! dispatcher's own task, as Go's detached dispatch does), and the writes Go's cancelled context
+//! fails are skipped: the run's row and audit events, a refresh's history row and a skip note.
+//! What Go still does on its cancelled context is still done: a Swarm refresh's counters and
+//! announcement, `job.run_completed`, and a scan's end-of-scan passes.
 
 mod bookkeeping;
+mod compose;
 mod evaluate;
+mod prune;
+mod skip_audit;
 #[cfg(test)]
 mod tests;
 
@@ -36,18 +44,24 @@ use std::sync::Arc;
 use clock::Clock;
 use jiff::Timestamp;
 use runhold_protocol::go_json::GoTime;
+use runhold_protocol::labels::Defaults;
 use sqlx::SqlitePool;
+use tokio_util::sync::CancellationToken;
 
 pub(crate) use self::evaluate::evaluation_line;
+pub use self::prune::NodePruneError;
 use super::jobs::JobDefinition;
 use super::lock::{HolderInfo, LockManager};
 use super::model::JobType;
-use super::refresh::{Checker, ReleaseChecker};
+use super::prune::Pruner;
+use super::refresh::{Refresher, ReleaseChecker};
 use super::report::{PrunePolicySummary, RunReport, RunSummary, STATUS_RUNNING};
 use crate::audit::{Auditor, Trigger};
 use crate::db::repo::ops_history::{self, NewOpsRun, OpsRunError};
+use crate::dispatcher::{Caller, Origin};
 use crate::eventbus::{Bus, Event, EventType};
 use crate::image::check::{publish_stale_image_checks, warn_unmatched_registry_hosts};
+use crate::inventory::consumers::SessionSource;
 
 /// How one run is asked for (`RunOptions`).
 #[derive(Debug, Clone)]
@@ -62,6 +76,12 @@ pub struct RunOptions {
     pub persist: bool,
     /// Drops `runhold.prune.protect` for a manual prune run; every other run ignores it.
     pub override_protect: bool,
+    /// Who the run's dispatches act as (Go's context identity): its audit rows' trigger and
+    /// actor, which for an API token differ from the run's own `manual`.
+    pub caller: Caller,
+    /// Cancels the run (Go's context): the scheduler's stop. A manual run's is never cancelled,
+    /// as Go detaches it from its request.
+    pub cancel: CancellationToken,
 }
 
 /// Why a run did not complete (`Run`'s error).
@@ -73,14 +93,10 @@ pub enum RunError {
     /// A conflicting run holds the lock (`ErrJobLocked`); the refused run was recorded.
     #[error("maintenance job is locked by another run")]
     Locked(Box<RunReport>),
-    /// The run needs an engine this build does not have yet (M5 phase 10).
-    #[error("running the {job_type} job {} is not implemented yet", runhold_protocol::go_text::quote(.job_name))]
-    Unported {
-        /// The job.
-        job_name: String,
-        /// Its type's text.
-        job_type: &'static str,
-    },
+    /// The run was cancelled ([`RunOptions::cancel`]): it announced its end, but its row is left
+    /// to the next start's orphan recovery, as a cancelled Go context leaves it.
+    #[error("maintenance job {} canceled: context canceled", runhold_protocol::go_text::quote(.0))]
+    Canceled(String),
     /// Its `running` row could not be written.
     #[error("insert ops run: {0}")]
     Insert(#[source] sqlx::Error),
@@ -118,7 +134,10 @@ pub struct Runner {
 
 struct Inner {
     db: SqlitePool,
-    checker: Arc<dyn Checker>,
+    refresher: Refresher,
+    pruner: Pruner,
+    defaults: Defaults,
+    sessions: Option<Arc<dyn SessionSource>>,
     auditor: Auditor,
     bus: Option<Bus>,
     locks: LockManager,
@@ -141,8 +160,16 @@ impl std::fmt::Debug for Runner {
 pub struct RunnerParts {
     /// The database.
     pub db: SqlitePool,
-    /// What evaluates an image.
-    pub checker: Arc<dyn Checker>,
+    /// What evaluates, applies and records a digest refresh.
+    pub refresher: Refresher,
+    /// What dispatches a node prune.
+    pub pruner: Pruner,
+    /// The label policy defaults a Compose target's image state is read with
+    /// (`SetComposeInputs`).
+    pub defaults: Defaults,
+    /// Which agents are connected now; `None` reads every Compose target as not yet reported,
+    /// the honest answer for a runner that cannot tell.
+    pub sessions: Option<Arc<dyn SessionSource>>,
     /// The audit log.
     pub auditor: Auditor,
     /// The bus a run announces itself on.
@@ -169,6 +196,24 @@ struct ActiveRun<'run> {
     dry_run: bool,
 }
 
+impl ActiveRun<'_> {
+    /// Where the run's dispatches come from: its caller, carrying the run's ID.
+    fn origin(&self) -> Origin<'static> {
+        Origin::Caller(Caller {
+            run_id: self.run_id.to_owned(),
+            ..self.options.caller.clone()
+        })
+    }
+
+    /// Whether the run drops `runhold.prune.protect`: only a manual prune run may, never a
+    /// scheduled one (labels.md).
+    fn overrides(&self) -> bool {
+        self.options.override_protect
+            && self.job.job_type == JobType::Prune
+            && self.options.trigger == Trigger::Manual
+    }
+}
+
 impl Runner {
     /// A runner over `parts`.
     #[must_use]
@@ -177,7 +222,10 @@ impl Runner {
         Self {
             inner: Arc::new(Inner {
                 db: parts.db,
-                checker: parts.checker,
+                refresher: parts.refresher,
+                pruner: parts.pruner,
+                defaults: parts.defaults,
+                sessions: parts.sessions,
                 auditor: parts.auditor,
                 bus: parts.bus,
                 locks: parts.locks,
@@ -257,22 +305,7 @@ impl Runner {
             Begun::Skipped(report) => return Err(RunError::Locked(Box::new(report))),
         };
         let dry_run = effective_dry_run(&job, &options);
-        let report = RunReport {
-            run_id: run_id.clone(),
-            job_name: job.name.to_owned(),
-            job_type: job.job_type,
-            trigger: options.trigger,
-            actor: options.actor.clone(),
-            status: STATUS_RUNNING,
-            dry_run,
-            started: GoTime::utc(started),
-            ended: GoTime::default(),
-            summary: RunSummary::default(),
-            targets: Vec::new(),
-            skip_reason: String::new(),
-            prune_policy: None,
-            notify: job.notify.clone(),
-        };
+        let report = running_report(&run_id, &job, &options, started, dry_run);
         let runner = self.clone();
         tokio::spawn(async move {
             let _guard = guard;
@@ -297,7 +330,17 @@ impl Runner {
         let Some(job) = self.inner.jobs.get(job_name).cloned() else {
             return Err(RunError::UnknownJob(job_name.to_owned()));
         };
-        refuse_unported(&job, options)?;
+        let dry_run = effective_dry_run(&job, options);
+        self.begin_job(job, options, dry_run).await
+    }
+
+    /// Takes `job`'s lock and records its start, `dry_run` as it will run.
+    async fn begin_job(
+        &self,
+        job: JobDefinition,
+        options: &RunOptions,
+        dry_run: bool,
+    ) -> Result<Begun, RunError> {
         let run_id = uuid::Uuid::new_v4().to_string();
         let started = self.inner.clock.now();
         let holder = HolderInfo {
@@ -316,6 +359,10 @@ impl Runner {
             }
         };
         if options.persist {
+            // Go's insert fails on a cancelled context.
+            if options.cancel.is_cancelled() {
+                return Err(RunError::Canceled(job.name.to_owned()));
+            }
             ops_history::insert_ops_run(
                 &self.inner.db,
                 &NewOpsRun {
@@ -325,7 +372,7 @@ impl Runner {
                     trigger: options.trigger.as_str(),
                     actor: &options.actor,
                     status: STATUS_RUNNING,
-                    dry_run: effective_dry_run(&job, options),
+                    dry_run,
                     started_at: started,
                 },
             )
@@ -346,12 +393,36 @@ impl Runner {
 
     /// Discovers and evaluates a job's targets, then records, audits and announces the outcome
     /// (`runTargets`). A scan ends with its release pass, the stale-check announcement and the
-    /// unmatched-host warning, in that order, after its own bookkeeping, as Go's deferred calls do.
+    /// unmatched-host warning, in that order, after its own bookkeeping, as Go's deferred calls do,
+    /// cancelled or not.
     async fn run_targets(&self, run: &ActiveRun<'_>) -> Result<RunReport, RunError> {
-        let outcome = self.evaluate_refresh_targets(run).await;
-        let report = match outcome {
-            Ok((targets, summary)) => self.complete_run(run, targets, summary).await,
-            Err(cause) => Err(self.fail_run(run, cause).await),
+        let work = async {
+            if run.job.job_type == JobType::Prune {
+                let nodes = self.discover_prune_targets(run).await?;
+                Ok(self
+                    .evaluate_prune_targets(run, nodes, run.overrides())
+                    .await)
+            } else {
+                self.evaluate_refresh_targets(run).await
+            }
+        };
+        let report = if run.options.cancel.is_cancelled() {
+            // Go's discovery query fails on a cancelled context, which ends the run in `failRun`.
+            Err(self
+                .fail_run(run, crate::dispatcher::StopReason::Canceled.to_string())
+                .await)
+        } else {
+            match work.await {
+                Ok((targets, summary)) => self.complete_run(run, targets, summary).await,
+                Err(cause) => Err(self.fail_run(run, cause).await),
+            }
+        };
+        // A cancelled run still announced its end above, as Go's does after its writes fail; the
+        // row is left `running` for the next start's orphan recovery.
+        let report = if run.options.cancel.is_cancelled() {
+            Err(RunError::Canceled(run.job.name.to_owned()))
+        } else {
+            report
         };
         self.after_scan(run.job).await;
         report
@@ -367,7 +438,10 @@ impl Runner {
         let status = super::report::run_status(&summary);
         let ended = self.inner.clock.now();
         let mut finish_error = None;
+        // Go's row and audit writes fail on a cancelled context; its announcement below does not.
+        let cancelled = run.options.cancel.is_cancelled();
         if run.options.persist
+            && !cancelled
             && let Err(error) = self
                 .finish_run(run.run_id, status, ended, &summary, Some(&targets))
                 .await
@@ -375,7 +449,13 @@ impl Runner {
             tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
             finish_error = Some(error.to_string());
         }
-        self.record_run_audit(run, ended, status, &summary).await;
+        if !cancelled {
+            self.record_run_audit(run, ended, status, &summary, &targets)
+                .await;
+            if run.overrides() {
+                self.record_protect_override_audit(run, ended).await;
+            }
+        }
         let report = RunReport {
             run_id: run.run_id.to_owned(),
             job_name: run.job.name.to_owned(),
@@ -459,21 +539,28 @@ fn effective_dry_run(job: &JobDefinition, options: &RunOptions) -> bool {
     options.dry_run || job.dry_run || job.job_type == JobType::Scan
 }
 
-/// Refuses a run this build cannot carry out: one that would dispatch a digest refresh, a
-/// Compose refresh or a prune, whose engines are M5 phase 10's.
-fn refuse_unported(job: &JobDefinition, options: &RunOptions) -> Result<(), RunError> {
-    let dispatches = match job.job_type {
-        JobType::Scan => false,
-        JobType::Prune => true,
-        JobType::DigestRefresh => {
-            !effective_dry_run(job, options) || job.targets.compose_containers.enabled
-        }
-    };
-    if dispatches {
-        return Err(RunError::Unported {
-            job_name: job.name.to_owned(),
-            job_type: job.job_type.as_str(),
-        });
+/// A run's report the moment it starts, before any target (`RunAsync`'s answer).
+fn running_report(
+    run_id: &str,
+    job: &JobDefinition,
+    options: &RunOptions,
+    started: Timestamp,
+    dry_run: bool,
+) -> RunReport {
+    RunReport {
+        run_id: run_id.to_owned(),
+        job_name: job.name.to_owned(),
+        job_type: job.job_type,
+        trigger: options.trigger,
+        actor: options.actor.clone(),
+        status: STATUS_RUNNING,
+        dry_run,
+        started: GoTime::utc(started),
+        ended: GoTime::default(),
+        summary: RunSummary::default(),
+        targets: Vec::new(),
+        skip_reason: String::new(),
+        prune_policy: None,
+        notify: job.notify.clone(),
     }
-    Ok(())
 }

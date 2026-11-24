@@ -43,6 +43,15 @@ pub trait Recorder: Send + Sync + std::fmt::Debug {
     fn record_image_scan(&self);
     /// `RecordReleaseCheck`: release detection answered one image reference.
     fn record_release_check(&self);
+    /// `RecordDigestRefresh`: one digest refresh was recorded, `failed` when its outcome needs
+    /// attention (the refresh and refresh-failure counters).
+    fn record_digest_refresh(&self, failed: bool);
+    /// `RecordPruneRun`: one node prune was dispatched (the prune-run and prune-failure counters).
+    fn record_prune_run(&self, failed: bool);
+    /// `AddPruneReclaimedBytes`: what a real prune freed.
+    fn add_prune_reclaimed_bytes(&self, bytes: u64);
+    /// `RecordRollbackDetected`: a service update rolled back; called by the notifier.
+    fn record_rollback_detected(&self);
 }
 
 /// A recorder that records nothing.
@@ -65,4 +74,12 @@ impl Recorder for Noop {
     fn record_image_scan(&self) {}
 
     fn record_release_check(&self) {}
+
+    fn record_digest_refresh(&self, _failed: bool) {}
+
+    fn record_prune_run(&self, _failed: bool) {}
+
+    fn add_prune_reclaimed_bytes(&self, _bytes: u64) {}
+
+    fn record_rollback_detected(&self) {}
 }

@@ -24,6 +24,7 @@ mod bodies;
 mod compose_refresh;
 mod orphan_flag;
 mod projection;
+mod refresh_digest;
 mod release;
 mod remote_digest;
 
