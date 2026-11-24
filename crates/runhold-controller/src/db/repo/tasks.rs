@@ -458,3 +458,28 @@ pub async fn list_service_task_node_ids(
     .fetch_all(db)
     .await
 }
+
+/// Removes the terminal tasks (`complete`, `failed`, `shutdown`, `rejected`, `orphaned`,
+/// `remove`) that finished before `cutoff` (`DeleteStaleTasks`). A running or pending task is
+/// never pruned, whatever its age. Age is when the task finished, else when it was created:
+/// `collected_at` is refreshed on every snapshot, even for a long-finished task Docker still
+/// returns. The cutoff is written as Go's `Format(time.RFC3339)`.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn delete_stale_tasks(
+    db: impl SqliteExecutor<'_>,
+    cutoff: jiff::Timestamp,
+) -> Result<(), sqlx::Error> {
+    let cutoff = crate::db::stamp::rfc3339(cutoff);
+    sqlx::query!(
+        "DELETE FROM tasks
+         WHERE current_state IN ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
+           AND COALESCE(finished_at, created_at, collected_at) < ?",
+        cutoff
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

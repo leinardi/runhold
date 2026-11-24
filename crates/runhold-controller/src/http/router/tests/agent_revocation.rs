@@ -127,3 +127,68 @@ async fn revoke_agent_requires_an_existing_live_agent() {
     assert_eq!(post_revoke(&live, &agent_id).await, StatusCode::NO_CONTENT);
     assert_eq!(post_revoke(&live, &agent_id).await, StatusCode::CONFLICT);
 }
+
+/// The fleet summary's agent counts (`readAgentCounts`).
+async fn agent_counts(live: &Live) -> serde_json::Value {
+    let answer = call(&live.router, "GET", "/api/controller/status").await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    let body: serde_json::Value = serde_json::from_str(&answer.body).expect("a JSON body");
+    let agents = body["agents"].clone();
+    assert!(
+        agents.is_object(),
+        "the summary must have been able to count: {body}"
+    );
+    agents
+}
+
+/// Whether the problems feed carries a row for `agent_id` (`hasAgentProblem`).
+async fn has_agent_problem(live: &Live, agent_id: &str) -> bool {
+    let answer = call(&live.router, "GET", "/api/problems").await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    let body: serde_json::Value = serde_json::from_str(&answer.body).expect("a JSON body");
+    body["items"]
+        .as_array()
+        .expect("the items")
+        .iter()
+        .any(|item| item["targetType"] == "agent" && item["targetId"] == agent_id)
+}
+
+/// Go: `TestRevokeAgent_IsNotAnOutage`
+#[tokio::test]
+async fn revoke_agent_is_not_an_outage() {
+    let live = live().await;
+    let (agent_id, _) = live.enroll().await;
+
+    // An enrolled but never-connected agent is offline, so before the revocation it is a problem
+    // and one of the offline count, which is what makes the assertions after it meaningful.
+    assert!(has_agent_problem(&live, &agent_id).await);
+    let before = agent_counts(&live).await;
+    assert_eq!(before["offline"], 1);
+    assert_eq!(before["revoked"], 0);
+
+    assert_eq!(post_revoke(&live, &agent_id).await, StatusCode::NO_CONTENT);
+
+    assert!(
+        !has_agent_problem(&live, &agent_id).await,
+        "a revoked agent must not be reported as a problem"
+    );
+    let after = agent_counts(&live).await;
+    assert_eq!(after["offline"], 0, "a revoked agent is not an offline one");
+    assert_eq!(after["total"], 0, "the fleet total excludes revoked agents");
+    assert_eq!(after["revoked"], 1);
+
+    // The revocation is still visible where it belongs: on the agent itself.
+    let answer = call(&live.router, "GET", "/api/agents").await;
+    assert_eq!(answer.status, StatusCode::OK);
+    let rows: Vec<serde_json::Value> = serde_json::from_str(&answer.body).expect("the agents");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0]["status"], "offline",
+        "status keeps its connection meaning"
+    );
+    assert!(
+        rows[0]["revokedAt"].is_string(),
+        "the agent row carries its revocation: {}",
+        rows[0]
+    );
+}

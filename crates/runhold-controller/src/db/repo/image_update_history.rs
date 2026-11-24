@@ -212,3 +212,36 @@ pub async fn list_recent_failed_image_update_runs(
     .fetch_all(db)
     .await
 }
+
+/// When one target last had a refresh land (`db.LastAppliedRefresh`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LastAppliedRefresh {
+    /// The target's type.
+    pub target_type: String,
+    /// The target's ID.
+    pub target_id: String,
+    /// The latest applied run's start, Unix seconds.
+    pub last_applied_at: i64,
+}
+
+/// When each target last had a refresh actually land (`LatestAppliedImageUpdateRunPerTarget`),
+/// which resolves a recorded failure. Keyed on both halves of the identity: one target's
+/// successful refresh must not resolve another's failure that shares its ID.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn latest_applied_image_update_run_per_target(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<LastAppliedRefresh>, sqlx::Error> {
+    sqlx::query_as!(
+        LastAppliedRefresh,
+        r#"SELECT target_type AS "target_type!", target_id AS "target_id!",
+                  CAST(MAX(started_at) AS INTEGER) AS "last_applied_at!: i64"
+           FROM image_update_history
+           WHERE outcome = 'applied'
+           GROUP BY target_type, target_id"#,
+    )
+    .fetch_all(db)
+    .await
+}

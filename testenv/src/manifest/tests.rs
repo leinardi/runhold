@@ -70,7 +70,8 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// M5 phase 8 ports with the image routes (finding 165), and the maintenance jobs, the four prune
 /// tests, the Swarm digest refresh and the two Compose refresh tests M5 phase 10 lets pass with
 /// the digest refresh, prune and Compose plan routes, with the suite helpers' control, whose
-/// registry digest refresh subtest those routes let pass.
+/// registry digest refresh subtest those routes let pass, and the two notification tests M5
+/// phase 11 ports with the notification engine.
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -102,6 +103,8 @@ fn the_shipped_manifest_parses() {
         "TestLogs_ServiceUnreadableDriver",
         "TestLogs_TailSinceUntilAndDriver",
         "TestMaintenance_Jobs",
+        "TestNotifications_ServiceUpdateFailed",
+        "TestNotifications_WebhookBatchAndDedup",
         "TestPrune_LockedByDigestRefresh",
         "TestPrune_NodeOfflineAgentIsRefused",
         "TestPrune_NodeOnRequest",

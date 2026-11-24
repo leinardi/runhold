@@ -19,7 +19,7 @@
  */
 
 //! `meta_handlers.go`'s `/readyz` with audit sinks (`TestReadyz` covers the bare answer in the
-//! router's tests).
+//! router's tests) and `/api/server/info` in each auth mode.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -130,4 +130,105 @@ async fn readyz_without_sinks_lists_none() {
     let auditor = Auditor::new(memory().await, None, None);
     let body = ready_body(&auditor).await;
     assert_eq!(body, serde_json::json!({ "status": "ready" }));
+}
+
+fn auth(mode: crate::config::AuthMode) -> crate::config::Auth {
+    let mut auth = crate::config::ControllerConfig::default().auth;
+    auth.mode = mode;
+    auth.reverse_proxy.role_map = std::collections::BTreeMap::from([
+        ("bob".to_owned(), "viewer".to_owned()),
+        ("Alice<&>".to_owned(), "admin".to_owned()),
+    ]);
+    auth.api_tokens = vec![
+        crate::config::ApiToken {
+            name: "ci-viewer".to_owned(),
+            role: "viewer".to_owned(),
+            token_file: "/run/secrets/viewer".into(),
+        },
+        crate::config::ApiToken {
+            name: "ci-admin".to_owned(),
+            role: "admin".to_owned(),
+            token_file: "/run/secrets/admin".into(),
+        },
+    ];
+    auth
+}
+
+async fn server_info_body(info: &super::ServerInfo) -> String {
+    let response = super::server_info(info);
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "application/json");
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("a body")
+        .to_bytes();
+    String::from_utf8(bytes.to_vec()).expect("UTF-8")
+}
+
+/// `handleServerInfo` in the reverse-proxy mode: the role map, sorted and with Go's escapes, and
+/// no token list; the update policy and the registry hosts as configured.
+#[tokio::test]
+async fn server_info_lists_the_role_map_in_the_reverse_proxy_mode() {
+    let info = super::ServerInfo::new(
+        &auth(crate::config::AuthMode::ReverseProxy),
+        Some(crate::config::UpdatePolicy::MonitorOnly),
+        vec!["registry.example.com".to_owned(), "ghcr.io".to_owned()],
+    );
+    assert_eq!(
+        server_info_body(&info).await,
+        concat!(
+            r#"{"authMode":"reverse_proxy","#,
+            r#""roleMap":{"Alice\u003c\u0026\u003e":"admin","bob":"viewer"},"#,
+            r#""imagePolicyDefault":"monitor-only","#,
+            r#""registryHosts":["registry.example.com","ghcr.io"]}"#,
+            "\n"
+        )
+    );
+}
+
+/// `handleServerInfo` in the API-token mode: each token's name and role, never its file, and
+/// no role map.
+#[tokio::test]
+async fn server_info_lists_the_tokens_in_the_api_token_mode() {
+    let info = super::ServerInfo::new(
+        &auth(crate::config::AuthMode::ApiTokens),
+        Some(crate::config::UpdatePolicy::DigestRefresh),
+        Vec::new(),
+    );
+    let body = server_info_body(&info).await;
+    assert_eq!(
+        body,
+        concat!(
+            r#"{"authMode":"api_tokens","apiTokens":[{"name":"ci-viewer","role":"viewer"},"#,
+            r#"{"name":"ci-admin","role":"admin"}],"imagePolicyDefault":"digest-refresh","#,
+            r#""registryHosts":[]}"#,
+            "\n"
+        )
+    );
+    assert!(!body.contains("secrets"), "{body}");
+}
+
+/// `handleServerInfo` in the other modes: neither list, an unset policy written empty and no
+/// registry written `[]` rather than `null`.
+#[tokio::test]
+async fn server_info_lists_neither_in_the_other_modes() {
+    for (mode, text) in [
+        (crate::config::AuthMode::None, "none"),
+        (crate::config::AuthMode::LocalAdmin, "local_admin"),
+    ] {
+        let info = super::ServerInfo::new(&auth(mode), None, Vec::new());
+        assert_eq!(
+            server_info_body(&info).await,
+            format!(r#"{{"authMode":"{text}","imagePolicyDefault":"","registryHosts":[]}}"#) + "\n"
+        );
+    }
+    let mut empty = auth(crate::config::AuthMode::ApiTokens);
+    empty.api_tokens.clear();
+    let info = super::ServerInfo::new(&empty, None, Vec::new());
+    assert!(
+        !server_info_body(&info).await.contains("apiTokens"),
+        "an empty token list is omitted"
+    );
 }

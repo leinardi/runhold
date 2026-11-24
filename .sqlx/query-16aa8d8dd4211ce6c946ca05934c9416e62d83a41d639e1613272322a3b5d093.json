@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM service_update_transitions WHERE occurred_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "16aa8d8dd4211ce6c946ca05934c9416e62d83a41d639e1613272322a3b5d093"
+}

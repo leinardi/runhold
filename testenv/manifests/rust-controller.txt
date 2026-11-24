@@ -45,3 +45,5 @@ TestPrune_ScheduledJob
 TestPrune_LockedByDigestRefresh
 TestPrune_NodeOfflineAgentIsRefused
 TestHarness_SuiteHelpers
+TestNotifications_WebhookBatchAndDedup
+TestNotifications_ServiceUpdateFailed

@@ -41,7 +41,7 @@ pub mod router;
 pub mod server;
 pub mod upgrade;
 
-mod meta;
+pub mod meta;
 
 use axum::response::Response;
 

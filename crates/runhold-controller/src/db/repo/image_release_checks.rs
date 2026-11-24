@@ -18,8 +18,8 @@
  */
 //! `image_release_checks` (`queries_image_release_checks.go`, `queries/image_release_checks.sql`):
 //! release detection's latest answer per image reference (`db.ImageReleaseCheck`). Detection
-//! writes its half here; the delivery watermarks are the notifier's (M5 phase 11), and no
-//! statement of this module names them.
+//! writes its half here; the delivery watermarks are the notifier's, and only
+//! [`mark_image_release_notified`] writes them.
 
 use std::collections::HashSet;
 
@@ -231,4 +231,35 @@ pub enum ReleaseReconcileError {
         #[source]
         source: sqlx::Error,
     },
+}
+
+/// Records `version` as delivered for `image_ref`'s `kind` (`major` or `minor_patch`), leaving
+/// the other kind's watermark as it is (`MarkImageReleaseNotified`): a major notification says
+/// nothing about whether the minor or patch one was delivered. It is the only writer of the two
+/// columns; detection rewrites everything else on the row and never these.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn mark_image_release_notified(
+    db: impl SqliteExecutor<'_>,
+    image_ref: &str,
+    kind: &str,
+    version: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE image_release_checks
+         SET notified_major = CASE WHEN ?1 = 'major' THEN ?2 ELSE notified_major END,
+             notified_minor_patch = CASE
+                                        WHEN ?1 = 'minor_patch' THEN ?2
+                                        ELSE notified_minor_patch
+                                    END
+         WHERE image_ref = ?3",
+        kind,
+        version,
+        image_ref
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }

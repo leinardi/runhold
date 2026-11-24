@@ -159,7 +159,11 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Handler::TerminalStream,
         ),
         get("/api/me", Protected, Handler::Me),
-        get("/api/controller/status", Protected, Pending(M5)),
+        get(
+            "/api/controller/status",
+            Protected,
+            Handler::ControllerStatus,
+        ),
     ]);
     if options.debug_endpoints {
         table.push(post("/api/_debug/audit", Protected, Handler::DebugAudit));
@@ -218,7 +222,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Handler::Image(Image::RefreshHistoryFailed),
         ),
         get("/api/quarantines", Protected, Handler::QuarantinesList),
-        get("/api/problems", Protected, Pending(M5)),
+        get("/api/problems", Protected, Handler::ProblemsList),
         get("/api/jobs", Protected, Handler::JobsList),
         get(
             "/api/maintenance/runs",
@@ -230,7 +234,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Protected,
             Handler::MaintenanceRunsGet,
         ),
-        get("/api/server/info", Admin, Pending(M5)),
+        get("/api/server/info", Admin, Handler::ServerInfo),
         post(
             "/api/services/{id}/restart",
             Admin,

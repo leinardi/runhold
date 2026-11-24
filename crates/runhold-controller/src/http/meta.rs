@@ -18,9 +18,11 @@
  *
  */
 
-//! The probes, the caller's own identity and the debug audit write (`meta_handlers.go`):
-//! `/healthz` with Go's fixed body, `/readyz` with each audit sink's state, `/api/me`, and the
-//! test-only `POST /api/_debug/audit`.
+//! The probes, the caller's own identity, the sanitized server configuration and the debug audit
+//! write (`meta_handlers.go`): `/healthz` with Go's fixed body, `/readyz` with each audit sink's
+//! state, `/api/me`, `/api/server/info`, and the test-only `POST /api/_debug/audit`.
+
+use std::collections::BTreeMap;
 
 use axum::body::Body;
 use http::header::CONTENT_TYPE;
@@ -30,8 +32,10 @@ use runhold_protocol::go_json::GoTime;
 use serde::Serialize;
 
 use crate::api::common::{self, CONTENT_TYPE_JSON, Response};
+use crate::audit::sink::SinkStatus;
 use crate::audit::{self, AuditResult, Auditor, TargetType, Trigger};
 use crate::auth::identity::Identity;
+use crate::config::{Auth, AuthMode, UpdatePolicy};
 use crate::http::upgrade;
 
 #[cfg(test)]
@@ -59,10 +63,12 @@ struct Ready<'sinks> {
     audit_sinks: Vec<SinkJson<'sinks>>,
 }
 
-/// One audit sink's state (`auditSinkJSON`), each optional field `omitempty`.
+/// One audit sink's state (`auditSinkJSON`), each optional field `omitempty`: the shape `/readyz`
+/// and `/api/controller/status` both report, so an operator comparing the two compares the same
+/// fields.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SinkJson<'status> {
+pub(crate) struct SinkJson<'status> {
     #[serde(rename = "type")]
     kind: &'status str,
     target: &'status str,
@@ -83,20 +89,24 @@ const fn is_zero(count: &i64) -> bool {
     *count == 0
 }
 
-/// `GET /readyz`: ready, with each configured audit sink's health.
-pub(super) fn readyz(auditor: &Auditor) -> Response {
-    let statuses = auditor.sink_status();
-    let audit_sinks = statuses
-        .iter()
-        .map(|status| SinkJson {
+impl<'status> SinkJson<'status> {
+    /// `status`, its last attempt in UTC.
+    pub(crate) fn utc(status: &'status SinkStatus) -> Self {
+        Self {
             kind: &status.kind,
             target: &status.target,
             healthy: status.healthy,
             last_error: &status.last_error,
             last_attempt: status.last_attempt.map(GoTime::utc),
             dropped: status.dropped,
-        })
-        .collect();
+        }
+    }
+}
+
+/// `GET /readyz`: ready, with each configured audit sink's health.
+pub(super) fn readyz(auditor: &Auditor) -> Response {
+    let statuses = auditor.sink_status();
+    let audit_sinks = statuses.iter().map(SinkJson::utc).collect();
     common::json(
         "encode readyz response",
         &Ready {
@@ -173,4 +183,67 @@ pub(super) fn me(identity: Option<&Identity>) -> Response {
             source,
         },
     )
+}
+
+/// One named API token and its role (`tokenInfoJSON`); never its credential.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct TokenInfo {
+    name: String,
+    role: String,
+}
+
+/// The sanitized, read-only server configuration `GET /api/server/info` answers
+/// (`serverInfoJSON`): the auth mode, the role map in the reverse-proxy mode, the token names
+/// and roles in the API-token mode, the image policy default and the registry hosts. No
+/// credential or secret is ever part of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInfo {
+    auth_mode: &'static str,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    role_map: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    api_tokens: Vec<TokenInfo>,
+    image_policy_default: &'static str,
+    registry_hosts: Vec<String>,
+}
+
+impl ServerInfo {
+    /// The answer for `auth`, the configured `update_policy` (empty when unset) and the
+    /// configured `registry_hosts`, as written.
+    #[must_use]
+    pub fn new(
+        auth: &Auth,
+        update_policy: Option<UpdatePolicy>,
+        registry_hosts: Vec<String>,
+    ) -> Self {
+        let role_map = if auth.mode == AuthMode::ReverseProxy {
+            auth.reverse_proxy.role_map.clone()
+        } else {
+            BTreeMap::new()
+        };
+        let api_tokens = if auth.mode == AuthMode::ApiTokens {
+            auth.api_tokens
+                .iter()
+                .map(|token| TokenInfo {
+                    name: token.name.clone(),
+                    role: token.role.clone(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Self {
+            auth_mode: auth.mode.as_str(),
+            role_map,
+            api_tokens,
+            image_policy_default: update_policy.map_or("", UpdatePolicy::as_str),
+            registry_hosts,
+        }
+    }
+}
+
+/// `GET /api/server/info` (`handleServerInfo`).
+pub(super) fn server_info(info: &ServerInfo) -> Response {
+    common::json("encode server info", info)
 }

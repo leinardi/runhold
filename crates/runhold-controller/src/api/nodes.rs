@@ -36,7 +36,6 @@ use super::common::{self, RawJson, Response};
 use crate::db::repo::agent_telemetry::{self, AgentTelemetry};
 use crate::db::repo::nodes::{self, Node};
 use crate::db::repo::{agents, containers, tasks};
-use crate::db::stamp;
 use crate::dispatcher::Dispatcher;
 
 mod inspect;
@@ -278,7 +277,9 @@ impl Handler {
         row: &'row AgentTelemetry,
         now: Timestamp,
     ) -> Option<TelemetryJson<'row>> {
-        if !fresh_at(&row.collected_at, now, self.disk_stale_after) {
+        let stale_after =
+            SignedDuration::try_from(self.disk_stale_after).unwrap_or(SignedDuration::MAX);
+        if !row.fresh_at(now, stale_after) {
             return None;
         }
         let total = row
@@ -292,19 +293,6 @@ impl Handler {
             collected_at: &row.collected_at,
         })
     }
-}
-
-/// Whether a reading collected at `collected_at` is still current at `now` (`FreshAt`): never
-/// with no window, nor when the stamp does not parse; a stamp in the future is current.
-fn fresh_at(collected_at: &str, now: Timestamp, stale_after: Duration) -> bool {
-    if stale_after.is_zero() {
-        return false;
-    }
-    let Ok(collected_at) = stamp::parse(collected_at) else {
-        return false;
-    };
-    now.duration_since(collected_at)
-        <= SignedDuration::try_from(stale_after).unwrap_or(SignedDuration::MAX)
 }
 
 /// `used` as a percentage of `total`, computed as Go's `float64(used) / float64(total) * 100`.

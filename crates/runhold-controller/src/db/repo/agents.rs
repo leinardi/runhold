@@ -22,6 +22,8 @@
 //! enrollment, the agent list, the hub's sessions and the startup liveness correction read and
 //! write.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use sqlx::SqliteExecutor;
 
@@ -352,6 +354,44 @@ pub async fn revoke_agent(
     .await?
     .rows_affected();
     Ok(changed > 0)
+}
+
+/// How many live agents are in each status, keyed by that status (`CountAgentsByStatus`).
+/// Revoked agents are not counted here at all: their status still reads `offline`, but they are
+/// no longer part of the fleet an operator watches ([`count_revoked_agents`] counts them).
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn count_agents_by_status(
+    db: impl SqliteExecutor<'_>,
+) -> Result<BTreeMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"SELECT status, COUNT(*) AS "count!: i64"
+           FROM agents
+           WHERE revoked_at IS NULL
+           GROUP BY status"#,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.status, row.count))
+        .collect())
+}
+
+/// How many enrolled rows have had their credential withdrawn (`CountRevokedAgents`): the fact
+/// [`count_agents_by_status`] leaves out.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn count_revoked_agents(db: impl SqliteExecutor<'_>) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!: i64" FROM agents WHERE revoked_at IS NOT NULL"#,
+    )
+    .fetch_one(db)
+    .await
 }
 
 /// Gives the revoked agent enrolled under `agent.hostname` a fresh token and clears its

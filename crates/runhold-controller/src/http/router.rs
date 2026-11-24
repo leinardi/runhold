@@ -85,6 +85,10 @@ pub enum Handler {
     Readyz,
     /// `GET /api/me`.
     Me,
+    /// `GET /api/controller/status`.
+    ControllerStatus,
+    /// `GET /api/server/info`.
+    ServerInfo,
     /// `POST /api/agents/enroll`.
     AgentsEnroll,
     /// `GET /api/agents/connect`: the agent hub's socket.
@@ -149,6 +153,8 @@ pub enum Handler {
     AuditGet,
     /// `GET /api/quarantines`.
     QuarantinesList,
+    /// `GET /api/problems`.
+    ProblemsList,
     /// `POST /api/quarantines/{targetType}/{targetId}/acknowledge`.
     QuarantinesAcknowledge,
     /// `GET /api/jobs`.

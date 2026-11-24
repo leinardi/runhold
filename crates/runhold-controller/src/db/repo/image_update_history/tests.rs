@@ -22,7 +22,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    ImageUpdateHistory, insert_image_update_run, list_image_update_runs_by_image,
+    ImageUpdateHistory, LastAppliedRefresh, insert_image_update_run,
+    latest_applied_image_update_run_per_target, list_image_update_runs_by_image,
     list_image_update_runs_by_target, list_recent_failed_image_update_runs,
 };
 use crate::db::testing::memory;
@@ -200,4 +201,37 @@ async fn list_image_update_runs_by_image_reads_past_a_full_page() {
         .await
         .expect("list");
     assert_eq!(runs.len(), 2, "the two behind the sibling tag's page");
+}
+
+/// Each target's latest applied run, both halves of its identity apart, and nothing for a target
+/// whose runs never landed (`LatestAppliedImageUpdateRunPerTarget`, which Go reads only through
+/// the problems feed).
+#[tokio::test]
+async fn latest_applied_image_update_run_per_target_keys_both_halves() {
+    let db = memory().await;
+    for row in [
+        run("service", "shared", "api:1", "applied", now() - 20),
+        run("service", "shared", "api:1", "applied", now() - 10),
+        run("service", "shared", "api:1", "failed", now()),
+        run("compose_service", "shared", "api:1", "applied", now() - 30),
+        run("service", "never", "api:1", "failed", now()),
+    ] {
+        insert_image_update_run(&db, &row).await.expect("insert");
+    }
+    let mut applied = latest_applied_image_update_run_per_target(&db)
+        .await
+        .expect("list");
+    applied.sort_by(|left, right| left.target_type.cmp(&right.target_type));
+    let target = |target_type: &str, at: i64| LastAppliedRefresh {
+        target_type: target_type.to_owned(),
+        target_id: "shared".to_owned(),
+        last_applied_at: at,
+    };
+    assert_eq!(
+        applied,
+        [
+            target("compose_service", now() - 30),
+            target("service", now() - 10)
+        ]
+    );
 }

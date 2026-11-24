@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE image_release_checks\n         SET notified_major = CASE WHEN ?1 = 'major' THEN ?2 ELSE notified_major END,\n             notified_minor_patch = CASE\n                                        WHEN ?1 = 'minor_patch' THEN ?2\n                                        ELSE notified_minor_patch\n                                    END\n         WHERE image_ref = ?3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "081ff13482aa0f739330489265e6d307b6fcb12d920a4775bc2b1d3193647999"
+}

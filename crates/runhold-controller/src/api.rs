@@ -26,11 +26,13 @@ pub mod audit;
 pub mod common;
 pub mod configs;
 pub mod containers;
+pub mod controller_status;
 pub mod images;
 pub mod jobs;
 pub mod logs;
 pub mod networks;
 pub mod nodes;
+pub mod problems;
 pub mod quarantines;
 pub mod secrets;
 pub mod services;
@@ -82,6 +84,8 @@ pub struct Services {
     pub audit: audit::Handler,
     /// The quarantine list and the acknowledgement.
     pub quarantines: quarantines::Handler,
+    /// The current-problems feed.
+    pub problems: problems::Handler,
     /// The ticket route.
     pub tickets: stream::Tickets,
     /// The event stream.
@@ -92,6 +96,10 @@ pub struct Services {
     pub revoke: agents::Revoker,
     /// The terminal socket and its sessions.
     pub terminal: terminal::Handler,
+    /// The controller's own health.
+    pub controller_status: controller_status::Handler,
+    /// The sanitized server configuration.
+    pub server_info: crate::http::meta::ServerInfo,
     /// The auditor: the debug audit write and the sinks' state on `/readyz`.
     pub auditor: crate::audit::Auditor,
     /// The dispatcher every action route sends through.
@@ -297,7 +305,19 @@ impl Services {
             body_deadline,
         );
         let planner = runner.clone();
+        let controller_status = controller_status::Handler::new(
+            Arc::new(db.clone()),
+            auditor.clone(),
+            clock.now(),
+            Arc::clone(&clock),
+        );
         Self {
+            controller_status,
+            server_info: crate::http::meta::ServerInfo::new(
+                &crate::config::ControllerConfig::default().auth,
+                None,
+                Vec::new(),
+            ),
             images,
             jobs,
             runner,
@@ -345,6 +365,12 @@ impl Services {
             .with_auditor(auditor.clone())
             .with_refresher(refresher),
             audit: audit::Handler::new(db.clone(), Arc::clone(&clock)),
+            problems: problems::Handler::new(
+                db.clone(),
+                runhold_protocol::labels::Defaults::default(),
+                problems::Thresholds::from(&crate::config::ControllerConfig::default().telemetry),
+                Arc::clone(&clock),
+            ),
             quarantines,
             revoke,
             terminal,

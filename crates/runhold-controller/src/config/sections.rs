@@ -161,6 +161,18 @@ pub enum UpdatePolicy {
     Disabled,
 }
 
+impl UpdatePolicy {
+    /// The configuration value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DigestRefresh => "digest-refresh",
+            Self::MonitorOnly => "monitor-only",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
 /// `image.release_check`; unset behaves as semver but is reported as the built-in default rather
 /// than as configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

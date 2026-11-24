@@ -77,7 +77,7 @@ follow-up.
 
 | Crate | Contents | Must not link (checked) |
 | --- | --- | --- |
-| `crates/runhold-protocol` | The wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and the shared vocabulary: compose determinations and audit classes (`compose_outcome`), removal verdicts (`removal`; both moved here in M5 phase 3, finding 149), prune and stats DTOs, accounting enums. Also `labels` (stack, compose and protect-override; replaces `labels`, `stacklabels` and `composelabels`), `image::reference` and `platform`, `redact` and workload ids. Depends on serde, serde_json, jiff, uuid, regex and thiserror. No tokio. | tokio, bollard, sqlx |
+| `crates/runhold-protocol` | The wire envelope `{type,id,ts,payload}`, every message and payload, `PROTOCOL_VERSION`, and the shared vocabulary: compose determinations and audit classes (`compose_outcome`), removal verdicts (`removal`; both moved here in M5 phase 3, finding 149), prune and stats DTOs, accounting enums. Also `labels` (stack, compose and protect-override; replaces `labels`, `stacklabels` and `composelabels`), `image::reference` and `platform`, `redact` and workload ids, and `buildinfo`, the build stamp both binaries report (moved here in M5 phase 11, finding 192). Depends on serde, serde_json, jiff, uuid, regex and thiserror. No tokio. | tokio, bollard, sqlx |
 | `crates/runhold-docker` | **The SDK boundary**, on `docker-client`: the read side, a closed list of mutations, exec, logs, stats and events. No bollard type appears in its public API. | sqlx, axum |
 | `crates/runhold-agent` (lib + bin `agent`) | `config`, `state`, `enroll`, `link` (WS client), `collector`, `executor`, `logstream`, `terminal`, `health`, `compose::{probe,scan,auth,cli,report,refresh}` | sqlx, libsqlite3-sys, axum, reqwest, lettre |
 | `crates/runhold-controller` (lib + bin `controller`) | Everything else (tree below) | bollard, docker-client, runhold-docker |
@@ -109,7 +109,7 @@ The controller module tree. These consolidations replace the Go cycle-breaker pa
 - `image`: `imagecheck`, `checkmodel`, `imagestate`, `semvertag`, `registry`, `hostnorm` and
   release detection, all in one tree
 - `maintenance` (+`scheduler`), `compose_plan` (`composeplan` + `composecap`), `notify`,
-  `problems`, `metrics`, `buildinfo`
+  `problems` and `metrics`; `buildinfo` is `runhold_protocol::buildinfo` (finding 192)
 
 Go files above about 600 lines are split by responsibility, not carried over whole: `derive.go`,
 `collector.go`, `release.go`, `client.go`, `validate.go` and `dispatcher.go`.
@@ -392,7 +392,7 @@ swap limit, skips on the harness's `docker:27.5-dind` (API 1.47) under Go's own 
 `testenv/manifests/rust-controller.txt` is the manifest of the two Rust controller cells,
 rust-controller/go-agent and rust/rust. M4 froze it with the eleven tests that M4's routes let run
 and pass, and each M5 phase adds the tests its routes let pass on both Rust controller cells. It
-now lists forty-seven:
+now lists forty-nine:
 
 - `TestController_Healthz`, `TestAgent_Enrollment`, `TestAgent_PingPongKeepsSessionOnline`,
   `TestHarness_FakeAgentHello`;
@@ -426,37 +426,40 @@ now lists forty-seven:
   `TestDigestRefresh_SwarmService`, `TestCompose_DigestRefresh`,
   `TestCompose_RefreshRefusesUnconfiguredProject` (M5 phase 10, with the digest refresh, prune and
   Compose plan routes; finding 188), and `TestHarness_SuiteHelpers`, whose
-  `registry_digest_refresh` subtest those routes let pass (M5 phase 10).
+  `registry_digest_refresh` subtest those routes let pass (M5 phase 10);
+- `TestNotifications_WebhookBatchAndDedup`, `TestNotifications_ServiceUpdateFailed` (M5 phase 11,
+  ported with the notification engine; finding 196).
 
 The runner's manifest check (decision 9) fails a cell when a listed test is missing, skipped or
 failed, or an unlisted test ran. Every other test of the suite is below, with the pending route it
 waits for: an authorized call to a pending route answers 501 (decision 5), so the test fails where
 it wants M5's handler. The route named is the first 501 each test met on rust/rust in the latest
-survey run of the whole suite (M5 phase 10, `target/portgen-phase-m5-10/`, with its
-classification in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-9/`,
+survey run of the whole suite (M5 phase 11, `target/portgen-phase-m5-11/`, with its
+classification in `survey-classification.txt`; earlier ones in `target/portgen-phase-m5-10/`,
+`target/portgen-phase-m5-9/`,
 `target/portgen-phase-m5-8/`, `target/portgen-phase-m5-7/`, `target/portgen-phase-m5-6/`,
 `target/portgen-phase-m5-5/`, `target/portgen-phase-m5-4/`, `target/portgen-phase-m5-3/`,
 `target/portgen-phase-m5-2/` and M4's `target/portgen-phase9/`); a test may need more pending
 routes after it. The twelve tests that start no controller pass on any cell and stay out: they
 exercise no Rust controller code and would only add cell time (finding 143).
 
-The eleven Go integration tests that M3 left without a Rust port are also listed (M5 decision 3;
-nine since M5 phase 3 ported the two consumer-inventory tests, eight since M5 phase 5 ported
-`TestStats_NoCgroupAccounting`, two since M5 phase 10 ported the maintenance and prune tests):
-each is ported in the M5 phase that owns its domain, runs on all four cells and joins the manifest
-once it passes on both Rust controller cells. M6 phase 1 keeps only the reworking of tests that
+The eleven Go integration tests that M3 left without a Rust port were listed here too (M5 decision
+3; nine since M5 phase 3 ported the two consumer-inventory tests, eight since M5 phase 5 ported
+`TestStats_NoCgroupAccounting`, two since M5 phase 10 ported the maintenance and prune tests, none
+since M5 phase 11 ported the two notification tests): each was ported in the M5 phase that owns
+its domain, runs on all four cells and joined the manifest once it passed on both Rust controller
+cells. M6 phase 1 keeps only the reworking of tests that
 assert internals into crate tests.
 
 | Test | M5 route it waits for |
 | --- | --- |
 | `TestCluster_SwarmSmoke` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestHarness_SweepKeepsRetained` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
-| `TestAgent_DockerUnavailableAtStartup` | `GET /api/problems` |
+| `TestAgent_DockerUnavailableAtStartup` | none since M5 phase 11 (its `GET /api/problems` is ported): it passes on rust/rust, but on rust-controller/go-agent the Go agent's first hello races its own Docker probe and the detail can lack the Docker error, so it stays out until that race is settled (finding 195) |
 | `TestDocker_NamesRefuseEscapedCharacters` | none: no controller; it exercises no Rust controller code, so it stays out (finding 143) |
 | `TestSwapBytes_SurviveRestartAndRefresh` | none since M5 phase 10 (its `POST /api/services/{id}/refresh-digest` is ported), but it takes Go's skip on an engine API older than 1.52 on every cell, so a manifest cell would fail on the skip |
 | `TestComposeCLI_*` (nine tests) | none: the Compose CLI and the DinD engine, no controller; they exercise no Rust controller code, so they stay out (finding 143) |
 | `TestLegacyNetworks_ServiceUpdateRefused` | none since M5 phase 10: its four subtests pass on both Rust controller cells, but it stays out of the manifest: it skips on an engine API of 1.52 or newer (Go's skip), and a skipped listed test fails a manifest cell, so on a newer host it would fail the cell |
-| `TestNotifications_WebhookBatchAndDedup`, `TestNotifications_ServiceUpdateFailed` | not in the Rust suite yet: Go only (`test/integration/notifications_test.go`); ported in M5 phase 11 |
 
 ## Cleanup ledger
 
@@ -671,6 +674,15 @@ observable effect gets a row.
 | 186 | 2026-11-23 | `TestComposeRefreshHasOneCompletion` walks Go's AST to prove both paths to the Compose dispatch settle through `SettleComposeRefresh` and that nothing else writes its history. The Rust test reads the crate's source text: `api/workloads/refresh.rs` and `maintenance/runner/compose.rs` must call `.settle_compose_refresh(` and not `.record_dispatch(`, and no other non-test file outside `maintenance/refresh/{apply,settle}.rs` may write that history. | Kept: a meta-test over text, the closest a Rust unit test gets without a parser dependency. | M5 phase 10 |
 | 187 | 2026-11-23 | The contract check over the phase's routes (the 202 and 200 answers in `the_maintenance_actions_produce_their_audit_rows`, the refusals in `the_maintenance_refusals_answer_in_the_contract_s_shape`, both through the checked router) found every answer documented. | No correction to `api/openapi.yaml`. | M5 phase 10 |
 | 188 | 2026-11-23 | `TestMaintenance_Jobs` and the three remaining `TestPrune_*` tests are ported to the Rust suite and pass on all four cells, and with them the four tests that waited for this phase's routes (`TestPrune_NodeOnRequest`, `TestDigestRefresh_SwarmService`, `TestCompose_DigestRefresh`, `TestCompose_RefreshRefusesUnconfiguredProject`) join the manifest, with `TestHarness_SuiteHelpers` (its `registry_digest_refresh` subtest needed the service refresh route), now forty-seven. | The manifest and its test updated; the waiting table loses their rows. | M5 phase 10 |
+| 189 | 2026-11-24 | The plan's crate table gives email as lettre with `Tls::Required`. Go's `net/smtp` path is opportunistic: `sendMail` upgrades with STARTTLS only when the server offers it, and `TestEmailChannel_SendWithoutStartTLSSupport` delivers over plaintext; `smtp.PlainAuth` then refuses to send a password over an unencrypted connection unless the host is `localhost`, `127.0.0.1` or `::1`. `Tls::Required` would refuse a server without STARTTLS, a new difference. | Go's behaviour ported: lettre's `AsyncSmtpConnection` driven step by step (EHLO `localhost`, STARTTLS when offered at TLS 1.2 or later on rustls with the system's roots, `AUTH PLAIN` under Go's refusal, `MAIL`, `RCPT`, `DATA` with bare LF made CRLF, `QUIT`); `email/tests.rs` covers both paths against a fake SMTP server with a self-signed STARTTLS certificate. Whether to require TLS is left to the maintainer (open question). | M5 phase 11 |
+| 190 | 2026-11-24 | A channel's failure text reaches only the notifier's warn log: the dispatch row stores the error class (`timeout`, `rejected`, `other`), never the text. Go's texts are ported for the outcomes Go's tests and the portgen run fix (`send webhook to <url>: Post "<url>": context deadline exceeded`, `... context canceled`, `webhook <url> returned status N: channel endpoint returned non-success status`, the email dial's `i/o timeout` and `operation was canceled`, the secret read's `read secret file "<path>":`); a connection-level failure (refused, DNS, TLS) and the cause of a secret read's failure carry reqwest's, lettre's or the OS's wording, as the audit webhook's do under difference 25. | Not recorded as a difference: whether the log wording of a notification channel joins difference 25 is left to the maintainer (open question). | M5 phase 11 |
+| 191 | 2026-11-24 | Finding 179 put the retention sweeps in M5 phase 12; this phase's plan text owns the retention jobs (events, tasks, service-update history and notification dispatches). | Ported here (`controller::retention`): the runtime sweeps start after the startup sweep, the notification sweep after the scheduler, each running at once and then on its interval (Go's `startSweep`), stopped with the controller's lifetime. Finding 179 is closed. | M5 phase 11 |
+| 192 | 2026-11-24 | Go's `internal/buildinfo` is one package both binaries link. The Rust agent had its own `buildinfo`, and the controller's status and `/api/server/info` need the same stamp. | Moved to `runhold_protocol::buildinfo`, which both binaries already link; `runhold_agent::buildinfo` re-exports it. The workspace layout says so. | M5 phase 11 |
+| 193 | 2026-11-24 | Three of Go's controller-status database error classes cannot arise in Rust: `unconfigured` and `unavailable` answer a handler built without queries (`errNoQueries`) or a driver's `sql.ErrConnDone`, and the Rust handler is always built over the pool; `canceled` answers a cancelled request context, and the Rust probes run under their own budget, which is a `timeout`. A closed pool is `query_failed` on both sides (Go's closed `*sql.DB` answers `sql: database is closed`, no `ErrConnDone`). The problems projection's `time.Unix` past year 9999 reads as an empty `since` (as the release view already does), and `newestFailure`'s zero-time branch is unreachable over the rows the snapshot reads. | `ProbeError::class` returns `timeout` or `query_failed`, the classes Go's handler can still return; the rest is noted, not ported. | M5 phase 11 |
+| 194 | 2026-11-24 | `TestStatus_ReportsSinksSetAfterConstruction` covers Go's `SetSinkStatus`, which the server calls after building the handler, once the auditor exists. The Rust composition builds the auditor first and hands the handler its sinks at construction. | Not ported: there is no late setter; the sinks reported are covered by `status_reports_every_section`. | M5 phase 11 |
+| 195 | 2026-11-24 | `TestAgent_DockerUnavailableAtStartup` no longer meets a pending route, and passes on go/go and rust/rust, but on rust-controller/go-agent it failed four of five runs (the survey's included): the problem's detail was `docker daemon unreachable` without the Docker error. The Go agent's probe starts from a zero snapshot (unavailable, no error), so its first failed check is no change and fires no callback; a hello sent before that check carries `dockerAvailable: false` with no `dockerError`, and the controller's `updateDockerHealth` (Go's and Rust's alike) writes only on a status change, so the heartbeat's error is never stored. The Rust controller answers the handshake sooner than Go's, so the hello wins the race more often. | Not promoted: a manifest cell would flake. The fix is on the Go agent's side (an initial check before the first hello, or a probe that fires on its first observation), and M5 changes no Go code; left to the maintainer (open question). | M5 phase 11 |
+| 196 | 2026-11-24 | `TestNotifications_WebhookBatchAndDedup` and `TestNotifications_ServiceUpdateFailed` are ported to the Rust suite (`testenv/tests/integration/notifications.rs`, on M4's `testenv::webhook::WebhookReceiver`). Go's sink counts deliveries; the receiver hands them out one at a time, so "exactly one" is a second `next` that must time out (500 ms) and the dedup check a `next` over Go's 2 s settle that must time out. | Both pass on all four cells and join the manifest, now forty-nine. | M5 phase 11 |
+| 197 | 2026-11-24 | `TestRevokeAgent_IsNotAnOutage` waited for `/api/controller/status` and `/api/problems`. | Ported to `http/router/tests/agent_revocation.rs` over the whole router. | M5 phase 11 |
 
 ## API map
 
@@ -807,6 +819,22 @@ Each Go package or exported item and its Rust home, filled in by the commit that
 | `internal/api/services` `RefreshDigest`, `writeIneligibleResponse` | `runhold_controller::api::services::Handler::refresh_digest` (`services/refresh.rs`; `with_refresher`) | M5 phase 10 |
 | `internal/api/workloads` `RefreshDigest`, `WithRefresh`, `refreshPlan`, `composeRefreshOperationBudget` | `runhold_controller::api::workloads::Handler::{refresh_digest, with_refresh}` (`workloads/refresh.rs`) | M5 phase 10 |
 | `internal/api/nodes` `PrunePlan`, `Prune`, `writeNodePruneError`, the planner `New` takes | `runhold_controller::api::nodes::Handler::{prune_plan, prune, with_planner}` (`nodes/prune.rs`) | M5 phase 10 |
+| `internal/notify`: `Notifier`, `New`, `Start`, `Stop`, `consume`, the handlers (`handleRunReport`, `handleAgentStatus`, `handleAgentEvent`, `handleAgentRevoked`, `handleNodeStatus`, `handleServiceUpdateStatus`, `handleImageCheckStale`, `handleReleaseDetected`), `dispatch`, `deliver`, `deliverUIOnly`, `persistDispatch`, `uiPublishBudget` | `runhold_controller::notify::Notifier` (`notify/notifier.rs`, `notifier/handlers.rs`, `notifier/budget.rs`); `start` runs under a child of the controller's lifetime, `stop` tears down once by a deadline | M5 phase 11 |
+| `internal/notify`: the event names, `EventNames`, `Severity`, `DefaultSeverity`, `RequiresExplicitRoute` (`events.go`) | `runhold_controller::notify::{EventName, EVENT_NAMES, Severity}` (`notify/events.rs`; a closed enum, since config validation already refuses an unknown name) | M5 phase 11 |
+| `internal/notify`: `routeMatches`, `resolveChannels` (`router.go`), the dedup and the flap suppression | `runhold_controller::notify::{route, dedup::Dedup, flap::Flap}`; the flap timers on a `TaskTracker`, stopped with the notifier | M5 phase 11 |
+| `internal/notify`: `classifyRunReport`, `formatBytes` (`classify.go`) | `runhold_controller::notify::classify` | M5 phase 11 |
+| `internal/notify`: `Channel`, `BuildChannels`, `readSecretFile`, `WebhookChannel`, `GotifyChannel`, `AppriseChannel`, `EmailChannel`, `channelTimeout` | `runhold_controller::notify::{Channel, build_channels, WebhookChannel, GotifyChannel, AppriseChannel, EmailChannel}`: the three HTTP channels on reqwest (`notify/channel.rs` `post_json`), email on lettre's `AsyncSmtpConnection` driven step by step as `net/smtp` (finding 189) | M5 phase 11 |
+| `internal/notify`: `DispatchRecorder`, `DispatchRecord`, `ReleaseWatermarkRecorder`, `classifyDeliveryError` | `runhold_controller::notify::{DispatchRecorder, DispatchRecord, ReleaseWatermarkRecorder}` (`notify/history.rs`, `notify/notifier.rs`) | M5 phase 11 |
+| `internal/server`: `newNotifier`, `notifyDispatchRecorder` (`notify_recorder.go`), `releaseWatermarkRecorder` (`release_watermark_recorder.go`), `StartNotifications`, the notifier's shutdown slot | `runhold_controller::controller::notifications::{notifier, DbDispatchRecorder, DbReleaseWatermarks}`; `serve` starts it before the startup sweep, `Controller::stop_notifications` stops it | M5 phase 11 |
+| `internal/server`: `StartEventRetention`, `StartTaskRetention`, `StartServiceUpdateHistoryRetention`, `StartNotificationRetention`, `startSweep` and the four `prune*` sweeps (`retention.go`) | `runhold_controller::controller::retention::{start_runtime_retention, start_notification_retention, sweep_until, Table}` (finding 191) | M5 phase 11 |
+| `internal/db` `InsertNotificationDispatch`, `DeleteStaleNotificationDispatches`, `DeleteStaleServiceUpdateTransitions`, `DeleteStaleTasks`, `MarkImageReleaseNotified` | `runhold_controller::db::repo::{notification_dispatches, service_update_transitions, tasks, image_release_checks}` | M5 phase 11 |
+| `internal/problems`: `Project`, `Problem`, `Kind`, `AllKinds`, `Severity`, `Snapshot`, `Options` and the per-domain projections (`agent.go`, `container.go`, `disk.go`, `prune.go`, `refresh.go`, `registry.go`, `service.go`) | `runhold_controller::problems` (`problems.rs` and its submodules) | M5 phase 11 |
+| `internal/api/problems`: `Handler`, `New`, `List`, the thresholds | `runhold_controller::api::problems::{Handler, Thresholds}` (`GET /api/problems`) | M5 phase 11 |
+| `internal/db` the problems snapshot reads (`LatestAppliedImageUpdateRunPerTarget` and the agent telemetry freshness) | `runhold_controller::db::repo::image_update_history::latest_applied_image_update_run_per_target`, `AgentTelemetry::fresh_at` | M5 phase 11 |
+| `internal/api/controllerstatus`: `Handler`, `New`, the probes and `errorClass` | `runhold_controller::api::controller_status::{Handler, Source, ProbeError}` (`GET /api/controller/status`) | M5 phase 11 |
+| `internal/db` `CountAgentsByStatus`, `CountRevokedAgents`, `LatestOpsRunByJobType` | `runhold_controller::db::repo::{agents::{count_agents_by_status, count_revoked_agents}, ops_history::latest_ops_run_by_job_type}` | M5 phase 11 |
+| `internal/server` `handleServerInfo` (`meta_handlers.go`) | `runhold_controller::http::meta::{ServerInfo, server_info}` (`GET /api/server/info`) | M5 phase 11 |
+| `internal/buildinfo` | `runhold_protocol::buildinfo` (moved from the agent so both binaries share it; `runhold_agent::buildinfo` re-exports it; finding 192) | M5 phase 11 |
 
 ## Test map
 
@@ -868,7 +896,8 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestCompose_RefreshRefusesUnconfiguredProject` (`compose_refresh_test.go`) | `compose_refresh.rs` `refresh_refuses_unconfigured_project` |  |
 | (none: the registry client against `registry:2`, finding 164) | `testenv/tests/integration/registry_client.rs` `private_registry_client`, `TestRegistry_PrivateRegistryClient` with its three subtests |  |
 | `TestMaintenance_Jobs` (`maintenance_test.go`) | `testenv/tests/integration/maintenance.rs` `jobs`, with its five subtests; the services are image-only (`DeployOpts::bare`) on the harness registry |  |
-| `TestNotifications_ServiceUpdateFailed`, `TestNotifications_WebhookBatchAndDedup` (`notifications_test.go`) | — | Controller-domain suites: M5 |
+| `TestNotifications_WebhookBatchAndDedup` (`notifications_test.go`) | `testenv/tests/integration/notifications.rs` `webhook_batch_and_dedup`, with its two subtests; the controller reads the channel and route from its config's `notifications` section |  |
+| `TestNotifications_ServiceUpdateFailed` (`notifications_test.go`) | `notifications.rs` `service_update_failed`: the image moved to a missing tag through bollard's inspect-then-update (the service has no healthcheck to lose) |  |
 | `TestPrune_ScheduledJob` (`prune_test.go`) | `testenv/tests/integration/prune.rs` `scheduled_job`, with its two subtests, an agent per node; the policy has `until: 0s`, as `node_on_request`'s (finding 89) |  |
 | `TestPrune_LockedByDigestRefresh` (`prune_test.go`) | `prune.rs` `locked_by_digest_refresh`, its ten fillers from `maintenance.rs` `deploy_fillers` |  |
 | `TestPrune_NodeOfflineAgentIsRefused` (`prune_test.go`) | `prune.rs` `node_offline_agent_is_refused` |  |
@@ -1743,7 +1772,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestPublicEndpoints` (`internal/server/auth_middleware_test.go`) | `crates/runhold-controller/src/http/auth/tests.rs` `the_public_endpoints_need_no_credential` | `/metrics` is pending until M5, so it answers 501, not 401 |
 | `TestCSRF_AuthModeMethodMatrix` (`internal/server/csrf_test.go`) | `crates/runhold-controller/src/http/auth/tests.rs` `csrf_is_required_of_ambient_credentials_on_unsafe_methods` | The routes behind the check are pending; the check runs before their 501 |
 | `TestCSRF_Middleware` (`internal/server/csrf_test.go`) | `crates/runhold-controller/src/http/auth/tests.rs` `csrf_covers_every_method_and_source` |  |
-| `TestStartStopNotifications` (`internal/server/server_test.go`) | — | M5: the notification dispatcher |
+| `TestStartStopNotifications` (`internal/server/server_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `start_stop_notifications`; the controller's start order and its `stop_notifications` slot in `controller/tests.rs` `the_real_controller_shuts_down_in_order` |  |
 | `TestHealthz` (`internal/server/server_test.go`) | `crates/runhold-controller/src/http/router/tests.rs` `healthz_answers_ok_with_the_security_headers` |  |
 | `TestSecurityHeaders_EverySurface` (`internal/server/server_test.go`) | `crates/runhold-controller/src/http/router/tests.rs` `every_surface_carries_the_security_headers` | The SPA and `/metrics` surfaces are pending (501), still with the headers |
 | `TestReadyz` (`internal/server/server_test.go`) | `crates/runhold-controller/src/http/router/tests.rs` `readyz_answers_ready`; the sink array in `crates/runhold-controller/src/http/meta/tests.rs` |  |
@@ -1761,7 +1790,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestOpenAPIAuditActionParity` (`internal/server/openapi_audit_action_test.go`) | `crates/runhold-controller/src/http/router/tests/audit_coverage.rs` `the_audit_actions_are_the_contract_s` |  |
 | `TestAuditActionsCoverWhatIsRecorded` (`internal/server/openapi_audit_action_test.go`) | `crates/runhold-controller/src/http/router/tests/audit_coverage.rs` `the_audit_actions_cover_what_is_recorded` |  |
 | `TestOpenAPIDeclaresNullWithTypesNotNullable` (`internal/server/openapi_nullable_test.go`) | `contract/tests/contract.rs` `the_contract_declares_null_with_types_not_nullable` | The `nullable` keys are named by JSON pointer, not YAML line |
-| `TestOpenAPIProblemKindParity` (`internal/server/openapi_problem_kind_test.go`) | — | M5 phase 11, with the problem kinds it compares (`problems.AllKinds`) |
+| `TestOpenAPIProblemKindParity` (`internal/server/openapi_problem_kind_test.go`) | `crates/runhold-controller/src/api/problems/tests.rs` `openapi_problem_kind_parity` |  |
 | `TestOpenAPIResponseKeys` (`internal/server/openapi_response_keys_test.go`) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_carry_only_declared_keys` | Go's nineteen reads; a pending route is skipped until its phase seeds its rows and ports it |
 | `TestOpenAPIResponses` (`internal/server/openapi_response_test.go`) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_answer_as_the_contract_says` | Go's nineteen reads through the checked router; a pending route answers the contract's 501 rule until its phase ports it, which also seeds its rows |
 | `TestWriteNotFound` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `not_found_is_the_error_envelope` |  |
@@ -2223,7 +2252,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestAcknowledge_DeleteFailureWritesNoAuditRow` (`internal/api/quarantines/acknowledge_test.go`) | `crates/runhold-controller/src/api/quarantines/tests.rs` `acknowledge_delete_failure_writes_no_audit_row` |  |
 | `TestAcknowledge_ConcurrentAcknowledgementsYieldOneSuccessAndOne404` (`internal/api/quarantines/acknowledge_test.go`) | `crates/runhold-controller/src/api/quarantines/tests.rs` `acknowledge_concurrent_acknowledgements_yield_one_success_and_one_404` |  |
 | (none: the acknowledgement's stored row, from the same Go run) | `crates/runhold-controller/src/api/quarantines/tests.rs` `the_acknowledgement_stores_what_go_stored` |  |
-| `TestRevoke_CountsExcludeRevoked` (`internal/api/agents/revoke_test.go`) | — | `CountAgentsByStatus` and `CountRevokedAgents` move with their first caller, the controller status: M5 |
+| `TestRevoke_CountsExcludeRevoked` (`internal/api/agents/revoke_test.go`) | `crates/runhold-controller/src/db/repo/agents/tests.rs` `revoke_counts_exclude_revoked` |  |
 | `TestParseOutcome_Accepts` (`internal/audit/outcome_test.go`) | `crates/runhold-controller/src/audit/outcome/tests.rs` `parse_outcome_accepts` |  |
 | `TestParseOutcome_Rejects` (`internal/audit/outcome_test.go`) | `crates/runhold-controller/src/audit/outcome/tests.rs` `parse_outcome_rejects` |  |
 | `TestOutcomeArmMatchesKind` (`internal/audit/outcome_test.go`) | `crates/runhold-controller/src/audit/outcome/tests.rs` `outcome_arm_matches_kind` |  |
@@ -2321,7 +2350,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestAgentConnect_RevokedAgentIsRejected` (`internal/server/agent_revocation_test.go`) | `crates/runhold-controller/src/http/router/tests/agent_revocation.rs` `a_revoked_agent_is_rejected` |  |
 | `TestRevokeAgent_EndToEnd` (`internal/server/agent_revocation_test.go`) | `crates/runhold-controller/src/http/router/tests/agent_revocation.rs` `revoke_agent_end_to_end` |  |
 | `TestRevokeAgent_SurvivesControllerRestart` (`internal/server/agent_revocation_test.go`) | `crates/runhold-controller/src/http/router/tests/agent_revocation.rs` `revoke_agent_survives_controller_restart` |  |
-| `TestRevokeAgent_IsNotAnOutage` (`internal/server/agent_revocation_test.go`) | — | Reads `/api/controller/status` and `/api/problems`, both M5's |
+| `TestRevokeAgent_IsNotAnOutage` (`internal/server/agent_revocation_test.go`) | `crates/runhold-controller/src/http/router/tests/agent_revocation.rs` `revoke_agent_is_not_an_outage` |  |
 | `TestRevokeAgent_RequiresAnExistingLiveAgent` (`internal/server/agent_revocation_test.go`) | `crates/runhold-controller/src/http/router/tests/agent_revocation.rs` `revoke_agent_requires_an_existing_live_agent` |  |
 | `TestMutatingRoutesProduceAuditEvents` (`internal/server/audit_coverage_test.go`) | `crates/runhold-controller/src/api/jobs/tests.rs` `a_triggered_run_is_audited`, `crates/runhold-controller/src/http/router/tests/audit_rows.rs` `the_workload_actions_produce_their_audit_rows`, `crates/runhold-controller/src/http/router/tests/audit_rows.rs` `the_resource_removals_produce_their_audit_rows`, `crates/runhold-controller/src/http/router/tests/audit_rows/maintenance.rs` `the_maintenance_actions_produce_their_audit_rows` |  |
 | `TestMutatingSpecRoutesAreCovered` (`internal/server/audit_coverage_test.go`) | `crates/runhold-controller/src/http/router/tests/audit_coverage.rs` `the_mutating_spec_routes_are_covered` |  |
@@ -3003,6 +3032,165 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | (none: `sentenceCase` and `unicode.ToUpper`, portgen) | `crates/runhold-controller/src/projections/workloads/refresh/tests.rs` `sentence_case_upper_cases_the_first_letter_as_go_does`, `crates/runhold-protocol/src/go_text/mod.rs` `upper_maps_one_code_point_to_one` (finding 157) |  |
 | (none: `encoding/json`'s key match) | `crates/runhold-protocol/src/go_json/mod.rs` `field_names_fold_as_go_matches_them` (finding 156) |  |
 | (none: the service and workload detail bodies against the contract) | `crates/runhold-controller/src/http/router/tests/openapi.rs` `the_listed_reads_answer_as_the_contract_says`, `the_listed_reads_carry_only_declared_keys`, whose cases add `/api/services/{id}`, its timeline and `/api/workloads/{id}` to Go's list |  |
+| `TestListEmpty` (`internal/api/problems/handler_test.go`) | `crates/runhold-controller/src/api/problems/tests.rs` `list_empty` |  |
+| `TestListReportsSeededProblems` (`internal/api/problems/handler_test.go`) | `crates/runhold-controller/src/api/problems/tests.rs` `list_reports_seeded_problems` |  |
+| `TestVersionPrefersTheStampedVersion` (`internal/buildinfo/buildinfo_internal_test.go`) | `crates/runhold-protocol/src/buildinfo.rs` `version_prefers_the_stamped_version` |  |
+| `TestFromBuildInfo` (`internal/buildinfo/buildinfo_internal_test.go`) | `crates/runhold-protocol/src/buildinfo.rs` `an_unstamped_build_is_devel` | the module-version and VCS-revision cases: cargo records neither (finding 73) |
+| `TestAppriseChannel_SendPostsNotifyWithTypeMapping` (`internal/notify/apprise_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `apprise_send_posts_notify_with_type_mapping` |  |
+| `TestAppriseChannel_SendNonSuccessStatusReturnsError` (`internal/notify/apprise_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `apprise_send_non_success_status_returns_error` |  |
+| `TestAppriseChannel_Name` (`internal/notify/apprise_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `every_http_channel_is_named_for_its_routes` |  |
+| `TestBuildChannels_NoneEnabledReturnsEmptyMap` (`internal/notify/channels_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `build_channels_none_enabled_returns_empty_map` |  |
+| `TestBuildChannels_EachEnabledChannelIsKeyedByItsName` (`internal/notify/channels_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `build_channels_each_enabled_channel_is_keyed_by_its_name` |  |
+| `TestBuildChannels_UnreadableSecretFileOmitsChannelWithoutPanicking` (`internal/notify/channels_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `build_channels_unreadable_secret_file_omits_channel_without_panicking` |  |
+| `TestEmailChannel_SendStartTLSVerificationFailureReturnsError` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_starttls_verification_failure_returns_error` |  |
+| `TestEmailChannel_SendWithoutStartTLSSupport` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_without_starttls_support` |  |
+| `TestEmailChannel_SendAuthenticatesWhenPasswordConfigured` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_authenticates_when_password_configured` |  |
+| `TestEmailChannel_SendUnreachableHostReturnsError` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_unreachable_host_returns_error` |  |
+| `TestEmailChannel_SendTimesOutWhenServerHangsAfterConnect` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_times_out_when_server_hangs_after_connect` |  |
+| `TestEmailChannel_SendMissingPasswordFileReturnsError` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `send_missing_password_file_returns_error` |  |
+| `TestEmailChannel_Name` (`internal/notify/email_test.go`) | `crates/runhold-controller/src/notify/email/tests.rs` `name` |  |
+| `TestEventNames_AreAllRoutableInConfig` (`internal/notify/events_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `event_names_are_all_routable_in_config` |  |
+| `TestEventName_ReleaseSeverity` (`internal/notify/events_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `release_severity_is_info` |  |
+| `TestEventNames_AreUniqueAndNamed` (`internal/notify/events_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `event_names_are_unique_and_named` |  |
+| `TestGotifyChannel_SendPostsMessageWithTokenHeader` (`internal/notify/gotify_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `gotify_send_posts_message_with_token_header` |  |
+| `TestGotifyChannel_SendNonSuccessStatusReturnsError` (`internal/notify/gotify_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `gotify_send_non_success_status_returns_error` |  |
+| `TestGotifyChannel_Name` (`internal/notify/gotify_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `every_http_channel_is_named_for_its_routes` |  |
+| `TestNotifier_DigestRefreshAppliedRoutesToWebhook` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `digest_refresh_applied_routes_to_webhook` |  |
+| `TestNotifier_DigestRefreshSkippedSuppressedByDefault` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `digest_refresh_skipped_suppressed_by_default` |  |
+| `TestNotifier_PruneThresholdExceeded` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `prune_threshold_exceeded` |  |
+| `TestNotifier_PruneFailedTakesPriorityOverThreshold` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `prune_failed_takes_priority_over_threshold` |  |
+| `TestNotifier_ImageScan` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `image_scan` |  |
+| `TestNotifier_JobRunSkippedNeverNotifies` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `job_run_skipped_never_notifies` |  |
+| `TestNotifier_NoMatchingRouteSuppressesDelivery` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `no_matching_route_suppresses_delivery` |  |
+| `TestNotifier_ExplicitSuppressionRouteSendsNowhere` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `explicit_suppression_route_sends_nowhere` |  |
+| `TestNotifier_DedupSuppressesRepeatWithinWindow` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `dedup_suppresses_repeat_within_window` |  |
+| `TestNotifier_UnknownChannelNameIsSkippedNotFatal` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `unknown_channel_name_is_skipped_not_fatal` |  |
+| `TestNotifier_AgentOfflineFlapSuppression` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `agent_offline_flap_suppression` |  |
+| `TestNotifier_RevocationCancelsAPendingOfflineAlert` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `revocation_cancels_a_pending_offline_alert` |  |
+| `TestNotifier_AgentOfflineFiresAfterWindow` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `agent_offline_fires_after_window` |  |
+| `TestNotifier_NodeUnhealthyFiresImmediately` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `node_unhealthy_fires_immediately` |  |
+| `TestNotifier_NodeStatusBackToReadyNeverNotifies` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `node_status_back_to_ready_never_notifies` |  |
+| `TestNotifier_AgentDegradedNeverNotifiesNodeUnhealthy` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `agent_degraded_never_notifies_node_unhealthy` |  |
+| `TestNotifier_ServiceFires` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `service_fires` |  |
+| `TestNotifier_ServiceSilent` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `service_silent` |  |
+| `TestEventName_Emitted` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `every_event_is_emitted` |  |
+| `TestEventName_RequiresExplicitRoute` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `only_releases_require_an_explicit_route` |  |
+| `TestEventName_DefaultSeverity_ImageScanFailedAndImageCheckStale` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/events/tests.rs` `default_severity_image_scan_failed_and_image_check_stale` |  |
+| `TestNotifier_ImageScanFailed_RoutesBySeverity` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `image_scan_failed_routes_by_severity` |  |
+| `TestNotifier_ImageCheckStaleFires` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `image_check_stale_fires` |  |
+| `TestNotifier_ImageCheckStale_DedupsByImageRefAndPlatform` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `image_check_stale_dedups_by_image_ref_and_platform` |  |
+| `TestNotifier_ImageCheckStale_OneBatchedEventProducesOneNotificationPerRow` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `image_check_stale_one_batched_event_produces_one_notification_per_row` |  |
+| `TestNotifier_RecordsSuccessfulDispatch` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `records_successful_dispatch` |  |
+| `TestNotifier_RecordsFailedDispatch` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `records_failed_dispatch` |  |
+| `TestNotifier_StopDrainsPendingRecords` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `stop_drains_pending_records` |  |
+| `TestNotifier_StopDoesNotPanicOnPendingFlapCallback` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `stop_does_not_panic_on_pending_flap_callback` |  |
+| `TestNotifier_StopReturnsWithinDeadlineWhenChannelIgnoresContext` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `stop_returns_within_deadline_when_channel_ignores_context` |  |
+| `TestNotifier_StopIsIdempotent` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `stop_is_idempotent` |  |
+| `TestNotifier_StopTeardownSurvivesCallerDeadline` (`internal/notify/notify_test.go`) | `crates/runhold-controller/src/notify/notifier/tests.rs` `stop_teardown_survives_caller_deadline` |  |
+| `TestReleaseNotification_ExplicitRouteDeliversAndMarks` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `explicit_route_delivers_and_marks` |  |
+| `TestReleaseNotification_SeverityOnlyRouteNeitherDeliversNorMarks` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `severity_only_route_neither_delivers_nor_marks` |  |
+| `TestReleaseNotification_FailedChannelDoesNotMark` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `failed_channel_does_not_mark` |  |
+| `TestReleaseNotification_PartialSuccessDoesNotMark` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `partial_success_does_not_mark` |  |
+| `TestReleaseNotification_DisabledChannelDoesNotMark` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `disabled_channel_does_not_mark` |  |
+| `TestReleaseNotification_DisabledChannelDeliversOnceEnabled` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `disabled_channel_delivers_once_enabled` |  |
+| `TestReleaseNotification_UIOnlyMarksAndPublishesAToast` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `ui_only_marks_and_publishes_a_toast` |  |
+| `TestReleaseNotification_UIOnlySaturatedSubscriberDoesNotMark` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `ui_only_saturated_subscriber_does_not_mark` |  |
+| `TestReleaseNotification_UIOnlyWithAFailingExternalChannelDoesNotMark` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `ui_only_with_a_failing_external_channel_does_not_mark` |  |
+| `TestReleaseNotification_HigherMajorNotifiesAgain` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `higher_major_notifies_again` |  |
+| `TestReleaseNotification_MinorPatchKindMapsToItsOwnEvent` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `minor_patch_kind_maps_to_its_own_event` |  |
+| `TestReleaseNotification_WatermarkFailureStillDelivered` (`internal/notify/release_notification_test.go`) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `watermark_failure_still_delivered` |  |
+| `TestResolveChannels_ExplicitRouteGate` (`internal/notify/router_test.go`) | `crates/runhold-controller/src/notify/route/tests.rs` `explicit_route_gate` |  |
+| `TestResolveChannels_FirstMatchWins` (`internal/notify/router_test.go`) | `crates/runhold-controller/src/notify/route/tests.rs` `first_match_wins` |  |
+| `TestResolveChannels_ExplicitRouteGateDoesNotDependOnSeverity` (`internal/notify/router_test.go`) | `crates/runhold-controller/src/notify/route/tests.rs` `explicit_route_gate_does_not_depend_on_severity` |  |
+| `TestUIPublishBudget_ChargesOnlyWhatPublishingSpends` (`internal/notify/uipublishbudget_test.go`) | `crates/runhold-controller/src/notify/notifier/budget/tests.rs` `charges_only_what_publishing_spends` |  |
+| `TestUIPublishBudget_ShrinksToWhatIsLeft` (`internal/notify/uipublishbudget_test.go`) | `crates/runhold-controller/src/notify/notifier/budget/tests.rs` `shrinks_to_what_is_left` |  |
+| `TestUIPublishBudget_ExhaustedIsZeroNotNegative` (`internal/notify/uipublishbudget_test.go`) | `crates/runhold-controller/src/notify/notifier/budget/tests.rs` `exhausted_is_zero_not_negative` |  |
+| `TestUIPublishBudget_SingleIsTheOldPerPublishTimeout` (`internal/notify/uipublishbudget_test.go`) | `crates/runhold-controller/src/notify/notifier/budget/tests.rs` `single_is_the_old_per_publish_timeout` |  |
+| `TestWebhookChannel_SendPostsJSONWithBearerToken` (`internal/notify/webhook_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_posts_json_with_bearer_token` |  |
+| `TestWebhookChannel_SendNoTokenOmitsAuthHeader` (`internal/notify/webhook_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_no_token_omits_auth_header` |  |
+| `TestWebhookChannel_SendNonSuccessStatusReturnsError` (`internal/notify/webhook_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_non_success_status_returns_error` |  |
+| `TestWebhookChannel_SendUnreachableURLReturnsError` (`internal/notify/webhook_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_unreachable_url_returns_error` |  |
+| `TestWebhookChannel_Name` (`internal/notify/webhook_test.go`) | `crates/runhold-controller/src/notify/channel/tests.rs` `every_http_channel_is_named_for_its_routes` |  |
+| `TestAgentOffline` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_offline` |  |
+| `TestOnlineAgentIsNotAProblem` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `online_agent_is_not_a_problem` |  |
+| `TestAgentDegraded` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded` |  |
+| `TestAgentDegradedWithoutLastError` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded_without_last_error` |  |
+| `TestAgentDegradedRedactsCredentials` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded_redacts_credentials` |  |
+| `TestAgentDegradedDetailIsTruncated` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded_detail_is_truncated` |  |
+| `TestAgentDegradedCollapsesLineBreaks` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded_collapses_line_breaks` |  |
+| `TestAgentDegradedNoNodeBinding` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `agent_degraded_no_node_binding` |  |
+| `TestDegradedAndOfflineAreDistinctRows` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `degraded_and_offline_are_distinct_rows` |  |
+| `TestUnknownAgentStatusIsNotAProblem` (`internal/problems/agent_test.go`) | `crates/runhold-controller/src/problems/tests/agent.rs` `unknown_agent_status_is_not_a_problem` |  |
+| `TestContainerRestartingWindow` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `container_restarting_window` |  |
+| `TestContainerStatusRestartingIsEnough` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `container_status_restarting_is_enough` |  |
+| `TestUnhealthyAbsorbsRestarting` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `unhealthy_absorbs_restarting` |  |
+| `TestOfflineAgentContainersAreNotReported` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `offline_agent_containers_are_not_reported` |  |
+| `TestDegradedAgentContainersAreNotReported` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `degraded_agent_containers_are_not_reported` |  |
+| `TestStoppedContainersAreNotReported` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `stopped_containers_are_not_reported` |  |
+| `TestOtherHealthStatesAreNotProblems` (`internal/problems/container_test.go`) | `crates/runhold-controller/src/problems/tests/container.rs` `other_health_states_are_not_problems` |  |
+| `TestDiskPressureThresholds` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_pressure_thresholds` |  |
+| `TestDiskUnavailableIsNotPressure` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_unavailable_is_not_pressure` |  |
+| `TestOfflineAgentDiskReadingIsNotReported` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `offline_agent_disk_reading_is_not_reported` |  |
+| `TestDegradedAgentDiskReadingIsNotReported` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `degraded_agent_disk_reading_is_not_reported` |  |
+| `TestDiskThresholdsUnconfigured` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_thresholds_unconfigured` |  |
+| `TestDiskPressureWithoutNodeRecord` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_pressure_without_node_record` |  |
+| `TestDiskPressureStaleReading` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_pressure_stale_reading` |  |
+| `TestDiskPressureUndatableReading` (`internal/problems/disk_test.go`) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_pressure_undatable_reading` |  |
+| `TestOrderingIsDeterministic` (`internal/problems/problems_test.go`) | `crates/runhold-controller/src/problems/tests.rs` `ordering_is_deterministic` |  |
+| `TestEmptySnapshot` (`internal/problems/problems_test.go`) | `crates/runhold-controller/src/problems/tests.rs` `empty_snapshot` |  |
+| `TestPruneFailures` (`internal/problems/prune_test.go`) | `crates/runhold-controller/src/problems/tests/prune.rs` `prune_failures` |  |
+| `TestNonPruneJobFailureIsNotAPruneProblem` (`internal/problems/prune_test.go`) | `crates/runhold-controller/src/problems/tests/prune.rs` `non_prune_job_failure_is_not_a_prune_problem` |  |
+| `TestRefreshFailureUnresolvedIsReported` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_failure_unresolved_is_reported` |  |
+| `TestRefreshFailure` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_failure` |  |
+| `TestRefreshFailureResolvedWhenTargetGone` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_failure_resolved_when_target_gone` |  |
+| `TestRefreshFailureUnknownTargetTypeIsKept` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_failure_unknown_target_type_is_kept` |  |
+| `TestComposeRefreshFailureResolvesThroughContainers` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `compose_refresh_failure_resolves_through_containers` |  |
+| `TestRefreshFailuresDedupedByTarget` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_failures_deduped_by_target` |  |
+| `TestRefreshOutcomeWording` (`internal/problems/refresh_test.go`) | `crates/runhold-controller/src/problems/tests/refresh.rs` `refresh_outcome_wording` |  |
+| `TestRegistryFailureSuppressedByEquivalentRefreshFailure` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `registry_failure_suppressed_by_equivalent_refresh_failure` |  |
+| `TestRegistryFailureKeptWhenDifferentFromRefreshFailure` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `registry_failure_kept_when_different_from_refresh_failure` |  |
+| `TestRegistryFailureKeptWhenRefreshFailedForItsOwnReason` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `registry_failure_kept_when_refresh_failed_for_its_own_reason` |  |
+| `TestDigestOnlyPinnedIsNotARegistryFailure` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `digest_only_pinned_is_not_a_registry_failure` |  |
+| `TestNoCredentialIsAnAuthFailure` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `no_credential_is_an_auth_failure` |  |
+| `TestRegistryCheckFailedKindAndSince` (`internal/problems/registry_test.go`) | `crates/runhold-controller/src/problems/tests/registry.rs` `registry_check_failed_kind_and_since` |  |
+| `TestReplicaDeficit` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `replica_deficit` |  |
+| `TestGlobalServiceDeficit` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `global_service_deficit` |  |
+| `TestJobModesAreNotDeficits` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `job_modes_are_not_deficits` |  |
+| `TestActiveRollbackReplacesDeficit` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `active_rollback_replaces_deficit` |  |
+| `TestCompletedRollbackIsNotAProblem` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `completed_rollback_is_not_a_problem` |  |
+| `TestTaskFailedOnlyWhenRecentAndAtStrength` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `task_failed_only_when_recent_and_at_strength` |  |
+| `TestTaskFailedNotReportedAlongsideDeficit` (`internal/problems/service_test.go`) | `crates/runhold-controller/src/problems/tests/service.rs` `task_failed_not_reported_alongside_deficit` |  |
+| `TestStatus_ReportsEverySection` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_reports_every_section` |  |
+| `TestStatus_BrokenDatabaseIsStillA200` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_broken_database_is_still_a_200` |  |
+| `TestStatus_AQueryFailureAloneMarksTheDatabase` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_a_query_failure_alone_marks_the_database` |  |
+| `TestStatus_NeverHavingScannedIsNotAFailure` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_never_having_scanned_is_not_a_failure` |  |
+| `TestStatus_ErrorIsAClassNotADriverMessage` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_error_is_a_class_not_a_driver_message` |  |
+| `TestStatus_ReportsSinksSetAfterConstruction` (`internal/api/controllerstatus/handler_test.go`) | — | Go's `SetSinkStatus` hands the handler its audit sinks after construction; the Rust controller builds the auditor before the handler and passes the sinks at construction, so there is no late setter to test (finding 194) |
+| `TestStatus_RevokedCountFailureIsNotHalfAnAnswer` (`internal/api/controllerstatus/handler_test.go`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `status_revoked_count_failure_is_not_half_an_answer` |  |
+| (none: a status this build does not know still counts in the total) | `crates/runhold-controller/src/api/controller_status/tests.rs` `an_unknown_status_counts_in_the_total` |  |
+| (none: a ping that misses its budget is a `timeout` on its own, and the sections that did answer are still reported) | `crates/runhold-controller/src/api/controller_status/tests.rs` `a_wedged_ping_is_a_timeout` |  |
+| (none: uptime truncates toward zero, as Go's `int64(d.Seconds())`) | `crates/runhold-controller/src/api/controller_status/tests.rs` `uptime_truncates_to_whole_seconds` |  |
+| (none: over the real database: the seeded agents and scan, and the class of a closed pool) | `crates/runhold-controller/src/api/controller_status/tests.rs` `the_database_source_reads_the_counts_and_the_scan` |  |
+| (none: the body is Go's, byte for byte, over rows raising every kind: the redacted, collapsed Docker error, a rollback dated from an offset stamp, the newest of several failed tasks, the suppressed digest-only pin, the resolved and deduplicated refresh runs, the frozen rows of an offline agent and the revoked agent's absence) | `crates/runhold-controller/src/api/problems/tests.rs` `the_body_is_gos` |  |
+| (none: the same answer through the router, held to `api/openapi.yaml` by `checked`) | `crates/runhold-controller/src/api/problems/tests.rs` `the_list_answers_as_the_contract_says` |  |
+| (none: `notifyDispatchRecorder`: one attempt is one row, every field as the notifier gave it) | `crates/runhold-controller/src/controller/notifications/tests.rs` `a_dispatch_record_is_one_row` |  |
+| (none: the dispatch history's retention removes what is older than its cutoff only (`DeleteStaleNotificationDispatches`)) | `crates/runhold-controller/src/controller/notifications/tests.rs` `the_dispatch_history_keeps_what_is_recent` |  |
+| (none: `releaseWatermarkRecorder` and `MarkImageReleaseNotified`: one kind is marked per call, the other kind's watermark untouched) | `crates/runhold-controller/src/controller/notifications/tests.rs` `a_release_watermark_marks_its_kind_only` |  |
+| (none: `startSweep`: the first sweep runs at once, then one per interval, until the stop) | `crates/runhold-controller/src/controller/retention/tests.rs` `a_sweep_runs_at_once_then_on_its_interval` |  |
+| (none: each table's sweep reaches its delete (`pruneDockerEvents`, `pruneTasks`, `pruneServiceUpdateTransitions`, `pruneNotificationDispatches`): on an empty database each succeeds) | `crates/runhold-controller/src/controller/retention/tests.rs` `every_table_prunes` |  |
+| (none: `DeleteStaleServiceUpdateTransitions`: a transition older than the cutoff goes, a newer one stays) | `crates/runhold-controller/src/controller/retention/tests.rs` `the_rollout_history_keeps_what_is_recent` |  |
+| (none: a send past its timeout reads as Go's deadline and is classed `timeout` (portgen)) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_past_its_timeout_is_a_timeout` |  |
+| (none: a send the notifier's stop ends is cancelled, classed `timeout` as Go's `context.Canceled`) | `crates/runhold-controller/src/notify/channel/tests.rs` `webhook_send_ends_on_stop` |  |
+| (none: the secret read's refusal names the file as Go's `%q` does (portgen; the cause is Rust's text)) | `crates/runhold-controller/src/notify/channel/tests.rs` `an_unreadable_secret_names_its_file` |  |
+| (none: `formatBytes`'s decimal units and one decimal, values from a Go run) | `crates/runhold-controller/src/notify/classify/tests.rs` `format_bytes_matches_go` |  |
+| (none: `smtp.PlainAuth` refuses to send the password over an unencrypted connection to a server that is no localhost name, before anything is sent) | `crates/runhold-controller/src/notify/email/tests.rs` `send_refuses_plain_auth_unencrypted_to_a_remote_name` |  |
+| (none: the message as Go's `message` renders it (portgen), before the wire's CRLF) | `crates/runhold-controller/src/notify/email/tests.rs` `the_message_is_gos` |  |
+| (none: entering a rollback counts it at once, whatever its phase, and staying in one does not count it again (`handleServiceUpdateStatus`'s metric branch)) | `crates/runhold-controller/src/notify/notifier/tests.rs` `entering_a_rollback_counts_it_once` |  |
+| (none: a persisted dispatch about a service tells the timeline's notify lane, after the write; one about anything else does not (`persistDispatch`)) | `crates/runhold-controller/src/notify/notifier/tests.rs` `a_persisted_service_dispatch_is_announced` |  |
+| (none: a kind neither watermark column knows is refused, not delivered (`releaseEventForKind`)) | `crates/runhold-controller/src/notify/notifier/tests/release.rs` `an_unknown_release_kind_is_not_delivered` |  |
+| (none: the percentage rounds as Go's `%.0f` does, half to even (a portgen run of `diskDetail`)) | `crates/runhold-controller/src/problems/tests/disk.rs` `disk_detail_rounds_as_go` |  |
+| (none: the summary is read as Go's `json.Unmarshal` reads it into `pruneSummary`: keys folded, the last match winning, `null` leaving the count, anything else no count at all (a portgen run of `pruneDetail`)) | `crates/runhold-controller/src/problems/tests/prune.rs` `prune_summary_decodes_as_go` |  |
+| (none: the binary reports the stamp it was built with) | `crates/runhold-protocol/src/buildinfo.rs` `version_reads_the_build_stamp` |  |
 
 ## Milestone status
 

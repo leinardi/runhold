@@ -19,7 +19,7 @@
 
 //! `notification_dispatches` (`queries_notification_dispatches.go`): one row per external
 //! delivery attempt, the service timeline's notify lane. The writer arrives with the notifier
-//! (M5 phase 11); its stamps are [`stamp::rfc3339_fixed_nanos`], so the column sorts as text.
+//! ([`insert_notification_dispatch`]); its stamps are [`stamp::rfc3339_fixed_nanos`], so the column sorts as text.
 
 use jiff::Timestamp;
 use sqlx::SqliteExecutor;
@@ -104,4 +104,76 @@ pub async fn list_notification_dispatches_by_target(
             })
         })
         .collect()
+}
+
+/// What [`insert_notification_dispatch`] writes (`InsertNotificationDispatchParams`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InsertNotificationDispatch<'a> {
+    /// The canonical event name.
+    pub event: &'a str,
+    /// `info`, `warning` or `critical`.
+    pub severity: &'a str,
+    /// The target's kind.
+    pub target_type: &'a str,
+    /// The target.
+    pub target_id: &'a str,
+    /// The channel.
+    pub channel: &'a str,
+    /// `success` or `failure`.
+    pub outcome: &'a str,
+    /// The bounded failure class; empty on success.
+    pub error_class: &'a str,
+    /// The sanitized summary.
+    pub summary: &'a str,
+    /// When it was sent.
+    pub dispatched_at: Timestamp,
+}
+
+/// Records one delivery attempt (`InsertNotificationDispatch`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn insert_notification_dispatch(
+    db: impl SqliteExecutor<'_>,
+    dispatch: &InsertNotificationDispatch<'_>,
+) -> Result<(), sqlx::Error> {
+    let dispatched_at = stamp::rfc3339_fixed_nanos(dispatch.dispatched_at);
+    sqlx::query!(
+        "INSERT INTO notification_dispatches (
+             event, severity, target_type, target_id, channel, outcome, error_class, summary,
+             dispatched_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        dispatch.event,
+        dispatch.severity,
+        dispatch.target_type,
+        dispatch.target_id,
+        dispatch.channel,
+        dispatch.outcome,
+        dispatch.error_class,
+        dispatch.summary,
+        dispatched_at,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Removes the attempts dispatched before `cutoff` (`DeleteStaleNotificationDispatches`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn delete_stale_notification_dispatches(
+    db: impl SqliteExecutor<'_>,
+    cutoff: Timestamp,
+) -> Result<(), sqlx::Error> {
+    let cutoff = stamp::rfc3339_fixed_nanos(cutoff);
+    sqlx::query!(
+        "DELETE FROM notification_dispatches WHERE dispatched_at < ?",
+        cutoff
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }

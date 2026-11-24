@@ -79,6 +79,8 @@ mod terminal_sessions;
 mod terminal_teardown;
 // Suite: audit export.
 mod audit_sink;
+// Suite: notifications.
+mod notifications;
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -370,6 +372,15 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestAudit_WebhookSink",
         run: |test| Box::pin(audit_sink::webhook_sink(test)),
+    },
+    // Suite: notifications.
+    Test {
+        name: "TestNotifications_WebhookBatchAndDedup",
+        run: |test| Box::pin(notifications::webhook_batch_and_dedup(test)),
+    },
+    Test {
+        name: "TestNotifications_ServiceUpdateFailed",
+        run: |test| Box::pin(notifications::service_update_failed(test)),
     },
 ];
 

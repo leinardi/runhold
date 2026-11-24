@@ -77,6 +77,9 @@ runhold-protocol = { path = "../runhold-protocol" }
 croner = { version = "5.0.0", default-features = false, features = ["std"] }
 # The semver-like tag shapes release detection reads, with Go's leftmost-first submatches.
 regex = { version = "1.13.1", default-features = false, features = ["perf", "std", "unicode"] }
+# The email notification channel's SMTP conversation, driven step by step as Go's net/smtp drives it:
+# STARTTLS on rustls with ring and the system's roots, TLS 1.2 at least.
+lettre = { version = "0.11.24", default-features = false, features = ["smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs"] }
 # The JSON bodies, as Go's encoding/json writes them (runhold_protocol::go_json).
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 # The JSON values the handlers write, and in tests the Go fixtures.
@@ -115,6 +118,9 @@ tempfile = "3.27.0"
 tower-service = { version = "0.3.3", default-features = false }
 # The OpenAPI contract the route table is checked against (api/openapi.yaml).
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
+# The email channel's fake SMTP server: a self-signed certificate its STARTTLS presents.
+rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 # Every answer a router test receives, checked against that contract.
 contract = { path = "../../contract" }
 

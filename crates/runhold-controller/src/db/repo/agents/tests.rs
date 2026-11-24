@@ -449,3 +449,50 @@ async fn revoke_agent_token_can_never_verify_again() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].revoked_at, Some(revoked_at));
 }
+
+/// Go: `TestRevoke_CountsExcludeRevoked` (`internal/api/agents/revoke_test.go`): the status
+/// counts stop including an agent once its credential is withdrawn, and the revoked count picks
+/// it up.
+#[tokio::test]
+async fn revoke_counts_exclude_revoked() {
+    let pool = memory().await;
+    insert_revocation_agent(&pool, "hashvalue").await;
+
+    let counts = count_agents_by_status(&pool).await.unwrap();
+    assert_eq!(counts.get("offline"), Some(&1), "{counts:?}");
+    assert_eq!(count_revoked_agents(&pool).await.unwrap(), 0);
+
+    revoke(&pool).await;
+
+    let counts = count_agents_by_status(&pool).await.unwrap();
+    assert_eq!(
+        counts.get("offline"),
+        None,
+        "a revoked agent is not an offline one"
+    );
+    assert_eq!(count_revoked_agents(&pool).await.unwrap(), 1);
+}
+
+/// Each live status is counted on its own key.
+#[tokio::test]
+async fn agents_are_counted_by_status() {
+    let pool = memory().await;
+    for (agent_id, hostname) in [("agent-1", "a"), ("agent-2", "b"), ("agent-3", "c")] {
+        insert_agent(
+            &pool,
+            &agent(agent_id, hostname, at("2026-01-01T00:00:00Z")),
+        )
+        .await
+        .unwrap();
+    }
+    for agent_id in ["agent-1", "agent-2"] {
+        update_agent_status(&pool, agent_id, "online", "", at("2026-01-01T00:01:00Z"))
+            .await
+            .unwrap();
+    }
+    let counts = count_agents_by_status(&pool).await.unwrap();
+    assert_eq!(
+        counts,
+        BTreeMap::from([("offline".to_owned(), 1), ("online".to_owned(), 2)])
+    );
+}

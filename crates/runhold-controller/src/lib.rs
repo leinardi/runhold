@@ -43,6 +43,8 @@ pub mod inventory;
 pub mod logger;
 pub mod maintenance;
 pub mod metrics;
+pub mod notify;
+pub mod problems;
 pub mod projections;
 pub mod ratelimit;
 pub mod shutdown;

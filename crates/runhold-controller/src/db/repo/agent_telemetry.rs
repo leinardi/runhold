@@ -22,7 +22,10 @@
 //! `internal/db/queries_agent_telemetry.go`): one current host reading per agent, replaced
 //! wholesale by each sample.
 
+use jiff::{SignedDuration, Timestamp};
 use sqlx::SqliteExecutor;
+
+use crate::db::stamp;
 
 /// One host reading from one agent (`UpsertAgentTelemetryParams`, `db.AgentTelemetry`).
 ///
@@ -52,6 +55,21 @@ pub struct AgentTelemetry {
     pub build_cache_reclaimable_bytes: Option<i64>,
     /// When the sample was taken, RFC 3339 UTC.
     pub collected_at: String,
+}
+
+impl AgentTelemetry {
+    /// Whether the reading is still current at `now` (`FreshAt`): never with a non-positive
+    /// window, nor when the stamp does not parse; a stamp in the future is current.
+    #[must_use]
+    pub fn fresh_at(&self, now: Timestamp, stale_after: SignedDuration) -> bool {
+        if stale_after <= SignedDuration::ZERO {
+            return false;
+        }
+        let Ok(collected_at) = stamp::parse(&self.collected_at) else {
+            return false;
+        };
+        now.duration_since(collected_at) <= stale_after
+    }
 }
 
 /// Replaces the agent's current reading.

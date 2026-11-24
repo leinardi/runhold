@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM notification_dispatches WHERE dispatched_at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a6302d25c82304bc4e38131d3d88ffdc9b6dafb39e42199cf29bd89305d784f5"
+}

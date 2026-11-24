@@ -51,6 +51,8 @@ pub(super) async fn run(
         Handler::Healthz => meta::healthz(),
         Handler::Readyz => meta::readyz(&services.auditor),
         Handler::Me => meta::me(identity.as_ref()),
+        Handler::ControllerStatus => services.controller_status.status().await,
+        Handler::ServerInfo => meta::server_info(&services.server_info),
         Handler::AgentsEnroll => {
             services
                 .agents
@@ -115,6 +117,7 @@ pub(super) async fn run(
         Handler::AuditExport => services.audit.export(head.uri.query()).await,
         Handler::AuditGet => services.audit.get(first_param(route, &head)).await,
         Handler::QuarantinesList => services.quarantines.list().await,
+        Handler::ProblemsList => services.problems.list().await,
         Handler::QuarantinesAcknowledge => {
             acknowledge_quarantine(route, services, identity.as_ref(), &head).await
         }

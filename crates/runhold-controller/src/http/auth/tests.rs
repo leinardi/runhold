@@ -281,8 +281,7 @@ async fn api_tokens_check_the_bearer() {
     assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
 }
 
-/// Go: `TestAuthMode_ViewerCannotReadSettings` (the routes behind it are pending, so an
-/// authorized request answers 501).
+/// Go: `TestAuthMode_ViewerCannotReadSettings`
 #[tokio::test]
 async fn a_viewer_cannot_read_the_settings() {
     let (_dirs, auth) = tokens(&[
@@ -298,10 +297,10 @@ async fn a_viewer_cannot_read_the_settings() {
             StatusCode::FORBIDDEN,
         ),
         (
-            "admin_server_info",
+            "admin_server_info_200",
             "/api/server/info",
             "settings-admin-token",
-            StatusCode::NOT_IMPLEMENTED,
+            StatusCode::OK,
         ),
         (
             "viewer_agents_200",
@@ -310,10 +309,10 @@ async fn a_viewer_cannot_read_the_settings() {
             StatusCode::OK,
         ),
         (
-            "viewer_controller_status",
+            "viewer_controller_status_200",
             "/api/controller/status",
             "settings-viewer-token",
-            StatusCode::NOT_IMPLEMENTED,
+            StatusCode::OK,
         ),
         (
             "viewer_me_200",

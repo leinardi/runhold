@@ -349,6 +349,31 @@ pub async fn latest_ops_run_per_job(
     rows(found)
 }
 
+/// The most recent run of `job_type`, whatever its outcome (`LatestOpsRunByJobType`); `None`
+/// when none has run.
+///
+/// # Errors
+///
+/// [`OpsRunError`].
+pub async fn latest_ops_run_by_job_type(
+    db: impl SqliteExecutor<'_>,
+    job_type: &str,
+) -> Result<Option<OpsRun>, OpsRunError> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"SELECT id AS "id!", run_id, job_name, job_type, trigger, actor, status, dry_run,
+                  started_at, ended_at, summary_json, detail_json
+           FROM ops_history
+           WHERE job_type = ?
+           ORDER BY id DESC
+           LIMIT 1"#,
+        job_type,
+    )
+    .fetch_optional(db)
+    .await?;
+    row.map(OpsRun::try_from).transpose()
+}
+
 /// Fails every run a previous process left `running` (`MarkOrphanedOpsRuns`).
 ///
 /// # Errors

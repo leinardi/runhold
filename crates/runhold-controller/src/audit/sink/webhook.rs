@@ -123,7 +123,7 @@ impl Sink for WebhookSink {
 
 /// The client's failure and its causes, without the URL, which can carry a credential in its
 /// query (finding 134).
-fn error_text(error: reqwest::Error) -> String {
+pub(crate) fn error_text(error: reqwest::Error) -> String {
     let error = error.without_url();
     let mut text = error.to_string();
     let mut source = error.source();

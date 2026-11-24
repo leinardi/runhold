@@ -32,11 +32,12 @@
 //! settles every intent a previous process left, before the listener) and the terminals in
 //! phase 7.
 //! Maintenance is M5's: its runner and scheduler start after the startup sweep, once the runs a
-//! previous process left `running` are failed (phase 9). The notifications' shutdown step stays
-//! empty until phase 11.
+//! previous process left `running` are failed (phase 9). The notifications start before the
+//! startup sweep, since the bus has no replay, and stop in their own shutdown step; the retention
+//! sweeps start around the maintenance, in Go's order (phase 11).
 
 use std::ffi::OsString;
-use std::future::{Future, ready};
+use std::future::Future;
 use std::io::Write;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -78,6 +79,8 @@ use crate::terminal;
 use crate::wsticket;
 
 mod images;
+mod notifications;
+mod retention;
 #[cfg(test)]
 mod tests;
 
@@ -244,7 +247,7 @@ async fn serve(
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
     let registry = images::build_registry(config, database, &clock)?;
-    let services = services(config, &clock, database, &clients, sinks, &registry);
+    let (services, notifier) = services(config, &clock, database, &clients, sinks, &registry);
     let dispatcher = services.dispatcher.clone();
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
@@ -253,7 +256,9 @@ async fn serve(
     dispatcher.sweep_all_intents(clock.now()).await;
     let background = CancellationToken::new();
     dispatcher.start_intent_sweep(background.clone());
-    // The notifications start here once ported (phase 11), then the startup sweep.
+    // Before the startup sweep, whose stale-image event the bus does not replay to a later
+    // subscriber (`StartNotifications`).
+    notifier.start(&background);
     images::StartupSweep {
         engine: services.images.engine(),
         database: database.clone(),
@@ -268,19 +273,27 @@ async fn serve(
         clock: Arc::clone(&clock),
     }
     .start(background.clone());
-    // The event, task and service-update-history retention starts here once ported (phase 12).
+    retention::start_runtime_retention(
+        database,
+        &clock,
+        config.events,
+        config.tasks,
+        config.service_update_history,
+        &background,
+    );
     // Then the maintenance: a run a crashed controller left `running` is failed before the
     // scheduler can start one beside it (`StartMaintenance`).
     if let Err(error) = services.runner.recover_orphans().await {
         tracing::error!(err = %error, "recover orphaned maintenance runs");
     }
     services.scheduler.start();
+    retention::start_notification_retention(database, &clock, &config.notifications, &background);
     tracing::info!(addr = %config.server.addr, "listening");
     let (listener, failure) = match server::listen(&config.server.addr).await {
         Ok(listener) => (Some(listener), None),
         Err(error) => (None, Some(ServeFailure::Listen(error))),
     };
-    let controller = Controller::start(services, checks, &routes, listener);
+    let controller = Controller::start(services, notifier, checks, &routes, listener);
     let failure = if failure.is_some() {
         failure
     } else {
@@ -439,7 +452,7 @@ fn services(
     clients: &Resolver,
     sinks: Option<SinkAuditor>,
     registry: &crate::image::registry::Client,
-) -> Services {
+) -> (Services, Arc<crate::notify::Notifier>) {
     let core = Core::new(
         database,
         clock,
@@ -452,6 +465,13 @@ fn services(
     );
     let engine = Arc::new(images::engine(config, database, registry, &core.bus, clock));
     let (runner, scheduler, refresher) = maintenance(config, &core, database, &engine, clock);
+    let notifier = Arc::new(notifications::notifier(
+        &core.bus,
+        &config.notifications,
+        database,
+        Arc::new(metrics::Noop),
+        clock,
+    ));
     let Core {
         bus,
         hub,
@@ -507,7 +527,21 @@ fn services(
         body::DEADLINE,
     );
     let planner = runner.clone();
-    Services {
+    // Taken here, as Go's newControllerStatus does: the moment the controller became able to
+    // serve, which is what an uptime read off the status endpoint should mean.
+    let controller_status = api::controller_status::Handler::new(
+        Arc::new(database.clone()),
+        auditor.clone(),
+        clock.now(),
+        Arc::clone(clock),
+    );
+    let services = Services {
+        controller_status,
+        server_info: crate::http::meta::ServerInfo::new(
+            &config.auth,
+            config.image.update_policy,
+            images::registry_hosts(config),
+        ),
         images,
         jobs,
         runner,
@@ -555,6 +589,12 @@ fn services(
         .with_auditor(auditor.clone())
         .with_refresher(refresher),
         audit: api::audit::Handler::new(database.clone(), Arc::clone(clock)),
+        problems: api::problems::Handler::new(
+            database.clone(),
+            config.image.label_defaults(),
+            api::problems::Thresholds::from(&config.telemetry),
+            Arc::clone(clock),
+        ),
         quarantines: api::quarantines::Handler::new(
             database.clone(),
             Arc::clone(&publisher),
@@ -583,7 +623,8 @@ fn services(
         tickets: stream::Tickets::new(tickets_store.clone(), body::DEADLINE),
         events: stream::Events::new(bus, Arc::clone(clock)),
         tickets_store,
-    }
+    };
+    (services, notifier)
 }
 
 /// Marks offline every agent a previous process left online (`ReconcileAgentLiveness`). Only
@@ -626,6 +667,8 @@ struct Controller {
     auditor: Option<Auditor>,
     /// The maintenance scheduler, stopped after the terminals.
     scheduler: Option<Arc<Scheduler>>,
+    /// The notification engine, stopped after the maintenance.
+    notifier: Option<Arc<crate::notify::Notifier>>,
 }
 
 impl Controller {
@@ -633,6 +676,7 @@ impl Controller {
     /// opened (`ListenAndServe`); without one, the shutdown sequence still settles the rest.
     fn start(
         services: Services,
+        notifier: Arc<crate::notify::Notifier>,
         checks: Authenticator,
         routes: &TableOptions,
         listener: Option<TcpListener>,
@@ -654,6 +698,7 @@ impl Controller {
             terminal: Some(terminal),
             auditor: Some(auditor),
             scheduler: Some(scheduler),
+            notifier: Some(notifier),
         }
     }
 
@@ -695,8 +740,15 @@ impl Target for Controller {
         }
     }
 
-    fn stop_notifications(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
-        ready(())
+    /// Unsubscribes the notification engine and lets its flap timers and queued records finish,
+    /// up to `deadline` (`StopNotifications`).
+    fn stop_notifications(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
+        let notifier = self.notifier.clone();
+        async move {
+            if let Some(notifier) = notifier {
+                notifier.stop(deadline).await;
+            }
+        }
     }
 
     async fn shutdown_http(&self, deadline: Instant) -> Result<(), StepError> {

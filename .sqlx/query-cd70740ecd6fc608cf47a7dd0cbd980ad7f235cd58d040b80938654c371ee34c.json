@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO notification_dispatches (\n             event, severity, target_type, target_id, channel, outcome, error_class, summary,\n             dispatched_at\n         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "cd70740ecd6fc608cf47a7dd0cbd980ad7f235cd58d040b80938654c371ee34c"
+}

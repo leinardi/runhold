@@ -169,3 +169,40 @@ async fn an_orphaned_run_is_failed() {
     assert_eq!(read.status, "failed");
     assert_eq!(read.ended_at, Some(now + SignedDuration::from_mins(1)));
 }
+
+/// The latest run of one type is the last inserted, whatever its outcome; none before one ran.
+#[tokio::test]
+async fn the_latest_run_of_a_type_is_the_last_inserted() {
+    let db = testing::memory().await;
+    assert!(
+        latest_ops_run_by_job_type(&db, "scan")
+            .await
+            .expect("latest")
+            .is_none()
+    );
+    let begin = at(1_767_225_600);
+    for (run_id, job_name, job_type, offset) in [
+        ("scan-1", "image-scan", "scan", 0),
+        ("scan-2", "image-scan", "scan", 60),
+        ("refresh-1", "digest-refresh", "digest_refresh", 120),
+    ] {
+        insert_ops_run(
+            &db,
+            &started(
+                run_id,
+                job_name,
+                job_type,
+                "failed",
+                begin + SignedDuration::from_secs(offset),
+            ),
+        )
+        .await
+        .expect("insert");
+    }
+    let latest = latest_ops_run_by_job_type(&db, "scan")
+        .await
+        .expect("latest")
+        .expect("a scan");
+    assert_eq!(latest.run_id, "scan-2");
+    assert_eq!(latest.status, "failed");
+}

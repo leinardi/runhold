@@ -21,13 +21,14 @@
 //!
 //! It holds the wire envelope `{type,id,ts,payload}`, every message and payload and
 //! `PROTOCOL_VERSION` ([`wire`]), Go's JSON encoding of them ([`go_json`]), and the vocabulary both
-//! binaries share: the labels ([`labels`]), image references ([`image`]), platforms
-//! ([`platform`]), registry hosts ([`registry`]), the bounds and sanitizing of a Compose project
-//! set ([`compose_decl`]), the Compose refresh outcome matrix ([`compose_outcome`]) and argv
-//! ([`compose_argv`]), Go's path text ([`go_path`]), the redaction of free text and inspect
-//! documents ([`redact`]), and whether Runhold supports removing a resource ([`removal`]). It links
-//! no async runtime, no Docker SDK and no database.
+//! binaries share: their build stamp ([`buildinfo`]), the labels ([`labels`]), image references
+//! ([`image`]), platforms ([`platform`]), registry hosts ([`registry`]), the bounds and
+//! sanitizing of a Compose project set ([`compose_decl`]), the Compose refresh outcome matrix
+//! ([`compose_outcome`]) and argv ([`compose_argv`]), Go's path text ([`go_path`]), the redaction
+//! of free text and inspect documents ([`redact`]), and whether Runhold supports removing a
+//! resource ([`removal`]). It links no async runtime, no Docker SDK and no database.
 
+pub mod buildinfo;
 pub mod compose_argv;
 pub mod compose_decl;
 pub mod compose_outcome;

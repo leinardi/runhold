@@ -560,13 +560,7 @@ fn the_incomplete_record_is_the_one_exception() {
 
 /// The routes still pending, by the phase that ports each. A phase that ports a route removes
 /// its line here; nothing may be added, and M5 ends with the list empty (decision 5).
-const PENDING: &[(&str, &str, Phase)] = &[
-    ("GET", "/metrics", Phase::M5),
-    ("GET", "/api/controller/status", Phase::M5),
-    ("GET", "/api/problems", Phase::M5),
-    ("GET", "/api/server/info", Phase::M5),
-    ("*", "/*", Phase::M5),
-];
+const PENDING: &[(&str, &str, Phase)] = &[("GET", "/metrics", Phase::M5), ("*", "/*", Phase::M5)];
 
 /// The pending routes are exactly [`PENDING`], so the list can only shrink as phases port them.
 #[test]
@@ -584,6 +578,8 @@ fn the_pending_routes_are_the_listed_ones() {
             Handler::Healthz
             | Handler::Readyz
             | Handler::Me
+            | Handler::ControllerStatus
+            | Handler::ServerInfo
             | Handler::AgentsEnroll
             | Handler::AgentsConnect
             | Handler::StreamEvents
@@ -616,6 +612,7 @@ fn the_pending_routes_are_the_listed_ones() {
             | Handler::AuditExport
             | Handler::AuditGet
             | Handler::QuarantinesList
+            | Handler::ProblemsList
             | Handler::QuarantinesAcknowledge
             | Handler::JobsList
             | Handler::JobsRun
@@ -640,19 +637,16 @@ fn the_pending_routes_are_the_listed_ones() {
     assert_eq!(pending, listed);
 }
 
-/// A pending route answers 501 `not_implemented`, but only after its group's checks: an admin
-/// route refuses a viewer first.
+/// A pending route answers 501 `not_implemented`. Since M5 phase 11 no protected route is
+/// pending, so the order against a group's checks has no route left to show it; the SPA
+/// catch-all, public, answers the 501 to any caller.
 #[tokio::test]
-async fn a_pending_route_answers_501_after_its_group() {
-    let router = open_router(&TableOptions::default());
-    let answer = call(&router, "GET", "/api/server/info").await;
-    assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
-    assert_eq!(answer.code(), "not_implemented");
-    assert_eq!(answer.header("cache-control"), "no-store");
-
-    let closed = router_closed();
-    let answer = call(&closed, "GET", "/api/server/info").await;
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+async fn a_pending_route_answers_501() {
+    for router in [open_router(&TableOptions::default()), router_closed()] {
+        let answer = call(&router, "GET", "/workloads").await;
+        assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
+        assert_eq!(answer.code(), "not_implemented");
+    }
 }
 
 fn router_closed() -> axum::Router {

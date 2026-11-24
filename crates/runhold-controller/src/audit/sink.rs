@@ -48,6 +48,7 @@ mod webhook;
 mod tests;
 
 pub use syslog::{SyslogSink, parse_syslog_address};
+pub(crate) use webhook::error_text;
 pub use webhook::{WebhookSink, redact_url};
 
 /// Each sink's queue (`sinkQueueSize`).

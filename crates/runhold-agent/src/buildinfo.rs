@@ -18,17 +18,6 @@
  */
 
 //! What this binary says it is (`internal/buildinfo`), so the console can compare the agent's
-//! build with the controller's.
+//! build with the controller's: the stamp both binaries share, [`runhold_protocol::buildinfo`].
 
-/// What a build without a stamped version reports.
-const DEVEL_VERSION: &str = "devel";
-
-/// The version stamped at build time through `RUNHOLD_VERSION`, else `devel`. Go falls back to
-/// the module version or VCS revision its toolchain recorded; cargo records neither.
-#[must_use]
-pub const fn version() -> &'static str {
-    match option_env!("RUNHOLD_VERSION") {
-        Some(version) if !version.is_empty() => version,
-        _ => DEVEL_VERSION,
-    }
-}
+pub use runhold_protocol::buildinfo::version;

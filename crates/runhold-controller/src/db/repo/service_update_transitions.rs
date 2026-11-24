@@ -130,3 +130,22 @@ pub async fn list_service_update_transitions_by_service(
         })
         .collect()
 }
+
+/// Removes the transitions recorded before `cutoff` (`DeleteStaleServiceUpdateTransitions`).
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn delete_stale_service_update_transitions(
+    db: impl SqliteExecutor<'_>,
+    cutoff: Timestamp,
+) -> Result<(), sqlx::Error> {
+    let cutoff = stamp::rfc3339_fixed_nanos(cutoff);
+    sqlx::query!(
+        "DELETE FROM service_update_transitions WHERE occurred_at < ?",
+        cutoff
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

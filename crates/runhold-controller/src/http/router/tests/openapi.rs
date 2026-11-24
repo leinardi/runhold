@@ -272,3 +272,51 @@ fn an_undeclared_key_fails_the_keys_check() {
         .expect("an operation");
     assert_eq!(keys, ["$[0].swarmTaskId"]);
 }
+
+/// `GET /api/server/info` in the two modes that add a list, each answer valid for its schema and
+/// carrying no undeclared key.
+#[tokio::test]
+async fn the_server_info_answers_as_the_contract_says() {
+    use crate::config::{ApiToken, AuthMode, ControllerConfig, UpdatePolicy};
+    for mode in [AuthMode::ReverseProxy, AuthMode::ApiTokens, AuthMode::None] {
+        let mut auth = ControllerConfig::default().auth;
+        auth.mode = mode;
+        auth.reverse_proxy.role_map = [("alice".to_owned(), "admin".to_owned())].into();
+        auth.api_tokens = vec![ApiToken {
+            name: "ci".to_owned(),
+            role: "viewer".to_owned(),
+            token_file: "/run/secrets/ci".into(),
+        }];
+        let mut services = Services::detached();
+        services.server_info = crate::http::meta::ServerInfo::new(
+            &auth,
+            Some(UpdatePolicy::Disabled),
+            vec!["ghcr.io".to_owned()],
+        );
+        let app = App::new(route_table(&spec_options()), Authenticator::None, services);
+        let expected = Expected::of(&app);
+        let router = checked(app);
+        // `checked` fails the test on an answer the contract refuses.
+        let answer = call(&router, "GET", "/api/server/info").await;
+        assert_eq!(answer.status, StatusCode::OK, "{mode:?}: {answer:?}");
+        let request_headers = HeaderMap::new();
+        let undeclared = expected
+            .with_options(|options| {
+                contract::Contract::repository().undeclared_keys(
+                    &contract::Request {
+                        method: "GET",
+                        path: "/api/server/info",
+                        headers: &request_headers,
+                    },
+                    &contract::Response {
+                        status: answer.status.as_u16(),
+                        headers: &answer.headers,
+                        body: answer.body.as_bytes(),
+                    },
+                    options,
+                )
+            })
+            .unwrap_or_else(|violation| panic!("{violation}"));
+        assert!(undeclared.is_empty(), "{mode:?}: {undeclared:?}");
+    }
+}
