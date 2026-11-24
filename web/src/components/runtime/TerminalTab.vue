@@ -21,7 +21,8 @@
 import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2 } from '@lucide/vue'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import AppSheetContent from '@/components/AppSheetContent.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 
@@ -114,7 +115,7 @@ function selectReplica(containerId: string) {
           <!-- Geometry as utilities rather than a scoped rule: the sheet's content is
                teleported to the body and never carries this component's scope id, so a
                scoped selector would match nothing. -->
-          <SheetContent
+          <AppSheetContent
             side="bottom"
             class="top-0 h-dvh flex flex-col"
           >
@@ -139,7 +140,7 @@ function selectReplica(containerId: string) {
                 </button>
               </li>
             </ul>
-          </SheetContent>
+          </AppSheetContent>
         </Sheet>
       </div>
       <div

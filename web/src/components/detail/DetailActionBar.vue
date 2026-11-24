@@ -37,7 +37,8 @@ import { ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import AppSheetContent from '@/components/AppSheetContent.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { keepRuntimePanelFocus } from '@/composables/useRuntimePanel'
 
@@ -125,7 +126,7 @@ watchEffect((onCleanup) => {
               {{ t('detail.actions.more') }}
             </Button>
           </SheetTrigger>
-          <SheetContent
+          <AppSheetContent
             side="bottom"
             class="detail-actionsheet"
             @close-auto-focus="keepRuntimePanelFocus"
@@ -142,7 +143,7 @@ watchEffect((onCleanup) => {
             >
               <slot />
             </div>
-          </SheetContent>
+          </AppSheetContent>
         </Sheet>
       </div>
     </Teleport>

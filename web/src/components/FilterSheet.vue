@@ -35,7 +35,8 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SlidersHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import AppSheetContent from '@/components/AppSheetContent.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 
@@ -80,7 +81,7 @@ const swipe = useSwipeDismiss(close)
             : t('common.filters.trigger') }}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom">
+      <AppSheetContent side="bottom">
         <SheetHeader
           class="filtersheet__header"
           v-on="swipe.handlers"
@@ -105,7 +106,7 @@ const swipe = useSwipeDismiss(close)
         >
           {{ t('common.filters.done') }}
         </Button>
-      </SheetContent>
+      </AppSheetContent>
     </Sheet>
   </template>
 </template>
