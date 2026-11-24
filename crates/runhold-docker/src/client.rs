@@ -22,10 +22,11 @@
 //! enforces, the version negotiated with the engine as moby's client negotiates it, and the reads
 //! every other module sends through it.
 
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use clock::Clock;
-use docker_client::{Config, raw_get, raw_request, raw_spec};
+use docker_client::{Config, Limits, raw_get, raw_request, raw_spec};
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
 
@@ -39,6 +40,24 @@ pub const MAX_API_VERSION: &str = "1.56";
 
 /// The socket moby's client uses when `DOCKER_HOST` is unset.
 const DEFAULT_DOCKER_HOST: &str = "unix:///var/run/docker.sock";
+
+/// The most of one whole body docker-client reads for runhold, which reads everything through it
+/// (`raw_get`, `raw_request`, `raw_spec`): `/tasks` with task history, `/services?status=true`,
+/// `/containers/json?all=1`, verbose `/system/df` and `/images/json`. `/tasks` keeps up to five
+/// history tasks per slot at 2-4 KiB each, so 64 MiB is reached at roughly 3-4k slots; an
+/// oversized answer fails the baseline and the periodic snapshot, so the bound is generous.
+const RESPONSE_BODY: NonZeroUsize = NonZeroUsize::new(256 * 1024 * 1024).unwrap();
+/// The most of one `/events` record, every byte before its newline counted.
+const EVENT_RECORD: NonZeroUsize = NonZeroUsize::new(1024 * 1024).unwrap();
+/// The most of one frame of container and service logs.
+const OUTPUT_FRAME: NonZeroUsize = NonZeroUsize::new(16 * 1024 * 1024).unwrap();
+
+/// What docker-client's own calls may buffer from the engine, for every client of runhold.
+pub(crate) const LIMITS: Limits = Limits {
+    response_body: RESPONSE_BODY,
+    event_record: EVENT_RECORD,
+    output_frame: OUTPUT_FRAME,
+};
 
 /// The Docker client every `runhold-docker` call goes through (`dockerclient.Client`).
 pub struct Client {
@@ -82,13 +101,16 @@ impl Client {
             Some(raw) => api_version_from_env(&raw)?,
             None => None,
         };
-        let config = Config::from_env(|name| {
-            if name == "DOCKER_API_VERSION" {
-                pinned.clone()
-            } else {
-                getenv(name)
-            }
-        })
+        let config = Config::from_env(
+            |name| {
+                if name == "DOCKER_API_VERSION" {
+                    pinned.clone()
+                } else {
+                    getenv(name)
+                }
+            },
+            LIMITS,
+        )
         .map_err(|error| create_error(&error))?
         .user_agent(user_agent());
         if let Some(host) = getenv("DOCKER_HOST")

@@ -119,8 +119,8 @@ Go files above about 600 lines are split by responsibility, not carried over who
 Each crate is added in the commit that first needs it, with its version pinned in `Cargo.toml` and
 `Cargo.lock` and checked by `cargo deny`. rust-common is pinned by its release tag (`v1.3.0` from
 M2, `v1.3.1` from M3 with findings 33 and 37, `v1.4.0` from M3 phase 2 with findings 50 and 55,
-`v1.5.0` from M3 phase 3, `v2.0.0` from the M3 follow-ups, finding 99) with `version` its
-`<major>.<minor>`.
+`v1.5.0` from M3 phase 3, `v2.0.0` from the M3 follow-ups, finding 99, `v3.0.0` for docker-client's
+read limits) with `version` its `<major>.<minor>`.
 
 | Concern | Go | Rust |
 | --- | --- | --- |

@@ -198,7 +198,7 @@ impl Source {
         } else {
             Framing::Raw
         };
-        let mut demuxer = Demuxer::new(framing);
+        let mut demuxer = Demuxer::new(framing, crate::client::LIMITS.output_frame);
         demuxer.push(bytes);
         let mut items = Vec::new();
         loop {
