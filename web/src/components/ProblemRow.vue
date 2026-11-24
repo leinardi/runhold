@@ -157,10 +157,12 @@ const since = computed(() => {
   overflow-wrap: anywhere;
 }
 
-/* Wraps rather than truncating: the actionable end of an error is usually its last words. */
+/* Wraps rather than truncating: the actionable end of an error is usually its last words. It
+   breaks anywhere too, since a registry URL has no space to wrap at and ran under the tag. */
 .prob-main__dt {
   font-size: var(--text-caption);
   color: var(--fg-subtle);
+  overflow-wrap: anywhere;
 }
 
 .prob-tag {

@@ -109,6 +109,12 @@ describe('ProblemRow styles', () => {
     expect(name).not.toContain('nowrap')
   })
 
+  // QA-148: an unbreakable URL in the detail ran under the kind tag on a phone.
+  it('wraps the detail anywhere', () => {
+    const detail = /\.prob-main__dt \{([^}]*)\}/.exec(source)?.[1] ?? ''
+    expect(detail).toContain('overflow-wrap: anywhere')
+  })
+
   // QA-110: a problem row's height follows the density setting.
   it('pads the row by the density token', () => {
     expect(source).toMatch(/\.prob-row \{[^}]*padding: calc\(var\(--density-cell-padding-y\)/)
