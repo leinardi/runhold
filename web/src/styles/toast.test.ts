@@ -37,6 +37,17 @@ describe('toast close button', () => {
   })
 })
 
+// QA-152: on a phone the cross is a 44 px target in the corner, and the room kept for it grows to
+// its 48 px reach plus a gap.
+describe('toast close button on a phone', () => {
+  const phone = mainCss.slice(mainCss.indexOf('@media (max-width: 768px) {\n  .toaster'))
+
+  it('makes the close cross 44px and keeps the content clear of it', () => {
+    expect(phone).toMatch(/\[data-sonner-toast\]:has\(\[data-close-button\]\) \{\s*padding-right: calc\(var\(--space-12\) \+ var\(--space-2\)\) !important;/)
+    expect(phone).toMatch(/\.toaster \[data-close-button\] \{[^}]*width: 44px !important;\s*height: 44px !important;/)
+  })
+})
+
 // QA-116: on a phone a detail page's action bar is fixed to the bottom, and a toast covered it.
 // Toasts end above the bar, measured by the same height the page's own padding uses.
 describe('toasts over the fixed action bar', () => {

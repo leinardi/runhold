@@ -537,6 +537,19 @@
   }
 }
 
+/* Phone tap targets: 44 px, the viewports.md minimum, for row actions (tables, the pager) and card
+   actions. The vendored button's card-action variant is 36 px; two classes outrank its one wherever
+   the stylesheets load, so every card (CardActionBtn, the workload card's More actions, the node
+   card's) grows without a change to the vendored file. */
+@media (max-width: 768px) {
+  .iconact,
+  .cardact,
+  .dl-btn.dl-btn-card-action {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* Touch-friendly card action button (≥36px hit area). */
 .cardact {
   width: 36px;

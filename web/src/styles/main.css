@@ -212,6 +212,22 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   border-radius: var(--radius-sm) !important;
 }
 
+/* Phone: the cross becomes a 44 px target (viewports.md). It moves out to the corner so the icon
+   stays about where it was, and the room kept for it grows to the target's 48 px reach plus a gap,
+   so neither a long title nor the "View in activity" action runs under it. */
+@media (max-width: 768px) {
+  .toaster [data-sonner-toast]:has([data-close-button]) {
+    padding-right: calc(var(--space-12) + var(--space-2)) !important;
+  }
+
+  .toaster [data-close-button] {
+    top: var(--space-1) !important;
+    right: var(--space-1) !important;
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
 /* =========================================================================
    Detail page primitives — ported from docs/design_system/ui_kits/console/console.css
    ========================================================================= */

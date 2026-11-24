@@ -327,7 +327,41 @@
    a custom property cannot be read in a media condition. */
 @media (max-width: 768px) {
   .runtime-tab {
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 var(--space-2);
+  }
+
+  /* Phone tap targets: 44 px, the viewports.md minimum, for the header's buttons and every control
+     a tab puts in its toolbar (Live tail, the order toggle, the range picker, display options,
+     Pretty/Raw, Copy JSON). min-height and min-width win over the fixed sizes those controls set. */
+  .runtime-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .runtime-toolbar :is(button, select) {
+    min-height: 44px;
+  }
+
+  .runtime-toolbar .dl-btn-icon {
+    min-width: 44px;
+  }
+
+  /* The logs search box: the field fills the box's height, so a tap above or below the text lands
+     in it. */
+  .runtime-toolbar .search-input {
+    min-height: 44px;
+  }
+
+  .runtime-toolbar .search-input__field {
+    align-self: stretch;
+  }
+
+  /* The Terminal tab's session bar (Override…, End session). Set here, from outside, because
+     TerminalSession.vue is over the line budget. */
+  .sess-bar button {
+    min-height: 44px;
   }
 }
 

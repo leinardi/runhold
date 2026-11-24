@@ -99,4 +99,22 @@
   .runtime-toolbar {
     flex-wrap: wrap;
   }
+
+  /* A tap on a label's padding focuses its select without opening the picker, so on a phone the
+     select itself fills the 44 px box. Its prefix (the "task" word, the line-limit icon) goes: the
+     select keeps its aria-label, and its value ("All tasks", "100 lines") names what it picks. */
+  .logs-select {
+    height: auto;
+    padding: 0;
+  }
+
+  .logs-select > :not(select) {
+    display: none;
+  }
+
+  .logs-select select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-2-5);
+  }
 }

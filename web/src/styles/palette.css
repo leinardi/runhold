@@ -238,4 +238,9 @@
   .pal-close {
     display: inline-flex;
   }
+
+  /* A result is a tap target here: 44 px, the viewports.md minimum. */
+  .pal-item {
+    height: 44px;
+  }
 }

@@ -173,7 +173,7 @@ and audit recording passed their exercised paths.
 
 | ID | Finding | Location | Status |
 | --- | --- | --- | --- |
-| QA-139 | At 390 and 768 widths, workload card Logs/Restart/More actions are 36×36; Compose bulk Restart/Stop/Remove controls are only 26 px high. Actions work and confirm, but touch targets fall below the 44 px mobile minimum in [Viewports](../../features/ui/viewports.md), lines 143–146. Measured in both themes/densities. | `CardActionBtn.vue:50-67`, `InstancesSection.vue:610-620,674-683`; use composition, not edits to vendored buttons | Open |
+| QA-139 | At 390 and 768 widths, workload card Logs/Restart/More actions are 36×36; Compose bulk Restart/Stop/Remove controls are only 26 px high. Actions work and confirm, but touch targets fall below the 44 px mobile minimum in [Viewports](../../features/ui/viewports.md), lines 143–146. Measured in both themes/densities. | `CardActionBtn.vue:50-67`, `InstancesSection.vue:610-620,674-683`; use composition, not edits to vendored buttons | Partly fixed: the card actions are 44×44 at ≤ 768 px since QA-152 (2026-11-24); the Compose bulk controls are still 26 px. |
 
 ## Previous findings and fixes rechecked
 

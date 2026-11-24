@@ -261,4 +261,22 @@ const { locale, setLocale } = useLocale()
   transform: translateX(18px);
   background: var(--fg-on-solid);
 }
+
+/* Phone tap targets: 44 px, the viewports.md minimum. The switch keeps its look; an invisible box
+   centred on it takes the taps around it. */
+@media (max-width: 768px) {
+  .seg-btn {
+    min-height: 44px;
+  }
+
+  .switch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
 </style>

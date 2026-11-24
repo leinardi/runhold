@@ -147,4 +147,11 @@ const emit = defineEmits<{
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* A phone's tap target: 44 px, the viewports.md minimum. */
+@media (max-width: 768px) {
+  .empty-state__cta {
+    min-height: 44px;
+  }
+}
 </style>

@@ -189,6 +189,7 @@ async function confirmRun(optIn: boolean) {
       >
         <Button
           size="sm"
+          class="maint-act"
           aria-disabled="true"
           :aria-describedby="describedBy"
         >
@@ -202,6 +203,7 @@ async function confirmRun(optIn: boolean) {
       <Button
         v-else
         size="sm"
+        class="maint-act"
         :disabled="runPhase === 'running'"
         :aria-busy="runPhase === 'running'"
         @click="requestRun"
@@ -236,6 +238,7 @@ async function confirmRun(optIn: boolean) {
         <Button
           variant="secondary"
           size="sm"
+          class="maint-act"
           aria-disabled="true"
           :aria-describedby="describedBy"
         >
@@ -250,6 +253,7 @@ async function confirmRun(optIn: boolean) {
         v-else
         variant="secondary"
         size="sm"
+        class="maint-act"
         @click="emit('dryRun', job)"
       >
         <FlaskConical
@@ -361,5 +365,12 @@ async function confirmRun(optIn: boolean) {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* Run now and Dry run are small buttons; on a phone each is a 44 px tap target (viewports.md). */
+@media (max-width: 768px) {
+  .maint-act {
+    min-height: 44px;
+  }
 }
 </style>
