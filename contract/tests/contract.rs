@@ -368,30 +368,17 @@ fn the_debug_route_needs_the_flag() {
     assert!(wrong.validate(&on).is_err(), "the local schema is closed");
 }
 
-/// A 501 is accepted only for a route on the pending list.
+/// A 501 is no answer the contract documents: no route is pending once the port is complete.
 #[test]
-fn a_501_needs_the_pending_list() {
-    let pending = Exchange::new(
+fn a_501_is_refused() {
+    let api = Exchange::new(
         "GET",
         "/api/services",
         501,
         &[JSON, NO_STORE],
         r#"{"code":"not_implemented","message":"not implemented yet"}"#,
     );
-    assert!(pending.validate(&Options::default()).is_err());
-    let listed = [("GET", "/api/services")];
-    let options = Options {
-        pending: &listed,
-        ..Options::default()
-    };
-    assert_eq!(
-        pending.validate(&options),
-        Ok(Rule::Pending {
-            method: "GET".to_owned(),
-            pattern: "/api/services".to_owned(),
-        })
-    );
-    // The SPA catch-all, pending as `* /*`.
+    assert!(api.validate(&Options::default()).is_err());
     let spa = Exchange::new(
         "GET",
         "/",
@@ -400,14 +387,6 @@ fn a_501_needs_the_pending_list() {
         r#"{"code":"not_implemented","message":"not implemented yet"}"#,
     );
     assert!(spa.validate(&Options::default()).is_err());
-    let catch_all = [("*", "/*")];
-    assert!(
-        spa.validate(&Options {
-            pending: &catch_all,
-            ..Options::default()
-        })
-        .is_ok()
-    );
 }
 
 /// A JSON 405 without its `Allow` is refused.

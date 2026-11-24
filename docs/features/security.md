@@ -345,7 +345,10 @@ of record — the local `audit_events` table remains the durable one.
 
 > **Rust port.** The Rust controller's `/readyz` `lastError` keeps Go's prefix but carries the
 > Rust HTTP client's or runtime's error after it, `lastAttempt` is in UTC, and at shutdown a
-> delivery still in flight is interrupted 100 ms before the drain deadline (difference 25).
+> delivery still in flight is interrupted 100 ms before the drain deadline (difference 25). The
+> notification channels' failures in the notifier's warn log follow the same rule: Go's prefixes
+> and timeout texts, then the Rust HTTP or SMTP client's wording for a connection or TLS failure,
+> and the operating system's for a secret file that cannot be read.
 
 ## Related
 

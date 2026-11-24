@@ -247,7 +247,11 @@ async fn serve(
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
     let registry = images::build_registry(config, database, &clock)?;
-    let (services, notifier) = services(config, &clock, database, &clients, sinks, &registry);
+    // Recorded always, as Go's collectors register at init; served only when enabled.
+    let recorder = Arc::new(metrics::Prometheus::new());
+    let (services, notifier) = services(
+        config, &clock, database, &clients, sinks, &registry, recorder,
+    );
     let dispatcher = services.dispatcher.clone();
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
@@ -330,25 +334,27 @@ pub(crate) struct Core {
     pub(crate) publisher: Arc<dyn AuditPublisher>,
     pub(crate) tracker: Tracker,
     pub(crate) dispatcher: Dispatcher,
+    pub(crate) metrics: Arc<dyn metrics::Recorder>,
 }
 
 impl Core {
     /// [`Core`] as `server.New` builds it: the hub probing each session at `ping`'s cadence,
     /// and the auditor (the database, `sinks` and the bus) behind the dispatcher, admitted by
-    /// `tracker`.
+    /// `tracker`; the hub and the dispatcher count into `metrics`.
     pub(crate) fn new(
         database: &SqlitePool,
         clock: &Arc<dyn Clock>,
         ping: PingConfig,
         sinks: Option<SinkAuditor>,
         tracker: Tracker,
+        metrics: Arc<dyn metrics::Recorder>,
     ) -> Self {
         let bus = Bus::new();
         let hub = Hub::new(
             database.clone(),
             Some(bus.clone()),
             Arc::clone(clock),
-            Arc::new(metrics::Noop),
+            Arc::clone(&metrics),
             ping,
         );
         let auditor = Auditor::new(database.clone(), Some(bus.clone()), sinks);
@@ -358,7 +364,7 @@ impl Core {
             database.clone(),
             Arc::clone(&publisher),
             tracker.clone(),
-            Arc::new(metrics::Noop),
+            Arc::clone(&metrics),
             Arc::clone(clock),
         );
         Self {
@@ -368,6 +374,7 @@ impl Core {
             publisher,
             tracker,
             dispatcher,
+            metrics,
         }
     }
 }
@@ -430,10 +437,10 @@ pub(crate) fn maintenance_engines(
         checker: Arc::clone(engine) as Arc<dyn Checker>,
         dispatch: Arc::clone(&dispatch),
         bus: Some(core.bus.clone()),
-        metrics: Arc::new(metrics::Noop),
+        metrics: Arc::clone(&core.metrics),
         clock: Arc::clone(clock),
     });
-    let pruner = Pruner::new(dispatch, Arc::new(metrics::Noop));
+    let pruner = Pruner::new(dispatch, Arc::clone(&core.metrics));
     (refresher, pruner)
 }
 
@@ -452,6 +459,7 @@ fn services(
     clients: &Resolver,
     sinks: Option<SinkAuditor>,
     registry: &crate::image::registry::Client,
+    recorder: Arc<metrics::Prometheus>,
 ) -> (Services, Arc<crate::notify::Notifier>) {
     let core = Core::new(
         database,
@@ -462,14 +470,22 @@ fn services(
         ),
         sinks,
         Tracker::new(),
+        Arc::clone(&recorder) as Arc<dyn metrics::Recorder>,
     );
-    let engine = Arc::new(images::engine(config, database, registry, &core.bus, clock));
+    let engine = Arc::new(images::engine(
+        config,
+        database,
+        registry,
+        &core.bus,
+        clock,
+        Arc::clone(&core.metrics),
+    ));
     let (runner, scheduler, refresher) = maintenance(config, &core, database, &engine, clock);
     let notifier = Arc::new(notifications::notifier(
         &core.bus,
         &config.notifications,
         database,
-        Arc::new(metrics::Noop),
+        Arc::clone(&core.metrics),
         clock,
     ));
     let Core {
@@ -479,6 +495,7 @@ fn services(
         publisher,
         tracker,
         dispatcher,
+        metrics,
     } = core;
     let tickets_store = wsticket::Store::new(Arc::clone(clock));
     let terminals = terminal::Manager::new(
@@ -488,7 +505,7 @@ fn services(
         Some(bus.clone()),
         config.terminal.clone(),
         Arc::clone(clock),
-        Arc::new(metrics::Noop),
+        metrics,
     );
     let projector = Projector::new(
         database.clone(),
@@ -623,6 +640,8 @@ fn services(
         tickets: stream::Tickets::new(tickets_store.clone(), body::DEADLINE),
         events: stream::Events::new(bus, Arc::clone(clock)),
         tickets_store,
+        metrics: recorder,
+        spa: crate::http::spa::Spa::embedded(),
     };
     (services, notifier)
 }

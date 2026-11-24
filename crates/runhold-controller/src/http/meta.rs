@@ -20,7 +20,8 @@
 
 //! The probes, the caller's own identity, the sanitized server configuration and the debug audit
 //! write (`meta_handlers.go`): `/healthz` with Go's fixed body, `/readyz` with each audit sink's
-//! state, `/api/me`, `/api/server/info`, and the test-only `POST /api/_debug/audit`.
+//! state, `/api/me`, `/api/server/info`, and the test-only `POST /api/_debug/audit`; and the
+//! Prometheus endpoint (`promhttp.Handler` in `router.go`).
 
 use std::collections::BTreeMap;
 
@@ -51,6 +52,17 @@ pub(super) fn healthz() -> Response {
     response
         .headers_mut()
         .insert(CONTENT_TYPE, HeaderValue::from_static(CONTENT_TYPE_JSON));
+    response
+}
+
+/// `GET` at `metrics.prometheus.path`: the families as OpenMetrics text (difference 6).
+pub(super) fn metrics(recorder: &crate::metrics::Prometheus) -> Response {
+    let exposition = recorder.exposition();
+    let mut response = Response::new(Body::from(exposition.body));
+    response.headers_mut().insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static(exposition.content_type),
+    );
     response
 }
 

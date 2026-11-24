@@ -20,14 +20,14 @@
 
 //! The HTTP surface (`internal/server`): the route table and its router, the middleware in Go's
 //! order, authentication per mode and the CSRF rule, the capped body reader, the WebSocket
-//! upgrade, and service-kit's server with the controller's settings.
+//! upgrade, the embedded SPA, and service-kit's server with the controller's settings.
 //!
 //! The pieces, outermost first, as `buildRouter` stacks them:
 //!
 //! 1. [`middleware`]: the request ID, panic recovery and the security headers on every answer,
 //!    then `GET` for `HEAD`, and under `/api` `Cache-Control: no-store` and the JSON 404 and 405;
 //! 2. [`router`]: the route table, each route in its Go group (public, ticket, protected, admin,
-//!    or the SPA catch-all), every Go route listed, the ones a later phase ports answering 501;
+//!    or the SPA catch-all), every Go route listed and served;
 //! 3. [`auth`]: the configured mode's check, then the CSRF header rule for ambient credentials,
 //!    then the group's role.
 //!
@@ -39,6 +39,7 @@ pub mod body;
 pub mod middleware;
 pub mod router;
 pub mod server;
+pub mod spa;
 pub mod upgrade;
 
 pub mod meta;

@@ -106,6 +106,10 @@ pub struct Services {
     pub dispatcher: crate::dispatcher::Dispatcher,
     /// The controller's clock.
     pub clock: std::sync::Arc<dyn clock::Clock>,
+    /// The Prometheus families every subsystem records into, which `/metrics` exposes.
+    pub metrics: std::sync::Arc<crate::metrics::Prometheus>,
+    /// The SPA the catch-all serves.
+    pub spa: crate::http::spa::Spa,
 }
 
 /// The four removable resource kinds' handlers (networks, volumes, configs and secrets), over one
@@ -189,12 +193,14 @@ impl Services {
             publisher,
             tracker,
             dispatcher,
+            metrics: _,
         } = crate::controller::Core::new(
             &db,
             &clock,
             crate::hub::PingConfig::default(),
             None,
             tracker,
+            Arc::new(crate::metrics::Noop),
         );
         let tickets_store = crate::wsticket::Store::new(Arc::clone(&clock));
         let quarantines = quarantines::Handler::new(
@@ -388,6 +394,8 @@ impl Services {
             events: stream::Events::new(bus, Arc::clone(&clock)),
             tickets_store,
             clock,
+            metrics: Arc::new(crate::metrics::Prometheus::new()),
+            spa: crate::http::spa::Spa::new(&crate::http::spa::tests::TEST_DIST),
         }
     }
 

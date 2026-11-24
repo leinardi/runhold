@@ -63,6 +63,13 @@ Future:
 All four channels ship as of v0.4c; `configuration.md` shows the configuration keys for email,
 webhook, Gotify, and Apprise.
 
+> **Rust implementation (from the cutover):** the email channel requires TLS. A server that does
+> not offer STARTTLS is refused after its greeting, before any password, address or message is
+> sent, unless `notifications.channels.email.allow_plaintext: true` opts in, for a relay on a
+> trusted network; even then the password goes in plain text only to a localhost name, as in Go.
+> Go sent in plain text to any server without STARTTLS (difference 35 in the
+> [port record](../rust-port.md#intended-differences-from-go), maintainer-approved 2026-11-24).
+
 ## Notification Philosophy
 
 Do not spam.
@@ -153,6 +160,14 @@ Authorization](security.md#53-authorization).
   to the relevant UI detail page.
 - Audit webhook tokens used by notification channels must be provided via Docker secrets, not in the
   config file.
+
+> **Rust implementation (from the cutover):** a channel's failure reaches only the notifier's warn
+> log, and every URL in it names only the scheme and `host[:port]`: the webhook, Gotify and
+> Apprise channels write `https://hooks.slack.com/…` for a URL with anything after the host, the
+> `/…` marking a dropped path, query, fragment or userinfo, and a bare origin as it is. Go's texts
+> held the whole URL (difference 36, maintainer-approved 2026-11-24). After Go's prefixes, a
+> connection, TLS or secret-file failure carries the Rust HTTP client's, SMTP client's or
+> operating system's wording (difference 25).
 
 ## Related
 

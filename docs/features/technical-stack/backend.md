@@ -122,8 +122,8 @@ runhold_rollback_detected_total
 
 > **Rust implementation (from the cutover):** `/metrics` is written in the OpenMetrics text format
 > by `prometheus-client`, with the `process_*` families from service-kit's process collector. Go's
-> `go_*` and `promhttp_metric_handler_*` families are gone. Runhold's own families keep their names,
-> types, labels and buckets (difference 6).
+> `go_*` and `promhttp_metric_handler_*` families are gone, and the answer is never compressed.
+> Runhold's own families keep their names, types, labels and buckets (difference 6).
 
 ## Related
 

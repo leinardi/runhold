@@ -22,10 +22,8 @@
 
 //! The route table (`internal/server/router.go`'s `buildRouter`) and the router built from it.
 //!
-//! Every Go route is a row: its method, its pattern, its group and its handler. A row whose
-//! handler a later phase of the port writes is [`Handler::Pending`]: it sits in its Go group, and
-//! after the group's checks it answers 501 `not_implemented` (decision 5 of the M4 plan). The
-//! table is the one source of the router and of the spec-parity test.
+//! Every Go route is a row: its method, its pattern, its group and its handler. The table is the
+//! one source of the router and of the spec-parity test.
 //!
 //! The routing is chi's, decided over the table rather than by axum's matcher, which picks one
 //! pattern per path: chi tries the patterns that match a path in priority order (static, then a
@@ -40,7 +38,6 @@
 //! every other request. A method chi does not know (`PROPFIND`) is chi's bare 405 in both.
 
 use std::cmp::Ordering;
-use std::fmt;
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -61,21 +58,6 @@ pub(crate) mod tests;
 
 pub use table::{API_PREFIX, DEBUG_ENDPOINTS_ENV, route_table};
 
-/// The phase of the port that implements a pending route.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Phase {
-    /// M5: every route M4 does not port.
-    M5,
-}
-
-impl fmt::Display for Phase {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::M5 => "M5",
-        })
-    }
-}
-
 /// What answers a route once its group's checks pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Handler {
@@ -83,6 +65,8 @@ pub enum Handler {
     Healthz,
     /// `GET /readyz`.
     Readyz,
+    /// `GET` at `metrics.prometheus.path`, mounted only when Prometheus is enabled.
+    Metrics,
     /// `GET /api/me`.
     Me,
     /// `GET /api/controller/status`.
@@ -175,8 +159,8 @@ pub enum Handler {
     TerminalEnd,
     /// `POST /api/_debug/audit`, mounted only with `RUNHOLD_DEBUG_ENDPOINTS=true`.
     DebugAudit,
-    /// Not ported yet: 501 `not_implemented`.
-    Pending(Phase),
+    /// The SPA catch-all: every path outside `/api` no other route takes, any method.
+    Spa,
 }
 
 /// An image route (`api/images`, and the two under `/api/services/{id}` it serves).

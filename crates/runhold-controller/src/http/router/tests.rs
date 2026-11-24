@@ -19,8 +19,9 @@
  */
 
 //! The router on the route table: Go's routing answers replayed (`testenv/fixtures/http/`), the
-//! route table against `api/openapi.yaml` both ways, the pending list, and `internal/server`'s
-//! routing and probe tests; and the helpers the other HTTP tests drive the router with.
+//! route table against `api/openapi.yaml` both ways, every row served, and `internal/server`'s
+//! routing, probe, metrics and SPA tests; and the helpers the other HTTP tests drive the router
+//! with.
 
 use std::collections::BTreeSet;
 use std::io::Write as _;
@@ -55,13 +56,12 @@ pub(crate) fn router(options: &TableOptions, checks: Authenticator) -> axum::Rou
     checked(App::new(route_table(options), checks, Services::detached()))
 }
 
-/// What the contract checks a router's answers with: its debug route, where its `/metrics`
-/// mounts, and its pending routes (the `PENDING` list, which the table is held to).
+/// What the contract checks a router's answers with: its debug route and where its `/metrics`
+/// mounts.
 #[derive(Debug, Clone)]
 pub(crate) struct Expected {
     debug_endpoints: contract::DebugEndpoints,
     metrics_path: Option<String>,
-    pending: Vec<(String, String)>,
 }
 
 impl Expected {
@@ -80,17 +80,6 @@ impl Expected {
                     && !["/healthz", "/readyz"].contains(&route.pattern.as_str())
             })
             .map(|route| route.pattern.clone());
-        let pending = routes
-            .iter()
-            .filter(|route| matches!(route.handler, Handler::Pending(_)))
-            .map(|route| {
-                let method = match &route.methods {
-                    Methods::One(method) => method.as_str().to_owned(),
-                    Methods::Any => "*".to_owned(),
-                };
-                (method, route.pattern.clone())
-            })
-            .collect();
         Self {
             debug_endpoints: if debug {
                 contract::DebugEndpoints::On
@@ -98,21 +87,14 @@ impl Expected {
                 contract::DebugEndpoints::Off
             },
             metrics_path,
-            pending,
         }
     }
 
     /// Calls `check` with the contract's options for this router.
     pub(crate) fn with_options<T>(&self, check: impl FnOnce(&contract::Options<'_>) -> T) -> T {
-        let pending: Vec<(&str, &str)> = self
-            .pending
-            .iter()
-            .map(|(method, pattern)| (method.as_str(), pattern.as_str()))
-            .collect();
         check(&contract::Options {
             debug_endpoints: self.debug_endpoints,
             metrics_path: self.metrics_path.as_deref(),
-            pending: &pending,
             opt_out: None,
         })
     }
@@ -229,7 +211,7 @@ fn text<'value>(row: &'value Value, key: &str) -> &'value str {
 
 /// What Go's router answers, unknown paths, wrong methods and `HEAD` included
 /// (`testenv/fixtures/http/routing.json`), the router answers alike. A row the SPA catch-all
-/// answered in Go is the pending catch-all here: 501, still with the security headers.
+/// answered is its index here too, the test build's in place of the one Go embedded.
 #[tokio::test]
 async fn the_router_answers_as_gos_does() {
     let fixture = fixture("routing.json");
@@ -243,13 +225,17 @@ async fn the_router_answers_as_gos_does() {
             "nosniff",
             "{context}"
         );
-        if text(row, "contentType").starts_with("text/html") {
-            assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED, "{context}");
-            if method != "HEAD" {
-                assert_eq!(answer.code(), "not_implemented", "{context}");
-            }
-            assert_eq!(answer.header("cache-control"), "", "{context}");
-            continue;
+        if text(row, "contentType").starts_with("text/html") && method != "HEAD" {
+            assert_eq!(
+                answer.body,
+                crate::http::spa::tests::TEST_INDEX,
+                "{context}"
+            );
+            assert_eq!(
+                answer.header("content-security-policy"),
+                crate::http::spa::CONTENT_SECURITY_POLICY_VALUE,
+                "{context}"
+            );
         }
         let status = u16::try_from(row["status"].as_u64().expect("a status")).expect("a status");
         assert_eq!(answer.status.as_u16(), status, "{context}");
@@ -261,7 +247,7 @@ async fn the_router_answers_as_gos_does() {
             assert_eq!(answer.header(header), text(row, key), "{context}: {header}");
         }
         // The server drops a HEAD answer's body on the wire, as net/http does.
-        if method != "HEAD" {
+        if method != "HEAD" && !text(row, "contentType").starts_with("text/html") {
             assert_eq!(answer.body, text(row, "body"), "{context}");
         }
     }
@@ -289,7 +275,7 @@ async fn head_answers_as_get_and_a_wrong_method_names_the_allowed_ones() {
     assert_eq!(not_allowed.status, StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(not_allowed.header("allow"), "GET, HEAD");
 
-    // A pending route still routes.
+    // Every method of a path is named, whichever route has it.
     let multi = call(&router, "PUT", "/api/services/svc-1").await;
     assert_eq!(multi.header("allow"), "GET, HEAD, DELETE");
 }
@@ -558,94 +544,72 @@ fn the_incomplete_record_is_the_one_exception() {
     }
 }
 
-/// The routes still pending, by the phase that ports each. A phase that ports a route removes
-/// its line here; nothing may be added, and M5 ends with the list empty (decision 5).
-const PENDING: &[(&str, &str, Phase)] = &[("GET", "/metrics", Phase::M5), ("*", "/*", Phase::M5)];
-
-/// The pending routes are exactly [`PENDING`], so the list can only shrink as phases port them.
-#[test]
-fn the_pending_routes_are_the_listed_ones() {
-    let pending: Vec<(String, String, Phase)> = route_table(&spec_options())
-        .into_iter()
-        .filter_map(|route| match route.handler {
-            Handler::Pending(phase) => {
-                let method = match &route.methods {
-                    Methods::One(method) => method.as_str().to_owned(),
-                    Methods::Any => "*".to_owned(),
-                };
-                Some((method, route.pattern, phase))
+/// `path` with each `{param}` and a trailing `*` filled in.
+fn concrete(pattern: &str) -> String {
+    pattern
+        .split('/')
+        .map(|segment| {
+            if segment == "*" || (segment.starts_with('{') && segment.ends_with('}')) {
+                "x"
+            } else {
+                segment
             }
-            Handler::Healthz
-            | Handler::Readyz
-            | Handler::Me
-            | Handler::ControllerStatus
-            | Handler::ServerInfo
-            | Handler::AgentsEnroll
-            | Handler::AgentsConnect
-            | Handler::StreamEvents
-            | Handler::AgentsList
-            | Handler::NodesList
-            | Handler::NodesGet
-            | Handler::ServicesList
-            | Handler::ServicesGet
-            | Handler::ServicesTimeline
-            | Handler::WorkloadsList
-            | Handler::WorkloadsGet
-            | Handler::ContainersList
-            | Handler::ContainersGet
-            | Handler::Image(_)
-            | Handler::Live(_)
-            | Handler::Action(_)
-            | Handler::NetworksList
-            | Handler::NetworksGet
-            | Handler::VolumesList
-            | Handler::VolumesGet
-            | Handler::ConfigsList
-            | Handler::ConfigsGet
-            | Handler::SecretsList
-            | Handler::SecretsGet
-            | Handler::TasksList
-            | Handler::TasksGet
-            | Handler::StreamTickets
-            | Handler::AgentsRevoke
-            | Handler::AuditList
-            | Handler::AuditExport
-            | Handler::AuditGet
-            | Handler::QuarantinesList
-            | Handler::ProblemsList
-            | Handler::QuarantinesAcknowledge
-            | Handler::JobsList
-            | Handler::JobsRun
-            | Handler::NodesPrune
-            | Handler::MaintenanceRunsList
-            | Handler::MaintenanceRunsGet
-            | Handler::TerminalStream
-            | Handler::TerminalSessions
-            | Handler::TerminalEnd
-            | Handler::DebugAudit => None,
         })
-        .collect();
-    let listed: Vec<(String, String, Phase)> = PENDING
-        .iter()
-        .map(|(method, pattern, phase)| ((*method).to_owned(), (*pattern).to_owned(), *phase))
-        .collect();
-    // Printed for the phase's survey log, which classifies a failure on one of these routes as
-    // a pending route rather than a parity defect.
-    for (method, pattern, phase) in &pending {
-        let _ = writeln!(std::io::stdout(), "pending: {method} {pattern} ({phase})");
-    }
-    assert_eq!(pending, listed);
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
-/// A pending route answers 501 `not_implemented`. Since M5 phase 11 no protected route is
-/// pending, so the order against a group's checks has no route left to show it; the SPA
-/// catch-all, public, answers the 501 to any caller.
+/// Every row of the table has its handler: each, asked with its method on a fresh database and
+/// no agent, answers, and never 501 (the pending list, `Phase` and the 501 rule went with the
+/// last ported routes, M5 phase 12). The router is not the contract-checked one: a test database
+/// with no maintenance jobs gives answers no deployment gives.
 #[tokio::test]
-async fn a_pending_route_answers_501() {
+async fn every_table_row_is_served() {
+    let options = spec_options();
+    let services = Services::for_tests(crate::db::testing::memory().await, body::DEADLINE);
+    let router = App::new(route_table(&options), Authenticator::None, services).into_router();
+    for route in route_table(&options) {
+        let method = match &route.methods {
+            Methods::One(method) => method.as_str().to_owned(),
+            Methods::Any => "GET".to_owned(),
+        };
+        let path = concrete(&route.pattern);
+        let answer = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            call(&router, &method, &path),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{method} {path} answers"));
+        assert_ne!(
+            answer.status,
+            StatusCode::NOT_IMPLEMENTED,
+            "{method} {path}: {answer:?}"
+        );
+    }
+}
+
+/// The SPA catch-all is public: any caller gets the index of a client-side route, revalidated
+/// and with the page's CSP; a missing asset is `no-store` (Go: `spaHandlerFS` behind
+/// `router.Handle("/*", ...)`).
+#[tokio::test]
+async fn the_spa_catch_all_serves_any_caller() {
     for router in [open_router(&TableOptions::default()), router_closed()] {
-        let answer = call(&router, "GET", "/workloads").await;
-        assert_eq!(answer.status, StatusCode::NOT_IMPLEMENTED);
-        assert_eq!(answer.code(), "not_implemented");
+        let page = call(&router, "GET", "/workloads").await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert_eq!(page.body, crate::http::spa::tests::TEST_INDEX);
+        assert_eq!(page.header("cache-control"), "no-cache");
+        assert_eq!(
+            page.header("content-security-policy"),
+            crate::http::spa::CONTENT_SECURITY_POLICY_VALUE
+        );
+        assert_security_headers("/workloads", &page);
+        let missing = call(&router, "GET", "/assets/gone.js").await;
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
+        assert_eq!(missing.header("cache-control"), "no-store");
+        assert_eq!(missing.body, "404 page not found\n");
+        let head = call(&router, "HEAD", "/").await;
+        assert_eq!(head.status, StatusCode::OK);
+        assert_eq!(head.header("content-type"), "text/html; charset=utf-8");
     }
 }
 
@@ -822,38 +786,61 @@ fn config_with_metrics(enabled: bool, path: &str) -> TableOptions {
     TableOptions::new(&config, false)
 }
 
-/// Go: `TestMetricsDisabledByDefault` (the route, not the exposition, which is M5's: the row is
-/// pending until M5 phase 6).
+/// What `GET path` answers on the router of `options`, and whether its body is the exposition.
+async fn scrape(options: &TableOptions, path: &str) -> (Answer, bool) {
+    let answer = call(&open_router(options), "GET", path).await;
+    let exposed = answer.body.contains("runhold_terminal_sessions_active");
+    (answer, exposed)
+}
+
+/// Go: `TestMetricsDisabledByDefault`
 #[tokio::test]
 async fn metrics_are_not_mounted_by_default() {
     let options = TableOptions::new(&ControllerConfig::default(), false);
     assert!(metrics_rows(&options).is_empty());
-    let answer = call(&open_router(&options), "GET", "/metrics").await;
-    assert_eq!(answer.code(), "not_implemented", "the SPA catch-all");
+    let (answer, exposed) = scrape(&options, "/metrics").await;
+    assert!(!exposed, "the exposition is served while disabled");
+    assert_eq!(
+        answer.header("content-type"),
+        "text/html; charset=utf-8",
+        "the SPA"
+    );
 }
 
 /// Go: `TestMetricsEnabled`
-#[test]
-fn metrics_mount_at_their_path_when_enabled() {
-    assert_eq!(
-        metrics_rows(&config_with_metrics(true, "/metrics")),
-        ["/metrics"]
-    );
+#[tokio::test]
+async fn metrics_mount_at_their_path_when_enabled() {
+    let options = config_with_metrics(true, "/metrics");
+    assert_eq!(metrics_rows(&options), ["/metrics"]);
+    let (answer, exposed) = scrape(&options, "/metrics").await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert!(exposed, "{}", answer.body);
+    assert_eq!(answer.header("content-type"), crate::metrics::CONTENT_TYPE);
+    assert!(answer.body.ends_with("# EOF\n"), "{}", answer.body);
+    assert_security_headers("/metrics", &answer);
+    assert_eq!(answer.header("cache-control"), "", "not an /api answer");
 }
 
 /// Go: `TestMetricsCustomPath`
-#[test]
-fn metrics_mount_at_a_custom_path_only() {
-    assert_eq!(
-        metrics_rows(&config_with_metrics(true, "/internal/metrics")),
-        ["/internal/metrics"]
-    );
+#[tokio::test]
+async fn metrics_mount_at_a_custom_path_only() {
+    let options = config_with_metrics(true, "/internal/metrics");
+    assert_eq!(metrics_rows(&options), ["/internal/metrics"]);
+    let (answer, exposed) = scrape(&options, "/internal/metrics").await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert!(exposed, "{}", answer.body);
+    let (_, exposed) = scrape(&options, "/metrics").await;
+    assert!(!exposed, "served on /metrics after the path was moved");
 }
 
 /// Go: `TestMetricsEmptyPathFallsBackToDefault`
-#[test]
-fn metrics_without_a_path_mount_at_the_default() {
-    assert_eq!(metrics_rows(&config_with_metrics(true, "")), ["/metrics"]);
+#[tokio::test]
+async fn metrics_without_a_path_mount_at_the_default() {
+    let options = config_with_metrics(true, "");
+    assert_eq!(metrics_rows(&options), ["/metrics"]);
+    let (answer, exposed) = scrape(&options, "/metrics").await;
+    assert_eq!(answer.status, StatusCode::OK);
+    assert!(exposed, "{}", answer.body);
 }
 
 /// A method chi does not know is its bare 405, before any route: no body, no `Allow`, no
@@ -924,4 +911,5 @@ mod audit_coverage;
 mod audit_rows;
 mod images;
 mod openapi;
+mod removal;
 mod terminal_stream;

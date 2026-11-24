@@ -18,14 +18,27 @@
  *
  */
 
-//! The controller's metric calls (`internal/metrics`). M4 makes the calls M4's code makes, at the
-//! places Go makes them, through [`Recorder`]; the implementation is [`Noop`] until M5 plugs in
-//! the real Prometheus families (docs/rust-port.md, decision 10 of the M4 plan). Keeping the call
-//! sites from the start means M5 only adds families, never hunts for where to count.
+//! The controller's metrics (`internal/metrics`): the calls its subsystems make, at the places Go
+//! makes them, through [`Recorder`], and the Prometheus families they record into
+//! ([`Prometheus`]), exposed as OpenMetrics text with service-kit's `process_*` collector and no
+//! `go_*` or `promhttp_*` family (difference 6, finding 16).
+//!
+//! The families are always recorded; serving them is what `metrics.prometheus.enabled` decides, as
+//! Go's collectors register at package init and only the route is gated. [`Noop`] stands for a
+//! subsystem a test builds without metrics.
+
+mod prometheus;
+#[cfg(test)]
+pub(crate) mod testing;
+#[cfg(test)]
+mod tests;
 
 use jiff::Timestamp;
 
-/// The metric calls of the agent hub, the dispatcher, the terminal manager and the image checks.
+pub use prometheus::{CONTENT_TYPE, Exposition, Prometheus};
+
+/// The metric calls of the agent hub, the dispatcher, the terminal manager, the image checks, the
+/// maintenance engines and the notifier.
 pub trait Recorder: Send + Sync + std::fmt::Debug {
     /// `SetAgentConnected`: the agent's session went up or down.
     fn set_agent_connected(&self, agent_id: &str, connected: bool);

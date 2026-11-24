@@ -192,7 +192,8 @@ async fn webhook_send_unreachable_url_returns_error() {
     assert!(
         error
             .to_string()
-            .starts_with("send webhook to http://127.0.0.1:1/hook: "),
+            // Go names the URL whole; the path is dropped (difference 36).
+            .starts_with("send webhook to http://127.0.0.1:1/…: "),
         "{error}"
     );
 }
@@ -239,6 +240,103 @@ async fn webhook_send_ends_on_stop() {
 
     assert_eq!(error.class(), ChannelErrorClass::Timeout);
     assert!(error.to_string().ends_with(": context canceled"), "{error}");
+}
+
+/// The secrets a channel URL can carry: userinfo, a path (Slack's and Discord's webhooks), a
+/// query and a fragment.
+const SECRETS: [&str; 4] = ["hunter2", "pathsecret", "querysecret", "fragsecret"];
+
+/// `base` with userinfo, a path, a query and a fragment carrying [`SECRETS`].
+fn secret_url(base: &str) -> String {
+    let rest = base.strip_prefix("http://").expect("an http URL");
+    format!("http://user:hunter2@{rest}/hooks/pathsecret?token=querysecret#fragsecret")
+}
+
+fn assert_redacted(error: &ChannelError, context: &str) {
+    let text = error.to_string();
+    for secret in SECRETS {
+        assert!(!text.contains(secret), "{context}: {secret} in {text}");
+    }
+    assert!(!text.contains("user:"), "{context}: the userinfo in {text}");
+}
+
+/// The origin keeps the scheme and `host:port`, and marks anything it dropped with one marker.
+#[test]
+fn origin_keeps_only_the_scheme_and_the_host() {
+    assert_eq!(
+        origin("https://hooks.slack.com/services/T000/B000/XXXX"),
+        "https://hooks.slack.com/…"
+    );
+    assert_eq!(
+        origin("http://user:pw@[::1]:8443/a?token=x#frag"),
+        "http://[::1]:8443/…"
+    );
+    assert_eq!(origin("https://apprise.local"), "https://apprise.local");
+    assert_eq!(origin("https://apprise.local/"), "https://apprise.local/…");
+    assert_eq!(origin("not a url"), "/…");
+}
+
+/// Difference 36: no error text of the webhook, Gotify or Apprise channel, which the notifier
+/// logs at warn, carries the URL's userinfo, path, query or fragment: not the send's, the
+/// status's, the timeout's or the cancel's. Each names the scheme and `host:port` only.
+#[tokio::test]
+async fn channel_errors_never_carry_the_url_secrets() {
+    let (rejecting, _received, _server) = endpoint(StatusCode::INTERNAL_SERVER_ERROR).await;
+    let hanging = axum::Router::new().fallback(|| async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        StatusCode::OK
+    });
+    let (hanging_addr, _hanging_server) = crate::http::server::tests::serve(hanging).await;
+    let stopped = CancellationToken::new();
+    stopped.cancel();
+    let cases = [
+        (
+            "refused",
+            "http://127.0.0.1:1".to_owned(),
+            CancellationToken::new(),
+        ),
+        ("status", rejecting, CancellationToken::new()),
+        (
+            "timeout",
+            format!("http://{hanging_addr}"),
+            CancellationToken::new(),
+        ),
+        ("cancel", format!("http://{hanging_addr}"), stopped),
+    ];
+    for (case, base, stop) in cases {
+        let url = secret_url(&base);
+        let webhook = WebhookChannel::new(&token_channel(&url), Duration::from_millis(100))
+            .expect("a channel");
+        let error = webhook
+            .send(&stop, &note(EventName::PruneFailed))
+            .await
+            .expect_err("a failed send");
+        assert_redacted(&error, &format!("webhook {case}"));
+        let origin = format!("{}{ELIDED}", base.trim_end_matches('/'));
+        assert!(
+            error.to_string().contains(&origin),
+            "webhook {case}: the target is named by {origin}: {error}"
+        );
+        let gotify = GotifyChannel::new(&token_channel(&url), Duration::from_millis(100))
+            .expect("a channel");
+        let error = gotify
+            .send(&stop, &note(EventName::PruneFailed))
+            .await
+            .expect_err("a failed send");
+        assert_redacted(&error, &format!("gotify {case}"));
+        let apprise = AppriseChannel::new(
+            &Apprise {
+                enabled: true,
+                url: url.clone(),
+            },
+            Duration::from_millis(100),
+        );
+        let error = apprise
+            .send(&stop, &note(EventName::PruneFailed))
+            .await
+            .expect_err("a failed send");
+        assert_redacted(&error, &format!("apprise {case}"));
+    }
 }
 
 /// Go: `TestWebhookChannel_Name`, `TestGotifyChannel_Name`, `TestAppriseChannel_Name`

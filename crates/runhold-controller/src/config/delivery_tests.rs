@@ -34,6 +34,34 @@ fn load_notifications_defaults() {
     assert!(!notifications.channels.email.enabled);
 }
 
+/// Difference 35: `notifications.channels.email.allow_plaintext` is off unless set, from the
+/// file or the environment, so a server without STARTTLS is refused by default.
+#[test]
+fn email_plaintext_is_opt_in() {
+    assert!(!loaded("").notifications.channels.email.allow_plaintext);
+    let from_file =
+        loaded("notifications:\n  channels:\n    email:\n      allow_plaintext: true\n");
+    assert!(from_file.notifications.channels.email.allow_plaintext);
+    let from_environment = loaded_with(
+        "",
+        &[(
+            "RUNHOLD_NOTIFICATIONS__CHANNELS__EMAIL__ALLOW_PLAINTEXT",
+            "true",
+        )],
+    );
+    assert!(
+        from_environment
+            .notifications
+            .channels
+            .email
+            .allow_plaintext
+    );
+    refused_at(
+        "notifications:\n  channels:\n    email:\n      allow_plaintext: \"yes\"\n",
+        "notifications.channels.email.allow_plaintext",
+    );
+}
+
 /// Go: `TestLoad_NotificationsValidation`
 #[test]
 fn load_notifications_validation() {

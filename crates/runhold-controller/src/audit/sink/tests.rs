@@ -578,3 +578,115 @@ fn the_token_file_is_trimmed() {
         "{refused}"
     );
 }
+
+/// An auditor exporting to a counting sink and announcing on a bus, with the bus's subscription.
+async fn bus_auditor() -> (
+    Auditor,
+    UnboundedReceiver<Event>,
+    crate::eventbus::Subscription,
+) {
+    let (sink, delivered) = counting();
+    let bus = crate::eventbus::Bus::new();
+    let subscription = bus.subscribe();
+    let auditor = Auditor::new(
+        memory().await,
+        Some(bus),
+        Some(SinkAuditor::new(vec![sink], &test_clock())),
+    );
+    (auditor, delivered, subscription)
+}
+
+/// Fails unless exactly one event with `operation_id` reaches the sink (`expectOneDelivery`).
+async fn expect_one_delivery(delivered: &mut UnboundedReceiver<Event>, operation_id: &str) {
+    let got = tokio::time::timeout(WAIT, delivered.recv())
+        .await
+        .expect("the sink received no event")
+        .expect("an event");
+    assert_eq!(got.operation_id, operation_id);
+    assert_nothing_more(delivered).await;
+}
+
+/// A dispatcher-settled event, appended inside the settle transaction and announced only through
+/// `publish_audit`, reaches the sinks exactly once.
+/// Go: `TestBusAuditor_PublishAuditFansOutOnce`
+#[tokio::test]
+async fn bus_auditor_publish_audit_fans_out_once() {
+    let (auditor, mut delivered, _subscription) = bus_auditor().await;
+
+    auditor.publish_audit(&storable("op-dispatch"));
+
+    expect_one_delivery(&mut delivered, "op-dispatch").await;
+    auditor.close(Instant::now() + WAIT).await.unwrap();
+}
+
+/// `record` exports once, and the announcement that follows it delivers nothing more.
+/// Go: `TestBusAuditor_RecordFansOutOnce`
+#[tokio::test]
+async fn bus_auditor_record_fans_out_once() {
+    let (auditor, mut delivered, _subscription) = bus_auditor().await;
+
+    auditor.record(&mut storable("op-record")).await.unwrap();
+
+    expect_one_delivery(&mut delivered, "op-record").await;
+    auditor.close(Instant::now() + WAIT).await.unwrap();
+}
+
+/// The bus carries the safe projection, never the event: the before-state holds a terminal's
+/// command and the error text a credential (security.md §5.7).
+/// Go: `TestBusAuditor_PublishesProjectionWithoutPrevState`
+#[tokio::test]
+async fn bus_auditor_publishes_the_projection_without_the_prev_state() {
+    let bus = crate::eventbus::Bus::new();
+    let mut subscription = bus.subscribe();
+    let auditor = Auditor::new(memory().await, Some(bus), None);
+    let mut terminal = storable("op-terminal");
+    "terminal.start".clone_into(&mut terminal.action);
+    r#"{"cmd":"mysql -psecret"}"#.clone_into(&mut terminal.prev_state);
+    "connect tcp://user:secret@host:2376".clone_into(&mut terminal.error_details);
+
+    auditor.publish_audit(&terminal);
+
+    let published = tokio::time::timeout(WAIT, subscription.recv())
+        .await
+        .expect("no event published on the bus")
+        .expect("an event");
+    assert_eq!(published.event_type, crate::eventbus::EventType::AuditEvent);
+    let encoded = String::from_utf8(published.to_json().expect("JSON")).expect("text");
+    assert!(
+        !encoded.to_lowercase().contains("prevstate"),
+        "prev_state reached the stream payload: {encoded}"
+    );
+    assert!(
+        !encoded.contains("mysql -psecret"),
+        "the terminal command reached the stream payload: {encoded}"
+    );
+    assert!(
+        !encoded.contains("user:secret"),
+        "a credential reached the stream payload: {encoded}"
+    );
+}
+
+/// An event a handler appended in its own transaction (a quarantine acknowledgement, a revoke)
+/// is announced by one `publish_audit`, which reaches the browser stream and the sinks once each.
+/// Go: `TestBusAuditor_PublishAuditReachesBothChannelsExactlyOnce`
+#[tokio::test]
+async fn bus_auditor_publish_audit_reaches_both_channels_exactly_once() {
+    let (auditor, mut delivered, mut subscription) = bus_auditor().await;
+    let mut acknowledgement = storable("op-acknowledge");
+    "quarantine.acknowledge".clone_into(&mut acknowledgement.action);
+
+    auditor.publish_audit(&acknowledgement);
+
+    let published = tokio::time::timeout(WAIT, subscription.recv())
+        .await
+        .expect("the browser stream was told nothing")
+        .expect("an event");
+    assert_eq!(published.event_type, crate::eventbus::EventType::AuditEvent);
+    if let Ok(Some(again)) =
+        tokio::time::timeout(Duration::from_millis(100), subscription.recv()).await
+    {
+        panic!("the browser stream was told twice: {again:?}");
+    }
+    expect_one_delivery(&mut delivered, "op-acknowledge").await;
+    auditor.close(Instant::now() + WAIT).await.unwrap();
+}

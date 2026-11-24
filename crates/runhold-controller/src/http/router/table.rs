@@ -18,12 +18,11 @@
  *
  */
 
-//! Every route of `buildRouter`, in its order, each in its group, with the phase that ports the
-//! ones still pending.
+//! Every route of `buildRouter`, in its order, each in its group.
 
 use http::Method;
 
-use super::{Action, Group, Handler, Image, Live, Methods, Phase, Route, TableOptions};
+use super::{Action, Group, Handler, Image, Live, Methods, Route, TableOptions};
 use crate::auth::identity::Role;
 
 /// The API mount.
@@ -39,8 +38,6 @@ pub(super) const DEFAULT_METRICS_PATH: &str = "/metrics";
 pub const DEBUG_ENDPOINTS_ENV: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 
 use Group::{Admin, Protected, Public, Ticket};
-use Handler::Pending;
-use Phase::M5;
 
 fn route(method: Method, pattern: &str, group: Group, handler: Handler) -> Route {
     Route::new(Methods::One(method), pattern, group, handler)
@@ -143,7 +140,7 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
         get("/readyz", Public, Handler::Readyz),
     ];
     if let Some(path) = &options.metrics_path {
-        table.push(get(path, Public, Pending(M5)));
+        table.push(get(path, Public, Handler::Metrics));
     }
     table.extend([
         post("/api/agents/enroll", Public, Handler::AgentsEnroll),
@@ -315,7 +312,8 @@ pub fn route_table(options: &TableOptions) -> Vec<Route> {
             Admin,
             Handler::TerminalEnd,
         ),
-        Route::new(Methods::Any, "/*", Public, Pending(M5)),
+        // The SPA fallback, after every /api route.
+        Route::new(Methods::Any, "/*", Public, Handler::Spa),
     ]);
     table
 }

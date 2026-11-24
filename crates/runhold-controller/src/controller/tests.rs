@@ -182,7 +182,15 @@ async fn started(sinks: Option<SinkAuditor>) -> (Controller, SocketAddr) {
     let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
     let registry =
         super::images::build_registry(&config, &database, &clock).expect("a registry client");
-    let (services, notifier) = services(&config, &clock, &database, &clients, sinks, &registry);
+    let (services, notifier) = services(
+        &config,
+        &clock,
+        &database,
+        &clients,
+        sinks,
+        &registry,
+        std::sync::Arc::new(crate::metrics::Prometheus::new()),
+    );
     let listener = server::listen("127.0.0.1:0")
         .await
         .expect("a loopback listener");

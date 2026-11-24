@@ -80,9 +80,6 @@ pub const CODE_NO_MANAGER: &str = "no_manager";
 pub const CODE_REMOVAL_UNSUPPORTED: &str = "removal_unsupported";
 /// The fallback code of an action the agent refused without saying why.
 pub const CODE_ACTION_FAILED: &str = "action_failed";
-/// A route of the route table that a later phase of the port implements (decision 5 of the M4
-/// plan). Nothing ships before the port is complete, so no user meets it.
-pub const CODE_NOT_IMPLEMENTED: &str = "not_implemented";
 
 /// The `Retry-After` of a refused admission, in seconds: long enough for a restarting controller
 /// to come back, short enough that a client retrying it is not idle long.
@@ -190,17 +187,6 @@ pub fn forbidden() -> Response {
 #[must_use]
 pub fn not_found() -> Response {
     error(StatusCode::NOT_FOUND, "not_found", "resource not found")
-}
-
-/// 501 [`CODE_NOT_IMPLEMENTED`]: the answer of a pending route of the route table, after its
-/// group's checks.
-#[must_use]
-pub fn not_implemented() -> Response {
-    error(
-        StatusCode::NOT_IMPLEMENTED,
-        CODE_NOT_IMPLEMENTED,
-        "this route is not implemented yet",
-    )
 }
 
 /// Logs `error` under `action` and answers 500 `internal_error` (`WriteInternal`).

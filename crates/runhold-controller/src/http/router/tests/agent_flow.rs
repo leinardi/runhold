@@ -90,8 +90,14 @@ pub(super) async fn live_with(
 impl Live {
     /// Enrolls `test-host` as a manager (`enrollTestAgent`): its ID and token.
     pub(super) async fn enroll(&self) -> (String, String) {
+        self.enroll_as("test-host").await
+    }
+
+    /// Enrolls `hostname` as a manager: a host enrolls once, so each agent of a test that
+    /// connects several needs a hostname of its own.
+    pub(super) async fn enroll_as(&self, hostname: &str) -> (String, String) {
         let body = format!(
-            r#"{{"hostname":"test-host","os":"linux","arch":"amd64","engineVersion":"{TEST_ENGINE_VERSION}","swarmRole":"manager"}}"#
+            r#"{{"hostname":"{hostname}","os":"linux","arch":"amd64","engineVersion":"{TEST_ENGINE_VERSION}","swarmRole":"manager"}}"#
         );
         let answer = send(
             &self.router,
@@ -163,7 +169,7 @@ pub(super) async fn wait_registered(live: &Live, agent_id: &str) {
 }
 
 /// Polls `check` until it holds, failing after [`WAIT`] (`assert.Eventually`).
-async fn eventually<F, R>(what: &str, mut check: F)
+pub(super) async fn eventually<F, R>(what: &str, mut check: F)
 where
     F: FnMut() -> R,
     R: std::future::Future<Output = bool>,

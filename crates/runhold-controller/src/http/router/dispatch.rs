@@ -27,13 +27,12 @@ use service_kit::http::Peer;
 
 use super::{Action, Group, Handler, Image, Live, Route};
 use crate::api::Services;
-use crate::api::common::{self, Mutation, Response};
+use crate::api::common::{Mutation, Response};
 use crate::auth::identity::{Identity, Role};
 use crate::http::auth::{self, Authenticator};
 use crate::http::{Rejection, meta};
 
-/// Runs `route` for `request`: the group's checks, then the handler; a pending handler answers
-/// 501 once the checks pass.
+/// Runs `route` for `request`: the group's checks, then the handler.
 ///
 /// The checks read the request's head only: the body is not `Sync`, so it is held apart.
 pub(super) async fn run(
@@ -50,6 +49,7 @@ pub(super) async fn run(
     match route.handler {
         Handler::Healthz => meta::healthz(),
         Handler::Readyz => meta::readyz(&services.auditor),
+        Handler::Metrics => meta::metrics(&services.metrics),
         Handler::Me => meta::me(identity.as_ref()),
         Handler::ControllerStatus => services.controller_status.status().await,
         Handler::ServerInfo => meta::server_info(&services.server_info),
@@ -135,7 +135,7 @@ pub(super) async fn run(
             services.terminal.end(identity.as_ref(), session_id).await
         }
         Handler::DebugAudit => meta::debug_audit(&services.auditor, services.clock.now()).await,
-        Handler::Pending(_) => common::not_implemented(),
+        Handler::Spa => services.spa.serve(&head),
     }
 }
 

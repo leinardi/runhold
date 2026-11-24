@@ -110,6 +110,7 @@ const LEAVES: &[&str] = &[
     "notifications.channels.email.from",
     "notifications.channels.email.to",
     "notifications.channels.email.password_file",
+    "notifications.channels.email.allow_plaintext",
     "notifications.channels.webhook.enabled",
     "notifications.channels.webhook.url",
     "notifications.channels.webhook.token_file",

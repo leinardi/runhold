@@ -115,6 +115,7 @@ notifications:
       # from: runhold@example.com
       # to: [admin@example.com]
       # password_file: /run/secrets/runhold_smtp_password
+      # allow_plaintext: false  # Rust controller only: send to a relay that offers no STARTTLS
     webhook:
       enabled: false
       # url: https://example.local/hooks/runhold
@@ -139,6 +140,12 @@ terminal:
   record_metadata: false
 ```
 
+> **Rust implementation (from the cutover):** `notifications.channels.email.allow_plaintext`
+> (default `false`) is read by the Rust controller only; Go has no such key and ignores it. Off,
+> an SMTP server that does not offer STARTTLS is refused; on, the channel sends to it in plain
+> text, for a relay on a trusted network (difference 35, see
+> [Notification Channels](notifications.md#notification-channels)).
+>
 > **Rust implementation (from the cutover):** the `maintenance.*.schedule` values are read as
 > standard 5-field cron with the `@` aliases; `@every` and a `CRON_TZ=` or `TZ=` prefix are refused
 > as config problems, since `maintenance.timezone` sets the zone. The dialect is specified in

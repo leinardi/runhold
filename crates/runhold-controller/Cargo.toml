@@ -84,8 +84,14 @@ lettre = { version = "0.11.24", default-features = false, features = ["smtp-tran
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 # The JSON values the handlers write, and in tests the Go fixtures.
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
-# The HTTP/1 server: accept loop, connection driver, head and write-stall deadlines, drain and cut.
-service-kit = { workspace = true, features = ["http"] }
+# The HTTP/1 server: accept loop, connection driver, head and write-stall deadlines, drain and cut;
+# and the process_* collector of /metrics.
+service-kit = { workspace = true, features = ["http", "process-metrics"] }
+# The thirteen runhold_* families and their OpenMetrics text, beside service-kit's process_*
+# collector (difference 6).
+prometheus-client = { version = "0.25.2", default-features = false }
+# The built SPA (web/dist) embedded in the binary, as Go's embed.FS; build.rs watches it.
+include_dir = { version = "0.7.4", default-features = false }
 # The listener as Go's net.Listen binds it: a wildcard dual stack whatever bindv6only says.
 socket2 = { version = "0.6.5", default-features = false }
 # The agent token's digest at rest (difference 10) and the HMAC's hash.

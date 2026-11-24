@@ -18,14 +18,18 @@
  *
  */
 
-//! The email channel (`email.go`): plain text over SMTP, upgraded with STARTTLS when the server
-//! offers it, authenticated when a password is configured.
+//! The email channel (`email.go`): a plain-text message over SMTP, upgraded with STARTTLS,
+//! authenticated when a password is configured.
 //!
 //! The conversation is driven step by step on lettre's connection, as Go's `net/smtp` client drives
-//! it, so the steps, their order and their refusals stay Go's: STARTTLS only when advertised (a
-//! relay on a trusted network may offer none), `AUTH PLAIN` sent whatever the server advertises,
-//! but refused before it is sent over an unencrypted connection to anything but a localhost name
-//! (`smtp.PlainAuth`), and `EHLO localhost`.
+//! it, so the steps, their order and their refusals stay Go's: `EHLO localhost`, STARTTLS when
+//! advertised, `AUTH PLAIN` sent whatever the server advertises, but refused before it is sent
+//! over an unencrypted connection to anything but a localhost name (`smtp.PlainAuth`).
+//!
+//! One step is not Go's (difference 35): a server that advertises no STARTTLS is refused after
+//! its greeting, before any password, address or message, unless
+//! `notifications.channels.email.allow_plaintext` opts in, for a relay on a trusted network that
+//! offers none. Go sent in plain text to such a server whatever the configuration said.
 
 use std::fmt;
 use std::future::Future;
@@ -65,6 +69,7 @@ pub struct EmailChannel {
     from: String,
     to: Vec<String>,
     password: String,
+    allow_plaintext: bool,
     timeout: Duration,
 }
 
@@ -75,6 +80,7 @@ impl fmt::Debug for EmailChannel {
             .debug_struct("EmailChannel")
             .field("host", &self.host)
             .field("port", &self.port)
+            .field("allow_plaintext", &self.allow_plaintext)
             .finish_non_exhaustive()
     }
 }
@@ -102,6 +108,7 @@ impl EmailChannel {
             from: config.from.clone(),
             to: config.to.clone(),
             password,
+            allow_plaintext: config.allow_plaintext,
             timeout: channel_timeout(timeout),
         })
     }
@@ -185,7 +192,8 @@ impl EmailChannel {
         result
     }
 
-    /// STARTTLS, AUTH, MAIL, RCPT, DATA and QUIT on an open connection.
+    /// STARTTLS (required unless plain text is opted in), AUTH, MAIL, RCPT, DATA and QUIT on an
+    /// open connection.
     async fn exchange(
         &self,
         connection: &mut AsyncSmtpConnection,
@@ -194,27 +202,7 @@ impl EmailChannel {
         deadline: Instant,
         stop: &CancellationToken,
     ) -> Result<(), ChannelError> {
-        if connection.can_starttls() {
-            let tls = TlsParameters::builder(self.host.clone())
-                .set_min_tls_version(TlsVersion::Tlsv12)
-                .build_rustls()
-                .map_err(|error| {
-                    ChannelError::new(
-                        ChannelErrorClass::Other,
-                        format!("smtp starttls {}: {error}", self.host),
-                    )
-                })?;
-            after_dial(
-                &format!("smtp starttls {}", self.host),
-                step(deadline, stop, async {
-                    connection
-                        .starttls(tls, hello)
-                        .await
-                        .map_err(|error| error.to_string())
-                })
-                .await,
-            )?;
-        }
+        self.secure(connection, hello, deadline, stop).await?;
         if !self.password.is_empty() {
             self.authenticate(connection, deadline, stop).await?;
         }
@@ -288,6 +276,49 @@ impl EmailChannel {
                     .quit()
                     .await
                     .map(drop)
+                    .map_err(|error| error.to_string())
+            })
+            .await,
+        )
+    }
+
+    /// STARTTLS when the server offers it, at TLS 1.2 or later; a server that offers none is
+    /// refused unless plain text is opted in (difference 35).
+    async fn secure(
+        &self,
+        connection: &mut AsyncSmtpConnection,
+        hello: &ClientId,
+        deadline: Instant,
+        stop: &CancellationToken,
+    ) -> Result<(), ChannelError> {
+        if !connection.can_starttls() {
+            if self.allow_plaintext {
+                return Ok(());
+            }
+            return Err(ChannelError::new(
+                ChannelErrorClass::Other,
+                format!(
+                    "smtp starttls {}: the server does not offer STARTTLS, and \
+                     notifications.channels.email.allow_plaintext is not set",
+                    self.host
+                ),
+            ));
+        }
+        let tls = TlsParameters::builder(self.host.clone())
+            .set_min_tls_version(TlsVersion::Tlsv12)
+            .build_rustls()
+            .map_err(|error| {
+                ChannelError::new(
+                    ChannelErrorClass::Other,
+                    format!("smtp starttls {}: {error}", self.host),
+                )
+            })?;
+        after_dial(
+            &format!("smtp starttls {}", self.host),
+            step(deadline, stop, async {
+                connection
+                    .starttls(tls, hello)
+                    .await
                     .map_err(|error| error.to_string())
             })
             .await,

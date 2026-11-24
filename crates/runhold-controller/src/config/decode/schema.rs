@@ -345,6 +345,7 @@ fn notifications(walker: &mut Walker<'_>, root: Parent<'_>, config: &mut Control
         from: walker.text(email, &format!("{path}.from"), ""),
         to: walker.texts(email, &format!("{path}.to"), &[]),
         password_file: PathBuf::from(walker.text(email, &format!("{path}.password_file"), "")),
+        allow_plaintext: walker.boolean(email, &format!("{path}.allow_plaintext"), false),
     };
     defaults.channels.webhook = walker.token_channel(channels, "notifications.channels.webhook");
     defaults.channels.gotify = walker.token_channel(channels, "notifications.channels.gotify");

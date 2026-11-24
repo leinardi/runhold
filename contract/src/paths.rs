@@ -191,21 +191,6 @@ pub(crate) fn is_api_path(path: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-/// A route as `METHOD path`, each `{param}` and a trailing `*` written `{}`.
-pub(crate) fn key(method: &str, pattern: &str) -> String {
-    let path: Vec<&str> = pattern
-        .split('/')
-        .map(|segment| {
-            if segment == "*" || (segment.starts_with('{') && segment.ends_with('}')) {
-                "{}"
-            } else {
-                segment
-            }
-        })
-        .collect();
-    format!("{} {}", method.to_ascii_uppercase(), path.join("/"))
-}
-
 /// The contract path `GetOrHistory` serves for the raw `path` under the wildcard.
 pub(crate) fn image_operation(path: &str) -> &'static str {
     let raw = path

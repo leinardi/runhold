@@ -3077,15 +3077,19 @@ paths:
       tags: [health]
       summary: Prometheus metrics
       description: >-
-        Prometheus text-format metrics. Disabled by default: mounted only when
-        `metrics.prometheus.enabled` is set, and at `metrics.prometheus.path` if that is moved off
-        `/metrics`. No auth required once enabled (restrict at network level if needed).
+        Prometheus metrics: the text exposition format from the Go controller, OpenMetrics text
+        from the Rust one. Disabled by default: mounted only when `metrics.prometheus.enabled` is
+        set, and at `metrics.prometheus.path` if that is moved off `/metrics`. No auth required
+        once enabled (restrict at network level if needed).
       security: []
       responses:
         "200":
           description: Prometheus exposition format
           content:
             text/plain:
+              schema:
+                type: string
+            application/openmetrics-text:
               schema:
                 type: string
 

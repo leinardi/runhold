@@ -21,8 +21,7 @@
 //! `internal/server`'s `auth_middleware_test.go` and `csrf_test.go`, through the router.
 //!
 //! Go probes `GET /api/agents`, a protected route M4 phase 5 ports; here the probe is
-//! `GET /api/me`, in the same group, so an authorized request answers 200. A pending route an
-//! authorized request reaches answers 501 (decision 5), which these tests count as reaching it.
+//! `GET /api/me`, in the same group, so an authorized request answers 200.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -333,7 +332,35 @@ async fn a_viewer_cannot_read_the_settings() {
     }
 }
 
-/// Go: `TestPublicEndpoints` (`/metrics` is pending until M5, so it answers 501, not 401).
+/// Every removal is admin-only, refused to a viewer by the router before the resource is looked
+/// up, and asking to override the protect label changes nothing: the role is checked first.
+/// Go: `TestRemovalRBAC_ViewerIsRefused`
+#[tokio::test]
+async fn a_viewer_cannot_remove_anything() {
+    let (_dirs, auth) = tokens(&[("viewer", "viewer", "removal-viewer-token")]);
+    let router = loopback_router(&auth).await;
+    for path in [
+        "/api/networks/net-1",
+        "/api/volumes/vol-1?agentId=agent-1",
+        "/api/configs/cfg-1",
+        "/api/secrets/sec-1",
+        "/api/containers/ctr-1",
+        "/api/services/svc-1",
+    ] {
+        let answer = send(
+            &router,
+            request("DELETE", path)
+                .header("authorization", "Bearer removal-viewer-token")
+                .header("x-runhold-override", "true")
+                .body(Body::empty())
+                .expect("a request"),
+        )
+        .await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "DELETE {path}");
+    }
+}
+
+/// Go: `TestPublicEndpoints`
 /// Enrollment is public too: with the bootstrap token and no body it reaches its handler's own
 /// body check.
 #[tokio::test]
@@ -343,7 +370,7 @@ async fn the_public_endpoints_need_no_credential() {
     for (path, want) in [
         ("/healthz", StatusCode::OK),
         ("/readyz", StatusCode::OK),
-        ("/metrics", StatusCode::NOT_IMPLEMENTED),
+        ("/metrics", StatusCode::OK),
     ] {
         assert_eq!(probe(&router, path, &[]).await.status, want, "{path}");
     }

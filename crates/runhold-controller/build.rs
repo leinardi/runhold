@@ -15,13 +15,18 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Adapted from bitgauge/build.rs at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
  */
 
-//! Rebuilds the crate when a migration changes: `sqlx::migrate!` embeds the files, and cargo
-//! does not otherwise know to look at them.
+//! Rebuilds the crate when a migration or the built SPA changes: `sqlx::migrate!` embeds the
+//! migrations and `include_dir!` embeds `web/dist`, and on a stable toolchain cargo does not
+//! otherwise know to look at them (it scans a watched directory whole).
 
 use std::io::Write;
 
 fn main() -> std::io::Result<()> {
-    writeln!(std::io::stdout(), "cargo:rerun-if-changed=migrations")
+    let mut stdout = std::io::stdout().lock();
+    writeln!(stdout, "cargo:rerun-if-changed=migrations")?;
+    writeln!(stdout, "cargo:rerun-if-changed=../../web/dist")
 }

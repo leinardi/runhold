@@ -23,9 +23,8 @@
 //! (`openapi_audit_action_test.go`).
 //!
 //! Go drives each covered route through a live server and asserts its row. Here a covered route
-//! names the test that does that for its handler, and every other mutating route is either
-//! exempt, for Go's reasons, or still pending: the phase that ports it moves it to the covered
-//! list with its test (`TestMutatingRoutesProduceAuditEvents`'s rows arrive with their routes).
+//! names the test that does that for its handler, and every other mutating route is exempt, for
+//! Go's reasons (`TestMutatingRoutesProduceAuditEvents`'s rows arrived with their routes).
 
 use std::collections::BTreeSet;
 
@@ -172,10 +171,6 @@ fn the_mutating_spec_routes_are_covered() {
             continue;
         }
         match handler_of(&route) {
-            Some(Handler::Pending(_)) => assert!(
-                !covered.contains(&route),
-                "{route} is listed as covered but still pending"
-            ),
             Some(_) if covered.contains(&route) => {}
             _ => missing.push(route),
         }

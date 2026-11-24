@@ -168,9 +168,6 @@ pub const SPA_ANSWERS: [SpaRule; 4] = [
     },
 ];
 
-/// The pending pattern of the SPA catch-all.
-const SPA_PENDING: (&str, &str) = ("*", "/*");
-
 /// A violation of `request`'s answer.
 pub(crate) fn violation(
     request: &Request<'_>,
@@ -261,7 +258,6 @@ pub(crate) fn validate(
         contract,
         request,
         response,
-        options,
     };
     if let Some(call) = options.opt_out
         && matches!(response.status, 400 | 431)
@@ -282,14 +278,14 @@ pub(crate) fn validate(
     let scope = scope(contract, options, api);
     if !api {
         // chi's root-mounted GET-for-HEAD reaches the SPA, never a probe's GET.
-        if !head && let Some((template, target)) = scope.find(method, path) {
-            return check.target(template, target, method);
+        if !head && let Some((_, target)) = scope.find(method, path) {
+            return check.target(target, method);
         }
         return check.spa();
     }
     let lookup = if head { "GET" } else { method };
     match scope.find(lookup, path) {
-        Some((template, target)) => check.target(template, target, lookup),
+        Some((_, target)) => check.target(target, lookup),
         None if scope.knows(path) => check.method_not_allowed(&scope),
         None => check.not_found().map(|()| Rule::NotFound),
     }
@@ -300,7 +296,6 @@ struct Check<'check> {
     contract: &'check Contract,
     request: &'check Request<'check>,
     response: &'check Response<'check>,
-    options: &'check Options<'check>,
 }
 
 impl Check<'_> {
@@ -412,43 +407,12 @@ impl Check<'_> {
         self.expect_error("not_found")
     }
 
-    fn pending(&self, keys: &[String]) -> Option<(String, String)> {
-        self.options
-            .pending
-            .iter()
-            .find(|(method, pattern)| keys.contains(&paths::key(method, pattern)))
-            .map(|(method, pattern)| ((*method).to_owned(), (*pattern).to_owned()))
-    }
-
-    fn expect_pending(&self, method: String, pattern: String) -> Result<Rule, Violation> {
-        self.expect_header("allow", "")?;
-        if paths::is_api_path(path_of(self.request)) {
-            self.expect_header("cache-control", "no-store")?;
-        }
-        self.expect_error("not_implemented")?;
-        Ok(Rule::Pending { method, pattern })
-    }
-
-    fn target(
-        &self,
-        template: &Template,
-        target: &Target,
-        lookup: &str,
-    ) -> Result<Rule, Violation> {
+    fn target(&self, target: &Target, lookup: &str) -> Result<Rule, Violation> {
         let spec_path = match target {
             Target::Spec(spec_path) => spec_path.as_str(),
             Target::Image => paths::image_operation(path_of(self.request)),
             Target::TestOnly => return self.test_only(),
         };
-        if self.response.status == 501 {
-            let keys = [
-                paths::key(lookup, &template.pattern),
-                paths::key(lookup, spec_path),
-            ];
-            if let Some((method, pattern)) = self.pending(&keys) {
-                return self.expect_pending(method, pattern);
-            }
-        }
         self.operation(spec_path, lookup)
     }
 
@@ -539,12 +503,6 @@ impl Check<'_> {
     }
 
     fn spa(&self) -> Result<Rule, Violation> {
-        if self.response.status == 501
-            && let Some((method, pattern)) =
-                self.pending(&[paths::key(SPA_PENDING.0, SPA_PENDING.1)])
-        {
-            return self.expect_pending(method, pattern);
-        }
         self.expect_header("allow", "")?;
         let path = path_of(self.request);
         let media = spec::media_type(self.response.headers);

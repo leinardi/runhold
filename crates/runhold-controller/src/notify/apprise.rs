@@ -110,7 +110,10 @@ impl Channel for AppriseChannel {
             let Some(client) = &self.client else {
                 return Err(ChannelError::new(
                     ChannelErrorClass::Other,
-                    format!("send apprise notification to {}: no HTTP client", self.url),
+                    format!(
+                        "send apprise notification to {}: no HTTP client",
+                        super::channel::origin(&self.url)
+                    ),
                 ));
             };
             let url = format!("{}/notify", self.url);

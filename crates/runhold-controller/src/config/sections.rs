@@ -333,6 +333,10 @@ pub struct Email {
     pub to: Vec<String>,
     /// The file holding the SMTP password.
     pub password_file: PathBuf,
+    /// `allow_plaintext`: deliver to a server that offers no STARTTLS, in plain text, for a relay
+    /// on a trusted network. Off by default, so such a server is refused (difference 35). Go has
+    /// no such key and ignores it.
+    pub allow_plaintext: bool,
 }
 
 /// `notifications.channels.webhook.*` and `notifications.channels.gotify.*`.

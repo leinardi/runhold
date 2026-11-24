@@ -22,8 +22,7 @@
 //! A typed client of the controller's REST API, for the endpoints the suite asserts on. Each
 //! response type carries only the fields a test reads; every answer is also checked whole against
 //! `api/openapi.yaml` (the `contract` crate), on every cell, so the Go controller is held to the
-//! contract too. A 501 `not_implemented` fails as a [`PendingRoute`]. The one HTTP client of the
-//! harness.
+//! contract too. The one HTTP client of the harness.
 
 use std::time::Duration;
 
@@ -82,32 +81,6 @@ enum Checks {
     Contract,
     /// Another server (the Docker engine a test drives directly).
     Off,
-}
-
-/// A route the controller does not serve yet: it answered 501 `not_implemented`. The survey of
-/// each port phase classifies a failure by this text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingRoute {
-    /// The request's method.
-    pub method: String,
-    /// Its path.
-    pub path: String,
-}
-
-impl std::fmt::Display for PendingRoute {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            formatter,
-            "PendingRoute {{ method: {}, path: {} }}",
-            self.method, self.path
-        )
-    }
-}
-
-/// Whether `body` is the Error envelope with `not_implemented`.
-fn is_not_implemented(body: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(body)
-        .is_ok_and(|value| value["code"] == "not_implemented")
 }
 
 impl std::fmt::Debug for Api {
@@ -256,7 +229,7 @@ impl Api {
     ///
     /// # Errors
     ///
-    /// A [`PendingRoute`] for a 501 `not_implemented`, or the contract's violation.
+    /// The contract's violation.
     fn check(
         &self,
         what: &str,
@@ -265,13 +238,6 @@ impl Api {
     ) -> Result<(), String> {
         if self.checks == Checks::Off {
             return Ok(());
-        }
-        if exchange.status == 501 && is_not_implemented(exchange.body) {
-            let pending = PendingRoute {
-                method: exchange.method.to_owned(),
-                path: exchange.path.to_owned(),
-            };
-            return Err(format!("{what}: {pending}"));
         }
         let request_headers = reqwest::header::HeaderMap::new();
         contract::Contract::repository()

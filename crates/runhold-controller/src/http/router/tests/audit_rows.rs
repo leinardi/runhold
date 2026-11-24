@@ -42,13 +42,13 @@ use crate::hub::testing::{Client, envelope, write};
 #[path = "audit_rows/maintenance.rs"]
 pub(super) mod maintenance;
 
-const NODE: &str = "node-audit";
+pub(super) const NODE: &str = "node-audit";
 const CONTAINER: &str = "c-audit";
 const SERVICE: &str = "svc-audit";
-const NETWORK: &str = "net-audit";
-const VOLUME: &str = "vol-audit";
-const CONFIG: &str = "cfg-audit";
-const SECRET: &str = "sec-audit";
+pub(super) const NETWORK: &str = "net-audit";
+pub(super) const VOLUME: &str = "vol-audit";
+pub(super) const CONFIG: &str = "cfg-audit";
+pub(super) const SECRET: &str = "sec-audit";
 const WAIT: Duration = Duration::from_secs(5);
 
 /// One route's case (`auditCoverageCases`): the request, and the row it must leave.
@@ -62,7 +62,7 @@ struct Case {
 
 /// The manager's one snapshot of everything the cases act on, each kind complete, so the consumer
 /// projection answers `safe` (`seedAuditInventory`).
-fn snapshot(collected_at: &str) -> InventorySnapshotPayload {
+pub(super) fn snapshot(collected_at: &str) -> InventorySnapshotPayload {
     let kinds = [
         InventoryKind::Node,
         InventoryKind::Service,

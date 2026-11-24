@@ -241,7 +241,8 @@ pub(super) fn http_client(channel: &'static str) -> Result<reqwest::Client, Buil
 /// One JSON `POST` as Go's channels make it: `headers` set, the answer drained so the connection
 /// can be reused, a status of 300 or more a rejection, all bounded by `timeout` and ended by
 /// `stop`. `label` and `target` word the errors as Go's (`send webhook to <url>`,
-/// `webhook <url> returned status 500`).
+/// `webhook <url> returned status 500`), every URL in them reduced to its [`origin`]
+/// (difference 36), and reqwest's own text without the URL.
 pub(super) async fn post_json(
     client: &reqwest::Client,
     request: JsonPost<'_>,
@@ -256,6 +257,8 @@ pub(super) async fn post_json(
         status_label,
         target,
     } = request;
+    let target = origin(target);
+    let shown = runhold_protocol::go_text::quote(&origin(url));
     let mut builder = client
         .post(url)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
@@ -294,16 +297,42 @@ pub(super) async fn post_json(
         result = tokio::time::timeout(timeout, exchange) => result.unwrap_or_else(|_| {
             Err(ChannelError::new(
                 ChannelErrorClass::Timeout,
-                format!("{send_label} {target}: Post {}: context deadline exceeded",
-                    runhold_protocol::go_text::quote(url)),
+                format!("{send_label} {target}: Post {shown}: context deadline exceeded"),
             ))
         }),
         () = stop.cancelled() => Err(ChannelError::new(
             ChannelErrorClass::Timeout,
-            format!("{send_label} {target}: Post {}: context canceled",
-                runhold_protocol::go_text::quote(url)),
+            format!("{send_label} {target}: Post {shown}: context canceled"),
         )),
     }
+}
+
+/// The marker [`origin`] writes in place of what it drops after the host.
+pub(super) const ELIDED: &str = "/…";
+
+/// What a channel's error text names of `raw` (difference 36): its scheme and `host[:port]`,
+/// followed by [`ELIDED`] when anything else was there (userinfo, a path, a query or a
+/// fragment), so none of it reaches the warn log: a Slack or Discord webhook carries its secret
+/// in the path, which the audit webhook's `redact_url` keeps. A bare origin is written as it
+/// is, as Go writes it. A URL that does not parse is [`ELIDED`] alone.
+pub(super) fn origin(raw: &str) -> String {
+    let Ok(url) = reqwest::Url::parse(raw) else {
+        return ELIDED.to_owned();
+    };
+    let Some(host) = url.host_str() else {
+        return ELIDED.to_owned();
+    };
+    let port = url
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
+    let after_scheme = raw.split_once("://").map_or(raw, |(_, rest)| rest);
+    let dropped = if after_scheme.contains(['/', '?', '#', '@']) {
+        ELIDED
+    } else {
+        ""
+    };
+    format!("{}://{host}{port}{dropped}", url.scheme())
 }
 
 /// One [`post_json`] request.

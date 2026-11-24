@@ -119,7 +119,7 @@ export interface paths {
         };
         /**
          * Prometheus metrics
-         * @description Prometheus text-format metrics. Disabled by default: mounted only when `metrics.prometheus.enabled` is set, and at `metrics.prometheus.path` if that is moved off `/metrics`. No auth required once enabled (restrict at network level if needed).
+         * @description Prometheus metrics: the text exposition format from the Go controller, OpenMetrics text from the Rust one. Disabled by default: mounted only when `metrics.prometheus.enabled` is set, and at `metrics.prometheus.path` if that is moved off `/metrics`. No auth required once enabled (restrict at network level if needed).
          */
         get: {
             parameters: {
@@ -137,6 +137,7 @@ export interface paths {
                     };
                     content: {
                         "text/plain": string;
+                        "application/openmetrics-text": string;
                     };
                 };
             };

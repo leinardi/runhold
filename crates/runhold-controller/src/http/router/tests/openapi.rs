@@ -19,7 +19,7 @@
 
 //! `internal/server`'s response contract tests over the routes this controller serves: every
 //! answer of the listed reads is valid for its operation, and carries no key its schema does not
-//! declare. The pending routes answer the contract's 501 rule until their phase ports them.
+//! declare.
 
 use super::*;
 
@@ -126,10 +126,7 @@ async fn the_listed_reads_answer_as_the_contract_says() {
     for path in CASES {
         // `checked` fails the test on the first answer the contract refuses.
         let answer = call(&router, "GET", path).await;
-        assert!(
-            answer.status.is_success() || answer.status == StatusCode::NOT_IMPLEMENTED,
-            "GET {path}: {answer:?}"
-        );
+        assert!(answer.status.is_success(), "GET {path}: {answer:?}");
     }
 }
 
@@ -220,9 +217,6 @@ async fn the_listed_reads_carry_only_declared_keys() {
     let request_headers = HeaderMap::new();
     for path in CASES {
         let answer = call(&router, "GET", path).await;
-        if answer.status == StatusCode::NOT_IMPLEMENTED {
-            continue;
-        }
         let undeclared = expected.with_options(|options| {
             contract::Contract::repository().undeclared_keys(
                 &contract::Request {

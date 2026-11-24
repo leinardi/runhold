@@ -82,6 +82,7 @@ pub(crate) fn engine(
     client: &Client,
     bus: &Bus,
     clock: &Arc<dyn Clock>,
+    metrics: Arc<dyn metrics::Recorder>,
 ) -> Engine {
     let mut engine = Engine::new(
         database.clone(),
@@ -89,7 +90,7 @@ pub(crate) fn engine(
         Some(bus.clone()),
         config.image.label_defaults(),
         Arc::clone(clock),
-        Arc::new(metrics::Noop),
+        metrics,
     );
     engine.set_tag_lister(Arc::new(client.clone()));
     engine.set_release_check_interval(

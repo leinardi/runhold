@@ -24,8 +24,7 @@
 //! 1. a spec operation, matched in chi's order, the image wildcard dispatched as Go's
 //!    `GetOrHistory` does ([`IMAGE_WILDCARD`]);
 //! 2. a test-only route ([`TEST_ONLY`]), only when the caller says the debug endpoints are on;
-//! 3. a transitional 501 `not_implemented`, only for a route on the caller's pending list;
-//! 4. an answer the router gives itself: chi's bare 405 for an unknown method, the JSON 405 with
+//! 3. an answer the router gives itself: chi's bare 405 for an unknown method, the JSON 405 with
 //!    `Allow`, `HEAD`, the JSON 404 of an unknown `/api` path, the SPA outside `/api`
 //!    ([`SPA_ANSWERS`]), and hyper's 400 and 431 for a call that opts out by name (difference 7).
 //!
@@ -88,9 +87,6 @@ pub struct Options<'a> {
     /// Where the spec's `/metrics` operation is mounted; `None` when Prometheus is off, so the
     /// path falls to the SPA.
     pub metrics_path: Option<&'a str>,
-    /// The routes that may answer 501 `not_implemented`, as `(method, pattern)`: chi's syntax,
-    /// `*` for every method. Empty for a finished server.
-    pub pending: &'a [(&'a str, &'a str)],
     /// The name of a call that sends a deliberately malformed request, whose hyper-level 400 or
     /// 431 (difference 7) is then accepted.
     pub opt_out: Option<&'a str>,
@@ -112,13 +108,6 @@ pub enum Rule {
     TestOnly {
         /// The status it answered.
         status: u16,
-    },
-    /// A 501 from a route on the pending list.
-    Pending {
-        /// The listed method.
-        method: String,
-        /// The listed pattern.
-        pattern: String,
     },
     /// chi's bare 405 for a method it does not route.
     UnknownMethod,

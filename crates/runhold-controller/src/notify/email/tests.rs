@@ -165,7 +165,7 @@ async fn converse(
     }
 }
 
-/// `testEmailConfig`.
+/// `testEmailConfig`: TLS required, as the shipped default (difference 35).
 fn email_config(host: &str, port: u16, password_file: PathBuf) -> Email {
     Email {
         enabled: true,
@@ -174,7 +174,45 @@ fn email_config(host: &str, port: u16, password_file: PathBuf) -> Email {
         from: "runhold@example.com".to_owned(),
         to: vec!["admin@example.com".to_owned()],
         password_file,
+        allow_plaintext: false,
     }
+}
+
+/// [`email_config`] for a local relay that offers no STARTTLS: plain text opted in
+/// (`notifications.channels.email.allow_plaintext`, difference 35).
+fn plaintext_config(host: &str, port: u16, password_file: PathBuf) -> Email {
+    Email {
+        allow_plaintext: true,
+        ..email_config(host, port, password_file)
+    }
+}
+
+/// Difference 35: by default a server that offers no STARTTLS is refused after its greeting,
+/// before any password, sender or message is sent.
+#[tokio::test]
+async fn send_without_starttls_is_refused_by_default() {
+    let server = FakeSmtp::start(false, "127.0.0.1:0").await;
+    let (_dir, password) = crate::auth::tests::write_file(b"hunter2");
+    let channel = EmailChannel::new(
+        &email_config("127.0.0.1", server.port, password),
+        Duration::from_secs(1),
+    )
+    .expect("an email channel");
+
+    let error = channel
+        .send(&CancellationToken::new(), &note(EventName::PruneCompleted))
+        .await
+        .expect_err("a refusal");
+
+    assert_eq!(
+        error.to_string(),
+        "smtp starttls 127.0.0.1: the server does not offer STARTTLS, and \
+         notifications.channels.email.allow_plaintext is not set"
+    );
+    let seen = server.seen();
+    assert!(!seen.auth);
+    assert!(seen.mail_from.is_empty());
+    assert!(seen.body.is_empty());
 }
 
 /// Go: `TestEmailChannel_SendStartTLSVerificationFailureReturnsError`
@@ -199,12 +237,12 @@ async fn send_starttls_verification_failure_returns_error() {
     assert!(server.seen().mail_from.is_empty());
 }
 
-/// Go: `TestEmailChannel_SendWithoutStartTLSSupport`
+/// Go: `TestEmailChannel_SendWithoutStartTLSSupport`, with plain text opted in (difference 35).
 #[tokio::test]
 async fn send_without_starttls_support() {
     let server = FakeSmtp::start(false, "127.0.0.1:0").await;
     let channel = EmailChannel::new(
-        &email_config("127.0.0.1", server.port, PathBuf::new()),
+        &plaintext_config("127.0.0.1", server.port, PathBuf::new()),
         Duration::from_secs(1),
     )
     .expect("an email channel");
@@ -234,13 +272,14 @@ async fn send_without_starttls_support() {
     assert!(!seen.auth);
 }
 
-/// Go: `TestEmailChannel_SendAuthenticatesWhenPasswordConfigured`
+/// Go: `TestEmailChannel_SendAuthenticatesWhenPasswordConfigured`, with plain text opted in to a
+/// localhost relay (difference 35).
 #[tokio::test]
 async fn send_authenticates_when_password_configured() {
     let server = FakeSmtp::start(false, "127.0.0.1:0").await;
     let (_dir, password) = crate::auth::tests::write_file(b"hunter2\n");
     let channel = EmailChannel::new(
-        &email_config("127.0.0.1", server.port, password),
+        &plaintext_config("127.0.0.1", server.port, password),
         Duration::from_secs(1),
     )
     .expect("an email channel");
@@ -254,13 +293,13 @@ async fn send_authenticates_when_password_configured() {
 }
 
 /// `smtp.PlainAuth` refuses to send the password over an unencrypted connection to a server
-/// that is no localhost name, before anything is sent.
+/// that is no localhost name, before anything is sent, even with plain text opted in.
 #[tokio::test]
 async fn send_refuses_plain_auth_unencrypted_to_a_remote_name() {
     let server = FakeSmtp::start(false, "127.0.0.2:0").await;
     let (_dir, password) = crate::auth::tests::write_file(b"hunter2");
     let channel = EmailChannel::new(
-        &email_config("127.0.0.2", server.port, password),
+        &plaintext_config("127.0.0.2", server.port, password),
         Duration::from_secs(1),
     )
     .expect("an email channel");
@@ -371,6 +410,7 @@ fn the_message_is_gos() {
         from: "a@x".to_owned(),
         to: vec!["b@x".to_owned(), "c@x".to_owned()],
         password: String::new(),
+        allow_plaintext: false,
         timeout: Duration::ZERO,
     };
 
