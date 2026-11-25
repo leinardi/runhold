@@ -44,6 +44,11 @@ MK_COMMON_BOOTSTRAP := $(shell "$(MK_COMMON_BOOTSTRAP_SCRIPT)" \
 # -----------------------------------------------------------------------------
 BIN_NAME ?= controller
 DIST_DIR ?= dist
+
+# rust-pin-bump (rust.mk): the rust-common pins it moves, and the doc whose current-pin line it
+# moves with them.
+RUST_PIN_URL  := https://github.com/leinardi/rust-common
+RUST_PIN_DOCS := docs/rust-port.md
 GO_PKG   ?= ./...
 
 # Multi-binary build: one entry per binary, each naming its cmd package.

@@ -121,7 +121,10 @@ Each crate is added in the commit that first needs it, with its version pinned i
 `Cargo.lock` and checked by `cargo deny`. rust-common is pinned by its release tag (`v1.3.0` from
 M2, `v1.3.1` from M3 with findings 33 and 37, `v1.4.0` from M3 phase 2 with findings 50 and 55,
 `v1.5.0` from M3 phase 3, `v2.0.0` from the M3 follow-ups, finding 99, `v3.0.0` for docker-client's
-read limits) with `version` its `<major>.<minor>`.
+read limits) with `version` its `<major>.<minor>`. `make rust-pin-bump TAG=vX.Y.Z` moves the pin and
+the line below.
+
+The current pin is `v3.0.0`. <!-- rust-pin-current -->
 
 | Concern | Go | Rust |
 | --- | --- | --- |
