@@ -19,7 +19,8 @@
  * Adapted from bitgauge/src/cli.rs at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
  */
 
-//! The command line: `controller [--config <PATH>]`, read by clap behind a pre-scan (difference 2).
+//! The command line: `controller [--config <PATH>]`, read by clap behind a pre-scan (difference 2),
+//! and `controller --version`, which prints `controller <version>` (difference 37).
 //!
 //! The pre-scan walks the arguments left to right before clap sees them. `--config` without `=`
 //! takes the next argument as its value, whatever it starts with, and that value is not scanned;
@@ -31,7 +32,8 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{CommandFactory as _, Parser};
+use clap::error::ErrorKind;
+use clap::{ArgAction, CommandFactory as _, Parser};
 
 /// The program name clap writes in the usage line and the refusals.
 const NAME: &str = "controller";
@@ -51,6 +53,9 @@ pub enum Parsed {
     Run(Options),
     /// `-h` or `--help`: print this on stdout and exit 0.
     Help(String),
+    /// `--version`: print this, `<name> <version>` and a newline, on stdout and exit 0
+    /// (difference 37).
+    Version(String),
 }
 
 /// A command line that cannot run; the binary prints it on stderr and exits
@@ -89,7 +94,15 @@ impl CliError {
 
 /// The Runhold controller: the REST API, auth, inventory, audit log and agent hub.
 #[derive(Debug, Parser)]
-#[command(name = NAME, disable_version_flag = true, about = None, args_override_self = true)]
+// clap's generated version flag stays disabled: it would add `-V`, and an explicit `--version`
+// beside it is a duplicate long. The field below is the long-only flag (difference 37).
+#[command(
+    name = NAME,
+    version = runhold_protocol::buildinfo::version(),
+    disable_version_flag = true,
+    about = None,
+    args_override_self = true
+)]
 struct Cli {
     #[arg(
         long,
@@ -98,6 +111,8 @@ struct Cli {
         help = "Path to the YAML config file"
     )]
     config: Option<PathBuf>,
+    #[arg(long, action = ArgAction::Version, help = "Print version")]
+    version: (),
 }
 
 /// Parses the arguments after the program name.
@@ -111,6 +126,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Parsed, CliErro
     prescan(&args)?;
     let cli = match Cli::try_parse_from(std::iter::once(OsString::from(NAME)).chain(args)) {
         Ok(cli) => cli,
+        Err(error) if error.kind() == ErrorKind::DisplayVersion => {
+            return Ok(Parsed::Version(error.render().to_string()));
+        }
         Err(error) if !error.use_stderr() => return Ok(Parsed::Help(error.render().to_string())),
         Err(error) => return Err(CliError::Refused(error.render().to_string())),
     };
@@ -182,6 +200,63 @@ mod tests {
             assert!(
                 text.contains("Path to the YAML config file"),
                 "{line:?}: {text}"
+            );
+            assert!(
+                text.contains("--version        Print version"),
+                "{line:?}: {text}"
+            );
+        }
+    }
+
+    /// `--version` prints `controller <version>` on stdout (difference 37).
+    #[test]
+    fn version_is_asked_with_double_dash_version() {
+        assert_eq!(
+            parse(args(&["--version"])),
+            Ok(Parsed::Version(format!(
+                "controller {}\n",
+                runhold_protocol::buildinfo::version()
+            )))
+        );
+    }
+
+    /// The version flag is long only: `-V` is refused by clap and `-version` by the pre-scan,
+    /// which names the `--` spelling (decision 2 of M6).
+    #[test]
+    fn version_has_no_short_or_single_dash_form() {
+        let Err(CliError::Refused(text)) = parse(args(&["-V"])) else {
+            panic!("-V was not refused by clap");
+        };
+        assert!(
+            text.starts_with("error: unexpected argument '-V'"),
+            "{text}"
+        );
+        let Err(error) = parse(args(&["-version"])) else {
+            panic!("-version was accepted");
+        };
+        assert!(
+            error
+                .to_string()
+                .starts_with("controller: -version is not an option; write it as --version\n"),
+            "{error}"
+        );
+        assert!(
+            matches!(parse(args(&["--version=x"])), Err(CliError::Refused(_))),
+            "--version takes no value"
+        );
+    }
+
+    /// With both `--help` and `--version`, the first one given wins, as clap reacts to it
+    /// (decision 2 of M6).
+    #[test]
+    fn the_first_of_help_and_version_wins() {
+        for line in [&["--help", "--version"][..], &["-h", "--version"]] {
+            assert!(matches!(parse(args(line)), Ok(Parsed::Help(_))), "{line:?}");
+        }
+        for line in [&["--version", "--help"][..], &["--version", "-h"]] {
+            assert!(
+                matches!(parse(args(line)), Ok(Parsed::Version(_))),
+                "{line:?}"
             );
         }
     }

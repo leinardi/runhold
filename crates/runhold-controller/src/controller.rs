@@ -145,8 +145,9 @@ pub fn main() -> ExitCode {
 }
 
 /// The command line and the configuration: the configuration to run, or the exit code of a
-/// help request (0, the usage on `stdout`), of a refused command line (2) or of a configuration
-/// that cannot run (1), the reason on `stderr`.
+/// help or version request (0, the usage or `controller <version>` on `stdout`, before any
+/// configuration is read), of a refused command line (2) or of a configuration that cannot run
+/// (1), the reason on `stderr`.
 fn prepare(
     args: impl IntoIterator<Item = OsString>,
     environment: &[(String, String)],
@@ -155,7 +156,7 @@ fn prepare(
 ) -> Result<ControllerConfig, ExitCode> {
     let options = match cli::parse(args) {
         Ok(Parsed::Run(options)) => options,
-        Ok(Parsed::Help(text)) => {
+        Ok(Parsed::Help(text) | Parsed::Version(text)) => {
             let _ = stdout.write_all(text.as_bytes());
             return Err(ExitCode::SUCCESS);
         }

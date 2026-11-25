@@ -59,20 +59,36 @@ const CONFIG_EXIT_CODE: u8 = 1;
 /// one's teardown takes up to 4 s and its final inspect up to 1 s.
 const TERMINAL_DRAIN_BUDGET: Duration = Duration::from_secs(6);
 
+/// The command line and the configuration: the configuration to run, or the exit code of a
+/// help or version request (0, the usage or `agent <version>` on `stdout`, before any
+/// configuration is read), of a refused command line (2) or of a configuration that cannot run
+/// (1), the reason on `stderr`.
+fn prepare(
+    args: impl IntoIterator<Item = OsString>,
+    environment: &[(String, String)],
+    stdout: &mut impl io::Write,
+    stderr: &mut impl io::Write,
+) -> Result<AgentConfig, ExitCode> {
+    let options = match cli::parse(args) {
+        Ok(Parsed::Run(options)) => options,
+        Ok(Parsed::Help(text) | Parsed::Version(text)) => {
+            let _ = stdout.write_all(text.as_bytes());
+            return Err(ExitCode::SUCCESS);
+        }
+        Err(error) => {
+            let _ = stderr.write_all(error.stderr().as_bytes());
+            return Err(ExitCode::from(CliError::EXIT_CODE));
+        }
+    };
+    config::load(options.config.as_deref(), environment).map_err(|error| {
+        let _ = writeln!(stderr, "agent: load config: {error}");
+        ExitCode::from(CONFIG_EXIT_CODE)
+    })
+}
+
 /// Runs the agent with the process's arguments and environment.
 #[must_use]
 pub fn main() -> ExitCode {
-    let options = match cli::parse(std::env::args_os().skip(1)) {
-        Ok(Parsed::Run(options)) => options,
-        Ok(Parsed::Help(text)) => {
-            let _ = io::stdout().write_all(text.as_bytes());
-            return ExitCode::SUCCESS;
-        }
-        Err(error) => {
-            let _ = io::stderr().write_all(error.stderr().as_bytes());
-            return ExitCode::from(CliError::EXIT_CODE);
-        }
-    };
     // Every variable, a non-UTF-8 one read lossily so that a RUNHOLD_ one is still checked.
     let environment: Vec<(String, String)> = std::env::vars_os()
         .map(|(name, value)| {
@@ -82,12 +98,14 @@ pub fn main() -> ExitCode {
             )
         })
         .collect();
-    let config = match config::load(options.config.as_deref(), &environment) {
+    let config = match prepare(
+        std::env::args_os().skip(1),
+        &environment,
+        &mut io::stdout(),
+        &mut io::stderr(),
+    ) {
         Ok(config) => config,
-        Err(error) => {
-            let _ = writeln!(io::stderr(), "agent: load config: {error}");
-            return ExitCode::from(CONFIG_EXIT_CODE);
-        }
+        Err(code) => return code,
     };
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     // The agent keeps its recent output in memory, redacted as stdout is, so the console can

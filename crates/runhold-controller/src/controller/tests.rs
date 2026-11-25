@@ -72,6 +72,23 @@ fn help_exits_zero_with_the_usage_on_stdout() {
     assert!(stderr.is_empty(), "{stderr}");
 }
 
+/// A version request prints `controller <version>` on stdout and exits 0 before any
+/// configuration is read: an environment and a config file that cannot load change nothing
+/// (difference 37).
+#[test]
+fn version_exits_zero_with_the_version_on_stdout() {
+    let want = format!("controller {}\n", runhold_protocol::buildinfo::version());
+    for line in [
+        &["--version"][..],
+        &["--version", "--config", "/nonexistent/controller.yaml"],
+    ] {
+        let (code, stdout, stderr) = prepared(line, &[("RUNHOLD_NOT_A_KEY", "x")]);
+        assert_eq!(code, Some(ExitCode::SUCCESS), "{line:?}: {stderr}");
+        assert_eq!(stdout, want, "{line:?}");
+        assert!(stderr.is_empty(), "{line:?}: {stderr}");
+    }
+}
+
 /// The single-dash `-help` the identity check sends is refused with exit 2 and the exact text
 /// the harness expects of the Rust controller (`testenv::identity::RUST_CONTROLLER_REFUSAL`).
 #[test]

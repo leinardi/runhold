@@ -194,6 +194,36 @@ fn the_agent_refusal_is_the_agents() {
     assert_eq!(refused.stderr(), RUST_AGENT_REFUSAL);
 }
 
+/// Difference 37: `--version` runs on both Rust binaries, and the single-dash `-help` the check
+/// sends is still refused with the fixed text, so the check classifies both binaries as before.
+#[test]
+fn the_version_flag_leaves_the_identity_answer_alone() {
+    use std::ffi::OsString;
+
+    assert!(
+        matches!(
+            runhold_controller::cli::parse([OsString::from("--version")]),
+            Ok(runhold_controller::cli::Parsed::Version(_))
+        ),
+        "the controller refused --version"
+    );
+    assert!(
+        matches!(
+            runhold_agent::cli::parse([OsString::from("--version")]),
+            Ok(runhold_agent::cli::Parsed::Version(_))
+        ),
+        "the agent refused --version"
+    );
+    let Err(controller) = runhold_controller::cli::parse([OsString::from(IDENTITY_FLAG)]) else {
+        panic!("the controller accepted {IDENTITY_FLAG}");
+    };
+    assert_eq!(controller.stderr(), RUST_CONTROLLER_REFUSAL);
+    let Err(agent) = runhold_agent::cli::parse([OsString::from(IDENTITY_FLAG)]) else {
+        panic!("the agent accepted {IDENTITY_FLAG}");
+    };
+    assert_eq!(agent.stderr(), RUST_AGENT_REFUSAL);
+}
+
 /// Decision 5: the controller refusal fixed here is the one `runhold_controller::cli` writes, so
 /// the identity check cannot drift from the binary.
 #[test]

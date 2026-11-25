@@ -290,7 +290,10 @@ the config file. The config file itself is passed with the controller's `-config
 
 > **Rust implementation (from the cutover):** the flag is `--config <path>`. Both binaries take only
 > `--` long flags: a single-dash long form such as `-config` is refused with exit status 2, naming
-> the `--` spelling, and `--help` prints the usage on stdout (difference 2).
+> the `--` spelling, and `--help` prints the usage on stdout (difference 2). `--version` prints
+> `controller <version>` or `agent <version>` on stdout and exits 0 without reading any
+> configuration; it has no short form, and with `--help` the first one given wins
+> (difference 37).
 
 Path segments are case-insensitive, but a map key keeps the case it is written in: the actor in
 `auth.reverse_proxy.role_map`, a label key under any `include_labels` or `exclude_labels`, and a

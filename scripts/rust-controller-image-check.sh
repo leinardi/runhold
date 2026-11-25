@@ -25,8 +25,9 @@
 #   identity    the image's binary, copied out with docker create and docker cp, is the Rust
 #               controller by testenv's identity check, and the Go image's binary is the Go one (and
 #               is refused as Rust: the negative control); it is static (no PT_INTERP); its sha256 is
-#               the build stage's binary's, exported with --target build; the controller reports the
-#               stamped version (GET /api/controller/status).
+#               the build stage's binary's, exported with --target build; the image's --version
+#               prints "controller <EXPECTED_VERSION>" (difference 37), and the running controller
+#               reports the same stamp (GET /api/controller/status), a second, equal source.
 #   runtime     /healthz, /readyz and the SPA index answer; the process runs as 65532; the database
 #               on the /data volume survives a new container.
 #   zoneinfo    with maintenance.timezone Europe/Berlin, a 03:00 daily job's nextRun is the UTC
@@ -219,6 +220,15 @@ else
   fail "the image's binary (sha256 ${image_sha}) is not the build stage's (${build_sha})"
 fi
 
+# The version from the flag, the first source: docker run --rm <image> --version reads no config and
+# starts nothing.
+flag_version=$(docker run --rm --name "${prefix}-version" "${rust_image}" --version 2>"${work}/version.stderr") || true
+if [[ ${flag_version} == "controller ${version}" ]]; then
+  pass "--version prints the stamped version (controller ${version})"
+else
+  fail "--version prints '${flag_version}' ($(head -c 200 "${work}/version.stderr")), stamped 'controller ${version}'"
+fi
+
 # --- runtime: health, version, user and the volume ---------------------------------------------------
 
 volume="${prefix}-data"
@@ -319,10 +329,10 @@ if [[ -s ${work}/port-rust ]]; then
     fail "/ is not the SPA index"
   fi
   reported=$(api "${port}" GET /api/controller/status | jq -r .version)
-  if [[ ${reported} == "${version}" ]]; then
-    pass "the controller reports the stamped version ${version}"
+  if [[ ${reported} == "${version}" && ${flag_version} == "controller ${reported}" ]]; then
+    pass "the controller reports the stamped version ${version}, as --version does"
   else
-    fail "the controller reports version '${reported}', stamped '${version}'"
+    fail "the controller reports version '${reported}', stamped '${version}', --version '${flag_version}'"
   fi
   user=$(docker container inspect -f '{{.Config.User}}' "${rust_trust}")
   if [[ ${user} == 65532:65532 ]]; then
