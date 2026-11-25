@@ -43,11 +43,12 @@ authors = ["Roberto Leinardi"]
 repository = "https://github.com/leinardi/runhold"
 
 # The crates shared with the other Rust projects, from leinardi/rust-common: a git dependency
-# pinned by the release tag (`tag = "v3.0.0"`) with `version = "3.0"`, the tag's `<major>.<minor>`,
-# which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse a checkout
-# of another version. To move the pin, change the `tag` and `version` on every
-# rust-common line and run `cargo fetch` (not `cargo update -p`); `git diff Cargo.lock` must touch
-# only the rust-common packages' lines. Each member opts in with `<name>.workspace = true` and its
+# pinned by the release tag (`tag`) with `version`, the tag's `<major>.<minor>` (docs/rust-port.md names
+# the current one), which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse
+# a checkout of another version. To move the pin: `make rust-pin-bump TAG=vX.Y.Z`, which rewrites
+# `tag` and `version` on every rust-common line, re-resolves Cargo.lock and fails unless only the
+# rust-common packages moved. The crates whose types cross rust-common's API come through it;
+# meta/tests/rust_common_boundary.rs holds each to one package. Each member opts in with `<name>.workspace = true` and its
 # own features. Local work on both repositories: an uncommitted
 # `[patch."https://github.com/leinardi/rust-common"]` table naming each crate with
 # `path = "../rust-common/crates/<name>"`, never in a release or image build (its paths are not
