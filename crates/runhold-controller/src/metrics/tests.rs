@@ -198,3 +198,85 @@ fn the_exposition_is_openmetrics_with_the_process_families() {
     // A family with labels has no series, and no lines, until it is recorded.
     assert!(!text.contains("runhold_agent_connected"), "{text}");
 }
+
+/// The exposition as the scrape golden holds it. A label-keyed family keeps its series in a hash
+/// map, so its series are put in the order of their labels (`le` aside); within a series (a
+/// histogram's buckets, `_count` and `_sum`) and in a family without labels, the lines keep the
+/// encoder's order. The `process_*` families (read from /proc) keep their HELP and TYPE
+/// lines only. Every line is otherwise byte for byte what a scrape answers.
+fn canonical_scrape(body: &str) -> String {
+    /// The labels of a sample line, without the `le` a histogram bucket adds last.
+    fn series_key(line: &str) -> &str {
+        let labels = match (line.find('{'), line.rfind('}')) {
+            (Some(open), Some(close)) if open < close => &line[open + 1..close],
+            _ => "",
+        };
+        if labels.starts_with("le=\"") {
+            ""
+        } else if let Some(at) = labels.rfind(",le=\"") {
+            &labels[..at]
+        } else {
+            labels
+        }
+    }
+    fn flush(series: &mut Vec<(&str, Vec<&str>)>, out: &mut String) {
+        series.sort_by(|left, right| left.0.cmp(right.0));
+        for line in series.drain(..).flat_map(|(_, lines)| lines) {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    let mut out = String::new();
+    let mut series: Vec<(&str, Vec<&str>)> = Vec::new();
+    let mut process = false;
+    for line in body.lines() {
+        if line.starts_with('#') {
+            flush(&mut series, &mut out);
+            process = line.starts_with("# HELP process_") || line.starts_with("# TYPE process_");
+            out.push_str(line);
+            out.push('\n');
+        } else if !process {
+            let key = series_key(line);
+            match series.iter_mut().find(|(known, _)| *known == key) {
+                Some((_, lines)) => lines.push(line),
+                None => series.push((key, vec![line])),
+            }
+        }
+    }
+    flush(&mut series, &mut out);
+    out
+}
+
+/// A scrape after a fixed sequence (two agents, one with an escaped id, and every counter and the
+/// gauge moved) is byte for byte the committed golden (in the canonical form above), taken before
+/// the move to rust-common v4.0.0 and prometheus-client 0.26: the names, help texts, label
+/// escaping, value formatting and `# EOF` do not move with them.
+#[test]
+fn the_scrape_is_the_golden_byte_for_byte() {
+    let recorder = Prometheus::new();
+    recorder.set_agent_connected("agent-b", true);
+    recorder.set_agent_connected("agent \"a\" back\\slash\nnewline", false);
+    recorder.set_agent_last_seen(
+        "agent-b",
+        Timestamp::from_second(1_700_000_000).expect("a timestamp"),
+    );
+    recorder.record_image_scan();
+    recorder.record_image_scan();
+    recorder.record_release_check();
+    recorder.record_digest_refresh(false);
+    recorder.record_digest_refresh(true);
+    recorder.record_prune_run(false);
+    recorder.record_prune_run(true);
+    recorder.add_prune_reclaimed_bytes(4096);
+    recorder.record_service_restart();
+    recorder.record_service_removal();
+    recorder.record_rollback_detected();
+    recorder.inc_terminal_sessions();
+    recorder.inc_terminal_sessions();
+    recorder.dec_terminal_sessions();
+    let body = String::from_utf8(recorder.exposition().body).expect("text");
+    assert_eq!(
+        canonical_scrape(&body),
+        include_str!("testdata/scrape.golden")
+    );
+}
