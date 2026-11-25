@@ -23,9 +23,9 @@
 //! handle with Go's `Errorf`, `Fatalf`, `Logf`, `Cleanup`, `Failed` and `Run`, and the verbose
 //! output. What is this suite's own is here: its shared state, brought up once by the runner.
 
-use bollard::Docker;
 use testenv::Cluster;
 use testenv::launcher::Binaries;
+use testenv_core::bollard::Docker;
 use testenv_core::context::Context;
 use testenv_core::testing;
 pub use testenv_core::testing::{Fatal, OrFatal, TestHandle, TestResult};

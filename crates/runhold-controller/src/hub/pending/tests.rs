@@ -27,8 +27,8 @@ use std::time::Duration;
 use runhold_protocol::wire::{
     ActionResultPayload, ActionStatus, Envelope, MessageType, PROTOCOL_VERSION,
 };
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
 
 use super::super::session::Session;
 use super::super::testing::{

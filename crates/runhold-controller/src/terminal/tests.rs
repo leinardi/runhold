@@ -35,8 +35,8 @@ use runhold_protocol::wire::{
     TerminalInputPayload, TerminalOutputPayload, TerminalResizePayload, TerminalStartedPayload,
 };
 use serde::Serialize;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::{
     AgentHub, Attachment, AuditFailure, Frame, Manager, RecordAudit, STARTUP_TIMEOUT, StartParams,

@@ -24,8 +24,8 @@
 use axum::body::Body;
 use http::{HeaderMap, StatusCode};
 use serde::Serialize;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::Handler;
 use crate::api::common::{self, Response};

@@ -28,13 +28,13 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use bollard::models::{ContainerCreateBody, HostConfig};
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 use testenv::api::Api;
 use testenv::config::ENV_IDS;
 use testenv::stream::{Route, Stream, decode_bytes};
+use testenv_core::bollard::models::{ContainerCreateBody, HostConfig};
 
 use crate::docker::{create_container, pull_image};
 use crate::processes::{

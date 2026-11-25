@@ -31,7 +31,6 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bollard::models::ContainerCreateBody;
 use reqwest::Method;
 use runhold_agent::compose::probe::{detect_containerized, require_plugin};
 use runhold_protocol::labels::compose as compose_labels;
@@ -39,6 +38,7 @@ use serde::Deserialize;
 use testenv::api::{Api, AuditResult, List};
 use testenv::config::ENV_IDS;
 use testenv::launcher::AgentEnv;
+use testenv_core::bollard::models::ContainerCreateBody;
 use testenv_core::context::Context;
 
 use crate::compose_fixture::{
@@ -206,7 +206,7 @@ async fn web_container(
     project: &str,
 ) -> Result<Vec<(String, String, String)>, Fatal> {
     let listed = compose_op(swarm().list_containers(Some(
-        bollard::query_parameters::ListContainersOptions {
+        testenv_core::bollard::query_parameters::ListContainersOptions {
             filters: Some(std::collections::HashMap::from([(
                 "label".to_owned(),
                 vec![
@@ -214,7 +214,7 @@ async fn web_container(
                     format!("{}=web", compose_labels::SERVICE),
                 ],
             )])),
-            ..bollard::query_parameters::ListContainersOptions::default()
+            ..testenv_core::bollard::query_parameters::ListContainersOptions::default()
         },
     )))
     .await

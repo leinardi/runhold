@@ -28,7 +28,7 @@ use runhold_protocol::go_text::quote;
 use runhold_protocol::image::digest_of;
 use runhold_protocol::wire::{ActionResultPayload, ActionType};
 use serde::Serialize;
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::{Dispatch, Evaluation, Refresher};
 use crate::audit::{DigestChange, Outcome, TargetType};

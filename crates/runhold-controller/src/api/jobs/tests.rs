@@ -108,10 +108,10 @@ impl Jobs for FakeJobs {
 
 /// Next runs from a table (`fakeScheduler`).
 #[derive(Default)]
-struct FakeNextRuns(HashMap<String, Option<jiff::Zoned>>);
+struct FakeNextRuns(HashMap<String, Option<jiff::ZonedDateTime>>);
 
 impl NextRuns for FakeNextRuns {
-    fn next_run(&self, job_name: &str) -> Option<Option<jiff::Zoned>> {
+    fn next_run(&self, job_name: &str) -> Option<Option<jiff::ZonedDateTime>> {
         self.0.get(job_name).cloned()
     }
 }
@@ -252,7 +252,7 @@ async fn the_list_carries_next_and_last_runs() {
     .await;
     let mut scan = job(JOB_NAME_IMAGE_SCAN);
     scan.enabled = false;
-    let next = jiff::Zoned::new(
+    let next = jiff::ZonedDateTime::new(
         "2026-11-18T11:00:00Z".parse().expect("a timestamp"),
         TimeZone::UTC,
     );

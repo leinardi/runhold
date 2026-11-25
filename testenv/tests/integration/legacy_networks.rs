@@ -24,13 +24,13 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use bollard::models::NetworkCreateRequest;
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use testenv::api::{Api, List};
 use testenv::config::ENV_IDS;
 use testenv::registry::Registry;
+use testenv_core::bollard::models::NetworkCreateRequest;
 use tokio::time::Instant;
 
 use crate::actions::wait_services_listed;

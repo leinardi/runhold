@@ -25,9 +25,9 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use runhold_protocol::wire::Envelope;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::{Hub, lock};
 use crate::db::repo::agents;

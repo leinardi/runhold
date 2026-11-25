@@ -53,14 +53,14 @@ repository = "https://github.com/leinardi/runhold"
 # `path = "../rust-common/crates/<name>"`, never in a release or image build (its paths are not
 # remapped, and the image's build context does not hold them).
 [workspace.dependencies]
-clock = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
-config-layer = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
-docker-client = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
+clock = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
+config-layer = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
+docker-client = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
 # `http`: the controller's HTTP/1 server (M4 phase 4).
-service-kit = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
-repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
-tracing-setup = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
-testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v3.0.0", version = "3.0" }
+service-kit = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
+repo-meta = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
+tracing-setup = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
+testenv-core = { git = "https://github.com/leinardi/rust-common", tag = "v4.0.0", version = "4.0" }
 
 # The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does
 # not inherit it otherwise).

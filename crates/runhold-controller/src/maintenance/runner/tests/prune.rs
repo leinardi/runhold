@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use runhold_protocol::wire::{ActionResultPayload, ActionStatus};
 use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::config::{PrunePolicy, PruneTargets};

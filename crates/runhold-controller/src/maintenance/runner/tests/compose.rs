@@ -28,7 +28,7 @@ use runhold_protocol::wire::{
     ActionResultPayload, ActionStatus, COMPOSE_REFRESH_RESULT_VERSION, ComposeInstanceResult,
     ComposeRefreshResult,
 };
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::compose_plan::cap::Capability;

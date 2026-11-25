@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use runhold_protocol::wire::TerminalShellProbe;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::{Notify, mpsc};
-use tokio_util::sync::CancellationToken;
 
 use super::output_log::OutputLog;
 

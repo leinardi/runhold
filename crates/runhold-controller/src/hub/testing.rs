@@ -357,13 +357,19 @@ pub(crate) async fn wait_session_gone(hub: &Hub, agent_id: &str) {
 /// A token that fires once the teardown of the agent's current session has finished
 /// (`teardownDone`): a terminal sink parked on it, whose disconnect the teardown fires in its
 /// terminal sweep. Call it while the session to watch is the current one.
-pub(crate) fn teardown_done(hub: &Hub, agent_id: &str) -> tokio_util::sync::CancellationToken {
+pub(crate) fn teardown_done(
+    hub: &Hub,
+    agent_id: &str,
+) -> service_kit::tokio_util::sync::CancellationToken {
     hub.register_terminal_sink(&probe_id("teardown-probe-"), agent_id)
         .disconnect
 }
 
 /// Waits for `token`, failing after [`SESSION_WAIT`] (`waitClosed`).
-pub(crate) async fn wait_closed(token: &tokio_util::sync::CancellationToken, what: &str) {
+pub(crate) async fn wait_closed(
+    token: &service_kit::tokio_util::sync::CancellationToken,
+    what: &str,
+) {
     assert!(
         tokio::time::timeout(SESSION_WAIT, token.cancelled())
             .await

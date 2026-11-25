@@ -26,9 +26,9 @@
 
 use std::time::Duration;
 
-use bollard::query_parameters::UpdateServiceOptionsBuilder;
 use testenv::api::RunStatus;
 use testenv::webhook::WebhookReceiver;
+use testenv_core::bollard::query_parameters::UpdateServiceOptionsBuilder;
 
 use crate::actions::wait_services_listed;
 use crate::docker::{ALPINE_IMAGE, CONTAINER_REGISTER_WAIT};

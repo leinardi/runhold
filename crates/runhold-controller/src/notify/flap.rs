@@ -26,8 +26,8 @@ use std::future::Future;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio_util::sync::CancellationToken;
-use tokio_util::task::TaskTracker;
+use service_kit::tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::task::TaskTracker;
 
 /// The pending timers (`flapTracker`). A timer cancelled before it fires never runs its
 /// callback; a callback already running is never cut, and [`Flap::stop_all`] waits for it, as

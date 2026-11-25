@@ -37,9 +37,9 @@ use runhold_protocol::wire::{
     Envelope, MessageType, ProcessOutcome, TerminalOutputPayload, TerminalShellProbe,
     TerminalStartedPayload,
 };
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::attachment::{Attachment, AttachmentState, Frame};
 use super::envelopes;

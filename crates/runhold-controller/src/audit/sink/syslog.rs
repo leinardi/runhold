@@ -146,7 +146,7 @@ impl SyslogSink {
         let stamp = self
             .clock
             .now()
-            .to_zoned(TimeZone::system())
+            .to_zoned_datetime(TimeZone::system())
             .strftime("%b %e %H:%M:%S")
             .to_string();
         let mut line = format!("<{PRIORITY}>{stamp} {} {TAG}: {body}", self.hostname);

@@ -40,9 +40,9 @@ use std::time::Duration;
 
 use clock::Clock;
 use runhold_protocol::go_text::quote;
+use service_kit::tokio_util::task::TaskTracker;
 use sqlx::SqlitePool;
 use tokio::sync::Notify;
-use tokio_util::task::TaskTracker;
 
 use crate::eventbus::{Bus, Event, EventType};
 use crate::metrics::Recorder;

@@ -25,14 +25,14 @@
 
 use std::time::Duration;
 
-use bollard::models::{ContainerCreateBody, HealthConfig};
-use bollard::query_parameters::StopContainerOptions;
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 use testenv::api::Api;
 use testenv::config::ENV_IDS;
 use testenv::stream::Stream;
+use testenv_core::bollard::models::{ContainerCreateBody, HealthConfig};
+use testenv_core::bollard::query_parameters::StopContainerOptions;
 
 use crate::docker::{
     ALPINE_IMAGE, CONTAINER_REGISTER_WAIT, create_container, pull_image,

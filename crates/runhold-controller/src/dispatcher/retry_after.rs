@@ -258,7 +258,7 @@ fn parse_layout(mut value: &[u8], layout: &[Chunk]) -> Option<Timestamp> {
     )
     .ok()?;
     DateTime::from_parts(date, time)
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .ok()
         .map(|zoned| zoned.timestamp())
 }

@@ -51,7 +51,7 @@ disallowed-methods = [
     { path = "std::time::SystemTime::now", reason = "read the time through the injected Clock" },
     { path = "std::time::Instant::now", reason = "use tokio::time::Instant or the injected Clock" },
     { path = "jiff::Timestamp::now", reason = "read the time through the injected Clock", allow-invalid = true },
-    { path = "jiff::Zoned::now", reason = "read the time through the injected Clock", allow-invalid = true },
+    { path = "jiff::ZonedDateTime::now", reason = "read the time through the injected Clock", allow-invalid = true },
     # No process spawn: only the agent's compose::cli and compose::probe's runner run a child process.
     { path = "std::process::Command::new", reason = "only the agent's compose::cli and compose::probe's runner spawn a process" },
     { path = "tokio::process::Command::new", reason = "only the agent's compose::cli and compose::probe's runner spawn a process", allow-invalid = true },

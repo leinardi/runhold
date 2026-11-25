@@ -32,7 +32,7 @@ publish = false
 # Go's []byte on the wire is padded standard base64.
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 # The wire timestamps.
-jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std"] }
 # The image reference grammar (distribution/reference) and the redaction patterns, as Go's RE2
 # runs them: leftmost-first, ASCII classes spelled out.
 regex = { version = "1.13.1", default-features = false, features = ["perf", "std"] }

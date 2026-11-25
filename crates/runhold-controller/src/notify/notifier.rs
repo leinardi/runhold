@@ -36,10 +36,10 @@ use std::time::Duration;
 use clock::Clock;
 use jiff::tz::TimeZone;
 use runhold_protocol::go_json::GoTime;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::channel::{CHANNEL_UI_ONLY, Channel, ChannelError, ChannelErrorClass};
 use super::dedup::Dedup;

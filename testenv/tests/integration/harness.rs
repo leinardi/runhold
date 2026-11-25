@@ -26,14 +26,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bollard::models::NetworkCreateRequest;
-use bollard::query_parameters::{ListContainersOptions, ListNetworksOptions};
 use jiff::{SignedDuration, Timestamp};
 use testenv::Cluster;
 use testenv::api::{AgentStatus, EnrollRequest};
 use testenv::config::{ENV_IDS, KEEP_LABEL, KEEP_VALUE, LABELS};
 use testenv::fake_agent::FakeAgent;
 use testenv::launcher::Ping;
+use testenv_core::bollard::models::NetworkCreateRequest;
+use testenv_core::bollard::query_parameters::{ListContainersOptions, ListNetworksOptions};
 use testenv_core::context::Context;
 use testenv_core::redact::Logger;
 use testenv_core::sweep_rules::{Owner, current_owner};

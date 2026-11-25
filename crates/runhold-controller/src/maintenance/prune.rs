@@ -38,8 +38,8 @@ use runhold_protocol::wire::{
     ActionResultPayload, ActionStatus, ActionType, PruneCategoryResult, PruneResult,
 };
 use serde::{Deserialize, Serialize};
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::model::TargetRef;
 use super::refresh::Dispatch;

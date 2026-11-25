@@ -27,8 +27,8 @@ use std::time::Duration;
 
 use jiff::SignedDuration;
 use runhold_protocol::go_json::GoTime;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::{
     Channel, ChannelError, ChannelErrorClass, DispatchRecord, DispatchRecorder, EventName, Marking,

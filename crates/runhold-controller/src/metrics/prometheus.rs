@@ -29,12 +29,12 @@
 //! which the encoder adds.
 
 use jiff::Timestamp;
-use prometheus_client::encoding::EncodeLabelSet;
-use prometheus_client::metrics::counter::Counter;
-use prometheus_client::metrics::family::Family;
-use prometheus_client::metrics::gauge::Gauge;
-use prometheus_client::registry::{Metric, Registry};
 use service_kit::process::ProcessCollector;
+use service_kit::prometheus_client::encoding::{EncodeLabelSet, LabelSetEncoder};
+use service_kit::prometheus_client::metrics::counter::Counter;
+use service_kit::prometheus_client::metrics::family::Family;
+use service_kit::prometheus_client::metrics::gauge::Gauge;
+use service_kit::prometheus_client::registry::{Metric, Registry};
 
 use super::Recorder;
 
@@ -51,9 +51,17 @@ pub struct Exposition {
 }
 
 /// The label set of the two agent families (`labelAgentID`): the enrolled agent list bounds it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]
+/// Encoded by hand: the derive expands to `::prometheus_client` paths, and the crate comes
+/// through service-kit.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct AgentLabels {
     agent_id: String,
+}
+
+impl EncodeLabelSet for AgentLabels {
+    fn encode(&self, encoder: &mut LabelSetEncoder) -> Result<(), std::fmt::Error> {
+        [("agent_id", self.agent_id.as_str())].encode(encoder)
+    }
 }
 
 /// The controller's Prometheus families and the registry that exposes them.
@@ -168,7 +176,7 @@ impl Prometheus {
     pub fn exposition(&self) -> Exposition {
         let mut body = String::new();
         // Writing to a String cannot fail.
-        let _ = prometheus_client::encoding::text::encode(&mut body, &self.registry);
+        let _ = service_kit::prometheus_client::encoding::text::encode(&mut body, &self.registry);
         Exposition {
             content_type: CONTENT_TYPE,
             body: body.into_bytes(),

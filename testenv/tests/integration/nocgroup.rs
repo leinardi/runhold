@@ -31,10 +31,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bollard::{API_DEFAULT_VERSION, Docker};
 use runhold_docker::{ACCOUNTING_CGROUP_DRIVER_NONE, cgroup_accounting};
 use testenv::launcher::{Command, Process};
 use testenv::wait::POLL_INTERVAL;
+use testenv_core::bollard::{API_DEFAULT_VERSION, Docker};
 use testenv_core::context::Context;
 
 use crate::swarm::teardown_ctx;
@@ -180,7 +180,9 @@ async fn wait_for_none(
 }
 
 /// A client of the engine on `socket` and its `docker info`.
-async fn info(socket: &Path) -> Result<(Docker, bollard::models::SystemInfo), String> {
+async fn info(
+    socket: &Path,
+) -> Result<(Docker, testenv_core::bollard::models::SystemInfo), String> {
     let docker = Docker::connect_with_unix(
         &socket.to_string_lossy(),
         CLIENT_TIMEOUT_SECS,

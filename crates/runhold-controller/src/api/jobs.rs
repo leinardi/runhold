@@ -33,11 +33,11 @@ use std::time::Duration;
 use axum::body::Body;
 use futures_util::future::BoxFuture;
 use http::{HeaderMap, StatusCode};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use serde::Serialize;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use crate::api::common::{self, Response};
 use crate::audit::Trigger;
@@ -107,11 +107,11 @@ impl Jobs for Runner {
 /// When each job fires next (Go's `scheduler` interface).
 pub trait NextRuns: Send + Sync {
     /// `None` for a job with no entry; `Some(None)` for Go's zero time.
-    fn next_run(&self, job_name: &str) -> Option<Option<Zoned>>;
+    fn next_run(&self, job_name: &str) -> Option<Option<ZonedDateTime>>;
 }
 
 impl NextRuns for Scheduler {
-    fn next_run(&self, job_name: &str) -> Option<Option<Zoned>> {
+    fn next_run(&self, job_name: &str) -> Option<Option<ZonedDateTime>> {
         Scheduler::next_run(self, job_name)
     }
 }

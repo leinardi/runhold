@@ -23,7 +23,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::audit::{AuditResult, Event, TargetType};

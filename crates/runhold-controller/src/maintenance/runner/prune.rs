@@ -21,8 +21,8 @@
 //! `discovery.go`'s `discoverPruneTargets` and the agent statuses) and the node-scoped prune and
 //! its preview (`nodeprune.go`).
 
+use service_kit::tokio_util::sync::CancellationToken;
 use std::collections::HashMap;
-use tokio_util::sync::CancellationToken;
 
 use futures_util::StreamExt;
 use futures_util::stream;

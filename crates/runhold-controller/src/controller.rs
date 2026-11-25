@@ -44,10 +44,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clock::{Clock, SystemClock};
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 use tokio::net::TcpListener;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use crate::api::{self, Services, agents, stream};
 use crate::audit::{self, AuditPublisher, Auditor, SinkAuditor};

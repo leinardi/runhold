@@ -44,14 +44,14 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bollard::Docker;
-use bollard::errors::Error as DockerError;
-use bollard::models::{ContainerCreateBody, HostConfig, PortBinding};
-use bollard::query_parameters::{
-    CreateContainerOptions, RemoveContainerOptions, StartContainerOptions, UploadToContainerOptions,
-};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
+use testenv_core::bollard::Docker;
+use testenv_core::bollard::errors::Error as DockerError;
+use testenv_core::bollard::models::{ContainerCreateBody, HostConfig, PortBinding};
+use testenv_core::bollard::query_parameters::{
+    CreateContainerOptions, RemoveContainerOptions, StartContainerOptions, UploadToContainerOptions,
+};
 use testenv_core::context::Context;
 
 use crate::config::LABELS;
@@ -443,7 +443,7 @@ pub async fn start_private(
                     path: "/".to_owned(),
                     ..UploadToContainerOptions::default()
                 }),
-                bollard::body_full(
+                testenv_core::bollard::body_full(
                     tar_files(&[("auth/htpasswd".to_owned(), HTPASSWD.as_bytes().to_vec())]).into(),
                 ),
             ),

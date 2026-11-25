@@ -31,23 +31,23 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bollard::Docker;
-use bollard::auth::DockerCredentials;
-use bollard::container::LogOutput;
-use bollard::errors::Error as DockerError;
-use bollard::models::{
-    ContainerCreateBody, ContainerSummary, HostConfig, NetworkCreateRequest, VolumeCreateRequest,
-};
-use bollard::query_parameters::{
-    CreateContainerOptions, ListContainersOptions, ListNetworksOptions, ListVolumesOptions,
-    LogsOptions, PushImageOptions, RemoveContainerOptions, RemoveImageOptions,
-    StartContainerOptions, TagImageOptions, UploadToContainerOptions, WaitContainerOptions,
-};
 use futures_util::StreamExt as _;
 use runhold_protocol::labels::compose as compose_labels;
 use testenv::config::{ENV_IDS, LABELS};
 use testenv::registry::{self, tar_files};
 use testenv::wait::{Attempt, poll_for};
+use testenv_core::bollard::Docker;
+use testenv_core::bollard::auth::DockerCredentials;
+use testenv_core::bollard::container::LogOutput;
+use testenv_core::bollard::errors::Error as DockerError;
+use testenv_core::bollard::models::{
+    ContainerCreateBody, ContainerSummary, HostConfig, NetworkCreateRequest, VolumeCreateRequest,
+};
+use testenv_core::bollard::query_parameters::{
+    CreateContainerOptions, ListContainersOptions, ListNetworksOptions, ListVolumesOptions,
+    LogsOptions, PushImageOptions, RemoveContainerOptions, RemoveImageOptions,
+    StartContainerOptions, TagImageOptions, UploadToContainerOptions, WaitContainerOptions,
+};
 use testenv_core::context::Context;
 use tokio::io::copy_bidirectional;
 use tokio::net::{TcpStream, UnixListener};
@@ -130,7 +130,7 @@ async fn copy_into(
             path: "/".to_owned(),
             ..UploadToContainerOptions::default()
         }),
-        bollard::body_full(tar_files(files).into()),
+        testenv_core::bollard::body_full(tar_files(files).into()),
     ))
     .await
     .map_err(|error| format!("copy files into the container: {error}"))

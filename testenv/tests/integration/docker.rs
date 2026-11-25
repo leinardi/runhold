@@ -26,16 +26,16 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use bollard::Docker;
-use bollard::exec::{CreateExecOptions, StartExecOptions, StartExecResults};
-use bollard::models::ContainerCreateBody;
-use bollard::query_parameters::{
-    CreateContainerOptions, CreateImageOptions, RemoveContainerOptions, StartContainerOptions,
-    StopContainerOptions,
-};
 use futures_util::StreamExt as _;
 use testenv::api::{Api, List};
 use testenv::config::ENV_IDS;
+use testenv_core::bollard::Docker;
+use testenv_core::bollard::exec::{CreateExecOptions, StartExecOptions, StartExecResults};
+use testenv_core::bollard::models::ContainerCreateBody;
+use testenv_core::bollard::query_parameters::{
+    CreateContainerOptions, CreateImageOptions, RemoveContainerOptions, StartContainerOptions,
+    StopContainerOptions,
+};
 use testenv_core::context::Context;
 
 use crate::processes::eventually;
@@ -72,7 +72,7 @@ pub async fn pull_image(test: &TestHandle, docker: &Docker, reference: &str) -> 
         while let Some(message) = progress.next().await {
             message?;
         }
-        Ok::<(), bollard::errors::Error>(())
+        Ok::<(), testenv_core::bollard::errors::Error>(())
     };
     test.ctx()
         .with_timeout(PULL_TIMEOUT)

@@ -19,9 +19,9 @@
 
 //! On-demand CPU and memory readings through the API (`test/integration/stats_test.go`).
 
-use bollard::models::ContainerCreateBody;
 use serde::Deserialize;
 use testenv::api::List;
+use testenv_core::bollard::models::ContainerCreateBody;
 
 use crate::actions::controller_with_manager_agent;
 use crate::docker::{ALPINE_IMAGE, CONTAINER_REGISTER_WAIT, create_container, pull_image};

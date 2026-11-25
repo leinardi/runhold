@@ -479,7 +479,7 @@ volumes:
     tokio::time::sleep(REPLACEMENT_GAP).await;
     compose_op(swarm().remove_volume(
         &format!("{}_used-data", fix.name()),
-        Some(bollard::query_parameters::RemoveVolumeOptions { force: true }),
+        Some(testenv_core::bollard::query_parameters::RemoveVolumeOptions { force: true }),
     ))
     .await
     .map_err(|error| test.fatal(format!("remove the volume: {error}")))?;

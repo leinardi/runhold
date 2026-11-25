@@ -26,8 +26,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::join_all;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::{Instant, sleep_until, timeout_at};
-use tokio_util::sync::CancellationToken;
 
 use super::session::Request;
 use super::{CLOSE_BUDGET, Handle, Manager, reason};

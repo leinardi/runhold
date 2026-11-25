@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use runhold_protocol::go_json;
 use serde::Serialize;
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::channel::{
     BuildError, Channel, ChannelError, ChannelErrorClass, JsonPost, Sending, channel_timeout,

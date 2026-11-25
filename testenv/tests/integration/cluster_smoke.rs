@@ -19,8 +19,8 @@
 
 //! The cluster the suite runs on: every node Ready, and a replicated and a global service run.
 
-use bollard::models::NodeState;
-use bollard::query_parameters::ListNodesOptions;
+use testenv_core::bollard::models::NodeState;
+use testenv_core::bollard::query_parameters::ListNodesOptions;
 
 use crate::swarm::{Mode, deploy_nginx, op};
 use crate::testing::{TestHandle, TestResult, cluster, swarm};

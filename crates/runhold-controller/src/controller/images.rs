@@ -28,8 +28,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clock::Clock;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
-use tokio_util::sync::CancellationToken;
 
 use crate::config::ControllerConfig;
 use crate::eventbus::Bus;

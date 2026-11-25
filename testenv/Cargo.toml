@@ -36,9 +36,9 @@ publish = false
 integration = [
     "testenv-core/async",
     "testenv-core/bollard",
+    "testenv-core/bollard-ssl",
     "testenv-core/dind",
     "testenv-core/redact",
-    "dep:bollard",
     "dep:contract",
     "dep:futures-util",
     "dep:jiff",
@@ -53,17 +53,12 @@ integration = [
 ]
 
 [dependencies]
-# The generic half of the harness (rust-common): the envid, the sweep rules and owner labels, the
+# The generic half of the harness (rust-common), and through it (testenv_core::bollard, with
+# integration) the Docker SDK the harness creates and removes containers, networks and a Swarm
+# with on purpose; bollard-ssl is ring, not aws-lc-sys, and dind adds http. The envid, the sweep rules and owner labels, the
 # error type, and (with integration) Go's context and testing packages, the redacting logger, the
 # identity answers and the host daemon's keep-aware sweep and cleanup.
 testenv-core.workspace = true
-# The Docker SDK, for the harness only, which creates and removes containers, networks and a
-# Swarm on purpose. ring, not aws-lc-sys, behind ssl.
-bollard = { version = "=0.21.1", default-features = false, features = [
-    "http",
-    "pipe",
-    "ssl",
-], optional = true }
 # Every answer the API client reads, checked against api/openapi.yaml on every cell.
 contract = { path = "../contract", optional = true }
 # The image pull's progress stream and the WebSocket's sink and stream.
@@ -72,7 +67,7 @@ futures-util = { version = "0.3.34", default-features = false, features = [
     "std",
 ], optional = true }
 # The wall clock of the run labels and the fake agent's envelope timestamps.
-jiff = { version = "0.2.45", default-features = false, features = ["std"], optional = true }
+jiff = { version = "1.0.3", default-features = false, features = ["std"], optional = true }
 # The API client: the one HTTP client, rustls on ring.
 reqwest = { version = "0.12.28", default-features = false, features = [
     "json",

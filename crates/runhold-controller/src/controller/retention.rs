@@ -29,9 +29,9 @@ use std::time::Duration;
 
 use clock::Clock;
 use jiff::{SignedDuration, Timestamp};
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 use tokio::time::MissedTickBehavior;
-use tokio_util::sync::CancellationToken;
 
 use crate::config::{Notifications, Retention};
 use crate::db::repo::{docker_events, notification_dispatches, service_update_transitions, tasks};

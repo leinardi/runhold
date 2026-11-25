@@ -45,8 +45,8 @@ use clock::Clock;
 use jiff::Timestamp;
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::labels::Defaults;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
-use tokio_util::sync::CancellationToken;
 
 pub(crate) use self::evaluate::evaluation_line;
 pub use self::prune::NodePruneError;

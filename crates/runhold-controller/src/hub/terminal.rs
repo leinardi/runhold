@@ -37,8 +37,8 @@ use std::sync::{Arc, Mutex};
 
 use runhold_protocol::wire::Envelope;
 use serde::Deserialize;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
 
 use super::pending::enqueue;
 use super::session::Session;

@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use runhold_protocol::wire::{ActionResultPayload, Envelope};
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc::error::TrySendError;
-use tokio_util::sync::CancellationToken;
 
 use super::session::Session;
 use super::{Hub, SendError, lock};

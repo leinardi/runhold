@@ -38,11 +38,11 @@ use std::time::Duration;
 
 use clock::Clock;
 use futures_util::future::BoxFuture;
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
+use service_kit::tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::task::TaskTracker;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
-use tokio_util::task::TaskTracker;
 
 use super::cron::{Schedule, ScheduleError};
 use super::jobs::JobDefinition;
@@ -116,7 +116,7 @@ pub struct Scheduler {
 #[derive(Clone)]
 struct Entry {
     schedule: Arc<Schedule>,
-    next: Arc<Mutex<Option<Zoned>>>,
+    next: Arc<Mutex<Option<ZonedDateTime>>>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -195,7 +195,7 @@ impl Scheduler {
 
     /// One entry's loop: sleep to the next fire time, start the run, compute the next.
     async fn drive(self: Arc<Self>, name: String, entry: Entry) {
-        let mut from = self.clock.now().to_zoned(self.zone.clone());
+        let mut from = self.clock.now().to_zoned_datetime(self.zone.clone());
         loop {
             let next = entry.schedule.next(&from);
             lock(&entry.next).clone_from(&next);
@@ -218,7 +218,7 @@ impl Scheduler {
             let job = name.clone();
             self.tasks
                 .spawn(async move { scheduler.run_job(&job).await });
-            from = self.clock.now().to_zoned(self.zone.clone());
+            from = self.clock.now().to_zoned_datetime(self.zone.clone());
         }
     }
 
@@ -275,7 +275,7 @@ impl Scheduler {
     /// `Some(None)` before the scheduler starts or for a schedule that never fires, which Go
     /// reports as its zero time.
     #[must_use]
-    pub fn next_run(&self, job_name: &str) -> Option<Option<Zoned>> {
+    pub fn next_run(&self, job_name: &str) -> Option<Option<ZonedDateTime>> {
         let entries = lock(&self.entries);
         let entry = entries.get(job_name)?;
         let next = lock(&entry.next).clone();

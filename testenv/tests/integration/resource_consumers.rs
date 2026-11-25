@@ -24,14 +24,14 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::Path;
 
-use bollard::models::{
-    ContainerCreateBody, EndpointSettings, HostConfig, Mount, MountType, NetworkingConfig,
-};
 use runhold_agent::compose::probe::{detect_containerized, require_plugin};
 use serde::Deserialize;
 use testenv::api::{Api, List};
 use testenv::config::ENV_IDS;
 use testenv::launcher::AgentEnv;
+use testenv_core::bollard::models::{
+    ContainerCreateBody, EndpointSettings, HostConfig, Mount, MountType, NetworkingConfig,
+};
 
 use crate::compose_fixture::{COMPOSE_APP_IMAGE, unix_proxy};
 use crate::compose_refresh::compose_command;

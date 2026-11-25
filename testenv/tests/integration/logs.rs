@@ -28,8 +28,6 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use bollard::models::TaskState;
-use bollard::query_parameters::{ListTasksOptions, LogsOptions};
 use futures_util::StreamExt as _;
 use reqwest::Method;
 use serde::Deserialize;
@@ -37,6 +35,8 @@ use serde_json::{Value, json};
 use testenv::api::{Api, Container, List};
 use testenv::stream::Stream;
 use testenv::wait::{Attempt, poll_for};
+use testenv_core::bollard::models::TaskState;
+use testenv_core::bollard::query_parameters::{ListTasksOptions, LogsOptions};
 
 use crate::docker::{ALPINE_IMAGE, CONTAINER_REGISTER_WAIT, wait_controller_has_container};
 use crate::processes::{ControllerOpts, INVENTORY_WAIT, eventually, start_agent, start_controller};
@@ -309,7 +309,10 @@ async fn stop(sub: &TestHandle, api: &Api) -> TestResult {
 async fn read_engine_logs(
     test: &TestHandle,
     logs: impl futures_util::Stream<
-        Item = Result<bollard::container::LogOutput, bollard::errors::Error>,
+        Item = Result<
+            testenv_core::bollard::container::LogOutput,
+            testenv_core::bollard::errors::Error,
+        >,
     >,
 ) -> Result<String, String> {
     let read = async {
@@ -318,7 +321,7 @@ async fn read_engine_logs(
         while let Some(chunk) = logs.next().await {
             logged.push_str(&String::from_utf8_lossy(&chunk?.into_bytes()));
         }
-        Ok::<String, bollard::errors::Error>(logged)
+        Ok::<String, testenv_core::bollard::errors::Error>(logged)
     };
     op(test.ctx(), read)
         .await

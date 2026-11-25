@@ -45,7 +45,7 @@ use croner::time::{CivilDate, CivilDateTime, CivilTime, CronDateTime, Resolution
 use croner::{Cron, parser::CronParser, parser::Seconds};
 use jiff::civil::DateTime;
 use jiff::tz::{AmbiguousOffset, TimeZone};
-use jiff::{SignedDuration, Zoned};
+use jiff::{SignedDuration, ZonedDateTime};
 
 use crate::config::validate::cron::{Spec, parse_standard};
 
@@ -94,7 +94,7 @@ impl Schedule {
     /// The first fire strictly after `after`, at a whole second, in `after`'s zone; none when no
     /// day within robfig's five years fires (`0 0 30 2 *`), where robfig answers its zero time.
     #[must_use]
-    pub fn next(&self, after: &Zoned) -> Option<Zoned> {
+    pub fn next(&self, after: &ZonedDateTime) -> Option<ZonedDateTime> {
         let cron = self.cron.as_ref()?;
         // robfig starts at the upcoming second: the first whole second after `after`.
         let start = after
@@ -118,7 +118,7 @@ impl Schedule {
 
     /// The first instant after `after` and before `found` in the later half of a fall-back fold
     /// whose wall clock the spec names: robfig fires there, croner does not.
-    fn in_fold(&self, after: &Zoned, found: &Zoned) -> Option<Zoned> {
+    fn in_fold(&self, after: &ZonedDateTime, found: &ZonedDateTime) -> Option<ZonedDateTime> {
         let zone = after.time_zone();
         for transition in zone.following(after.timestamp()) {
             let at = transition.timestamp();
@@ -133,7 +133,7 @@ impl Schedule {
                 let instant = at
                     .checked_add(SignedDuration::from_secs(i64::from(step)))
                     .ok()?
-                    .to_zoned(zone.clone());
+                    .to_zoned_datetime(zone.clone());
                 if instant > *after && instant < *found && self.matches(&instant) {
                     return Some(instant);
                 }
@@ -145,7 +145,7 @@ impl Schedule {
 
     /// robfig's match of a wall clock time: the second 0, then each field's bit, the days by
     /// `dayMatches`.
-    fn matches(&self, at: &Zoned) -> bool {
+    fn matches(&self, at: &ZonedDateTime) -> bool {
         let bit =
             |bits: u64, value: i8| u32::try_from(value).is_ok_and(|value| bits & (1 << value) != 0);
         let spec = &self.spec;
@@ -197,10 +197,10 @@ fn values(bits: u64, min: u32, max: u32) -> Option<String> {
     (!list.is_empty()).then_some(list)
 }
 
-/// A zoned instant croner searches over: jiff's `Zoned`, which croner's own `jiff` feature
+/// A zoned instant croner searches over: jiff's `ZonedDateTime`, which croner's own `jiff` feature
 /// (jiff 1) does not cover, so the zone stays the one config validation checked.
 #[derive(Debug, Clone)]
-struct Wall(Zoned);
+struct Wall(ZonedDateTime);
 
 fn civil(datetime: DateTime) -> CivilDateTime {
     let part = |value: i8| u32::try_from(value).unwrap_or_default();
@@ -246,7 +246,7 @@ impl CronDateTime for Wall {
 
     fn resolve_civil(&self, civil: CivilDateTime) -> Result<Resolution<Self>, CronError> {
         let zone: &TimeZone = self.0.time_zone();
-        let ambiguous = zone.to_ambiguous_zoned(datetime(civil)?);
+        let ambiguous = zone.to_ambiguous_zoned_datetime(datetime(civil)?);
         Ok(match ambiguous.offset() {
             AmbiguousOffset::Unambiguous { .. } => Resolution::Single(Self(
                 ambiguous

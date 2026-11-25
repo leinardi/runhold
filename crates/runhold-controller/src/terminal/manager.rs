@@ -26,9 +26,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use runhold_protocol::wire::TerminalStartParams;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, timeout_at};
-use tokio_util::sync::CancellationToken;
 
 use super::attachment::AttachmentState;
 use super::envelopes;

@@ -24,7 +24,7 @@
 use std::sync::Arc;
 
 use runhold_protocol::go_text::{format_duration, quote};
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::budget::UiPublishBudget;
 use super::{Inner, StringPayload};

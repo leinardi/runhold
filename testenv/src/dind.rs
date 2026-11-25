@@ -27,8 +27,8 @@
 //! provider is not ported) and one manager. Go loads no workload image and creates no overlay
 //! network, so neither does this: the nodes pull what a test deploys.
 
-use bollard::Docker;
 use jiff::Timestamp;
+use testenv_core::bollard::Docker;
 use testenv_core::context::Context;
 use testenv_core::dind::{self, Cluster, IMAGE_TRANSFER_TIMEOUT, Names, Spec};
 use testenv_core::host;

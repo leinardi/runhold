@@ -30,7 +30,7 @@ use runhold_protocol::wire::{
     ErrorCode,
 };
 use serde_json::Value;
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::db::repo::image_update_history::list_image_update_runs_by_target;

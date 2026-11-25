@@ -63,7 +63,7 @@ hyper = { version = "1.12.0", default-features = false, features = ["http1", "se
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 # The system's zoneinfo, which maintenance.timezone is checked against as Go's LoadLocation reads it,
 # and the local zone the syslog sink stamps its lines in, as Go's time.Local.
-jiff = { version = "0.2.45", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 # The webhook audit sink's client: rustls on ring with the system's roots, as Go's http.Client
 # trusts the system pool (finding 134).
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }
@@ -86,10 +86,11 @@ serde = { version = "1.0.229", default-features = false, features = ["derive", "
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 # The HTTP/1 server: accept loop, connection driver, head and write-stall deadlines, drain and cut;
 # and the process_* collector of /metrics.
+# Through it, the crates whose types cross its API: prometheus-client (the thirteen runhold_*
+# families and their OpenMetrics text, difference 6, as service_kit::prometheus_client), tokio-util
+# (the upgraded sockets' tracker and the agent sessions' cancellation tokens) and tower-service (the
+# tests drive the router as the server does).
 service-kit = { workspace = true, features = ["http", "process-metrics"] }
-# The thirteen runhold_* families and their OpenMetrics text, beside service-kit's process_*
-# collector (difference 6).
-prometheus-client = { version = "0.25.2", default-features = false }
 # The built SPA (web/dist) embedded in the binary, as Go's embed.FS; build.rs watches it.
 include_dir = { version = "0.7.4", default-features = false }
 # The listener as Go's net.Listen binds it: a wildcard dual stack whatever bindv6only says.
@@ -106,13 +107,9 @@ sqlx = { version = "0.9.1", default-features = false, features = ["macros", "mig
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 # The WebSocket on an upgraded connection, its read limit given per route.
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
-# The tracker an upgraded socket's task runs on, apart from the HTTP drain, and the cancellation
-# tokens of the agent sessions.
-tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # The subscriber: text or flat JSON, the redacting writer underneath.
 tracing-setup.workspace = true
-tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
 # The envelope and session IDs (Go's uuid.NewString, version 4).
 uuid = { version = "1.29.2", default-features = false, features = ["v4", "std"] }
 
@@ -120,8 +117,6 @@ uuid = { version = "1.29.2", default-features = false, features = ["v4", "std"] 
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
 tracing-setup = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
-# The router driven as the server drives it, one request at a time.
-tower-service = { version = "0.3.3", default-features = false }
 # The OpenAPI contract the route table is checked against (api/openapi.yaml).
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
 # The email channel's fake SMTP server: a self-signed certificate its STARTTLS presents.

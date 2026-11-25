@@ -33,7 +33,7 @@ use http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt as _;
 use serde_json::Value;
 use service_kit::http::Peer;
-use tower_service::Service as _;
+use service_kit::tower_service::Service as _;
 
 use super::*;
 use crate::http::auth::Authenticator;

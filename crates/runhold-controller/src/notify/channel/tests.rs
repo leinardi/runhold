@@ -26,7 +26,7 @@ use std::time::Duration;
 use axum::body::Bytes;
 use axum::http::{HeaderMap, StatusCode, Uri};
 use runhold_protocol::go_json::GoTime;
-use tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::config::{Apprise, Email, TokenChannel};

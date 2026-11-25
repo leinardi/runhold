@@ -26,11 +26,13 @@
 
 use std::collections::HashMap;
 
-use bollard::models::{ConfigSpec, NetworkCreateRequest, SecretSpec, VolumeCreateRequest};
 use reqwest::Method;
 use serde::Deserialize;
 use testenv::api::Api;
 use testenv::config::ENV_IDS;
+use testenv_core::bollard::models::{
+    ConfigSpec, NetworkCreateRequest, SecretSpec, VolumeCreateRequest,
+};
 
 use crate::actions::{act, manager_agent_id, wait_status};
 use crate::processes::{
@@ -116,7 +118,11 @@ impl Kind {
                         &ctx,
                         swarm().remove_volume(
                             &id,
-                            Some(bollard::query_parameters::RemoveVolumeOptions { force: true }),
+                            Some(
+                                testenv_core::bollard::query_parameters::RemoveVolumeOptions {
+                                    force: true,
+                                },
+                            ),
                         ),
                     )
                     .await

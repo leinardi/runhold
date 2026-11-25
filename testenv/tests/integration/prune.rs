@@ -22,17 +22,17 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use bollard::Docker;
-use bollard::models::{ContainerConfig, ContainerCreateBody};
-use bollard::query_parameters::{
-    CommitContainerOptions, RemoveContainerOptions, RemoveImageOptions,
-};
 use serde_json::Value;
 use serde_json::json;
 use testenv::api::{AgentStatus, COMPLETION_WAIT, RunAccepted, RunStatus};
 use testenv::config::ENV_IDS;
 use testenv::registry::Registry;
 use testenv::wait::poll_until;
+use testenv_core::bollard::Docker;
+use testenv_core::bollard::models::{ContainerConfig, ContainerCreateBody};
+use testenv_core::bollard::query_parameters::{
+    CommitContainerOptions, RemoveContainerOptions, RemoveImageOptions,
+};
 
 use crate::actions::{PROTECT_LABEL, wait_manager_bound};
 use crate::docker::{create_container, create_stopped_container, pull_image};

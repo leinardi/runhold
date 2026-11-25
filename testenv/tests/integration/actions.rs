@@ -29,16 +29,16 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use bollard::models::{
-    ContainerCreateBody, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, TaskSpec,
-    TaskSpecContainerSpec, TaskState,
-};
-use bollard::query_parameters::ListTasksOptions;
 use reqwest::Method;
 use serde::Deserialize;
 use testenv::api::{Accepted, Api, AuditEvent, AuditResult, List};
 use testenv::config::ENV_IDS;
 use testenv::wait::poll_until;
+use testenv_core::bollard::models::{
+    ContainerCreateBody, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, TaskSpec,
+    TaskSpecContainerSpec, TaskState,
+};
+use testenv_core::bollard::query_parameters::ListTasksOptions;
 
 use crate::docker::{ALPINE_IMAGE, create_container, pull_image, wait_controller_has_container};
 use crate::processes::{ControllerOpts, INVENTORY_WAIT, eventually, start_agent, start_controller};

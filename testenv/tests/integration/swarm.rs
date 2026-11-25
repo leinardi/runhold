@@ -27,15 +27,15 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::time::Duration;
 
-use bollard::errors::Error as DockerError;
-use bollard::models::{
+use testenv::config::ENV_IDS;
+use testenv::wait::{Attempt, go_duration, poll_for, poll_until};
+use testenv_core::bollard::errors::Error as DockerError;
+use testenv_core::bollard::models::{
     EndpointPortConfig, EndpointPortConfigProtocolEnum, EndpointPortConfigPublishModeEnum,
     EndpointSpec, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, TaskSpec,
     TaskSpecContainerSpec, TaskSpecLogDriver, TaskSpecPlacement, TaskState,
 };
-use bollard::query_parameters::ListTasksOptions;
-use testenv::config::ENV_IDS;
-use testenv::wait::{Attempt, go_duration, poll_for, poll_until};
+use testenv_core::bollard::query_parameters::ListTasksOptions;
 use testenv_core::context::{Context, Ended};
 
 use crate::testing::{Fatal, TestHandle, cluster, swarm};
@@ -364,7 +364,7 @@ async fn wait_for_running(
 async fn list_service_tasks(
     ctx: &Context,
     service_id: &str,
-) -> Result<Vec<bollard::models::Task>, String> {
+) -> Result<Vec<testenv_core::bollard::models::Task>, String> {
     op(
         ctx,
         swarm().list_tasks(Some(ListTasksOptions {

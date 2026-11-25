@@ -26,8 +26,8 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use runhold_protocol::wire::{Envelope, MessageType, TerminalInputPayload, TerminalResizePayload};
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::Notify;
-use tokio_util::sync::CancellationToken;
 
 use super::super::{AgentHub, TerminalError, envelopes};
 use super::{Session, State};

@@ -33,10 +33,10 @@ use std::time::Duration;
 
 use clock::Clock;
 use jiff::Timestamp;
+use service_kit::tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::task::TaskTracker;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
-use tokio_util::task::TaskTracker;
 
 use super::Event;
 use crate::config::{Audit, AuditSinkKind};

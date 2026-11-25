@@ -25,12 +25,12 @@
 
 use std::collections::HashMap;
 
-use bollard::errors::Error as DockerError;
-use bollard::models::{
+use testenv_core::bollard::errors::Error as DockerError;
+use testenv_core::bollard::models::{
     ConfigSpec, ContainerCreateBody, NetworkCreateRequest, SecretSpec, ServiceSpec, TaskSpec,
     TaskSpecContainerSpec, VolumeCreateRequest,
 };
-use bollard::query_parameters::{
+use testenv_core::bollard::query_parameters::{
     CreateContainerOptions, InspectContainerOptions, InspectNetworkOptions, InspectServiceOptions,
 };
 

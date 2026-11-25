@@ -26,8 +26,8 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use jiff::Timestamp;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
-use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::auth::tests::capture_logs;

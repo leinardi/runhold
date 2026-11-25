@@ -43,10 +43,10 @@ use futures_util::future::BoxFuture;
 use jiff::Timestamp;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::wire::{Envelope, TERMINAL_END_BUDGET};
+use service_kit::tokio_util::sync::CancellationToken;
+use service_kit::tokio_util::task::TaskTracker;
 use sqlx::SqlitePool;
 use tokio::sync::{Notify, mpsc, oneshot};
-use tokio_util::sync::CancellationToken;
-use tokio_util::task::TaskTracker;
 
 use crate::audit::{Auditor, Event, Trigger};
 use crate::auth::identity::{Identity, Source};

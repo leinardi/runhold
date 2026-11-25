@@ -38,7 +38,7 @@ docker-client = { workspace = true, features = ["exec", "logs", "raw-get", "raw-
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 # The reason phrase moby's client writes for a refusal with no message.
 http = { version = "1.5.0", default-features = false, features = ["std"] }
-jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std"] }
 runhold-protocol = { path = "../runhold-protocol" }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }

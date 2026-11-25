@@ -29,7 +29,7 @@ use super::Schedule;
 const CRON_FIXTURE: &str = include_str!("../../../../../testenv/fixtures/cron/next_fire.json");
 
 /// Go's `time.RFC3339` of a zoned time: `Z` for a zero offset.
-fn rfc3339(zoned: &jiff::Zoned) -> String {
+fn rfc3339(zoned: &jiff::ZonedDateTime) -> String {
     let text = zoned.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
     match text.strip_suffix("+00:00") {
         Some(head) => format!("{head}Z"),
@@ -49,7 +49,7 @@ fn zone(name: &str) -> TimeZone {
 /// Five fires from `start` in `zone`, each searched from the one before, as the fixture's.
 fn fires(schedule: &Schedule, zone: &TimeZone, start: &str) -> Vec<String> {
     let start: Timestamp = start.parse().expect("an RFC 3339 start");
-    let mut at = start.to_zoned(zone.clone());
+    let mut at = start.to_zoned_datetime(zone.clone());
     let mut fires = Vec::new();
     for _ in 0..5 {
         let Some(next) = schedule.next(&at) else {
@@ -134,10 +134,10 @@ fn the_cron_table_fires_as_go_but_for_difference_28() {
     assert_eq!(differs, 9, "difference 28's rows");
 }
 
-fn at(text: &str) -> jiff::Zoned {
+fn at(text: &str) -> jiff::ZonedDateTime {
     text.parse::<Timestamp>()
         .expect("an instant")
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
 }
 
 fn next(spec: &str, after: &str) -> Option<String> {

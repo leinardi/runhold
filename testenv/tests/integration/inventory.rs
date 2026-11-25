@@ -28,15 +28,15 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use bollard::models::{
-    ContainerCreateBody, HealthConfig, HostConfig, RestartPolicy, RestartPolicyNameEnum,
-};
-use bollard::query_parameters::{RemoveImageOptions, TagImageOptions};
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 use testenv::api::{Api, Container, List};
 use testenv::config::ENV_IDS;
+use testenv_core::bollard::models::{
+    ContainerCreateBody, HealthConfig, HostConfig, RestartPolicy, RestartPolicyNameEnum,
+};
+use testenv_core::bollard::query_parameters::{RemoveImageOptions, TagImageOptions};
 
 use crate::docker::{create_container, pull_image};
 use crate::processes::{ControllerOpts, INVENTORY_WAIT, eventually, start_agent, start_controller};

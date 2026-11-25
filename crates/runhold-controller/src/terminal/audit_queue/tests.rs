@@ -26,8 +26,8 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use jiff::Timestamp;
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 use super::{AUDIT_QUEUE_SIZE, AuditQueue, MAX_ATTEMPTS};
 use crate::audit::{AuditResult, Event, TargetType, Trigger};

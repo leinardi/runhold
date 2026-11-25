@@ -37,7 +37,7 @@ use runhold_protocol::redact;
 use tracing::Dispatch;
 use tracing::level_filters::LevelFilter;
 use tracing_setup::Options;
-use tracing_subscriber::fmt::MakeWriter;
+use tracing_setup::tracing_subscriber::fmt::MakeWriter;
 
 pub use self::ring::{
     Canceller, DEFAULT_MAX_SUBSCRIBERS, DEFAULT_RING_BYTES, Line, MAX_LINE_BYTES, Ring,

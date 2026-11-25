@@ -39,7 +39,7 @@ clap = { version = "4.6.7", default-features = false, features = ["derive", "err
 clock.workspace = true
 # The layered loader: the YAML file and the environment merged and typed key by key.
 config-layer.workspace = true
-jiff = { version = "0.2.45", default-features = false, features = ["std"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std"] }
 # Enrollment: one POST on hyper's one-connection HTTP/1 client, over TCP or rustls.
 bytes = "1.12.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
@@ -70,7 +70,6 @@ tokio = { version = "1.54.1", default-features = false, features = ["io-util", "
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # The subscriber: text or flat JSON, the redacting writer underneath.
 tracing-setup.workspace = true
-tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
 # The link's envelope IDs (Go's uuid.New, version 4).
 uuid = { version = "1.29.2", default-features = false, features = ["v4", "std"] }
 # The controller link: the client handshake over the stream the agent dials itself.
