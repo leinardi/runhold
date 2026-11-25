@@ -257,8 +257,8 @@ later upstream revision is taken only by updating its row.
 | --- | --- | --- | --- | --- |
 | Workspace lints, `rustfmt.toml`, `rust-toolchain.toml` | BitGauge `Cargo.toml`, `rustfmt.toml`, `rust-toolchain.toml` at `9be3b0d20765` | — | adapted (M2 phase 1) | Virtual workspace with six explicit members; the lints and profiles in the root `Cargo.toml`, `[lints] workspace = true` in every member; rust-common `v1.3.1` in `[workspace.dependencies]` |
 | Per-crate `clippy.toml`, `deny.toml`, `deny-shipped.toml` | BitGauge `clippy.toml`, `meta/clippy.toml`, `testenv/clippy.toml`, `deny.toml`, `deny-shipped.toml` at `9be3b0d20765` | — | adapted (M2 phase 1) | No root `clippy.toml`: one per product crate with BitGauge's file-write and wall-clock bans plus the process bans (and bollard's mutations in `runhold-docker`), the test half in `meta` and `testenv`. `deny.toml` bans the other HTTP clients, databases, RPC frameworks and C TLS stacks. `deny-shipped-{protocol,docker,agent,controller}.toml`, one per product crate, run with `--manifest-path` (branch A of the lint boundary) |
-| Make, hooks, rustfmt-on-edit | make-common `rust.mk` (`v1`; `.mk/.mk-common-version` records a commit that predates `rust.mk`, so M2 phase 2 first moves that pin with `make mk-common-update`); BitGauge `.pre-commit-config.yaml`, `scripts/hooks/`, `.claude/settings.json` (the allowlist) at `9be3b0d20765` | — | adapted (M2 phase 2) | `.mk/.mk-common-version` moved to `v1` (`dfe62dd9425b`, make-common `v1.14.1`), refreshing `password.mk` and `web.mk`; `rust.mk` in `MK_COMMON_FILES`; `make verify` runs `verify-go verify-rust verify-web`, `make rust-meta-tests` the meta crate, `make audit-deps` also `rust-deny`. BitGauge's cargo hooks, workspace-wide, plus four `cargo-deny-shipped-<crate>` hooks, `rust-meta-tests` (`always_run`) and `sqlx-prepare-check`, through `scripts/sqlx-prepare.sh` (`make sqlx-prepare`; with no migrations yet it requires `.sqlx/` absent or empty, and `.cargo/config.toml` sets `SQLX_OFFLINE = "true"`); the CI pre-commit job skips them until M6 phase 4. `scripts/hooks/rustfmt-on-edit.sh` from BitGauge, run by a second `PostToolUse` command beside the gofmt one, and BitGauge's cargo and Rust allowlist entries in `.claude/settings.json` (finding 41) |
-| `meta` crate | BitGauge `meta/src/{lib,cargo}.rs` and `meta/tests/{toolchain,lint_inheritance,vacuous_flags,install_scripts}.rs` at `9be3b0d20765`; SSE `meta/tests/{docker_boundary,rust_common_pins}.rs` at `2b6846a0f521` (the Rust form of depguard's Docker SDK boundary and Go `test/sdkboundary`; SSE and SDA call `repo_meta::git_pins::root_git_pins` directly, with no wrapper); rust-common `repo-meta` `v1.3.1`; BitGauge `meta/tests/dockerfiles.rs` still planned for M6 phase 2 | their negative controls | adapted (M2 phase 3) | `toolchain.rs` pins only the Rust release and the musl targets (the Go side keeps the Node, Dockerfile and ShellCheck pins); `lint_inheritance.rs` checks six members and one `clippy.toml` per crate, with the bollard mutations in `runhold-docker`'s; `deny_shipped.rs` (new) checks each product crate's deny file against its layout-table cell and its hook, and runs cargo-deny offline on path crates; `docker_boundary.rs` keeps SSE's manifest walk and escape fixtures for two allowed members, the client-call rules waiting for M3 phase 2; `vacuous_flags.rs` carries Go's closed allowlist |
+| Make, hooks, rustfmt-on-edit | make-common `rust.mk` (`v1`; `.mk/.mk-common-version` records a commit that predates `rust.mk`, so M2 phase 2 first moves that pin with `make mk-common-update`); BitGauge `.pre-commit-config.yaml`, `scripts/hooks/`, `.claude/settings.json` (the allowlist) at `9be3b0d20765` | — | adapted (M2 phase 2) | `.mk/.mk-common-version` moved to `v1` (`dfe62dd9425b`, make-common `v1.14.1`), refreshing `password.mk` and `web.mk`; `rust.mk` in `MK_COMMON_FILES`; `make verify` runs `verify-go verify-rust verify-web`, `make rust-meta-tests` the meta crate, `make audit-deps` also `rust-deny`. BitGauge's cargo hooks, workspace-wide, plus four `cargo-deny-shipped-<crate>` hooks, `rust-meta-tests` (`always_run`) and `sqlx-prepare-check`, through `scripts/sqlx-prepare.sh` (`make sqlx-prepare`; with no migrations yet it requires `.sqlx/` absent or empty, and `.cargo/config.toml` sets `SQLX_OFFLINE = "true"`); the CI pre-commit job skips them until M6 phase 9. `scripts/hooks/rustfmt-on-edit.sh` from BitGauge, run by a second `PostToolUse` command beside the gofmt one, and BitGauge's cargo and Rust allowlist entries in `.claude/settings.json` (finding 41) |
+| `meta` crate | BitGauge `meta/src/{lib,cargo}.rs` and `meta/tests/{toolchain,lint_inheritance,vacuous_flags,install_scripts}.rs` at `9be3b0d20765`; SSE `meta/tests/{docker_boundary,rust_common_pins}.rs` at `2b6846a0f521` (the Rust form of depguard's Docker SDK boundary and Go `test/sdkboundary`; SSE and SDA call `repo_meta::git_pins::root_git_pins` directly, with no wrapper); rust-common `repo-meta` `v1.3.1`; BitGauge `meta/tests/dockerfiles.rs` still planned for M6 phase 7 | their negative controls | adapted (M2 phase 3) | `toolchain.rs` pins only the Rust release and the musl targets (the Go side keeps the Node, Dockerfile and ShellCheck pins); `lint_inheritance.rs` checks six members and one `clippy.toml` per crate, with the bollard mutations in `runhold-docker`'s; `deny_shipped.rs` (new) checks each product crate's deny file against its layout-table cell and its hook, and runs cargo-deny offline on path crates; `docker_boundary.rs` keeps SSE's manifest walk and escape fixtures for two allowed members, the client-call rules waiting for M3 phase 2; `vacuous_flags.rs` carries Go's closed allowlist |
 | Black-box harness | SSE `testenv/src/{config,cluster,dind}.rs` and `testenv/tests/integration/{launcher,testing,wait,swarm,harness,main,http}.rs` at `2b6846a0f521` (`http.rs`: `error_chain` only) (the DinD Swarm, itself cut down from Runhold's Go harness; the exporter launcher; the runner); BitGauge `testenv/src/identity.rs` at `9be3b0d20765`; rust-common `testenv-core` `v1.3.1` (the keep-aware sweep came in `v1.3.1`) | the launcher, identity, cluster and fake-agent unit controls (`make rust-test-testenv`); `TestCluster_SwarmSmoke` and `TestHarness_SweepKeepsRetained` | adapted (M2 phase 5) | The DinD Swarm is checked against Go `internal/testenv/dind.go` (finding 9): Go's labels, names, image and variables, plus `runhold.it.pidns`, which Go does not write (a Go leak is then kept by the Rust sweep, never removed on a guess), volumes removed with the containers, readable node hostnames, and the network created before the image pull. No workload image and no overlay network, as in Go. Not taken from SSE: `images.rs`, `metrics_text.rs`, the metrics readiness and its hyper client, the node pause. The launcher keeps SSE's spawn, transcript, three attempts and SIGTERM-then-kill, with a cleared environment (finding 11), `RUNHOLD_TEST_KEEP_ON_FAILURE` refused unless `true` or `false` (Go reads anything but `true` as false), `RUNHOLD_TEST_IMPL_{CONTROLLER,AGENT}` (`go` or `rust`, no default), YAML configs in a temporary directory, and readiness on `/readyz` and on the agent listed online. Identity is BitGauge's shape on a binary, not an image: Go's exact `-help` stderr from `testenv/testdata/identity/`, the Rust refusal fixed until M3 phase 4 and M4 phase 1 bind it |
 | Config loader | BitGauge `src/config/{raw,load,decode,types,text,mod}.rs` at `9be3b0d20765` (`report.rs` not extracted: the crate does not log), extracted to rust-common `config-layer` `v1.2.0`, and the leading-zero refusal of finding 33 from the next patch release | — (the loader tests stay in rust-common) | adapted (M3 phase 4, agent; M4 phase 1, controller) | Taken from rust-common, not copied: `yaml::read_file`, `EnvOverlay` (case-preserving map paths, `ListSplit` for the two split keys), `merge`, `Typing` (`QuotedScalars`, `BoolSpelling::GoParseBool`, `IntegerSyntax::Decimal` (finding 33), `IntegerText`, `ScalarLists`, a `DurationSyntax` with `BareZero` and `DayUnit`), `read_secret_file` for `*_file`, `Problems` with their `Source` |
 | CLI pre-scan | BitGauge `src/cli.rs` at `9be3b0d20765` | the CLI tests | adapted (M3 phase 4, agent; M4 phase 1, controller) | Two binaries, `--config` only; the agent's in `crates/runhold-agent/src/cli.rs` and the controller's in `crates/runhold-controller/src/cli.rs` (from BitGauge at `feaeac0f5634`, unchanged since `9be3b0d20765`), each refusal bound to `testenv` (decision 5) |
@@ -275,11 +275,11 @@ later upstream revision is taken only by updating its row.
 | Metrics | SDA `src/metrics/{mod,recorder,testing}.rs` at `9b3e2a885c13`; rust-common `service-kit` `process-metrics` `v2.0.0` | `crates/runhold-controller/src/metrics/tests.rs` (Go's seven and the exposition's shape) | adapted (M5 phase 12) | Runhold's 13 families with names, types, labels and help texts kept (difference 6), on prometheus-client `0.25.2` (`metrics::Prometheus`, the `Recorder` every subsystem counts through, one per controller); SDA's scrape parser for the tests. Not taken: SSE's `src/metrics.rs`, `src/test_support/openmetrics.rs` and `testenv/src/metrics_text.rs` (an exporter's encoder and its scrape helpers; SDA's parser covers these families) and BitGauge's `src/metrics.rs` |
 | SPA embedding | BitGauge `src/web.rs`, `src/web/files.rs`, `build.rs` at `feaeac0f5634`; `web/dist/.gitkeep` as today | `crates/runhold-controller/src/http/spa/tests.rs` (Go's four static tests and the file server's rules) | adapted (M5 phase 12) | `http::spa`: `include_dir!` of `web/dist` with `build.rs` watching it, `static.go`'s rules (finding 199); BitGauge's `ServeContent` port, `path.Clean` and content-type table kept, its fixed route list, base path and index rendering not taken (Runhold's SPA is a catch-all at the root) |
 | Wall-clock injection | awtrix-controller `src/clock/` and its `src/run/` wiring at `5893948e551f`; rust-common `clock` `v1.3.1` | — | adapted (M3 phase 4, agent; M4 phase 1, controller) | `SystemClock` built only in each binary's `main` wiring (the agent's `agent::main`, the controller's `controller::main`) |
-| Release make files | BitGauge `.mk/rust-release.mk`, `.mk/image.mk` at `9be3b0d20765`; SDA's at `9b3e2a885c13`; extracted to make-common `rust-release.mk` and `image.mk` `v1.14.0` (fetched through `v1`; `v1.14.1` adds the empty-`DOCKER_TARGETS` refusal) | — (make-common's `test-mk.sh` and defaults golden stay there) | planned (M6 phase 2) | `RUST_RELEASE_BINS = controller agent` (one zigbuild run per platform, `<bin>-<os>-<arch>` assets, one `checksums.txt` over every binary); three images through `DOCKER_TARGETS`, with `IMAGE_BIN_agent-compose = agent`; the full image tier only on the host's platform; the pins are `?=` (finding 31) |
-| Agent Dockerfiles and image tests | BitGauge `deployments/docker/Dockerfile`, `scripts/image-test.sh` at `9be3b0d20765` | the three tiers; `test/dockerfiles/rust_test.go` | adapted (M3 phase 7: `deployments/docker/rust/{agent,agent-compose}.Dockerfile` and their `.dockerignore`s, beside the Go images, built through `DOCKER_TARGETS` `rust-agent` and `rust-agent-compose`, checked by `test/dockerfiles` as the Go pair is); planned (M6 phases 2–3: the image tiers, make-common's `image.mk`, arm64, the cutover; the controller Dockerfile is the next row, M5 decision 2) | Three images; agent-compose's pinned docker CLI and compose plugin, its stages and digests taken from the Go `agent-compose.Dockerfile` |
-| Rust controller Dockerfile | BitGauge `deployments/docker/Dockerfile` at `9be3b0d20765`, through Runhold's `deployments/docker/rust/agent.Dockerfile` (the sha256-checked zig and cargo-zigbuild build), with Runhold's `deployments/docker/controller.Dockerfile` (the `web` stage and the runtime stage) | `test/dockerfiles` (`TestRustControllerKeepsTheGoConventions`, the context and pin tests); `scripts/rust-controller-image-check.sh` (`make rust-controller-image-check`) | adapted (M5 phase 13; M5 decision 2, findings 108, 207 and 213); the image tiers, make-common's `image.mk` and arm64 stay M6 | `deployments/docker/rust/controller.Dockerfile` and its `.dockerignore` (adds `web/`): the Go controller's `web` stage, the Rust agent's static musl build, and Go's `dhi.io/static` runtime stage, `/data` owned by 65532 and `USER 65532:65532`. The image test tiers, make-common's `image.mk` and arm64 stay M6 |
-| Workflows | BitGauge `.github/workflows/{ci,release}.yaml` at `9be3b0d20765`; SSE `.github/workflows/integration.yaml` at `2b6846a0f521` (BitGauge has none) | actionlint, the meta-tests | planned (M6 phase 4) | Disabled; Go jobs kept beside the Rust ones until M7 phase 1 |
-| Release doc | SSE `docs/release.md` at `2b6846a0f521` | — | planned (M6 phase 5) | Runhold's workflow names |
+| Release make files | BitGauge `.mk/rust-release.mk`, `.mk/image.mk` at `9be3b0d20765`; SDA's at `9b3e2a885c13`; extracted to make-common `rust-release.mk` and `image.mk` `v1.14.0` (fetched through `v1`; `v1.14.1` adds the empty-`DOCKER_TARGETS` refusal) | — (make-common's `test-mk.sh` and defaults golden stay there) | planned (M6 phase 7) | `RUST_RELEASE_BINS = controller agent` (one zigbuild run per platform, `<bin>-<os>-<arch>` assets, one `checksums.txt` over every binary), `RUST_RELEASE_PREREQS = web-build` and `RUST_STAMP_PREFIX = RUNHOLD`; three images through `DOCKER_TARGETS`, which `image.mk` sees as the three `rust-*` targets only until M7 ([M6 decision 4](#m6-run-decisions-2026-11-25)), with `IMAGE_BIN_rust-controller = controller` and `IMAGE_BIN_rust-agent{,-compose} = agent`; the full image tier only on the host's platform; the pins are `?=` (finding 31) |
+| Agent Dockerfiles and image tests | BitGauge `deployments/docker/Dockerfile`, `scripts/image-test.sh` at `9be3b0d20765` | the three tiers; `test/dockerfiles/rust_test.go` | adapted (M3 phase 7: `deployments/docker/rust/{agent,agent-compose}.Dockerfile` and their `.dockerignore`s, beside the Go images, built through `DOCKER_TARGETS` `rust-agent` and `rust-agent-compose`, checked by `test/dockerfiles` as the Go pair is); planned (M6 phase 7: the `dist`, `base` and `prebuilt` stages on make-common's `image.mk`; M6 phase 8: the image tiers and arm64; the cutover is M7's; the controller Dockerfile is the next row, M5 decision 2) | Three images; agent-compose's pinned docker CLI and compose plugin, its stages and digests taken from the Go `agent-compose.Dockerfile` |
+| Rust controller Dockerfile | BitGauge `deployments/docker/Dockerfile` at `9be3b0d20765`, through Runhold's `deployments/docker/rust/agent.Dockerfile` (the sha256-checked zig and cargo-zigbuild build), with Runhold's `deployments/docker/controller.Dockerfile` (the `web` stage and the runtime stage) | `test/dockerfiles` (`TestRustControllerKeepsTheGoConventions`, the context and pin tests); `scripts/rust-controller-image-check.sh` (`make rust-controller-image-check`) | adapted (M5 phase 13; M5 decision 2, findings 108, 207 and 213); the `prebuilt` stage on make-common's `image.mk` is M6 phase 7, the image tiers and arm64 M6 phase 8 | `deployments/docker/rust/controller.Dockerfile` and its `.dockerignore` (adds `web/`): the Go controller's `web` stage, the Rust agent's static musl build, and Go's `dhi.io/static` runtime stage, `/data` owned by 65532 and `USER 65532:65532`. The image test tiers, make-common's `image.mk` and arm64 are M6 phases 7 and 8 |
+| Workflows | BitGauge `.github/workflows/{ci,release}.yaml` at `9be3b0d20765`; SSE `.github/workflows/integration.yaml` at `2b6846a0f521` (BitGauge has none) | actionlint, the meta-tests | planned (M6 phase 9) | Disabled; Go jobs kept beside the Rust ones in `ci.yaml` until M7 phase 1; `release.yaml` publishes only the Rust images, under the final names ([M6 decision 6](#m6-run-decisions-2026-11-25)) |
+| Release doc | SSE `docs/release.md` at `2b6846a0f521` | — | planned (M6 phase 10) | Runhold's workflow names |
 | This record | SDA `docs/rust-port.md` at `9b3e2a885c13` | — | adapted (M0 phase 1) | Numbered differences in this file rather than a README section; action coverage, cleanup ledger, API and test maps added |
 
 ## Go fixtures
@@ -479,6 +479,8 @@ observable effect gets a row.
 | Row | Change | Intended type | Owning milestone |
 | --- | --- | --- | --- |
 | 1 | Docs left Go-shaped by M0's scope rule: the Go source paths (`internal/...`) and goroutine wording across `docs/`, the Go behaviour Rust keeps (RFC 3339 nanosecond trimming, base64 `[]byte`, Go struct tags), and `features/technical-stack/{backend,build-packaging,testing}.md` rewritten for Rust. The profiling procedure in `engineering/health-audit.md` (the `pprof` build tag, `RUNHOLD_PPROF_ADDR`, `-config`) rewritten or removed, since differences 2, 8 and 13 break it. `engineering/rust-port-conventions.md` gains the multi-crate variant and loses the wrong "originally MIT-licensed" line (finding 8). The agent variable in `features/deployment-example.md` corrected (finding 14), and the undeclared `server.*` keys of `features/configuration.md`'s example (finding 20). Every other Go-shaped mention the spec notes do not mark: the single-dash `-config` (for example `features/configuration.md` §13.1.1 and its upgrade notice, and the `command:` lines of `features/deployment-example.md`) and `RUNHOLD_PPROF_ADDR` (for example `engineering/idle-cost-audit.md`); a search of `docs/` for `-config` and `PPROF` lists them. `features/roadmap.md` is history and is not edited. | `docs`, inside M7 phase 2's `docs(agents)` commit | M7 phase 2 |
+| 2 | The `DOCKER_TARGETS` split of [M6 decision 4](#m6-run-decisions-2026-11-25) removed once the Go images are gone: the Makefile includes `image.mk` with the main `include`, over the one `DOCKER_TARGETS` list, and the `meta` test that pins the split checks the single list instead. No observable effect. | `refactor(build)` | M7 phase 3 |
+| 3 | `rust-controller-image-check` ([M6 decision 9](#m6-run-decisions-2026-11-25)) folded into `scripts/image-test.sh` once there is no Go image to compare with: what remains of its `--parity` and `--source-build` checks moves into the image tiers, and the script and its make target are removed. | `test(image)` | M7 phase 3 |
 
 ## Findings during the port
 
@@ -3265,9 +3267,9 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 ### Maintainer decisions for M6 (2026-11-24)
 
 M5 left these open; the maintainer decided them on 2026-11-24. Each is an input to M6's plan,
-not done yet. Every change below lands in the Rust code only: M5 kept the Go code frozen, and no
-Go release is planned before the cutover. Each new behaviour difference gets its number and its
-spec note in the commit that lands it.
+not done yet unless marked done. Every change below lands in the Rust code only: M5 kept the Go
+code frozen, and no Go release is planned before the cutover. Each new behaviour difference gets
+its number and its spec note in the commit that lands it.
 
 1. **A `--version` flag (finding 208).** Add one to both Rust binaries: it prints the build
    version and exits 0. It is an addition, so it gets a numbered difference until the cutover.
@@ -3294,7 +3296,107 @@ spec note in the commit that lands it.
 6. **QA-146 to QA-150 (shared with Go).** These are web console and config findings, independent
    of the port, so they get their own small fix plan outside the port's runs rather than an M6
    phase: QA-150 first (the actions sheet's close button), then QA-146 (the Resources tabs never
-   reload), then QA-147 and QA-148 (phone layout). QA-149 is item 3.
+   reload), then QA-147 and QA-148 (phone layout). QA-149 is item 3. **Done** outside M6, in
+   `3b9e6697` to `d23331a0`; QA-149 is M6 phase 4.
+
+### M6 run decisions (2026-11-25)
+
+M6's run plan adds these choices to the maintainer's decisions above. They are numbered as in
+that plan; its decisions 2 (the `--version` flag's shape) and 5 (the expired
+`.trivyignore.yaml` entries) are recorded with the phases that apply them.
+
+- **Decision 1: differences 37 to 40, in landing order.** Each gets its row in
+  [Intended differences from Go](#intended-differences-from-go) and its spec note in the commit
+  that lands it, and the maintainer approved all four on 2026-11-24:
+  - 37 is `--version` (M6 phase 2, item 1 above);
+  - 38 is the first disk sample (M6 phase 3, item 2);
+  - 39 is the `api_tokens` refusals (M6 phase 4, item 3);
+  - 40 is the Docker error stored on a text change (M6 phase 5, item 4).
+  - Any other behaviour difference found during the run stops for the maintainer's approval.
+- **Decision 3: the `api_tokens` refusals cover exactly item 3, no more.**
+  - **Refused:** two entries with the same `name`, and two entries whose `token_file` is one
+    file under different roles. The file is compared twice:
+    - by lexically normalized path in config validation (`config/validate/auth.rs`), a report
+      line per clash in difference 5's format;
+    - by file identity (device and inode) at the one token load, which catches symlinks, hard
+      links and other spellings of one path.
+  - **One read:** the startup load opens each file once, `fstat`s that same handle for device and
+    inode, and reads the token bytes from it. The identity check runs on that result, and the
+    validated set (`LoadedTokens`) builds the matcher. `ApiTokens` is built from `LoadedTokens`
+    and has no constructor that takes paths, so nothing reopens a file after the check.
+    `check_files` and `load_tokens` become this one load, and any other caller of
+    `ApiTokens::new` or `load_tokens` takes the loaded set too.
+  - **The error** names the clashing entries (index and name), never the file contents.
+  - **Not covered:** the same token content in two different files, and one file under one role
+    with two names. QA-149 does not ask for either, so they are filed as a finding for the
+    maintainer, not built.
+- **Decision 4: `image.mk` sees only the Rust images until M7.**
+  - The Makefile includes `image.mk` in its own `include` after the main one, with
+    `DOCKER_TARGETS` reassigned to `rust-controller rust-agent rust-agent-compose` around it and
+    restored after. This works because `image.mk` expands its target list when it is included.
+  - `IMAGE_BIN_rust-controller := controller`, `IMAGE_BIN_rust-agent{,-compose} := agent`, and
+    `RUST_STAMP_PREFIX := RUNHOLD`, so `rust-release-binaries` and `image-build-prebuilt` stamp
+    the same `RUNHOLD_VERSION`.
+  - A `meta` test reads `make -pn` and pins that `image-build-test`'s prerequisites are exactly
+    the three `image-build-test-rust-*`, and that `docker-build` still covers all six images.
+  - **Fallback:** if parse order defeats the split, a make-common follow-up for an
+    `IMAGE_TARGETS ?= $(DOCKER_TARGETS)` knob is recorded, and a local aggregate drives the three
+    per-image targets.
+  - [Cleanup ledger](#cleanup-ledger) row 2 removes the split when the Go images go.
+- **Decision 6: the release workflow publishes the Rust images under the final names**
+  (`ghcr.io/leinardi/runhold-{controller,agent,agent-compose}`), mapped from the `rust-*` image
+  targets. Nothing is dispatched before M7, and M7 makes these the only images. The Go jobs stay
+  in `ci.yaml` until M7 phase 1, and the Go release path is removed from `release.yaml`.
+- **Decision 7: byte identity.** Only the **prebuilt** image is checked against `dist/`,
+  continuously, for all three images (M6 phase 8's smoke tier): the release ships the prebuilt
+  images. The `runtime` target is a local convenience, and nothing claims it equals `dist/`. Its
+  one continuous check stays the controller's `rust-controller-image-check`: the runtime binary
+  against its own `--target build` export. `docs/release.md` and the Dockerfile headers say
+  exactly this.
+- **Decision 8: the release flow is rehearsed, not dispatched** (M6 phase 9).
+  - **One script:** the packaging steps live in `scripts/release-images.sh`, one subcommand per
+    step (build, scan, copy, verify, attest-sign and tag). `release.yaml` calls it, and so does
+    the local rehearsal, so the two cannot drift.
+  - **The rehearsal** (`make release-rehearsal`) runs it between two local registries, a source
+    and a destination (`registry:3.1.2` by digest):
+    - all three images are built for both platforms with SBOM and `mode=max` provenance, and
+      pushed by digest;
+    - every platform digest is smoke-tested (the smoke tier on that digest) and scanned;
+    - they are copied with `--all --preserve-digests`;
+    - the copied index digests equal the scanned ones, and the SBOM and provenance manifests are
+      present;
+    - they are cosign-signed with a throwaway key and verified, then tagged.
+  - **Recovery,** as `docs/release.md`'s mode table defines it, is decided only from the Git tag
+    and each image's `:<version>`, since nothing else survives a runner:
+    - **fresh-runner recovery:** a first run publishes the controller fully (copied, signed and
+      version-tagged) and stops before the agent. A fresh runner follows, with the source
+      registry wiped and a new Buildx builder without cache. It decides *Recovery, publish*: the
+      controller is reused by digest after its signature is verified, and is not rebuilt, copied
+      or retagged; the two agents are rebuilt, scanned, copied, signed and tagged;
+    - **an interrupted copy:** a run stopped after an untagged copy, before signing, leaves an
+      orphan digest in the destination. No verified digest survives without its tag, so the
+      recovery rebuilds that image (its index digest may differ) and publishes the new digest. The
+      orphan is left untouched and never tagged;
+    - **the stop rows:** a `:<version>` present with no Git-tag marker stops before tagging, and a
+      `:<version>` present without a valid signature stops for a human. In both cases nothing is
+      pushed, and no existing tag is overwritten.
+  - **Order,** kept from `docs/release.md`: the scan runs before the immutable Git tag is pushed
+    (in the rehearsal, a marker step stands in for that tag), and attest and sign run before any
+    version tag. The script refuses to run its steps out of order, and a test proves it.
+  - **Unverified, never passed:** what a rehearsal cannot prove is recorded as unverified:
+    GitHub's `attest-build-provenance` (it needs the Actions OIDC token), and the scan gate when
+    Trivy is not installed.
+- **Decision 9: `rust-controller-image-check` stays, split in two modes,** since its zoneinfo and
+  trust-root checks compare against the Go image:
+  - **`--parity <image>`** checks identity, zoneinfo and trust roots on the image it is handed,
+    with no source build. It is the full image tier's `IMAGE_TEST_FULL_EXTRA` for the controller,
+    on the **prebuilt** image, and its identity part compares that image's binary with the
+    `dist/` asset.
+  - **`--source-build`** is today's byte comparison: it builds the `runtime` target, exports
+    `--target build` with the same inputs and compares the two. `make rust-controller-image-check`
+    runs it, and it never runs against a prebuilt image.
+  - [Cleanup ledger](#cleanup-ledger) row 3 folds what remains into `scripts/image-test.sh` once
+    there is no Go image to compare with.
 
 ## Follow-ups for sibling repositories
 
