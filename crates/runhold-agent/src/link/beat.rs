@@ -281,8 +281,10 @@ impl Beat {
     }
 
     /// Refreshes the disk sample for the session's life, sending nothing: the next heartbeat
-    /// carries it. The first sample is taken at once only when nothing worth carrying is held,
-    /// so a flapping connection does not pay a `docker system df` per reconnect.
+    /// carries it. The first sample is taken only when nothing worth carrying is held, so a
+    /// flapping connection does not pay a `docker system df` per reconnect. It waits for the
+    /// probe's first check, at most one interval (difference 38): a session that connects before
+    /// the probe has seen the engine would otherwise sample nothing and wait a whole interval.
     pub(super) async fn telemetry_loop(&self, cx: &CallContext) {
         let Some(telemetry) = &self.telemetry else {
             return;
@@ -294,7 +296,17 @@ impl Beat {
             tokio::time::interval_at(Instant::now() + telemetry.interval, telemetry.interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
         if self.needs_immediate_sample(telemetry.interval) {
+            // Biased, so a probe that has already checked samples even on an ending session, as
+            // before the wait existed.
+            tokio::select! {
+                biased;
+                () = self.probe.wait_checked() => {}
+                _ = cx.done() => return,
+                () = tokio::time::sleep(telemetry.interval) => {}
+            }
             self.sample_disk(cx, &*telemetry.sampler).await;
+            // One attempt per due sample: a wait bounded at the first tick must not sample twice.
+            ticker.reset();
         }
         loop {
             tokio::select! {

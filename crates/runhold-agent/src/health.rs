@@ -41,6 +41,8 @@ pub struct Snapshot {
     pub info: Option<EngineInfo>,
     /// Why it did not answer, while unavailable.
     pub err_msg: String,
+    /// Whether a check has completed, whatever it found: false only before the first answer.
+    pub checked: bool,
 }
 
 /// The one call the probe makes, so a test can stand in for the daemon.
@@ -139,6 +141,14 @@ impl Probe {
         }
     }
 
+    /// Waits until a check has completed, whatever it found; at once from then on. The caller
+    /// bounds the wait: it is not tied to a context, since the probe's first check may never end.
+    pub async fn wait_checked(&self) {
+        let mut receiver = self.shared.snapshot.subscribe();
+        // The sender lives in `self`, so the channel cannot close while this waits.
+        drop(receiver.wait_for(|snapshot| snapshot.checked).await);
+    }
+
     /// An out-of-band check, for a caller (the events stream breaking) that cannot wait for the
     /// next poll.
     pub async fn recheck(&self, cx: &CallContext) -> Snapshot {
@@ -197,6 +207,7 @@ impl Probe {
                     available: true,
                     info: Some(info),
                     err_msg: String::new(),
+                    checked: true,
                 };
             } else {
                 snapshot.info = Some(info);
@@ -214,6 +225,7 @@ impl Probe {
                 available: false,
                 info: None,
                 err_msg,
+                checked: true,
             };
         });
         was_available

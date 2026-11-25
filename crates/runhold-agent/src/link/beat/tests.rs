@@ -78,8 +78,13 @@ fn now() -> Timestamp {
 
 /// A beat over an engine answering `host()`, on a fake clock at `now()`.
 fn beat() -> (Beat, Arc<clock::FakeClock>) {
+    beat_on(Engine::new(host()))
+}
+
+/// A beat over `engine`, its probe not yet checked, on a fake clock at `now()`.
+fn beat_on(engine: Arc<Engine>) -> (Beat, Arc<clock::FakeClock>) {
     let clock = Arc::new(clock::FakeClock::new(now()));
-    let probe = Probe::new(Engine::new(host()));
+    let probe = Probe::new(engine);
     let beat = Beat::new(
         probe,
         HelloPayload::default(),
@@ -395,12 +400,31 @@ impl DiskSampler for Sampler {
     }
 }
 
+/// A telemetry beat whose probe has not checked yet.
 fn telemetry_beat(sampler: &Arc<Sampler>, interval: Duration) -> (Beat, Arc<clock::FakeClock>) {
-    let (mut beat, clock) = beat();
+    telemetry_beat_on(Engine::new(host()), sampler, interval)
+}
+
+fn telemetry_beat_on(
+    engine: Arc<Engine>,
+    sampler: &Arc<Sampler>,
+    interval: Duration,
+) -> (Beat, Arc<clock::FakeClock>) {
+    let (mut beat, clock) = beat_on(engine);
     beat.telemetry = Some(Telemetry {
         sampler: Arc::clone(sampler) as Arc<dyn DiskSampler>,
         interval,
     });
+    (beat, clock)
+}
+
+/// A telemetry beat whose probe has already checked, so the first sample does not wait.
+async fn checked_telemetry_beat(
+    sampler: &Arc<Sampler>,
+    interval: Duration,
+) -> (Beat, Arc<clock::FakeClock>) {
+    let (beat, clock) = telemetry_beat(sampler, interval);
+    beat.probe.recheck(&CallContext::new()).await;
     (beat, clock)
 }
 
@@ -433,7 +457,7 @@ async fn heartbeat_carries_nothing_until_something_is_sampled() {
 #[tokio::test]
 async fn telemetry_loop_samples_immediately_and_the_heartbeat_carries_it() {
     let sampler = Sampler::new(vec![Some(reading(now()))]);
-    let (beat, _) = telemetry_beat(&sampler, Duration::from_hours(1));
+    let (beat, _) = checked_telemetry_beat(&sampler, Duration::from_hours(1)).await;
     beat.telemetry_loop(&cancelled()).await;
     let (outbound, sent) = Outbound::recording(None);
     beat.send_heartbeat(&CallContext::new(), &outbound)
@@ -450,7 +474,7 @@ async fn telemetry_loop_samples_immediately_and_the_heartbeat_carries_it() {
 #[tokio::test]
 async fn telemetry_loop_a_reconnect_does_not_resample() {
     let sampler = Sampler::new(vec![Some(reading(now()))]);
-    let (beat, _) = telemetry_beat(&sampler, Duration::from_hours(1));
+    let (beat, _) = checked_telemetry_beat(&sampler, Duration::from_hours(1)).await;
     beat.telemetry_loop(&cancelled()).await;
     beat.telemetry_loop(&cancelled()).await;
     assert_eq!(sampler.calls(), 1, "only the first connect's");
@@ -464,7 +488,7 @@ async fn telemetry_loop_a_stale_held_sample_is_refreshed_on_connect() {
         .checked_sub(SignedDuration::from_hours(1))
         .expect("in range");
     let sampler = Sampler::new(vec![Some(reading(stale))]);
-    let (beat, _) = telemetry_beat(&sampler, Duration::from_mins(1));
+    let (beat, _) = checked_telemetry_beat(&sampler, Duration::from_mins(1)).await;
     beat.telemetry_loop(&cancelled()).await;
     beat.telemetry_loop(&cancelled()).await;
     assert_eq!(sampler.calls(), 2);
@@ -474,7 +498,7 @@ async fn telemetry_loop_a_stale_held_sample_is_refreshed_on_connect() {
 #[tokio::test]
 async fn telemetry_loop_resamples_once_the_held_sample_ages_past_the_interval() {
     let sampler = Sampler::new(vec![Some(reading(now()))]);
-    let (beat, clock) = telemetry_beat(&sampler, Duration::from_mins(1));
+    let (beat, clock) = checked_telemetry_beat(&sampler, Duration::from_mins(1)).await;
     beat.telemetry_loop(&cancelled()).await;
     clock.advance(SignedDuration::from_secs(59));
     beat.telemetry_loop(&cancelled()).await;
@@ -511,4 +535,154 @@ async fn telemetry_loop_samples_nothing_when_disabled() {
         .expect("the loop returns at once");
     assert_eq!(sampler.calls(), 0);
     assert_eq!(*beat.disk(), None);
+}
+
+/// Runs the telemetry loop beside the test until `cx` ends.
+fn spawn_telemetry(beat: &Arc<Beat>, cx: &CallContext) -> tokio::task::JoinHandle<()> {
+    let (beat, cx) = (Arc::clone(beat), cx.clone());
+    tokio::spawn(async move { beat.telemetry_loop(&cx).await })
+}
+
+/// Lets the spawned loop run what is ready without moving the paused clock.
+async fn settle() {
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Difference 38: the first sample waits for the probe's first check, and is taken at that
+/// check rather than one interval later.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_first_sample_follows_the_probe_s_first_check() {
+    let sampler = Sampler::new(vec![Some(reading(now()))]);
+    let (beat, _) = telemetry_beat(&sampler, Duration::from_mins(10));
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let start = tokio::time::Instant::now();
+    let looping = spawn_telemetry(&beat, &cx);
+    tokio::time::sleep(Duration::from_millis(999)).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 0, "nothing before the probe has checked");
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    beat.probe.recheck(&CallContext::new()).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1, "sampled at the check");
+    assert_eq!(start.elapsed(), Duration::from_secs(1));
+    assert!(beat.disk().is_some(), "the next heartbeat carries it");
+    cx.cancel();
+    looping.await.expect("the loop ends");
+}
+
+/// A probe that never checks: the wait is bounded by one interval, and the sample taken at the
+/// bound is the only one there, the next following one interval later.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_a_probe_that_never_checks_samples_once_per_interval() {
+    let interval = Duration::from_mins(10);
+    let sampler = Sampler::new(vec![None]);
+    let (beat, _) = telemetry_beat(&sampler, interval);
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let looping = spawn_telemetry(&beat, &cx);
+    let just_before = interval.saturating_sub(Duration::from_millis(1));
+    tokio::time::sleep(just_before).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 0, "before the bound");
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1, "one attempt at the bound, not two");
+    tokio::time::sleep(just_before).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1, "before the next interval");
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 2, "at twice the interval");
+    cx.cancel();
+    looping.await.expect("the loop ends");
+}
+
+/// Docker down at the first check: that check still ends the wait, the sample is no reading,
+/// and the next attempt follows one interval later.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_docker_down_at_the_first_check_samples_nothing_then_ticks() {
+    let interval = Duration::from_mins(10);
+    let engine = Engine::new(host());
+    engine.set(Err("connection refused".to_owned()));
+    let sampler = Sampler::new(vec![None]);
+    let (beat, _) = telemetry_beat_on(engine, &sampler, interval);
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let looping = spawn_telemetry(&beat, &cx);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    beat.probe.recheck(&CallContext::new()).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1, "the failed check ends the wait");
+    assert_eq!(*beat.disk(), None);
+    tokio::time::sleep(interval.saturating_sub(Duration::from_millis(1))).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1);
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 2, "the next tick");
+    cx.cancel();
+    looping.await.expect("the loop ends");
+}
+
+/// The session ending during the wait ends the loop at once, with no sample.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_cancelled_during_the_wait_returns_at_once() {
+    let sampler = Sampler::new(vec![Some(reading(now()))]);
+    let (beat, _) = telemetry_beat(&sampler, Duration::from_mins(10));
+    beat.telemetry_loop(&cancelled()).await;
+    assert_eq!(sampler.calls(), 0, "already ended");
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let looping = spawn_telemetry(&beat, &cx);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let cancelled_at = tokio::time::Instant::now();
+    cx.cancel();
+    looping.await.expect("the loop ends");
+    assert_eq!(cancelled_at.elapsed(), Duration::ZERO, "at once");
+    assert_eq!(sampler.calls(), 0);
+    assert_eq!(*beat.disk(), None);
+}
+
+/// A reconnect holding a fresh sample takes none: it neither waits for the probe nor samples
+/// when the probe then checks.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_a_fresh_held_sample_neither_waits_nor_samples() {
+    let sampler = Sampler::new(vec![Some(reading(now()))]);
+    let (beat, _) = telemetry_beat(&sampler, Duration::from_mins(10));
+    *beat.disk() = Some(reading(now()));
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let looping = spawn_telemetry(&beat, &cx);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    beat.probe.recheck(&CallContext::new()).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 0);
+    cx.cancel();
+    looping.await.expect("the loop ends");
+}
+
+/// A reconnect holding a stale sample waits for the probe's check, then samples.
+#[tokio::test(start_paused = true)]
+async fn telemetry_loop_a_stale_held_sample_waits_for_the_check() {
+    let stale = now()
+        .checked_sub(SignedDuration::from_hours(1))
+        .expect("in range");
+    let sampler = Sampler::new(vec![Some(reading(now()))]);
+    let (beat, _) = telemetry_beat(&sampler, Duration::from_mins(10));
+    *beat.disk() = Some(reading(stale));
+    let beat = Arc::new(beat);
+    let cx = CallContext::new();
+    let looping = spawn_telemetry(&beat, &cx);
+    tokio::time::sleep(Duration::from_millis(999)).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 0, "waiting for the check");
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    beat.probe.recheck(&CallContext::new()).await;
+    settle().await;
+    assert_eq!(sampler.calls(), 1);
+    cx.cancel();
+    looping.await.expect("the loop ends");
 }

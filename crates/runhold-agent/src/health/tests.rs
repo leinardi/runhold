@@ -172,3 +172,33 @@ async fn probe_run_backs_off_then_polls() {
     cx.cancel();
     running.await.expect("run ends");
 }
+
+/// `wait_checked` waits for the first completed check, a failed one included, and resolves at
+/// once from then on.
+#[tokio::test(start_paused = true)]
+async fn probe_wait_checked_resolves_once_and_stays_resolved() {
+    let probe = Probe::new(Stub::new(vec![err(), ok(), err()]));
+    assert!(
+        tokio::time::timeout(Duration::from_secs(60), probe.wait_checked())
+            .await
+            .is_err(),
+        "unchecked: still waiting"
+    );
+    assert!(!probe.snapshot().checked);
+    let waiting = {
+        let probe = probe.clone();
+        tokio::spawn(async move { probe.wait_checked().await })
+    };
+    probe.recheck(&CallContext::new()).await;
+    tokio::time::timeout(Duration::from_secs(60), waiting)
+        .await
+        .expect("the failed check resolves it")
+        .expect("the waiter ends");
+    for _ in 0..2 {
+        probe.recheck(&CallContext::new()).await;
+        tokio::time::timeout(Duration::ZERO, probe.wait_checked())
+            .await
+            .expect("stays resolved");
+        assert!(probe.snapshot().checked);
+    }
+}

@@ -606,6 +606,7 @@ async fn build_reads_the_identity_once() {
                     ..EngineInfo::default()
                 }),
                 err_msg: String::new(),
+                checked: true,
             }
         })
     });

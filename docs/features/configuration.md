@@ -529,6 +529,14 @@ a non-local driver — is left out rather than counted.
 Sampling starts immediately on each connect rather than after the first interval: a reconnect is
 exactly when the controller has no reading at all.
 
+> **Rust implementation (from the cutover):** a connect that holds no reading, or one at least
+> `disk_interval` old, first waits for the agent's Docker probe to finish its first check, at
+> most one `disk_interval`, then samples once; a connect holding a fresher reading takes none. A
+> freshly started node therefore reports its disk within one probe, where an agent that connected
+> before its probe had seen the engine sampled nothing until the next interval. If the probe never
+> checks, the one sample is taken at the bound and the next one interval later; a Docker that is
+> down at the first check gives no reading, and the next interval follows (difference 38).
+
 A reading can come back *unavailable*, and that is a normal outcome rather than a failure: the agent
 usually runs in a container, and Docker's data root is frequently not mounted into it. The
 controller records the unavailability and the path, so the console can say which path could not be
