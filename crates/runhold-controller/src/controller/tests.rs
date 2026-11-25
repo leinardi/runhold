@@ -33,6 +33,7 @@ use tokio::time::Instant;
 use super::{CONFIG_EXIT_CODE, Controller, RunError, prepare, run, services};
 use crate::audit::sink::{Delivery, DeliveryError, Sink};
 use crate::audit::{AuditPublisher as _, Event, SinkAuditor};
+use crate::auth::api_token::LoadedTokens;
 use crate::clientip::Resolver;
 use crate::config::{AuthMode, ControllerConfig};
 use crate::db::{self, DbError};
@@ -181,6 +182,81 @@ async fn an_unusable_credential_file_stops_startup_before_the_database() {
     );
 }
 
+/// How long a startup that must stop on its own is given before the test fails.
+const STARTUP_STOPS: Duration = Duration::from_secs(30);
+
+/// One token file under two roles, here through a symlink that config validation cannot see,
+/// stops startup before the database as any unusable credential file does, so the controller
+/// exits 1 (difference 39). The error names both entries, never the token.
+#[tokio::test]
+async fn a_token_file_under_two_roles_stops_startup_before_the_database() {
+    let (directory, path) = crate::auth::tests::write_file(b"shared-secret");
+    let symlink = directory.path().join("token-link");
+    std::os::unix::fs::symlink(&path, &symlink).expect("a symlink");
+    let mut config = ControllerConfig::default();
+    config.db.path = directory.path().join("runhold.db");
+    config.auth.mode = AuthMode::ApiTokens;
+    config.auth.api_tokens = vec![
+        crate::auth::api_token::tests::entry("ops", "admin", &path),
+        crate::auth::api_token::tests::entry("ci", "viewer", &symlink),
+    ];
+    let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
+    // Bounded: a startup that got past the check would serve until a signal.
+    let error = tokio::time::timeout(STARTUP_STOPS, run(config, clock, TableOptions::default()))
+        .await
+        .expect("startup stops")
+        .expect_err("one file under two roles is refused");
+    assert!(matches!(error, RunError::AuthFiles(_)), "{error:?}");
+    let text = error.to_string();
+    assert!(
+        text.starts_with("auth.api_tokens: api token \"ci\" (entry 1)"),
+        "{text}"
+    );
+    assert!(text.contains("\"ops\" (entry 0)"), "{text}");
+    assert!(!text.contains("shared-secret"), "{text}");
+    assert!(
+        !directory.path().join("runhold.db").exists(),
+        "the database was opened"
+    );
+}
+
+/// Startup opens each token file exactly once, up to and past the router's check: a registry
+/// entry the store refuses stops startup only after the check is built (`serve`), and by then
+/// each file has been opened once, by the load before the database.
+#[tokio::test]
+async fn startup_opens_each_token_file_once() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let (_viewer_dir, viewer) = crate::auth::tests::write_file(b"viewer-token");
+    let (_admin_dir, admin) = crate::auth::tests::write_file(b"admin-token");
+    let files = [viewer, admin];
+    let mut config = ControllerConfig::default();
+    config.db.path = directory.path().join("runhold.db");
+    config.auth.mode = AuthMode::ApiTokens;
+    config.auth.api_tokens = vec![
+        crate::auth::api_token::tests::entry("ci", "viewer", &files[0]),
+        crate::auth::api_token::tests::entry("ops", "admin", &files[1]),
+    ];
+    // Unvalidated here, so the registry store refuses it after the router's check is built.
+    config.registries = vec![crate::config::Registry {
+        host: "registry.example".to_owned(),
+        auth: crate::config::RegistryAuth {
+            kind: "unknown".to_owned(),
+            ..crate::config::RegistryAuth::default()
+        },
+    }];
+    let log = crate::auth::api_token::tests::OpenLog::start();
+    let clock = Arc::new(FakeClock::new(jiff::Timestamp::UNIX_EPOCH));
+    let error = tokio::time::timeout(STARTUP_STOPS, run(config, clock, TableOptions::default()))
+        .await
+        .expect("startup stops")
+        .expect_err("the registry entry is refused");
+    assert!(
+        error.to_string().contains("unsupported auth type"),
+        "{error}"
+    );
+    assert_eq!(log.finish(), files, "each token file is opened once");
+}
+
 /// Short real budgets (Go's `testBudgets`): the shutdown tests assert order and proportion, and a
 /// few hundred milliseconds keep both observable without a slow suite.
 const BUDGETS: Budgets = Budgets {
@@ -198,7 +274,12 @@ async fn started(sinks: Option<SinkAuditor>) -> (Controller, SocketAddr) {
     let clock = crate::hub::testing::test_clock();
     let database = db::testing::memory().await;
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
-    let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
+    let checks = Authenticator::new(
+        Some(config.auth.mode),
+        &config.auth,
+        LoadedTokens::default(),
+        &clients,
+    );
     let registry =
         super::images::build_registry(&config, &database, &clock).expect("a registry client");
     let (services, notifier) = services(

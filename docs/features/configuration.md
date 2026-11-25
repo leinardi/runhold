@@ -227,6 +227,15 @@ token — the console has no token-entry screen — so in this mode the web cons
 automation and scripts can. Pick `local_admin` or `reverse_proxy` for a controller people operate
 through the console. A token-entry screen is later work.
 
+> **Rust implementation (from the cutover):** `api_tokens` refuses to start on two entries with
+> one `name`, and on one token file under two roles. Validation reports each clash at the later
+> entry, naming the earlier one, and compares the paths after cleaning them (`./t` and `t` are one
+> file). The startup read compares the files themselves, by device and inode, so a symlink or a
+> hard link to one file is refused as well, and the error names both entries, never the token.
+> That read is the only one: the router compares against the bytes it read, so a token file
+> replaced afterwards takes effect at the next start. One file under one role with two names, and
+> one token in two files, are accepted (difference 39).
+
 An unusable credential file is a startup error. In `local_admin` mode the controller refuses to
 start when `password_file` cannot be read, is empty, or does not hold a bcrypt hash (the plaintext
 password written where its hash belongs is the usual cause). In `api_tokens` mode it refuses when

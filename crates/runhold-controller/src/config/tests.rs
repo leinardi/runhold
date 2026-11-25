@@ -17,6 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use config_layer::yaml::{self, Booleans};
@@ -231,6 +232,30 @@ fn load_auth_mode_required_fields() {
             "\"owner\": must be viewer or admin",
         ),
         (
+            "api tokens with one name",
+            "auth:\n  mode: api_tokens\n  api_tokens:\n    - name: ci\n      role: admin\n      \
+             token_file: /run/secrets/a\n    - name: ci\n      role: viewer\n      token_file: \
+             /run/secrets/b\n",
+            "auth.api_tokens[1].name",
+            "\"ci\": duplicate name",
+        ),
+        (
+            "api tokens with one path under two roles",
+            "auth:\n  mode: api_tokens\n  api_tokens:\n    - name: ops\n      role: admin\n      \
+             token_file: /run/secrets/t\n    - name: ci\n      role: viewer\n      token_file: \
+             /run/secrets/t\n",
+            "auth.api_tokens[1].token_file",
+            "\"/run/secrets/t\": the token file of auth.api_tokens[0]",
+        ),
+        (
+            "api tokens with a ./ spelling of one path under two roles",
+            "auth:\n  mode: api_tokens\n  api_tokens:\n    - name: ops\n      role: admin\n      \
+             token_file: /run/secrets/t\n    - name: ci\n      role: viewer\n      token_file: \
+             /run/secrets/./t\n",
+            "auth.api_tokens[1].token_file",
+            "\"/run/secrets/./t\": the token file of auth.api_tokens[0]",
+        ),
+        (
             "reverse proxy role map with unknown role",
             "server:\n  trusted_proxies: [10.0.0.0/24]\nauth:\n  mode: reverse_proxy\n  \
              reverse_proxy:\n    role_map:\n      alice: superuser\n",
@@ -270,11 +295,87 @@ fn load_auth_mode_valid_configs() {
         VALID_AUTH,
         "auth:\n  mode: api_tokens\n  api_tokens:\n    - name: ci\n      role: viewer\n      \
          token_file: /run/secrets/t\n",
+        // One file under one role with two names (difference 39 covers two roles only).
+        "auth:\n  mode: api_tokens\n  api_tokens:\n    - name: ci\n      role: viewer\n      \
+         token_file: /run/secrets/t\n    - name: ci-2\n      role: viewer\n      token_file: \
+         /run/secrets/t\n",
     ] {
         if let Err(error) = load_text(text, &[]) {
             panic!("{text:?}: {error}");
         }
     }
+}
+
+/// Two entries with one name, and one token file under two roles, are each reported at the
+/// later entry's span, naming the earlier entry, one line per clash; a `./` spelling of one path
+/// is the same file (difference 39).
+#[test]
+fn load_api_tokens_refuses_ambiguous_entries() {
+    let tokens = |entries: &[(&str, &str, &str)]| {
+        entries.iter().fold(
+            "auth:\n  mode: api_tokens\n  api_tokens:\n".to_owned(),
+            |mut text, (name, role, file)| {
+                let _ = write!(
+                    text,
+                    "    - name: {name}\n      role: {role}\n      token_file: {file}\n"
+                );
+                text
+            },
+        )
+    };
+    let cases: [(&str, String, &str, &str, Source); 3] = [
+        (
+            "same name",
+            tokens(&[
+                ("ci", "admin", "/run/secrets/a"),
+                ("ci", "viewer", "/run/secrets/b"),
+            ]),
+            "auth.api_tokens[1].name",
+            "\"ci\": duplicate name; auth.api_tokens[0] has the same name",
+            yaml_at(7, 13),
+        ),
+        (
+            "same path under two roles",
+            tokens(&[
+                ("ops", "admin", "/run/secrets/t"),
+                ("ci", "viewer", "/run/secrets/t"),
+            ]),
+            "auth.api_tokens[1].token_file",
+            "\"/run/secrets/t\": the token file of auth.api_tokens[0] (\"ops\", role admin) under \
+             role viewer; one token file holds one role",
+            yaml_at(9, 19),
+        ),
+        (
+            "a ./ spelling of one path",
+            tokens(&[
+                ("ops", "admin", "secrets/t"),
+                ("ci", "viewer", "./secrets//t"),
+            ]),
+            "auth.api_tokens[1].token_file",
+            "\"./secrets//t\": the token file of auth.api_tokens[0] (\"ops\", role admin) under \
+             role viewer; one token file holds one role",
+            yaml_at(9, 19),
+        ),
+    ];
+    for (name, text, path, message, source) in cases {
+        let found = problems(&text, &[]);
+        assert_eq!(paths(&found), [path], "{name}: {found:?}");
+        assert_eq!(found[0].message, message, "{name}");
+        assert_eq!(found[0].source, source, "{name}");
+    }
+
+    let both = problems(
+        &tokens(&[
+            ("ci", "admin", "/run/secrets/t"),
+            ("ci", "viewer", "/run/secrets/t"),
+        ]),
+        &[],
+    );
+    assert_eq!(
+        paths(&both),
+        ["auth.api_tokens[1].name", "auth.api_tokens[1].token_file"],
+        "one line per clash: {both:?}"
+    );
 }
 
 /// A role is checked in its own mode only, as Go's `validateAuth` checks it.

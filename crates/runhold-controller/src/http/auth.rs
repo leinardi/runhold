@@ -29,7 +29,7 @@ use http::{HeaderMap, HeaderValue, Method, StatusCode};
 
 use crate::api::common::{self, Response};
 use crate::auth::admission::{Gate, Refusal};
-use crate::auth::api_token::{ApiTokens, TokenConfig};
+use crate::auth::api_token::{ApiTokens, LoadedTokens};
 use crate::auth::identity::{Identity, Role, Source};
 use crate::auth::local_admin::LocalAdmin;
 use crate::auth::rbac::{self, RoleDenial};
@@ -75,8 +75,15 @@ pub enum Authenticator {
 impl Authenticator {
     /// The check of `mode`, `None` standing for an empty or unknown one. `clients` decides which
     /// peers are trusted proxies and who the client is, for the proxy header and the limiter.
+    /// `tokens` are the API tokens the startup load read ([`crate::auth::load_auth_files`]),
+    /// read by the `api_tokens` mode only.
     #[must_use]
-    pub fn new(mode: Option<AuthMode>, auth: &Auth, clients: &Resolver) -> Self {
+    pub fn new(
+        mode: Option<AuthMode>,
+        auth: &Auth,
+        tokens: LoadedTokens,
+        clients: &Resolver,
+    ) -> Self {
         match mode {
             Some(AuthMode::None) => Self::None,
             Some(AuthMode::ReverseProxy) => Self::ReverseProxy(ReverseProxy::new(
@@ -88,21 +95,7 @@ impl Authenticator {
                 &auth.local_admin.password_file,
                 limiter(clients),
             )),
-            Some(AuthMode::ApiTokens) => {
-                // The loader has checked every role; one that is not a role grants nothing.
-                let tokens: Vec<TokenConfig> = auth
-                    .api_tokens
-                    .iter()
-                    .filter_map(|token| {
-                        Some(TokenConfig {
-                            name: token.name.clone(),
-                            role: Role::parse(&token.role)?,
-                            token_file: token.token_file.clone(),
-                        })
-                    })
-                    .collect();
-                Self::ApiTokens(ApiTokens::new(&tokens, limiter(clients)))
-            }
+            Some(AuthMode::ApiTokens) => Self::ApiTokens(ApiTokens::new(tokens, limiter(clients))),
             None => Self::Closed,
         }
     }

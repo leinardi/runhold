@@ -48,6 +48,14 @@ any other value it does not recognise denies every request. `none` exists for lo
 and logs a startup warning; it must never be used on a controller reachable by others. See
 [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode).
 
+> **Rust implementation (from the cutover):** an ambiguous `auth.api_tokens` table also fails
+> closed. Two entries with one `name`, or one token file read under two roles, stop the
+> controller at startup with an error naming both entries, never the token. The file is compared
+> by its path at load and by the file itself (device and inode) when the tokens are read, so a
+> symlink or a hard link to one file is refused too. Each token file is read once, at startup, and
+> that read is what the router compares against (difference 39; see
+> [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
+
 Proxy trust: a forwarded header (`X-Forwarded-For`, and the `reverse_proxy` user header) is believed
 only when the immediate peer is inside `server.trusted_proxies`; `reverse_proxy` mode refuses to
 start without that list. **Direct-reachability bypass:** the check is on the network peer, so it

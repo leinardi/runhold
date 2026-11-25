@@ -22,9 +22,10 @@
 //! the first login. The mode itself was read, or refused, by the decode.
 
 use config_layer::text::quote;
+use runhold_protocol::go_path;
 
 use super::Report;
-use crate::config::AuthMode;
+use crate::config::{ApiToken, AuthMode};
 
 const ROLES_RULE: &str = "must be viewer or admin";
 
@@ -96,8 +97,55 @@ pub(super) fn validate(report: &mut Report<'_>) {
                     report.push(&format!("{entry}.role"), &[&entry], message);
                 }
             }
+            validate_token_clashes(report, &auth.api_tokens);
         }
     }
+}
+
+/// Refuses an ambiguous token table (difference 39): two entries with one name, which the audit
+/// log could not tell apart, and one token file under two roles, which would grant whichever
+/// entry matches first. Each clash is reported at the later entry and names the earlier one. A
+/// file is compared by its lexically cleaned path here; the token load compares the files
+/// themselves, which also catches links and other spellings.
+fn validate_token_clashes(report: &mut Report<'_>, tokens: &[ApiToken]) {
+    for (index, token) in tokens.iter().enumerate() {
+        let entry = format!("auth.api_tokens[{index}]");
+        let earlier = tokens.get(..index).unwrap_or_default();
+        if !token.name.trim().is_empty()
+            && let Some(first) = earlier.iter().position(|other| other.name == token.name)
+        {
+            let message = format!(
+                "{}: duplicate name; auth.api_tokens[{first}] has the same name",
+                quote(&token.name)
+            );
+            report.push(&format!("{entry}.name"), &[&entry], message);
+        }
+        let Some(file) = cleaned_file(token).filter(|_| is_role(&token.role)) else {
+            continue;
+        };
+        let clash = earlier.iter().enumerate().find(|(_, other)| {
+            is_role(&other.role)
+                && other.role != token.role
+                && cleaned_file(other).as_deref() == Some(file.as_str())
+        });
+        if let Some((first, other)) = clash {
+            let message = format!(
+                "{}: the token file of auth.api_tokens[{first}] ({}, role {}) under role {}; one \
+                 token file holds one role",
+                quote(&token.token_file.to_string_lossy()),
+                quote(&other.name),
+                other.role,
+                token.role,
+            );
+            report.push(&format!("{entry}.token_file"), &[&entry], message);
+        }
+    }
+}
+
+/// The entry's token file, lexically cleaned (Go's `filepath.Clean`); none when it is unset.
+fn cleaned_file(token: &ApiToken) -> Option<String> {
+    let path = token.token_file.to_string_lossy();
+    (!path.trim().is_empty()).then(|| go_path::clean(&path))
 }
 
 fn is_role(role: &str) -> bool {

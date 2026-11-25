@@ -22,15 +22,15 @@
 //! the logger, then, on the runtime, startup in Go's order, the wait for SIGINT or SIGTERM, and
 //! the shutdown sequence. The system clock is built here and only here.
 //!
-//! Startup follows `run` in `main.go`: the credential files are checked (`checkAuthFiles`) after
-//! the logger and before the database opens, then the database, the auditor, the server and its
-//! background work, then the listener. Each is added, in that order, by the phase that ports it
-//! (docs/rust-port.md, M4): the database in phase 2 (opened, then migrated once the signals are
-//! watched, as Go's), the credential check in phase 3, the HTTP server in phase 4 (its listener
-//! opened last, on `server.addr`, as Go's `ListenAndServe`), the agent hub in phase 5, the
-//! operations, the auditor and its sinks and the intent sweep in phase 6 (the startup pass
-//! settles every intent a previous process left, before the listener) and the terminals in
-//! phase 7.
+//! Startup follows `run` in `main.go`: the credential files are checked (`checkAuthFiles`, the one
+//! read of the API token files) after the logger and before the database opens, then the
+//! database, the auditor, the server and its background work, then the listener. Each is added,
+//! in that order, by the phase that ports it (docs/rust-port.md, M4): the database in phase 2
+//! (opened, then migrated once the signals are watched, as Go's), the credential check in phase
+//! 3, the HTTP server in phase 4 (its listener opened last, on `server.addr`, as Go's
+//! `ListenAndServe`), the agent hub in phase 5, the operations, the auditor and its sinks and the
+//! intent sweep in phase 6 (the startup pass settles every intent a previous process left, before
+//! the listener) and the terminals in phase 7.
 //! Maintenance is M5's: its runner and scheduler start after the startup sweep, once the runs a
 //! previous process left `running` are failed (phase 9). The notifications start before the
 //! startup sweep, since the bus has no replay, and stop in their own shutdown step; the retention
@@ -52,6 +52,7 @@ use tokio_util::sync::CancellationToken;
 use crate::api::{self, Services, agents, stream};
 use crate::audit::{self, AuditPublisher, Auditor, SinkAuditor};
 use crate::auth;
+use crate::auth::api_token::LoadedTokens;
 use crate::cli::{self, CliError, Parsed};
 use crate::clientip::Resolver;
 use crate::config::{self, ControllerConfig};
@@ -227,9 +228,10 @@ async fn run(
 ) -> Result<(), RunError> {
     // Go's loadConfig ends with this check, so a controller that could authenticate nobody
     // stops before it opens the database.
-    auth::check_auth_files(&config.auth)?;
+    // It is also the one read of the API token files: the router compares against what it read.
+    let tokens = auth::load_auth_files(&config.auth)?;
     let database = db::open(&config.db.path).await?;
-    let result = serve(&config, clock, routes, &database).await;
+    let result = serve(&config, clock, routes, &database, tokens).await;
     // Last, as Go's deferred Close: the shutdown sequence settles everything that writes first.
     database.close().await;
     result
@@ -241,6 +243,7 @@ async fn serve(
     clock: Arc<dyn Clock>,
     routes: TableOptions,
     database: &SqlitePool,
+    tokens: LoadedTokens,
 ) -> Result<(), RunError> {
     let signal = shutdown_signal().map_err(RunError::Signals)?;
     db::migrate(database).await?;
@@ -248,7 +251,7 @@ async fn serve(
         audit::sink::sinks_from_config(&config.audit, &clock).map_err(RunError::AuditSinks)?;
     let sinks = (!sinks.is_empty()).then(|| SinkAuditor::new(sinks, &clock));
     let clients = Resolver::new(&config.server.trusted_proxy_prefixes());
-    let checks = Authenticator::new(Some(config.auth.mode), &config.auth, &clients);
+    let checks = Authenticator::new(Some(config.auth.mode), &config.auth, tokens, &clients);
     let registry = images::build_registry(config, database, &clock)?;
     // Recorded always, as Go's collectors register at init; served only when enabled.
     let recorder = Arc::new(metrics::Prometheus::new());

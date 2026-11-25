@@ -19,24 +19,70 @@
  */
 
 //! The Go apitoken tests, ported on the check's decision: the router (M4 phase 4) writes the
-//! status, the challenge and `Retry-After` from it.
+//! status, the challenge and `Retry-After` from it. Also the one startup read and difference
+//! 39's refusal of one file under two roles, and the seam that counts the opens.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use super::*;
 use crate::auth::tests::{FakeGate, TestRequest, write_file};
 
+thread_local! {
+    /// The token files opened on this thread while an [`OpenLog`] is recording.
+    static OPENS: RefCell<Option<Vec<PathBuf>>> = const { RefCell::new(None) };
+}
+
+/// Notes one open of a token file, for an [`OpenLog`] recording on this thread.
+pub(crate) fn record_open(path: &Path) {
+    OPENS.with_borrow_mut(|opens| {
+        if let Some(opens) = opens {
+            opens.push(path.to_path_buf());
+        }
+    });
+}
+
+/// Records every token file opened on this thread from [`OpenLog::start`] until it is dropped;
+/// a `current_thread` test runtime keeps startup on that thread.
+pub(crate) struct OpenLog;
+
+impl OpenLog {
+    pub(crate) fn start() -> Self {
+        OPENS.set(Some(Vec::new()));
+        Self
+    }
+
+    /// The files opened since [`OpenLog::start`], in order; recording ends here.
+    pub(crate) fn finish(self) -> Vec<PathBuf> {
+        let opened = OPENS.with_borrow(|opens| opens.clone().unwrap_or_default());
+        drop(self);
+        opened
+    }
+}
+
+impl Drop for OpenLog {
+    fn drop(&mut self) {
+        OPENS.set(None);
+    }
+}
+
+/// One `auth.api_tokens` entry.
+pub(crate) fn entry(name: &str, role: &str, path: &Path) -> config::ApiToken {
+    config::ApiToken {
+        name: name.to_owned(),
+        role: role.to_owned(),
+        token_file: path.to_path_buf(),
+    }
+}
+
 fn check(gate: &Arc<FakeGate>, tokens: &[(&str, Role, &Path)]) -> ApiTokens {
-    let configs: Vec<TokenConfig> = tokens
+    let configs: Vec<config::ApiToken> = tokens
         .iter()
-        .map(|(name, role, path)| TokenConfig {
-            name: (*name).to_owned(),
-            role: *role,
-            token_file: path.to_path_buf(),
-        })
+        .map(|(name, role, path)| entry(name, role.as_str(), path))
         .collect();
-    ApiTokens::new(&configs, Arc::clone(gate) as Arc<dyn Gate>)
+    let loaded = load(&configs).expect("the token files load");
+    ApiTokens::new(loaded, Arc::clone(gate) as Arc<dyn Gate>)
 }
 
 fn bearer(value: &str) -> TestRequest {
@@ -50,45 +96,41 @@ const INVALID: Denial = Denial::Unauthenticated {
     challenge: Some(CHALLENGE_INVALID),
 };
 
-/// Go: `TestLoadTokens`
+/// Go: `TestLoadTokens`. Go's loader also returned the tokens that did load beside the error;
+/// the one startup load refuses the whole set instead, as Go's startup did before any of them was
+/// used (`checkAuthFiles`), so only the refusals are compared.
 #[test]
-fn load_tokens_reports_every_unusable_file() {
+fn load_reports_every_unusable_file() {
     let (_good_dir, good) = write_file(b"good-secret");
     let (_empty_dir, empty) = write_file(b" \n");
     let missing_dir = tempfile::tempdir().expect("a temporary directory");
     let missing = missing_dir.path().join("absent");
-    let config = |name: &str, path: &Path| TokenConfig {
-        name: name.to_owned(),
-        role: Role::Viewer,
-        token_file: path.to_path_buf(),
-    };
-    let cases: [(&str, Vec<TokenConfig>, usize, &[&str]); 4] = [
-        ("all_good", vec![config("ci", &good)], 1, &[]),
+    let cases: [(&str, Vec<config::ApiToken>, &[&str]); 4] = [
+        ("all_good", vec![entry("ci", "viewer", &good)], &[]),
         (
             "missing",
-            vec![config("ci", &missing)],
-            0,
+            vec![entry("ci", "viewer", &missing)],
             &["ci", "absent"],
         ),
         (
             "empty",
-            vec![config("ci", &empty)],
-            0,
+            vec![entry("ci", "viewer", &empty)],
             &["ci", "credential"],
         ),
         (
             "one_bad_of_two",
-            vec![config("ok", &good), config("bad", &empty)],
-            1,
+            vec![entry("ok", "viewer", &good), entry("bad", "viewer", &empty)],
             &["bad", "credential"],
         ),
     ];
-    for (name, configs, loaded, named) in cases {
-        let (tokens, problems) = load_tokens(&configs);
-        assert_eq!(tokens.len(), loaded, "{name}");
-        let Some(problems) = problems else {
-            assert!(named.is_empty(), "{name}: no error");
-            continue;
+    for (name, configs, named) in cases {
+        let problems = match load(&configs) {
+            Ok(loaded) => {
+                assert!(named.is_empty(), "{name}: no error");
+                assert_eq!(loaded.len(), configs.len(), "{name}");
+                continue;
+            }
+            Err(problems) => problems,
         };
         let text = problems.to_string();
         match name {
@@ -113,6 +155,120 @@ fn load_tokens_reports_every_unusable_file() {
             "{name}: {text:?} quotes a token"
         );
     }
+}
+
+/// One file under two roles is refused at load by its device and inode, whatever spells it: the
+/// same path, a symlink and a hard link (difference 39). The error names both entries, index and
+/// name, and never the token.
+#[test]
+fn one_file_under_two_roles_is_refused_by_its_identity() {
+    let (dir, path) = write_file(b"shared-secret");
+    let symlink = dir.path().join("symlink");
+    std::os::unix::fs::symlink(&path, &symlink).expect("a symlink");
+    let hard_link = dir.path().join("hard-link");
+    std::fs::hard_link(&path, &hard_link).expect("a hard link");
+    for (name, other) in [
+        ("same_path", &path),
+        ("symlink", &symlink),
+        ("hard_link", &hard_link),
+    ] {
+        let configs = [entry("ops", "admin", &path), entry("ci", "viewer", other)];
+        let Err(error) = load(&configs) else {
+            panic!("{name}: one file under two roles loaded");
+        };
+        assert!(
+            matches!(
+                &error.0[..],
+                [TokenFileError::SharedAcrossRoles { index: 1, first_index: 0, name: second, first_name, .. }]
+                    if second == "ci" && first_name == "ops"
+            ),
+            "{name}: {error:?}"
+        );
+        let text = error.to_string();
+        for want in [
+            "\"ci\" (entry 1)",
+            "\"ops\" (entry 0)",
+            "under another role",
+        ] {
+            assert!(
+                text.contains(want),
+                "{name}: {text:?} does not name {want:?}"
+            );
+        }
+        assert!(
+            !text.contains("shared-secret"),
+            "{name}: {text:?} quotes the token"
+        );
+    }
+}
+
+/// The negative controls: two distinct files under two roles load, and so does one file under
+/// one role with two names, which difference 39 does not cover (finding 223).
+#[test]
+fn distinct_files_and_one_role_per_file_load() {
+    let (_viewer_dir, viewer) = write_file(b"viewer-secret");
+    let (_admin_dir, admin) = write_file(b"admin-secret");
+    let gate = Arc::new(FakeGate::default());
+    let loaded = load(&[
+        entry("ci", "viewer", &viewer),
+        entry("ops", "admin", &admin),
+    ])
+    .expect("two files load");
+    let tokens = ApiTokens::new(loaded, Arc::clone(&gate) as Arc<dyn Gate>);
+    let roles = ["viewer-secret", "admin-secret"].map(|token| {
+        tokens
+            .authenticate(&bearer(&format!("Bearer {token}")).view())
+            .map(|identity| identity.role)
+    });
+    assert_eq!(roles, [Ok(Role::Viewer), Ok(Role::Admin)]);
+
+    let loaded = load(&[
+        entry("ci", "viewer", &viewer),
+        entry("ci-2", "viewer", &viewer),
+    ])
+    .expect("one file under one role loads");
+    assert_eq!(loaded.len(), 2);
+}
+
+/// The one read: startup opens each token file exactly once, and the check compares against the
+/// bytes that read. A file replaced after the load changes nothing, so nothing reread it.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test replaces a token file after the load"
+)]
+fn load_opens_each_file_once_and_the_check_keeps_what_it_read() {
+    let (_first_dir, first) = write_file(b"first-secret");
+    let (_second_dir, second) = write_file(b"second-secret");
+    let log = OpenLog::start();
+    let loaded = load(&[
+        entry("ci", "viewer", &first),
+        entry("ops", "admin", &second),
+    ])
+    .expect("the files load");
+    assert_eq!(log.finish(), [first.clone(), second]);
+
+    let replacement = first.with_file_name("replacement");
+    std::fs::write(&replacement, b"replaced-secret").expect("write the replacement");
+    std::fs::rename(&replacement, &first).expect("replace the file");
+    let log = OpenLog::start();
+    let gate = Arc::new(FakeGate::default());
+    let tokens = ApiTokens::new(loaded, Arc::clone(&gate) as Arc<dyn Gate>);
+    assert_eq!(
+        tokens
+            .authenticate(&bearer("Bearer first-secret").view())
+            .map(|identity| identity.actor),
+        Ok("ci".to_owned())
+    );
+    assert_eq!(
+        tokens.authenticate(&bearer("Bearer replaced-secret").view()),
+        Err(INVALID)
+    );
+    assert_eq!(
+        log.finish(),
+        Vec::<PathBuf>::new(),
+        "a file was opened again"
+    );
 }
 
 /// Go: `TestMiddleware_ValidBearerToken`
@@ -234,25 +390,24 @@ fn admin_token() {
     assert_eq!(got.map(|identity| identity.role), Ok(Role::Admin));
 }
 
-/// A token whose file cannot be used authenticates nobody, while the tokens that loaded keep
-/// working, and with the closed gate nothing is compared at all.
+/// A token whose file cannot be used refuses the whole set, so startup stops rather than
+/// serving with that token left out (the path-taking constructor that logged and skipped it is
+/// gone), and with the closed gate nothing is compared at all.
 #[test]
-fn an_unusable_file_drops_only_its_token() {
+fn an_unusable_file_refuses_the_set() {
     let (_dir, good) = write_file(b"good");
     let (_empty_dir, empty) = write_file(b"\n");
-    let gate = Arc::new(FakeGate::default());
-    let tokens = check(
-        &gate,
-        &[("good", Role::Viewer, &good), ("bad", Role::Admin, &empty)],
+    let error = load(&[
+        entry("good", "viewer", &good),
+        entry("bad", "admin", &empty),
+    ])
+    .expect_err("an empty file is refused");
+    assert!(
+        matches!(&error.0[..], [TokenFileError::Empty { name, .. }] if name == "bad"),
+        "{error:?}"
     );
-    assert!(tokens.authenticate(&bearer("Bearer good").view()).is_ok());
-    assert_eq!(tokens.authenticate(&bearer("Bearer ").view()), Err(MISSING));
     let closed = ApiTokens::new(
-        &[TokenConfig {
-            name: "good".to_owned(),
-            role: Role::Viewer,
-            token_file: good.clone(),
-        }],
+        load(&[entry("good", "viewer", &good)]).expect("the file loads"),
         Arc::new(crate::auth::admission::ClosedGate),
     );
     assert!(matches!(

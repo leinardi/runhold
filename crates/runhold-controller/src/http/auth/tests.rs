@@ -64,7 +64,12 @@ async fn router_with(mode: Option<AuthMode>, auth: &Auth, proxies: &[&str]) -> a
     let services = Services::for_tests(memory().await, crate::http::body::DEADLINE);
     crate::http::router::tests::checked(App::new(
         route_table(&options),
-        Authenticator::new(mode, auth, &Resolver::new(&trusted)),
+        Authenticator::new(
+            mode,
+            auth,
+            crate::auth::api_token::load(&auth.api_tokens).expect("the token files load"),
+            &Resolver::new(&trusted),
+        ),
         services,
     ))
 }

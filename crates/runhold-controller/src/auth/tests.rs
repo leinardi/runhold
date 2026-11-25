@@ -223,7 +223,7 @@ type Kind = dyn Fn(&AuthFilesError) -> bool;
 
 /// Go: `TestCheckAuthFiles`
 #[test]
-fn check_auth_files_refuses_unusable_files() {
+fn load_auth_files_refuses_unusable_files() {
     let (_hash_dir, hash) = write_file(hash_of("hunter2").as_bytes());
     let (_empty_dir, empty) = write_file(b"");
     let (_plain_dir, plaintext) = write_file(b"hunter2");
@@ -238,7 +238,7 @@ fn check_auth_files_refuses_unusable_files() {
         ("reverse_proxy_reads_no_file", auth(AuthMode::ReverseProxy)),
         ("none_reads_no_file", auth(AuthMode::None)),
     ] {
-        check_auth_files(&auth).unwrap_or_else(|error| panic!("{name}: {error}"));
+        load_auth_files(&auth).unwrap_or_else(|error| panic!("{name}: {error}"));
     }
 
     let not_found = |error: &AuthFilesError| match error {
@@ -304,7 +304,7 @@ fn check_auth_files_refuses_unusable_files() {
         ),
     ];
     for (name, auth, kind, key) in cases {
-        let error = check_auth_files(&auth).expect_err(name);
+        let error = load_auth_files(&auth).expect_err(name);
         assert!(kind(&error), "{name}: {error:?}");
         let text = error.to_string();
         assert!(

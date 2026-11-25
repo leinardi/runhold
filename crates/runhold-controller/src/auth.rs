@@ -95,20 +95,20 @@ pub enum AuthFilesError {
 }
 
 /// Refuses a configuration whose credential files cannot authenticate anyone, so the controller
-/// stops before it opens the database. Only the configured mode's files are read.
+/// stops before it opens the database. Only the configured mode's files are read. In
+/// `api_tokens` mode this is the one read of the token files: the tokens it returns are what
+/// the router's check compares against, and it is empty in every other mode.
 ///
 /// # Errors
 ///
-/// The first mode's files that cannot be used, by key and path.
-pub fn check_auth_files(auth: &Auth) -> Result<(), AuthFilesError> {
+/// The configured mode's files that cannot be used, by key and path.
+pub fn load_auth_files(auth: &Auth) -> Result<api_token::LoadedTokens, AuthFilesError> {
     match auth.mode {
         AuthMode::LocalAdmin => local_admin::load_hash(&auth.local_admin.password_file)
-            .map(drop)
+            .map(|_| api_token::LoadedTokens::default())
             .map_err(AuthFilesError::LocalAdmin),
-        AuthMode::ApiTokens => {
-            api_token::check_files(&auth.api_tokens).map_err(AuthFilesError::ApiTokens)
-        }
-        AuthMode::None | AuthMode::ReverseProxy => Ok(()),
+        AuthMode::ApiTokens => api_token::load(&auth.api_tokens).map_err(AuthFilesError::ApiTokens),
+        AuthMode::None | AuthMode::ReverseProxy => Ok(api_token::LoadedTokens::default()),
     }
 }
 
