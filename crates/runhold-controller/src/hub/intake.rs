@@ -368,8 +368,12 @@ impl Hub {
     }
 
     /// Flips the agent between online and degraded on whether its engine answers
-    /// (`updateDockerHealth`), persisting and publishing only a change since this session's
-    /// last call. The error is stored redacted: it embeds the agent's `DOCKER_HOST`, and a
+    /// (`updateDockerHealth`). The row is written when the status or the redacted error differs
+    /// from what this session last wrote, so an error that arrives after the status changed (a
+    /// hello sent before the agent's first Docker check) is still stored, and a failed write is
+    /// retried by the next identical report (difference 40). The status event is published only
+    /// when the status differs from the one last published, whether the write succeeded or not,
+    /// as Go publishes. The error is stored redacted: it embeds the agent's `DOCKER_HOST`, and a
     /// `tcp://user:password@host` one would otherwise reach `agents.last_error` and every API
     /// response reading it.
     async fn update_docker_health(
@@ -379,26 +383,37 @@ impl Hub {
         docker_error: &str,
     ) {
         let status = if available { "online" } else { "degraded" };
-        {
-            let mut state = session.state();
-            if state.last_docker_status == status {
-                return;
-            }
-            status.clone_into(&mut state.last_docker_status);
-        }
-        let agent_id = session.agent_id();
         let last_error = redact::credentials(docker_error);
-        if let Err(error) = agents::update_agent_status(
-            self.db(),
-            agent_id,
-            status,
-            &last_error,
-            self.clock().now(),
-        )
-        .await
-        {
-            tracing::warn!(agent_id, status, err = %error, "update agent docker health");
+        let (store, publish) = {
+            let state = session.state();
+            let stored = state
+                .last_stored
+                .as_ref()
+                .is_some_and(|(stored_status, stored_error)| {
+                    stored_status == status && *stored_error == last_error
+                });
+            (!stored, state.last_published_status != status)
+        };
+        let agent_id = session.agent_id();
+        if store {
+            match agents::update_agent_status(
+                self.db(),
+                agent_id,
+                status,
+                &last_error,
+                self.clock().now(),
+            )
+            .await
+            {
+                Ok(()) => session.state().last_stored = Some((status.to_owned(), last_error)),
+                Err(error) => {
+                    tracing::warn!(agent_id, status, err = %error, "update agent docker health");
+                }
+            }
         }
-        self.publish_agent_status(agent_id, status);
+        if publish {
+            status.clone_into(&mut session.state().last_published_status);
+            self.publish_agent_status(agent_id, status);
+        }
     }
 }

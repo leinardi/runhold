@@ -22,7 +22,9 @@
 //! `agent_version_test.go`), the helpers the hub's other intake tests share, and the reference
 //! values of the sanitizers, taken from Go runs.
 
+use std::collections::BTreeMap;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
@@ -30,16 +32,19 @@ use runhold_protocol::go_json::GoTime;
 use runhold_protocol::wire::{
     AGENT_REPORT_VERSION, AgentReport, COMPOSE_CAPABILITY_VERSION,
     COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeCapability, ComposeProjectCapability,
-    ComposeProjectDeclarations, ComposeProjectsSnapshot, DiskTelemetry, HeartbeatPayload,
+    ComposeProjectDeclarations, ComposeProjectsSnapshot, DiskTelemetry, Envelope, HeartbeatPayload,
     HelloPayload, MessageType, PROTOCOL_VERSION, ReclaimableBytes,
 };
 use serde::Serialize;
 use sqlx::SqlitePool;
 use tokio::time::Instant;
 
+use super::super::session::Session;
 use super::super::testing::{
-    Client, Fixture, Options, SESSION_WAIT, envelope, setup, sync_session, write,
+    Client, Fixture, Gauges, Options, RAW_TOKEN, SESSION_WAIT, enroll, envelope, setup,
+    sync_session, test_clock, token_digest, write,
 };
+use super::super::{Hub, PingConfig};
 use super::{
     agent_version_of, declarations_collected_at, sanitize_reported_path, telemetry_collected_at,
 };
@@ -48,6 +53,9 @@ use crate::db::repo::agent_telemetry::{self, AgentTelemetry};
 use crate::db::repo::agents::{self, Agent};
 use crate::db::repo::compose_declarations::{self, Coverage, ProjectDeclaration};
 use crate::db::stamp;
+use crate::db::testing::memory;
+use crate::eventbus::{Bus, EventType, Subscription};
+use crate::metrics::Recorder;
 
 mod guard;
 
@@ -448,6 +456,265 @@ async fn hello_docker_unavailable_stores_redacted_error() {
     let last_error = agent.last_error.unwrap_or_default();
     assert!(
         !last_error.contains("hunter2") && !last_error.contains("admin:"),
+        "last_error stores credentials: {last_error:?}"
+    );
+    assert!(
+        last_error.contains("tcp://***@docker.internal:2376"),
+        "last_error = {last_error:?}, want the host kept with userinfo redacted"
+    );
+}
+
+/// Counts and can fail the Docker-health write, the only handled write that sets `status` or
+/// `last_error`; the `last_seen_at` update of every heartbeat is not counted.
+const DOCKER_HEALTH_SCHEMA: [&str; 4] = [
+    "CREATE TABLE docker_health_writes (n INTEGER NOT NULL)",
+    "INSERT INTO docker_health_writes (n) VALUES (0)",
+    "CREATE TRIGGER count_docker_health AFTER UPDATE OF status, last_error ON agents
+     BEGIN UPDATE docker_health_writes SET n = n + 1; END",
+    "CREATE TRIGGER fail_docker_health BEFORE UPDATE OF status, last_error ON agents
+     WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fail_docker_health')
+     BEGIN SELECT RAISE(ABORT, 'forced docker health failure'); END",
+];
+
+const HEALTH_AGENT_ID: &str = "agent-docker-health";
+
+/// An error embedding `DOCKER_HOST` credentials, as an agent behind a TCP engine reports it.
+const CREDENTIALED_ERROR: &str =
+    r#"Get "tcp://admin:hunter2@docker.internal:2376/v1.47/_ping": dial tcp: connection refused"#;
+
+/// The hello and heartbeat handlers on one installed session, against a database that counts
+/// the Docker-health writes, with a bus whose status events the test reads.
+struct HealthFixture {
+    db: SqlitePool,
+    hub: Hub,
+    session: Arc<Session>,
+    events: Subscription,
+}
+
+impl HealthFixture {
+    async fn new() -> Self {
+        let db = memory().await;
+        for statement in DOCKER_HEALTH_SCHEMA {
+            sqlx::query(statement)
+                .execute(&db)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("install docker health counter: {error}\n{statement}")
+                });
+        }
+        let bus = Bus::new();
+        let events = bus.subscribe();
+        let hub = Hub::new(
+            db.clone(),
+            Some(bus),
+            test_clock(),
+            Arc::new(Gauges::default()) as Arc<dyn Recorder>,
+            PingConfig::default(),
+        );
+        enroll(&db, HEALTH_AGENT_ID, "agent-docker-health-host").await;
+        let (session, _receive) = Session::new(
+            HEALTH_AGENT_ID.to_owned(),
+            "session-docker-health".to_owned(),
+            token_digest(RAW_TOKEN),
+        );
+        hub.install_session_for_test(&session);
+        Self {
+            db,
+            hub,
+            session,
+            events,
+        }
+    }
+
+    async fn hello(&self, available: bool, docker_error: &str) {
+        let payload = HelloPayload {
+            docker_available: available,
+            docker_error: docker_error.to_owned(),
+            hostname: "agent-docker-health-host".to_owned(),
+            protocol_version: PROTOCOL_VERSION,
+            ..HelloPayload::default()
+        };
+        let message: Envelope = envelope(MessageType::Hello, "", &payload);
+        self.hub.handle_hello(&self.session, &message).await;
+    }
+
+    async fn heartbeat(&self, available: bool, docker_error: &str) {
+        let payload = HeartbeatPayload {
+            docker_available: available,
+            docker_error: docker_error.to_owned(),
+            ..HeartbeatPayload::default()
+        };
+        let message: Envelope = envelope(MessageType::Heartbeat, "", &payload);
+        self.hub
+            .handle_heartbeat(&self.session, &message)
+            .await
+            .expect("handle heartbeat");
+    }
+
+    /// The Docker-health writes since the previous call, and the statuses published since then.
+    async fn since_last(&mut self) -> (i64, Vec<String>) {
+        let writes: i64 = sqlx::query_scalar("SELECT n FROM docker_health_writes")
+            .fetch_one(&self.db)
+            .await
+            .expect("read docker health writes");
+        sqlx::query("UPDATE docker_health_writes SET n = 0")
+            .execute(&self.db)
+            .await
+            .expect("reset docker health writes");
+        let mut statuses = Vec::new();
+        while let Ok(event) = self.events.try_recv() {
+            if event.event_type != EventType::AgentStatusChanged {
+                continue;
+            }
+            let payload = event
+                .payload::<BTreeMap<&'static str, String>>()
+                .expect("an agent status payload");
+            statuses.push(payload["status"].clone());
+        }
+        (writes, statuses)
+    }
+
+    async fn expect(&mut self, what: &str, writes: i64, statuses: &[&str]) {
+        let (got_writes, got_statuses) = self.since_last().await;
+        assert_eq!(
+            (got_writes, got_statuses.as_slice()),
+            (
+                writes,
+                statuses
+                    .iter()
+                    .map(|&status| status.to_owned())
+                    .collect::<Vec<_>>()
+                    .as_slice()
+            ),
+            "{what}: (writes, published statuses)"
+        );
+    }
+
+    async fn fail_writes(&self, fail: bool) {
+        let statement = if fail {
+            "CREATE TABLE fail_docker_health (n INTEGER)"
+        } else {
+            "DROP TABLE fail_docker_health"
+        };
+        sqlx::query(statement)
+            .execute(&self.db)
+            .await
+            .expect("set fail_docker_health");
+    }
+
+    async fn stored(&self) -> (String, String) {
+        let agent = read_agent(&self.db, HEALTH_AGENT_ID).await;
+        (agent.status, agent.last_error.unwrap_or_default())
+    }
+}
+
+/// A hello sent before the agent's first Docker check says unavailable with no error; the
+/// heartbeat that carries the error under the same status stores it, and publishes nothing
+/// (finding 195, difference 40).
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_error_after_the_status_change_is_stored_without_an_event() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.hello(false, "").await;
+    fixture.heartbeat(false, "").await;
+    fixture
+        .expect(
+            "an errorless degraded hello and heartbeat",
+            1,
+            &["degraded"],
+        )
+        .await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture
+        .expect("the error under the same status", 1, &[])
+        .await;
+    assert_eq!(
+        fixture.stored().await,
+        ("degraded".to_owned(), "docker daemon down".to_owned())
+    );
+}
+
+/// The same report twice is written once.
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_the_same_error_twice_is_written_once() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture
+        .expect("two identical reports", 1, &["degraded"])
+        .await;
+}
+
+/// A new error text under the same status is written, with no event.
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_an_error_text_change_is_stored_without_an_event() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture.since_last().await;
+    fixture.heartbeat(false, "permission denied").await;
+    fixture.expect("a changed error text", 1, &[]).await;
+    assert_eq!(
+        fixture.stored().await,
+        ("degraded".to_owned(), "permission denied".to_owned())
+    );
+}
+
+/// A status change is one write and one event, each way.
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_a_status_change_is_one_write_and_one_event() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.hello(true, "").await;
+    fixture.expect("the first hello", 1, &["online"]).await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture.expect("online to degraded", 1, &["degraded"]).await;
+    fixture.heartbeat(true, "").await;
+    fixture.expect("degraded to online", 1, &["online"]).await;
+    assert_eq!(fixture.stored().await, ("online".to_owned(), String::new()));
+}
+
+/// A failed write is retried by the next identical report, which publishes nothing: the event
+/// went out with the failed write, as Go publishes whatever the write did.
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_a_failed_write_is_retried_by_the_next_identical_report() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.hello(true, "").await;
+    fixture.since_last().await;
+    fixture.fail_writes(true).await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture
+        .expect("the failed write still publishes", 0, &["degraded"])
+        .await;
+    assert_eq!(fixture.stored().await, ("online".to_owned(), String::new()));
+    fixture.fail_writes(false).await;
+    fixture.heartbeat(false, "docker daemon down").await;
+    fixture
+        .expect("the identical report after it", 1, &[])
+        .await;
+    assert_eq!(
+        fixture.stored().await,
+        ("degraded".to_owned(), "docker daemon down".to_owned())
+    );
+}
+
+/// The error is compared and stored redacted: a password change alone writes nothing.
+/// No Go test: difference 40 changed what Go does here.
+#[tokio::test]
+async fn docker_health_the_error_is_compared_and_stored_redacted() {
+    let mut fixture = HealthFixture::new().await;
+    fixture.heartbeat(false, CREDENTIALED_ERROR).await;
+    fixture
+        .heartbeat(false, &CREDENTIALED_ERROR.replace("hunter2", "hunter3"))
+        .await;
+    fixture
+        .expect("errors differing only in the password", 1, &["degraded"])
+        .await;
+    let (_, last_error) = fixture.stored().await;
+    assert!(
+        !last_error.contains("hunter") && !last_error.contains("admin:"),
         "last_error stores credentials: {last_error:?}"
     );
     assert!(

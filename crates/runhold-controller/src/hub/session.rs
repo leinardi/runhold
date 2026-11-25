@@ -37,15 +37,20 @@ mod tests;
 
 /// What only the session's own read loop reads and writes: the facts it last wrote, so an
 /// unchanged repeat costs no write. Each is set only after its write succeeded, and a fresh
-/// session starts with none, so a reconnect writes each once.
+/// session starts with none, so a reconnect writes each once. The one exception is
+/// [`Self::last_published_status`], which records an event, not a write.
 #[derive(Debug, Default)]
 #[expect(
     clippy::struct_field_names,
     reason = "each field is the last value written of one fact; the prefix says so at every use"
 )]
 pub(crate) struct LoopState {
-    /// The status [`Hub::update_docker_health`] last wrote; empty on the first call.
-    pub(crate) last_docker_status: String,
+    /// The Docker health [`Hub::update_docker_health`] last wrote, as its status and redacted
+    /// error; `None` until a write succeeds.
+    pub(crate) last_stored: Option<(String, String)>,
+    /// The status [`Hub::update_docker_health`] last published; empty on the first call. Set
+    /// when the event is published, whether the write succeeded or not, as Go does.
+    pub(crate) last_published_status: String,
     /// The highest snapshot generation accepted from this session; any real first one is >= 1.
     pub(crate) last_generation: i64,
     /// The sanitized Compose capability last written, as encoded.

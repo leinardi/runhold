@@ -457,6 +457,14 @@ is set only when the WebSocket session actually closes (see Connection lifecycle
 otherwise-open connection. What does close an otherwise-open connection is the controller's own
 `ping` probe going unanswered twice in a row — see `ping` above and `pong` below.
 
+> **Rust implementation (from the cutover):** the controller writes `status` and the redacted
+> `dockerError` whenever either differs from what it last wrote for this connection, not only when
+> the status changes, so an error that arrives after the status flipped (a `hello` sent before the
+> agent's first Docker check reports `dockerAvailable: false` with no error) is still stored. A
+> failed write is retried by the next identical `hello` or `heartbeat`. `AgentStatusChanged` is
+> still published only when the status changes, whether the write succeeded or not; an error-only
+> change publishes nothing (difference 40).
+
 #### `pong`
 
 Answer to the controller's `ping`, sent from the agent's read loop with the same envelope `id` and

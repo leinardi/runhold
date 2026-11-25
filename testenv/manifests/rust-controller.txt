@@ -47,3 +47,4 @@ TestPrune_NodeOfflineAgentIsRefused
 TestHarness_SuiteHelpers
 TestNotifications_WebhookBatchAndDedup
 TestNotifications_ServiceUpdateFailed
+TestAgent_DockerUnavailableAtStartup

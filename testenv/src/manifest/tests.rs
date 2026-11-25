@@ -71,7 +71,8 @@ fn mode(vars: &[(&str, &str)]) -> Result<Mode, String> {
 /// tests, the Swarm digest refresh and the two Compose refresh tests M5 phase 10 lets pass with
 /// the digest refresh, prune and Compose plan routes, with the suite helpers' control, whose
 /// registry digest refresh subtest those routes let pass, and the two notification tests M5
-/// phase 11 ports with the notification engine.
+/// phase 11 ports with the notification engine, and the Docker-unavailable start M6 phase 5
+/// lets pass by storing the agent's Docker error on a text change (finding 195).
 #[test]
 fn the_shipped_manifest_parses() {
     let text = include_str!("../../manifests/rust-controller.txt");
@@ -80,6 +81,7 @@ fn the_shipped_manifest_parses() {
         "TestActions_ProtectLabel",
         "TestActions_ResourceRemoval",
         "TestActions_RestartRemove",
+        "TestAgent_DockerUnavailableAtStartup",
         "TestAgent_Enrollment",
         "TestAgent_PingPongKeepsSessionOnline",
         "TestAudit_WebhookSink",
