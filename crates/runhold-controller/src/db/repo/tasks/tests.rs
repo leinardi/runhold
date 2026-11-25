@@ -25,6 +25,15 @@ use sqlx::SqlitePool;
 use super::{UpsertTask, upsert_task_rows};
 use crate::db::testing::memory;
 
+/// The source of the queries, so the plan test explains the very SQL
+/// [`list_recent_tasks_by_service`](super::list_recent_tasks_by_service) runs.
+const TASKS_SOURCE: &str = include_str!("../tasks.rs");
+
+/// The `WHERE … LIMIT ?` tail of that query, verbatim as the source spells it: the index
+/// `idx_tasks_service_transition` serves the `ORDER BY` only while the query spells the index's
+/// expression the same way, so an edit here or there breaks the plan test.
+const RECENT_BY_SERVICE_TAIL: &str = "WHERE service_id = ?\n           ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC\n           LIMIT ?";
+
 /// A task row as the reads the tests need see it.
 #[derive(Debug, sqlx::FromRow)]
 struct TaskRow {
@@ -137,4 +146,78 @@ async fn upsert_task_first_observed_start_stands() {
             "after write {index}"
         );
     }
+}
+
+/// The SQL of `list_recent_tasks_by_service`, taken from its body in the source.
+fn recent_by_service_sql() -> &'static str {
+    let start = TASKS_SOURCE
+        .find("pub async fn list_recent_tasks_by_service(")
+        .expect("tasks.rs defines list_recent_tasks_by_service");
+    let body = &TASKS_SOURCE[start..];
+    let body = &body[..body.find("\n}\n").expect("the function ends")];
+    let open = body.find("r#\"").expect("the query is a raw string") + "r#\"".len();
+    let close = body[open..].find("\"#").expect("the raw string ends") + open;
+    &body[open..close]
+}
+
+/// The details of SQLite's plan for that query, joined.
+async fn recent_by_service_plan(db: &SqlitePool) -> String {
+    // The statement is this crate's own query text, read from its source, with no input in it.
+    let explain = sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {}", recent_by_service_sql()));
+    let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(explain)
+        .bind("svc-1")
+        .bind(1_i64)
+        .fetch_all(db)
+        .await
+        .expect("explain query plan");
+    rows.into_iter()
+        .map(|(_, _, _, detail)| detail)
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// The services timeline's task lane orders by an expression, and SQLite uses an expression index
+/// only when the query spells the expression as the index does. A divergence still returns the
+/// right rows, after sorting the service's whole task history, so the plan is asserted, not the
+/// output.
+///
+/// Go: `TestListRecentTasksByService_UsesTransitionIndex`
+#[tokio::test]
+async fn list_recent_tasks_by_service_uses_transition_index() {
+    let sql = recent_by_service_sql();
+    assert!(
+        sql.ends_with(RECENT_BY_SERVICE_TAIL),
+        "list_recent_tasks_by_service no longer ends with the tail this test explains: {sql}"
+    );
+
+    let db = memory().await;
+    let plan = recent_by_service_plan(&db).await;
+    assert!(
+        plan.contains("idx_tasks_service_transition"),
+        "plan does not use idx_tasks_service_transition: {plan}"
+    );
+    assert!(
+        !plan.contains("TEMP B-TREE"),
+        "plan still sorts in a temp b-tree, index unused for ORDER BY: {plan}"
+    );
+}
+
+/// The control: without the index, the same query sorts in a temp b-tree, so the absence the test
+/// above asserts is the index's doing.
+#[tokio::test]
+async fn list_recent_tasks_by_service_sorts_without_the_index() {
+    let db = memory().await;
+    sqlx::query("DROP INDEX idx_tasks_service_transition")
+        .execute(&db)
+        .await
+        .expect("drop the index");
+    let plan = recent_by_service_plan(&db).await;
+    assert!(
+        !plan.contains("idx_tasks_service_transition"),
+        "the dropped index is still used: {plan}"
+    );
+    assert!(
+        plan.contains("TEMP B-TREE"),
+        "without the index the plan should sort in a temp b-tree: {plan}"
+    );
 }

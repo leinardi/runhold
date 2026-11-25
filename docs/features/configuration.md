@@ -321,7 +321,8 @@ RUNHOLD_DB__PATH=/data/runhold.db
 > **Rust implementation (from the cutover):** `log.format` takes `text`, the default, or `json`:
 > tracing-setup's text lines or flat JSON, with UTC timestamps. Messages, fields and levels are
 > kept, and so is `log.include_time`. Go's `plain` format, the Go default, is dropped, and
-> `log.format: plain` is a config problem (difference 1).
+> `log.format: plain` is a config problem (difference 1). Fields are matched by key, never by
+> position: their order within a line is not part of the format and may differ from Go's.
 >
 > **Rust implementation (from the cutover):** there is no profiling listener. Go reads
 > `RUNHOLD_PPROF_ADDR` in a binary built with the `pprof` build tag; the Rust binaries have no such

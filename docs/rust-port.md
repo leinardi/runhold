@@ -44,6 +44,7 @@ cleanup ledger, the findings made along the way and the milestone status.
 - [Reuse ledger](#reuse-ledger)
 - [Go fixtures](#go-fixtures)
 - [Action coverage](#action-coverage)
+- [Integration completeness](#integration-completeness)
 - [Cleanup ledger](#cleanup-ledger)
 - [Findings during the port](#findings-during-the-port)
 - [API map](#api-map)
@@ -156,7 +157,7 @@ The other fixed fallbacks:
 | No service logs or exec stdin in bollard | raw request on docker-client's hyper path | M1 phases 2–3 |
 | cargo-deny cannot scope one package in a virtual workspace | `meta/tests/crate_graph.rs` walks `cargo metadata` normal and build edges per product crate | not taken: M2 phase 1's scoping proof held, so each product crate has its own `deny-shipped-<crate>.toml` |
 | libsqlite3-sys fails under zigbuild musl | build that C part in the musl build stage, recorded | M5 phase 13 (first musl controller build), M6 phase 2 |
-| A Go integration test asserts internals | a crate test plus a [test map](#test-map) row with the reason | M6 phase 1 |
+| A Go integration test asserts internals | a crate test plus a [test map](#test-map) row with the reason | not taken: finding 44 fixed its three tests through config and the API, and M6 phase 6 closed the row ([Integration completeness](#integration-completeness), finding 224) |
 | Mixed-run JSON drift | Go's encoding is kept until the M7 phase 1 cutover | M3 phase 1 |
 | A tooling edit breaks a Go meta-test | adapt that Go meta-test in the same commit, never weaken it | every phase |
 
@@ -182,7 +183,7 @@ the introduction).
 
 | # | Difference | Owning spec page |
 | --- | --- | --- |
-| 1 | Logs: tracing-setup's text and flat JSON, UTC. Messages, fields and levels are kept; the `plain` format, Go's default, is dropped, `text` becomes the default, and `log.format: plain` is a config problem. | [`features/configuration.md`](features/configuration.md#133-environment-variables) §13.3 |
+| 1 | Logs: tracing-setup's text and flat JSON, UTC. Messages, fields and levels are kept; the `plain` format, Go's default, is dropped, `text` becomes the default, and `log.format: plain` is a config problem. Fields are matched by key, never by position, so their order within a line may differ from Go's slog (finding 220). | [`features/configuration.md`](features/configuration.md#133-environment-variables) §13.3 |
 | 2 | CLI: `--` long flags only (single-dash long forms refused, exit 2), help on stdout | [`features/configuration.md`](features/configuration.md#133-environment-variables) §13.3 |
 | 3 | Durations: config-layer's (jiff friendly) syntax, which also decides the forms beyond the day unit (finding 32: a leading day part reads as in Go; after it, repeated or out-of-order units, a fraction before the last unit and more than nine fraction digits are refused, and spaces, commas, a decimal comma, unit words and `ago` are accepted) | [`features/configuration.md`](features/configuration.md#131-config-file-first) §13.1 |
 | 4 | Cron: 5 fields and `@` aliases; `@every`, `CRON_TZ=` and `TZ=` refused | [`features/technical-stack/backend.md`](features/technical-stack/backend.md#scheduler); pointers in [`features/configuration.md`](features/configuration.md#131-config-file-first) and [`features/maintenance.md`](features/maintenance.md#102-scheduler-requirements) |
@@ -460,8 +461,91 @@ Two of those fifty-one start a controller and stay out, none for a route:
 The twelve tests that start no controller pass on any cell and stay out: they exercise no Rust
 controller code and would only add cell time (finding 143). They are `TestCluster_SwarmSmoke`,
 `TestHarness_SweepKeepsRetained`, `TestDocker_NamesRefuseEscapedCharacters` and the nine
-`TestComposeCLI_*`. M6 phase 1 keeps only the reworking of tests that assert internals into crate
-tests.
+`TestComposeCLI_*`. [Integration completeness](#integration-completeness) maps every suite test,
+and every Go integration test, to its manifest state (M6 phase 6).
+
+## Integration completeness
+
+Roadmap phase 1, closed in M6 phase 6: each of Go's fifty-seven `test/integration` test functions
+and the suite test that ports it (`testenv/tests/integration/`, under the Go name), or its reason
+for staying out of the suite, then the suite tests with no Go counterpart. The third column is the
+[frozen manifest](#rust-controller-manifest-frozen-in-m5-phase-13): `in`, or why the test stays
+out. `meta/tests/integration_completeness.rs` reads this table, the Go `func TestX(t *testing.T)`
+names and the suite's `TESTS`, and fails on a test with no row, a name with two rows, or a row
+naming a test that does not exist.
+
+Fifty-six Go tests run in the suite. `TestResources_Removal` stays out, as a crate test since M3
+(finding 224). The three tests that read or seed state through internals were fixed through config
+and the API (finding 44), so no Go integration test was reworked into a crate test, and the "A Go
+integration test asserts internals" fallback was not taken.
+
+| Go test (`test/integration/`) | Suite test | Manifest |
+| --- | --- | --- |
+| `TestAgent_DockerUnavailableAtStartup` (`agent_health_test.go`) | `TestAgent_DockerUnavailableAtStartup` (`agent_health.rs` `docker_unavailable_at_startup`) | in |
+| `TestAgent_PingPongKeepsSessionOnline` (`agent_health_test.go`) | `TestAgent_PingPongKeepsSessionOnline` (`agent_health.rs` `ping_pong_keeps_session_online`) | in |
+| `TestAudit_WebhookSink` (`audit_sink_test.go`) | `TestAudit_WebhookSink` (`audit_sink.rs` `webhook_sink`) | in |
+| `TestAuth_RolesAndTokens` (`auth_test.go`) | `TestAuth_RolesAndTokens` (`auth.rs` `roles_and_tokens`) | in |
+| `TestCluster_SwarmSmoke` (`cluster_smoke_test.go`) | `TestCluster_SwarmSmoke` (`cluster_smoke.rs` `swarm_smoke`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_ConfigHashIsStableAndDigestIndependent` (`compose_cli_test.go`) | `TestComposeCLI_ConfigHashIsStableAndDigestIndependent` (`compose_cli.rs` `config_hash_is_stable_and_digest_independent`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_NameListsRenderNoEnvironment` (`compose_cli_test.go`) | `TestComposeCLI_NameListsRenderNoEnvironment` (`compose_cli.rs` `name_lists_render_no_environment`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_ArgvNeutralizesExcludedHashFields` (`compose_cli_test.go`) | `TestComposeCLI_ArgvNeutralizesExcludedHashFields` (`compose_cli.rs` `argv_neutralizes_excluded_hash_fields`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_ProfiledServiceIsAbsentWithoutItsProfile` (`compose_cli_test.go`) | `TestComposeCLI_ProfiledServiceIsAbsentWithoutItsProfile` (`compose_cli.rs` `profiled_service_is_absent_without_its_profile`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_WildcardProfileEnumeratesEveryService` (`compose_cli_test.go`) | `TestComposeCLI_WildcardProfileEnumeratesEveryService` (`compose_cli.rs` `wildcard_profile_enumerates_every_service`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_UpCreatesMissingProjectResources` (`compose_cli_test.go`) | `TestComposeCLI_UpCreatesMissingProjectResources` (`compose_cli.rs` `up_creates_missing_project_resources`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_VolumeIdentityMovesWhenReplaced` (`compose_cli_test.go`) | `TestComposeCLI_VolumeIdentityMovesWhenReplaced` (`compose_cli.rs` `volume_identity_moves_when_replaced`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_PullNeedsInlineCredential` (`compose_credentials_test.go`) | `TestComposeCLI_PullNeedsInlineCredential` (`compose_cli.rs` `pull_needs_inline_credential`) | out: starts no controller (finding 143) |
+| `TestComposeCLI_PinnedToolsSpeakToClusterDaemon` (`compose_credentials_test.go`) | `TestComposeCLI_PinnedToolsSpeakToClusterDaemon` (`compose_cli.rs` `pinned_tools_speak_to_cluster_daemon`) | out: starts no controller (finding 143) |
+| `TestCompose_DigestRefresh` (`compose_refresh_test.go`) | `TestCompose_DigestRefresh` (`compose_refresh.rs` `digest_refresh`) | in |
+| `TestCompose_RefreshRefusesUnconfiguredProject` (`compose_refresh_test.go`) | `TestCompose_RefreshRefusesUnconfiguredProject` (`compose_refresh.rs` `refresh_refuses_unconfigured_project`) | in |
+| `TestActions_RestartRemove` (`container_actions_test.go`) | `TestActions_RestartRemove` (`actions.rs` `restart_remove`) | in |
+| `TestActions_ProtectLabel` (`container_actions_test.go`) | `TestActions_ProtectLabel` (`actions.rs` `protect_label`) | in |
+| `TestDigestRefresh_SwarmService` (`digest_refresh_test.go`) | `TestDigestRefresh_SwarmService` (`digest_refresh.rs` `swarm_service`) | in |
+| `TestEngineInspect_DescribesTheEngineOnAnyNode` (`engine_inspect_test.go`) | `TestEngineInspect_DescribesTheEngineOnAnyNode` (`inspect.rs` `describes_the_engine_on_any_node`) | in |
+| `TestController_Healthz` (`enrollment_test.go`) | `TestController_Healthz` (`enrollment.rs` `controller_healthz`) | in |
+| `TestAgent_Enrollment` (`enrollment_test.go`) | `TestAgent_Enrollment` (`enrollment.rs` `agent_enrollment`) | in |
+| `TestInspect_RecordsNoAudit` (`inspect_audit_test.go`) | `TestInspect_RecordsNoAudit` (`inspect.rs` `records_no_audit`) | in |
+| `TestInventory_NodesAndAudit` (`inventory_test.go`) | `TestInventory_NodesAndAudit` (`inventory.rs` `nodes_and_audit`) | in |
+| `TestInventory_Read` (`inventory_test.go`) | `TestInventory_Read` (`inventory.rs` `read`) | in |
+| `TestInventory_ContainerState` (`inventory_test.go`) | `TestInventory_ContainerState` (`inventory.rs` `container_state`) | in |
+| `TestInventory_MovedTagKeepsDeclaredReference` (`inventory_test.go`) | `TestInventory_MovedTagKeepsDeclaredReference` (`inventory.rs` `moved_tag_keeps_declared_reference`) | in |
+| `TestLegacyNetworks_ServiceUpdateRefused` (`legacy_networks_test.go`) | `TestLegacyNetworks_ServiceUpdateRefused` (`legacy_networks.rs` `service_update_refused`) | out: Go's skip on an engine API of 1.52 or newer fails a manifest cell |
+| `TestLogs_Basic` (`logs_test.go`) | `TestLogs_Basic` (`logs.rs` `basic`) | in |
+| `TestLogs_TailSinceUntilAndDriver` (`logs_test.go`) | `TestLogs_TailSinceUntilAndDriver` (`logs.rs` `tail_since_until_and_driver`) | in |
+| `TestLogs_Service` (`logs_test.go`) | `TestLogs_Service` (`logs.rs` `service`) | in |
+| `TestLogs_ServiceSinceUntil` (`logs_test.go`) | `TestLogs_ServiceSinceUntil` (`logs.rs` `service_since_until`) | in |
+| `TestLogs_ServiceUnreadableDriver` (`logs_test.go`) | `TestLogs_ServiceUnreadableDriver` (`logs.rs` `service_unreadable_driver`) | in |
+| `TestMaintenance_Jobs` (`maintenance_test.go`) | `TestMaintenance_Jobs` (`maintenance.rs` `jobs`) | in |
+| `TestNotifications_WebhookBatchAndDedup` (`notifications_test.go`) | `TestNotifications_WebhookBatchAndDedup` (`notifications.rs` `webhook_batch_and_dedup`) | in |
+| `TestNotifications_ServiceUpdateFailed` (`notifications_test.go`) | `TestNotifications_ServiceUpdateFailed` (`notifications.rs` `service_update_failed`) | in |
+| `TestPrune_ScheduledJob` (`prune_test.go`) | `TestPrune_ScheduledJob` (`prune.rs` `scheduled_job`) | in |
+| `TestPrune_LockedByDigestRefresh` (`prune_test.go`) | `TestPrune_LockedByDigestRefresh` (`prune.rs` `locked_by_digest_refresh`) | in |
+| `TestPrune_NodeOnRequest` (`prune_test.go`) | `TestPrune_NodeOnRequest` (`prune.rs` `node_on_request`) | in |
+| `TestPrune_NodeOfflineAgentIsRefused` (`prune_test.go`) | `TestPrune_NodeOfflineAgentIsRefused` (`prune.rs` `node_offline_agent_is_refused`) | in |
+| `TestRelease_Detection` (`release_test.go`) | `TestRelease_Detection` (`release.rs` `detection`) | in |
+| `TestRelease_PrivateRegistry` (`release_test.go`) | `TestRelease_PrivateRegistry` (`release.rs` `private_registry`) | in |
+| `TestResources_ConsumerInventory` (`resource_consumers_test.go`) | `TestResources_ConsumerInventory` (`resource_consumers.rs` `consumer_inventory`) | in |
+| `TestResources_ComposeProjectCountedOnce` (`resource_consumers_test.go`) | `TestResources_ComposeProjectCountedOnce` (`resource_consumers.rs` `compose_project_counted_once`) | in |
+| `TestResources_Removal` (`resource_removal_test.go`) | — | not in the suite: it drives `internal/dockerclient` in process, so its port is the crate test `crates/runhold-docker/src/ops_tests.rs` `resources_removal` on a fake engine (M3), and `TestActions_ResourceRemoval` makes the same removals through the API (finding 224) |
+| `TestStats_OnDemand` (`stats_test.go`) | `TestStats_OnDemand` (`stats.rs` `on_demand`) | in |
+| `TestStats_NoCgroupAccounting` (`stats_test.go`) | `TestStats_NoCgroupAccounting` (`stats.rs` `no_cgroup_accounting`) | in |
+| `TestStream_InventoryEvents` (`stream_test.go`) | `TestStream_InventoryEvents` (`events.rs` `inventory_events`) | in |
+| `TestStream_DockerEvents` (`stream_test.go`) | `TestStream_DockerEvents` (`events.rs` `docker_events`) | in |
+| `TestStream_ExecEventsAreNotForwarded` (`stream_test.go`) | `TestStream_ExecEventsAreNotForwarded` (`events.rs` `exec_events_are_not_forwarded`) | in |
+| `TestStream_ContainerStartedAtAgentStartIsCollected` (`stream_test.go`) | `TestStream_ContainerStartedAtAgentStartIsCollected` (`events.rs` `container_started_at_agent_start_is_collected`) | in |
+| `TestSwapBytes_SurviveRestartAndRefresh` (`swap_bytes_test.go`) | `TestSwapBytes_SurviveRestartAndRefresh` (`swap_bytes.rs` `survive_restart_and_refresh`) | out: Go's skip on an engine API older than 1.52 fails a manifest cell |
+| `TestTerminal_DetachedSessions` (`terminal_sessions_test.go`) | `TestTerminal_DetachedSessions` (`terminal_sessions.rs` `detached_sessions`) | in |
+| `TestTerminal_StopLeavesNoShell` (`terminal_teardown_test.go`) | `TestTerminal_StopLeavesNoShell` (`terminal_teardown.rs` `stop_leaves_no_shell`) | in |
+| `TestTerminal_Session` (`terminal_test.go`) | `TestTerminal_Session` (`terminal.rs` `session`) | in |
+| `TestWorkloads_ComposeProjection` (`workloads_test.go`) | `TestWorkloads_ComposeProjection` (`workloads.rs` `compose_projection`) | in |
+| `TestWorkloads_SwarmServiceCreatedAt` (`workloads_test.go`) | `TestWorkloads_SwarmServiceCreatedAt` (`workloads.rs` `swarm_service_created_at`) | in |
+| (none: decision 8's keep control) | `TestHarness_SweepKeepsRetained` (`harness.rs` `sweep_keeps_retained`) | out: starts no controller (finding 143) |
+| (none: the fake agent's control) | `TestHarness_FakeAgentHello` (`harness.rs` `fake_agent_hello`) | in |
+| (none: the phase 7 helpers' control) | `TestHarness_SuiteHelpers` (`harness_helpers.rs` `suite_helpers`) | in |
+| (none: decision 2's DinD proof) | `TestDocker_NamesRefuseEscapedCharacters` (`docker_names.rs` `names_refuse_escaped_characters`) | out: starts no controller (finding 143) |
+| (none: the `agentlogs.start` coverage row) | `TestLogs_AgentOwn` (`logs.rs` `agent_own`) | in |
+| (none: the registry client against `registry:2`, finding 164) | `TestRegistry_PrivateRegistryClient` (`registry_client.rs` `private_registry_client`) | in |
+| (none: the `container.*` coverage rows) | `TestActions_ContainerLifecycle` (`actions.rs` `container_lifecycle`) | in |
+| (none: the `*.remove` resource coverage rows) | `TestActions_ResourceRemoval` (`resource_removal.rs` `resource_removal`) | in |
 
 ## Cleanup ledger
 
@@ -709,10 +793,11 @@ observable effect gets a row.
 | 217 | 2026-11-24 | The M5 phase 13 QA round (QA-144): `make lab-run CONTROLLER_IMPL=rust AGENT_IMPL=rust` built with no `RUNHOLD_VERSION`, so the controller and agent reported `devel`, where Go's `go-build` stamps the git version. | `.mk/run.mk` exports `RUNHOLD_VERSION := $(GIT_VERSION)` whenever `CONTROLLER_IMPL` or `AGENT_IMPL` is `rust` (a target-specific variable would define the build targets twice for checkmake). | M5 phase 13 |
 | 218 | 2026-11-24 | The M5 phase 13 QA round: on both starts of the Rust stack the node had no telemetry for one `disk_interval` (10 minutes), where the Go agent's arrived at once. Both agents run the Docker probe beside the connection, and the first sample is skipped while the probe has not yet seen the engine; the Rust agent connects in about 1 ms and its probe reports 5 ms later, the Go agent's slower dial lets its probe win. The same race as finding 195, on the agent's side. | Recorded, not fixed: Go has the race too, and the fix (the first sample after the probe's first check) is a behaviour change on both agents. Open for the maintainer; the QA file lists it under To investigate. Resolved in M6 phase 3 (maintainer's decision 2 for M6, difference 38): `health::Probe` records whether a check has completed (`Snapshot::checked`) and gains `wait_checked`; `link::beat::telemetry_loop` keeps its reconnect protection and, only when a sample is due, waits for that check (bounded by `disk_interval`, ended by the session), samples once and restarts its ticker from there. Tests: `telemetry_loop_first_sample_follows_the_probe_s_first_check`, `telemetry_loop_a_probe_that_never_checks_samples_once_per_interval`, `telemetry_loop_docker_down_at_the_first_check_samples_nothing_then_ticks`, `telemetry_loop_cancelled_during_the_wait_returns_at_once`, `telemetry_loop_a_fresh_held_sample_neither_waits_nor_samples`, `telemetry_loop_a_stale_held_sample_waits_for_the_check`, `probe_wait_checked_resolves_once_and_stays_resolved`. | M5 phase 13; M6 phase 3 |
 | 219 | 2026-11-24 | The M5 phase 13 QA round (QA-145): a configuration the controller or agent cannot run exited 2 on Rust (`CONFIG_EXIT_CODE`, its comment citing difference 5) and 1 on Go, whose `main` exits 1 on any error `run` returns. Difference 5 covers the configuration errors' text, not the exit status. | Fixed in the phase's review: `CONFIG_EXIT_CODE` is 1 in both binaries, as Go; a refused command line still exits 2 (`CliError::EXIT_CODE`), as Go's `flag` package does (difference 2). Test: `a_config_that_cannot_run_exits_one`. | M5 phase 13 |
-| 220 | 2026-11-24 | The M5 outcome's sweep of the test map for rows still naming M5 as their owner found four Go tests no phase had ported or remapped: `TestLogDegraded_Levels` and `TestLogDegraded_KeepsAttrs` (`api::common::log_degraded` has had callers since M5 phase 3), `TestWriteLogStreamResponse` (the logs routes, M5 phase 5) and `TestListRecentTasksByService_UsesTransitionIndex` (its query moved with the services timeline, M5 phase 4, finding 153). | Remapped in the test map, with no code change: `TestWriteLogStreamResponse` is covered by `start_service_logs_asks_the_leader_claimant`, whose 200 carries the `streamId` the agent is asked for. The other three are not ported: the warn level is Go's failure case, and the cancelled-context debug branch has no counterpart (`api/common.rs`); the one Go caller with an attribute logs `service_id` inline (`api/services.rs`), after `err`, where Go's slog writes the attributes before `err`; and no Rust test reads a query plan. Open for the maintainer: a crate test for the warn level and for the index's use (M6 phase 1 or later), and whether the log field order matters under difference 1. | M5 outcome |
+| 220 | 2026-11-24 | The M5 outcome's sweep of the test map for rows still naming M5 as their owner found four Go tests no phase had ported or remapped: `TestLogDegraded_Levels` and `TestLogDegraded_KeepsAttrs` (`api::common::log_degraded` has had callers since M5 phase 3), `TestWriteLogStreamResponse` (the logs routes, M5 phase 5) and `TestListRecentTasksByService_UsesTransitionIndex` (its query moved with the services timeline, M5 phase 4, finding 153). | Remapped in the test map, with no code change: `TestWriteLogStreamResponse` is covered by `start_service_logs_asks_the_leader_claimant`, whose 200 carries the `streamId` the agent is asked for. The other three are not ported: the warn level is Go's failure case, and the cancelled-context debug branch has no counterpart (`api/common.rs`); the one Go caller with an attribute logs `service_id` inline (`api/services.rs`), after `err`, where Go's slog writes the attributes before `err`; and no Rust test reads a query plan. Open for the maintainer: a crate test for the warn level and for the index's use (M6 phase 1 or later), and whether the log field order matters under difference 1. Resolved in M6 phase 6 (the maintainer's decision 5 for M6): log fields are matched by key, never by position (difference 1's row and its note in `features/configuration.md` §13.3); the two `TestLogDegraded_*` stay unported; the index test is `list_recent_tasks_by_service_uses_transition_index`, with its control `list_recent_tasks_by_service_sorts_without_the_index`. | M5 outcome; M6 phase 6 |
 | 221 | 2026-11-25 | M6 phase 2's plan replaces clap's `disable_version_flag` with an explicit `--version` argument, but clap 4.6.7 then generates its own `-V`/`--version` (`Command::_check_help_and_version`), and an explicit `--version` beside it is a duplicate long that its debug assertions refuse. | Fixed fallback: `disable_version_flag = true` stays, so clap generates no version flag, and the explicit long-only `--version` field (`ArgAction::Version`, with `version` set on the command) is the only one; `-V` is refused as an unknown argument. Tests: `version_has_no_short_or_single_dash_form` in both `cli.rs`. | M6 phase 2 |
 | 222 | 2026-11-25 | M6 phase 3's plan puts difference 38's note on the telemetry cadence in `docs/features/observability/nodes.md` "(the `disk_interval` paragraph)", but that page has no telemetry text: the `disk_interval` paragraph is `docs/features/configuration.md` §13.6.1 (Host Telemetry), whose last paragraph states the cadence on connect. | Fixed fallback: the note is a "Rust implementation (from the cutover)" block after that paragraph, as difference 37's note in §13.3, and difference 38's row links §13.6.1. `nodes.md` is unchanged. | M6 phase 3 |
 | 223 | 2026-11-25 | M6 phase 4 (QA-149, maintainer's decision 3 for M6) refuses exactly what Q-2 asked: one `name` on two entries, and one token file under two roles. Two cases stay accepted: the same token content in two different files (two entries, possibly under two roles, authenticate as whichever matches first, the first in the table), and one file under one role with two names (the token authenticates as the first name, so the second never appears in the audit log). | Recorded, not built, as decision 3 says: open for the maintainer whether either should be refused too. Comparing token contents at load would be a constant-time comparison of every pair; the second is the same file and role, so it grants nothing more. Tests that pin both as accepted: `distinct_files_and_one_role_per_file_load` (one file, one role, two names) and the one-role case of `load_auth_mode_valid_configs`. | M6 phase 4 |
+| 224 | 2026-11-25 | M6's plan says all fifty-seven Go `test/integration` test functions have a testenv counterpart. Fifty-six do; `TestResources_Removal` (`resource_removal_test.go`) calls `internal/dockerclient` in process against the cluster's manager, with no controller or agent binary, and M3 ported it as the crate test `crates/runhold-docker/src/ops_tests.rs` `resources_removal` on a fake engine, beside the suite's `TestActions_ResourceRemoval`, which makes the same removals through the API. | Recorded in [Integration completeness](#integration-completeness) as its one Go test outside the suite, with that reason, and checked there by `meta/tests/integration_completeness.rs`. It is a test of the Docker client, ported with it in M3, not a rework under the "A Go integration test asserts internals" fallback, which no test needed. | M6 phase 6 |
 
 ## API map
 
@@ -1861,8 +1946,8 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestIsNotFound` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `only_a_missing_row_is_not_found` | On `sqlx::Error::RowNotFound` |
 | `TestWriteInternal_CanceledLogsAtDebug` (`internal/api/apierr/apierr_test.go`) | — | Not ported: a cancelled request has no error in Rust, its future is dropped and nothing is answered or logged, so the debug branch has nothing to catch |
 | `TestWriteInternal_RealFailureLogsAtError` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `an_internal_failure_logs_at_error` |  |
-| `TestLogDegraded_Levels` (`internal/api/apierr/apierr_test.go`) | — | Not ported (finding 220): `api::common::log_degraded` logs at warn, Go's failure case; Go's debug branch for a cancelled context has no counterpart, since a cancelled request's future is dropped before it logs (`api/common.rs`) |
-| `TestLogDegraded_KeepsAttrs` (`internal/api/apierr/apierr_test.go`) | — | Not ported (finding 220): `log_degraded` takes no attributes; Go's one caller with one (`list service update transitions`, `service_id`) logs it inline in `api/services.rs` |
+| `TestLogDegraded_Levels` (`internal/api/apierr/apierr_test.go`) | — | Not ported (finding 220; the maintainer's decision for M6, item 5: the Rust code has no counterpart to the branch it pins): `api::common::log_degraded` logs at warn, Go's failure case; Go's debug branch for a cancelled context has no counterpart, since a cancelled request's future is dropped before it logs (`api/common.rs`) |
+| `TestLogDegraded_KeepsAttrs` (`internal/api/apierr/apierr_test.go`) | — | Not ported (finding 220; the maintainer's decision for M6, item 5: the Rust code has no counterpart to the attributes it pins, and log fields are matched by key under difference 1): `log_degraded` takes no attributes; Go's one caller with one (`list service update transitions`, `service_id`) logs it inline in `api/services.rs` |
 | `TestParsePagination_Defaults` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `pagination_defaults` |  |
 | `TestParsePagination_MaxLimit` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `pagination_caps_the_limit` |  |
 | `TestPaginate` (`internal/api/apierr/apierr_test.go`) | `crates/runhold-controller/src/api/common/tests.rs` `paginate_cuts_a_page` |  |
@@ -2259,7 +2344,7 @@ commit that ports it. Every Rust test also names its Go test in ``/// Go: `TestX
 | `TestInsertFinishAndGetOpsRun` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/ops_history/tests.rs` `a_run_is_inserted_finished_and_read` |  |
 | `TestListAndCountOpsRuns_Filters` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/ops_history/tests.rs` `runs_are_listed_and_counted_by_filter` |  |
 | `TestMarkOrphanedOpsRuns` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/ops_history/tests.rs` `an_orphaned_run_is_failed` |  |
-| `TestListRecentTasksByService_UsesTransitionIndex` (`internal/db/db_test.go`) | — | Not ported (finding 220): the query moved with the services timeline (M5 phase 4, finding 153) and the baseline has `idx_tasks_service_transition`, but no Rust test reads its `EXPLAIN QUERY PLAN` |
+| `TestListRecentTasksByService_UsesTransitionIndex` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/tasks/tests.rs` `list_recent_tasks_by_service_uses_transition_index` | M6 phase 6 (finding 220): `EXPLAIN QUERY PLAN` of the query's own SQL, read from `tasks.rs` with its `WHERE … LIMIT ?` tail asserted verbatim; the control `list_recent_tasks_by_service_sorts_without_the_index` drops the index and finds the `TEMP B-TREE` |
 | `TestDeleteImageCheckIfNotRefreshed_KeepsRefreshedRow` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/image_checks/tests.rs` `delete_image_check_if_not_refreshed_keeps_refreshed_row` |  |
 | `TestAuditSearch_MatchesStoredFieldsCaseInsensitively` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/audit_events/tests.rs` `audit_search_matches_stored_fields_case_insensitively` |  |
 | `TestAuditSearch_TreatsWildcardsLiterally` (`internal/db/db_test.go`) | `crates/runhold-controller/src/db/repo/audit_events/tests.rs` `audit_search_treats_wildcards_literally` |  |
