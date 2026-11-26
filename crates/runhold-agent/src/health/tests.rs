@@ -113,6 +113,32 @@ async fn probe_on_change_fires_on_transition() {
     assert_eq!(*calls.lock().expect("lock"), [true, false, true]);
 }
 
+/// Go: `TestProbe_OnChange_FiresOnFirstFailedCheck`
+#[tokio::test]
+async fn probe_on_change_fires_on_first_failed_check() {
+    let probe = Probe::new(Stub::new(vec![err(), err(), ok()]));
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    {
+        let calls = Arc::clone(&calls);
+        probe.on_change(move |snapshot| {
+            calls
+                .lock()
+                .expect("lock")
+                .push((snapshot.available, snapshot.err_msg.clone()));
+        });
+    }
+    for _ in 0..3 {
+        probe.recheck(&CallContext::new()).await;
+    }
+    assert_eq!(
+        *calls.lock().expect("lock"),
+        [
+            (false, "connection refused".to_owned()),
+            (true, String::new())
+        ]
+    );
+}
+
 /// Go: `TestProbe_WaitAvailable_ReturnImmediatelyWhenAvailable`
 #[tokio::test]
 async fn probe_wait_available_return_immediately_when_available() {

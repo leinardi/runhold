@@ -130,6 +130,30 @@ func TestProbe_OnChange_FiresOnTransition(t *testing.T) {
 	assert.Equal(t, []bool{true, false, true}, calls)
 }
 
+// TestProbe_OnChange_FiresOnFirstFailedCheck pins that the first check counts as a change even
+// when it fails: the agent's first hello goes out before that check, with no Docker error, and
+// without this callback nothing would carry the error to the controller until the next
+// heartbeat tick, a full interval later.
+func TestProbe_OnChange_FiresOnFirstFailedCheck(t *testing.T) {
+	stub := &stubInfoGetter{results: []stubResult{errResult(), errResult(), okResult()}}
+	prb := newProbe(stub)
+
+	var calls []dockerhealth.Snapshot
+
+	prb.OnChange(func(snap dockerhealth.Snapshot) {
+		calls = append(calls, snap)
+	})
+
+	prb.Recheck(context.Background()) // first observation, a failure: fires
+	prb.Recheck(context.Background()) // unavail→unavail: no fire
+	prb.Recheck(context.Background()) // unavail→avail: fires
+
+	require.Len(t, calls, 2)
+	assert.False(t, calls[0].Available)
+	assert.Equal(t, errConnRefused.Error(), calls[0].ErrMsg)
+	assert.True(t, calls[1].Available)
+}
+
 // TestProbe_WaitAvailable_ReturnImmediatelyWhenAvailable checks that
 // WaitAvailable does not block when the probe is already available.
 func TestProbe_WaitAvailable_ReturnImmediatelyWhenAvailable(t *testing.T) {

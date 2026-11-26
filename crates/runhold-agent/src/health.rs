@@ -103,8 +103,8 @@ impl Probe {
         }
     }
 
-    /// Registers `callback`, run on every availability transition, inline in the checking task;
-    /// it must not block.
+    /// Registers `callback`, run on every availability transition and on the first check's
+    /// outcome, a failure included, inline in the checking task; it must not block.
     ///
     /// # Panics
     ///
@@ -216,11 +216,13 @@ impl Probe {
         changed
     }
 
-    /// Whether the state changed (it was available).
+    /// Whether the state changed: it was available, or this is the first check's outcome. The
+    /// first hello can go out before that check, with no Docker error, and only a change
+    /// re-sends the hello and a heartbeat.
     fn set_unavailable(&self, err_msg: String) -> bool {
-        let mut was_available = false;
+        let mut changed = false;
         self.shared.snapshot.send_modify(|snapshot| {
-            was_available = snapshot.available;
+            changed = snapshot.available || !snapshot.checked;
             *snapshot = Snapshot {
                 available: false,
                 info: None,
@@ -228,7 +230,7 @@ impl Probe {
                 checked: true,
             };
         });
-        was_available
+        changed
     }
 
     #[expect(clippy::expect_used, reason = "lock poisoning is fatal")]

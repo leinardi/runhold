@@ -279,6 +279,54 @@ async fn heartbeat_loop_reports_capability_immediately_on_connect() {
     );
 }
 
+/// The first heartbeat can go out before the probe's first check, with no Docker error; a first
+/// check that fails re-sends the hello and a heartbeat at once, carrying the error, rather than
+/// leaving the controller without it until the next tick.
+#[tokio::test(start_paused = true)]
+async fn heartbeat_loop_a_first_failed_check_resends_the_error_at_once() {
+    let engine = Engine::new(host());
+    engine.set(Err("connection refused".to_owned()));
+    let (beat, _) = beat_on(Arc::clone(&engine));
+    let beat = Arc::new(beat);
+    let (outbound, sent) = Outbound::recording(None);
+    let cx = CallContext::new();
+    let looping = {
+        let (beat, cx) = (Arc::clone(&beat), cx.clone());
+        tokio::spawn(async move { beat.heartbeat_loop(&cx, &outbound).await })
+    };
+    settle().await;
+    let before = heartbeats(&sent);
+    assert_eq!(before.len(), 1, "the immediate heartbeat");
+    assert_eq!(
+        before[0].docker_error, "",
+        "sent before the probe's first check"
+    );
+
+    beat.probe.recheck(&CallContext::new()).await;
+    settle().await;
+    cx.cancel();
+    looping.await.expect("the loop");
+
+    let hellos: Vec<HelloPayload> = sent
+        .lock()
+        .expect("lock")
+        .iter()
+        .filter_map(|message| {
+            if let Message::Hello(hello) = message {
+                Some(hello.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(hellos.len(), 1, "the hello re-sent on the first check");
+    assert!(!hellos[0].docker_available);
+    assert_eq!(hellos[0].docker_error, "connection refused");
+    let after = heartbeats(&sent);
+    assert_eq!(after.len(), 2, "the re-sent heartbeat, with no tick");
+    assert_eq!(after[1].docker_error, "connection refused");
+}
+
 /// Go: `TestHeartbeatLoop_ASlowReporterDoesNotStopTheHeartbeat`
 #[tokio::test]
 async fn heartbeat_loop_a_slow_reporter_does_not_stop_the_heartbeat() {

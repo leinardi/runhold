@@ -54,8 +54,12 @@ type engineInfoGetter interface {
 type Probe struct {
 	client engineInfoGetter
 
-	mu          sync.RWMutex
-	snap        Snapshot
+	mu   sync.RWMutex
+	snap Snapshot
+	// observed is false until a check has completed. The first check's outcome is a change even
+	// when it is a failure: the agent's first hello can go out before it, with no Docker error,
+	// and only a change re-sends the hello and a heartbeat.
+	observed    bool
 	availableCh chan struct{} // closed on "became available"; replaced on next cycle
 
 	callbacksMu sync.Mutex
@@ -77,7 +81,8 @@ func NewWithGetter(getter engineInfoGetter) *Probe {
 }
 
 // OnChange registers a callback that fires synchronously (in the Run goroutine) on
-// every available→unavailable or unavailable→available transition.
+// every available→unavailable or unavailable→available transition, and on the first
+// check's outcome, a failure included.
 // Must be called before Run. Callbacks must be non-blocking.
 func (prb *Probe) OnChange(callback func(Snapshot)) {
 	prb.callbacksMu.Lock()
@@ -202,6 +207,8 @@ func (prb *Probe) setAvailable(info *dockerclient.EngineInfo) bool {
 	prb.mu.Lock()
 	defer prb.mu.Unlock()
 
+	prb.observed = true
+
 	if prb.snap.Available {
 		prb.snap.Info = info // refresh info even if no state change
 
@@ -219,15 +226,17 @@ func (prb *Probe) setAvailable(info *dockerclient.EngineInfo) bool {
 }
 
 // setUnavailable transitions the probe to the unavailable state. Returns true if
-// the state actually changed (i.e. was previously available).
+// the state actually changed (i.e. was previously available), or if this is the
+// first check's outcome.
 func (prb *Probe) setUnavailable(errMsg string) bool {
 	prb.mu.Lock()
 	defer prb.mu.Unlock()
 
-	wasAvailable := prb.snap.Available
+	changed := prb.snap.Available || !prb.observed
+	prb.observed = true
 	prb.snap = Snapshot{Available: false, ErrMsg: errMsg}
 
-	return wasAvailable
+	return changed
 }
 
 func (prb *Probe) notifyAll() {
