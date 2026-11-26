@@ -50,6 +50,7 @@ cleanup ledger, the findings made along the way and the milestone status.
 - [API map](#api-map)
 - [Test map](#test-map)
 - [Milestone status](#milestone-status)
+- [Idle baseline](#idle-baseline)
 - [Follow-ups for sibling repositories](#follow-ups-for-sibling-repositories)
 
 ## Design decisions
@@ -580,6 +581,7 @@ observable effect gets a row.
 | 1 | Docs left Go-shaped by M0's scope rule: the Go source paths (`internal/...`) and goroutine wording across `docs/`, the Go behaviour Rust keeps (RFC 3339 nanosecond trimming, base64 `[]byte`, Go struct tags), and `features/technical-stack/{backend,build-packaging,testing}.md` rewritten for Rust. The profiling procedure in `engineering/health-audit.md` (the `pprof` build tag, `RUNHOLD_PPROF_ADDR`, `-config`) rewritten or removed, since differences 2, 8 and 13 break it. `engineering/rust-port-conventions.md` gains the multi-crate variant and loses the wrong "originally MIT-licensed" line (finding 8). The agent variable in `features/deployment-example.md` corrected (finding 14), and the undeclared `server.*` keys of `features/configuration.md`'s example (finding 20). Every other Go-shaped mention the spec notes do not mark: the single-dash `-config` (for example `features/configuration.md` §13.1.1 and its upgrade notice, and the `command:` lines of `features/deployment-example.md`) and `RUNHOLD_PPROF_ADDR` (for example `engineering/idle-cost-audit.md`); a search of `docs/` for `-config` and `PPROF` lists them. `features/roadmap.md` is history and is not edited. | `docs`, inside M7 phase 2's `docs(agents)` commit | M7 phase 2 |
 | 2 | The `DOCKER_TARGETS` split of [M6 decision 4](#m6-run-decisions-2026-11-25) removed once the Go images are gone: the Makefile includes `image.mk` with the main `include`, over the one `DOCKER_TARGETS` list, and the `meta` test that pins the split checks the single list instead. No observable effect. | `refactor(build)` | M7 phase 3 |
 | 3 | `rust-controller-image-check` ([M6 decision 9](#m6-run-decisions-2026-11-25)) folded into `scripts/image-test.sh` once there is no Go image to compare with: what remains of its `--parity` and `--source-build` checks moves into the image tiers, and the script and its make target are removed. | `test(image)` | M7 phase 3 |
+| 4 | One zig and one cargo-zigbuild version ([M7 decision 8](#m7-run-decisions-2026-11-26)): `meta/tests/toolchain.rs` checks that `.mk/rust-release.mk` (read, never edited), the three Dockerfiles' `ARG`s, `ci.yaml` and `release.yaml` name the same zig and the same cargo-zigbuild version, with a negative control for a planted mismatch in each source. It makes the comments in `release.yaml` and `ci.yaml`, which say `meta/tests/toolchain.rs` pins both, true. No observable effect. | `test(meta)` | M7 phase 3 |
 
 ## Findings during the port
 
@@ -606,7 +608,7 @@ observable effect gets a row.
 | 19 | 2026-11-12 | `features/configuration.md` gives a bare `0` a meaning for several durations (`terminal.max_idle`, `terminal.max_session_lifetime`, the agent's `telemetry.*_interval`), and Go's `time.ParseDuration("0")` accepts it; jiff's friendly format refuses a number without a unit. | Requirement on config-layer: accept a bare `0` as the zero duration, both the YAML integer `0` (Go reached it through mapstructure's weak typing, not `ParseDuration`) and the string `"0"` (environment, quoted YAML), so difference 3 does not break it; tested in both forms with those keys. | M1a phase 1 |
 | 20 | 2026-11-12 | The canonical example at the top of `features/configuration.md` sets `server.public_url` and `server.timezone`, which `ServerConfig` (`internal/config/types.go`) does not declare, so Go drops them silently; under difference 13 the example would stop the Rust controller, and the zone of the schedules is `maintenance.timezone`. | The difference 13 note on that page says so; the example is corrected (the two keys removed, or `maintenance.timezone` shown) with the other Go-shaped docs. | M7 phase 2 (cleanup ledger row 1) |
 | 21 | 2026-11-12 | Go loads YAML through koanf's `Unmarshal`, whose mapstructure decoder has `WeaklyTypedInput`, so it accepts quoted numbers and booleans (`max_sessions: "32"`, `enabled: "true"`) and reads an integer duration as nanoseconds. A typed serde loader refuses them, an unlisted difference. | Maintainer's decisions: strict, recorded as difference 14. Kept as Go has them: the bare `0` duration (finding 19), the day unit (finding 23), a scalar lifted into a one-element list (`nodes: all`, documented in `features/maintenance.md`; a single `trusted_proxies` entry), an integer read as its text, and `strconv.ParseBool`'s spellings for environment booleans. Every other conversion is refused, including a boolean where text is expected, since Go's `"1"`/`"0"` for it silently misses a label such as `runhold.managed=true`. A conversion table generated from the Go loader (Go fixtures) pins each case. | M1a phase 1 (config-layer); M3 phase 4 (agent loader; applied, the agent rows of `conversions.json`), M4 phase 1 (controller loader; applied, the controller rows of `conversions.json` in `crates/runhold-controller/src/config/conversion_tests.rs`) |
-| 22 | 2026-11-12 | After the protocol reset (difference 9) the Rust controller speaks version 1, and an agent built before the cutover still sends `protocolVersion` 5. | Open: whether a `hello` carrying any version but the current one is refused. | M7 phase 1 |
+| 22 | 2026-11-12 | After the protocol reset (difference 9) the Rust controller speaks version 1, and an agent built before the cutover still sends `protocolVersion` 5. | Resolved by [M7 decision 1](#m7-run-decisions-2026-11-26) (maintainer, 2026-11-26): a `hello` whose `protocolVersion` is not 1, a later one included, is refused with a 1008 close frame before the session is registered, and a known agent's `last_error` gets the reason. | M7 phase 1 |
 | 23 | 2026-11-12 | koanf's default decoder expands a day unit before `time.ParseDuration` (`transformDurationStrHook`, `expandDurationDays`), so Go accepts `30d`, `1.5d` and `7d12h` in YAML strings and environment variables; jiff's friendly format refuses days for a duration. | Maintainer's decision: config-layer keeps the day unit as exactly 24 hours; tested with a retention key. | M1a phase 1 |
 | 24 | 2026-11-12 | bollard's attached-stream decoder guesses the framing (`bollard-0.21.1/src/read.rs:50-99`): a chunk whose first byte is 0, 1 or 2 is read as an 8-byte stdcopy header. `start_exec` uses it for TTY output (`exec.rs:270`), so a TTY chunk starting with `\x01` or `\x02` stalls or corrupts the session; `logs` uses it with newline buffering. Go decides the framing from what it knows (the TTY flag; `servicelogs.go` `Multiplexed = !spec.TTY`). | Exec start and logs go through docker-client's own hyper path with an explicit `Framing` the caller chooses: `exec` (`e3ec25651fcb`) and `logs` (`3d75e37a69b0`) released in rust-common v1.2.0; `demux` reads as moby's `stdcopy.StdCopy`. A live TTY session on Docker 29.9.3 got a prompt starting with `\x01` raw and unbuffered. Also a `rust-port-go` trap. | M1a phases 2–3 |
 | 25 | 2026-11-12 | Go has no streaming stats (`internal/dockerclient/stats.go:159-167`: `stream=false`, the previous sample included). | `stats::stats_once` only (`c80a602ea03b`), sending Go's exact `?stream=false`; no stream API without a consumer. | M1a phase 4 |
@@ -825,6 +827,8 @@ observable effect gets a row.
 | 238 | 2026-11-26 | `pre-commit-all` skipped every cargo hook, with a comment pointing at "M6 phase 4" for moving them; `sqlx-prepare-check` needs sqlx-cli, which no job installed, and the local sqlx-cli is 0.9.0 while `Cargo.lock` resolves sqlx 0.9.1. | Fixed: `pre-commit-all` installs the pinned Rust and restores the rust job's cache, so `cargo-fmt`, `cargo-clippy`, `cargo-doc` and `cargo-machete` run there; `cargo-test`, `cargo-deny`, `cargo-deny-shipped`, `rust-meta-tests` and `sqlx-prepare-check` stay skipped and run in the rust job, which installs sqlx-cli 0.9.1. `every_skipped_hook_runs_in_a_needed_job` (rust-common's `CiGates`) and `sqlx_cli_is_the_locked_sqlx` hold both, each with a control. | M6 phase 9 |
 | 239 | 2026-11-26 | `make rust-test-integration-matrix` failed once on go/go, which runs only the Go binaries: `TestTerminal_DetachedSessions`' `slow_reader` got 409 `session_ending` on its end call, the session already ended `controller_overrun` (finding 94 had seen this only on go-controller/rust-agent). The other three cells passed. | Recorded as a Go flake, not fixed (the maintainer's decision of 2026-11-26: the Go binaries go in M7; seen on a Rust-controller cell, it would be a parity defect): no Go product code changed in this phase, and the test alone passed 3 of 3 reruns on go/go. The Rust controller's byte-bounded sink (difference 20) does not overrun this way. | M6 phase 9 |
 | 240 | 2026-11-26 | Review of phase 9: a dry run's second `release-images.sh mode` read the job-local destination (port 5001) before "Start the job-local registries" ran, and that step ran only when `steps.mode.outputs.build` was true, so every dry run failed on connection refused, which is no "not found"; `make release-rehearsal` starts its own registries, so it could not see the workflow's order. Three steps also read `release-images.sh final` through a process substitution, whose failure the loop never sees, so the pointer step could still write `moved=true`. | Fixed: the registries start unconditionally before "Configure the packaging"; each step reads `FINAL=$(scripts/release-images.sh final)` in its own assignment under `set -e` and loops over `<<<"$FINAL"`. `the_registries_start_before_the_release_steps` and `release_reads_final_in_its_own_assignment` hold both, each failing on the pre-fix `release.yaml` and on its controls. A local run of the dry-run path (`mode` with the destination down exits 1; with it started in the workflow's order it decides `fresh`) confirms the order. | M6 phase 9 |
+| 241 | 2026-11-26 | The M7 phase 1 idle baseline: the Go agent's VmHWM, read after the last window, is 19.07 MiB, below the 21.57 MiB VmRSS read at the end of window 4. Linux updates `hiwater_rss` only on some events (an unmap, an exit), and a read reports the larger of it and the current RSS, so a resident peak the Go runtime hands back with `madvise` between two such events is not counted: VmHWM is a lower bound, not the peak. | Recorded, no change: the [idle baseline](#idle-baseline) lists both, and a comparison of peaks reads the larger of VmHWM and the highest window VmRSS. `scripts/idle-measure.sh` is unchanged. | M7 phase 1 |
+| 242 | 2026-11-26 | The M7 phase 1 idle baseline: the Rust agent's VmRSS rose at every window's end, 22.03, 24.49, 30.12, 31.87 and 33.42 MiB over 57 minutes, and its VmHWM is the last reading, so it had not levelled off; the Go agent stayed between 16.72 and 21.57 MiB, and the Rust controller levelled at 25.27 MiB from window 4. Both runs saw the same lab and the same event rate. | Open for the maintainer: whether a longer idle run of the Rust agent levels off (an allocator high-water mark) or keeps growing (a leak), before the roadmap's final idle gate compares it with Go. Not a behaviour difference; nothing changed in this phase. | M7 (before the final gate) |
 
 ## API map
 
@@ -3517,6 +3521,154 @@ that plan; its decisions 2 (the `--version` flag's shape) and 5 (the expired
     runs it, and it never runs against a prebuilt image.
   - [Cleanup ledger](#cleanup-ledger) row 3 folds what remains into `scripts/image-test.sh` once
     there is no Go image to compare with.
+
+### M7 run decisions (2026-11-26)
+
+M7's run plan records these choices before the cutover. They are numbered as in that plan, and
+each is applied by the phase named with it.
+
+- **Decision 1: a `hello` whose `protocolVersion` is not 1 is refused** (maintainer,
+  2026-11-26; [finding 22](#findings-during-the-port)).
+  - **What is refused:** any version other than the controller's own, a later one included. An
+    agent built before the cutover sends 5.
+  - **A valid hello comes first.** Before the cutover, the bearer check answers 401 before the
+    upgrade (`hub/connect.rs`), but after the upgrade the session is registered, and the previous
+    one evicted, before the hello is read; messages other than the hello can reach dispatch, and a
+    normal teardown clears `last_error` (`hub/session.rs`). So the session's start is reordered:
+    1. After the upgrade, the controller reads **one first message, bounded** by the hello timeout
+       and the frame size limit.
+    2. Anything that is not a `hello` at version 1 is rejected: no message, another message type,
+       a wrong version or a timeout. The session is not registered, an incumbent session for the
+       same agent is neither evicted nor touched, nothing is dispatched, and the agent's status
+       does not change.
+    3. Only a valid hello registers the session, evicts the incumbent and starts dispatch.
+    4. **Later hellos keep working.** The Rust agent sends a new hello whenever Docker's
+       availability changes (`hub/intake.rs`). Inside a registered session, a hello at version 1
+       is applied as before; a hello at any other version is not applied, and the session is
+       closed with the same frame and reason, its `last_error` written under the rule below.
+  - **The rejection on the wire** is a WebSocket close frame with code 1008 (policy violation),
+    whose reason is a stable text within the 123-byte limit, such as
+    `protocol version 5 not supported; controller speaks 1` or `expected hello`. The Rust agent
+    reads the reason, logs it at `error` and backs off on its normal reconnect schedule, never in
+    a hot loop. `features/wire-protocol.md` specifies the frame.
+  - **What is stored:** for a known agent, the reason is written to `last_error` after the
+    rejected socket closes. The write runs under the hub's per-agent write lock
+    (`Hub::write_lock`), and applies only if no session for that agent was registered after the
+    rejected one started and the agent's credential generation is still the one the rejected
+    socket authenticated with. A valid reconnect or a credential change that wins while the
+    rejected socket is closing is never overwritten. The rejected session runs none of the normal
+    teardown, so it never clears `last_error`, and a healthy incumbent's `last_error` and status
+    stay as they were.
+  - Since every agent speaks version 1 after the cutover, this is the only version check left.
+- **Decision 2: the protocol reset** ([difference 9](#intended-differences-from-go)).
+  - `PROTOCOL_VERSION` is 1.
+  - **The feature gates go,** with their checks and their tests: `COMPOSE_CAPABILITY`,
+    `COMPOSE_DECLARATIONS`, `PING_PONG`, `AGENT_LOGS`, `SERVICE_LOGS` and
+    `NETWORK_LEADER_CLAIM`, checked in `hub/link.rs`, `hub/authority.rs`, `hub/streams.rs`'s
+    `*_at_least`, `api/logs.rs`, `compose_plan/cap.rs` and `inventory/consumers/coverage.rs`.
+    The gate tests are replaced by decision 1's refusal tests.
+  - **The public contract changes in the same commit:** `api/openapi.yaml`'s 409
+    `agent_unsupported` answers on the service-logs and agent-logs routes go with their gates,
+    and so does any other answer that exists only for a lower protocol version. `make api-types`
+    and `make verify-web` follow, with any web caller that handles `agent_unsupported` and the
+    route-spec parity tests.
+  - **`AGENT_REPORT_VERSION` resets to 1,** and its older-report acceptance path (node binding in
+    `hub/intake.rs`) is removed. If the field turns out to version a payload rather than accept
+    old peers, a finding records it and the constant stays.
+- **Decision 3: the Go-recorded fixtures stay, as frozen goldens owned by Rust.**
+  - `testenv/fixtures/README.md` says they were recorded from Go and are not regenerated.
+  - **The reset edits only the version:** `protocolVersion` in `wire/index.json` and
+    `wire/message/hello.json` goes from 5 to 1, with `jq`, as the commit body says, and
+    `testenv/src/fake_agent.rs`'s `5` follows.
+  - **Tests that read Go sources live:** `testenv/tests/fixtures.rs`'s copy of
+    `internal/dockerclient/testdata` moves into `testenv/fixtures/service-spec/` once it is
+    checked equal to what is already there; `copies_match_the_go_package`
+    (`crates/runhold-agent/src/compose/scan/tests/manifest.rs`) is deleted, with nothing left to
+    compare; and that file's Dockerfile check reads the moved Rust agent-compose Dockerfile, whose
+    pins are the same.
+- **Decision 4: testenv drops the implementation matrix.**
+  - **Removed:** `Implementation` (`testenv/src/launcher.rs`), `RUNHOLD_TEST_IMPL_*`,
+    `RUST_CONTROLLER_CELL_MODE`, the manifest `testenv/manifests/rust-controller.txt`,
+    `rust-test-integration-matrix`, `go-test-integration*` and the Go identity goldens
+    (`testenv/testdata/identity/go_*.stderr`).
+  - **The identity check stays,** proving that the binary under test is the Rust one.
+  - **`make rust-test-integration`** runs the whole suite, and no longer depends on `go-build`.
+  - **`integration.yaml`'s one job is renamed `integration`,** so the required checks become
+    `ci-result` and `integration`. M7 phase 2 records that rename for the `gh-leinardi-iac` pull
+    request made when the repository goes public.
+- **Decision 5: the Go meta-tests are taken over, never dropped silently.** Before `test/` is
+  deleted, the commit body lists every Go test function in `test/toolchain`, `test/dockerfiles`
+  and `test/sdkboundary`, each with the Rust `meta` test that already checks it, the one the
+  cutover adds for it (the Node, ShellCheck and Dockerfile pins `meta/tests/toolchain.rs` leaves
+  with Go "until the cutover"), or "Go-only, nothing left to check" (the Go line, golangci-lint,
+  govulncheck, sqlc). `meta/tests/integration_completeness.rs` freezes the Go side and keeps both
+  directions:
+  - **Go to Rust:** the 57 Go names then live only in
+    [Integration completeness](#integration-completeness)'s table. The test pins exactly 57 rows,
+    every Go name unique, so a row cannot quietly disappear, and each row's testenv test, or its
+    reason for staying out, still resolves.
+  - **Rust to Go:** every test in `testenv/tests/integration` has a row, mapped to a Go name or
+    marked "Rust-only" with its reason, so a new test cannot go unmapped.
+  - **The negative controls** cover both directions: a dropped row, a duplicate Go name, a row
+    naming a missing testenv test, and an unmapped Rust test.
+- **Decision 6: the spec markers are resolved.** The 48
+  `> **Rust implementation (from the cutover):**` blockquotes in `docs/features`, the one in
+  `docs/design_system/features/observability/metrics.md` and the three `> **Rust port.**` ones
+  are each rewritten as plain spec text in place of the Go description they qualified, keeping
+  their `(difference N)` reference. [Intended differences from Go](#intended-differences-from-go)
+  stays as the record.
+- **Decision 7: the cutover's `BREAKING CHANGE:` footer** covers the database reset (a Go
+  database is refused, since it holds `goose_db_version`), the protocol reset with the agents'
+  re-enrollment, and the configuration syntax: the differences that change it, listed by number
+  with a link to the table (`--config` and long flags only, unknown keys refused, `log.format`
+  and the rest).
+- **Decision 8: the stale zig comment** in `release.yaml` and `ci.yaml` says that
+  `meta/tests/toolchain.rs` pins zig and cargo-zigbuild, which nothing does.
+  [Cleanup ledger](#cleanup-ledger) row 4 makes it true, with one zig and one cargo-zigbuild
+  version across `.mk/rust-release.mk`, the Dockerfiles and the workflows; the cutover does not
+  touch those comments.
+- **Decision 9: finding 236's unverified release steps stay unverified:** cosign v3 keyless, the
+  latest Trivy and GHCR's absent-tag answers. With no dispatch while the repository is private,
+  they move to `engineering/going-public.md`'s checklist as the first real release's proof
+  (M7 phase 2), and M7 does not claim them. Findings 90 and 239, Go-only, are closed by the Go
+  code's deletion.
+
+## Idle baseline
+
+Measured in M7 phase 1, before the cutover removes Go, so the roadmap's final gate has Go's idle
+cost to compare the shipped Rust binaries with. Both stacks ran on the same host and the same lab,
+one after the other, through `make lab-run` (debug logging, `auth.mode: none`, the lab's
+`agent.yaml`), and were measured with `make idle-measure IDLE_PIDS="controller=<pid> agent=<pid>"`
+at its defaults: a 95 s warm-up, then five windows of 660 s.
+
+- **Host:** `ch7`, AMD Ryzen 9 5950X (16 cores, 32 threads), 60 GiB, Linux 7.0.0-44-generic,
+  Docker Engine 29.10.1 as an active Swarm manager (the lab engine of M3 to M6).
+- **Date and commit:** 2026-11-26, `03437581`. Go 1.26.11 built `dist/{controller,agent}`
+  (`make build`); Rust 1.98.1 built `target/release/{controller,agent}`
+  (`CONTROLLER_IMPL=rust AGENT_IMPL=rust`).
+- **Lab scenario:** `make lab-up` (every scope: standalone, Compose and the Swarm stack
+  `rhlab`), without `lab-churn`: 49 or 50 running of 70 containers, 190 images and 131 volumes.
+  The census saw the same load in both runs, 4.83 events/s, almost all `container exec_*` from
+  the lab's health checks.
+- **Windows:** Go from 17:15 to 18:12 UTC, Rust from 18:15 to 19:12 UTC.
+
+VmRSS is read at each window's end, CPU is the window's `utime+stime` in percent of one core
+(children stayed at 0.00 % in every window except Go's agent in window 5, at 0.05 %), and VmHWM
+is read once, after the last window.
+
+| Window | Go controller | Go agent | Rust controller | Rust agent |
+| --- | --- | --- | --- | --- |
+| 1 | 32.36 MiB, 0.02 % | 16.72 MiB, 0.07 % | 23.91 MiB, 0.01 % | 22.03 MiB, 0.03 % |
+| 2 | 32.07 MiB, 0.02 % | 16.72 MiB, 0.06 % | 25.07 MiB, 0.01 % | 24.49 MiB, 0.03 % |
+| 3 | 31.01 MiB, 0.02 % | 16.78 MiB, 0.06 % | 25.14 MiB, 0.01 % | 30.12 MiB, 0.03 % |
+| 4 | 32.10 MiB, 0.03 % | 21.57 MiB, 0.07 % | 25.27 MiB, 0.02 % | 31.87 MiB, 0.03 % |
+| 5 | 33.62 MiB, 0.03 % | 17.08 MiB, 0.07 % | 25.27 MiB, 0.01 % | 33.42 MiB, 0.03 % |
+| Median VmRSS (range) | 32.10 (31.01–33.62) MiB | 16.78 (16.72–21.57) MiB | 25.14 (23.91–25.27) MiB | 30.12 (22.03–33.42) MiB |
+| Median CPU (range) | 0.02 (0.02–0.03) % | 0.07 (0.06–0.07) % | 0.01 (0.01–0.02) % | 0.03 (0.03–0.03) % |
+| VmHWM | 36.73 MiB | 19.07 MiB | 25.27 MiB | 33.42 MiB |
+
+Two readings are findings: the Go agent's VmHWM is below its window 4 VmRSS (finding 241), and
+the Rust agent's VmRSS rose in every window, its VmHWM being the last window's (finding 242).
 
 ## Follow-ups for sibling repositories
 
