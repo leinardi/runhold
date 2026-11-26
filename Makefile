@@ -29,7 +29,7 @@ MK_COMMON_FILES := docker.mk help.mk go.mk password.mk pre-commit.mk web.mk pari
                    rust-release.mk image.mk
 
 # Repo-local snippets that are NOT in make-common
-MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk audit-deps.mk sqlc.mk sqlx.mk docs.mk run.mk verify.mk clean.mk lab.mk
+MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlc.mk sqlx.mk docs.mk run.mk verify.mk clean.mk lab.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 

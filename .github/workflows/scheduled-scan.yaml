@@ -24,6 +24,8 @@ permissions:
   contents: read
 
 env:
+  # The images release.yaml publishes, from the Rust Dockerfiles, under their final names
+  # (docs/rust-port.md, M6 decision 6).
   IMAGE_PREFIX: ghcr.io/leinardi/runhold-
   PLATFORMS: linux/amd64,linux/arm64
 
@@ -107,7 +109,14 @@ jobs:
         with:
           node-version: "24"
 
-      # govulncheck over main's Go packages and npm audit over web/, as the
-      # release's audit job runs them.
-      - name: Audit Go and web dependencies
+      # cargo-deny reads the graph through cargo metadata, with the pinned toolchain.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Set up cargo-deny
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+
+      # govulncheck over main's Go packages, npm audit over web/ and cargo deny over the Rust
+      # workspace, as the release's audit job runs them.
+      - name: Audit the Go, web and Rust dependencies
         run: make audit-deps

@@ -74,6 +74,49 @@ updates:
         patterns:
           - "*"
 
+  # The Rust images' Dockerfiles, on the same bases (dhi.io/static, the Docker CLI and the Compose
+  # plugin, the controller's web stage on dhi.io/node), so their bumps are fix(deps) too. The Rust
+  # builder, dhi.io/rust, moves by hand with rust-toolchain.toml, the musl rust-std pins and the
+  # Dockerfiles' RUST_VERSION, which Dependabot cannot move together: it is ignored here. The web
+  # stage keeps the Node line, as above.
+  - package-ecosystem: "docker"
+    directory: "/deployments/docker/rust"
+    registries: ["dhi"]
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "fix(deps)"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "node"
+        versions: [">= 25"]
+      - dependency-name: "rust"
+    groups:
+      docker-rust-base-images:
+        patterns:
+          - "*"
+
+  # The Rust workspace's crates. fix, not chore: the release version is derived from commit types,
+  # and the product crates ship in the binaries and the images; a bump of a test or tooling crate
+  # releases a patch too, since one lockfile holds both.
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "fix(deps)"
+    open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns:
+          - "*"
+
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:

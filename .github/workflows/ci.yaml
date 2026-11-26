@@ -27,10 +27,16 @@ jobs:
   # The authoritative lint gate: every pre-commit hook over every file. Skipped here, because a
   # dedicated job runs each of them: go-test-product (go-test, with -race), meta-tests
   # (repo-gates), audit-deps-go and audit-deps-web (audit), sqlc-generate (go-build's drift
-  # check), and api-types-generate, web-eslint, web-typecheck and web-test (web).
+  # check), api-types-generate, web-eslint, web-typecheck and web-test (web), and cargo-test,
+  # cargo-deny, cargo-deny-shipped, rust-meta-tests and sqlx-prepare-check (rust). cargo-fmt,
+  # cargo-clippy, cargo-doc and cargo-machete run here, on the Rust job's cache.
   pre-commit-all:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # What dtolnay/rust-toolchain exported to every later step of the job.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
 
     steps:
       - name: Checkout
@@ -53,6 +59,18 @@ jobs:
       # The fallow hook runs the binary pinned in web/package.json from web/node_modules.
       - name: Install web dependencies
         run: npm ci --prefix web
+
+      # rust-toolchain.toml names the release, the components and the musl targets.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      # The rust job's cache (shared-key ci), restored only: the rust job is its one writer, so two
+      # jobs never race to save the same key.
+      - name: Restore the Rust build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          save-if: false
 
       - name: Set up Python
         id: python
@@ -80,11 +98,9 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit|${{ runner.os }}|${{ steps.python.outputs.python-version }}|${{ hashFiles('.pre-commit-config.yaml') }}
 
-      # The cargo and Rust hooks (from cargo-fmt on) need a Rust toolchain this job does not install;
-      # M6 phase 4 moves them to the Rust job (docs/rust-port.md, Reuse ledger, Workflows).
       - name: Run every pre-commit hook on every file
         env:
-          SKIP: go-test-product,meta-tests,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,web-eslint,web-typecheck,web-test,cargo-fmt,cargo-clippy,cargo-doc,cargo-test,cargo-deny,cargo-deny-shipped,rust-meta-tests,sqlx-prepare-check,cargo-machete
+          SKIP: go-test-product,meta-tests,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,web-eslint,web-typecheck,web-test,cargo-test,cargo-deny,cargo-deny-shipped,rust-meta-tests,sqlx-prepare-check
         run: pre-commit run --all-files --show-diff-on-failure
 
       # pre-commit fails a hook that modifies a tracked file, which covers the auto-fixing hooks
@@ -355,6 +371,226 @@ jobs:
           git diff --exit-code internal/db/sqlcgen
           test -z "$(git status --porcelain -- internal/db/sqlcgen)"
 
+  # The Rust workspace: format, clippy over every target and feature, the tests (the meta-tests
+  # included), the documentation, cargo-deny over the workspace (advisories, licences, bans and
+  # sources; the advisory database needs the network), the bans of each shipped graph alone, and
+  # sqlx's offline query cache. The cache is saved only on main, the one ref whose caches every
+  # pull request can restore, under shared-key ci, which pre-commit-all restores too.
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # What dtolnay/rust-toolchain exported to every later step of the job.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml names the release, the components and the musl targets.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The meta-tests drive make over the Makefile, which includes go.mk, and compare the Rust
+      # suites with the Go test tree.
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+          check-latest: true
+          cache: false
+
+      - name: Check formatting
+        run: make rust-fmt-check
+
+      # --all-features: the code behind testenv's Docker features is linted too.
+      - name: Lint with clippy
+        run: make rust-clippy
+
+      - name: Run the tests
+        run: make rust-test
+
+      - name: Check the Rust documentation
+        run: make rust-doc
+
+      - name: Set up cargo-deny
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+
+      # --workspace (in the make target): every member's graph, not the first package's alone.
+      - name: Check dependencies with cargo-deny
+        run: make rust-deny
+
+      # Each product crate's graph alone (the Makefile's RUST_DENY_SHIPPED). Bans only, so no
+      # network.
+      - name: Check the shipped graphs with cargo-deny
+        run: make rust-deny-shipped
+
+      # The sqlx-prepare-check hook's tool, at the sqlx release Cargo.lock resolves
+      # (meta/tests/workflows.rs holds the two to one version).
+      - name: Install sqlx-cli
+        run: cargo install --locked sqlx-cli --version 0.9.1 --no-default-features --features sqlite,rustls
+
+      - name: Check the sqlx offline query cache
+        run: scripts/sqlx-prepare.sh --check
+
+  # Decides whether this run may pull the dhi.io bases, which the image job needs. A pull request
+  # from a fork gets no secrets: it succeeds with a notice and pull=false, so the image job skips
+  # and ci-result fails with the reason, rather than a gate passing on nothing. Any other run is
+  # trusted, and one without the token is a setup error, so it fails.
+  credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pull: ${{ steps.decide.outputs.pull }}
+
+    steps:
+      - name: Decide whether this run may pull dhi.io
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          HAS_TOKEN: ${{ secrets.DHI_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT}" == "pull_request" && "${HEAD_REPOSITORY}" != "${REPOSITORY}" ]]; then
+            message="A pull request from a fork gets no dhi.io credentials, so the image job is skipped and ci-result fails; a maintainer merges it through a replacement pull request (docs/release.md)."
+            echo "::notice title=Image job skipped::${message}"
+            echo "### Image job skipped" >>"${GITHUB_STEP_SUMMARY}"
+            echo "${message}" >>"${GITHUB_STEP_SUMMARY}"
+            echo "pull=false" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${HAS_TOKEN}" != "true" ]]; then
+            echo "::error title=No dhi.io credentials::A trusted run needs the DHI_TOKEN secret, an Actions secret and a Dependabot secret (docs/release.md, One-time setup)."
+            exit 1
+          fi
+          echo "pull=true" >>"${GITHUB_OUTPUT}"
+
+  # The release's packaging path, on every pull request and every push to main: the SPA and the
+  # static release binaries built once with the release's own make target (rust-release-dist),
+  # then each Rust image's prebuilt target, which COPYs those binaries, for both shipped platforms
+  # (make-common's image.mk, through scripts/image-test.sh). linux/amd64 runs the full tier
+  # natively (the controller's SPA, user, hardened run, volume and parity checks; each agent beside
+  # the prebuilt controller, degraded without the socket and online with it; agent-compose's pinned
+  # Docker CLI and Compose plugin); linux/arm64 runs the reduced tier under QEMU (the binary's ELF
+  # machine and static linking, its mode and owner, the image config, its stamps). Both check that
+  # each image binary is byte for byte the dist/ asset built here. The release builds the same
+  # targets from the same make target on the same base tags, and runs only the smoke tier of the
+  # same script on the digests it publishes (scripts/release-images.sh).
+  #
+  # Never skipped on a trusted run: release.yaml gates on ci-result of the exact commit it
+  # releases, and only this job on that commit proves its packaging. The prebuilt targets pull
+  # dhi.io/static, and the controller's dhi.io/rust for its /data stage, so they need a dhi.io
+  # login; the full tier's parity checks build the Go controller image too, until M7.
+  image:
+    needs: credentials
+    if: needs.credentials.outputs.pull == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # What dtolnay/rust-toolchain exported to every later step of the job.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to Docker Hardened Images (dhi.io)
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: dhi.io
+          username: leinardi
+          password: ${{ secrets.DHI_TOKEN }}
+
+      # rust-toolchain.toml names the release, the components and the musl targets.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      # Its own key: the musl targets and the remapped paths build other units than the rust job.
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci
+          key: static
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The SPA the controller embeds, built once by rust-release-binaries (web-build).
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # The versions .mk/rust-release.mk pins (meta/tests/toolchain.rs), as the release.
+      - name: Set up cargo-zigbuild
+        uses: leinardi/gh-composite-actions/setup-zigbuild@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+        with:
+          zig-version: 0.17.0
+          cargo-zigbuild-version: 0.24.0
+
+      # The release's stamps, in the release's format: a version, the commit's first seven
+      # characters and its UTC commit date.
+      - name: Read the stamps
+        id: stamp
+        run: |
+          set -euo pipefail
+          {
+            echo "version=v0.0.0-ci"
+            echo "commit=$(git rev-parse HEAD | cut -c1-7)"
+            echo "date=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)"
+          } >>"${GITHUB_OUTPUT}"
+
+      - name: Build the SPA and the static release binaries
+        env:
+          GIT_VERSION: ${{ steps.stamp.outputs.version }}
+          GIT_COMMIT: ${{ steps.stamp.outputs.commit }}
+          BUILD_DATE: ${{ steps.stamp.outputs.date }}
+        run: |
+          set -euo pipefail
+          make rust-release-dist \
+            GIT_VERSION="${GIT_VERSION}" GIT_COMMIT="${GIT_COMMIT}" BUILD_DATE="${BUILD_DATE}"
+          cat dist/checksums.txt
+
+      # The arm64 images run on the amd64 runner through binfmt emulation. The registered emulator
+      # image is pinned by index digest, because the action's default is the moving `latest` tag.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: tonistiigi/binfmt:latest@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          platforms: arm64
+
+      - name: Build and test the linux/amd64 images (full tier)
+        env:
+          GIT_VERSION: ${{ steps.stamp.outputs.version }}
+          GIT_COMMIT: ${{ steps.stamp.outputs.commit }}
+          BUILD_DATE: ${{ steps.stamp.outputs.date }}
+        run: |
+          set -euo pipefail
+          stamps=(GIT_VERSION="${GIT_VERSION}" GIT_COMMIT="${GIT_COMMIT}" BUILD_DATE="${BUILD_DATE}")
+          make image-build-test "${stamps[@]}" IMAGE_PLATFORM=linux/amd64 IMAGE_TEST_TIER=full
+
+      - name: Build and test the linux/arm64 images (reduced tier, QEMU)
+        env:
+          GIT_VERSION: ${{ steps.stamp.outputs.version }}
+          GIT_COMMIT: ${{ steps.stamp.outputs.commit }}
+          BUILD_DATE: ${{ steps.stamp.outputs.date }}
+        run: |
+          set -euo pipefail
+          stamps=(GIT_VERSION="${GIT_VERSION}" GIT_COMMIT="${GIT_COMMIT}" BUILD_DATE="${BUILD_DATE}")
+          make image-build-test "${stamps[@]}" IMAGE_PLATFORM=linux/arm64 IMAGE_TEST_TIER=reduced
+
   # The agent-compose image's verify stage asserts that the pinned Docker CLI and Compose plugin
   # exist for the target architecture and need no dynamic loader. Nothing else runs it: the release
   # workflow builds images, but a broken pin should fail the pull request that moved it — dependabot
@@ -369,6 +605,10 @@ jobs:
     strategy:
       matrix:
         platform: [linux/amd64, linux/arm64]
+        # The Go image until M7, and the Rust image, which pins the same two tools.
+        dockerfile:
+          - deployments/docker/agent-compose.Dockerfile
+          - deployments/docker/rust/agent-compose.Dockerfile
 
     steps:
       - name: Checkout
@@ -380,11 +620,13 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Verify the pinned Compose tooling for ${{ matrix.platform }}
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
         run: |
           docker buildx build \
             --target verify \
             --platform ${{ matrix.platform }} \
-            -f deployments/docker/agent-compose.Dockerfile \
+            -f "${DOCKERFILE}" \
             --output type=cacheonly \
             .
 
@@ -393,9 +635,10 @@ jobs:
     permissions:
       contents: read
 
-  # govulncheck over every Go package, tests included, and npm audit of web/: the same make target
-  # the dependency-change hooks run, on every pull request and push, so an advisory published
-  # against a dependency nobody has touched since fails here too.
+  # govulncheck over every Go package, tests included, npm audit of web/ and cargo deny over the
+  # Rust workspace: the same make target the dependency-change hooks run, on every pull request
+  # and push, so an advisory published against a dependency nobody has touched since fails here
+  # too.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -421,6 +664,13 @@ jobs:
         with:
           node-version: 24
 
+      # cargo-deny reads the graph through cargo metadata, with the pinned toolchain.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Set up cargo-deny
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+
       - name: Audit the dependencies
         run: make audit-deps
 
@@ -440,12 +690,16 @@ jobs:
       - name: Check the Dockerfile pins
         uses: leinardi/gh-composite-actions/check-pinned-bases@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
-          dockerfiles: deployments/docker/*.Dockerfile
+          dockerfiles: |
+            deployments/docker/*.Dockerfile
+            deployments/docker/rust/*.Dockerfile
           tag-only-images: dhi.io
 
   # The one required check that stands for the rest: GitHub counts a skipped required job as
-  # passing, so this job always runs and decides. On a pull request every needed job must succeed;
-  # on a push or a dispatch the pull-request-only jobs are skipped and the others must succeed.
+  # passing, so this job always runs and decides, and it needs every other job of this file
+  # (meta/tests/workflows.rs). On a pull request every needed job must succeed; on a push or a
+  # dispatch the pull-request-only jobs are skipped and the others must succeed. A fork pull
+  # request's skipped image job fails with its reason.
   ci-result:
     if: always()
     needs:
@@ -459,6 +713,9 @@ jobs:
       - repo-gates
       - go-test
       - go-build
+      - rust
+      - credentials
+      - image
       - compose-tool-pins
       - pinned-bases
       - web
@@ -473,6 +730,12 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          # A fork pull request cannot pull dhi.io: its skipped image job fails with the reason and
+          # the merge path, not as a generic skip.
+          if [[ "$(jq -r '.credentials.outputs.pull // ""' <<<"${NEEDS}")" == "false" ]]; then
+            echo "::error title=Fork pull request::The image job was skipped because a pull request from a fork gets no dhi.io credentials. Merge it through a replacement pull request (docs/release.md)."
+            exit 1
+          fi
           failed="$(jq -r --arg event "${EVENT}" '
             ["actionlint", "pre-commit-hooks", "markdownlint", "shellcheck", "yamllint",
              "conventional-commits"] as $pr_only
