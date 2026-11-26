@@ -278,6 +278,12 @@ bugs, never into a guess.
 - clap's missing-value error (`--config` last) has no usage line, unlike its other errors → do
   not assert one on every refusal. A help request is an `Err` whose `use_stderr()` is false →
   print it on stdout with exit 0. (clap 4.6.7)
+- clap 4 generates `-V`/`--version` once the command has a `version` and
+  `disable_version_flag` is unset, and an explicit `--version` argument beside it is a duplicate
+  long that its debug assertions refuse → keep `disable_version_flag = true` and declare the one
+  flag yourself (`long = "version"`, `ArgAction::Version`, with `version` set on the command),
+  so `-V` stays an unknown argument; a test pins `-V` and `-version` as refused. (clap 4.6.7,
+  runhold finding 221)
 
 - Go's `main` usually ends `os.Exit(1)` on any error `run` returns, configuration errors
   included; only `flag` exits 2, on a bad command line. A Rust port that gives config errors a
@@ -620,6 +626,17 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   on both before blaming the reader, then gather what arrives within a short window (2 ms, capped
   at the frame size) into one message, and keep the per-read test by sending the next chunk after
   the first frame. (Runhold finding 94: 4 of 8 runs overran, 0 of 8 after)
+- A Rust peer that answers sooner than the Go one exposes start-up races the Go pair never lost: a
+  Rust controller that checks agent tokens by SHA-256 (no bcrypt cost) answers the handshake before
+  the agent's Docker probe has run once. A Go probe that starts from a zero snapshot reads its first
+  failed check as no change and fires nothing, so the hello carries the empty snapshot over the
+  startup error and the error waits for the next heartbeat tick; a sample taken on connect finds no
+  reading; and a controller that writes only on a status change never stores an error that arrives
+  after the status → make the probe's first observation a change even when it fails, let what
+  needs the probe wait for its first completed check (bounded, ended with the session), and store
+  whenever the stored pair changes, not only the status. A fix in the Go peer changes the Go build,
+  so it needs the user's approval. Count a mixed cell fixed only after ten runs in a row. (runhold
+  findings 195, 218 and 227: 6 to 7 failures in 10 on rust-controller/go-agent, none in 10 after)
 - A blocked signal mask is per thread and inherited only by threads created later → block
   SIGTERM and SIGINT just before building the runtime, after anything that must not inherit it,
   and only on the path that serves. Go's `net.Listen` on a wildcard host is dual stack → bind
@@ -786,6 +803,35 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   `make run` refuse `test_binary: unknown key` → pass a suite's settings as a prefix of its own
   commands (`$(SUITE_ENV) cargo test …`), never `export` them globally; target-specific `export`
   works too but checkmake reads repeated lines as duplicate targets. (Runhold finding 96)
+- The same refusal catches make-common's stamps: `RUST_STAMP_PREFIX := RUNHOLD` makes `rust-run`
+  run `cargo run` under `RUNHOLD_VERSION`, `RUNHOLD_COMMIT` and `RUNHOLD_DATE`, which the binary
+  inherits and refuses (`commit: unknown key`), and a run recipe that exports the version stamp for
+  its cargo builds leaks it to the binaries it then starts → start each binary under `env -u` for
+  every stamp variable, pinned by a meta-test that reads the started binary's environment through
+  the real recipe, with a control that drops the `env -u`. (Runhold finding 225: `make run
+  CONTROLLER_IMPL=rust` stopped at `version: unknown key`)
+- make-common's `BUILD_DATE ?= $(shell date …)` is recursive, so every expansion reads the clock:
+  `image.mk` expands it once per image, and a parallel run whose targets build a shared image twice
+  (`make -j3 image-build-test`, each agent's full tier building the prebuilt controller) stamps one
+  tag with two dates a second apart → take it once per make run (`BUILD_DATE := $(BUILD_DATE)`
+  after the includes; a command-line value still wins), held by a dry run with a `date` stub that
+  moves a second per call. (Runhold finding 228)
+- droast's DF074 (the OCI labels) reads only the default target's own stage, not what it inherits,
+  so labels moved into a `base` stage that the `prebuilt` and `runtime` targets share fail the
+  hook on `FROM base AS runtime` → repeat the labels in each target (BitGauge), or keep them in
+  `base` with `# droast ignore=DF074` and its reason on each target and a meta-test that the labels
+  live in `base` alone. (Runhold finding 226)
+- A shared make target that gains a Rust tool (`audit-deps` running `cargo-deny`) breaks every CI
+  job that calls it but sets up only Go and Node, and a disabled workflow shows nothing → a
+  meta-test that each job running the target sets up every tool the target runs, shown failing on
+  a job that lacked one. (Runhold finding 233: three jobs) Moving the cargo hooks into a
+  `pre-commit-all` job has the same shape: a hook it skips must run in a job `ci-result` needs
+  (rust-common's `CiGates`), and `sqlx-prepare-check` needs a sqlx-cli of the locked sqlx's
+  version, which a meta-test reads from `Cargo.lock` (local 0.9.0 against the lock's 0.9.1).
+  (Runhold finding 238)
+- A vacuous-flag scan's `\bif:` matches rust-cache's `save-if: false` after the hyphen → allowlist
+  that line with its reason, as BitGauge does, rather than loosening the pattern, and keep the
+  allowance's own control. (Runhold finding 234)
 - Version stamps via `option_env!` make a golden test need a stamped build → build a stamped copy
   once into `CARGO_TARGET_TMPDIR` behind a `OnceLock`, not in the shared target dir. (11 s once)
 - **Calibration:** an MQTT controller: Go 12 MB binary, 18 MB RSS; Rust 4.9–6.3 MB, about 5 MB.
