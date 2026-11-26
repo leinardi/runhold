@@ -21,6 +21,7 @@ package dockerfiles_test
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,12 +88,28 @@ func TestEveryBaseIsPinned(t *testing.T) {
 	t.Parallel()
 
 	for _, path := range pinnedDockerfiles {
+		var earlier []string
+
 		for _, stage := range parseStages(t, path) {
-			if problem := basePinProblem(stage.Image); problem != "" {
+			if problem := stageBaseProblem(stage.Image, earlier); problem != "" {
 				t.Errorf("%s: stage %q starts from %q: %s", path, stage.Name, stage.Image, problem)
 			}
+
+			earlier = append(earlier, stage.Name)
 		}
 	}
+}
+
+// stageBaseProblem says what is wrong with a stage's base, or nothing: an earlier stage of the
+// same file and the empty scratch image pull nothing, so they need no pin (a Rust target is FROM
+// its base stage, and the dist stage, which the build replaces with the dist context, FROM
+// scratch); any other base is held to basePinProblem.
+func stageBaseProblem(image string, earlier []string) string {
+	if image == "scratch" || (image != "" && slices.Contains(earlier, image)) {
+		return ""
+	}
+
+	return basePinProblem(image)
 }
 
 // basePinProblem says what is wrong with how a base reference is pinned, or nothing.
@@ -171,6 +188,28 @@ func TestParseRejectsWhatTheAssertionsMustNotMiss(t *testing.T) {
 	} {
 		if problem := basePinProblem(image); problem != "" {
 			t.Errorf("%q is refused: %s", image, problem)
+		}
+	}
+
+	// An earlier stage and scratch need no pin; a stage named only later, another file's stage, or
+	// an empty name is still a reference to pull.
+	for name, tc := range map[string]struct {
+		image   string
+		earlier []string
+	}{
+		"a later stage":            {"base", nil},
+		"another stage's name":     {"base", []string{"build"}},
+		"an unnamed earlier stage": {"", []string{""}},
+		"scratch with a tag":       {"scratch:1", nil},
+	} {
+		if stageBaseProblem(tc.image, tc.earlier) == "" {
+			t.Errorf("%s (%q after %q) passes as pinned", name, tc.image, tc.earlier)
+		}
+	}
+
+	for _, image := range []string{"scratch", "base"} {
+		if problem := stageBaseProblem(image, []string{"build", "base"}); problem != "" {
+			t.Errorf("%q after the stages build and base is refused: %s", image, problem)
 		}
 	}
 

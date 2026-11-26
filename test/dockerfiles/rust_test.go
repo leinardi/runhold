@@ -342,30 +342,32 @@ func TestReincludedReadsTheRulesInOrder(t *testing.T) {
 	}
 }
 
+// rustControllerDataCopy is the one line the Rust controller's base stage writes differently from
+// the Go runtime stage: the empty state directory comes from the data stage, which compiles
+// nothing, so the prebuilt target never runs the build stage.
+var rustControllerDataCopy = map[string]string{
+	"COPY --from=build --chown=65532:65532 /out/data /data": "COPY --from=data " +
+		"--chown=65532:65532 /out/data /data",
+}
+
 // TestRustControllerKeepsTheGoConventions: the Rust controller image replaces the Go one at the
-// cutover, and a deployment must not notice. Its runtime stage is the Go controller's instruction
-// for instruction (the user, the state directory and its ownership, the database path, the volume,
-// the labels and the entrypoint), only the stage name differing, and it builds the SPA with the Go file's own web stage, so both images embed the same UI from the
-// same tree. The FROM of the runtime stage is compared too: both controllers run on one base.
+// cutover, and a deployment must not notice. Both its targets run the Go controller's runtime
+// stage instruction for instruction (the user, the state directory and its ownership, the database
+// path, the volume, the labels and the entrypoint), only the binary's source and the state
+// directory's source stage differing (assertRustShipsTheGoRuntime), and it builds the SPA with the
+// Go file's own web stage, so both images embed the same UI from the same tree. The base image is
+// compared too: both controllers run on one base.
 func TestRustControllerKeepsTheGoConventions(t *testing.T) {
 	t.Parallel()
 
-	goRuntime := runtimeStageOf(t, controllerDockerfile)
-	rustRuntime := runtimeStageOf(t, rustControllerDockerfile)
-
-	if goRuntime.Image != rustRuntime.Image {
-		t.Errorf("%s runs on %q, %s on %q", rustControllerDockerfile, rustRuntime.Image,
-			controllerDockerfile, goRuntime.Image)
+	if goBase, rustBase := runtimeFrom(t, controllerDockerfile),
+		runtimeFrom(t, rustControllerDockerfile); goBase != rustBase {
+		t.Errorf("%s runs on %q, %s on %q", rustControllerDockerfile, rustBase,
+			controllerDockerfile, goBase)
 	}
 
-	goLines := runtimeStage(t, controllerDockerfile)
-	rustLines := runtimeStage(t, rustControllerDockerfile)
-
-	if strings.Join(goLines, "\n") != strings.Join(rustLines, "\n") {
-		t.Errorf("the controller runtime stages differ.\n\n%s:\n%s\n\n%s:\n%s",
-			controllerDockerfile, strings.Join(goLines, "\n"), rustControllerDockerfile,
-			strings.Join(rustLines, "\n"))
-	}
+	assertRustShipsTheGoRuntime(t, controllerDockerfile, rustControllerDockerfile,
+		rustControllerDataCopy)
 
 	goWeb := namedStageLines(t, controllerDockerfile, "web")
 	rustWeb := namedStageLines(t, rustControllerDockerfile, "web")

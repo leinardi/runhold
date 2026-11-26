@@ -18,16 +18,20 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# Adapted from bitgauge/deployments/docker/Dockerfile at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+# Adapted from bitgauge/deployments/docker/Dockerfile at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# The Rust port's controller image (docs/rust-port.md; M5 decision 2): the runtime target only,
-# with the SPA and the binary built here. It is the Go controller image
-# (deployments/docker/controller.Dockerfile) with its Go build stage replaced by the Rust agent
-# image's (rust/agent.Dockerfile): the web stage is the Go file's, and the runtime stage is the Go
-# file's too, so the user, the state directory, the database path, the volume and the entrypoint
-# are the ones a deployment already relies on. The prebuilt target, byte identity with dist/, CI
-# and the release come with M6. Built from the repository root, with this file's own
-# .dockerignore beside it, which BuildKit reads in place of the root one.
+# The Rust port's controller image (docs/rust-port.md; M5 decision 2), with two targets on one base
+# stage: prebuilt, which CI tests and the release ships, COPYs the release asset
+# controller-<os>-<arch> unchanged from the dist build context (make image-build-prebuilt), and
+# compiles nothing; runtime, the default, builds the SPA and the binary here, for a local build.
+# Only the prebuilt image is held to dist/ byte for byte (the image tests' smoke tier); the runtime
+# image is held to its own --target build export (make rust-controller-image-check), and nothing
+# claims that it equals dist/ (M6 decision 7). The web stage is the Go controller image's
+# (deployments/docker/controller.Dockerfile), the build stage the Rust agent image's
+# (rust/agent.Dockerfile), and the base stage the Go file's runtime stage without its binary, so
+# the user, the state directory, the database path, the volume and the entrypoint are the ones a
+# deployment already relies on. Built from the repository root, with this file's own .dockerignore
+# beside it, which BuildKit reads in place of the root one.
 #
 # The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
 # ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into
@@ -141,9 +145,8 @@ COPY --from=web /src/web/dist ./web/dist
 # /src already, the cargo home becomes /cargo, and the toolchain's rust-src, when the image has it,
 # the /rustc/<commit> the standard library was built with. RUSTFLAGS is set, not inherited, and
 # with --target cargo applies it to the binary and not to build scripts. RUNHOLD_VERSION is the one
-# stamp the controller reads (runhold_protocol::buildinfo); Go's commit and date stamps have no
-# reader in it yet. The empty data directory is created in the same layer, because the runtime base
-# has no shell to mkdir with, and its ownership is what a COPY --chown in the runtime stage carries.
+# stamp the controller reads (runhold_protocol::buildinfo); the commit and the date are the image's
+# labels, in the base stage.
 RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=locked \
 	--mount=type=cache,target=/root/.cargo/git,id=cargo-git,sharing=locked \
 	--mount=type=cache,target=/src/target,id=runhold-controller-cargo-target-${TARGETARCH} \
@@ -153,20 +156,43 @@ RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=lo
 	&& RUSTFLAGS="--remap-path-prefix=/root/.cargo=/cargo --remap-path-prefix=${rust_src}=/rustc/${rustc_hash}" \
 		RUNHOLD_VERSION="${VERSION}" \
 		cargo zigbuild --release --locked --target "${triple}" -p runhold-controller --bin controller \
-	&& mkdir -p /out/data \
+	&& mkdir -p /out \
 	&& cp "target/${triple}/release/controller" /out/controller
 
 ########################
-# runtime: dhi.io hardened static base (distroless-style, no shell). The binary is linked
-# statically against musl, so no libc is required. Every instruction below is the Go controller
-# image's (test/dockerfiles compares them), so a deployment cannot tell the two images apart by
-# their user, state directory, database path, volume or entrypoint.
+# data: the empty state directory the base stage owns to the image's user. The base has no shell
+# to mkdir with, so the directory is made here and copied with --chown. A stage of its own, which
+# compiles nothing, so the prebuilt target never runs the web or the build stage. On the builder
+# image the build stage already pulls, so it adds no base; the directory is the same on every
+# platform, so it is made on the build platform.
 ########################
-FROM dhi.io/static:20250419 AS runtime
+FROM --platform=$BUILDPLATFORM dhi.io/rust:1.98.1-debian13-dev AS data
+# The builder's release, declared in every stage on it (test/dockerfiles holds them to one value).
+ARG RUST_VERSION=1.98.1
+RUN mkdir -p /out/data
+
+########################
+# dist: the prebuilt target's binaries. Empty here: make image-build-prebuilt replaces this stage
+# with the dist directory (--build-context dist=dist), which holds the release assets
+# <bin>-<os>-<arch> that make rust-release-binaries writes, the controller's with the SPA embedded.
+# Without that context the prebuilt target fails on the missing file instead of pulling anything.
+########################
+FROM scratch AS dist
+
+########################
+# base: dhi.io hardened static base (distroless-style, no shell), shared by both targets. The
+# binary is linked statically against musl, so no libc is required. Every instruction below is the
+# Go controller image's runtime stage, but for its binary, which each target adds, and the state
+# directory's source stage (test/dockerfiles compares them), so a deployment cannot tell the two
+# images apart by their user, state directory, database path, volume, labels or entrypoint.
+########################
+FROM dhi.io/static:20250419 AS base
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
 
+# The labels carry the same stamps as the binary: the version it reports, and the commit and the
+# date it was built from, which only the labels carry.
 LABEL org.opencontainers.image.title="runhold-controller" \
 	org.opencontainers.image.description="IaC-safe Docker Swarm and Compose runtime console — controller component" \
 	org.opencontainers.image.source="https://github.com/leinardi/runhold" \
@@ -175,12 +201,10 @@ LABEL org.opencontainers.image.title="runhold-controller" \
 	org.opencontainers.image.created="${DATE}" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
 
-COPY --from=build /out/controller /usr/local/bin/controller
-
 # The state directory, owned by the unprivileged user the image runs as. An empty directory copied
 # with --chown is the only way to own a path on a base with no shell; a fresh volume mounted over it
 # inherits this ownership, which is what lets the controller create its database at all.
-COPY --from=build --chown=65532:65532 /out/data /data
+COPY --from=data --chown=65532:65532 /out/data /data
 
 # The database lives at an absolute path inside the image because the configuration default is the
 # relative `runhold.db`, which would resolve against the working directory — read-only for this
@@ -194,7 +218,23 @@ VOLUME ["/data"]
 
 # Spelled out rather than inherited: the base's default user is this same unprivileged identity, but
 # the controller's security posture must not depend on a base image's default, and the group matters
-# too — it is what an operator chowns an existing root-owned volume to.
+# too — it is what an operator chowns an existing root-owned volume to. Both targets inherit it.
 USER 65532:65532
 
 ENTRYPOINT ["/usr/local/bin/controller"]
+
+########################
+# prebuilt: the release asset of the target platform, from the dist context, as the binary.
+########################
+FROM base AS prebuilt
+ARG TARGETOS
+ARG TARGETARCH
+COPY --from=dist --chmod=0755 controller-${TARGETOS}-${TARGETARCH} /usr/local/bin/controller
+
+########################
+# runtime (default, and last: make docker-build passes no --target): the binary the build stage
+# compiled, with the SPA the web stage built.
+########################
+# droast ignore=DF074 reason="the labels are the base stage's, which this target inherits (meta/tests/dockerfiles.rs)"
+FROM base AS runtime
+COPY --from=build /out/controller /usr/local/bin/controller

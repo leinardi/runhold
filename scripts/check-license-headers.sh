@@ -91,9 +91,20 @@ EXEMPT_PATHS=(
 )
 
 # The shared make fragments, read from the Makefile so the list cannot drift from what the
-# bootstrap actually fetches.
+# bootstrap actually fetches: the value of MK_COMMON_FILES :=, over its backslash continuation
+# lines too, as make reads it.
 mk_common_files() {
-	sed -n 's/^MK_COMMON_FILES[[:space:]]*:=[[:space:]]*//p' Makefile
+	awk '
+		/^MK_COMMON_FILES[[:space:]]*:=/ {
+			sub(/^MK_COMMON_FILES[[:space:]]*:=[[:space:]]*/, "")
+			reading = 1
+		}
+		reading {
+			more = sub(/\\$/, "")
+			printf "%s ", $0
+			if (!more) exit
+		}
+	' Makefile
 }
 
 is_governed() {

@@ -42,9 +42,12 @@ const (
 	// rustPluginSource declares the Rust agent's compose::probe::DEFAULT_PLUGIN_PATH.
 	rustPluginSource = "../../crates/runhold-agent/src/compose/probe/plugin.rs"
 
-	// rustRuntimeStage is the target a Rust Dockerfile ships. Named, unlike the Go files' final
-	// stage, because the release's prebuilt target joins it in M6.
-	rustRuntimeStage = "runtime"
+	// rustRuntimeStage is the default target of a Rust Dockerfile, the one make docker-build
+	// builds: named, unlike the Go files' final stage, because the prebuilt target, which the
+	// release ships, sits beside it. Both are FROM rustBaseStage and add only their binary.
+	rustRuntimeStage  = "runtime"
+	rustPrebuiltStage = "prebuilt"
+	rustBaseStage     = "base"
 )
 
 // agentImages is one agent image and its Compose variant, and where that agent resolves the
@@ -235,8 +238,8 @@ func TestAgentComposeRuntimeHasNoShell(t *testing.T) {
 
 // TestRustAgentImagesKeepTheGoConventions: the Rust images replace the Go ones at the cutover, and
 // a deployment must not notice: the same user, entrypoint, binary and plugin paths, and labels.
-// The shipped stages are compared instruction for instruction; only the Rust files' stage name
-// differs, and the FROM is not compared here.
+// Both Rust targets are compared with the Go runtime stage instruction for instruction
+// (assertRustShipsTheGoRuntime); the base image is TestAgentComposeRuntimeHasNoShell's.
 func TestRustAgentImagesKeepTheGoConventions(t *testing.T) {
 	t.Parallel()
 
@@ -244,21 +247,30 @@ func TestRustAgentImagesKeepTheGoConventions(t *testing.T) {
 		agentDockerfile:        rustAgentDockerfile,
 		agentComposeDockerfile: rustAgentComposeDockerfile,
 	} {
-		goLines := runtimeStage(t, goFile)
-		rustLines := runtimeStage(t, rustFile)
-
-		if strings.Join(goLines, "\n") != strings.Join(rustLines, "\n") {
-			t.Errorf("the runtime stages differ.\n\n%s:\n%s\n\n%s:\n%s",
-				goFile, strings.Join(goLines, "\n"), rustFile, strings.Join(rustLines, "\n"))
-		}
+		assertRustShipsTheGoRuntime(t, goFile, rustFile, nil)
 	}
 }
 
-// runtimeFrom returns the base image of the stage the image actually ships.
+// runtimeFrom returns the base image of the stage the image actually ships, followed through the
+// file's own stages to the external image it starts from: a Rust target is FROM its base stage.
 func runtimeFrom(t *testing.T, path string) string {
 	t.Helper()
 
-	return runtimeStageOf(t, path).Image
+	stages := parseStages(t, path)
+	image := runtimeStageOf(t, path).Image
+
+	for range stages {
+		found := namedStages(stages, image)
+		if len(found) != 1 {
+			return image
+		}
+
+		image = found[0].Image
+	}
+
+	t.Fatalf("%s: the stages' FROM lines form a cycle at %q", path, image)
+
+	return ""
 }
 
 // runtimeStageOf returns the stage the image actually ships.
@@ -400,7 +412,7 @@ func TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt(t *testing.T) {
 			t.Parallel()
 
 			want := pair.pluginPath(t)
-			runtime := runtimeStage(t, pair.compose)
+			runtime := shippedLines(t, pair.compose)
 
 			for _, line := range runtime {
 				if strings.HasPrefix(line, "COPY ") && strings.HasSuffix(line, " "+want) {
@@ -440,4 +452,119 @@ func runtimeStage(t *testing.T, path string) []string {
 	t.Helper()
 
 	return instructionLines(runtimeStageOf(t, path))
+}
+
+// shippedLines returns what the shipped image runs: a Go file's runtime stage, or a Rust file's
+// base stage followed by its runtime target's own instructions.
+func shippedLines(t *testing.T, path string) []string {
+	t.Helper()
+
+	if !strings.Contains(path, "/docker/rust/") {
+		return runtimeStage(t, path)
+	}
+
+	base := namedStages(parseStages(t, path), rustBaseStage)
+	if len(base) != 1 {
+		t.Fatalf("%s: expected exactly one %q stage, found %d", path, rustBaseStage, len(base))
+	}
+
+	return append(instructionLines(base[0]), runtimeStage(t, path)...)
+}
+
+// goBinaryCopy is the Go runtime stage's COPY of the binary its build stage compiled.
+var goBinaryCopy = regexp.MustCompile(`^COPY --from=build /out/(controller|agent) (/\S+)$`)
+
+// goRuntimeWithoutBinary splits a Go runtime stage into its one COPY of the build stage's binary
+// and the rest, each line of substitutions (Go line to Rust line) replaced, each used once.
+func goRuntimeWithoutBinary(
+	t *testing.T, goFile string, substitutions map[string]string,
+) (rest, binaryCopy []string) {
+	t.Helper()
+
+	used := map[string]bool{}
+
+	for _, line := range runtimeStage(t, goFile) {
+		if goBinaryCopy.MatchString(line) {
+			binaryCopy = append(binaryCopy, line)
+
+			continue
+		}
+
+		if rust, ok := substitutions[line]; ok {
+			used[line] = true
+			line = rust
+		}
+
+		rest = append(rest, line)
+	}
+
+	if len(binaryCopy) != 1 {
+		t.Fatalf("%s: the runtime stage copies %d binaries from the build stage, want one: %v",
+			goFile, len(binaryCopy), binaryCopy)
+	}
+
+	for line := range substitutions {
+		if !used[line] {
+			t.Errorf("%s: the runtime stage has no %q to substitute", goFile, line)
+		}
+	}
+
+	return rest, binaryCopy
+}
+
+// assertRustShipsTheGoRuntime checks a Rust Dockerfile's two targets against the Go file's runtime
+// stage. The base stage is the Go runtime stage instruction for instruction, without the binary
+// and with substitutions applied (goRuntimeWithoutBinary); the runtime target, FROM base, adds
+// exactly the Go stage's COPY of the binary; and the prebuilt target, FROM base, adds exactly the
+// release asset of the target platform, from the dist context, at the same path. So both targets
+// run what the Go image runs, the binary's source alone differing.
+func assertRustShipsTheGoRuntime(
+	t *testing.T, goFile, rustFile string, substitutions map[string]string,
+) {
+	t.Helper()
+
+	goBase, binaryCopy := goRuntimeWithoutBinary(t, goFile, substitutions)
+	match := goBinaryCopy.FindStringSubmatch(binaryCopy[0])
+
+	stages := parseStages(t, rustFile)
+
+	base := namedStages(stages, rustBaseStage)
+	if len(base) != 1 {
+		t.Fatalf("%s: expected exactly one %q stage, found %d", rustFile, rustBaseStage, len(base))
+	}
+
+	if rustBase := instructionLines(base[0]); strings.Join(goBase, "\n") !=
+		strings.Join(rustBase, "\n") {
+		t.Errorf("the %q stage is not the Go runtime stage without its binary.\n\n%s:\n%s\n\n"+
+			"%s:\n%s", rustBaseStage, goFile, strings.Join(goBase, "\n"), rustFile,
+			strings.Join(rustBase, "\n"))
+	}
+
+	targets := map[string][]string{
+		rustRuntimeStage: binaryCopy,
+		rustPrebuiltStage: {
+			"ARG TARGETOS",
+			"ARG TARGETARCH",
+			"COPY --from=dist --chmod=0755 " + match[1] + "-${TARGETOS}-${TARGETARCH} " + match[2],
+		},
+	}
+
+	for name, want := range targets {
+		found := namedStages(stages, name)
+		if len(found) != 1 {
+			t.Errorf("%s: expected exactly one %q stage, found %d", rustFile, name, len(found))
+
+			continue
+		}
+
+		if found[0].Image != rustBaseStage {
+			t.Errorf("%s: the %q target is FROM %q, want FROM %s", rustFile, name, found[0].Image,
+				rustBaseStage)
+		}
+
+		if got := instructionLines(found[0]); strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("%s: the %q target runs:\n%s\n\nwant:\n%s", rustFile, name,
+				strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
 }

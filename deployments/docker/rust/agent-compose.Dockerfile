@@ -18,13 +18,16 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# Adapted from bitgauge/deployments/docker/Dockerfile at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+# Adapted from bitgauge/deployments/docker/Dockerfile at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# A Rust port agent image (docs/rust-port.md; M3 decision 7): the runtime target only, with the
-# binary compiled here. The prebuilt target, byte identity with dist/, CI and the release come with
-# M6. Built from the repository root, with this file's own .dockerignore beside it, which BuildKit
-# reads in place of the root one: the root one keeps the host's target/ in the context and is
-# written for the Go images.
+# A Rust port agent image (docs/rust-port.md; M3 decision 7), with two targets on one base stage:
+# prebuilt, which CI tests and the release ships, COPYs the release asset agent-<os>-<arch>
+# unchanged from the dist build context (make image-build-prebuilt), and compiles nothing; runtime,
+# the default, compiles the binary here, for a local build. Only the prebuilt image is held to
+# dist/ byte for byte (the image tests' smoke tier), and nothing claims that the runtime image
+# equals dist/ (M6 decision 7). Built from the repository root, with this file's own .dockerignore
+# beside it, which BuildKit reads in place of the root one: the root one keeps the host's target/
+# in the context and is written for the Go images.
 #
 # The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
 # ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into
@@ -127,7 +130,7 @@ COPY . .
 # home becomes /cargo, and the toolchain's rust-src, when the image has it, the /rustc/<commit> the
 # standard library was built with. RUSTFLAGS is set, not inherited, and with --target cargo applies
 # it to the binary and not to build scripts. RUNHOLD_VERSION is the one stamp the agent reads
-# (crates/runhold-agent/src/buildinfo.rs); Go's commit and date stamps have no reader in it yet.
+# (runhold_protocol::buildinfo); the commit and the date are the image's labels, in the base stage.
 RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=locked \
 	--mount=type=cache,target=/root/.cargo/git,id=cargo-git,sharing=locked \
 	--mount=type=cache,target=/src/target,id=runhold-cargo-target-${TARGETARCH} \
@@ -209,17 +212,28 @@ RUN set -eu; \
 	done
 
 ########################
-# runtime: dhi.io hardened static base (distroless-style, no shell). The agent is linked
-# statically against musl, and both tools are static Go builds, so no libc is required. The user,
-# labels, paths and entrypoint are the Go agent-compose image's; the entrypoint passes no flag, so
-# the Rust binary's own command line (`--config`, long flags only: docs/rust-port.md, difference 2)
-# is the operator's command.
+# dist: the prebuilt target's binaries. Empty here: make image-build-prebuilt replaces this stage
+# with the dist directory (--build-context dist=dist), which holds the release assets
+# <bin>-<os>-<arch> that make rust-release-binaries writes. Without that context the prebuilt
+# target fails on the missing file instead of pulling anything.
 ########################
-FROM dhi.io/static:20250419 AS runtime
+FROM scratch AS dist
+
+########################
+# base: dhi.io hardened static base (distroless-style, no shell), shared by both targets, with the
+# two verified tools; it compiles nothing. The agent is linked statically against musl, and both
+# tools are static Go builds, so no libc is required. The user, labels, paths and entrypoint are
+# the Go agent-compose image's runtime stage, whose binary each target adds (test/dockerfiles
+# compares them); the entrypoint passes no flag, so the Rust binary's own command line
+# (`--config`, long flags only: docs/rust-port.md, difference 2) is the operator's command.
+########################
+FROM dhi.io/static:20250419 AS base
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
 
+# The labels carry the same stamps as the binary: the version it reports, and the commit and the
+# date it was built from, which only the labels carry.
 LABEL org.opencontainers.image.title="runhold-agent-compose" \
 	org.opencontainers.image.description="IaC-safe Docker Swarm and Compose runtime console — node agent with the Docker CLI and Compose v2 plugin" \
 	org.opencontainers.image.source="https://github.com/leinardi/runhold" \
@@ -227,8 +241,6 @@ LABEL org.opencontainers.image.title="runhold-agent-compose" \
 	org.opencontainers.image.revision="${COMMIT}" \
 	org.opencontainers.image.created="${DATE}" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
-
-COPY --from=build /out/agent /usr/local/bin/agent
 
 # From the verify stage, so what ships is exactly what was checked. The plugin path is the one the
 # agent resolves first (compose::probe::DEFAULT_PLUGIN_PATH).
@@ -239,6 +251,23 @@ COPY --from=verify /verified/cli-plugins/docker-compose /usr/local/lib/docker/cl
 # additionally requires the project's files mounted at the same absolute path the controller was
 # configured with — see docs/features/deployment-example.md.
 
+# Root, for the socket; both targets inherit it.
 # droast ignore=DF002 reason="the agent needs the host Docker socket and the Compose project files"
 USER 0
 ENTRYPOINT ["/usr/local/bin/agent"]
+
+########################
+# prebuilt: the release asset of the target platform, from the dist context, as the binary.
+########################
+FROM base AS prebuilt
+ARG TARGETOS
+ARG TARGETARCH
+COPY --from=dist --chmod=0755 agent-${TARGETOS}-${TARGETARCH} /usr/local/bin/agent
+
+########################
+# runtime (default, and last: make docker-build passes no --target): the binary the build stage
+# compiled.
+########################
+# droast ignore=DF074 reason="the labels are the base stage's, which this target inherits (meta/tests/dockerfiles.rs)"
+FROM base AS runtime
+COPY --from=build /out/agent /usr/local/bin/agent

@@ -79,11 +79,16 @@ fn hash_commented(body: &str) -> String {
 /// `MK_COMMON_FILES` from (both with their headers) and `files`, all staged: the script checks
 /// what git tracks. Whether it passed, and its output.
 fn checked(files: &[(&str, &str)]) -> (bool, String) {
+    checked_with_makefile("MK_COMMON_FILES := help.mk\n", files)
+}
+
+/// [`checked`], with `makefile` as the Makefile's body after its header.
+fn checked_with_makefile(makefile: &str, files: &[(&str, &str)]) -> (bool, String) {
     let scratch = ScratchRepo::new();
     let script = std::fs::read_to_string(repo_root().join("scripts/check-license-headers.sh"))
         .unwrap_or_else(|error| panic!("read the licence-header script: {error}"));
     scratch.write("scripts/check-license-headers.sh", &script);
-    scratch.write("Makefile", &hash_commented("MK_COMMON_FILES := help.mk\n"));
+    scratch.write("Makefile", &hash_commented(makefile));
     for (name, content) in files {
         scratch.write(name, content);
     }
@@ -191,6 +196,33 @@ fn a_provenance_line_has_the_required_shape() {
     );
     let toml = hash_commented(&format!("# {GOOD_PROVENANCE}\n"));
     assert_passes(&[("Cargo.toml", &toml)], "a good line in a # comment");
+}
+
+/// The make-common files are exempt, and the Makefile's `MK_COMMON_FILES` names them over its
+/// continuation lines too (the release files are on the second line); a fragment it does not name,
+/// or one named only by another variable, needs the header.
+#[test]
+fn the_make_common_files_are_read_over_continuation_lines() {
+    let fragment = "ifndef X\nendif\n";
+    let continued = "MK_COMMON_FILES := help.mk \\\n                   image.mk\n";
+    let (passed, output) = checked_with_makefile(continued, &[(".mk/image.mk", fragment)]);
+    assert!(
+        passed,
+        "a fragment named on a continuation line is checked\n{output}"
+    );
+    let (passed, output) = checked_with_makefile(continued, &[(".mk/local.mk", fragment)]);
+    assert!(
+        !passed && output.contains(".mk/local.mk"),
+        "a fragment the list does not name passes\n{output}"
+    );
+    let (passed, output) = checked_with_makefile(
+        "MK_COMMON_FILES := help.mk\nMK_LOCAL_FILES := image.mk\n",
+        &[(".mk/image.mk", fragment)],
+    );
+    assert!(
+        !passed && output.contains(".mk/image.mk"),
+        "a fragment named after the list ended passes\n{output}"
+    );
 }
 
 /// The control that the Go side did not move: a Go source still needs the header.

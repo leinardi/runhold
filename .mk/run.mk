@@ -67,11 +67,17 @@ endif
 
 # A Rust build make run starts is stamped as the Go binaries are (GO_LDFLAGS), so the dev stack
 # reports the git version rather than devel. Exported for the whole invocation, since a
-# target-specific variable would define the build targets a second time in this file; only when
-# a Rust binary is run, so the integration suites' unstamped builds are not rebuilt otherwise.
+# target-specific or pattern-specific variable would name the build targets a second time in this
+# file, which checkmake refuses; only when a Rust binary is run, so the integration suites'
+# unstamped builds are not rebuilt otherwise.
 ifneq ($(filter rust,$(CONTROLLER_IMPL) $(AGENT_IMPL)),)
 export RUNHOLD_VERSION := $(GIT_VERSION)
 endif
+
+# The binaries run's recipe starts get none of the stamps, whoever exported them (the export
+# above, rust.mk's RUST_STAMP_PREFIX, the caller's environment): both refuse an unknown RUNHOLD_*
+# variable (difference 13), and the stamps are read when a binary is built, never when it runs.
+RUN_UNSTAMPED := env -u RUNHOLD_VERSION -u RUNHOLD_COMMIT -u RUNHOLD_DATE
 
 .PHONY: run
 run: build $(RUN_CONTROLLER_BUILD) $(RUN_AGENT_BUILD) ## Build the SPA, the controller and the agent, then start the dev stack (CONTROLLER_IMPL=rust and AGENT_IMPL=rust for the Rust builds; Ctrl+C stops both)
@@ -81,12 +87,14 @@ run: build $(RUN_CONTROLLER_BUILD) $(RUN_AGENT_BUILD) ## Build the SPA, the cont
 	rm -rf "$$DATA_DIR" "$$CTRL_DATA_DIR"; \
 	mkdir -p "$$DATA_DIR" "$$CTRL_DATA_DIR"; \
 	echo "Runhold dev stack — http://localhost:8080  (Ctrl+C to stop)"; \
+	$(RUN_UNSTAMPED) \
 	RUNHOLD_LOG__LEVEL=debug \
 	RUNHOLD_AUTH__MODE=none \
 	RUNHOLD_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
 	RUNHOLD_DB__PATH="$$CTRL_DATA_DIR/runhold.db" \
 	  "$(RUN_CONTROLLER_BINARY)" & CTRL_PID=$$!; \
 	sleep 1; \
+	$(RUN_UNSTAMPED) \
 	RUNHOLD_LOG__LEVEL=debug \
 	RUNHOLD_CONTROLLER__URL=ws://localhost:8080 \
 	RUNHOLD_CONTROLLER__BOOTSTRAP_TOKEN=$$TOKEN \
