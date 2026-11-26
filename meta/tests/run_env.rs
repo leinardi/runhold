@@ -232,3 +232,38 @@ fn run_leaves_the_builds_unstamped_without_a_rust_binary() {
         );
     }
 }
+
+/// make-common's `rust-run` compiles the stamps in and, with `RUST_RUN_UNSTAMPED`, starts its
+/// binary through a runner that removes them from its environment.
+#[test]
+fn rust_run_starts_its_binary_unstamped() {
+    let scratch = tempfile::tempdir().unwrap_or_else(|error| panic!("scratch dir: {error}"));
+    let recipe = make(scratch.path(), &["-n", "rust-run"], &[]);
+    let runner = format!("env -u {}", STAMPS.join(" -u "));
+    assert!(
+        recipe.contains(&runner),
+        "rust-run has no unstamping runner:\n{recipe}"
+    );
+    for stamp in STAMPS {
+        assert!(
+            recipe.contains(&format!("{stamp}=")),
+            "rust-run does not stamp {stamp}:\n{recipe}"
+        );
+    }
+}
+
+/// Control: with `RUST_RUN_UNSTAMPED` empty, `rust-run` sets no runner, so the check above would
+/// see a Makefile that dropped the setting.
+#[test]
+fn rust_run_without_the_setting_keeps_the_stamps() {
+    let scratch = tempfile::tempdir().unwrap_or_else(|error| panic!("scratch dir: {error}"));
+    let recipe = make(
+        scratch.path(),
+        &["-n", "rust-run", "RUST_RUN_UNSTAMPED="],
+        &[],
+    );
+    assert!(
+        !recipe.contains("env -u RUNHOLD_VERSION"),
+        "a runner without the setting:\n{recipe}"
+    );
+}

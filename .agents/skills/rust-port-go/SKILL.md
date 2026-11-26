@@ -808,14 +808,16 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
   inherits and refuses (`commit: unknown key`), and a run recipe that exports the version stamp for
   its cargo builds leaks it to the binaries it then starts → start each binary under `env -u` for
   every stamp variable, pinned by a meta-test that reads the started binary's environment through
-  the real recipe, with a control that drops the `env -u`. (Runhold finding 225: `make run
-  CONTROLLER_IMPL=rust` stopped at `version: unknown key`)
+  the real recipe, with a control that drops the `env -u`; for `rust-run` itself, make-common
+  `v1.17.1` has `RUST_RUN_UNSTAMPED := 1`. (Runhold finding 225: `make run CONTROLLER_IMPL=rust`
+  stopped at `version: unknown key`)
 - make-common's `BUILD_DATE ?= $(shell date …)` is recursive, so every expansion reads the clock:
   `image.mk` expands it once per image, and a parallel run whose targets build a shared image twice
   (`make -j3 image-build-test`, each agent's full tier building the prebuilt controller) stamps one
-  tag with two dates a second apart → take it once per make run (`BUILD_DATE := $(BUILD_DATE)`
-  after the includes; a command-line value still wins), held by a dry run with a `date` stub that
-  moves a second per call. (Runhold finding 228)
+  tag with two dates a second apart → take it once per make run (make-common `v1.17.1` reads its
+  default once; a consumer's own recursive `BUILD_DATE` still needs `BUILD_DATE := $(BUILD_DATE)`
+  after the includes), held by a dry run with a `date` stub that moves a second per call. (Runhold
+  finding 228)
 - droast's DF074 (the OCI labels) reads only the default target's own stage, not what it inherits,
   so labels moved into a `base` stage that the `prebuilt` and `runtime` targets share fail the
   hook on `FROM base AS runtime` → repeat the labels in each target (BitGauge), or keep them in

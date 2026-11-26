@@ -111,6 +111,9 @@ RUST_DENY_SHIPPED += crates/runhold-controller/Cargo.toml:deny-shipped-controlle
 RUST_RELEASE_BINS    := controller agent
 RUST_RELEASE_PREREQS := web-build
 RUST_STAMP_PREFIX    := RUNHOLD
+# Both binaries refuse an unknown RUNHOLD_* variable (difference 13), and the stamps are such
+# variables: rust-run compiles them in and starts its binary without them in its environment.
+RUST_RUN_UNSTAMPED   := 1
 
 # The binary each prebuilt image carries (image.mk); the two agent images carry the same one.
 IMAGE_BIN_rust-controller    := controller
@@ -133,12 +136,6 @@ DOCKER_TARGETS_ALL := $(DOCKER_TARGETS)
 DOCKER_TARGETS     := rust-controller rust-agent rust-agent-compose
 include $(MK_COMMON_DIR)/image.mk
 DOCKER_TARGETS     := $(DOCKER_TARGETS_ALL)
-
-# One build date per make run. rust.mk's BUILD_DATE reads the clock each time it is expanded, and
-# image.mk takes it once per image: under make -j image-build-test, the controller's own build and
-# the one the agents' tests depend on (image-test.mk) could stamp the same tag with two dates, and
-# the controller's test then read the other one. A date given on the command line still wins.
-BUILD_DATE := $(BUILD_DATE)
 
 # -----------------------------------------------------------------------------
 # Include repo-local logic (no bootstrap; lives only in this repo)
