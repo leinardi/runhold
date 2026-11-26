@@ -118,18 +118,46 @@ off pull requests and nothing else.
 
 ## 9. Re-enable the workflows disabled while private
 
-While the repository is private, the push-triggered workflows are disabled to save Actions minutes:
-`CI`, `Go Cache Warm-up`, `Web Cache Warm-up` and `Pre-commit Cache Warm-up` (`Integration tests`
-was already off). The strict `meta-tests` commit hook stands in for `repo-gates` meanwhile. No
-release can run in that state: `release.yaml` no longer runs the Go tests and web checks itself, it
-requires `ci-result` and `Integration tests`' `integration` job to have passed on the push of the
-commit it releases (`require-ci-green`), so `CI` and `Integration tests` must be enabled, and green
-on that push, before the first release. `Go unit tests` and `Web
-checks` are reusable workflows that only `ci.yaml` and the warm-ups call.
+**GitHub CI stays off until the repository is public.** That is the maintainer's rule: the
+repository is private, with few Actions minutes, so nothing is enabled, dispatched or triggered
+before then, and the local gates (`make check`, `make verify`, the strict `meta-tests` commit hook
+in place of `repo-gates`) are the check meanwhile. Turning CI on is therefore a going-public step,
+and the steps below run in that order.
 
-- [ ] `gh workflow enable` each of them and `Integration tests`, and confirm a push to `main` runs
-  `ci-result` and `integration` green; then dry-run the release, whose integration gate has never
-  run.
+Today `gh workflow list --all` shows `CI`, `Integration tests`, `Scheduled scan`,
+`Go Cache Warm-up`, `Web Cache Warm-up` and `Pre-commit Cache Warm-up` as `disabled_manually`.
+`Release runhold` is dispatch-only and has never been dispatched; `Go unit tests` and `Web checks`
+are reusable workflows that only `ci.yaml` and the warm-ups call. No release can run in that state:
+`release.yaml` runs no tests itself, and its `ci-green` job requires, on the push of the commit it
+releases (`require-ci-green`):
+
+- `ci.yaml`'s `ci-result`, which needs every other `CI` job: `pre-commit-all`, the reviewdog jobs
+  (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`),
+  `conventional-commits`, `repo-gates`, `go-test` and `go-build` (until M7 phase 1), `rust`,
+  `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web` and `audit`;
+- `integration.yaml`'s `integration` (the Go suite) and `rust-integration-matrix` (the Rust suite
+  on all four cells of the port matrix).
+
+`release.yaml` itself has four jobs, `guard`, `ci-green`, `audit` and `release`, with the image
+packaging in `scripts/release-images.sh` ([release.md](../release.md)).
+
+The release flow has only been rehearsed, with `make release-rehearsal` between local registries.
+The steps that rehearsal records as **unverified** first run for real once the repository is public
+and CI is on: GitHub's attestations (`attest-build-provenance` and `gh attestation verify`, which
+need the Actions OIDC token), keyless cosign signing under the release workflow's identity, the
+push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and the release job's
+toolchain record and recover, binary attestations, release assets and pointers.
+
+- [ ] Do [release.md's one-time setup](../release.md#one-time-setup): the `release` environment,
+      the `DHI_TOKEN` secrets (environment, repository and Dependabot), the rulesets in
+      gh-leinardi-iac with `ci-result`, `integration` and `rust-integration-matrix` as the
+      required checks, and the scheduled scan's weekly schedule.
+- [ ] `gh workflow enable` `CI`, `Integration tests` and the three warm-ups, then `Scheduled scan`
+      once there is a release to scan, and confirm that a push to `main` runs `ci-result`,
+      `integration` and `rust-integration-matrix` green.
+- [ ] Dry-run the release (`dry_run: true`), whose CI gate has never run, then check each step the
+      rehearsal marked unverified on the first real dispatch.
 - [ ] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
-      no path filter, `audit` repeats a network scan a schedule could run, and on a push to `main`
-      the warm-ups run `go-test` and `web` a second time.
+      no path filter, the `image` job builds and tests three images on two platforms,
+      `rust-integration-matrix` runs four cells, `audit` repeats a network scan a schedule could
+      run, and on a push to `main` the warm-ups run `go-test` and `web` a second time.
