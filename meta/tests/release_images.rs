@@ -192,9 +192,10 @@ fn release_problems(recipe: &str, dist: &str) -> Vec<String> {
     problems
 }
 
-/// One image's recipes (`make -n image-build-prebuilt-<image> image-test-<image>`): the build
-/// takes the prebuilt target of the image's Rust Dockerfile with the `dist` context, and the test
-/// checks the asset of the binary the image carries.
+/// One image's recipes (`make -n image-build-prebuilt-<image> image-test-<image>`): the one build
+/// of the image's Rust Dockerfile takes its prebuilt target with the `dist` context, and the test
+/// checks the asset of the binary the image carries. The build line is found by its Dockerfile,
+/// since an agent's test also builds the prebuilt controller, its full tier's fixture.
 fn image_problems(
     image: &str,
     dockerfile: &str,
@@ -202,16 +203,29 @@ fn image_problems(
     recipe: &str,
     dist: &str,
 ) -> Vec<String> {
+    let file = format!("-f \"{dockerfile}\"");
+    let builds: Vec<&str> = recipe
+        .lines()
+        .filter(|line| line.contains(" buildx build ") && line.contains(&file))
+        .collect();
+    let [build] = builds.as_slice() else {
+        return vec![format!(
+            "{image}'s recipes build {file} {} times, want once:\n{recipe}",
+            builds.len()
+        )];
+    };
     let mut problems = Vec::new();
     for wanted in [
         "--target prebuilt".to_owned(),
         format!("--build-context dist=\"{dist}\""),
-        format!("-f \"{dockerfile}\""),
-        format!("--binary \"{dist}/{binary}-linux-amd64\""),
     ] {
-        if !recipe.contains(&wanted) {
-            problems.push(format!("{image}'s recipes do not pass {wanted}:\n{recipe}"));
+        if !build.contains(&wanted) {
+            problems.push(format!("{image}'s build does not pass {wanted}: {build}"));
         }
+    }
+    let wanted = format!("--binary \"{dist}/{binary}-linux-amd64\"");
+    if !recipe.contains(&wanted) {
+        problems.push(format!("{image}'s test does not pass {wanted}:\n{recipe}"));
     }
     problems
 }
@@ -347,7 +361,11 @@ fn release_checks_refuse_mutations() {
         ),
         (
             "the runtime target",
-            edit(&recipe, "--target prebuilt", "--target runtime"),
+            edit(
+                &recipe,
+                &format!("--target prebuilt --build-context dist=\"{dist}\" -f \"{dockerfile}\""),
+                &format!("--target runtime --build-context dist=\"{dist}\" -f \"{dockerfile}\""),
+            ),
         ),
     ] {
         assert_eq!(

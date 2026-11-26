@@ -19,15 +19,23 @@
 #
 # The Rust controller image's acceptance (docs/rust-port.md, M5 phase 13): what the M5 image adds
 # to the controller's runtime needs, each checked on the Rust image and, where the two must agree,
-# on the Go image too. The full image tiers come with M6. Driven by make rust-controller-image-check,
-# which builds both images and the Rust agent first.
+# on the Go image too. Two modes (M6 decision 9):
+#
+#   --source-build   make rust-controller-image-check, on the runtime image it builds: identity,
+#                    with the image's binary held to the build stage's, exported with --target
+#                    build from the same inputs. Never run against a prebuilt image.
+#   --parity IMAGE   the full image tier's IMAGE_TEST_FULL_EXTRA for the controller, on the prebuilt
+#                    image it is handed, with no source build: identity, with the image's binary
+#                    held to the release asset (RUST_CONTROLLER_ASSET), then runtime, zoneinfo and
+#                    trust roots.
 #
 #   identity    the image's binary, copied out with docker create and docker cp, is the Rust
 #               controller by testenv's identity check, and the Go image's binary is the Go one (and
 #               is refused as Rust: the negative control); it is static (no PT_INTERP); its sha256 is
-#               the build stage's binary's, exported with --target build; the image's --version
-#               prints "controller <EXPECTED_VERSION>" (difference 37), and the running controller
-#               reports the same stamp (GET /api/controller/status), a second, equal source.
+#               the build stage's binary's (--source-build) or the release asset's (--parity); the
+#               image's --version prints "controller <EXPECTED_VERSION>" (difference 37), and, with
+#               --parity, the running controller reports the same stamp (GET
+#               /api/controller/status), a second, equal source.
 #   runtime     /healthz, /readyz and the SPA index answer; the process runs as 65532; the database
 #               on the /data volume survives a new container.
 #   zoneinfo    with maintenance.timezone Europe/Berlin, a 03:00 daily job's nextRun is the UTC
@@ -37,14 +45,17 @@
 #               from inside the image with its own root store (no SSL_CERT_FILE, no mounted CA): the
 #               lookup must succeed with the digest the host resolves for the tag. Both images.
 #
-# Inputs, from the environment (the make target sets them):
+# Inputs, from the environment (the make targets set them):
 #
-#   RUST_CONTROLLER_IMAGE  the Rust controller image reference (required)
 #   GO_CONTROLLER_IMAGE    the Go controller image reference (required)
-#   RUST_CONTROLLER_DOCKERFILE  the Rust controller's Dockerfile, for the build stage export (required)
 #   EXPECTED_VERSION       the version both images were stamped with (required)
-#   RUST_AGENT_BINARY      the Rust agent that collects the trust-roots container (required)
-#   TRUST_IMAGE            the public tag the trust-roots check looks up (default below)
+#   RUST_AGENT_BINARY      the Rust agent for the identity check, which also collects the
+#                          trust-roots container (required)
+#   RUST_CONTROLLER_IMAGE  --source-build: the Rust controller runtime image reference (required)
+#   RUST_CONTROLLER_DOCKERFILE  --source-build: the Rust controller's Dockerfile, for the build
+#                          stage export (required)
+#   RUST_CONTROLLER_ASSET  --parity: the release asset the prebuilt image carries (required)
+#   TRUST_IMAGE            --parity: the public tag the trust-roots check looks up (default below)
 #
 # Everything it creates carries this run's prefix and is removed on exit, whatever the outcome.
 
@@ -57,9 +68,28 @@ readonly TOKEN=image-check-bootstrap-token
 # semver tag: a semver tag is semver-pinned, whose check looks nothing up.
 readonly DEFAULT_TRUST_IMAGE=ghcr.io/containerd/busybox:latest
 
-rust_image=${RUST_CONTROLLER_IMAGE:?RUST_CONTROLLER_IMAGE is required}
+mode=""
+case "${1:-}" in
+  --source-build)
+    [[ $# -eq 1 ]] && mode=source-build
+    ;;
+  --parity)
+    [[ $# -eq 2 && -n ${2} ]] && mode=parity
+    ;;
+esac
+if [[ -z ${mode} ]]; then
+  printf 'usage: %s --source-build | --parity IMAGE\n' "${0##*/}" >&2
+  exit 2
+fi
+if [[ ${mode} == source-build ]]; then
+  rust_image=${RUST_CONTROLLER_IMAGE:?RUST_CONTROLLER_IMAGE is required}
+  dockerfile=${RUST_CONTROLLER_DOCKERFILE:?RUST_CONTROLLER_DOCKERFILE is required}
+else
+  rust_image=$2
+  asset=${RUST_CONTROLLER_ASSET:?RUST_CONTROLLER_ASSET is required}
+  [[ -f ${asset} ]] || { printf 'image-check: RUST_CONTROLLER_ASSET %s does not exist\n' "${asset}" >&2; exit 1; }
+fi
 go_image=${GO_CONTROLLER_IMAGE:?GO_CONTROLLER_IMAGE is required}
-dockerfile=${RUST_CONTROLLER_DOCKERFILE:?RUST_CONTROLLER_DOCKERFILE is required}
 version=${EXPECTED_VERSION:?EXPECTED_VERSION is required}
 agent_binary=${RUST_AGENT_BINARY:?RUST_AGENT_BINARY is required}
 trust_image=${TRUST_IMAGE:-${DEFAULT_TRUST_IMAGE}}
@@ -210,14 +240,23 @@ else
   pass "the Rust image's binary is static (no PT_INTERP)"
 fi
 
-docker buildx build --quiet --target build --build-arg "VERSION=${version}" \
-  --output type=tar,dest=- -f "${dockerfile}" . | tar -xO out/controller >"${work}/build-stage-controller"
 image_sha=$(sha256sum "${rust_binary}" | cut -d' ' -f1)
-build_sha=$(sha256sum "${work}/build-stage-controller" | cut -d' ' -f1)
-if [[ ${image_sha} == "${build_sha}" ]]; then
-  pass "the image's binary is the build stage's (sha256 ${image_sha})"
+if [[ ${mode} == source-build ]]; then
+  docker buildx build --quiet --target build --build-arg "VERSION=${version}" \
+    --output type=tar,dest=- -f "${dockerfile}" . | tar -xO out/controller >"${work}/build-stage-controller"
+  build_sha=$(sha256sum "${work}/build-stage-controller" | cut -d' ' -f1)
+  if [[ ${image_sha} == "${build_sha}" ]]; then
+    pass "the image's binary is the build stage's (sha256 ${image_sha})"
+  else
+    fail "the image's binary (sha256 ${image_sha}) is not the build stage's (${build_sha})"
+  fi
 else
-  fail "the image's binary (sha256 ${image_sha}) is not the build stage's (${build_sha})"
+  asset_sha=$(sha256sum "${asset}" | cut -d' ' -f1)
+  if [[ ${image_sha} == "${asset_sha}" ]]; then
+    pass "the image's binary is the release asset ${asset} (sha256 ${image_sha})"
+  else
+    fail "the image's binary (sha256 ${image_sha}) is not the release asset ${asset} (${asset_sha})"
+  fi
 fi
 
 # The version from the flag, the first source: docker run --rm <image> --version reads no config and
@@ -227,6 +266,16 @@ if [[ ${flag_version} == "controller ${version}" ]]; then
   pass "--version prints the stamped version (controller ${version})"
 else
   fail "--version prints '${flag_version}' ($(head -c 200 "${work}/version.stderr")), stamped 'controller ${version}'"
+fi
+
+# The source build ends here: the runtime, zoneinfo and trust-root checks run on the prebuilt image
+# the release ships (--parity), not on the local runtime target.
+if [[ ${mode} == source-build ]]; then
+  if ((failures > 0)); then
+    die "${failures} check(s) failed"
+  fi
+  say "every check passed (--source-build)"
+  exit 0
 fi
 
 # --- runtime: health, version, user and the volume ---------------------------------------------------
@@ -401,4 +450,4 @@ done
 if ((failures > 0)); then
   die "${failures} check(s) failed"
 fi
-say "every check passed"
+say "every check passed (--parity)"

@@ -134,6 +134,12 @@ DOCKER_TARGETS     := rust-controller rust-agent rust-agent-compose
 include $(MK_COMMON_DIR)/image.mk
 DOCKER_TARGETS     := $(DOCKER_TARGETS_ALL)
 
+# One build date per make run. rust.mk's BUILD_DATE reads the clock each time it is expanded, and
+# image.mk takes it once per image: under make -j image-build-test, the controller's own build and
+# the one the agents' tests depend on (image-test.mk) could stamp the same tag with two dates, and
+# the controller's test then read the other one. A date given on the command line still wins.
+BUILD_DATE := $(BUILD_DATE)
+
 # -----------------------------------------------------------------------------
 # Include repo-local logic (no bootstrap; lives only in this repo)
 # -----------------------------------------------------------------------------
