@@ -24,12 +24,12 @@
 # option) any later version" grant, so a header copied from a GPL-3.0-only project, or from another
 # project altogether, is caught as surely as a missing one.
 #
-# Governed: Go, Rust, shell, SQL, TypeScript, JavaScript and Vue sources, Dockerfiles, the Makefile,
+# Governed: Rust, shell, SQL, TypeScript, JavaScript and Vue sources, Dockerfiles, the Makefile,
 # the repo-local .mk fragments, and the Rust configuration files by name (Cargo.toml, clippy.toml,
 # deny*.toml, rustfmt.toml, rust-toolchain.toml, .cargo/config.toml). Exempt, each for a stated
 # reason: the make-common files the bootstrap fetches (upstream, named in the Makefile's
 # MK_COMMON_FILES) and the bootstrap script itself (make-common's own header), generated code
-# (sqlc's internal/db/sqlcgen, the OpenAPI types), the shadcn-vue components (generated from
+# (the OpenAPI types), the shadcn-vue components (generated from
 # upstream templates), the vendored skills pinned in skills-lock.json and the design-system export
 # under docs/design_system. Runhold's own skills are governed like any source.
 #
@@ -82,7 +82,6 @@ EXEMPT_PREFIXES=(
 	".agents/skills/vue-router-best-practices/"
 	".agents/skills/vue-testing-best-practices/"
 	"docs/design_system/"
-	"internal/db/sqlcgen/"
 	"web/src/components/ui/"
 )
 EXEMPT_PATHS=(
@@ -112,7 +111,7 @@ is_governed() {
 	base="${path##*/}"
 
 	case "${path}" in
-	*.go | *.rs | *.sh | *.sql | *.ts | *.tsx | *.mts | *.cts | *.js | *.mjs | *.cjs | *.vue | .mk/*.mk)
+	*.rs | *.sh | *.sql | *.ts | *.tsx | *.mts | *.cts | *.js | *.mjs | *.cjs | *.vue | .mk/*.mk)
 		return 0
 		;;
 	.cargo/config.toml | */.cargo/config.toml)

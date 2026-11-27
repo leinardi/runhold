@@ -102,6 +102,7 @@ fn claim(node_id: &str) -> HelloPayload {
         swarm_role: "manager".to_owned(),
         docker_available: true,
         self_node_id: node_id.to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     }
 }
@@ -179,6 +180,7 @@ async fn bind_agent_node_non_swarm_host_reports_non_swarm() {
         hostname: "standalone-1".to_owned(),
         swarm_role: "none".to_owned(),
         docker_available: true,
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     send_hello(&mut client, &hello).await;
@@ -320,30 +322,6 @@ async fn bind_agent_node_handoff_after_incumbent_offline_30_minutes() {
     assert_eq!(owner.agent_id, AGENT_B);
 }
 
-/// A heartbeat without a report, as a pre-v0.6 agent sends, leaves the binding alone.
-/// Go: `TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding`
-#[tokio::test]
-async fn bind_agent_node_pre_v06_heartbeat_does_not_overwrite_binding() {
-    let fixture = setup(Options::default()).await;
-    let mut client = fixture.dial(fixture.agent_id).await;
-    send_hello(&mut client, &claim("node-preserved")).await;
-    wait_for_binding(
-        &fixture.db,
-        fixture.agent_id,
-        |binding| is_swarm_node(binding, "node-preserved"),
-        "agent to claim node-preserved",
-    )
-    .await;
-
-    send_raw_heartbeat(&mut client, r#"{"dockerAvailable":true}"#).await;
-    sync_session(&fixture.hub, &mut client).await;
-    let after = binding(&fixture.db, fixture.agent_id).await;
-    assert!(
-        is_swarm_node(&after, "node-preserved"),
-        "binding after a pre-v0.6 heartbeat = {after:?}"
-    );
-}
-
 /// A transient unknown from the binding's own agent does not release it.
 /// Go: `TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding`
 #[tokio::test]
@@ -398,6 +376,7 @@ async fn bind_agent_node_definitive_non_swarm_releases_existing_binding() {
     let left = HelloPayload {
         swarm_role: "none".to_owned(),
         docker_available: true,
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     send_hello(&mut client, &left).await;

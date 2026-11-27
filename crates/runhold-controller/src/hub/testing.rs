@@ -34,7 +34,7 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use http::Request;
 use jiff::Timestamp;
 use runhold_protocol::go_json::GoTime;
-use runhold_protocol::wire::{Envelope, MessageType};
+use runhold_protocol::wire::{Envelope, HelloPayload, MessageType, PROTOCOL_VERSION};
 use sha2::{Digest as _, Sha256};
 use sqlx::SqlitePool;
 use tokio::net::TcpStream;
@@ -239,11 +239,19 @@ impl Fixture {
         }
     }
 
-    /// Connects as `agent_id` without waiting for registration (`dialAgentUnregistered`).
-    pub(crate) async fn dial_unregistered(&self, agent_id: &str) -> Client {
+    /// Connects as `agent_id` and sends nothing: the hub has not registered it yet.
+    pub(crate) async fn dial_silent(&self, agent_id: &str) -> Client {
         self.dial_with(&format!("Bearer {agent_id}:{RAW_TOKEN}"))
             .await
             .expect("the agent is accepted")
+    }
+
+    /// Connects as `agent_id` and sends the hello a session starts with, without waiting for
+    /// registration (`dialAgentUnregistered`).
+    pub(crate) async fn dial_unregistered(&self, agent_id: &str) -> Client {
+        let mut client = self.dial_silent(agent_id).await;
+        write(&mut client, &hello(PROTOCOL_VERSION)).await;
+        client
     }
 
     /// Connects as `agent_id` and returns once the hub registered a session other than the one
@@ -275,6 +283,19 @@ pub(crate) async fn write(client: &mut Client, envelope: &Envelope) {
         .send(Message::text(text))
         .await
         .expect("the envelope is written");
+}
+
+/// A hello at `protocol_version` from an agent whose engine answers.
+pub(crate) fn hello(protocol_version: i64) -> Envelope {
+    envelope(
+        MessageType::Hello,
+        "hello-1",
+        &HelloPayload {
+            docker_available: true,
+            protocol_version,
+            ..HelloPayload::default()
+        },
+    )
 }
 
 /// An envelope of `message_type` carrying `payload`.

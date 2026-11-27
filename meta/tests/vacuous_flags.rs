@@ -25,18 +25,15 @@
 //! clippy run denies warnings. The check is rust-common's `repo_meta::vacuous::VacuousFlags` with
 //! the core and Rust sets, and the two JavaScript flags read from the same files.
 //!
-//! The Go `TestNoVacuousFlags` (`test/toolchain/vacuous_flags_test.go`) runs the same scan and
-//! stays mandatory until the cutover (docs/rust-port.md, Go meta-tests); this one carries the same
-//! closed allowlist, so the two cannot drift apart while both exist, and it takes over at M7.
-//! Each flag is also run on a sample written as a gate would carry it.
+//! It took over the Go `TestNoVacuousFlags` at the cutover, with the same closed allowlist. Each
+//! flag is also run on a sample written as a gate would carry it.
 
 use std::fs;
 
 use repo_meta::report;
 use repo_meta::vacuous::{AllowedFragment, Flag, VacuousFlags};
 
-/// The reviewed exceptions, the Go `vacuousAllowed` list (`test/toolchain/vacuous_flags_test.go`),
-/// each an exact fragment of one file. Each must still match at least one line, so an entry cannot
+/// The reviewed exceptions, each an exact fragment of one file. Each must still match at least one line, so an entry cannot
 /// outlive the code it excuses and quietly cover a new line later.
 const ALLOWED: &[AllowedFragment<'static>] = &[
     AllowedFragment {

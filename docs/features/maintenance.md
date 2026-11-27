@@ -36,15 +36,12 @@ Required:
 - Per-job enable/disable from config.
 - Notifications on change/failure.
 
-> **Rust implementation (from the cutover):** cron expressions are the standard 5 fields and the `@`
-> aliases; `@every` and the `CRON_TZ=` and `TZ=` prefixes are refused, and the zone is
-> `maintenance.timezone`. The dialect is specified in [Backend Design §
-> Scheduler](technical-stack/backend.md#scheduler) (difference 4).
->
-> Around a half-hour DST shift, such as `Australia/Lord_Howe`'s, a schedule fires on every day its
-> expression names. robfig/cron, which the Go scheduler uses, skips some of those days (`@daily`
-> fires on Apr 5 and then Apr 7), which silently loses a maintenance run, so the Rust scheduler does
-> not reproduce it (difference 28).
+Cron expressions are the standard 5 fields and the `@` aliases; `@every` and the `CRON_TZ=` and
+`TZ=` prefixes are refused, and the zone is `maintenance.timezone`. The dialect is specified in
+[Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+
+Around a half-hour DST shift, such as `Australia/Lord_Howe`'s, a schedule fires on every day its
+expression names, so no maintenance run is silently lost (difference 28).
 
 Recommended:
 
@@ -236,10 +233,9 @@ Heads-up:
 - Image prune behavior depends on whether all unused images are included.
 - Volume pruning is dangerous and should be disabled by default.
 
-> **Rust implementation (from the cutover):** a node's prune answer that the controller cannot read
-> still reports the node `pruned`, with the decode error as its detail and its audit error, since
-> the prune ran and only its account is unreadable. The error after `decode prune result:` is
-> worded by the Rust JSON decoder, not Go's (difference 33).
+A node's prune answer that the controller cannot read still reports the node `pruned`, with the
+decode error (`decode prune result: …`) as its detail and its audit error, since the prune ran and
+only its account is unreadable (difference 33).
 
 ### 10.6 Prune Plan Preview
 

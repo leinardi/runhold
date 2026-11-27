@@ -4102,14 +4102,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          description: >-
-            `agent_unsupported` — the manager agent's live session has not advertised protocol
-            version 4 (its Hello has not arrived yet, or its build predates service log streaming).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -4580,14 +4572,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          description: >-
-            `agent_unsupported` — the agent's live session has not advertised protocol version 3
-            (its Hello has not arrived yet, or its build predates agent log streaming).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "429":
           description: >-
             `too_many_streams` — this agent already serves four streams of its own logs, or the

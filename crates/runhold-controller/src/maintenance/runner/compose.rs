@@ -60,7 +60,6 @@ struct Inputs {
     containers: Vec<Container>,
     capabilities: HashMap<String, Capability>,
     report_session: HashMap<String, String>,
-    protocol: HashMap<String, i64>,
     checks_by_ref: HashMap<String, Vec<ImageCheck>>,
     defaults: Defaults,
 }
@@ -127,10 +126,6 @@ impl Runner {
                         .clone()
                         .map(|session| (agent.agent_id.clone(), session))
                 })
-                .collect(),
-            protocol: agents
-                .iter()
-                .map(|agent| (agent.agent_id.clone(), agent.protocol_version))
                 .collect(),
             containers,
             checks_by_ref,
@@ -253,7 +248,6 @@ impl Runner {
         let current_session = self.current_session(&target.agent_id);
         let (availability, reason) = cap::target_availability(
             &cap::Query {
-                protocol_version: inputs.protocol.get(&target.agent_id).copied().unwrap_or(0),
                 capability: inputs.capabilities.get(&target.agent_id),
                 report_session: inputs
                     .report_session
@@ -433,9 +427,6 @@ fn availability_detail(availability: Availability, reason: &str) -> String {
     match availability {
         Availability::Ineligible if !reason.is_empty() => reason.to_owned(),
         Availability::Ineligible => "this node cannot refresh this Compose project".to_owned(),
-        Availability::Unsupported => {
-            "this node's agent predates Compose refresh; upgrade the agent".to_owned()
-        }
         Availability::NotReported => {
             "this node's agent has not reported its Compose capability yet".to_owned()
         }

@@ -20,12 +20,12 @@
 //! The release build and the prebuilt images, as the Makefile wires make-common's
 //! `rust-release.mk` and `image.mk` (docs/rust-port.md, M6 decision 4):
 //!
-//! - `image.mk` sees the three `rust-*` images alone, since only they have a prebuilt stage,
-//!   while docker.mk's `docker-build` still builds all six images;
-//! - the release assets are `dist/<bin>-linux-<arch>` for both binaries and both platforms, beside
-//!   the Go builds' `dist/controller` and `dist/agent`, stamped through `RUNHOLD_VERSION`;
-//! - each prebuilt image is built from its Rust Dockerfile's prebuilt target with the `dist`
-//!   context, and tested against the asset of the binary it carries.
+//! - `image.mk` and docker.mk's `docker-build` see the same three images, `controller`,
+//!   `agent` and `agent-compose`;
+//! - the release assets are `dist/<bin>-linux-<arch>` for both binaries and both platforms, never
+//!   `make build`'s `dist/controller` or `dist/agent`, stamped through `RUNHOLD_VERSION`;
+//! - each prebuilt image is built from its Dockerfile's prebuilt target with the `dist` context,
+//!   and tested against the asset of the binary it carries.
 //!
 //! The facts come from make itself (`make -pn` for the rule database, `make -n` for the recipes),
 //! since the split relies on when make expands the list. The rules are functions of that text, so
@@ -33,34 +33,20 @@
 
 use std::process::Command;
 
-/// The Rust images, in the order `image.mk` must list them, with the Dockerfile and the binary of
-/// each.
-const RUST_IMAGES: [(&str, &str, &str); 3] = [
+/// The images, in the order `image.mk` and docker.mk must list them, with the Dockerfile and the
+/// binary of each.
+const IMAGES: [(&str, &str, &str); 3] = [
     (
-        "rust-controller",
-        "deployments/docker/rust/controller.Dockerfile",
+        "controller",
+        "deployments/docker/controller.Dockerfile",
         "controller",
     ),
+    ("agent", "deployments/docker/agent.Dockerfile", "agent"),
     (
-        "rust-agent",
-        "deployments/docker/rust/agent.Dockerfile",
+        "agent-compose",
+        "deployments/docker/agent-compose.Dockerfile",
         "agent",
     ),
-    (
-        "rust-agent-compose",
-        "deployments/docker/rust/agent-compose.Dockerfile",
-        "agent",
-    ),
-];
-
-/// Every image docker.mk builds: the Go images and the Rust ones, until M7 removes the Go ones.
-const ALL_IMAGES: [&str; 6] = [
-    "controller",
-    "agent",
-    "agent-compose",
-    "rust-controller",
-    "rust-agent",
-    "rust-agent-compose",
 ];
 
 /// The release binaries and platforms, `<bin>-<os>-<arch>` each.
@@ -119,12 +105,17 @@ fn prerequisites(database: &str, target: &str) -> Option<Vec<String>> {
     }
 }
 
-/// The image aggregates: `image.mk`'s three hold exactly the `rust-*` images, in order, and
-/// docker.mk's `docker-build` exactly all six.
+/// The image aggregates: `image.mk`'s three and docker.mk's `docker-build` hold exactly the
+/// three images, in order.
 fn aggregate_problems(database: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    for aggregate in ["image-build-test", "image-build-prebuilt", "image-test"] {
-        let wanted: Vec<String> = RUST_IMAGES
+    for aggregate in [
+        "image-build-test",
+        "image-build-prebuilt",
+        "image-test",
+        "docker-build",
+    ] {
+        let wanted: Vec<String> = IMAGES
             .iter()
             .map(|(image, _, _)| format!("{aggregate}-{image}"))
             .collect();
@@ -135,22 +126,12 @@ fn aggregate_problems(database: &str) -> Vec<String> {
             ));
         }
     }
-    let wanted: Vec<String> = ALL_IMAGES
-        .iter()
-        .map(|image| format!("docker-build-{image}"))
-        .collect();
-    let found = prerequisites(database, "docker-build");
-    if found.as_ref() != Some(&wanted) {
-        problems.push(format!(
-            "docker-build's prerequisites are {found:?}, want exactly {wanted:?}"
-        ));
-    }
     problems
 }
 
 /// The release recipe (`make -n rust-release-binaries`): one static build per platform of both
 /// binaries, stamped through `RUNHOLD_VERSION`, and a copy of each into its asset under `dist`;
-/// none onto the Go builds' `dist/controller` or `dist/agent`.
+/// none onto `make build`'s `dist/controller` or `dist/agent`.
 fn release_problems(recipe: &str, dist: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let builds: Vec<&str> = recipe
@@ -193,7 +174,7 @@ fn release_problems(recipe: &str, dist: &str) -> Vec<String> {
 }
 
 /// One image's recipes (`make -n image-build-prebuilt-<image> image-test-<image>`): the one build
-/// of the image's Rust Dockerfile takes its prebuilt target with the `dist` context, and the test
+/// of the image's Dockerfile takes its prebuilt target with the `dist` context, and the test
 /// checks the asset of the binary the image carries. The build line is found by its Dockerfile,
 /// since an agent's test also builds the prebuilt controller, its full tier's fixture.
 fn image_problems(
@@ -245,15 +226,15 @@ fn assert_no_problems(problems: &[String]) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// `image.mk` builds and tests the Rust images alone; `docker-build` still builds all six.
+/// `image.mk` builds and tests the three images, and `docker-build` builds the same three.
 #[test]
-fn image_targets_are_the_rust_images() {
+fn image_targets_are_the_three_images() {
     assert_no_problems(&aggregate_problems(&make(&["-pn", "help"])));
 }
 
 /// The release assets: both binaries for both platforms, named `<bin>-linux-<arch>`.
 #[test]
-fn release_assets_sit_beside_the_go_builds() {
+fn release_assets_are_named_per_platform() {
     let recipe = make(&["-n", "rust-release-binaries"]);
     assert_no_problems(&release_problems(&recipe, &dist()));
 }
@@ -262,7 +243,7 @@ fn release_assets_sit_beside_the_go_builds() {
 #[test]
 fn prebuilt_images_carry_their_assets() {
     let dist = dist();
-    let problems: Vec<String> = RUST_IMAGES
+    let problems: Vec<String> = IMAGES
         .iter()
         .flat_map(|(image, dockerfile, binary)| {
             let recipe = make(&[
@@ -277,10 +258,10 @@ fn prebuilt_images_carry_their_assets() {
     assert_no_problems(&problems);
 }
 
-/// The negative controls, on make's own output with one fact changed: a Go image in an image.mk
-/// aggregate, one missing from docker-build, an asset onto a Go build or missing, a build that
-/// skips a binary or the stamp, and an image built from another Dockerfile or tested against the
-/// other binary.
+/// The negative controls, on make's own output with one fact changed: an image missing from an
+/// image.mk aggregate or from docker-build, an image docker-build alone builds, an asset onto
+/// `make build`'s binary, a build that skips a binary or the stamp, and an image built from another
+/// Dockerfile, from its runtime target or tested against the other binary.
 #[test]
 fn release_checks_refuse_mutations() {
     let database = make(&["-pn", "help"]);
@@ -292,11 +273,11 @@ fn release_checks_refuse_mutations() {
     };
     for (name, broken) in [
         (
-            "a Go image in image-build-test",
+            "an image missing from image-build-test",
             edit(
                 &database,
-                "image-build-test: image-build-test-rust-controller",
-                "image-build-test: image-build-test-controller image-build-test-rust-controller",
+                "image-build-test: image-build-test-controller ",
+                "image-build-test: ",
             ),
         ),
         (
@@ -307,6 +288,14 @@ fn release_checks_refuse_mutations() {
                 "docker-build: ",
             ),
         ),
+        (
+            "an image docker-build alone builds",
+            edit(
+                &database,
+                "docker-build: docker-build-controller ",
+                "docker-build: docker-build-controller docker-build-rust-controller ",
+            ),
+        ),
     ] {
         assert_eq!(aggregate_problems(&broken).len(), 1, "{name}");
     }
@@ -315,7 +304,7 @@ fn release_checks_refuse_mutations() {
     assert_no_problems(&release_problems(&recipe, &dist));
     for (name, broken) in [
         (
-            "an asset onto the Go build",
+            "an asset onto make build's binary",
             edit(
                 &recipe,
                 &format!("{dist}/controller-linux-amd64"),
@@ -334,7 +323,7 @@ fn release_checks_refuse_mutations() {
         assert_eq!(release_problems(&broken, &dist).len(), 1, "{name}");
     }
 
-    let (image, dockerfile, binary) = RUST_IMAGES[2];
+    let (image, dockerfile, binary) = IMAGES[2];
     let recipe = make(&[
         "-n",
         &format!("image-build-prebuilt-{image}"),
@@ -344,12 +333,8 @@ fn release_checks_refuse_mutations() {
     assert_no_problems(&image_problems(image, dockerfile, binary, &recipe, &dist));
     for (name, broken) in [
         (
-            "the Go Dockerfile",
-            edit(
-                &recipe,
-                dockerfile,
-                "deployments/docker/agent-compose.Dockerfile",
-            ),
+            "another image's Dockerfile",
+            edit(&recipe, dockerfile, "deployments/docker/agent.Dockerfile"),
         ),
         (
             "the controller binary",

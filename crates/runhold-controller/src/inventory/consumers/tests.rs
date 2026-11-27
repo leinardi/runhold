@@ -30,9 +30,7 @@ use std::time::Duration;
 
 use clock::FakeClock;
 use jiff::{SignedDuration, Timestamp};
-use runhold_protocol::wire::{
-    InventoryKind, MountRef, ObjectRef, PROTOCOL_VERSION_COMPOSE_DECLARATIONS,
-};
+use runhold_protocol::wire::{InventoryKind, MountRef, ObjectRef};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
@@ -206,7 +204,29 @@ impl World {
         self.set_status(agent_id, status).await;
         if !session_id.is_empty() {
             self.sessions.set(agent_id, session_id);
+            self.declare_nothing(agent_id, session_id).await;
         }
+    }
+
+    /// The empty, complete declarations every agent publishes once connected, at generation 0
+    /// so a case's own [`Self::declare_compose`] supersedes them.
+    async fn declare_nothing(&self, agent_id: &str, session_id: &str) {
+        let applied = compose_declarations::apply_compose_declarations(
+            &self.db,
+            &Snapshot {
+                agent_id: agent_id.to_owned(),
+                session_id: session_id.to_owned(),
+                generation: 0,
+                complete: true,
+                incomplete_reason: String::new(),
+                collected_at: stamp::rfc3339(self.now),
+                projects: Vec::new(),
+            },
+            &self.stamp(),
+        )
+        .await
+        .expect("apply declarations");
+        assert!(applied, "declarations for {agent_id:?} were not applied");
     }
 
     async fn set_status(&self, agent_id: &str, status: &str) {
@@ -590,18 +610,6 @@ impl World {
         )
         .await
         .expect("bind");
-    }
-
-    /// The protocol version that says the agent publishes Compose declarations
-    /// (`publishesDeclarations`).
-    async fn publishes_declarations(&self, agent_id: &str) {
-        agents::set_agent_protocol_version(
-            &self.db,
-            agent_id,
-            PROTOCOL_VERSION_COMPOSE_DECLARATIONS,
-        )
-        .await
-        .expect("set protocol version");
     }
 
     /// `declareCompose`.

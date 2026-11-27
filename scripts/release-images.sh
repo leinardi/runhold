@@ -50,7 +50,7 @@
 # Usage: scripts/release-images.sh <step> [image...]
 #
 # The images default to every image the step applies to: controller, agent and agent-compose,
-# built from deployments/docker/rust/<image>.Dockerfile and published as
+# built from deployments/docker/<image>.Dockerfile and published as
 # <RELEASE_DEST_PREFIX><image>. The environment (release.yaml sets the release's, the rehearsal
 # its own):
 #
@@ -580,7 +580,7 @@ step_build() {
     # forced: for a zstd layer skopeo rewrites the index entries, which --preserve-digests then
     # refuses.
     docker buildx build "${builder[@]}" --platform "${platforms}" --target prebuilt \
-      --build-context dist="${dist}" -f "${repo_root}/deployments/docker/rust/${image}.Dockerfile" \
+      --build-context dist="${dist}" -f "${repo_root}/deployments/docker/${image}.Dockerfile" \
       --output "type=image,name=${source_prefix}${image},push-by-digest=true,name-canonical=true,push=true,compression=gzip,force-compression=true" \
       --provenance mode=max --sbom true \
       --build-arg VERSION="${version}" --build-arg COMMIT="${commit}" --build-arg DATE="${date}" \

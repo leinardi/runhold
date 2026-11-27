@@ -97,13 +97,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
-
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -116,7 +109,7 @@ jobs:
       - name: Set up cargo-deny
         uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
 
-      # govulncheck over main's Go packages, npm audit over web/ and cargo deny over the Rust
-      # workspace, as the release's audit job runs them.
-      - name: Audit the Go, web and Rust dependencies
+      # npm audit over web/ and cargo deny over the Rust workspace, as the release's audit job runs
+      # them.
+      - name: Audit the web and Rust dependencies
         run: make audit-deps

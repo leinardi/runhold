@@ -52,11 +52,10 @@ pub use self::logs::{
     valid_log_node, valid_swarm_object_id,
 };
 pub use self::messages::{
-    AGENT_REPORT_VERSION, AGENT_REPORT_VERSION_NODE_BINDING, AgentReport,
-    COMPOSE_CAPABILITY_VERSION, COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeCapability,
-    ComposeProjectCapability, ComposeProjectDeclarations, ComposeProjectInvocation,
-    ComposeProjectsSnapshot, DiskTelemetry, ErrorPayload, HeartbeatPayload, HelloPayload,
-    NodeRecord, PingPayload, ReclaimableBytes,
+    AGENT_REPORT_VERSION, AgentReport, COMPOSE_CAPABILITY_VERSION,
+    COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeCapability, ComposeProjectCapability,
+    ComposeProjectDeclarations, ComposeProjectInvocation, ComposeProjectsSnapshot, DiskTelemetry,
+    ErrorPayload, HeartbeatPayload, HelloPayload, NodeRecord, PingPayload, ReclaimableBytes,
 };
 pub use self::prune::{PruneCategoryResult, PruneResult};
 pub use self::terminal::{
@@ -71,20 +70,11 @@ use crate::go_json::{self, GoTime};
 /// The largest JSON message accepted on an agent WebSocket (`wire.MaxMessageBytes`).
 pub const MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 
-/// The protocol version this build's agent advertises in its hello (`wire.ProtocolVersion`).
-pub const PROTOCOL_VERSION: i64 = 5;
-/// The lowest protocol version whose agent reports Compose capability at all.
-pub const PROTOCOL_VERSION_COMPOSE_CAPABILITY: i64 = 1;
-/// The lowest protocol version whose agent publishes what its Compose projects declare.
-pub const PROTOCOL_VERSION_COMPOSE_DECLARATIONS: i64 = 1;
-/// The lowest protocol version whose agent answers the controller's liveness ping.
-pub const PROTOCOL_VERSION_PING_PONG: i64 = 2;
-/// The lowest protocol version whose agent streams its own logs (`agentlogs.start`).
-pub const PROTOCOL_VERSION_AGENT_LOGS: i64 = 3;
-/// The lowest protocol version whose agent streams a Swarm service's logs.
-pub const PROTOCOL_VERSION_SERVICE_LOGS: i64 = 4;
-/// The lowest protocol version whose agent sets `isLeader` on a network-only inventory list.
-pub const PROTOCOL_VERSION_NETWORK_LEADER_CLAIM: i64 = 5;
+/// The protocol version this build's agent advertises in its hello and the only one the
+/// controller accepts: a `hello` at any other version is refused (docs/rust-port.md, difference
+/// 9, and `docs/features/wire-protocol.md`, Versioning). Reset to 1 at the cutover, with no
+/// feature gates and no path for an older peer.
+pub const PROTOCOL_VERSION: i64 = 1;
 
 go_string_enum! {
     /// The kind of a wire message (`wire.MessageType`).

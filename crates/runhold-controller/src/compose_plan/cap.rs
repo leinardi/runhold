@@ -33,7 +33,6 @@ use std::fmt;
 use runhold_protocol::registry::hostnorm;
 use runhold_protocol::wire::{
     COMPOSE_CAPABILITY_VERSION, ComposeCapability, ComposeProjectInvocation,
-    PROTOCOL_VERSION_COMPOSE_CAPABILITY,
 };
 use serde::{Deserialize, Serialize};
 
@@ -68,10 +67,8 @@ pub enum Availability {
     Eligible,
     /// The agent reported and said no, with a reason.
     Ineligible,
-    /// A supporting agent has not sent its report yet; transient, never something to fix.
+    /// The agent has not sent its report yet; transient, never something to fix.
     NotReported,
-    /// The agent's advertised protocol predates capability reporting; upgrade the agent.
-    Unsupported,
 }
 
 impl Availability {
@@ -82,7 +79,6 @@ impl Availability {
             Self::Eligible => "eligible",
             Self::Ineligible => "ineligible",
             Self::NotReported => "capability-not-yet-reported",
-            Self::Unsupported => "agent-version-unsupported",
         }
     }
 }
@@ -298,8 +294,6 @@ fn sanitize_credentials(capability: &mut Capability, hosts: &[String]) {
 /// session fields are required: a report is a fact about one connection.
 #[derive(Debug, Clone, Copy)]
 pub struct Query<'query> {
-    /// What the agent advertised about itself in its hello.
-    pub protocol_version: i64,
     /// The stored report, if any.
     pub capability: Option<&'query Capability>,
     /// The hub session that reported it.
@@ -314,12 +308,9 @@ pub struct Query<'query> {
 /// agent's reason when it said no.
 #[must_use]
 pub fn project_availability(query: &Query<'_>) -> (Availability, String) {
-    // Liveness first: the stored protocol version is a claim only once the agent has connected.
+    // Liveness first: a report is a fact about one connection.
     if query.current_session.is_empty() {
         return (Availability::NotReported, String::new());
-    }
-    if query.protocol_version < PROTOCOL_VERSION_COMPOSE_CAPABILITY {
-        return (Availability::Unsupported, String::new());
     }
     let Some(capability) = query.capability else {
         return (Availability::NotReported, String::new());

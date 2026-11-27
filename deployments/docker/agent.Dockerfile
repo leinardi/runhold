@@ -18,58 +18,145 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
+# Adapted from bitgauge/deployments/docker/Dockerfile at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# An agent image (docs/rust-port.md; M3 decision 7), with two targets on one base stage:
+# prebuilt, which CI tests and the release ships, COPYs the release asset agent-<os>-<arch>
+# unchanged from the dist build context (make image-build-prebuilt), and compiles nothing; runtime,
+# the default, compiles the binary here, for a local build. Only the prebuilt image is held to
+# dist/ byte for byte (the image tests' smoke tier), and nothing claims that the runtime image
+# equals dist/ (M6 decision 7). Built from the repository root, with this file's own .dockerignore
+# beside it, which BuildKit reads in place of the root one, an allow-list of the Cargo workspace.
+#
 # The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
 # ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into
-# a pull request. The golang tag stays on the Go line of .go-version (1.26), which CI tests with, so
-# the image cannot build with a different Go; a new line is moved by hand in .go-version, go.mod and
-# every Dockerfile together (.github/dependabot.yml caps it). The node tag stays on the Node LTS
-# line, and the static base on its dated tag. Any other image is pinned by digest, and so is the
-# BuildKit frontend on the syntax line above: a parser directive that has to be the first line, and
-# that Dependabot does not update, so it is bumped by hand. test/dockerfiles holds all of this.
+# a pull request. The rust tag names rust-toolchain.toml's exact release, and the static base is a
+# dated tag both agent images and the controller share. Any other image is pinned by digest, and so
+# is the BuildKit frontend on the syntax line above: a parser directive that has to be the first
+# line, and that Dependabot does not update, so it is bumped by hand. meta/tests/dockerfiles.rs
+# holds all of this.
 
 ########################
-# build: compile static binary
+# build: cross-compile a static musl binary for the target platform on the build platform, with
+# cargo-zigbuild and zig as the C compiler and linker.
+#
+# The debian variant, because it carries the upstream toolchain, for which the upstream musl
+# standard libraries below fit; the alpine variant's rustc is Alpine's own build for its
+# x86_64-alpine-linux-musl host and cannot take another target's standard library. The tag's Rust
+# release is rust-toolchain.toml's (meta/tests/dockerfiles.rs holds them to one value).
 ########################
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.26-alpine3.23-dev AS build
+FROM --platform=$BUILDPLATFORM dhi.io/rust:1.98.1-debian13-dev AS build
 ARG VERSION="dev"
-ARG COMMIT="none"
-ARG DATE="unknown"
 
-# Buildx provides these automatically for multi-arch builds
-ARG TARGETOS
+# The image's own toolchain version: the standard libraries added below must be the same release.
+ARG RUST_VERSION=1.98.1
+ARG ZIG_VERSION=0.17.0
+ARG CARGO_ZIGBUILD_VERSION=0.24.0
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# curl and xz fetch and unpack zig and the standard libraries; nothing from this stage but the
+# binary ships. Unpinned: dhi.io republishes this tag with a refreshed package index, which would
+# break any pinned version, and every download below is checked by its own sha256.
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
+	&& rm -rf /var/lib/apt/lists/*
+
+# zig for the build platform, checked against the sha256 ziglang.org publishes.
+ARG BUILDARCH
+RUN case "${BUILDARCH}" in \
+		amd64) zig_arch=x86_64; zig_sha256=1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026 ;; \
+		arm64) zig_arch=aarch64; zig_sha256=9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8 ;; \
+		*) echo "no zig for build platform ${BUILDARCH}" >&2; exit 1 ;; \
+	esac \
+	&& curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-${zig_arch}-linux-${ZIG_VERSION}.tar.xz" \
+	&& echo "${zig_sha256}  /tmp/zig.tar.xz" | sha256sum -c - \
+	&& mkdir /opt/zig \
+	&& tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components=1 \
+	&& rm /tmp/zig.tar.xz
+ENV PATH="/opt/zig:${PATH}"
+
+# cargo-zigbuild's release binary for the build platform, checked against the sha256 its release
+# publishes. The release has no aarch64 musl asset, and this stage is glibc-based, so arm64 takes
+# the gnu one.
+RUN case "${BUILDARCH}" in \
+		amd64) zigbuild_asset=x86_64-unknown-linux-musl; zigbuild_sha256=52be2cb85ad3875682564a29bac1832b2ab3db68b1c504765c92d5249cc9b96f ;; \
+		arm64) zigbuild_asset=aarch64-unknown-linux-gnu; zigbuild_sha256=de42626985f428033078dfc12ac8a59ee713f8e5627235ec883b1c899bee895c ;; \
+		*) echo "no cargo-zigbuild for build platform ${BUILDARCH}" >&2; exit 1 ;; \
+	esac \
+	&& curl -fsSL -o /tmp/cargo-zigbuild.tar.xz "https://github.com/rust-cross/cargo-zigbuild/releases/download/v${CARGO_ZIGBUILD_VERSION}/cargo-zigbuild-${zigbuild_asset}.tar.xz" \
+	&& echo "${zigbuild_sha256}  /tmp/cargo-zigbuild.tar.xz" | sha256sum -c - \
+	&& mkdir /tmp/cargo-zigbuild \
+	&& tar -xJf /tmp/cargo-zigbuild.tar.xz -C /tmp/cargo-zigbuild --strip-components=1 \
+	&& install -m 0755 /tmp/cargo-zigbuild/cargo-zigbuild /usr/local/bin/cargo-zigbuild \
+	&& rm -rf /tmp/cargo-zigbuild /tmp/cargo-zigbuild.tar.xz \
+	&& cargo-zigbuild --version
+
+# The musl standard library of the target platform, checked against static.rust-lang.org's sha256.
 ARG TARGETARCH
-
-ENV CGO_ENABLED=0 \
-    GOOS=${TARGETOS} \
-    GOARCH=${TARGETARCH}
+RUN case "${TARGETARCH}" in \
+		amd64) triple=x86_64-unknown-linux-musl; std_sha256=bd9f35880de21dab0e387e84009c00001ae7836a4ba565cb16823f13f75f325f ;; \
+		arm64) triple=aarch64-unknown-linux-musl; std_sha256=7e0ad2e67817f224b7a6331e48d6397303fc050edaccf81784ed786ffddc884a ;; \
+		*) echo "no Rust target for platform ${TARGETARCH}" >&2; exit 1 ;; \
+	esac \
+	&& curl -fsSL -o /tmp/rust-std.tar.xz "https://static.rust-lang.org/dist/rust-std-${RUST_VERSION}-${triple}.tar.xz" \
+	&& echo "${std_sha256}  /tmp/rust-std.tar.xz" | sha256sum -c - \
+	&& mkdir /tmp/rust-std \
+	&& tar -xJf /tmp/rust-std.tar.xz -C /tmp/rust-std --strip-components=1 \
+	&& /tmp/rust-std/install.sh --prefix=/usr/local --disable-ldconfig \
+	&& rm -rf /tmp/rust-std /tmp/rust-std.tar.xz \
+	&& echo "${triple}" > /tmp/triple
 
 WORKDIR /src
 
-# Modules first, so a source change does not refetch them. This used to be a separate deps stage,
-# which nothing referenced: BuildKit builds only the stages the target needs, so it never ran.
-COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
-	go mod download
-
-# Bring in source
+# The Rust workspace only: the Dockerfile's own .dockerignore keeps the web UI and the host's
+# target/ out of the context.
 COPY . .
 
-# Reuse the same module & build caches (BuildKit)
-RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
-	--mount=type=cache,target=/root/.cache/go-build \
-	go build -trimpath -buildvcs=false \
-		-ldflags="-s -w -X 'github.com/leinardi/runhold/internal/buildinfo.version=${VERSION}' -X 'github.com/leinardi/runhold/internal/buildinfo.commit=${COMMIT}' -X 'github.com/leinardi/runhold/internal/buildinfo.date=${DATE}'" \
-		-o /out/agent ./cmd/agent
+# The registry, the git checkouts (the rust-common crates) and the target directory are BuildKit
+# caches, so the binary is copied out of them. The registry and git caches are shared by both
+# platforms' builds, which run in parallel: sharing=locked serializes them, since two cargo
+# processes unpacking the same crate into one fail with "File exists". The target cache is per
+# platform and needs no lock, and both agent images share it, since they build the same binary.
+# The paths are remapped as a release build remaps them: the checkout is /src already, the cargo
+# home becomes /cargo, and the toolchain's rust-src, when the image has it, the /rustc/<commit> the
+# standard library was built with. RUSTFLAGS is set, not inherited, and with --target cargo applies
+# it to the binary and not to build scripts. RUNHOLD_VERSION is the one stamp the agent reads
+# (runhold_protocol::buildinfo); the commit and the date are the image's labels, in the base stage.
+RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=locked \
+	--mount=type=cache,target=/root/.cargo/git,id=cargo-git,sharing=locked \
+	--mount=type=cache,target=/src/target,id=runhold-cargo-target-${TARGETARCH} \
+	triple="$(cat /tmp/triple)" \
+	&& rust_src="$(rustc --print sysroot)/lib/rustlib/src/rust" \
+	&& rustc_hash="$(rustc -vV | sed -n 's/^commit-hash: //p')" \
+	&& RUSTFLAGS="--remap-path-prefix=/root/.cargo=/cargo --remap-path-prefix=${rust_src}=/rustc/${rustc_hash}" \
+		RUNHOLD_VERSION="${VERSION}" \
+		cargo zigbuild --release --locked --target "${triple}" -p runhold-agent --bin agent \
+	&& mkdir -p /out \
+	&& cp "target/${triple}/release/agent" /out/agent
 
 ########################
-# runtime: dhi.io hardened static base (distroless-style, no shell).
-# The agent binary is CGO_ENABLED=0 so no libc is required.
+# dist: the prebuilt target's binaries. Empty here: make image-build-prebuilt replaces this stage
+# with the dist directory (--build-context dist=dist), which holds the release assets
+# <bin>-<os>-<arch> that make rust-release-binaries writes. Without that context the prebuilt
+# target fails on the missing file instead of pulling anything.
 ########################
-FROM dhi.io/static:20250419
+FROM scratch AS dist
+
+########################
+# base: dhi.io hardened static base (distroless-style, no shell), shared by both targets. The
+# binary is linked statically against musl, so no libc is required. The user, labels, path and
+# entrypoint are shared by both targets, which each add the binary (meta/tests/dockerfiles.rs
+# compares them); the entrypoint passes no flag, so the binary's own command line (`--config`, long
+# flags only: docs/rust-port.md, difference 2) is the operator's command.
+########################
+FROM dhi.io/static:20250419 AS base
 ARG VERSION="dev"
 ARG COMMIT="none"
 ARG DATE="unknown"
 
+# The labels carry the same stamps as the binary: the version it reports, and the commit and the
+# date it was built from, which only the labels carry.
 LABEL org.opencontainers.image.title="runhold-agent" \
 	org.opencontainers.image.description="IaC-safe Docker Swarm and Compose runtime console — node agent component" \
 	org.opencontainers.image.source="https://github.com/leinardi/runhold" \
@@ -78,12 +165,27 @@ LABEL org.opencontainers.image.title="runhold-agent" \
 	org.opencontainers.image.created="${DATE}" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
 
-COPY --from=build /out/agent /usr/local/bin/agent
-
 # The agent requires access to the Docker socket on the host node.
 # Mount /var/run/docker.sock at runtime — see docker-run-agent in .mk/docker-run.mk.
 # For Swarm deployments, run as a global service with the socket bind-mounted.
 
+# Root, for the socket; both targets inherit it.
 # droast ignore=DF002 reason="the agent needs the host Docker socket"
 USER 0
 ENTRYPOINT ["/usr/local/bin/agent"]
+
+########################
+# prebuilt: the release asset of the target platform, from the dist context, as the binary.
+########################
+FROM base AS prebuilt
+ARG TARGETOS
+ARG TARGETARCH
+COPY --from=dist --chmod=0755 agent-${TARGETOS}-${TARGETARCH} /usr/local/bin/agent
+
+########################
+# runtime (default, and last: make docker-build passes no --target): the binary the build stage
+# compiled.
+########################
+# droast ignore=DF074 reason="the labels are the base stage's, which this target inherits (meta/tests/dockerfiles.rs)"
+FROM base AS runtime
+COPY --from=build /out/agent /usr/local/bin/agent

@@ -17,17 +17,27 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The identity check's controls: each expectation refuses the other implementation's answer and
-//! any partial match, on recorded answers and on a stub binary.
+//! The identity check's controls: each expectation refuses another binary's answer and any
+//! partial match, on recorded answers and on a stub binary.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{
-    GO_AGENT_STDERR, GO_CONTROLLER_STDERR, IDENTITY_FLAG, RUST_AGENT_REFUSAL,
-    RUST_CONTROLLER_REFUSAL, RUST_REFUSAL_EXIT_CODE, Reply, ask, check, judge, sha256,
+    IDENTITY_FLAG, RUST_AGENT_REFUSAL, RUST_CONTROLLER_REFUSAL, RUST_REFUSAL_EXIT_CODE, Reply, ask,
+    check, judge, sha256,
 };
-use crate::launcher::{Binary, Implementation, Role};
+use crate::launcher::{Binary, Role};
+
+/// What a binary of a Go release answered `-help` with as `argv[0]` `<role>`: Go's `flag`
+/// package's defaults for `-config` on stderr, and exit 0. Captured from the last Go release and
+/// kept as the negative control: a stale Go build left in `dist/` must never pass.
+fn go_usage(role: Role) -> String {
+    format!(
+        "Usage of {}:\n  -config string\n    \tpath to YAML config file\n",
+        role.as_str()
+    )
+}
 
 fn reply(exit_code: i64, stdout: &str, stderr: &str) -> Reply {
     Reply {
@@ -37,71 +47,49 @@ fn reply(exit_code: i64, stdout: &str, stderr: &str) -> Reply {
     }
 }
 
-fn accepts(role: Role, implementation: Implementation, reply: &Reply) -> bool {
-    judge(role, implementation, Path::new("/stub"), reply).is_ok()
+fn accepts(role: Role, reply: &Reply) -> bool {
+    judge(role, Path::new("/stub"), reply).is_ok()
 }
 
-/// The captured Go answers are the `flag` package's defaults for `-config`, under the role's
-/// `argv[0]`.
+/// Each role takes its own refusal and refuses a Go build's usage and the other role's refusal.
 #[test]
-fn the_go_answers_are_flag_s_usage() {
-    for (role, text) in [
-        (Role::Controller, GO_CONTROLLER_STDERR),
-        (Role::Agent, GO_AGENT_STDERR),
-    ] {
-        assert_eq!(
-            text,
-            format!(
-                "Usage of {}:\n  -config string\n    \tpath to YAML config file\n",
-                role.as_str()
-            )
-        );
-    }
-}
-
-/// Each expectation takes its own implementation's answer and refuses the other's.
-#[test]
-fn each_answer_is_refused_by_the_other_expectation() {
-    for (role, go, rust) in [
+fn each_role_takes_its_own_refusal_only() {
+    for (role, own, other) in [
         (
             Role::Controller,
-            GO_CONTROLLER_STDERR,
             RUST_CONTROLLER_REFUSAL,
+            RUST_AGENT_REFUSAL,
         ),
-        (Role::Agent, GO_AGENT_STDERR, RUST_AGENT_REFUSAL),
+        (Role::Agent, RUST_AGENT_REFUSAL, RUST_CONTROLLER_REFUSAL),
     ] {
-        let go = reply(0, "", go);
-        let rust = reply(2, "", rust);
-        assert!(accepts(role, Implementation::Go, &go), "{role:?}");
-        assert!(accepts(role, Implementation::Rust, &rust), "{role:?}");
-        assert!(!accepts(role, Implementation::Rust, &go), "{role:?}");
-        assert!(!accepts(role, Implementation::Go, &rust), "{role:?}");
+        assert!(accepts(role, &reply(2, "", own)), "{role:?}");
+        assert!(!accepts(role, &reply(2, "", other)), "{role:?}");
+        assert!(!accepts(role, &reply(0, "", &go_usage(role))), "{role:?}");
     }
     let error = judge(
         Role::Agent,
-        Implementation::Rust,
         Path::new("dist/agent"),
-        &reply(0, "", GO_AGENT_STDERR),
+        &reply(0, "", &go_usage(Role::Agent)),
     )
     .unwrap_err()
     .to_string();
     assert!(
-        error.starts_with("dist/agent is not the rust agent: -help exited 0"),
+        error.starts_with("dist/agent is not the Rust agent: -help exited 0"),
         "{error}"
     );
 }
 
-/// A partial match is refused: a cut or extended stderr, another exit code, output on stdout, the
-/// other role's text, or a signal.
+/// A partial match is refused: a cut or extended stderr, another exit code, output on stdout, or
+/// a signal.
 #[test]
 fn partial_matches_are_refused() {
-    let full = GO_CONTROLLER_STDERR;
+    let full = RUST_CONTROLLER_REFUSAL;
     for (name, candidate) in [
-        ("cut", reply(0, "", &full[..full.len() - 1])),
-        ("extended", reply(0, "", &format!("{full}extra\n"))),
-        ("exit 2", reply(2, "", full)),
-        ("stdout", reply(0, "usage\n", full)),
-        ("agent's text", reply(0, "", GO_AGENT_STDERR)),
+        ("cut", reply(2, "", &full[..full.len() - 1])),
+        ("extended", reply(2, "", &format!("{full}extra\n"))),
+        ("exit 1", reply(1, "", full)),
+        ("exit 0", reply(0, "", full)),
+        ("stdout", reply(2, "usage\n", full)),
         (
             "killed",
             Reply {
@@ -111,32 +99,21 @@ fn partial_matches_are_refused() {
             },
         ),
     ] {
-        assert!(
-            !accepts(Role::Controller, Implementation::Go, &candidate),
-            "{name}"
-        );
+        assert!(!accepts(Role::Controller, &candidate), "{name}");
     }
-    let rust = RUST_CONTROLLER_REFUSAL;
-    assert!(!accepts(
-        Role::Controller,
-        Implementation::Rust,
-        &reply(2, "", &rust[..rust.len() - 1])
-    ));
-    assert!(!accepts(
-        Role::Controller,
-        Implementation::Rust,
-        &reply(1, "", rust)
-    ));
 }
 
-/// Writes a stub that answers as the Rust controller does, and runs it, retrying while another
+/// Writes a stub that answers `stderr` and exits `code`, and runs it, retrying while another
 /// test thread's fork still holds the freshly written file open (`ETXTBSY`).
-async fn rust_stub(dir: &Path) -> (PathBuf, Reply) {
-    let path = dir.join("controller");
+async fn stub(dir: &Path, name: &str, stderr: &str, code: i64) -> (PathBuf, Reply) {
+    let path = dir.join(name);
+    let escaped = stderr
+        .replace('\\', "\\\\")
+        .replace('\n', "\\n")
+        .replace('\t', "\\t");
     std::fs::write(
         &path,
-        "#!/bin/sh\nprintf 'controller: -help is not an option; write it as --help\\nUsage: \
-         controller [OPTIONS]\\n' >&2\nexit 2\n",
+        format!("#!/bin/sh\nprintf '{escaped}' >&2\nexit {code}\n"),
     )
     .unwrap();
     std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
@@ -152,30 +129,31 @@ async fn rust_stub(dir: &Path) -> (PathBuf, Reply) {
     panic!("the stub stayed busy");
 }
 
-/// A stub binary that answers with the Rust refusal passes the Rust expectation, with its sha256,
-/// and is refused by the Go one.
+/// A stub binary that answers with the controller's refusal passes, with its sha256; one that
+/// answers as a Go build does is refused.
 #[tokio::test]
-async fn a_rust_stub_is_refused_by_the_go_expectation() {
+async fn a_rust_stub_passes_and_a_go_stub_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let (path, answered) = rust_stub(dir.path()).await;
+    let (path, answered) = stub(dir.path(), "controller", RUST_CONTROLLER_REFUSAL, 2).await;
     assert_eq!(answered, reply(2, "", RUST_CONTROLLER_REFUSAL));
-
     let rust = Binary {
         role: Role::Controller,
-        implementation: Implementation::Rust,
         path: path.clone(),
     };
     let identity = check(&rust).await.unwrap();
     assert_eq!(identity.sha256, sha256(&path).unwrap());
     assert_eq!(identity.sha256.len(), 64);
 
+    let usage = go_usage(Role::Controller);
+    let (go_path, answered) = stub(dir.path(), "go-controller", &usage, 0).await;
+    assert_eq!(answered, reply(0, "", &usage));
     let go = Binary {
-        implementation: Implementation::Go,
-        ..rust
+        role: Role::Controller,
+        path: go_path,
     };
     let error = check(&go).await.unwrap_err().to_string();
     assert!(
-        error.contains("is not the go controller: -help exited 2"),
+        error.contains("is not the Rust controller: -help exited 0"),
         "{error}"
     );
 }

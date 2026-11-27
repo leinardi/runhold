@@ -23,12 +23,11 @@ use runhold_protocol::labels::compose::{NETWORK, PROJECT, VOLUME};
 use super::*;
 use crate::inventory::consumers::{Consumer, ConsumerType, Safety};
 
-/// The single-host Compose baseline every case starts from: agent A online, publishing
-/// declarations, its engine covered, definitively outside a Swarm.
+/// The single-host Compose baseline every case starts from: agent A online, its engine covered,
+/// definitively outside a Swarm.
 async fn compose_host() -> World {
     let world = World::new().await;
     world.add_agent(AGENT_A, "online", SESS_A).await;
-    world.publishes_declarations(AGENT_A).await;
     world.cover(AGENT_A, SESS_A, ENGINE_KINDS).await;
     world.bind_non_swarm(AGENT_A).await;
     world
@@ -190,8 +189,6 @@ async fn compose_declarations_match_a_swarm_scoped_network_cluster_wide() {
     let world = World::new().await;
     world.add_agent(AGENT_A, "online", SESS_A).await;
     world.add_agent(AGENT_B, "online", SESS_B).await;
-    world.publishes_declarations(AGENT_A).await;
-    world.publishes_declarations(AGENT_B).await;
     world.cover(AGENT_A, SESS_A, MANAGER_KINDS).await;
     world.cover(AGENT_B, SESS_B, ENGINE_KINDS).await;
     world.add_node("node-a", "manager", "ready").await;
@@ -300,8 +297,6 @@ async fn compose_declarations_are_scoped_to_the_declaring_agent() {
     let world = World::new().await;
     world.add_agent(AGENT_A, "online", SESS_A).await;
     world.add_agent(AGENT_B, "online", SESS_B).await;
-    world.publishes_declarations(AGENT_A).await;
-    world.publishes_declarations(AGENT_B).await;
     world.cover(AGENT_A, SESS_A, ENGINE_KINDS).await;
     world.cover(AGENT_B, SESS_B, ENGINE_KINDS).await;
     world.bind_non_swarm(AGENT_A).await;
@@ -333,7 +328,7 @@ async fn unusable_compose_declarations_yield_unknown_rather_than_safe() {
         "the agent could not enumerate everything",
         "the set is older than the freshness window",
         "the set belongs to a session that has been replaced",
-        "the agent publishes declarations but has sent none",
+        "the agent has sent none",
     ];
     for case in cases {
         let world = compose_host().await;
@@ -356,7 +351,13 @@ async fn unusable_compose_declarations_yield_unknown_rather_than_safe() {
                     .declare_compose(AGENT_A, "sess-old", true, vec![])
                     .await;
             }
-            _ => {}
+            _ => {
+                sqlx::query("DELETE FROM compose_declaration_coverage WHERE agent_id = ?")
+                    .bind(AGENT_A)
+                    .execute(&world.db)
+                    .await
+                    .expect("forget the declarations");
+            }
         }
         let projection = world.project().await;
         let got = network(&projection, "net-local");
@@ -380,8 +381,6 @@ async fn a_departed_nodes_agent_does_not_pin_swarm_networks_to_unknown() {
     let world = World::new().await;
     world.add_agent(AGENT_A, "online", SESS_A).await;
     world.add_agent(AGENT_B, "offline", "").await;
-    world.publishes_declarations(AGENT_A).await;
-    world.publishes_declarations(AGENT_B).await;
     world.cover(AGENT_A, SESS_A, MANAGER_KINDS).await;
     for node_id in ["node-a", "node-gone"] {
         world.add_node(node_id, "manager", "ready").await;
@@ -394,27 +393,4 @@ async fn a_departed_nodes_agent_does_not_pin_swarm_networks_to_unknown() {
     world.declare_compose(AGENT_A, SESS_A, true, vec![]).await;
     let got = world.network("net-overlay").await;
     assert_eq!(got.safe_to_remove, Safety::Safe, "{got:?}");
-}
-
-/// An agent predating declaration publishing never had anything to say.
-/// Go: `TestProject_AnAgentThatNeverPublishesDeclarationsIsUnaffected`
-#[tokio::test]
-async fn an_agent_that_never_publishes_declarations_is_unaffected() {
-    let world = World::new().await;
-    world.add_agent(AGENT_A, "online", SESS_A).await;
-    world.cover(AGENT_A, SESS_A, ENGINE_KINDS).await;
-    world.bind_non_swarm(AGENT_A).await;
-    world
-        .add_scoped_network("net-local", "backend", AGENT_A, "local")
-        .await;
-    world.add_labeled_volume("data", AGENT_A, None).await;
-    let projection = world.project().await;
-    assert_eq!(
-        network(&projection, "net-local").safe_to_remove,
-        Safety::Safe
-    );
-    assert_eq!(
-        volume(&projection, "data", AGENT_A).verdict.safe_to_remove,
-        Safety::Safe
-    );
 }

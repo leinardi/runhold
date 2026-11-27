@@ -8,50 +8,38 @@
 
 Runhold should be configurable via a mounted file so IaC remains authoritative.
 
-> **Rust implementation (from the cutover):** durations (`30s`, `10s`, `168h`, `1h`, `30m` and `4h`
-> in the example below, and every other duration key) are read in config-layer's duration syntax,
-> jiff's friendly format, rather than with Go's loader, which expanded a day unit (`d`, 24 hours)
-> and then called `time.ParseDuration`; config-layer keeps the day unit. The example's durations
-> stay valid, and so does a bare `0` where this page gives it a meaning (a disabled bound or
-> sampler), which jiff's friendly format alone refuses (requirements in the [port
-> record](../rust-port.md#findings-during-the-port)); any other spelling only Go accepted is a
-> config problem naming its key (difference 3). A leading day part reads as in Go, a fraction
-> included (`1.5d12h`), and jiff's grammar decides the rest. For example, a unit that repeats or
-> comes after a smaller one (`1d1d`, `1h1d`; Go read 48h and 25h), a fraction on a unit that is
-> not the last (`1.5h30m`; Go read 2h) and more than nine fraction digits (Go cut them) are
-> refused. After the day part, spaces and commas between parts (`7d 12h`, `1h, 30m`), a comma as
-> the decimal point (`1,5h`), unit words (`2 hours`) and `ago` (`2h ago`, a negative duration that
-> the key's own bound then refuses), all of which Go refused, are accepted.
->
-> **Rust implementation (from the cutover):** YAML scalars are typed as written. Kept from Go's
-> loader: a scalar where a list is expected is a one-element list (`nodes: all`, a single
-> `trusted_proxies` entry), an integer where text is expected is its decimal text, and a duration,
-> which is text, may be a bare `0` or use the day unit (`d`, 24 hours). Refused as config problems
-> naming their key, where Go converted them silently: a quoted number or boolean (`max_sessions:
-> "32"`, `enabled: "true"`), an integer duration (Go read it as nanoseconds), a boolean or a
-> fraction where text is expected (Go wrote `true` as `"1"`, so quote a label value such as
-> `"true"`), a number where a boolean is expected or a boolean where a number is expected, an empty
-> string where either is expected, and a fraction where an integer is expected (Go truncated it).
-> Environment variables, which are always text, are read into their key's type; a boolean takes
-> Go's `strconv.ParseBool` spellings (`1`, `t`, `T`, `TRUE`, `true`, `True` and their false forms),
-> and an integer is decimal with no leading zero (`0x10`, `010`, `00` and `1_000`, which Go read in
-> base 0, are refused). In YAML only `true`, `True`, `TRUE` and their false forms are booleans, as
-> in Go. Also refused: a whole float where text is expected (`8.0`; Go wrote `8`), an integer beyond
-> the 64-bit range where text is expected (Go wrote the digits of its rounded float value), a
-> secret file (`*_file`) that is not UTF-8 (Go kept the bytes), a mapping key that is not text
-> (`true:`, `010:`, `null:`; Go took it as text), an alias key that repeats a key (Go let the
-> last win), and a file holding a second YAML document (Go read the first and ignored the rest).
-> Read differently: `1__0` and `1_0.5` are text (Go read numbers), `!!bool` on another
-> case of `true` or `false` (`!!bool tRuE`) is text (Go refused it), and a scalar with a custom tag
-> (`!x TRUE`) keeps its typed value (Go read text). A table generated from the Go loader pins every
-> case (difference 14).
+Durations (`30s`, `10s`, `168h`, `1h`, `30m` and `4h` in the example below, and every other
+duration key) are read in config-layer's duration syntax, jiff's friendly format, with the day unit
+(`d`, 24 hours) added, and with a bare `0` accepted where this page gives it a meaning (a disabled
+bound or sampler); any other spelling is a config problem naming its key (difference 3). A leading
+day part may carry a fraction (`1.5d12h`), and jiff's grammar decides the rest. For example, a unit
+that repeats or comes after a smaller one (`1d1d`, `1h1d`), a fraction on a unit that is not the
+last (`1.5h30m`) and more than nine fraction digits are refused. After the day part, spaces and
+commas between parts (`7d 12h`, `1h, 30m`), a comma as the decimal point (`1,5h`), unit words
+(`2 hours`) and `ago` (`2h ago`, a negative duration that the key's own bound then refuses) are
+accepted.
+
+YAML scalars are typed as written (difference 14). A scalar where a list is expected is a
+one-element list (`nodes: all`, a single `trusted_proxies` entry), an integer where text is
+expected is its decimal text, and a duration, which is text, may be a bare `0` or use the day unit.
+Refused as config problems naming their key: a quoted number or boolean (`max_sessions: "32"`,
+`enabled: "true"`), an integer duration, a boolean or a fraction where text is expected (so quote a
+label value such as `"true"`), a number where a boolean is expected or a boolean where a number is
+expected, an empty string where either is expected, and a fraction where an integer is expected.
+Environment variables, which are always text, are read into their key's type; a boolean takes `1`,
+`t`, `T`, `TRUE`, `true`, `True` and their false forms (`0`, `f`, `F`, `FALSE`, `false`,
+`False`), and an integer is decimal with no leading zero (`0x10`, `010`, `00` and `1_000` are
+refused). In YAML only `true`, `True`, `TRUE` and their false forms are booleans. Also refused: a
+whole float where text is expected (`8.0`), an integer beyond the 64-bit range, where text or an
+integer is expected, a secret file (`*_file`) that is not UTF-8, a mapping key that is not text
+(`true:`, `010:`, `null:`), an alias key that repeats a key, and a file holding a second YAML
+document. `1__0` and `1_0.5` are text, `!!bool` on another case of `true` or `false`
+(`!!bool tRuE`) is text, and a scalar with a custom tag (`!x TRUE`) keeps its typed value.
 
 Example:
 
 ```yaml
 server:
-  public_url: "https://runhold.example.internal"
-  timezone: Europe/Berlin
   trusted_proxies: ["10.0.9.2/32"]   # the reverse proxy in front of the controller; see 13.1.2
 
 auth:
@@ -115,7 +103,7 @@ notifications:
       # from: runhold@example.com
       # to: [admin@example.com]
       # password_file: /run/secrets/runhold_smtp_password
-      # allow_plaintext: false  # Rust controller only: send to a relay that offers no STARTTLS
+      # allow_plaintext: false  # send to a relay that offers no STARTTLS (trusted network only)
     webhook:
       enabled: false
       # url: https://example.local/hooks/runhold
@@ -140,16 +128,14 @@ terminal:
   record_metadata: false
 ```
 
-> **Rust implementation (from the cutover):** `notifications.channels.email.allow_plaintext`
-> (default `false`) is read by the Rust controller only; Go has no such key and ignores it. Off,
-> an SMTP server that does not offer STARTTLS is refused; on, the channel sends to it in plain
-> text, for a relay on a trusted network (difference 35, see
-> [Notification Channels](notifications.md#notification-channels)).
->
-> **Rust implementation (from the cutover):** the `maintenance.*.schedule` values are read as
-> standard 5-field cron with the `@` aliases; `@every` and a `CRON_TZ=` or `TZ=` prefix are refused
-> as config problems, since `maintenance.timezone` sets the zone. The dialect is specified in
-> [Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+`notifications.channels.email.allow_plaintext` defaults to `false`. Off, an SMTP server that does
+not offer STARTTLS is refused; on, the channel sends to it in plain text, for a relay on a trusted
+network (difference 35, see [Notification Channels](notifications.md#notification-channels)).
+
+The `maintenance.*.schedule` values are read as standard 5-field cron with the `@` aliases;
+`@every` and a `CRON_TZ=` or `TZ=` prefix are refused as config problems, since
+`maintenance.timezone` sets the zone. The dialect is specified in
+[Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
 
 `terminal.enabled`, `terminal.default_shells`, `terminal.max_idle`, `terminal.max_session_lifetime`
 and the three session limits are enforced. `require_reauth` and `record_metadata` remain
@@ -182,32 +168,27 @@ or the controller restarts, or until `max_sessions` refuses new ones. To turn te
 
 #### Keys that are planned, not read
 
-Three keys this document used to show in the example above do not exist in the configuration the
-controller loads. Setting them changes nothing — koanf maps only the keys
-`internal/config/types.go` declares, and an unknown one is dropped without a diagnostic — so they
-are listed here rather than in a sample somebody would copy:
+The keys this document used to show in the example above do not exist in the configuration the
+controller loads, and setting one stops the controller, since an unknown key is a config problem
+(below). They are listed here rather than in a sample somebody would copy:
 
 | Key | Status |
 | --- | --- |
 | `auth.oidc.*` | **Planned.** `auth.mode` accepts `none`, `local_admin`, `api_tokens` and `reverse_proxy`; OIDC is a future mode with no configuration surface yet. Until then, put an identity provider in front of the controller and use `reverse_proxy`. |
 | `agents.mode` | **Planned.** There is one connectivity model today — the agent dials the controller — so there is nothing to choose. `agents` carries only `ping_interval` and `ping_timeout` (§13.6). |
 | `agents.auth` (`mtls`) | **Deferred, not decided.** [Open items](README.md#open-items) revisits mTLS as an alternative agent authentication at v0.8 — that is when the question is reopened, not when it ships. Agents authenticate with tokens today: a bootstrap token at enrollment, then a persistent token hashed at rest. |
+| `server.public_url`, `server.timezone` | **Not read.** No release has declared them. The zone of the maintenance schedules is `maintenance.timezone` ([Maintenance §10.2](maintenance.md#102-scheduler-requirements)). |
 
-> **Rust implementation (from the cutover):** an unknown key is not dropped. Every YAML key and
-> every `RUNHOLD_*` variable the configuration does not declare is a config problem, and startup
-> fails closed, so setting a key from this table stops the controller, and so do the example's
-> `server.public_url` and `server.timezone` at the top of this page, which no Go release declares
-> either (finding 20 in the [port record](../rust-port.md#findings-during-the-port)). Two kinds of
-> `RUNHOLD_*` variable are not config and stay allowed: one that a `*_env` key of the loaded config
-> names, and a fixed list of known non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`). A deployment
-> carrying a stale key removes it at the cutover (difference 13).
->
-> **Rust implementation (from the cutover):** every config problem is reported, not only the first,
-> each with its config path and its source: a YAML problem adds the file and the line:col of its
-> span; an environment problem names the variable; a `*_file` problem names the key and the file
-> path, never the file's content; a missing required setting names its required config path. No
-> line:col is invented where no span exists. Runhold's own rule texts, such as the validation tables
-> on this page, are kept; the rest of the wording is Rust's (difference 5).
+Every YAML key and every `RUNHOLD_*` variable the configuration does not declare is a config
+problem, and startup fails closed (difference 13). Two kinds of `RUNHOLD_*` variable are not config
+and stay allowed: one that a `*_env` key of the loaded config names, and a fixed list of known
+non-config variables (`RUNHOLD_DEBUG_ENDPOINTS`).
+
+Every config problem is reported, not only the first, each with its config path and its source: a
+YAML problem adds the file and the line:col of its span; an environment problem names the variable;
+a `*_file` problem names the key and the file path, never the file's content; a missing required
+setting names its required config path. No line:col is invented where no span exists. Runhold's own
+rule texts, such as the validation tables on this page, are given as written here (difference 5).
 
 ### 13.1.1 Authentication Mode (`auth.mode`)
 
@@ -227,14 +208,13 @@ token — the console has no token-entry screen — so in this mode the web cons
 automation and scripts can. Pick `local_admin` or `reverse_proxy` for a controller people operate
 through the console. A token-entry screen is later work.
 
-> **Rust implementation (from the cutover):** `api_tokens` refuses to start on two entries with
-> one `name`, and on one token file under two roles. Validation reports each clash at the later
-> entry, naming the earlier one, and compares the paths after cleaning them (`./t` and `t` are one
-> file). The startup read compares the files themselves, by device and inode, so a symlink or a
-> hard link to one file is refused as well, and the error names both entries, never the token.
-> That read is the only one: the router compares against the bytes it read, so a token file
-> replaced afterwards takes effect at the next start. One file under one role with two names, and
-> one token in two files, are accepted (difference 39).
+`api_tokens` refuses to start on two entries with one `name`, and on one token file under two
+roles. Validation reports each clash at the later entry, naming the earlier one, and compares the
+paths after cleaning them (`./t` and `t` are one file). The startup read compares the files
+themselves, by device and inode, so a symlink or a hard link to one file is refused as well, and the
+error names both entries, never the token. That read is the only one: the router compares against
+the bytes it read, so a token file replaced afterwards takes effect at the next start. One file
+under one role with two names, and one token in two files, are accepted (difference 39).
 
 An unusable credential file is a startup error. In `local_admin` mode the controller refuses to
 start when `password_file` cannot be read, is empty, or does not hold a bcrypt hash (the plaintext
@@ -248,12 +228,12 @@ logger is up, before the database is opened.
 > request that needed it, logging only a Warn. Such a deployment ran locked; it now refuses to
 > start until the file holds a bcrypt hash or a token.
 
-A config path passed with `-config` must exist: a missing file is a startup error, not a fall-back
-to defaults. Without `-config`, only defaults and environment variables apply, so
+A config path passed with `--config` must exist: a missing file is a startup error, not a fall-back
+to defaults. Without `--config`, only defaults and environment variables apply, so
 `RUNHOLD_AUTH__MODE` must be set (for example `RUNHOLD_AUTH__MODE=none` for local development).
 
 > **Upgrade notice (breaking).** Earlier versions treated an unset `auth.mode` as unauthenticated
-> admin access, and ignored a `-config` path that did not exist. Both are now startup errors.
+> admin access, and ignored a config path that did not exist. Both are now startup errors.
 > Existing deployments that relied on the empty mode must set `auth.mode` explicitly — a real mode
 > for anything reachable by others, or `none` for a local development controller.
 
@@ -274,9 +254,9 @@ mode protects the console. Empty (the default) trusts no peer.
 - As an env var the list is comma-separated:
   `RUNHOLD_SERVER__TRUSTED_PROXIES=10.0.9.2/32,fd00::2/128`.
 
-> **Rust implementation (from the cutover):** a user header that is not valid UTF-8 authenticates
-> nobody, as an empty one does; the Go controller took its bytes as the actor. Replacing the
-> invalid bytes instead would let two different names become one actor in the audit log.
+A user header that is not valid UTF-8 authenticates nobody, as an empty one does: replacing the
+invalid bytes instead would let two different names become one actor in the audit log
+(difference 21).
 
 Keep the networks as narrow as the proxies themselves. Anything else that can connect to the
 controller from inside a trusted network can forge the headers — see
@@ -295,14 +275,13 @@ Ports are configurable via the config file (`server.port`, `agent.port`).
 
 Use env vars for bootstrap and container deployment convenience. Every config key can be set as
 `RUNHOLD_` followed by its path, with nested keys joined by a double underscore; env vars override
-the config file. The config file itself is passed with the controller's `-config` flag.
+the config file. The config file itself is passed with `--config <path>`.
 
-> **Rust implementation (from the cutover):** the flag is `--config <path>`. Both binaries take only
-> `--` long flags: a single-dash long form such as `-config` is refused with exit status 2, naming
-> the `--` spelling, and `--help` prints the usage on stdout (difference 2). `--version` prints
-> `controller <version>` or `agent <version>` on stdout and exits 0 without reading any
-> configuration; it has no short form, and with `--help` the first one given wins
-> (difference 37).
+Both binaries take only `--` long flags: a single-dash long form such as `-config` is refused with
+exit status 2, naming the `--` spelling, and `--help` prints the usage on stdout (difference 2).
+`--version` prints `controller <version>` or `agent <version>` on stdout and exits 0 without
+reading any configuration; it has no short form, and with `--help` the first one given wins
+(difference 37).
 
 Path segments are case-insensitive, but a map key keeps the case it is written in: the actor in
 `auth.reverse_proxy.role_map`, a label key under any `include_labels` or `exclude_labels`, and a
@@ -318,16 +297,13 @@ RUNHOLD_LOG__LEVEL=info
 RUNHOLD_DB__PATH=/data/runhold.db
 ```
 
-> **Rust implementation (from the cutover):** `log.format` takes `text`, the default, or `json`:
-> tracing-setup's text lines or flat JSON, with UTC timestamps. Messages, fields and levels are
-> kept, and so is `log.include_time`. Go's `plain` format, the Go default, is dropped, and
-> `log.format: plain` is a config problem (difference 1). Fields are matched by key, never by
-> position: their order within a line is not part of the format and may differ from Go's.
->
-> **Rust implementation (from the cutover):** there is no profiling listener. Go reads
-> `RUNHOLD_PPROF_ADDR` in a binary built with the `pprof` build tag; the Rust binaries have no such
-> build, and the variable is an unknown `RUNHOLD_*` variable that stops startup (differences 8 and
-> 13).
+`log.format` takes `text`, the default, or `json`: text lines or flat JSON, with UTC timestamps,
+and `log.include_time` controls the timestamp. Any other value, `plain` included, is a config
+problem (difference 1). Fields are matched by key, never by position: their order within a line is
+not part of the format.
+
+There is no profiling listener: `RUNHOLD_PPROF_ADDR` is an unknown `RUNHOLD_*` variable and stops
+startup (differences 8 and 13).
 
 `db.path` defaults to the relative `runhold.db`, which resolves against the controller's working
 directory — right for a local build, wrong for a container, where that directory is read-only. The
@@ -379,8 +355,10 @@ registries:
 
 Credential values are never logged, stored in audit events, or exposed via the API.
 
-Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`,
-`RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
+Environment override: a variable sets the list's one entry, as a single YAML mapping would
+(`RUNHOLD_REGISTRIES__HOST`, `RUNHOLD_REGISTRIES__AUTH__PASSWORD_FILE`, etc.). An indexed path
+such as `RUNHOLD_REGISTRIES__0__HOST` is an unknown variable and stops startup (difference 13), so
+configure more than one registry in the file.
 
 ### 13.5 Image Update Policy (v0.2+)
 
@@ -446,10 +424,7 @@ for status without action, which is all release detection ever produces.
 Environment variable overrides: `RUNHOLD_IMAGE__RELEASE_CHECK`,
 `RUNHOLD_IMAGE__RELEASE_CHECK_INTERVAL`, `RUNHOLD_IMAGE__RELEASE_TAG_HARD_LIMIT` — the double
 underscore separates config sections, so a single one would name a top-level key that does not
-exist and would be dropped without a diagnostic.
-
-> **Rust implementation (from the cutover):** such a variable is not dropped: it is an unknown
-> `RUNHOLD_*` variable, and startup fails naming it (difference 13).
+exist, and startup fails naming the variable (difference 13).
 
 ### 13.6 Agent Liveness (v0.7+)
 
@@ -477,12 +452,8 @@ roughly `2 × (ping_interval + ping_timeout)`. Two rather than one because a sin
 just a busy agent — one processing a large inventory write is not reading its socket at that moment
 — and closing on it would churn sessions on exactly the clusters where reconnects cost the most.
 
-This applies only to agents advertising `hello.protocolVersion >= 2`, i.e. v0.7 or newer. An older
-agent is never probed at all, and its half-open sockets are still detected only when the read loop
-errors — a pre-v0.7 agent discards the unknown `ping` exactly as the protocol tells it to, and
-closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial
-loop during a controller-first upgrade. See [Wire protocol —
-Versioning](wire-protocol.md#versioning).
+Every agent answers `ping` with `pong`, so every session is probed (see [Wire protocol —
+Versioning](wire-protocol.md#versioning)).
 
 Agent side:
 
@@ -536,16 +507,14 @@ rather than old, and the next sample measures again. The volume figure is a lowe
 the unused volumes whose size the engine reported, and a volume it could not size — typically one of
 a non-local driver — is left out rather than counted.
 
-Sampling starts immediately on each connect rather than after the first interval: a reconnect is
-exactly when the controller has no reading at all.
-
-> **Rust implementation (from the cutover):** a connect that holds no reading, or one at least
-> `disk_interval` old, first waits for the agent's Docker probe to finish its first check, at
-> most one `disk_interval`, then samples once; a connect holding a fresher reading takes none. A
-> freshly started node therefore reports its disk within one probe, where an agent that connected
-> before its probe had seen the engine sampled nothing until the next interval. If the probe never
-> checks, the one sample is taken at the bound and the next one interval later; a Docker that is
-> down at the first check gives no reading, and the next interval follows (difference 38).
+Sampling starts on each connect rather than after the first interval, since a reconnect is exactly
+when the controller may hold no reading at all. A connect that holds no reading, or one at least
+`disk_interval` old, first waits for the agent's Docker probe to finish its first check, at most one
+`disk_interval`, then samples once, and the cadence runs from that sample; a connect holding a
+fresher reading takes none and does not wait. A freshly started node therefore reports its disk
+within one probe. If the probe never checks, the one sample is taken at the bound and the next one
+interval later; a Docker that is down at the first check gives no reading, and the next interval
+follows. A session that ends during the wait samples nothing (difference 38).
 
 A reading can come back *unavailable*, and that is a normal outcome rather than a failure: the agent
 usually runs in a container, and Docker's data root is frequently not mounted into it. The

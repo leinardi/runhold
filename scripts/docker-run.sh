@@ -26,8 +26,6 @@
 #
 #   DOCKER_RUN_CONTROLLER_REF    controller image reference (required)
 #   DOCKER_RUN_AGENT_REF         agent image reference (required)
-#   DOCKER_RUN_AGENT_IMPL        the agent image's implementation, go or rust (required): it picks
-#                                the config flag's spelling, -config for Go, --config for Rust
 #   DOCKER_RUN_BIND              host address the controller is published on (default 127.0.0.1)
 #   CONTROLLER_PORT              host port the controller is published on (default 8080)
 #   DOCKER_SOCKET                host Docker socket the agent is given (default /var/run/docker.sock)
@@ -99,7 +97,6 @@ fi
 
 controller_image=${DOCKER_RUN_CONTROLLER_REF:?DOCKER_RUN_CONTROLLER_REF is required}
 agent_image=${DOCKER_RUN_AGENT_REF:?DOCKER_RUN_AGENT_REF is required}
-agent_impl=${DOCKER_RUN_AGENT_IMPL:-}
 bind=${DOCKER_RUN_BIND:-127.0.0.1}
 port=${CONTROLLER_PORT:-8080}
 socket=${DOCKER_SOCKET:-/var/run/docker.sock}
@@ -109,13 +106,8 @@ identity_dir=${DOCKER_RUN_IDENTITY_DIR:-}
 
 # --- validate every input before anything is created -----------------------------------------------
 
-# Required even without an agent config: a run that cannot say which agent it starts has guessed,
-# and the Rust agent refuses Go's single-dash -config.
-case ${agent_impl} in
-  go) config_flag=-config ;;
-  rust) config_flag=--config ;;
-  *) die "DOCKER_RUN_AGENT_IMPL must be go or rust, got '${agent_impl}'" ;;
-esac
+# The agent takes long flags only (difference 2): a single-dash -config is refused.
+readonly config_flag=--config
 
 if ! [[ ${port} =~ ^[0-9]{1,5}$ ]] || ((10#${port} < 1 || 10#${port} > 65535)); then
   die "CONTROLLER_PORT must be a port number between 1 and 65535, got '${port}'"

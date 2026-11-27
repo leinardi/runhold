@@ -20,8 +20,7 @@
 # Adapted from bitgauge/scripts/hooks/rustfmt-on-edit.sh at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
 
-# rustfmt-on-edit.sh — Claude Code PostToolUse hook (configured in .claude/settings.json), the
-# Rust counterpart of gofmt-on-edit.sh, which runs beside it until the cutover.
+# rustfmt-on-edit.sh — Claude Code PostToolUse hook (configured in .claude/settings.json).
 # Auto-formats Rust files immediately after an Edit/Write tool call so formatting
 # drift is fixed at edit time instead of failing later at pre-commit.
 #

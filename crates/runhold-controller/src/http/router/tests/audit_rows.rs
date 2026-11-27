@@ -192,6 +192,7 @@ async fn seeded_on(live: Live, adjust: impl FnOnce(&mut Seeding)) -> (Live, Stri
         swarm_role: "manager".to_owned(),
         docker_available: true,
         self_node_id: NODE.to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     let collected_at = stamp::rfc3339(live.services.clock.now());
@@ -211,6 +212,7 @@ async fn seeded_on(live: Live, adjust: impl FnOnce(&mut Seeding)) -> (Live, Stri
         &envelope(MessageType::Hello, "hello-1", &hello),
     )
     .await;
+    super::agent_flow::declare_no_compose(&live, &mut client).await;
     wait_registered(&live, &agent_id).await;
     // Twice: cluster-wide authority is confirmed only after consecutive leader claims from one
     // session, and configs and secrets need it for their coverage and their routing.

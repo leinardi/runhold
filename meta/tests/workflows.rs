@@ -19,14 +19,15 @@
  */
 
 //! The workflows, as M6 phase 9 writes them (docs/rust-port.md, M6 decisions 5 to 8), the Rust
-//! side of Go's `test/toolchain` checks plus the CI aggregator's:
+//! checks Go's `test/toolchain` held until the cutover, plus the CI aggregator's:
 //!
 //! - `ci-result` needs every other job of `ci.yaml`, and every hook `pre-commit-all` skips
 //!   is run by a job it needs (rust-common's `repo_meta::ci::CiGates`);
 //! - every action and reusable workflow from another repository is pinned by a full commit SHA;
-//! - `ShellCheck`, golangci-lint and the Go line are one value each, as Go's `pins_test.go` holds
-//!   them while the Go jobs exist;
-//! - every job that runs `make audit-deps` installs what it needs (Go, Node, Rust and cargo-deny);
+//! - the required checks are `ci.yaml`'s `ci-result` and `integration.yaml`'s one job,
+//!   `integration`;
+//! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`);
+//! - every job that runs `make audit-deps` installs what it needs (Node, Rust and cargo-deny);
 //! - the rust job's sqlx-cli is the sqlx release `Cargo.lock` resolves;
 //! - `release.yaml` and the rehearsal drive the same `scripts/release-images.sh` steps, in the
 //!   release's order, and the script refuses each step run before the one it needs;
@@ -47,6 +48,7 @@ use repo_meta::yaml::{self, ActionStep, Job, Value};
 use repo_meta::{Problem, report};
 
 const CI: &str = ".github/workflows/ci.yaml";
+const INTEGRATION: &str = ".github/workflows/integration.yaml";
 const RELEASE: &str = ".github/workflows/release.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 const RELEASE_IMAGES: &str = "scripts/release-images.sh";
@@ -54,11 +56,7 @@ const REHEARSAL: &str = "scripts/release-rehearsal.sh";
 
 /// The hooks `pre-commit-all` skips, each with the job that runs it instead.
 const SKIPPED_HOOK_RUNNERS: &[(&str, &str)] = &[
-    ("go-test-product", "go-test"),
-    ("meta-tests", "repo-gates"),
-    ("audit-deps-go", "audit"),
     ("audit-deps-web", "audit"),
-    ("sqlc-generate", "go-build"),
     ("api-types-generate", "web"),
     ("web-eslint", "web"),
     ("web-typecheck", "web"),
@@ -202,7 +200,7 @@ fn the_gate_controls_fail() {
     assert_eq!(
         unrecorded.skip_problems(&jobs, &hooks()).len(),
         1,
-        "go-test-product skipped with no job recorded to run it"
+        "audit-deps-web skipped with no job recorded to run it"
     );
 }
 
@@ -256,131 +254,60 @@ fn shellcheck_problems(steps: &[ActionStep], pre_commit: &str) -> Vec<Problem> {
     problems
 }
 
-/// golangci-lint: every golangci-lint-action step, the pre-commit hook and verify.mk's install.
-fn golangci_lint_problems(steps: &[ActionStep], pre_commit: &str, verify: &str) -> Vec<Problem> {
-    let (values, mut problems) = input_values(steps, "golangci/golangci-lint-action", "version");
-    problems.extend(toolchain::one_value(
-        "golangci-lint",
-        &[
-            PinSource::new(
-                PRE_COMMIT,
-                pre_commit,
-                r"repo: https://github\.com/golangci/golangci-lint\s+rev:\s*(v[\d.]+)",
-            ),
-            PinSource::new(
-                ".mk/verify.mk",
-                verify,
-                r"GOLANGCI_LINT_VERSION \?= (v[\d.]+)",
-            ),
-        ],
-        &values,
-    ));
-    problems
-}
-
-/// The Go line: `.go-version`, the go directive and the Go Dockerfiles' builder are one value,
-/// and every setup-go step reads `.go-version`.
-fn go_line_problems(steps: &[ActionStep], files: &[(&str, String)]) -> Vec<Problem> {
-    let mut sources = Vec::new();
-    for (file, content) in files {
-        let pattern = match *file {
-            ".go-version" => r"^(\d+\.\d+)\s*$",
-            "go.mod" => r"(?m)^go (\d+\.\d+)(?:\.\d+)?$",
-            _ => r"dhi\.io/golang:(\d+\.\d+)-",
-        };
-        sources.push(PinSource::new(file, content, pattern));
-    }
-    let mut problems = toolchain::one_value("Go line", &sources, &[]);
-    for step in steps
-        .iter()
-        .filter(|step| step.action == "actions/setup-go")
-    {
-        if step.with.get("go-version-file").map(String::as_str) != Some(".go-version")
-            || step.with.contains_key("go-version")
-        {
-            problems.push(Problem::at(
-                step.file.clone(),
-                "setup-go must read go-version-file: .go-version",
-            ));
-        }
-    }
-    problems
-}
-
-fn go_line_files() -> Vec<(&'static str, String)> {
-    [
-        ".go-version",
-        "go.mod",
-        "deployments/docker/controller.Dockerfile",
-        "deployments/docker/agent.Dockerfile",
-        "deployments/docker/agent-compose.Dockerfile",
-    ]
-    .into_iter()
-    .map(|file| (file, read(file)))
-    .collect()
-}
-
 #[test]
 fn tool_pins_are_one_value() {
-    let steps = github_steps();
-    let pre_commit = read(PRE_COMMIT);
-    let mut problems = shellcheck_problems(&steps, &pre_commit);
-    problems.extend(golangci_lint_problems(
-        &steps,
-        &pre_commit,
-        &read(".mk/verify.mk"),
-    ));
-    problems.extend(go_line_problems(&steps, &go_line_files()));
+    let problems = shellcheck_problems(&github_steps(), &read(PRE_COMMIT));
     assert!(problems.is_empty(), "{}", report(&problems));
 }
 
-/// The controls: another `ShellCheck`, another golangci-lint, a setup-go with its own version and a
-/// Dockerfile on another Go line are each found.
+/// The control: another `ShellCheck` is found.
 #[test]
 fn the_tool_pin_controls_fail() {
-    let steps = github_steps();
+    let mut steps = github_steps();
     let pre_commit = read(PRE_COMMIT);
-    let verify = read(".mk/verify.mk");
-    let mut other_shellcheck = steps.clone();
-    let shellcheck = other_shellcheck
+    steps
         .iter_mut()
         .find(|step| step.action.ends_with("/setup-shellcheck"))
-        .expect("a setup-shellcheck step");
-    shellcheck
+        .expect("a setup-shellcheck step")
         .with
         .insert("version".to_owned(), "v0.9.0".to_owned());
     assert!(
-        !shellcheck_problems(&other_shellcheck, &pre_commit).is_empty(),
+        !shellcheck_problems(&steps, &pre_commit).is_empty(),
         "another ShellCheck"
     );
-    assert!(
-        !golangci_lint_problems(
-            &steps,
-            &pre_commit,
-            &verify.replacen("?= v", "?= v1.0.0-", 1)
-        )
-        .is_empty(),
-        "another golangci-lint"
-    );
-    let mut own_go = steps.clone();
-    own_go
-        .iter_mut()
-        .find(|step| step.action == "actions/setup-go")
-        .expect("a setup-go step")
-        .with
-        .insert("go-version".to_owned(), "1.25".to_owned());
-    assert!(
-        !go_line_problems(&own_go, &go_line_files()).is_empty(),
-        "a setup-go with a version"
-    );
-    let mut files = go_line_files();
-    files[2].1 = files[2]
-        .1
-        .replacen("dhi.io/golang:", "dhi.io/golang:1.20-x ", 1);
-    assert!(
-        !go_line_problems(&steps, &files).is_empty(),
-        "a Dockerfile on another Go line"
-    );
+}
+
+/// The jobs of `integration.yaml` other than its one, `integration`, the required check beside
+/// `ci-result`; a rename moves the check the branch protection names.
+fn integration_problems(jobs: &BTreeMap<String, Job>) -> Vec<Problem> {
+    let names: Vec<&str> = jobs.keys().map(String::as_str).collect();
+    if names == ["integration"] {
+        return Vec::new();
+    }
+    vec![Problem::at(
+        INTEGRATION,
+        format!("has the jobs {names:?}, want exactly the required check integration"),
+    )]
+}
+
+#[test]
+fn the_required_checks_are_ci_result_and_integration() {
+    assert!(ci_jobs().contains_key("ci-result"), "{CI} has no ci-result");
+    let problems = integration_problems(&yaml::jobs(&parse(INTEGRATION, &read(INTEGRATION))));
+    assert!(problems.is_empty(), "{}", report(&problems));
+}
+
+/// The controls: the job renamed, and a second job beside it.
+#[test]
+fn the_required_check_controls_fail() {
+    let jobs = yaml::jobs(&parse(INTEGRATION, &read(INTEGRATION)));
+    let mut renamed = jobs.clone();
+    let job = renamed.remove("integration").expect("the integration job");
+    renamed.insert("rust-integration".to_owned(), job.clone());
+    assert_eq!(integration_problems(&renamed).len(), 1, "a renamed job");
+    let mut second = jobs;
+    second.insert("integration-matrix".to_owned(), job);
+    assert_eq!(integration_problems(&second).len(), 1, "a second job");
 }
 
 fn job_runs(job: &Job, needle: &str) -> bool {
@@ -399,8 +326,8 @@ fn job_uses(job: &Job, action: &str) -> bool {
     })
 }
 
-/// What a job running `make audit-deps` misses of what the target runs: govulncheck (Go), npm
-/// audit (Node) and cargo deny (Rust and cargo-deny).
+/// What a job running `make audit-deps` misses of what the target runs: npm audit (Node) and cargo
+/// deny (Rust and cargo-deny).
 fn audit_problems(file: &str, jobs: &BTreeMap<String, Job>) -> Vec<Problem> {
     let mut problems = Vec::new();
     for (name, job) in jobs
@@ -408,7 +335,6 @@ fn audit_problems(file: &str, jobs: &BTreeMap<String, Job>) -> Vec<Problem> {
         .filter(|(_, job)| job_runs(job, "make audit-deps"))
     {
         for (what, present) in [
-            ("Go (setup-go)", job_uses(job, "actions/setup-go")),
             ("Node (setup-node)", job_uses(job, "actions/setup-node")),
             (
                 "Rust (rustup toolchain install)",
@@ -453,12 +379,12 @@ fn audit_jobs_set_up_every_tool() {
 fn the_audit_control_fails() {
     let sample = parse(
         "sample.yaml",
-        "jobs:\n  audit:\n    steps:\n      - uses: actions/setup-go@0123456789abcdef0123456789abcdef01234567\n      - uses: actions/setup-node@0123456789abcdef0123456789abcdef01234567\n      - run: make audit-deps\n",
+        "jobs:\n  partial:\n    steps:\n      - uses: actions/setup-node@0123456789abcdef0123456789abcdef01234567\n      - run: make audit-deps\n  complete:\n    steps:\n      - uses: actions/setup-node@0123456789abcdef0123456789abcdef01234567\n      - run: rustup toolchain install --no-self-update\n      - uses: leinardi/gh-composite-actions/setup-cargo-deny@0123456789abcdef0123456789abcdef01234567\n      - run: make audit-deps\n  unrelated:\n    steps:\n      - run: make build\n",
     );
     assert_eq!(
         audit_problems("sample.yaml", &yaml::jobs(&sample)).len(),
         2,
-        "an audit job without Rust and cargo-deny"
+        "an audit job without Rust and cargo-deny, beside a complete one"
     );
 }
 

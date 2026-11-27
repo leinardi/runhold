@@ -106,13 +106,13 @@ async fn read_frame(browser: &mut Browser) -> Value {
 async fn agent_with_container(live: &Live, container: &str) -> (String, Client) {
     let (agent_id, token) = live.enroll().await;
     let mut client = live.dial(&agent_id, &token).await;
-    wait_registered(live, &agent_id).await;
     let hello = HelloPayload {
         hostname: "test-host".to_owned(),
         os: "linux".to_owned(),
         arch: "amd64".to_owned(),
         engine_version: "26.0.0".to_owned(),
         swarm_role: "manager".to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     write(
@@ -120,6 +120,7 @@ async fn agent_with_container(live: &Live, container: &str) -> (String, Client) 
         &envelope(MessageType::Hello, "hello-1", &hello),
     )
     .await;
+    wait_registered(live, &agent_id).await;
     upsert_container(
         &live.db,
         &UpsertContainer {

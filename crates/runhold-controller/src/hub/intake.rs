@@ -26,8 +26,8 @@ use std::sync::Arc;
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::go_json::{self, GoTime};
 use runhold_protocol::wire::{
-    AGENT_REPORT_VERSION_NODE_BINDING, ComposeCapability, ComposeProjectsSnapshot, DiskTelemetry,
-    Envelope, HeartbeatPayload, HelloPayload,
+    ComposeCapability, ComposeProjectsSnapshot, DiskTelemetry, Envelope, HeartbeatPayload,
+    HelloPayload,
 };
 use runhold_protocol::{compose_decl, redact};
 
@@ -129,9 +129,8 @@ fn telemetry_row(agent_id: &str, disk: &DiskTelemetry, now: Timestamp) -> AgentT
 
 impl Hub {
     /// Refreshes `last_seen_at`, then applies what the heartbeat says (`handleHeartbeat`): the
-    /// Docker health, the node binding from a report recent enough to carry one (an older
-    /// agent's report decodes as version 0, which must not read as "no Swarm node"), the Compose
-    /// capability and the disk reading. A payload that does not decode is ignored.
+    /// Docker health, the node binding from its report, the Compose capability and the disk
+    /// reading. A payload that does not decode is ignored.
     pub(crate) async fn handle_heartbeat(
         &self,
         session: &Arc<Session>,
@@ -148,10 +147,8 @@ impl Hub {
         };
         self.update_docker_health(session, heartbeat.docker_available, &heartbeat.docker_error)
             .await;
-        if heartbeat.report.version >= AGENT_REPORT_VERSION_NODE_BINDING {
-            let (state, node_id) = heartbeat_state(&heartbeat);
-            self.bind_agent_node(session, state, node_id).await;
-        }
+        let (state, node_id) = heartbeat_state(&heartbeat);
+        self.bind_agent_node(session, state, node_id).await;
         self.accept_compose_capability(session, heartbeat.report.compose.as_ref())
             .await;
         self.accept_disk_telemetry(session, heartbeat.report.disk.as_ref())
@@ -328,8 +325,6 @@ impl Hub {
         let agent_id = session.agent_id();
         self.update_docker_health(session, hello.docker_available, &hello.docker_error)
             .await;
-        // Kept on the session too: the probe reads it on every ping, never from the database.
-        session.record_hello(hello.protocol_version);
         if let Err(error) =
             agents::set_agent_protocol_version(self.db(), agent_id, hello.protocol_version).await
         {

@@ -61,16 +61,10 @@ fn instance(labels: &'static str) -> Seeded<'static> {
     }
 }
 
-/// Seeds the agent (online, with the Compose capability protocol), its node, the running
-/// instance and the image check resolving `sha256:new` anonymously (`seedComposeWorkload`).
+/// Seeds the agent (online), its node, the running instance and the image check resolving
+/// `sha256:new` anonymously (`seedComposeWorkload`).
 pub(crate) async fn seed_workload(db: &sqlx::SqlitePool) {
     seed_agent(db, AGENT, "online").await;
-    sqlx::query("UPDATE agents SET protocol_version = ? WHERE agent_id = ?")
-        .bind(runhold_protocol::wire::PROTOCOL_VERSION_COMPOSE_CAPABILITY)
-        .bind(AGENT)
-        .execute(db)
-        .await
-        .expect("set the protocol version");
     seed_node(db, NODE, None, None).await;
     seed_container(db, INSTANCE, instance(r#"{"tier":"web"}"#)).await;
     let now = test_clock().now().as_second();

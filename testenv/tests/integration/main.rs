@@ -20,8 +20,8 @@
  */
 
 //! The black-box integration suite (`harness = false`): the controller and agent binaries under
-//! test, each `go` or `rust` (`RUNHOLD_TEST_IMPL_{CONTROLLER,AGENT}`, required), run as processes
-//! against a throwaway Swarm of `DinD` containers, and are checked through the API, the wire
+//! test (`RUNHOLD_TEST_{CONTROLLER,AGENT}_BINARY`, required, each proved the Rust build), run as
+//! processes against a throwaway Swarm of `DinD` containers, and are checked through the API, the wire
 //! protocol and Docker only.
 //!
 //! Setup runs in this order: the environment is read, each binary's identity is proved (a
@@ -123,6 +123,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestHarness_FakeAgentHello",
         run: |test| Box::pin(harness::fake_agent_hello(test)),
+    },
+    Test {
+        name: "TestHarness_FakeAgentRefusedHello",
+        run: |test| Box::pin(harness::fake_agent_refused_hello(test)),
     },
     Test {
         name: "TestController_Healthz",
@@ -543,8 +547,9 @@ async fn run_suite(runner: &Runner, filter: RunFilter, tests: &[&Test], mode: &M
     code
 }
 
-/// The binaries and settings of the run, after the binaries under test have proved their identity: each one's
-/// implementation and sha256 is printed, and a mismatch fails the run.
+/// The binaries and settings of the run, after the binaries under test have proved their identity
+/// as the Rust builds of their roles: each one's path and sha256 is printed, and a mismatch fails
+/// the run.
 async fn checked_spec(runner: &Runner) -> Result<(Binaries, Spec), ExitCode> {
     let binaries = match Binaries::from_lookup(|key| std::env::var(key).ok()) {
         Ok(binaries) => binaries,
@@ -563,9 +568,8 @@ async fn checked_spec(runner: &Runner) -> Result<(Binaries, Spec), ExitCode> {
     for binary in [&binaries.controller, &binaries.agent] {
         match identity::check(binary).await {
             Ok(checked) => runner.say(&format!(
-                "{} {}: {} (sha256 {})",
+                "{}: {} (sha256 {})",
                 checked.role.as_str(),
-                checked.implementation.as_str(),
                 binary.path.display(),
                 checked.sha256
             )),

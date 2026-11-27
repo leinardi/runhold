@@ -31,7 +31,9 @@ use futures_util::stream::SplitStream;
 use futures_util::{SinkExt as _, StreamExt as _};
 use http::header::AUTHORIZATION;
 use http::{Request, StatusCode};
-use runhold_protocol::wire::{ActionResultPayload, Envelope, MAX_MESSAGE_BYTES, MessageType};
+use runhold_protocol::wire::{
+    ActionResultPayload, Envelope, HelloPayload, MAX_MESSAGE_BYTES, MessageType, PROTOCOL_VERSION,
+};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -39,6 +41,7 @@ use tokio_tungstenite::tungstenite::error::{CapacityError, Error as WsError};
 use tokio_tungstenite::tungstenite::protocol::frame::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
+use super::hello::{self, First, HELLO_TIMEOUT, HelloRefusal};
 use super::link::{Writer, write_loop};
 use super::session::Session;
 use super::{Hub, lock};
@@ -170,13 +173,33 @@ impl Hub {
         queue: tokio::sync::mpsc::Receiver<runhold_protocol::wire::Envelope>,
         socket: Socket,
     ) {
+        let agent_id = session.agent_id();
+        // Read before the first message: a registration counted after it spoke for the agent
+        // later than this connection did.
+        let since = self.registrations();
+        let (sink, mut stream) = socket.split();
+        let writer: Writer = Arc::new(Mutex::new(sink));
+        let first = tokio::select! {
+            biased;
+            () = session.closing().cancelled() => return,
+            first = hello::first_message(&mut stream, HELLO_TIMEOUT) => first,
+        };
+        let hello = match first {
+            First::Hello(hello) => hello,
+            First::Refused(refusal) => {
+                tracing::warn!(agent_id, reason = %refusal, "refusing agent session");
+                close(&writer, refusal.close_frame()).await;
+                drain_until_closed(&mut stream).await;
+                drop(stream);
+                drop(writer);
+                self.record_refusal(session, refusal, since).await;
+                return;
+            }
+        };
         if !self.become_online(session).await {
             return;
         }
-        let agent_id = session.agent_id();
         tracing::info!(agent_id, "agent connected");
-        let (sink, mut stream) = socket.split();
-        let writer: Writer = Arc::new(Mutex::new(sink));
         let writing =
             self.tracker()
                 .spawn(write_loop(Arc::clone(session), queue, Arc::clone(&writer)));
@@ -186,7 +209,11 @@ impl Hub {
             self.tracker()
                 .spawn(async move { hub.ping_loop(session).await })
         };
-        self.read_loop(session, &mut stream, &writer).await;
+        if self.accept(session, &hello).await {
+            self.read_loop(session, &mut stream, &writer).await;
+        } else {
+            close_if_refused(session, &writer).await;
+        }
         session.done().cancel();
         // The socket closes here, before the teardown, as Go's CloseNow does: the loops end on
         // the session's end and drop the halves.
@@ -210,6 +237,11 @@ impl Hub {
             );
         }
         tracing::info!(agent_id, "agent disconnected");
+        // After the teardown's offline write, which clears the last error.
+        let refused = session.state().refused.take();
+        if let Some((refusal, since)) = refused {
+            self.record_refusal(session, refusal, since).await;
+        }
     }
 
     async fn read_loop(
@@ -233,10 +265,11 @@ impl Hub {
                 next = stream.next() => next,
             };
             let bytes = match next {
-                None
-                | Some(
-                    Ok(Message::Close(_)) | Err(WsError::ConnectionClosed | WsError::AlreadyClosed),
-                ) => return,
+                Some(Ok(Message::Close(_))) => {
+                    answer_peer_close(writer).await;
+                    return;
+                }
+                None | Some(Err(WsError::ConnectionClosed | WsError::AlreadyClosed)) => return,
                 Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => continue,
                 Some(Ok(Message::Text(text))) => text.as_bytes().to_vec(),
                 // wsjson.Read decodes a binary message as it does a text one.
@@ -284,6 +317,7 @@ impl Hub {
                 }
             };
             if !self.accept(session, &envelope).await {
+                close_if_refused(session, writer).await;
                 return;
             }
         }
@@ -327,6 +361,17 @@ impl Hub {
                 r#type = kind,
                 "dropping message from a revoked session"
             );
+            return false;
+        }
+        // A later hello may restate the agent, never change the protocol it speaks: one at
+        // another version ends the session. One that does not decode stays ignored.
+        if envelope.message_type == MessageType::Hello
+            && let Ok(hello) = envelope.payload::<HelloPayload>()
+            && hello.protocol_version != PROTOCOL_VERSION
+        {
+            let refusal = HelloRefusal::Version(hello.protocol_version);
+            tracing::warn!(agent_id, reason = %refusal, "refusing agent session");
+            session.state().refused = Some((refusal, self.registrations()));
             return false;
         }
         let handled = self.handle_message(session, envelope).await;
@@ -387,6 +432,38 @@ impl Hub {
         }
         Ok(())
     }
+}
+
+/// Sends a refused session's 1008 close frame, when [`Hub::accept`] refused a hello.
+async fn close_if_refused(session: &Session, writer: &Writer) {
+    let refused = session.state().refused.map(|(refusal, _)| refusal);
+    if let Some(refusal) = refused {
+        close(writer, refusal.close_frame()).await;
+    }
+}
+
+/// Reads until the peer answers a close this side sent, for at most [`CLOSE_BUDGET`]: what the
+/// peer sends meanwhile is dropped unread, and the socket is then closed either way.
+async fn drain_until_closed(stream: &mut SplitStream<Socket>) {
+    let _ = timeout(CLOSE_BUDGET, async {
+        while let Some(Ok(message)) = stream.next().await {
+            if matches!(message, Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+}
+
+/// Sends the answer to the agent's close, which tungstenite queues when it reads the close and
+/// writes only on the next write or flush: the read loop ends there and the write loop with the
+/// session, so nothing else would send it and the agent would read 1006 instead of its own code,
+/// where coder/websocket's read answers a close itself. Waits at most [`CLOSE_BUDGET`].
+async fn answer_peer_close(writer: &Writer) {
+    let _ = timeout(CLOSE_BUDGET, async {
+        let _ = writer.lock().await.flush().await;
+    })
+    .await;
 }
 
 /// Closes the socket with `frame`, waiting at most [`CLOSE_BUDGET`] for its writer.

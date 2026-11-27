@@ -34,7 +34,7 @@ use http::StatusCode;
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::wire::{
     AGENT_LOGS_START_PARAM, ActionRequestPayload, ActionType, AgentLogsStartPayload, Envelope,
-    MessageType, PROTOCOL_VERSION_AGENT_LOGS, PROTOCOL_VERSION_SERVICE_LOGS,
+    MessageType,
 };
 use serde::Serialize;
 use sqlx::SqlitePool;
@@ -230,28 +230,19 @@ impl Handler {
             Ok(envelope) => envelope,
             Err(error) => return common::internal("build service logs start request", &error),
         };
-        // The manager's live session decides whether it can serve the stream: an agent build
-        // older than service logs would ignore the action and the browser would wait forever.
-        match self.hub.send_and_register_stream_at_least(
+        match self.hub.send_and_register_stream(
             &stream_id,
             &agent_id,
             StreamKind::Service,
             envelope,
-            PROTOCOL_VERSION_SERVICE_LOGS,
         ) {
             Ok(()) => started(&stream_id),
-            Err(StreamError::Unsupported(_)) => common::error(
-                StatusCode::CONFLICT,
-                "agent_unsupported",
-                "the manager agent's build cannot stream service logs; upgrade the agent",
-            ),
             Err(_) => agent_unavailable(),
         }
     }
 
     /// `POST /api/agents/{agentId}/logs` (`StartAgentLogs`): a stream of the agent's own log
-    /// output. The agent's live session decides whether it can serve it, not its stored row: a
-    /// downgraded agent's row still says what the previous build spoke until its new hello.
+    /// output, on its live session.
     pub async fn start_agent(&self, agent_id: &str, body: Body) -> Response {
         let options = match self.agent_start_options(body).await {
             Ok(options) => options,
@@ -276,15 +267,9 @@ impl Handler {
             agent_id,
             StreamKind::Agent,
             envelope,
-            PROTOCOL_VERSION_AGENT_LOGS,
             MAX_AGENT_LOG_STREAMS_PER_AGENT,
         ) {
             Ok(()) => started(&start.stream_id),
-            Err(StreamError::Unsupported(_)) => common::error(
-                StatusCode::CONFLICT,
-                "agent_unsupported",
-                "this agent's build cannot stream its own logs; upgrade the agent",
-            ),
             Err(StreamError::TooMany(_)) => common::error(
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_streams",

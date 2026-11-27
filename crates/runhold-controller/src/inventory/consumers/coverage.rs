@@ -25,7 +25,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use jiff::Timestamp;
-use runhold_protocol::wire::{InventoryKind, PROTOCOL_VERSION_COMPOSE_DECLARATIONS};
+use runhold_protocol::wire::InventoryKind;
 
 use super::snapshot::{Snapshot, is_current_member};
 use super::{Projector, ReportedSet, quote};
@@ -51,10 +51,8 @@ struct CoverageKey {
 pub(super) struct Coverage {
     /// Step 1: whether an agent's report of a kind is currently trustworthy.
     usable: HashMap<CoverageKey, bool>,
-    /// Whether an agent's protocol publishes Compose declarations at all, and whether its latest
-    /// envelope may be relied on: "never had anything to say" against "had something to say and
-    /// we do not have it".
-    compose_publishes: HashMap<String, bool>,
+    /// Whether an agent's latest Compose declarations envelope may be relied on: every agent
+    /// publishes them, so a missing one is "had something to say and we do not have it".
     compose_current: HashMap<String, bool>,
     /// The leader-supplied kinds whose evidence is usable.
     leader_covered: HashSet<InventoryKind>,
@@ -99,19 +97,10 @@ impl Coverage {
             .unwrap_or(false)
     }
 
-    /// Whether one agent's Compose declarations may be relied on, and why not (`composeUsable`).
-    /// An agent that predates declaration publishing never had anything to say, so nothing changes
-    /// for it; one that publishes and has no current envelope cannot tell "declares nothing" from
-    /// "we could not ask".
+    /// Whether one agent's Compose declarations may be relied on, and why not (`composeUsable`):
+    /// every agent publishes them, so one with no current envelope cannot tell "declares nothing"
+    /// from "we could not ask".
     pub(super) fn compose_usable(&self, agent_id: &str) -> (bool, String) {
-        if !self
-            .compose_publishes
-            .get(agent_id)
-            .copied()
-            .unwrap_or(false)
-        {
-            return (true, String::new());
-        }
         if self.compose_current.get(agent_id).copied().unwrap_or(false) {
             return (true, String::new());
         }
@@ -167,14 +156,6 @@ impl Projector {
             };
             let usable = self.report_usable(&report, status(&row.agent_id), now);
             coverage.usable.insert(key, usable);
-        }
-        // What the agent says about itself, not what it omits: the rule capability reporting
-        // uses to tell "will never send one" from "has not sent one yet".
-        for agent in &snapshot.agents {
-            coverage.compose_publishes.insert(
-                agent.agent_id.clone(),
-                agent.protocol_version >= PROTOCOL_VERSION_COMPOSE_DECLARATIONS,
-            );
         }
         for row in &snapshot.compose_coverage {
             let report = ReportedSet {

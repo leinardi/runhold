@@ -7,15 +7,11 @@ stored as `TEXT`. Timestamps stored as `TEXT` in RFC 3339 UTC (`2006-01-02T15:04
 JSON blobs stored as `TEXT` (SQLite has no native JSON column type but `json_*` functions
 work fine).
 
-Goose manages all schema migrations. Migration files live under
-`internal/db/migrations/`. Naming convention: `NNN_description.{up,down}.sql` (zero-padded
-to 3 digits).
-
-> **Rust implementation (from the cutover):** sqlx manages the schema, from `.sql` migrations
-> embedded in the controller. The goose history is squashed into one baseline migration. A database
-> that carries goose's `goose_db_version` table is refused at startup; the fix is a fresh volume
-> (difference 11; [decisions
-> §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)).
+sqlx manages the schema, from `.sql` migrations embedded in the controller
+(`crates/runhold-controller/migrations/`) and applied at startup. The schema starts from one
+baseline migration, `0001_baseline.sql`. A database that carries goose's `goose_db_version` table,
+which a Go release wrote, is refused at startup; the fix is a fresh volume (difference 11;
+[decisions §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)).
 
 ---
 
@@ -30,7 +26,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `id` | INTEGER | PK | Rowid alias. |
 | `agent_id` | TEXT | NOT NULL UNIQUE | Stable opaque ID assigned at enrollment (UUID v4). |
 | `display_name` | TEXT | NOT NULL DEFAULT `''` | What an operator calls this host (migration 037, backfilled from `hostname`). Kept apart from `hostname` because the two answer different questions: `hostname` is what the machine calls itself and is rewritten from every hello, while this survives a rename of the host. The hub sets it from the hello's hostname **only while empty**, so a later hello cannot overwrite a chosen name. Empty means nobody has named this one — one absent value rather than a NULL and an empty string meaning the same thing — and every reader (API, `useNodeHostname`) falls back to `hostname`. **No endpoint changes it in v0.7**: the admin CLI that would carry one is out of scope for the milestone, so the only writer is enrollment and the hello backfill. |
-| `token_hash` | TEXT | NOT NULL | bcrypt hash of the persistent agent token. |
+| `token_hash` | TEXT | NOT NULL | SHA-256 hex digest of the persistent agent token (difference 10). |
 | `node_id` | TEXT |  | Docker Swarm node ID; NULL on standalone hosts. |
 | `hostname` | TEXT | NOT NULL | As reported by Docker `Info.Name`. |
 | `os` | TEXT | NOT NULL | e.g. `linux`. |
@@ -43,11 +39,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
 | `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
 | `agent_version` | TEXT | NOT NULL DEFAULT `''` | Migration 039. The Runhold build the agent reported in its last hello (`internal/buildinfo`), shown in Settings → Agents and compared with the controller's own build. Written on every hello, an empty version included, so a build that no longer reports one clears what an earlier build said. Empty means the agent did not say, and the API answers null. |
-| `revoked_at` | TEXT |  | Migration 041. When an admin withdrew this agent's credential (`POST /api/agents/{agentId}/revoke`), NULL while it is enrolled. Revocation also overwrites `token_hash` with a sentinel that is not a bcrypt hash, so no token can verify against it even if a reader forgot to check this column. The row is kept rather than deleted: audit, history and inventory all reference `agent_id`. |
-
-> **Rust implementation (from the cutover):** `token_hash` holds the SHA-256 hex digest of the
-> persistent token, not a bcrypt hash, and the revocation sentinel is a value no digest can equal
-> (difference 10).
+| `revoked_at` | TEXT |  | Migration 041. When an admin withdrew this agent's credential (`POST /api/agents/{agentId}/revoke`), NULL while it is enrolled. Revocation also overwrites `token_hash` with a sentinel that no SHA-256 hex digest can equal, so no token can verify against it even if a reader forgot to check this column. The row is kept rather than deleted: audit, history and inventory all reference `agent_id`. |
 
 Indexes: `CREATE UNIQUE INDEX ON agents(agent_id)`, `CREATE UNIQUE INDEX ON agents(hostname)`
 (migration 041 — a hostname belongs to one agent, which is what makes concurrent first enrollments
@@ -461,11 +453,9 @@ maintenance preview (the prune dry run), because a preview of a destructive oper
 recording.
 External sink delivery (v0.5: webhook, syslog) reads from this table.
 
-> **Rust implementation (from the cutover):** the audit log's text search matches the stored text
-> directly. Go applies the SQL function `runhold_redact_credentials` at query time, for rows stored
-> before write-time redaction; the baseline has no custom SQL function, and every row is redacted
-> when it is written (`error_details` passes through the credential redactor at insert), so the
-> search gives the same answer (difference 11).
+The audit log's text search matches the stored text directly: every row is redacted when it is
+written (`error_details` passes through the credential redactor at insert), so no redaction runs at
+query time (difference 11).
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
@@ -802,10 +792,9 @@ heartbeat's own probe snapshot — not a cached value from the last availability
 mid-session Swarm join/leave while Docker stays continuously reachable is still picked up promptly)
 — the collector already tracks its own Swarm node ID for container records, so the value exists
 and is simply reported alongside. `unknown` (Docker unreachable when last reported) is never
-conflated with `non_swarm` (a confirmed non-Swarm host): a pre-v0.6 agent's Hello omits
-`selfNodeId` too, so Hello's derivation cross-checks against the pre-existing `swarmRole` field (a
-manager/worker role reported alongside an empty `selfNodeId` means "doesn't report this yet", not
-"confirmed non-Swarm") and Heartbeat's derivation is gated on `Report.Version` for the same reason.
+conflated with `non_swarm` (a confirmed non-Swarm host): Hello's derivation cross-checks against
+the `swarmRole` field (a manager/worker role reported alongside an empty `selfNodeId` is `unknown`,
+not "confirmed non-Swarm").
 The row is written once per session and then only when the claim changes: a heartbeat repeating
 the claim this session last saw applied as made writes nothing. A refused or preserved claim does
 not count as applied, so a refused claim is written again on every heartbeat, which the offline
@@ -910,13 +899,9 @@ kind string on every snapshot.
 `HeartbeatPayload` gained a versioned `report` object (`AgentReport{Version, SelfNodeID}`) rather
 than a bare new top-level field, since Phase 5 (5.4) adds Compose capability reporting to this same
 message — both additions share one versioned payload shape, and v0.7 adds host disk telemetry to it
-as well. `AgentReportVersion` (**2** as of v0.7) is the version this build's agent populates; a
-receiver must treat `Version 0` (a pre-v0.6 agent's heartbeat, which omits `report` entirely) as
-"predates node-binding reporting", never as an explicit empty claim.
-
-Each fact in the envelope is gated on the version that introduced it, not on the version this build
-populates: node binding reads `AgentReportVersionNodeBinding` (1), so bumping the envelope for a
-later addition cannot silently stop honouring the bindings every one-version-behind agent reports.
+as well. `AGENT_REPORT_VERSION` (`runhold_protocol::wire`) is **1** since the protocol reset
+(difference 9): every agent the controller accepts populates the whole envelope, so the node
+binding is applied from every heartbeat and no fact is gated on the version.
 
 ### Persistence and staleness
 
@@ -1093,11 +1078,9 @@ evidence, like a Swarm service's references rather than a live attachment.
   from the same session, and a reconnect restarts the comparison. That is also why no tombstones are
   needed, and why a project name may legitimately reappear later.
 - **Coverage gates it** on the same clauses as every other reported set — complete, current session,
-  agent online, fresher than `inventory.completeness_stale_after`. An agent that *publishes*
-  declarations (it says so through its advertised protocol version) but has no usable set makes its
-  own networks and volumes **unknown** rather than safe: nothing can then tell "this project
-  declares nothing" from "we could not ask". An agent that predates declaration publishing is
-  unaffected.
+  agent online, fresher than `inventory.completeness_stale_after`. Every agent publishes
+  declarations, so one with no usable set makes its own networks and volumes **unknown** rather than
+  safe: nothing can then tell "this project declares nothing" from "we could not ask".
 - **Declarations are project-level.** `config --hash` cannot yield per-service membership, and the
   only way to get exact per-service edges is to render the full config — which resolves environment
   values and file-backed secrets Runhold has no business reading. Over-reporting which consumer
@@ -1155,9 +1138,8 @@ rows the narrower CHECKs cannot represent** (any `indeterminate` result, any of 
 types). That is deliberate — coercing them to some other value would put a false outcome in an
 immutable log — but it is unrecoverable, so take a database copy before rolling back.
 
-> **Rust implementation (from the cutover):** this list is history. The Rust controller ships one
-> baseline migration that creates the schema these migrations reach, and runs none of them
-> (difference 11).
+This list is history: the controller ships one baseline migration that creates the schema these
+migrations reach, and runs none of them (difference 11).
 
 ---
 

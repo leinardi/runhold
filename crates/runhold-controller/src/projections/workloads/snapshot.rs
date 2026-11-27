@@ -144,8 +144,6 @@ impl Snapshot {
 /// The indexes the derivation reads, built once per request (`lookups`).
 pub struct Lookups<'snap> {
     pub(super) agent_status: HashMap<&'snap str, &'snap str>,
-    /// What each agent advertises about itself: "will never report" against "not yet".
-    pub(super) agent_protocol: HashMap<&'snap str, i64>,
     /// Each agent's stored capability report; absence is never read as ineligible.
     pub(super) compose_capability: HashMap<String, cap::Capability>,
     /// The session each report was made on, and each agent's live one: a report is a fact about
@@ -185,7 +183,6 @@ impl<'snap> Lookups<'snap> {
     ) -> Self {
         let mut lookups = Self {
             agent_status: HashMap::new(),
-            agent_protocol: HashMap::new(),
             compose_capability: compose_plan::capabilities(snapshot.agents()),
             compose_report_session: HashMap::new(),
             compose_session: HashMap::new(),
@@ -222,9 +219,6 @@ impl<'snap> Lookups<'snap> {
         for agent in snapshot.agents() {
             let agent_id = agent.agent_id.as_str();
             lookups.agent_status.insert(agent_id, agent.status.as_str());
-            lookups
-                .agent_protocol
-                .insert(agent_id, agent.protocol_version);
             if let Some(session) = agent.compose_capability_session.as_deref() {
                 lookups.compose_report_session.insert(agent_id, session);
             }
@@ -295,11 +289,6 @@ impl<'snap> Lookups<'snap> {
         project: &'query str,
     ) -> cap::Query<'query> {
         cap::Query {
-            protocol_version: self
-                .agent_protocol
-                .get(agent_id)
-                .copied()
-                .unwrap_or_default(),
             capability: self.compose_capability.get(agent_id),
             report_session: self
                 .compose_report_session

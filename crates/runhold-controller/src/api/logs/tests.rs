@@ -27,7 +27,6 @@ use clock::{Clock, FakeClock};
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::wire::{
     AGENT_LOGS_START_PARAM, ActionRequestPayload, ActionType, AgentLogsStartPayload, Envelope,
-    PROTOCOL_VERSION_AGENT_LOGS, PROTOCOL_VERSION_SERVICE_LOGS,
 };
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -97,16 +96,14 @@ impl Fixture {
         fixture
     }
 
-    /// The agent's live session, its hello at `protocol` (`connect`), and the queue its actions
-    /// land in.
-    fn connect(&self, protocol: i64) -> mpsc::Receiver<Envelope> {
+    /// The agent's live session (`connect`), and the queue its actions land in.
+    fn connect(&self) -> mpsc::Receiver<Envelope> {
         let (session, queue) = Session::with_capacity(
             AGENT_ID.to_owned(),
             uuid::Uuid::new_v4().to_string(),
             String::new(),
             64,
         );
-        session.record_hello(protocol);
         self.hub.install_session_for_test(&session);
         queue
     }
@@ -328,18 +325,6 @@ async fn start_service_logs_unknown_service() {
     assert_eq!(answer.status, 404);
 }
 
-/// Go: `TestStartServiceLogs_OldAgentIsRefused`
-#[tokio::test]
-async fn start_service_logs_old_agent_is_refused() {
-    let fixture = Fixture::manager().await;
-    let _queue = fixture.connect(PROTOCOL_VERSION_SERVICE_LOGS - 1);
-    let answer = fixture.start_service(SERVICE_ID, "").await;
-    assert_eq!(
-        (answer.status, answer.code()),
-        (409, "agent_unsupported".to_owned())
-    );
-}
-
 /// Go: `TestStartServiceLogs_ManagerNotConnected`
 #[tokio::test]
 async fn start_service_logs_manager_not_connected() {
@@ -356,7 +341,7 @@ async fn start_service_logs_manager_not_connected() {
 #[tokio::test]
 async fn start_service_logs_asks_the_leader_claimant() {
     let fixture = Fixture::manager().await;
-    let mut queue = fixture.connect(PROTOCOL_VERSION_SERVICE_LOGS);
+    let mut queue = fixture.connect();
     let answer = fixture
         .start_service(
             SERVICE_ID,
@@ -430,31 +415,11 @@ async fn start_agent_logs_agent_not_connected() {
     );
 }
 
-/// The stored row can name a newer protocol than the live session speaks, an agent downgraded
-/// and reconnected; the session is what the agent answers with.
-/// Go: `TestStartAgentLogs_TheLiveSessionDecidesSupport`
-#[tokio::test]
-async fn start_agent_logs_the_live_session_decides_support() {
-    let fixture = Fixture::agent().await;
-    let _queue = fixture.connect(PROTOCOL_VERSION_AGENT_LOGS - 1);
-    sqlx::query("UPDATE agents SET protocol_version = ? WHERE agent_id = ?")
-        .bind(PROTOCOL_VERSION_AGENT_LOGS)
-        .bind(AGENT_ID)
-        .execute(&fixture.db)
-        .await
-        .expect("the stored protocol version is set");
-    let answer = fixture.start_agent("").await;
-    assert_eq!(
-        (answer.status, answer.code()),
-        (409, "agent_unsupported".to_owned())
-    );
-}
-
 /// Go: `TestStartAgentLogs_StartsAndAsksTheAgentWithDefaults`
 #[tokio::test]
 async fn start_agent_logs_starts_and_asks_the_agent_with_defaults() {
     let fixture = Fixture::agent().await;
-    let mut queue = fixture.connect(PROTOCOL_VERSION_AGENT_LOGS);
+    let mut queue = fixture.connect();
     let answer = fixture.start_agent("").await;
     assert_eq!(answer.status, 200, "{}", answer.body);
     let action = next_action(&mut queue);
@@ -481,7 +446,7 @@ async fn start_agent_logs_starts_and_asks_the_agent_with_defaults() {
 #[tokio::test]
 async fn start_agent_logs_fifth_stream_is_refused() {
     let fixture = Fixture::agent().await;
-    let _queue = fixture.connect(PROTOCOL_VERSION_AGENT_LOGS);
+    let _queue = fixture.connect();
     for stream in 1..=MAX_AGENT_LOG_STREAMS_PER_AGENT {
         let answer = fixture.start_agent("").await;
         assert_eq!(answer.status, 200, "stream {stream}: {}", answer.body);
@@ -504,7 +469,7 @@ async fn start_agent_logs_abandoned_streams_do_not_hold_the_cap() {
             .expect("a timestamp"),
     ));
     let fixture = Fixture::new(None, Arc::clone(&clock) as Arc<dyn Clock>).await;
-    let _queue = fixture.connect(PROTOCOL_VERSION_AGENT_LOGS);
+    let _queue = fixture.connect();
     let mut stream_ids = Vec::new();
     for _ in 0..MAX_AGENT_LOG_STREAMS_PER_AGENT {
         let answer = fixture.start_agent("").await;
@@ -526,7 +491,7 @@ async fn start_agent_logs_abandoned_streams_do_not_hold_the_cap() {
 #[tokio::test]
 async fn stop_unregisters_and_tells_the_agent() {
     let fixture = Fixture::agent().await;
-    let mut queue = fixture.connect(PROTOCOL_VERSION_AGENT_LOGS);
+    let mut queue = fixture.connect();
     let started = fixture.start_agent("").await;
     let stream = stream_id(&started);
     let _start = next_action(&mut queue);

@@ -66,7 +66,7 @@ async fn a_revoked_agent_is_rejected() {
 async fn revoke_agent_end_to_end() {
     let live = live().await;
     let (agent_id, token) = live.enroll().await;
-    let mut client = live.dial(&agent_id, &token).await;
+    let mut client = live.connect(&agent_id, &token).await;
     super::agent_flow::wait_registered(&live, &agent_id).await;
     assert_eq!(post_revoke(&live, &agent_id).await, StatusCode::NO_CONTENT);
     let closed = tokio::time::timeout(WAIT, async {

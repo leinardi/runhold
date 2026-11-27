@@ -27,10 +27,9 @@ use serde::{Deserialize, Serialize};
 use super::ErrorCode;
 use crate::go_json::{GoTime, is_zero};
 
-/// The [`AgentReport`] schema version this build's agent populates.
-pub const AGENT_REPORT_VERSION: i64 = 2;
-/// The report version from which `selfNodeId` means what it says.
-pub const AGENT_REPORT_VERSION_NODE_BINDING: i64 = 1;
+/// The [`AgentReport`] schema version this build's agent populates. Reset to 1 with the protocol
+/// (difference 9): every agent the controller accepts populates every field, so nothing reads it.
+pub const AGENT_REPORT_VERSION: i64 = 1;
 /// The [`ComposeCapability`] schema version this build populates.
 pub const COMPOSE_CAPABILITY_VERSION: i64 = 1;
 /// The [`ComposeProjectsSnapshot`] schema version this build populates.
@@ -58,7 +57,7 @@ pub struct HelloPayload {
     /// This agent's own Swarm node ID; empty on a host outside a Swarm.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub self_node_id: String,
-    /// The protocol version this agent speaks; 0 is an agent that predates the field.
+    /// The protocol version this agent speaks; the controller accepts only [`super::PROTOCOL_VERSION`].
     #[serde(skip_serializing_if = "is_zero")]
     pub protocol_version: i64,
     /// The Runhold build of this agent binary.
@@ -83,7 +82,7 @@ pub struct HeartbeatPayload {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AgentReport {
-    /// The schema version; 0 from an agent that predates the report.
+    /// The schema version, [`AGENT_REPORT_VERSION`].
     pub version: i64,
     /// This agent's own Swarm node ID.
     #[serde(skip_serializing_if = "String::is_empty")]

@@ -26,9 +26,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use runhold_protocol::go_json::GoTime;
-use runhold_protocol::wire::{
-    Envelope, HelloPayload, MessageType, PROTOCOL_VERSION_PING_PONG, PingPayload,
-};
+use runhold_protocol::wire::{Envelope, HelloPayload, MessageType, PROTOCOL_VERSION, PingPayload};
 use tokio_tungstenite::tungstenite::Message;
 
 use super::super::session::Session;
@@ -57,13 +55,13 @@ async fn with_ping(interval_ms: u64, timeout_ms: u64) -> Fixture {
     .await
 }
 
-/// Dials and says hello at `protocol_version` (`announcePingPong`).
-async fn announce(fixture: &Fixture, protocol_version: i64) -> Client {
+/// Dials and says hello again, with the host's name (`announcePingPong`).
+async fn announce(fixture: &Fixture) -> Client {
     let mut client = fixture.dial(fixture.agent_id).await;
     let hello = HelloPayload {
         hostname: "hub-test-host".to_owned(),
         docker_available: true,
-        protocol_version,
+        protocol_version: PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     write(&mut client, &envelope(MessageType::Hello, "hello", &hello)).await;
@@ -105,7 +103,7 @@ fn answer_pings(mut client: Client, alternate: bool, seen: Arc<AtomicBool>) {
 #[tokio::test]
 async fn ping_loop_closes_session_of_silent_agent() {
     let fixture = with_ping(100, 40).await;
-    let mut client = announce(&fixture, PROTOCOL_VERSION_PING_PONG).await;
+    let mut client = announce(&fixture).await;
     let closed = tokio::time::timeout(Duration::from_secs(10), async {
         while let Some(Ok(message)) = client.next().await {
             if let Message::Text(text) = message {
@@ -135,7 +133,7 @@ async fn ping_loop_closes_session_of_silent_agent() {
 #[tokio::test]
 async fn ping_loop_keeps_session_of_answering_agent() {
     let fixture = with_ping(100, 50).await;
-    let client = announce(&fixture, PROTOCOL_VERSION_PING_PONG).await;
+    let client = announce(&fixture).await;
     let seen = Arc::new(AtomicBool::new(false));
     answer_pings(client, false, Arc::clone(&seen));
     wait_for(
@@ -155,41 +153,13 @@ async fn ping_loop_keeps_session_of_answering_agent() {
 #[tokio::test]
 async fn ping_loop_tolerates_a_single_missed_pong() {
     let fixture = with_ping(200, 100).await;
-    let client = announce(&fixture, PROTOCOL_VERSION_PING_PONG).await;
+    let client = announce(&fixture).await;
     answer_pings(client, true, Arc::new(AtomicBool::new(false)));
     tokio::time::sleep(Duration::from_secs(2)).await;
     fixture
         .hub
         .send(fixture.agent_id, ping("still-connected"))
         .expect("a session that missed alternate pongs stays open");
-}
-
-/// Go: `TestPingLoop_LeavesPreV07AgentsAlone`
-#[tokio::test]
-async fn ping_loop_leaves_pre_v07_agents_alone() {
-    let fixture = with_ping(100, 40).await;
-    let mut client = announce(&fixture, 0).await;
-    let probed = Arc::new(AtomicBool::new(false));
-    let watching = Arc::clone(&probed);
-    tokio::spawn(async move {
-        while let Some(Ok(message)) = client.next().await {
-            if let Message::Text(text) = message
-                && serde_json::from_str::<Envelope>(&text)
-                    .is_ok_and(|received| received.message_type == MessageType::Ping)
-            {
-                watching.store(true, Ordering::SeqCst);
-            }
-        }
-    });
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(
-        !probed.load(Ordering::SeqCst),
-        "an agent below PROTOCOL_VERSION_PING_PONG was sent a ping"
-    );
-    fixture
-        .hub
-        .send(fixture.agent_id, ping("still-connected"))
-        .expect("the session of a pre-v0.7 agent stays open");
 }
 
 /// Go: `TestSendPing_DistinguishesAFullBufferFromAClosedSession`

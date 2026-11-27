@@ -82,7 +82,7 @@ agent-compose | agent      | 0           | null         | null | null | runhold-
 '
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly AGENT_COMPOSE_DOCKERFILE="${repo_root}/deployments/docker/rust/agent-compose.Dockerfile"
+readonly AGENT_COMPOSE_DOCKERFILE="${repo_root}/deployments/docker/agent-compose.Dockerfile"
 
 usage() {
   sed -n '/^# Usage:/,/^# IMAGE/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
@@ -491,8 +491,8 @@ check_agent() {
     --network-alias controller)"
   await_get controller "${port}" /healthz "${work}/healthz"
 
-  # Without the socket: the agent enrolls anyway and reports itself degraded (cmd/agent/main.go:106,
-  # as the Rust agent does).
+  # Without the socket: the agent enrolls anyway and reports itself degraded, with the Docker error
+  # as its lastError.
   docker run -d --name "${prefix}-nosocket" --hostname "${prefix}-nosocket" --network "${prefix}-net" \
     -e RUNHOLD_CONTROLLER__URL=ws://controller:8080 -e "RUNHOLD_CONTROLLER__BOOTSTRAP_TOKEN=${TOKEN}" \
     "${image}" >/dev/null

@@ -127,6 +127,16 @@ pub(crate) async fn resource_world() -> (SqlitePool, Projector) {
             .await
             .unwrap_or_else(|error| panic!("seed: {error}\n{statement}"));
     }
+    // Every agent publishes its Compose declarations; agent 1's are complete and empty.
+    sqlx::query(
+        "INSERT INTO compose_declaration_coverage (agent_id, session_id, generation, complete, \
+         collected_at, updated_at) VALUES ('agent-1', 'session-agent-1', 1, 1, ?, ?)",
+    )
+    .bind(&now)
+    .bind(&now)
+    .execute(&db)
+    .await
+    .expect("seed compose declarations");
     let sessions = Arc::new(FakeSessions::default());
     sessions.set("agent-1", "session-agent-1");
     sessions.set_authority("agent-1");

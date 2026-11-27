@@ -46,7 +46,7 @@ impl Hub {
         let payload = &snapshot.payload;
         let agent_id = session.agent_id();
         // Decided before any step runs, as Go's step builder did.
-        let authority = Self::cluster_wide_authority_scope(session, snapshot);
+        let authority = Self::cluster_wide_authority_scope(snapshot);
 
         let replicas_before = self.capture_service_replica_snapshot(payload).await?;
 

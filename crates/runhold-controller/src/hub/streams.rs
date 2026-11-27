@@ -99,10 +99,6 @@ pub enum StreamError {
     /// The start action could not be queued.
     #[error(transparent)]
     Send(#[from] SendError),
-    /// The agent's live session has not said hello, or speaks a protocol older than the stream
-    /// needs (`ErrAgentUnsupported`).
-    #[error("agent {}: agent does not support this stream", quote(.0))]
-    Unsupported(String),
     /// The stream would pass its per-agent or overall cap (`ErrTooManyStreams`).
     #[error("agent {}: too many streams", quote(.0))]
     TooMany(String),
@@ -198,26 +194,26 @@ impl Hub {
         self.enqueue_stream_start(session, stream_id, envelope)
     }
 
-    /// [`Self::send_and_register_stream`] behind a gate checked in the same critical section, on
-    /// the session the action goes to (`SendAndRegisterStreamIf`): its hello must have advertised
-    /// at least `min_protocol`, the agent must hold fewer than `max_per_agent` streams of `kind`,
-    /// and the controller fewer than [`MAX_STREAMS_PER_KIND`]. Leased streams nobody renewed are
+    /// [`Self::send_and_register_stream`] behind a cap checked in the same critical section, on
+    /// the session the action goes to (`SendAndRegisterStreamIf`): the agent must hold fewer than
+    /// `max_per_agent` streams of `kind`, and the controller fewer than [`MAX_STREAMS_PER_KIND`]. Leased streams nobody renewed are
     /// reclaimed before counting; the new stream is leased for [`AGENT_STREAM_LEASE`].
     ///
     /// # Errors
     ///
-    /// [`StreamError`]: not connected, unsupported, too many, or a refused action.
+    /// [`StreamError`]: not connected, too many, or a refused action.
     pub fn send_and_register_stream_if(
         &self,
         stream_id: &str,
         agent_id: &str,
         kind: StreamKind,
         envelope: Envelope,
-        min_protocol: i64,
         max_per_agent: usize,
     ) -> Result<(), StreamError> {
         let registry = lock(&self.inner.registry);
-        let session = session_at_least(&registry.sessions, agent_id, min_protocol)?;
+        let Some(session) = registry.sessions.get(agent_id) else {
+            return Err(SendError::NotConnected(agent_id.to_owned()).into());
+        };
         let now = self.clock().now();
         let (reclaimed, refused) = {
             let mut entries = lock(&self.inner.streams.entries);
@@ -249,27 +245,6 @@ impl Hub {
         if refused {
             return Err(StreamError::TooMany(agent_id.to_owned()));
         }
-        self.enqueue_stream_start(session, stream_id, envelope)
-    }
-
-    /// [`Self::send_and_register_stream`] behind only the protocol gate of
-    /// [`Self::send_and_register_stream_if`], with no lease and no cap
-    /// (`SendAndRegisterStreamAtLeast`).
-    ///
-    /// # Errors
-    ///
-    /// [`StreamError`]: not connected, unsupported, or a refused action.
-    pub fn send_and_register_stream_at_least(
-        &self,
-        stream_id: &str,
-        agent_id: &str,
-        kind: StreamKind,
-        envelope: Envelope,
-        min_protocol: i64,
-    ) -> Result<(), StreamError> {
-        let registry = lock(&self.inner.registry);
-        let session = session_at_least(&registry.sessions, agent_id, min_protocol)?;
-        self.insert_stream(stream_id, agent_id, Some(Arc::clone(session)), kind, None);
         self.enqueue_stream_start(session, stream_id, envelope)
     }
 
@@ -477,24 +452,6 @@ impl Hub {
     pub(crate) fn stream_count_for_test(&self) -> usize {
         lock(&self.inner.streams.entries).len()
     }
-}
-
-/// The agent's live session when its hello advertised at least `min_protocol`
-/// (`sessionAtLeastLocked`). The session decides, not the stored row: after a downgrade the row
-/// still says what the previous build spoke.
-fn session_at_least<'registry>(
-    sessions: &'registry HashMap<String, Arc<Session>>,
-    agent_id: &str,
-    min_protocol: i64,
-) -> Result<&'registry Arc<Session>, StreamError> {
-    let session = sessions
-        .get(agent_id)
-        .ok_or_else(|| SendError::NotConnected(agent_id.to_owned()))?;
-    let (hello_seen, version) = session.hello();
-    if !hello_seen || version < min_protocol {
-        return Err(StreamError::Unsupported(agent_id.to_owned()));
-    }
-    Ok(session)
 }
 
 /// Keeps a line's task, slot and node only on a service stream, and there only in the shape the

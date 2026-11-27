@@ -28,8 +28,8 @@ use testenv_core::context::Context;
 use testenv_core::redact::Secret;
 
 use super::{
-    AgentEnv, AgentLaunch, ApiToken, Auth, Binaries, Binary, Command, ControllerLaunch,
-    Implementation, Options, Ping, Process, Ready, Role, free_port, host_hostname, launch,
+    AgentEnv, AgentLaunch, ApiToken, Auth, Binaries, Binary, CONFIG_FLAG, Command,
+    ControllerLaunch, Options, Ping, Process, Ready, Role, free_port, host_hostname, launch,
     local_addr,
 };
 use crate::api::{AgentStatus, Api};
@@ -84,7 +84,7 @@ async fn the_child_sees_only_the_launch_s_variables() {
     );
 
     let refused = Command::new("/usr/bin/env", "agent")
-        .env("RUNHOLD_TEST_IMPL_AGENT", "go")
+        .env("RUNHOLD_TEST_AGENT_BINARY", "/target/release/agent")
         .unwrap_err()
         .to_string();
     assert!(
@@ -203,35 +203,27 @@ fn binaries(vars: &[(&str, &str)]) -> Result<Binaries, String> {
     Binaries::from_lookup(|key| vars.get(key).cloned()).map_err(|error| error.to_string())
 }
 
-/// Each implementation must be named `go` or `rust`; a missing, empty or other value is refused
-/// with the variable's name, as is a binary that is not a file.
+/// Each binary's variable is required and must name a file; a missing or empty one is refused
+/// with the variable's name.
 #[test]
-fn implementations_are_required_and_closed() {
+fn binaries_are_required_files() {
     let file = std::env::current_exe().unwrap();
     let file = file.to_str().unwrap();
     let complete = [
-        ("RUNHOLD_TEST_IMPL_CONTROLLER", "go"),
-        ("RUNHOLD_TEST_IMPL_AGENT", "rust"),
         ("RUNHOLD_TEST_CONTROLLER_BINARY", file),
         ("RUNHOLD_TEST_AGENT_BINARY", file),
     ];
     let both = binaries(&complete).unwrap();
     assert_eq!(both.controller.role, Role::Controller);
-    assert_eq!(both.controller.implementation, Implementation::Go);
-    assert_eq!(both.agent.implementation, Implementation::Rust);
+    assert_eq!(both.agent.role, Role::Agent);
+    assert_eq!(both.agent.path, std::path::Path::new(file));
 
     for (key, value, want) in [
         (
-            "RUNHOLD_TEST_IMPL_CONTROLLER",
+            "RUNHOLD_TEST_CONTROLLER_BINARY",
             "",
-            "RUNHOLD_TEST_IMPL_CONTROLLER is required",
+            "RUNHOLD_TEST_CONTROLLER_BINARY is required",
         ),
-        (
-            "RUNHOLD_TEST_IMPL_AGENT",
-            "Go",
-            "RUNHOLD_TEST_IMPL_AGENT must be go or rust, not \"Go\"",
-        ),
-        ("RUNHOLD_TEST_IMPL_AGENT", "golang", "must be go or rust"),
         (
             "RUNHOLD_TEST_AGENT_BINARY",
             "/nonexistent/agent",
@@ -245,10 +237,10 @@ fn implementations_are_required_and_closed() {
         assert!(error.contains(want), "{key}={value:?}: {error}");
     }
     let mut missing = complete.to_vec();
-    missing.retain(|(name, _)| *name != "RUNHOLD_TEST_IMPL_AGENT");
+    missing.retain(|(name, _)| *name != "RUNHOLD_TEST_AGENT_BINARY");
     let error = binaries(&missing).unwrap_err();
     assert!(
-        error.contains("RUNHOLD_TEST_IMPL_AGENT is required"),
+        error.contains("RUNHOLD_TEST_AGENT_BINARY is required"),
         "{error}"
     );
 }
@@ -259,7 +251,6 @@ fn implementations_are_required_and_closed() {
 fn the_controller_config_carries_auth_and_ping() {
     let binary = Binary {
         role: Role::Controller,
-        implementation: Implementation::Go,
         path: PathBuf::from("/dist/controller"),
     };
     let mut launch = ControllerLaunch {
@@ -325,7 +316,6 @@ fn agent_launch(binary: &Binary, env: AgentEnv) -> AgentLaunch<'_> {
 fn the_agent_config_appends_the_test_s_sections() {
     let binary = Binary {
         role: Role::Agent,
-        implementation: Implementation::Rust,
         path: PathBuf::from("/target/release/agent"),
     };
     let mut launch = agent_launch(&binary, AgentEnv::Cleared);
@@ -346,13 +336,12 @@ fn the_agent_config_appends_the_test_s_sections() {
 fn a_compose_agent_inherits_path_and_home_only() {
     let binary = Binary {
         role: Role::Agent,
-        implementation: Implementation::Go,
         path: PathBuf::from("/dist/agent"),
     };
     let lookup = |key: &str| match key {
         "PATH" => Some("/usr/local/bin:/usr/bin:/bin".to_owned()),
         "HOME" => Some("/home/dev".to_owned()),
-        "RUNHOLD_TEST_IMPL_AGENT" => Some("go".to_owned()),
+        "RUNHOLD_TEST_AGENT_BINARY" => Some("/target/release/agent".to_owned()),
         "DOCKER_CONFIG" => Some("/home/dev/.docker".to_owned()),
         _ => None,
     };
@@ -363,7 +352,7 @@ fn a_compose_agent_inherits_path_and_home_only() {
         cleared.env,
         [("DOCKER_HOST".to_owned(), "tcp://127.0.0.1:2375".to_owned())]
     );
-    assert_eq!(cleared.args, ["-config", "/tmp/agent.yaml"]);
+    assert_eq!(cleared.args, ["--config", "/tmp/agent.yaml"]);
 
     let compose = agent_launch(
         &binary,
@@ -432,9 +421,8 @@ async fn agent_readiness_matches_hostname_and_status() {
     assert!(!host_hostname().is_empty());
 }
 
-/// Go's `flag` reads `-config`; the Rust binaries refuse a single-dash long flag (difference 2).
+/// Both binaries take long flags only, and refuse a single-dash long flag (difference 2).
 #[test]
-fn the_config_flag_follows_the_implementation() {
-    assert_eq!(Implementation::Go.config_flag(), "-config");
-    assert_eq!(Implementation::Rust.config_flag(), "--config");
+fn the_config_flag_is_the_long_one() {
+    assert_eq!(CONFIG_FLAG, "--config");
 }

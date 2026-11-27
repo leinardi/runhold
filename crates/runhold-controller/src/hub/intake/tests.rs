@@ -1005,11 +1005,13 @@ fn collected_at_stamps_match_go() {
 fn agent_version_is_cut_on_a_character_boundary() {
     let split = HelloPayload {
         version: format!("{}é", "v".repeat(127)),
+        protocol_version: PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     assert_eq!(agent_version_of(&split), "v".repeat(127));
     let exact = HelloPayload {
         version: "v".repeat(200),
+        protocol_version: PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     assert_eq!(agent_version_of(&exact), "v".repeat(128));

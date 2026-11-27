@@ -24,7 +24,8 @@
 //! - [`session`]: the session, its registration as the agent's live one and its teardown, both
 //!   under the agent's own write lock;
 //! - `connect`: `GET /api/agents/connect`, the bearer check, the read loop and the dispatch of
-//!   each message;
+//!   each message; [`hello`]: the first message, which must be a hello at the one protocol
+//!   version;
 //! - `link`: the write loop and the liveness probe;
 //! - [`pending`]: an action waiting for its agent's answer, bound to the session it was sent on
 //!   (decision 4 of the M4 plan);
@@ -51,6 +52,7 @@ pub mod authority;
 mod connect;
 pub mod docker_events;
 mod drain;
+pub mod hello;
 pub mod intake;
 pub mod inventory;
 mod link;
@@ -88,6 +90,32 @@ pub(crate) const PAYLOAD_KEY_PREVIOUS_STATUS: &str = "previousStatus";
 /// The payload key of a resource's name, also the allowed Docker actor attribute
 /// (`payloadKeyName`).
 pub(crate) const PAYLOAD_KEY_NAME: &str = "name";
+
+/// The payload of an `agent.status_changed` that announces a change to the agent's row with its
+/// status unchanged (a refused hello's reason in `last_error`, finding 248): the console
+/// refetches its agent views on any `agent.status_changed`. On the wire it is the status event's
+/// `{"agentId","status"}`; its own type keeps it from the notifier, which reads the
+/// `BTreeMap` payload of a status transition and would take an `offline` here for a new one,
+/// restarting the agent's `agent.offline` alert.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AgentRowChanged {
+    /// The agent whose row changed.
+    pub(crate) agent_id: String,
+    /// Its stored status, unchanged.
+    pub(crate) status: String,
+}
+
+/// The `agent.status_changed` event [`AgentRowChanged`] describes.
+pub(crate) fn agent_row_changed(agent_id: &str, status: &str) -> Event {
+    Event::new(
+        EventType::AgentStatusChanged,
+        AgentRowChanged {
+            agent_id: agent_id.to_owned(),
+            status: status.to_owned(),
+        },
+    )
+}
 
 /// How many consecutive probes may go unanswered before the socket is closed
 /// (`maxMissedPongs`): one miss is routinely a read loop busy with a large write.
@@ -179,6 +207,11 @@ struct Registry {
     conns: Vec<Arc<Session>>,
     /// Set once by the drain and never cleared: a connection accepted afterwards is refused.
     draining: bool,
+    /// How many sessions have registered: the clock a refused hello is judged against.
+    registrations: u64,
+    /// Each agent's latest registration on [`Self::registrations`]'s clock, so a refused
+    /// connection's late write can tell that a newer session has spoken for the agent.
+    registered: HashMap<String, u64>,
 }
 
 struct Inner {
@@ -198,6 +231,9 @@ struct Inner {
     authority: authority::State,
     /// Where every socket's task runs, apart from the HTTP server's drain (finding 115).
     tracker: TaskTracker,
+    /// A test's hold on the refused-hello write, when one is set.
+    #[cfg(test)]
+    refusal_gate: Mutex<Option<hello::RefusalGate>>,
 }
 
 /// Locks `mutex`. Every critical section in the hub is a few map operations that cannot leave
@@ -232,6 +268,8 @@ impl Hub {
                 terminals: terminal::Table::default(),
                 authority: authority::State::default(),
                 tracker: TaskTracker::new(),
+                #[cfg(test)]
+                refusal_gate: Mutex::default(),
             }),
         }
     }
@@ -303,6 +341,12 @@ impl Hub {
             (PAYLOAD_KEY_STATUS, status.to_owned()),
         ]);
         self.publish(&Event::new(EventType::AgentStatusChanged, payload));
+    }
+
+    /// Announces a change to the agent's row that left its status as it was
+    /// ([`AgentRowChanged`]): the console refetches the agent and shows the change.
+    pub(crate) fn publish_agent_row_changed(&self, agent_id: &str, status: &str) {
+        self.publish(&agent_row_changed(agent_id, status));
     }
 
     /// Announces that the agent's credential was withdrawn (`publishAgentRevoked`): subscribers

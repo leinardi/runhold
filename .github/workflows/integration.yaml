@@ -17,67 +17,11 @@ permissions:
   contents: read
 
 jobs:
+  # The black-box suite (testenv/tests/integration, make rust-test-integration): the release builds
+  # of this commit's controller and agent, run as processes in a DinD cluster.
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Track the newest patch of the Go line in .go-version rather than go.mod, whose directive is
-      # a language floor that dependencies raise to an exact patch (goose 3.28 requires go 1.26.0)
-      # and would pin every job to whatever release that happens to be.
-      - name: Set up Go
-        id: setup-go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
-
-      - name: Locate Go caches
-        id: go-env
-        run: |
-          {
-            echo "gocache=$(go env GOCACHE)"
-            echo "gomodcache=$(go env GOMODCACHE)"
-          } >> "$GITHUB_OUTPUT"
-
-      # Restore only, from the cache go-cache-warmup saves on main (go-test.yaml has the key and
-      # its fallbacks): setup-go's own cache would save from pull requests too, and only main's
-      # entries are readable by every pull request. The module cache carries over whole; the build
-      # cache is the race-instrumented one, so only part of it applies here.
-      - name: Restore Go cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ steps.go-env.outputs.gocache }}
-            ${{ steps.go-env.outputs.gomodcache }}
-          key: go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
-            go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
-            go-test-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Build binaries
-        run: make go-build
-
-      - name: Run integration tests
-        env:
-          RUNHOLD_TEST_BINARY: ${{ github.workspace }}/dist/controller
-          RUNHOLD_TEST_PROVIDER: dind
-        run: go test -tags=integration -timeout=10m -v ./test/integration/...
-
-  # The Rust black-box suite (testenv) on all four cells of the port matrix: the Go controller with
-  # the Go agent and with the Rust agent, the Rust controller with each, every cell run even when
-  # an earlier one fails (make rust-test-integration-matrix). The Go binaries come from go-build;
-  # the Rust ones are release builds of this commit. Kept beside the Go job until M7 phase 1.
-  rust-integration-matrix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     env:
       # What dtolnay/rust-toolchain exported to every later step of the job.
       CARGO_INCREMENTAL: "0"
@@ -88,13 +32,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
 
       # rust-toolchain.toml names the release, the components and the targets.
       - name: Set up Rust
@@ -109,7 +46,7 @@ jobs:
           key: integration
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # The SPA both controllers embed.
+      # The SPA the controller embeds.
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -118,5 +55,5 @@ jobs:
       - name: Build the web UI
         run: make web-build
 
-      - name: Run the suite on every cell of the port matrix
-        run: make rust-test-integration-matrix
+      - name: Run the integration suite
+        run: make rust-test-integration

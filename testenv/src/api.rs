@@ -105,6 +105,9 @@ pub struct Agent {
     pub hostname: String,
     /// Its connection status.
     pub status: AgentStatus,
+    /// Why it is degraded, or why the controller refused its last session; `None` when clear.
+    #[serde(default)]
+    pub last_error: Option<String>,
 }
 
 /// `Agent.status` (`api/openapi.yaml`).

@@ -70,7 +70,6 @@ Local admin bootstrap:
 auth:
   mode: local_admin
   local_admin:
-    enabled: true
     password_file: /run/secrets/runhold_admin_password
 ```
 

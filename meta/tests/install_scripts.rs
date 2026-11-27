@@ -24,8 +24,7 @@
 //! carry one, on every platform. Without the first the decisions are advisory; without the second
 //! a platform-specific optional dependency passes on Linux and refuses `npm install` on a Mac.
 //!
-//! The Go `test/toolchain/install_scripts_test.go` runs the same checks and stays mandatory until
-//! the cutover (docs/rust-port.md, Go meta-tests); this one takes over at M7.
+//! It took over the Go `test/toolchain` checks of the same names at the cutover.
 
 use std::collections::{BTreeMap, BTreeSet};
 

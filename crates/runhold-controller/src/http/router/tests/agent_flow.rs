@@ -160,6 +160,44 @@ impl Live {
     }
 }
 
+/// Opens the agent's socket and says the hello a session starts with.
+impl Live {
+    pub(super) async fn connect(&self, agent_id: &str, token: &str) -> Client {
+        let mut client = self.dial(agent_id, token).await;
+        crate::hub::testing::write(
+            &mut client,
+            &crate::hub::testing::hello(runhold_protocol::wire::PROTOCOL_VERSION),
+        )
+        .await;
+        client
+    }
+}
+
+/// Sends the empty, complete Compose declarations every agent publishes once connected: without
+/// them no removal verdict of the agent's can be safe.
+pub(super) async fn declare_no_compose(live: &Live, client: &mut Client) {
+    let collected_at: runhold_protocol::go_json::GoTime = serde_json::from_value(Value::String(
+        crate::db::stamp::rfc3339(live.services.clock.now()),
+    ))
+    .expect("a time");
+    let snapshot = runhold_protocol::wire::ComposeProjectsSnapshot {
+        version: runhold_protocol::wire::COMPOSE_PROJECTS_SNAPSHOT_VERSION,
+        generation: 1,
+        collected_at,
+        complete: true,
+        ..runhold_protocol::wire::ComposeProjectsSnapshot::default()
+    };
+    crate::hub::testing::write(
+        client,
+        &crate::hub::testing::envelope(
+            MessageType::ComposeProjectsSnapshot,
+            "compose-1",
+            &snapshot,
+        ),
+    )
+    .await;
+}
+
 /// Returns once the hub has registered a session for `agent_id`.
 pub(super) async fn wait_registered(live: &Live, agent_id: &str) {
     crate::hub::testing::wait_for(WAIT, "the hub to register the session", || {
@@ -190,6 +228,7 @@ fn hello(hostname: &str, docker_available: bool, self_node_id: &str) -> HelloPay
         swarm_role: "manager".to_owned(),
         docker_available,
         self_node_id: self_node_id.to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     }
 }

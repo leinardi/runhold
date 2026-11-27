@@ -21,7 +21,6 @@
 //! `TestComposeRefreshAvailability` and `TestComposeRefreshCommandIsTheOneThatWillRun`).
 
 use runhold_protocol::labels;
-use runhold_protocol::wire::PROTOCOL_VERSION_COMPOSE_CAPABILITY;
 
 use super::*;
 use crate::compose_plan::cap::{Capability, Invocation, Project};
@@ -61,15 +60,7 @@ fn complete(hosts: &[&str]) -> Capability {
 }
 
 /// Stores a report the way the hub does (`seedComposeCapabilityRow`).
-async fn seed_capability(
-    db: &SqlitePool,
-    protocol: i64,
-    capability: Option<&Capability>,
-    session: &str,
-) {
-    agents::set_agent_protocol_version(db, "agent-1", protocol)
-        .await
-        .expect("set protocol version");
+async fn seed_capability(db: &SqlitePool, capability: Option<&Capability>, session: &str) {
     let Some(capability) = capability else {
         return;
     };
@@ -139,63 +130,44 @@ async fn compose_refresh_availability() {
         ..complete(&[])
     };
     let not_reported = "This node's agent has not reported its Compose capability yet";
-    let current = PROTOCOL_VERSION_COMPOSE_CAPABILITY;
-    let cases: [(&str, i64, Option<Capability>, &str, &str); 8] = [
-        ("eligible", current, Some(eligible()), "session-1", ""),
-        (
-            "an agent that predates capability reporting",
-            0,
-            None,
-            "",
-            "This node's agent predates Compose refresh; upgrade the agent",
-        ),
-        (
-            "an agent that has not reported yet",
-            current,
-            None,
-            "",
-            not_reported,
-        ),
+    let cases: [(&str, Option<Capability>, &str, &str); 7] = [
+        ("eligible", Some(eligible()), "session-1", ""),
+        ("an agent that has not reported yet", None, "", not_reported),
         (
             "a report from a replaced connection",
-            current,
             Some(eligible()),
             "session-old",
             not_reported,
         ),
         (
             "a project the node says it cannot refresh",
-            current,
             Some(refused),
             "session-1",
             "The pinned Compose plugin is not usable",
         ),
         (
             "a project the node has no configuration for",
-            current,
             Some(complete(&["index.docker.io"])),
             "session-1",
             "The agent has no Compose configuration for this project",
         ),
         (
             "a project missing from a truncated report",
-            current,
             Some(truncated),
             "session-1",
             not_reported,
         ),
         (
             "an image whose registry the node holds no credential for",
-            current,
             Some(no_credential),
             "session-1",
             "The agent holds no registry credential for index.docker.io",
         ),
     ];
-    for (name, protocol, capability, report_session, want) in &cases {
+    for (name, capability, report_session, want) in &cases {
         let db = memory().await;
         seed_agent(&db, "online").await;
-        seed_capability(&db, *protocol, capability.as_ref(), report_session).await;
+        seed_capability(&db, capability.as_ref(), report_session).await;
         seed_container(&db, &web("cont-1")).await;
         let workload = get_web(&db, "session-1").await;
         assert_eq!(
@@ -213,13 +185,7 @@ async fn compose_refresh_availability() {
 async fn compose_refresh_command_is_the_one_that_will_run() {
     let db = memory().await;
     seed_agent(&db, "online").await;
-    seed_capability(
-        &db,
-        PROTOCOL_VERSION_COMPOSE_CAPABILITY,
-        Some(&eligible()),
-        "session-1",
-    )
-    .await;
+    seed_capability(&db, Some(&eligible()), "session-1").await;
     seed_container(&db, &web("cont-1")).await;
     seed_container(&db, &web("cont-2")).await;
     // A one-off `compose run` container is not one of the project's instances: counting it would

@@ -25,11 +25,11 @@ MK_COMMON_VERSION ?= v1
 MK_COMMON_DIR := $(REPO_ROOT)/.mk
 
 # Shared snippets coming from make-common
-MK_COMMON_FILES := docker.mk help.mk go.mk password.mk pre-commit.mk web.mk parity.mk rust.mk \
+MK_COMMON_FILES := docker.mk help.mk password.mk pre-commit.mk web.mk parity.mk rust.mk \
                    rust-release.mk image.mk
 
 # Repo-local snippets that are NOT in make-common
-MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlc.mk sqlx.mk docs.mk run.mk verify.mk clean.mk lab.mk
+MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlx.mk docs.mk run.mk verify.mk clean.mk lab.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 
@@ -50,43 +50,21 @@ DIST_DIR ?= dist
 # moves with them.
 RUST_PIN_URL  := https://github.com/leinardi/rust-common
 RUST_PIN_DOCS := docs/rust-port.md
-GO_PKG   ?= ./...
-
-# Multi-binary build: one entry per binary, each naming its cmd package.
-GO_BINARIES       := controller agent
-GO_CMD_controller := ./cmd/controller
-GO_CMD_agent      := ./cmd/agent
-
-# Both binaries read their build from internal/buildinfo, not from package main, so the version is
-# stamped there. Recursive (=) because GIT_VERSION and friends are defined by go.mk, included below.
-GO_LDFLAGS = -s -w \
-  -X github.com/leinardi/runhold/internal/buildinfo.version=$(GIT_VERSION) \
-  -X github.com/leinardi/runhold/internal/buildinfo.commit=$(GIT_COMMIT) \
-  -X github.com/leinardi/runhold/internal/buildinfo.date=$(BUILD_DATE)
 
 # Docker image coordinates: one entry per image, each naming its Dockerfile.
 IMAGE_REPO ?= ghcr.io/leinardi/runhold
 IMAGE_TAG  ?= $(GIT_VERSION)
 DOCKER_CONTEXT ?= .
 
-# One entry per image, which is not the same list as GO_BINARIES: agent-compose has no cmd package
-# of its own — it is the agent binary plus the Docker CLI and Compose plugin. The rust-* images are
-# the Rust port's controller and agents (docs/rust-port.md), built locally only until the release
-# takes them (M6).
-DOCKER_TARGETS                  := controller agent agent-compose rust-controller rust-agent \
-                                   rust-agent-compose
-IMAGE_NAME_controller           := $(IMAGE_REPO)-controller
-IMAGE_NAME_agent                := $(IMAGE_REPO)-agent
-IMAGE_NAME_agent-compose        := $(IMAGE_REPO)-agent-compose
-IMAGE_NAME_rust-controller      := $(IMAGE_REPO)-rust-controller
-IMAGE_NAME_rust-agent           := $(IMAGE_REPO)-rust-agent
-IMAGE_NAME_rust-agent-compose   := $(IMAGE_REPO)-rust-agent-compose
-DOCKERFILE_controller           := deployments/docker/controller.Dockerfile
-DOCKERFILE_agent                := deployments/docker/agent.Dockerfile
-DOCKERFILE_agent-compose        := deployments/docker/agent-compose.Dockerfile
-DOCKERFILE_rust-controller      := deployments/docker/rust/controller.Dockerfile
-DOCKERFILE_rust-agent           := deployments/docker/rust/agent.Dockerfile
-DOCKERFILE_rust-agent-compose   := deployments/docker/rust/agent-compose.Dockerfile
+# One entry per image: agent-compose has no binary of its own — it is the agent binary plus the
+# Docker CLI and Compose plugin.
+DOCKER_TARGETS            := controller agent agent-compose
+IMAGE_NAME_controller     := $(IMAGE_REPO)-controller
+IMAGE_NAME_agent          := $(IMAGE_REPO)-agent
+IMAGE_NAME_agent-compose  := $(IMAGE_REPO)-agent-compose
+DOCKERFILE_controller     := deployments/docker/controller.Dockerfile
+DOCKERFILE_agent          := deployments/docker/agent.Dockerfile
+DOCKERFILE_agent-compose  := deployments/docker/agent-compose.Dockerfile
 
 # --load puts the host-platform images into the local daemon, where docker-run and a plain docker run
 # find what docker-build produced.
@@ -104,10 +82,10 @@ RUST_DENY_SHIPPED += crates/runhold-docker/Cargo.toml:deny-shipped-docker.toml
 RUST_DENY_SHIPPED += crates/runhold-agent/Cargo.toml:deny-shipped-agent.toml
 RUST_DENY_SHIPPED += crates/runhold-controller/Cargo.toml:deny-shipped-controller.toml
 
-# The Rust release build (rust-release.mk): both binaries from one static musl build per platform,
-# each written to dist/<bin>-<os>-<arch> beside the Go builds' dist/controller and dist/agent, with
-# the SPA the controller embeds built first. The binaries read their version from RUNHOLD_VERSION
-# (runhold_protocol::buildinfo), so the release build and the prebuilt images stamp that.
+# The release build (rust-release.mk): both binaries from one static musl build per platform, each
+# written to dist/<bin>-<os>-<arch>, with the SPA the controller embeds built first. The binaries
+# read their version from RUNHOLD_VERSION (runhold_protocol::buildinfo), so the release build and
+# the prebuilt images stamp that.
 RUST_RELEASE_BINS    := controller agent
 RUST_RELEASE_PREREQS := web-build
 RUST_STAMP_PREFIX    := RUNHOLD
@@ -115,12 +93,18 @@ RUST_STAMP_PREFIX    := RUNHOLD
 # variables: rust-run compiles them in and starts its binary without them in its environment.
 RUST_RUN_UNSTAMPED   := 1
 
-# The binary each prebuilt image carries (image.mk); the two agent images carry the same one.
-IMAGE_BIN_rust-controller    := controller
-IMAGE_BIN_rust-agent         := agent
-IMAGE_BIN_rust-agent-compose := agent
+# What make build makes once the SPA is built (web.mk): both binaries, each by rust-dist, into
+# dist/controller and dist/agent. rust-dist builds BIN_NAME alone, so rust-dist-bins (run.mk) runs
+# it once per binary.
+RUST_DIST_BINS := controller agent
+WEB_BUILD_NEXT := rust-dist-bins
 
-# Drop-in runtime defaults for `make go-run` / `make docker-run-*`
+# The binary each prebuilt image carries (image.mk); the two agent images carry the same one.
+IMAGE_BIN_controller    := controller
+IMAGE_BIN_agent         := agent
+IMAGE_BIN_agent-compose := agent
+
+# Drop-in runtime defaults for `make rust-run` / `make docker-run-*`
 ARGS ?=
 
 # -----------------------------------------------------------------------------
@@ -128,14 +112,10 @@ ARGS ?=
 # -----------------------------------------------------------------------------
 include $(addprefix $(MK_COMMON_DIR)/,$(filter-out image.mk,$(MK_COMMON_FILES)))
 
-# image.mk builds and tests a prebuilt image for every DOCKER_TARGETS entry, and only the Rust
-# images have a prebuilt stage, so it sees the three rust-* targets alone until the Go images go
-# (M7). It expands the list while it is included, so the reassignment around this include scopes
-# it, and docker.mk, included above, still builds all six (docs/rust-port.md, M6 decision 4).
-DOCKER_TARGETS_ALL := $(DOCKER_TARGETS)
-DOCKER_TARGETS     := rust-controller rust-agent rust-agent-compose
+# image.mk is included on its own, after the rest, as it was while the Go images were built beside
+# the Rust ones; it expands DOCKER_TARGETS while it is included, and sees the same three images as
+# docker.mk (docs/rust-port.md, cleanup ledger row 2 folds it back into the include above).
 include $(MK_COMMON_DIR)/image.mk
-DOCKER_TARGETS     := $(DOCKER_TARGETS_ALL)
 
 # -----------------------------------------------------------------------------
 # Include repo-local logic (no bootstrap; lives only in this repo)

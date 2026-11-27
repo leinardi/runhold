@@ -104,9 +104,6 @@ fn compose_blocked_reason(workload: &Workload, lookups: &Lookups<'_>) -> String 
         cap::Availability::Eligible => String::new(),
         cap::Availability::Ineligible if !reason.is_empty() => reason,
         cap::Availability::Ineligible => "this node cannot refresh this Compose project".to_owned(),
-        cap::Availability::Unsupported => {
-            "this node's agent predates Compose refresh; upgrade the agent".to_owned()
-        }
         cap::Availability::NotReported => {
             "this node's agent has not reported its Compose capability yet".to_owned()
         }

@@ -103,8 +103,9 @@ registry_up() {
 }
 
 # registry_bump: publishes a new digest under rhlab/app:stable while the local tag keeps pointing at
-# the old image, the same move as pushOver in test/integration/helpers_registry_test.go. Containers
-# that run app:stable keep a named reference, and the registry now advertises a newer digest.
+# the old image, the same move as push_over in testenv/tests/integration/compose_fixture.rs.
+# Containers that run app:stable keep a named reference, and the registry now advertises a newer
+# digest.
 registry_bump() {
 	registry_running_here || die "the lab registry is not running; run 'lab.sh up' first"
 	image_present "$APP_REF" || die "$APP_REF is not present locally; run 'lab.sh up' first"

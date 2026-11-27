@@ -4,28 +4,8 @@
 !.idea/copyright/
 *.iml
 
-# --- Go build outputs ---
+# --- Build outputs ---
 /dist/
-/bin/
-/build/
-# what a bare go build ./cmd/... leaves in the repository root
-/agent
-/controller
-/coverage.out
-/coverage.html
-*.test
-*.out
-*.prof
-*.pprof
-*.coverprofile
-profile.*
-
-# Go workspaces (if you ever use them)
-go.work
-go.work.sum
-
-# Vendoring (if you ever run go mod vendor)
-vendor/
 
 # Other editors
 .vscode/

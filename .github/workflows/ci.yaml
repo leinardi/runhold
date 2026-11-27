@@ -25,11 +25,10 @@ permissions:
 
 jobs:
   # The authoritative lint gate: every pre-commit hook over every file. Skipped here, because a
-  # dedicated job runs each of them: go-test-product (go-test, with -race), meta-tests
-  # (repo-gates), audit-deps-go and audit-deps-web (audit), sqlc-generate (go-build's drift
-  # check), api-types-generate, web-eslint, web-typecheck and web-test (web), and cargo-test,
-  # cargo-deny, cargo-deny-shipped, rust-meta-tests and sqlx-prepare-check (rust). cargo-fmt,
-  # cargo-clippy, cargo-doc and cargo-machete run here, on the Rust job's cache.
+  # dedicated job runs each of them: audit-deps-web (audit), api-types-generate, web-eslint,
+  # web-typecheck and web-test (web), and cargo-test, cargo-deny, cargo-deny-shipped,
+  # rust-meta-tests and sqlx-prepare-check (rust). cargo-fmt, cargo-clippy,
+  # cargo-doc and cargo-machete run here, on the Rust job's cache.
   pre-commit-all:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -43,13 +42,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -82,7 +74,7 @@ jobs:
         run: pip install --no-cache-dir pre-commit==4.6.2
 
       # droast's ShellCheck bridge runs the shellcheck on PATH: the pinned one, not the runner's. The
-      # version is the release the shellcheck-py hook wraps (test/toolchain/pins_test.go); the
+      # version is the release the shellcheck-py hook wraps (meta/tests/toolchain.rs); the
       # action's default sha256 is that release's.
       - name: Set up ShellCheck
         uses: leinardi/gh-composite-actions/setup-shellcheck@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
@@ -100,11 +92,11 @@ jobs:
 
       - name: Run every pre-commit hook on every file
         env:
-          SKIP: go-test-product,meta-tests,audit-deps-go,audit-deps-web,sqlc-generate,api-types-generate,web-eslint,web-typecheck,web-test,cargo-test,cargo-deny,cargo-deny-shipped,rust-meta-tests,sqlx-prepare-check
+          SKIP: audit-deps-web,api-types-generate,web-eslint,web-typecheck,web-test,cargo-test,cargo-deny,cargo-deny-shipped,rust-meta-tests,sqlx-prepare-check
         run: pre-commit run --all-files --show-diff-on-failure
 
       # pre-commit fails a hook that modifies a tracked file, which covers the auto-fixing hooks
-      # (prettier, golangci-lint fmt, dclint); this also fails on a file a hook creates, which its
+      # (prettier, dclint); this also fails on a file a hook creates, which its
       # diff check does not see, so no fix can pass silently.
       - name: Fail if a hook modified a file
         run: |
@@ -155,7 +147,7 @@ jobs:
           persist-credentials: false
 
       # droast's ShellCheck bridge runs the shellcheck on PATH: the pinned one, not the runner's. The
-      # version is the release the shellcheck-py hook wraps (test/toolchain/pins_test.go); the
+      # version is the release the shellcheck-py hook wraps (meta/tests/toolchain.rs); the
       # action's default sha256 is that release's.
       - name: Set up ShellCheck
         uses: leinardi/gh-composite-actions/setup-shellcheck@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
@@ -178,9 +170,6 @@ jobs:
             check-added-large-files
             dclint
             droast
-            golangci-lint-config-verify
-            golangci-lint-fmt
-            golangci-lint-full
 
   markdownlint:
     # Reports inline PR review comments over a diff range; a manual dispatch has
@@ -282,23 +271,21 @@ jobs:
           from-ref: ${{ github.event.pull_request.base.sha }}
           to-ref: ${{ github.event.pull_request.head.sha }}
 
-  # The meta-tests under test/.
+  # The repository meta-tests (the meta crate, make rust-meta-tests): they read the dotfiles,
+  # workflows, Dockerfiles and .mk fragments, and drive make over the Makefile.
   repo-gates:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # What dtolnay/rust-toolchain exported to every later step of the job.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -308,68 +295,19 @@ jobs:
       - name: Install web dependencies
         run: npm ci --prefix web
 
-      # The version is the golangci-lint rev in .pre-commit-config.yaml.
-      - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      # rust-toolchain.toml names the release, the components and the musl targets.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+
+      # The rust job's cache (shared-key ci), restored only: the rust job is its one writer.
+      - name: Restore the Rust build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          install-only: true
-          version: v2.15.0
+          shared-key: ci
+          save-if: false
 
       - name: Run the repository meta-tests
-        run: go test ./test/...
-
-  # Defined in go-test.yaml so go-cache-warmup runs the identical job on main and saves the cache that
-  # pull requests restore.
-  go-test:
-    uses: ./.github/workflows/go-test.yaml
-    permissions:
-      contents: read
-
-  # The release build and the sqlc drift check run beside the unit tests rather than ahead of them:
-  # neither needs the race-instrumented build cache, and both are short.
-  go-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Track the newest patch of the Go line in .go-version rather than go.mod, whose directive is
-      # a language floor that dependencies raise to an exact patch (goose 3.28 requires go 1.26.0)
-      # and would pin every job to whatever release that happens to be.
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
-
-      - name: Build binaries
-        run: make go-build
-
-      # The sqlc-generate pre-commit hook pins the version; reading it from there keeps one source of truth.
-      - name: Read the pinned sqlc version
-        id: sqlc
-        run: |
-          version="$(grep -oE 'sqlc-dev/sqlc/cmd/sqlc@v[0-9]+\.[0-9]+\.[0-9]+' .pre-commit-config.yaml | head -n 1)"
-          version="${version##*@v}"
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      # A release binary instead of `go run`, which compiles sqlc and its cgo parser from source.
-      - name: Set up sqlc
-        uses: sqlc-dev/setup-sqlc@bac53b7fb28c039a6c7f5736fd1e89744021bdd6 # v5.0.0
-        with:
-          sqlc-version: ${{ steps.sqlc.outputs.version }}
-
-      - name: Check sqlc generated code is up to date
-        run: |
-          sqlc generate
-          git diff --exit-code internal/db/sqlcgen
-          test -z "$(git status --porcelain -- internal/db/sqlcgen)"
+        run: make rust-meta-tests
 
   # The Rust workspace: format, clippy over every target and feature, the tests (the meta-tests
   # included), the documentation, cargo-deny over the workspace (advisories, licences, bans and
@@ -399,15 +337,6 @@ jobs:
         with:
           shared-key: ci
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      # The meta-tests drive make over the Makefile, which includes go.mk, and compare the Rust
-      # suites with the Go test tree.
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
 
       - name: Check formatting
         run: make rust-fmt-check
@@ -478,7 +407,7 @@ jobs:
 
   # The release's packaging path, on every pull request and every push to main: the SPA and the
   # static release binaries built once with the release's own make target (rust-release-dist),
-  # then each Rust image's prebuilt target, which COPYs those binaries, for both shipped platforms
+  # then each image's prebuilt target, which COPYs those binaries, for both shipped platforms
   # (make-common's image.mk, through scripts/image-test.sh). linux/amd64 runs the full tier
   # natively (the controller's SPA, user, hardened run, volume and parity checks; each agent beside
   # the prebuilt controller, degraded without the socket and online with it; agent-compose's pinned
@@ -491,7 +420,7 @@ jobs:
   # Never skipped on a trusted run: release.yaml gates on ci-result of the exact commit it
   # releases, and only this job on that commit proves its packaging. The prebuilt targets pull
   # dhi.io/static, and the controller's dhi.io/rust for its /data stage, so they need a dhi.io
-  # login; the full tier's parity checks build the Go controller image too, until M7.
+  # login.
   image:
     needs: credentials
     if: needs.credentials.outputs.pull == 'true'
@@ -605,10 +534,8 @@ jobs:
     strategy:
       matrix:
         platform: [linux/amd64, linux/arm64]
-        # The Go image until M7, and the Rust image, which pins the same two tools.
         dockerfile:
           - deployments/docker/agent-compose.Dockerfile
-          - deployments/docker/rust/agent-compose.Dockerfile
 
     steps:
       - name: Checkout
@@ -635,10 +562,9 @@ jobs:
     permissions:
       contents: read
 
-  # govulncheck over every Go package, tests included, npm audit of web/ and cargo deny over the
-  # Rust workspace: the same make target the dependency-change hooks run, on every pull request
-  # and push, so an advisory published against a dependency nobody has touched since fails here
-  # too.
+  # npm audit of web/ and cargo deny over the Rust workspace: the same make target the
+  # dependency-change hooks run, on every pull request and push, so an advisory published against
+  # a dependency nobody has touched since fails here too.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -648,16 +574,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # check-latest: .go-version names only the 1.26 line, and without it setup-go takes whatever
-      # 1.26 patch the runner image has cached, which can lag the newest release by weeks; every
-      # setup-go here sets it, so the code is built, tested and audited on the newest patch.
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -692,7 +608,6 @@ jobs:
         with:
           dockerfiles: |
             deployments/docker/*.Dockerfile
-            deployments/docker/rust/*.Dockerfile
           tag-only-images: dhi.io
 
   # The one required check that stands for the rest: GitHub counts a skipped required job as
@@ -711,8 +626,6 @@ jobs:
       - yamllint
       - conventional-commits
       - repo-gates
-      - go-test
-      - go-build
       - rust
       - credentials
       - image

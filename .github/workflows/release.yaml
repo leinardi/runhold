@@ -147,12 +147,11 @@ jobs:
 
   # The release-time checks are replaced by this gate: CI (ci.yaml) must have passed on this exact
   # commit, on its push to main. Its ci-result needs every CI job, among them the rust job (fmt,
-  # clippy, the tests, the docs, cargo-deny), the Go jobs until M7, the web job, the meta-tests,
-  # pre-commit and the image job, which on a push to main builds the release binaries with this
-  # workflow's make target and the prebuilt images from them, and runs the full image tier on
-  # amd64 and the reduced one on arm64. The integration workflow's Go suite and the Rust suite on
-  # every cell of the port matrix must have passed on the same push. Untested until CI is enabled
-  # (docs/engineering/going-public.md).
+  # clippy, the tests, the docs, cargo-deny), the web job, the meta-tests, pre-commit and the image
+  # job, which on a push to main builds the release binaries with this workflow's make target and
+  # the prebuilt images from them, and runs the full image tier on amd64 and the reduced one on
+  # arm64. The integration workflow's suite must have passed on the same push. Untested until CI
+  # is enabled (docs/engineering/going-public.md).
   ci-green:
     needs: guard
     runs-on: ubuntu-latest
@@ -166,22 +165,15 @@ jobs:
         with:
           accepted-events: push
 
-      - name: Require the Go integration suite green on this commit
+      - name: Require the integration suite green on this commit
         uses: leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
           workflow: .github/workflows/integration.yaml
           job: integration
           accepted-events: push
 
-      - name: Require the Rust integration matrix green on this commit
-        uses: leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
-        with:
-          workflow: .github/workflows/integration.yaml
-          job: rust-integration-matrix
-          accepted-events: push
-
   # The time-sensitive check: advisories are published every day, so the dependencies CI passed
-  # are audited again now (govulncheck, npm audit of web/, cargo deny over the Rust workspace). It
+  # are audited again now (npm audit of web/, cargo deny over the Rust workspace). It
   # needs nothing and runs alongside guard, ci-green and the release job's build; the release job
   # waits for it to pass before its first step that publishes anything. Pinning the scanners does
   # not pin what they know: the vulnerability databases are fetched at run time.
@@ -195,13 +187,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .go-version
-          check-latest: true
-          cache: false
-
       # cargo-deny reads the graph through cargo metadata, with the pinned toolchain.
       - name: Set up Rust
         run: rustup toolchain install --no-self-update
@@ -214,7 +199,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_LINE }}
 
-      - name: Audit the Go, web and Rust dependencies
+      - name: Audit the web and Rust dependencies
         run: make audit-deps
 
   release:
@@ -264,7 +249,7 @@ jobs:
       - name: Check the Dockerfile pins
         uses: leinardi/gh-composite-actions/check-pinned-bases@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
-          dockerfiles: deployments/docker/rust/*.Dockerfile
+          dockerfiles: deployments/docker/*.Dockerfile
           tag-only-images: dhi.io
 
       - name: Log in to GHCR

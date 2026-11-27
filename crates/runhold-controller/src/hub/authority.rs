@@ -37,7 +37,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use runhold_protocol::wire::{InventoryKind, PROTOCOL_VERSION_NETWORK_LEADER_CLAIM};
+use runhold_protocol::wire::InventoryKind;
 
 use super::inventory::{InventoryError, Snapshot};
 use super::session::Session;
@@ -128,14 +128,6 @@ impl Claim {
     }
 }
 
-/// Whether `session`'s agent answers leadership on a network-only list
-/// (`reportsNetworkLeadership`): an older agent, or one that has not said hello, sends every such
-/// list as a non-leader whatever its node's role, an unset field rather than an answer.
-fn reports_network_leadership(session: &Session) -> bool {
-    let (hello_seen, protocol_version) = session.hello();
-    hello_seen && protocol_version >= PROTOCOL_VERSION_NETWORK_LEADER_CLAIM
-}
-
 impl Hub {
     /// The agent whose session holds confirmed cluster-wide authority (`ClusterAuthorityAgentID`),
     /// `None` when nobody does: nobody claims leadership, the holder left, or its claim is not
@@ -187,9 +179,9 @@ impl Hub {
     /// declared kinds must not get its records upserted past the gate. A complete, declared
     /// network list decides too, a swarm-scoped network being one cluster-wide object only the
     /// confirmed leader's list can say is gone; a worker's list reaches the decision as a
-    /// non-leader, which changes nothing. Its leadership answer counts only next to cluster-wide
-    /// kinds, or from an agent that samples it for network-only lists.
-    pub(super) fn cluster_wide_authority_scope(session: &Session, snapshot: &Snapshot) -> Scope {
+    /// non-leader, which changes nothing. Every agent samples its leadership around a network-only
+    /// list, so that answer counts on its own.
+    pub(super) fn cluster_wide_authority_scope(snapshot: &Snapshot) -> Scope {
         let payload = &snapshot.payload;
         let carries = |records: Option<usize>| records.is_some_and(|count| count > 0);
         let any_cluster_wide_kind = snapshot.declares(&InventoryKind::Service)
@@ -198,8 +190,7 @@ impl Hub {
             || carries(payload.services.as_ref().map(Vec::len))
             || carries(payload.configs.as_ref().map(Vec::len))
             || carries(payload.secrets.as_ref().map(Vec::len));
-        let network = snapshot.prunes(&InventoryKind::Network)
-            && (any_cluster_wide_kind || reports_network_leadership(session));
+        let network = snapshot.prunes(&InventoryKind::Network);
         Scope {
             decide: any_cluster_wide_kind || network,
             network,

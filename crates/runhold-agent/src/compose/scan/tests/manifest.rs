@@ -25,9 +25,7 @@ use std::path::PathBuf;
 
 use super::super::yaml::{self, Kind, Node};
 use super::{BASE_COMPOSE, Findings, must_scan, new_project, want_paths, want_refusal};
-use crate::compose::scan::{
-    Class, MANIFEST_SOURCE, Manifest, ManifestError, load_manifest, parse_manifest,
-};
+use crate::compose::scan::{Class, Manifest, ManifestError, load_manifest, parse_manifest};
 
 /// The checked-in key list of the pinned plugin's schema, the other half of the classification
 /// contract (a copy of Go's `testdata/plugin-schema-v5.6.1.yaml`).
@@ -412,8 +410,7 @@ fn pinned_from(line: &str) -> Option<(&str, &str, &str)> {
 
 /// Go: `TestManifestPinsThePluginTheDockerfileInstalls`
 ///
-/// The Dockerfile read is still Go's `deployments/docker/agent-compose.Dockerfile`, the one that
-/// installs the plugin until the Rust images replace it.
+/// The Dockerfile read is the agent-compose image's, the one that installs the plugin.
 #[test]
 fn manifest_pins_the_plugin_the_dockerfile_installs() {
     let manifest = manifest();
@@ -476,29 +473,4 @@ fn shipped_manifest_is_well_formed() {
         !manifest.plugin.digest.is_empty(),
         "the manifest names no plugin digest, so it classifies no particular build"
     );
-}
-
-/// The embedded copies are the Go package's files while it ships: the manifest and the schema
-/// list are the same contract on both sides.
-#[test]
-fn copies_match_the_go_package() {
-    for (copy, original) in [
-        (MANIFEST_SOURCE, "internal/composescan/manifest.yaml"),
-        (
-            SCHEMA,
-            "internal/composescan/testdata/plugin-schema-v5.6.1.yaml",
-        ),
-    ] {
-        let path = repository(original);
-        let Ok(go) = std::fs::read_to_string(&path) else {
-            // The Go package is gone: the copies are the originals now.
-            continue;
-        };
-        assert_eq!(
-            copy,
-            go,
-            "{} has drifted from its Rust copy",
-            path.display()
-        );
-    }
 }

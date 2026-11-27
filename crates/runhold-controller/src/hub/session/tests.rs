@@ -23,7 +23,11 @@
 
 use std::time::Duration;
 
+use futures_util::StreamExt as _;
 use runhold_protocol::wire::{Envelope, MessageType};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use super::super::connect::{BearerError, parse_bearer_token};
 use super::super::testing::{
@@ -89,6 +93,35 @@ async fn connect_current_session_reports_agent_offline() {
     );
     assert_eq!(status(&fixture.db, agent).await, "offline");
     assert_eq!(fixture.gauges.connected(agent), 0);
+}
+
+/// An agent that closes its session with 1000 reads 1000 back, the close handshake completed, not
+/// a connection dropped under it (finding 249). Fails without the read loop's flush: the answer
+/// stays queued and the socket ends with no close frame (1006).
+#[tokio::test]
+async fn connect_agent_close_is_answered_with_its_code() {
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    client
+        .close(Some(CloseFrame {
+            code: CloseCode::Normal,
+            reason: "agent shutting down".into(),
+        }))
+        .await
+        .expect("the close is sent");
+    let answer = loop {
+        match tokio::time::timeout(Duration::from_secs(5), client.next())
+            .await
+            .expect("an answer in time")
+        {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            other => panic!("the socket ended without answering the close: {other:?}"),
+        }
+    };
+    let answer = answer.expect("a close frame with a code");
+    assert_eq!(u16::from(answer.code), 1000);
+    assert_eq!(answer.reason.as_str(), "agent shutting down");
 }
 
 /// One bearer-parsing case: its name, the header, and what parsing gives.

@@ -73,10 +73,10 @@ Teardown filters on that exact ID and never on a bare `runhold.lab` label.
 ## Compose refresh
 
 `make run` starts the agent with no `compose_projects`, so the lab's Compose containers show image
-status as informational only. `make lab-run` starts the same dev stack with
-`-config deployments/lab/.state/agent.yaml`, which `up compose` writes: one `compose_projects` entry
-per project with its absolute `working_dir`, `compose.yaml` and the project's `.lab.env`. That is
-what lets Runhold refresh `rhlab-jobs/stale`.
+status as informational only. `make lab-run` starts the same dev stack and passes the agent
+`--config deployments/lab/.state/agent.yaml`, which `up compose` writes: one `compose_projects`
+entry per project with its absolute `working_dir`, `compose.yaml` and the project's `.lab.env`.
+That is what lets Runhold refresh `rhlab-jobs/stale`.
 
 The agent runs natively there, so Compose must be installed where the agent looks for it itself (a
 system plugin directory such as `/usr/libexec/docker/cli-plugins` or
@@ -89,19 +89,6 @@ paths they have on the host, which is what its path-identity proof needs; both l
 refresh-eligible. The controller runs in a container there, so the lab registry on the host's
 `127.0.0.1:5055` is not reachable from it: `rhlab-jobs/stale` shows a registry error instead of an
 update. Use `make lab-run` to exercise that refresh end to end.
-
-Both launches can run the Rust agent instead of the Go one while the port runs
-([`docs/rust-port.md`](../../docs/rust-port.md)). `make lab-run AGENT_IMPL=rust` builds and runs
-`target/release/agent --config deployments/lab/.state/agent.yaml` (the Rust CLI takes `--config`
-only). `make lab-docker-run DOCKER_RUN_AGENT_IMAGE=rust-agent-compose` runs the Rust compose image;
-`scripts/docker-run.sh` reads the implementation from `DOCKER_RUN_AGENT_IMPL`, which the make target
-derives from the image name, and refuses to start without it.
-
-The Rust controller can stand in the same way: `make lab-run CONTROLLER_IMPL=rust` builds the SPA,
-then `target/release/controller`, which embeds it, and runs it with the same environment; with
-`AGENT_IMPL=rust` too, the whole stack is Rust. `make lab-docker-run
-DOCKER_RUN_CONTROLLER_IMAGE=rust-controller` runs the Rust controller image, which takes the same
-environment as the Go one.
 
 ## Scenario catalog
 

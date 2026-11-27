@@ -19,21 +19,21 @@
  * Adapted from swarm-scheduler-exporter/testenv/tests/integration/launcher.rs at 2b6846a0f521, originally MIT, Copyright (c) 2026 Roberto Leinardi.
  */
 
-//! Runs the controller and agent binaries under test as child processes, `go` or `rust` each.
+//! Runs the controller and agent binaries under test as child processes.
 //!
 //! The Go suite has no model for this: it runs both in-process (`httptest`, the agent's client),
 //! so the black-box launcher is SSE's exporter launcher reworked for two binaries.
 //!
-//! - **Which binaries.** [`Binaries::from_lookup`] takes the implementation of each from
-//!   [`ENV_IMPL_CONTROLLER`] and [`ENV_IMPL_AGENT`], which must be `go` or `rust` and have no
-//!   default, and the paths from [`ENV_CONTROLLER_BINARY`] and [`ENV_AGENT_BINARY`].
+//! - **Which binaries.** [`Binaries::from_lookup`] takes the paths from [`ENV_CONTROLLER_BINARY`]
+//!   and [`ENV_AGENT_BINARY`], which have no default; the identity check (`crate::identity`)
+//!   then proves each is the Rust build of its role.
 //! - **The environment is cleared** (docs/rust-port.md, finding 11). A child gets only what its
 //!   launch sets: `DOCKER_HOST` for an agent, `DOCKER_CONFIG` with the harness's `PATH` and
 //!   `HOME` for an agent that runs the Compose CLI ([`AgentEnv::Compose`]), and
 //!   `RUNHOLD_DEBUG_ENDPOINTS` when asked for. No `RUNHOLD_TEST_*` variable ever reaches it, and
 //!   nothing else from the developer's shell.
-//! - **Configuration** is a YAML file in a temporary directory, passed with `-config` to a Go
-//!   binary and `--config` to a Rust one (difference 2): the controller's address, database, auth
+//! - **Configuration** is a YAML file in a temporary directory, passed with [`CONFIG_FLAG`]
+//!   (difference 2: long flags only): the controller's address, database, auth
 //!   mode and bootstrap token; the agent's controller URL, bootstrap token and data directory;
 //!   then whatever top-level sections the test adds (`extra_config`).
 //! - **Readiness:** the controller answers 200 on `/readyz`; the agent is listed by the
@@ -64,10 +64,6 @@ use crate::Error;
 use crate::api::{AgentStatus, Api};
 use crate::wait::{POLL_INTERVAL, go_duration};
 
-/// The controller's implementation, `go` or `rust`; required, no default.
-pub const ENV_IMPL_CONTROLLER: &str = "RUNHOLD_TEST_IMPL_CONTROLLER";
-/// The agent's implementation, `go` or `rust`; required, no default.
-pub const ENV_IMPL_AGENT: &str = "RUNHOLD_TEST_IMPL_AGENT";
 /// The controller binary under test; required.
 pub const ENV_CONTROLLER_BINARY: &str = "RUNHOLD_TEST_CONTROLLER_BINARY";
 /// The agent binary under test; required.
@@ -78,45 +74,9 @@ pub const ENV_DEBUG_ENDPOINTS: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 /// The prefix of the harness's own variables, which no child may receive.
 const TEST_PREFIX: &str = "RUNHOLD_TEST_";
 
-/// Which build of a binary is under test.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Implementation {
-    /// The Go binary, `cmd/<role>`.
-    Go,
-    /// The Rust binary, `crates/runhold-<role>`.
-    Rust,
-}
-
-impl Implementation {
-    /// Reads an implementation variable's value: exactly `go` or `rust`.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "go" => Some(Self::Go),
-            "rust" => Some(Self::Rust),
-            _ => None,
-        }
-    }
-
-    /// The flag that names the configuration file: Go's `flag` reads `-config`, and the Rust
-    /// binaries take `--` long flags only (docs/rust-port.md, difference 2).
-    #[must_use]
-    pub const fn config_flag(self) -> &'static str {
-        match self {
-            Self::Go => "-config",
-            Self::Rust => "--config",
-        }
-    }
-
-    /// The value the variables spell it with.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Go => "go",
-            Self::Rust => "rust",
-        }
-    }
-}
+/// The flag that names the configuration file: both binaries take `--` long flags only
+/// (docs/rust-port.md, difference 2).
+pub const CONFIG_FLAG: &str = "--config";
 
 /// Which binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,8 +88,8 @@ pub enum Role {
 }
 
 impl Role {
-    /// The role's name, which is also the `argv[0]` every launch gives the binary, so Go's
-    /// `Usage of <argv0>:` reads the same whatever the path.
+    /// The role's name, which is also the `argv[0]` every launch gives the binary, so the
+    /// identity check's refusal reads the same whatever the path.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -138,10 +98,10 @@ impl Role {
         }
     }
 
-    const fn variables(self) -> (&'static str, &'static str) {
+    const fn variable(self) -> &'static str {
         match self {
-            Self::Controller => (ENV_IMPL_CONTROLLER, ENV_CONTROLLER_BINARY),
-            Self::Agent => (ENV_IMPL_AGENT, ENV_AGENT_BINARY),
+            Self::Controller => ENV_CONTROLLER_BINARY,
+            Self::Agent => ENV_AGENT_BINARY,
         }
     }
 }
@@ -151,8 +111,6 @@ impl Role {
 pub struct Binary {
     /// What it is.
     pub role: Role,
-    /// Which build it must be.
-    pub implementation: Implementation,
     /// Where it is.
     pub path: PathBuf,
 }
@@ -167,16 +125,14 @@ pub struct Binaries {
 }
 
 impl Binaries {
-    /// The binaries the `RUNHOLD_TEST_IMPL_*` and `RUNHOLD_TEST_*_BINARY` variables `lookup`
-    /// returns name.
+    /// The binaries the `RUNHOLD_TEST_*_BINARY` variables `lookup` returns name.
     ///
     /// # Errors
     ///
-    /// A variable that is missing or empty, an implementation other than `go` or `rust`, or a
-    /// path that is not a file.
+    /// A variable that is missing or empty, or a path that is not a file.
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, Error> {
         let binary = |role: Role| -> Result<Binary, Error> {
-            let (impl_var, binary_var) = role.variables();
+            let binary_var = role.variable();
             let required = |name: &str| {
                 lookup(name).filter(|value| !value.is_empty()).ok_or_else(|| {
                     Error::new(format!(
@@ -184,21 +140,14 @@ impl Binaries {
                     ))
                 })
             };
-            let raw = required(impl_var)?;
-            let implementation = Implementation::parse(&raw)
-                .ok_or_else(|| Error::new(format!("{impl_var} must be go or rust, not {raw:?}")))?;
             let path = PathBuf::from(required(binary_var)?);
             if !path.is_file() {
                 return Err(Error::new(format!(
-                    "{binary_var}={:?}: not a file (make rust-test-integration builds dist/)",
+                    "{binary_var}={:?}: not a file (make rust-test-integration builds target/release/)",
                     path.display()
                 )));
             }
-            Ok(Binary {
-                role,
-                implementation,
-                path,
-            })
+            Ok(Binary { role, path })
         };
         Ok(Self {
             controller: binary(Role::Controller)?,
@@ -759,7 +708,7 @@ impl ControllerLaunch<'_> {
             std::fs::write(&config, self.config(addr, &db))
                 .map_err(|error| Error::new(format!("write {}: {error}", config.display())))?;
             let mut command = Command::new(&self.binary.path, Role::Controller.as_str())
-                .arg(self.binary.implementation.config_flag())
+                .arg(CONFIG_FLAG)
                 .arg(config.to_string_lossy())
                 .secret(&self.bootstrap_token);
             if self.debug_endpoints {
@@ -836,7 +785,7 @@ pub enum AgentEnv {
     },
 }
 
-/// This host's name, as a Go or Rust agent enrolls with it when its Docker does not answer
+/// This host's name, as an agent enrolls with it when its Docker does not answer
 /// (`os.Hostname`, `uname`).
 #[must_use]
 pub fn host_hostname() -> String {
@@ -873,7 +822,7 @@ impl AgentLaunch<'_> {
         lookup: impl Fn(&str) -> Option<String>,
     ) -> Result<Command, Error> {
         let mut command = Command::new(&self.binary.path, Role::Agent.as_str())
-            .arg(self.binary.implementation.config_flag())
+            .arg(CONFIG_FLAG)
             .arg(config.to_string_lossy())
             .env("DOCKER_HOST", &self.docker_host)?
             .secret(&self.bootstrap_token);

@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use runhold_protocol::wire::{
     DeltaItem, HelloPayload, InventoryDeltaPayload, InventoryKind, InventorySnapshotPayload,
-    MessageType, NetworkRecord, PROTOCOL_VERSION_NETWORK_LEADER_CLAIM,
+    MessageType, NetworkRecord, PROTOCOL_VERSION,
 };
 use sqlx::SqlitePool;
 
@@ -117,14 +117,13 @@ fn full_snapshot(
 }
 
 impl NetworkFixture {
-    /// Both agents said hello at `protocol_version`, the overlay owned by B or A
-    /// (`newSwarmNetworkFixtureAt`).
-    async fn new_at(overlay_owner_is_b: bool, protocol_version: i64) -> Self {
+    /// Both agents said hello, the overlay owned by B or A (`newSwarmNetworkFixture`).
+    async fn new(overlay_owner_is_b: bool) -> Self {
         let fixture = setup(Options::default()).await;
         let (mut client_a, mut client_b) = dial_second_agent(&fixture).await;
         for client in [&mut client_a, &mut client_b] {
             let hello = HelloPayload {
-                protocol_version,
+                protocol_version: PROTOCOL_VERSION,
                 docker_available: true,
                 ..HelloPayload::default()
             };
@@ -142,11 +141,6 @@ impl NetworkFixture {
             client_a,
             client_b,
         }
-    }
-
-    /// `newSwarmNetworkFixture`.
-    async fn new(overlay_owner_is_b: bool) -> Self {
-        Self::new_at(overlay_owner_is_b, PROTOCOL_VERSION_NETWORK_LEADER_CLAIM).await
     }
 
     fn client(&mut self, from_b: bool) -> &mut Client {
@@ -376,31 +370,4 @@ async fn swarm_network_null_network_list_is_rejected() {
     fix.send(false, &payload).await;
     fix.require_overlay(true, false).await;
     fix.require_authority(Some(fix.fixture.agent_id));
-}
-
-/// Go: `TestSwarmNetwork_OlderAgentNetworkListsDoNotDecide`
-#[tokio::test]
-async fn swarm_network_older_agent_network_lists_do_not_decide() {
-    let mut fix = NetworkFixture::new_at(false, PROTOCOL_VERSION_NETWORK_LEADER_CLAIM - 1).await;
-    let with_overlay = |collected_at: &str| {
-        let mut payload = full_snapshot(collected_at, true, true);
-        payload.networks = network_list(collected_at, true, true).networks;
-        payload
-    };
-    fix.send(false, &with_overlay("2026-01-01T00:01:00Z")).await;
-    fix.send(false, &with_overlay("2026-01-01T00:01:01Z")).await;
-    fix.require_authority(Some(fix.fixture.agent_id));
-
-    fix.send(false, &network_list("2026-01-01T00:02:00Z", false, false))
-        .await;
-    fix.require_overlay(true, false).await;
-    fix.require_authority(Some(fix.fixture.agent_id));
-
-    fix.send(false, &network_list("2026-01-01T00:02:01Z", true, false))
-        .await;
-    fix.require_overlay(true, false).await;
-
-    fix.send(false, &full_snapshot("2026-01-01T00:03:00Z", true, true))
-        .await;
-    fix.require_overlay(false, true).await;
 }

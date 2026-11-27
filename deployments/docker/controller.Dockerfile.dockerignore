@@ -1,0 +1,47 @@
+#
+# This file is part of Runhold.
+#
+# Copyright (c) 2026 Roberto Leinardi
+#
+# Runhold is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Runhold is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+#
+# Adapted from bitgauge/.dockerignore at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
+#
+# The build context of controller.Dockerfile, which BuildKit reads in place of the root
+# .dockerignore. An allow-list: the agent images' list (agent.Dockerfile.dockerignore), plus the
+# web sources the web stage builds the SPA from and the sqlx offline data the controller's queries
+# are checked against (.cargo/config.toml sets SQLX_OFFLINE). The host's web/dist and node_modules,
+# and the host's target/, never reach the build (meta/tests/dockerfiles.rs).
+
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!.cargo/config.toml
+!.sqlx/**
+!contract/**
+!crates/**
+!meta/**
+!testenv/**
+!web/**
+
+# The web stage installs its own node_modules and builds its own dist; a host build is never an
+# input.
+web/dist
+web/dist-demo
+web/.cache
+**/node_modules
+
+# Any depth: a member's own target directory is a host build, never an input.
+**/target

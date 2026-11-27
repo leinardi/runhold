@@ -1378,15 +1378,6 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description `agent_unsupported` — the manager agent's live session has not advertised protocol version 4 (its Hello has not arrived yet, or its build predates service log streaming). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
                 429: components["responses"]["TooManyRequests"];
                 500: components["responses"]["InternalError"];
                 502: components["responses"]["BadGateway"];
@@ -1924,15 +1915,6 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description `agent_unsupported` — the agent's live session has not advertised protocol version 3 (its Hello has not arrived yet, or its build predates agent log streaming). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
                 /** @description `too_many_streams` — this agent already serves four streams of its own logs, or the controller has 32 open across all agents. Or `rate_limited`, with a `Retry-After` header, when failed authentication is throttled (see `TooManyRequests`). */
                 429: {
                     headers: {

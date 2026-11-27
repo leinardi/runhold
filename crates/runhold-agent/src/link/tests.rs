@@ -33,6 +33,8 @@ use serde_json::value::RawValue;
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use super::{Endpoint, InFlight, Link, NoActions, handle_ping};
 use crate::collector::Collector;
@@ -116,6 +118,19 @@ where
             script(socket).await;
         })
     };
+    let link = link_to(addr);
+    let cx = CallContext::new();
+    let running = {
+        let cx = cx.clone();
+        tokio::spawn(async move { link.run(&cx).await })
+    };
+    server.await.expect("the script ran");
+    let upgrade = seen.lock().expect("lock").clone();
+    (upgrade, running, cx)
+}
+
+/// A link to the fake controller at `addr`, over an engine that never answers.
+fn link_to(addr: std::net::SocketAddr) -> Link {
     let probe = Probe::new(Arc::new(Unreachable));
     let clock: Arc<dyn clock::Clock> = Arc::new(clock::SystemClock);
     let collector = Collector::over(
@@ -123,7 +138,7 @@ where
         probe.clone(),
         Arc::clone(&clock),
     );
-    let link = Link::builder(
+    Link::builder(
         Endpoint {
             controller_url: format!("ws://{addr}"),
             agent_id: "agent-1".to_owned(),
@@ -140,15 +155,7 @@ where
         sessions_over(Arc::new(ServiceStreamer::default())),
         clock,
     )
-    .build();
-    let cx = CallContext::new();
-    let running = {
-        let cx = cx.clone();
-        tokio::spawn(async move { link.run(&cx).await })
-    };
-    server.await.expect("the script ran");
-    let upgrade = seen.lock().expect("lock").clone();
-    (upgrade, running, cx)
+    .build()
 }
 
 /// The upgrade callback, recording what the request carried.
@@ -325,4 +332,87 @@ async fn finished_action_requests_do_not_accumulate() {
         tokio::task::yield_now().await;
     }
     assert_eq!(actions.len(), 2, "the running request and the latest");
+}
+
+/// A sink a test reads back.
+#[derive(Clone, Default)]
+struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Buffer {
+    fn write(&mut self, payload: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("lock").extend_from_slice(payload);
+        Ok(payload.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A controller that refuses the hello with 1008 (M7 decision 1) is logged at error with its
+/// reason, and dialled again only after the backoff, as any other ended session.
+#[test]
+fn a_refused_session_is_logged_and_retried_after_the_backoff() {
+    const REASON: &str = "protocol version 1 not supported; controller speaks 2";
+    let buffer = Buffer::default();
+    let log = crate::config::Log {
+        format: crate::config::LogFormat::Json,
+        level: crate::config::LogLevel::Info,
+        include_time: false,
+    };
+    let dispatch = crate::logger::build(log, crate::logger::Output::new(buffer.clone(), None));
+    let _guard = tracing_setup::testing::set_default(&dispatch);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime");
+    let gap = runtime.block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let link = link_to(listener.local_addr().expect("address"));
+        let cx = CallContext::new();
+        let running = {
+            let cx = cx.clone();
+            tokio::spawn(async move { link.run(&cx).await })
+        };
+        let (tcp, _) = listener.accept().await.expect("accept");
+        let mut socket = tokio_tungstenite::accept_async(tcp).await.expect("upgrade");
+        let hello = next_envelope(&mut socket).await;
+        assert_eq!(hello.message_type, MessageType::Hello);
+        socket
+            .close(Some(CloseFrame {
+                code: CloseCode::Policy,
+                reason: REASON.into(),
+            }))
+            .await
+            .expect("the close is sent");
+        while socket.next().await.is_some() {}
+        let refused = tokio::time::Instant::now();
+        let (_tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept())
+            .await
+            .expect("the agent dials again")
+            .expect("accept");
+        let gap = refused.elapsed();
+        cx.cancel();
+        running.await.expect("the link stops");
+        gap
+    });
+    assert!(
+        gap >= super::BACKOFF_MIN,
+        "redialled after {gap:?}, before the {:?} backoff",
+        super::BACKOFF_MIN
+    );
+    let logged = String::from_utf8(buffer.0.lock().expect("lock").clone()).expect("UTF-8");
+    let refusal = logged
+        .lines()
+        .find(|line| line.contains("controller refused the session"))
+        .unwrap_or_else(|| panic!("no refusal logged: {logged}"));
+    assert!(refusal.contains(r#""level":"ERROR""#), "{refusal}");
+    assert!(
+        refusal.contains(&format!(r#""reason":"{REASON}""#)),
+        "{refusal}"
+    );
+    assert!(
+        !logged.contains("agent transport disconnected"),
+        "a refusal is not a transport fault: {logged}"
+    );
 }

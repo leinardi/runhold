@@ -40,10 +40,6 @@ mod tests;
 /// session starts with none, so a reconnect writes each once. The one exception is
 /// [`Self::last_published_status`], which records an event, not a write.
 #[derive(Debug, Default)]
-#[expect(
-    clippy::struct_field_names,
-    reason = "each field is the last value written of one fact; the prefix says so at every use"
-)]
 pub(crate) struct LoopState {
     /// The Docker health [`Hub::update_docker_health`] last wrote, as its status and redacted
     /// error; `None` until a write succeeds.
@@ -59,6 +55,9 @@ pub(crate) struct LoopState {
     pub(crate) last_telemetry: Option<super::intake::TelemetryRow>,
     /// The node binding last applied.
     pub(crate) last_binding: super::node_binding::Applied,
+    /// A mid-session hello this session refused, and the registration count when it arrived:
+    /// written to the agent's `last_error` once the session has torn down.
+    pub(crate) refused: Option<(super::hello::HelloRefusal, u64)>,
 }
 
 /// One agent connection.
@@ -80,10 +79,6 @@ pub struct Session {
     started: Instant,
     /// When the last pong arrived, in nanoseconds since [`Self::started`]; -1 for none.
     last_pong_at: AtomicI64,
-    /// What the agent advertised in its hello, 0 until one arrives.
-    protocol_version: AtomicI64,
-    /// Whether a hello arrived at all: a socket that said nothing is probed.
-    hello_seen: AtomicBool,
     /// Set by a revocation under the agent's write lock; checked under it before anything the
     /// session says is acted on.
     revoked: AtomicBool,
@@ -118,8 +113,6 @@ impl Session {
             close: CancellationToken::new(),
             started: Instant::now(),
             last_pong_at: AtomicI64::new(-1),
-            protocol_version: AtomicI64::new(0),
-            hello_seen: AtomicBool::new(false),
             revoked: AtomicBool::new(false),
             state: Mutex::default(),
         });
@@ -184,22 +177,6 @@ impl Session {
         self.last_pong_at.load(Ordering::SeqCst)
     }
 
-    /// Records the hello's protocol version, then that a hello arrived: the probe must never
-    /// read "hello seen, version 0" for an agent that advertised more.
-    pub(crate) fn record_hello(&self, protocol_version: i64) {
-        self.protocol_version
-            .store(protocol_version, Ordering::SeqCst);
-        self.hello_seen.store(true, Ordering::SeqCst);
-    }
-
-    /// What the agent advertised, and whether it said hello at all.
-    pub(crate) fn hello(&self) -> (bool, i64) {
-        (
-            self.hello_seen.load(Ordering::SeqCst),
-            self.protocol_version.load(Ordering::SeqCst),
-        )
-    }
-
     /// Whether the agent's credential was withdrawn while this session lived.
     pub(crate) fn is_revoked(&self) -> bool {
         self.revoked.load(Ordering::SeqCst)
@@ -237,9 +214,17 @@ impl Hub {
         if !self.credential_still_valid(session).await {
             return false;
         }
-        let previous = lock(&self.inner.registry)
-            .sessions
-            .insert(session.agent_id().to_owned(), Arc::clone(session));
+        let previous = {
+            let mut registry = lock(&self.inner.registry);
+            registry.registrations += 1;
+            let registration = registry.registrations;
+            registry
+                .registered
+                .insert(session.agent_id().to_owned(), registration);
+            registry
+                .sessions
+                .insert(session.agent_id().to_owned(), Arc::clone(session))
+        };
         if let Some(previous) = previous {
             previous.close_now();
         }
@@ -263,7 +248,7 @@ impl Hub {
 
     /// Whether the credential `session` authenticated on is still the agent's
     /// (`credentialStillValid`). Callers hold the agent's write lock. A read failure answers no.
-    async fn credential_still_valid(&self, session: &Session) -> bool {
+    pub(crate) async fn credential_still_valid(&self, session: &Session) -> bool {
         let agent_id = session.agent_id();
         match agents::get_agent_by_id(self.db(), agent_id).await {
             Err(error) => {

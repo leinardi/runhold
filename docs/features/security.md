@@ -18,15 +18,15 @@ Security expectations:
 - Mutating actions must be audited.
 - Terminal sessions must be explicitly treated as privileged.
 
-> **Rust implementation (from the cutover):** the Rust code's dependency and code rules are checked
-> by the build's lint and dependency gates. The dependency gates (cargo-deny, or the `meta`
-> crate-graph test as its fallback) ban, in each shipped binary's dependency graph, the crates it
-> must not link: the controller never links the Docker SDK, and the agent never links SQLite, the
-> axum HTTP server, reqwest or the mail client (its enrollment uses a plain hyper client). clippy
-> bans, in the product crates, wall-clock reads outside the injected clock, filesystem writes (the
-> agent's state file excepted) and spawning processes (the agent's Compose CLI excepted), and, in
-> the Docker crate, the SDK's mutating calls, each allowed only in one reviewed operation. The port
-> record's [lint boundary](../rust-port.md#lint-boundary) lists the rules and their checks.
+The code's dependency and code rules are checked by the build's lint and dependency gates. The
+dependency gates (cargo-deny, or the `meta` crate-graph test as its fallback) ban, in each shipped
+binary's dependency graph, the crates it must not link: the controller never links the Docker SDK,
+and the agent never links SQLite, the axum HTTP server, reqwest or the mail client (its enrollment
+uses a plain hyper client). clippy bans, in the product crates, wall-clock reads outside the
+injected clock, filesystem writes (the agent's state file excepted) and spawning processes (the
+agent's Compose CLI excepted), and, in the Docker crate, the SDK's mutating calls, each allowed only
+in one reviewed operation. The port record's [lint boundary](../rust-port.md#lint-boundary) lists
+the rules and their checks.
 
 ### 5.2 Authentication
 
@@ -48,13 +48,12 @@ any other value it does not recognise denies every request. `none` exists for lo
 and logs a startup warning; it must never be used on a controller reachable by others. See
 [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode).
 
-> **Rust implementation (from the cutover):** an ambiguous `auth.api_tokens` table also fails
-> closed. Two entries with one `name`, or one token file read under two roles, stop the
-> controller at startup with an error naming both entries, never the token. The file is compared
-> by its path at load and by the file itself (device and inode) when the tokens are read, so a
-> symlink or a hard link to one file is refused too. Each token file is read once, at startup, and
-> that read is what the router compares against (difference 39; see
-> [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
+An ambiguous `auth.api_tokens` table also fails closed. Two entries with one `name`, or one token
+file read under two roles, stop the controller at startup with an error naming both entries, never
+the token. The file is compared by its path at load and by the file itself (device and inode) when
+the tokens are read, so a symlink or a hard link to one file is refused too. Each token file is read
+once, at startup, and that read is what the router compares against (difference 39; see
+[Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
 
 Proxy trust: a forwarded header (`X-Forwarded-For`, and the `reverse_proxy` user header) is believed
 only when the immediate peer is inside `server.trusted_proxies`; `reverse_proxy` mode refuses to
@@ -234,10 +233,10 @@ Recommended:
   upgrade is accepted. It is also the only way to free a hostname for re-enrollment — see
   [wire-protocol.md](wire-protocol.md#revocation).
 
-> **Rust implementation (from the cutover):** the persistent agent token is 256 random bits, stored
-> as its SHA-256 hex digest and compared in constant time, rather than a bcrypt hash of a UUID. A
-> token issued by the Go controller does not verify, and an agent enrolls again only once its stored
-> token is removed (difference 10; [wire protocol § Enrollment](wire-protocol.md#enrollment)).
+The persistent agent token is 256 random bits, stored as its SHA-256 hex digest and compared in
+constant time. An agent whose stored token was not issued under this scheme is refused, and enrolls
+again only once that token is removed (difference 10;
+[wire protocol § Enrollment](wire-protocol.md#enrollment)).
 
 ### 5.5 Network Exposure
 
@@ -260,22 +259,19 @@ them. Every `/api` answer is `Cache-Control: no-store`; the hashed files under `
 `public, max-age=31536000, immutable`, and the HTML naming them is `no-cache`. A directory path
 serves the console rather than a listing of the build.
 
-> **Rust implementation (from the cutover):** a malformed request is answered by hyper: `400` for a
-> bad request line or header, and `431` for a request head (request line and headers together) over
-> 16 KiB or with more than 100 headers, where Go allowed net/http's 1 MiB of headers; a URI too long
-> also reads `431`, since it cannot pass the head limit to reach hyper's `414`. The controller keeps
-> Go's 5 s header-read limit, which also bounds an idle keep-alive connection's wait for its next
-> request, where Go allowed 2 min. Go's 30 s whole-request read becomes the 5 s head limit plus a
-> 30 s deadline on each body a route reads; a route that does not read its body never waits for it.
-> Go's 30 s write deadline bounds a whole response; the Rust server's 30 s limit is a write stall,
-> closing a connection only when no byte has left for 30 s, so a slow but steady response, such as
-> a large Activity export, is no longer cut. No status code changes (difference 7 of the [port
-> record](../rust-port.md#findings-during-the-port)).
->
-> Response header names are written in lower case, as HTTP/1.1 allows; a handler panic still
-> answers `500` with no body, with Rust's panic output on stderr; and a request still running when
-> shutdown's HTTP budget ends is cut there, before the agent sessions and the database close
-> (differences 22 and 23).
+A malformed request is answered `400` for a bad request line or header, and `431` for a request
+head (request line and headers together) over 16 KiB or with more than 100 headers; a URI too long
+also reads `431`, since the head limit stops it before it could be answered `414`. The controller
+allows 5 s to read a request head, which also bounds an idle keep-alive connection's wait for its
+next request. A route that reads its body has 30 s to read it; a route that does not read its body
+never waits for it. A response is bounded by a 30 s write stall: a connection is closed only when no
+byte has left for 30 s, so a slow but steady response, such as a large Activity export, is not cut.
+These limits change no status code (difference 7 of the
+[port record](../rust-port.md#intended-differences-from-go)).
+
+Response header names are written in lower case, as HTTP/1.1 allows; a handler panic answers `500`
+with no body, with the panic output on stderr; and a request still running when shutdown's HTTP
+budget ends is cut there, before the agent sessions and the database close (differences 22 and 23).
 
 ### 5.6 Auditability
 
@@ -351,12 +347,12 @@ compliance-grade export guarantee: an operator whose compliance posture requires
 reliably reach an external system should treat these sinks as a live-visibility aid, not a system
 of record — the local `audit_events` table remains the durable one.
 
-> **Rust port.** The Rust controller's `/readyz` `lastError` keeps Go's prefix but carries the
-> Rust HTTP client's or runtime's error after it, `lastAttempt` is in UTC, and at shutdown a
-> delivery still in flight is interrupted 100 ms before the drain deadline (difference 25). The
-> notification channels' failures in the notifier's warn log follow the same rule: Go's prefixes
-> and timeout texts, then the Rust HTTP or SMTP client's wording for a connection or TLS failure,
-> and the operating system's for a secret file that cannot be read.
+A sink's `/readyz` `lastError` is a fixed prefix followed by the HTTP client's or the runtime's
+error, `lastAttempt` is in UTC, and at shutdown a delivery still in flight is interrupted 100 ms
+before the drain deadline (difference 25). The notification channels' failures in the notifier's
+warn log follow the same rule: a fixed prefix, or a fixed timed-out or cancelled text, then the HTTP
+or SMTP client's wording for a connection or TLS failure, and the operating system's for a secret
+file that cannot be read.
 
 ## Related
 

@@ -36,8 +36,8 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Output};
 
-/// The Rust images, as image.mk names their targets.
-const IMAGES: [&str; 3] = ["rust-controller", "rust-agent", "rust-agent-compose"];
+/// The images, as image.mk names their targets.
+const IMAGES: [&str; 3] = ["controller", "agent", "agent-compose"];
 
 /// Fixed version and commit stamps; the build date is left to each test.
 const STAMPS: [&str; 2] = ["GIT_VERSION=v0.0.0-meta", "GIT_COMMIT=000000000000"];
@@ -115,12 +115,12 @@ fn prerequisites(database: &str, target: &str) -> Option<Vec<String>> {
 
 /// The agents' tests build the prebuilt controller first; the controller's own test builds nothing.
 fn fixture_problems(database: &str) -> Vec<String> {
-    let fixture = vec!["image-build-prebuilt-rust-controller".to_owned()];
+    let fixture = vec!["image-build-prebuilt-controller".to_owned()];
     let mut problems = Vec::new();
     for (image, wanted) in [
-        ("rust-controller", Vec::new()),
-        ("rust-agent", fixture.clone()),
-        ("rust-agent-compose", fixture),
+        ("controller", Vec::new()),
+        ("agent", fixture.clone()),
+        ("agent-compose", fixture),
     ] {
         let target = format!("image-test-{image}");
         let found = prerequisites(database, &target);
@@ -141,10 +141,10 @@ fn parity_problems(image: &str, recipe: &str, platform: &str) -> Vec<String> {
         .filter(|line| line.contains("rust-controller-image-check.sh\" --parity"))
         .collect();
     let suffix = platform.replace('/', "-");
-    let wanted = format!("--parity \"ghcr.io/leinardi/runhold-rust-controller:prebuilt-{suffix}\"");
+    let wanted = format!("--parity \"ghcr.io/leinardi/runhold-controller:prebuilt-{suffix}\"");
     match (image, parity.as_slice()) {
-        ("rust-controller", [line]) if line.ends_with(&wanted) => Vec::new(),
-        ("rust-controller", _) => vec![format!(
+        ("controller", [line]) if line.ends_with(&wanted) => Vec::new(),
+        ("controller", _) => vec![format!(
             "{image}'s full tier does not run the parity checks once with {wanted}: {parity:?}"
         )],
         (_, []) => Vec::new(),
@@ -190,8 +190,6 @@ fn parity_checks_run_on_the_prebuilt_controller_only() {
         &[
             "-n",
             "-o",
-            "docker-build-rust-controller",
-            "-o",
             "docker-build-controller",
             "-o",
             "rust-test-agent-build",
@@ -211,32 +209,86 @@ fn parity_checks_run_on_the_prebuilt_controller_only() {
 #[test]
 fn image_test_rules_refuse_mutations() {
     let (host, _) = platforms();
-    let recipe = full_tier_recipe("rust-controller");
-    assert!(parity_problems("rust-controller", &recipe, host).is_empty());
+    let recipe = full_tier_recipe("controller");
+    assert!(parity_problems("controller", &recipe, host).is_empty());
     let line = recipe
         .lines()
         .find(|line| line.contains("--parity"))
         .unwrap_or_else(|| panic!("no parity line in:\n{recipe}"));
     let without = recipe.replace(line, "");
-    let other = recipe.replace(
-        line,
-        &line.replace("runhold-rust-controller", "runhold-rust-agent"),
-    );
+    let other = recipe.replace(line, &line.replace("runhold-controller:", "runhold-agent:"));
+    assert_ne!(other, recipe, "the other-image control changed nothing");
     for (name, image, broken) in [
-        ("no parity line", "rust-controller", without.as_str()),
-        ("another image", "rust-controller", other.as_str()),
-        ("an agent with parity", "rust-agent", recipe.as_str()),
+        ("no parity line", "controller", without.as_str()),
+        ("another image", "controller", other.as_str()),
+        ("an agent with parity", "agent", recipe.as_str()),
     ] {
         assert_eq!(parity_problems(image, broken, host).len(), 1, "{name}");
     }
     let database = make_ok(&["-pn", "help"], None);
     let broken = database.replacen(
-        "image-test-rust-agent: image-build-prebuilt-rust-controller",
-        "image-test-rust-agent:",
+        "image-test-agent: image-build-prebuilt-controller",
+        "image-test-agent:",
         1,
     );
     assert_ne!(broken, database, "the database has no agent fixture rule");
     assert_eq!(fixture_problems(&broken).len(), 1, "no controller fixture");
+}
+
+/// The controller image checks build what they check and nothing else: the source build its
+/// runtime image and the agent binary that collects the trust roots, and the parity run, handed a
+/// prebuilt image, nothing (no second image to compare it with).
+fn check_prerequisite_problems(database: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (target, wanted) in [
+        (
+            "rust-controller-image-check",
+            &["docker-build-controller", "rust-test-agent-build"][..],
+        ),
+        ("rust-controller-image-parity", &[][..]),
+    ] {
+        let wanted: Vec<String> = wanted.iter().map(|name| (*name).to_owned()).collect();
+        let found = prerequisites(database, target);
+        if found.as_ref() != Some(&wanted) {
+            problems.push(format!(
+                "{target}'s prerequisites are {found:?}, want {wanted:?}"
+            ));
+        }
+    }
+    problems
+}
+
+/// The controller image checks build the controller image alone.
+#[test]
+fn controller_checks_build_only_what_they_check() {
+    let problems = check_prerequisite_problems(&make_ok(&["-pn", "help"], None));
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Control: a second image built for the source check, and one for the parity run, are found.
+#[test]
+fn controller_check_rules_refuse_mutations() {
+    let database = make_ok(&["-pn", "help"], None);
+    let head = "rust-controller-image-check: docker-build-controller";
+    for (name, from, to) in [
+        (
+            "a second image for the source check",
+            head,
+            "rust-controller-image-check: docker-build-agent docker-build-controller",
+        ),
+        (
+            "an image for the parity run",
+            "rust-controller-image-parity:",
+            "rust-controller-image-parity: docker-build-controller",
+        ),
+    ] {
+        let broken = database.replacen(&format!("\n{from}"), &format!("\n{to}"), 1);
+        assert_ne!(
+            broken, database,
+            "{name}: the database has no {from:?} rule"
+        );
+        assert_eq!(check_prerequisite_problems(&broken).len(), 1, "{name}");
+    }
 }
 
 /// A scratch directory with a probe `docker` that records that it ran, then fails.
@@ -296,7 +348,7 @@ fn foreign_full_tier_is_refused_before_any_build() {
 fn host_full_tier_passes_the_guard_and_reaches_docker() {
     let (host, _) = platforms();
     let scratch = probe_docker();
-    let output = build_test("rust-agent", host, scratch.path());
+    let output = build_test("agent", host, scratch.path());
     assert!(!output.status.success(), "the probe docker fails the build");
     let ran = fs::read_to_string(scratch.path().join(DOCKER_MARKER))
         .unwrap_or_else(|error| panic!("docker did not run on the host platform: {error}"));

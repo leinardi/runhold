@@ -40,7 +40,25 @@ async fn inspect(
     let db = crate::db::testing::memory().await;
     seed_bound_node(&db).await;
     let fixture: Fixture = testing::serve_on(db.clone(), Options::default()).await;
-    let client = fixture.dial(TEST_AGENT_ID).await;
+    let mut client = fixture.dial(TEST_AGENT_ID).await;
+    // The agent claims its node again: the dial's own hello names none.
+    let claim = runhold_protocol::wire::HelloPayload {
+        docker_available: true,
+        swarm_role: "worker".to_owned(),
+        self_node_id: TEST_NODE_ID.to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
+        ..runhold_protocol::wire::HelloPayload::default()
+    };
+    testing::write(
+        &mut client,
+        &testing::envelope(
+            runhold_protocol::wire::MessageType::Hello,
+            "hello-2",
+            &claim,
+        ),
+    )
+    .await;
+    testing::sync_session(&fixture.hub, &mut client).await;
     // After the dial, which marks the agent online and seen.
     sqlx::query("UPDATE agents SET status = ?, last_seen_at = ? WHERE agent_id = ?")
         .bind(status)

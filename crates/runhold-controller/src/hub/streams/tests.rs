@@ -28,7 +28,7 @@ use clock::{Clock, FakeClock};
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::wire::{
     ActionRequestPayload, ActionType, Envelope, LogLine, LogsChunkPayload, LogsEndPayload,
-    MessageType, PROTOCOL_VERSION, PROTOCOL_VERSION_AGENT_LOGS, PROTOCOL_VERSION_SERVICE_LOGS,
+    MessageType,
 };
 use tokio::sync::mpsc;
 
@@ -63,22 +63,14 @@ async fn streams_hub(sessions: &[&Arc<Session>], clock: Arc<dyn Clock>) -> (Hub,
     (hub, subscription)
 }
 
-/// A session of `agent_id` that said hello at `protocol`, or not at all on `None`
-/// (`liveSession`).
-fn live_session(
-    agent_id: &str,
-    protocol: Option<i64>,
-    capacity: usize,
-) -> (Arc<Session>, mpsc::Receiver<Envelope>) {
+/// A session of `agent_id` with a send buffer of `capacity` (`liveSession`).
+fn live_session(agent_id: &str, capacity: usize) -> (Arc<Session>, mpsc::Receiver<Envelope>) {
     let (session, queue) = Session::with_capacity(
         agent_id.to_owned(),
         uuid::Uuid::new_v4().to_string(),
         String::new(),
         capacity,
     );
-    if let Some(protocol) = protocol {
-        session.record_hello(protocol);
-    }
     (session, queue)
 }
 
@@ -159,9 +151,9 @@ fn action(id: &str) -> Envelope {
 /// Go: `TestLogFrames_OnlyTheOwningSessionFeedsAStream`
 #[tokio::test]
 async fn log_frames_only_the_owning_session_feeds_a_stream() {
-    let (owner, _owner_queue) = live_session("agent-a", Some(PROTOCOL_VERSION), 16);
-    let (other, _other_queue) = live_session("agent-b", Some(PROTOCOL_VERSION), 16);
-    let (stale, _stale_queue) = live_session("agent-a", Some(PROTOCOL_VERSION), 16);
+    let (owner, _owner_queue) = live_session("agent-a", 16);
+    let (other, _other_queue) = live_session("agent-b", 16);
+    let (stale, _stale_queue) = live_session("agent-a", 16);
     let (hub, mut subscription) = streams_hub(&[&owner, &other], testing::test_clock()).await;
     hub.insert_stream_for_test("s1", "agent-a", Some(&owner), StreamKind::Container);
 
@@ -215,7 +207,7 @@ async fn log_frames_only_the_owning_session_feeds_a_stream() {
 async fn log_chunks_agent_streams_are_redacted_on_publish() {
     const SECRET: &str = "dial tcp://user:hunter2@host:2376 refused";
 
-    let (session, _queue) = live_session("agent-a", Some(PROTOCOL_VERSION), 16);
+    let (session, _queue) = live_session("agent-a", 16);
     let (hub, mut subscription) = streams_hub(&[&session], testing::test_clock()).await;
     hub.insert_stream_for_test("agent", "agent-a", Some(&session), StreamKind::Agent);
     hub.insert_stream_for_test("ctr", "agent-a", Some(&session), StreamKind::Container);
@@ -235,56 +227,10 @@ async fn log_chunks_agent_streams_are_redacted_on_publish() {
     );
 }
 
-/// Go: `TestSendAndRegisterStreamIf_GatesOnTheLiveSession`
-#[tokio::test]
-async fn send_and_register_stream_if_gates_on_the_live_session() {
-    let cases = [
-        ("no hello yet", None, false),
-        (
-            "older protocol",
-            Some(PROTOCOL_VERSION_AGENT_LOGS - 1),
-            false,
-        ),
-        ("supported", Some(PROTOCOL_VERSION_AGENT_LOGS), true),
-    ];
-    for (name, protocol, accepted) in cases {
-        let (session, queue) = live_session("agent-a", protocol, LIVE_SESSION_BUFFER);
-        let (hub, _subscription) = streams_hub(&[&session], testing::test_clock()).await;
-
-        let result = hub.send_and_register_stream_if(
-            "s1",
-            "agent-a",
-            StreamKind::Agent,
-            start("start"),
-            PROTOCOL_VERSION_AGENT_LOGS,
-            MAX_AGENT_LOG_STREAMS_PER_AGENT,
-        );
-        if accepted {
-            assert_eq!(result, Ok(()), "{name}");
-        } else {
-            assert_eq!(
-                result,
-                Err(StreamError::Unsupported("agent-a".to_owned())),
-                "{name}"
-            );
-        }
-        assert_eq!(
-            hub.stream_agent_id("s1").is_some(),
-            accepted,
-            "{name}: registered after {result:?}"
-        );
-        assert_eq!(
-            queue.len(),
-            usize::from(accepted),
-            "{name}: queued start frames"
-        );
-    }
-}
-
 /// Go: `TestSendAndRegisterStreamIf_CapsStreamsPerAgentAndOverall`
 #[tokio::test]
 async fn send_and_register_stream_if_caps_streams_per_agent_and_overall() {
-    let (session, _queue) = live_session("agent-a", Some(PROTOCOL_VERSION), LIVE_SESSION_BUFFER);
+    let (session, _queue) = live_session("agent-a", LIVE_SESSION_BUFFER);
     let (hub, _subscription) = streams_hub(&[&session], testing::test_clock()).await;
     let start_stream = |stream_id: &str| {
         hub.send_and_register_stream_if(
@@ -292,7 +238,6 @@ async fn send_and_register_stream_if_caps_streams_per_agent_and_overall() {
             "agent-a",
             StreamKind::Agent,
             start(stream_id),
-            PROTOCOL_VERSION_AGENT_LOGS,
             MAX_AGENT_LOG_STREAMS_PER_AGENT,
         )
     };
@@ -337,7 +282,7 @@ async fn send_and_register_stream_if_caps_streams_per_agent_and_overall() {
 /// Go: `TestSendAndRegisterStreamIf_ReclaimsStreamsNobodyRenewed`
 #[tokio::test]
 async fn send_and_register_stream_if_reclaims_streams_nobody_renewed() {
-    let (session, mut queue) = live_session("agent-a", Some(PROTOCOL_VERSION), LIVE_SESSION_BUFFER);
+    let (session, mut queue) = live_session("agent-a", LIVE_SESSION_BUFFER);
     let clock = Arc::new(FakeClock::new(
         "2026-06-03T14:00:00Z"
             .parse::<Timestamp>()
@@ -350,7 +295,6 @@ async fn send_and_register_stream_if_reclaims_streams_nobody_renewed() {
             "agent-a",
             StreamKind::Agent,
             start(stream_id),
-            PROTOCOL_VERSION_AGENT_LOGS,
             MAX_AGENT_LOG_STREAMS_PER_AGENT,
         )
     };
@@ -425,71 +369,20 @@ async fn send_and_register_stream_if_reclaims_streams_nobody_renewed() {
     );
 }
 
-/// Go: `TestSendAndRegisterStreamAtLeast_GatesOnTheLiveSession`
-#[tokio::test]
-async fn send_and_register_stream_at_least_gates_on_the_live_session() {
-    let cases = [
-        ("no hello yet", None, false),
-        ("version 3", Some(3), false),
-        ("version 4", Some(4), true),
-    ];
-    for (name, protocol, accepted) in cases {
-        let (session, queue) = live_session("agent-a", protocol, LIVE_SESSION_BUFFER);
-        let (hub, _subscription) = streams_hub(&[&session], testing::test_clock()).await;
-
-        let result = hub.send_and_register_stream_at_least(
-            "s1",
-            "agent-a",
-            StreamKind::Service,
-            start("start"),
-            PROTOCOL_VERSION_SERVICE_LOGS,
-        );
-        if accepted {
-            assert_eq!(result, Ok(()), "{name}");
-        } else {
-            assert_eq!(
-                result,
-                Err(StreamError::Unsupported("agent-a".to_owned())),
-                "{name}"
-            );
-        }
-        let kind = hub.stream_kind("s1");
-        assert_eq!(
-            kind,
-            accepted.then_some(StreamKind::Service),
-            "{name}: registered after {result:?}"
-        );
-        assert_eq!(
-            queue.len(),
-            usize::from(accepted),
-            "{name}: queued start frames"
-        );
-    }
-}
-
-/// The service gate takes no lease and no cap: a stream is registered with no lease, however
-/// many are already open.
+/// A service stream takes no lease and no cap: it is registered with no lease, however many are
+/// already open.
 /// Go: `TestSendAndRegisterStreamAtLeast_NoLeaseNoCap`
 #[tokio::test]
-async fn send_and_register_stream_at_least_no_lease_no_cap() {
-    let (session, _queue) = live_session(
-        "agent-a",
-        Some(PROTOCOL_VERSION_SERVICE_LOGS),
-        MAX_STREAMS_PER_KIND + 2,
-    );
+async fn send_and_register_stream_no_lease_no_cap() {
+    let (session, _queue) = live_session("agent-a", MAX_STREAMS_PER_KIND + 2);
     let (hub, _subscription) = streams_hub(&[&session], testing::test_clock()).await;
 
     let stream_ids: Vec<String> = (0..=MAX_STREAMS_PER_KIND)
         .map(|index| format!("s{}", "x".repeat(index)))
         .collect();
     for (index, stream_id) in stream_ids.iter().enumerate() {
-        let result = hub.send_and_register_stream_at_least(
-            stream_id,
-            "agent-a",
-            StreamKind::Service,
-            start("start"),
-            PROTOCOL_VERSION_SERVICE_LOGS,
-        );
+        let result =
+            hub.send_and_register_stream(stream_id, "agent-a", StreamKind::Service, start("start"));
         assert_eq!(result, Ok(()), "stream {index}");
     }
     assert_eq!(hub.stream_count_for_test(), MAX_STREAMS_PER_KIND + 1);
@@ -503,16 +396,10 @@ async fn send_and_register_stream_at_least_no_lease_no_cap() {
 
 /// Go: `TestSendAndRegisterStreamAtLeast_NoAgent`
 #[tokio::test]
-async fn send_and_register_stream_at_least_no_agent() {
+async fn send_and_register_stream_no_agent() {
     let (hub, _subscription) = streams_hub(&[], testing::test_clock()).await;
 
-    let result = hub.send_and_register_stream_at_least(
-        "s1",
-        "agent-a",
-        StreamKind::Service,
-        start("start"),
-        PROTOCOL_VERSION_SERVICE_LOGS,
-    );
+    let result = hub.send_and_register_stream("s1", "agent-a", StreamKind::Service, start("start"));
     let error = result.expect_err("no agent is connected");
     assert_eq!(
         error,
@@ -542,7 +429,7 @@ async fn log_chunks_attribution_is_sanitized() {
         }
     }
 
-    let (session, _queue) = live_session("agent-a", Some(PROTOCOL_VERSION), 16);
+    let (session, _queue) = live_session("agent-a", 16);
     let (hub, mut subscription) = streams_hub(&[&session], testing::test_clock()).await;
     for (stream_id, kind) in [
         ("svc", StreamKind::Service),

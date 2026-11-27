@@ -27,10 +27,10 @@ and certificate validation can be disabled with `controller.tls.skip_verify` (`c
 precedence if both are set). mTLS (mutual — the controller also validating the agent's client
 cert) is deferred to v0.8 (`technical-stack/decisions.md`).
 
-> **Rust port.** The Rust controller ends a connection, on the agent hub or the event stream,
-> on a text frame that is not UTF-8, where Go read each invalid byte as U+FFFD. It cuts a `hello`
-> version over 128 bytes at a character boundary, and the event stream subscribes before the
-> upgrade answers, so no event published during the upgrade is lost (difference 24).
+The controller ends a connection, on the agent hub or the event stream, on a text frame that is not
+UTF-8. It cuts a `hello` version over 128 bytes at the last character boundary at or below 128
+bytes, and the event stream subscribes before the upgrade answers, so no event published during the
+upgrade is lost (difference 24).
 
 ---
 
@@ -67,14 +67,11 @@ Response `201 Created`:
 }
 ```
 
-`agentToken` is a randomly generated secret (`internal/auth/agenttoken.Generate`), returned
-exactly once. The agent stores it in its config directory. The controller stores only a bcrypt
-hash. Lost tokens require re-enrollment.
-
-> **Rust implementation (from the cutover):** the token is 256 random bits, and the controller
-> stores only its SHA-256 hex digest, compared in constant time. A token issued by the Go controller
-> does not verify: such an agent is refused with `401` and backs off, and enrolls again only once
-> its stored token is removed, which every agent needs once at the cutover (difference 10).
+`agentToken` is a randomly generated secret of 256 bits, returned exactly once. The agent stores it
+in its state file (`agent-state.json` in its `data_dir`). The controller stores only its SHA-256
+hex digest, compared in constant time. Lost tokens require re-enrollment. A token not issued under
+this scheme does not verify: such an agent is refused with `401` and backs off, and enrolls again
+only once its stored token is removed (difference 10).
 
 An agent with no stored token enrolls at start, so the order in which the controller and its
 agents come up does not matter: while the controller cannot be reached the agent retries, backing
@@ -88,10 +85,9 @@ the request was sent — a dropped connection, a timeout waiting for the answer,
 followed a committed enrollment, and the error says so: revoke the agent in the controller, then
 restart it.
 
-> **Rust implementation (from the cutover):** a `3xx` answer to the enrollment request is not
-> followed: it ends the agent as a refusal (`the controller refused this enrollment (HTTP 307)`),
-> where Go's HTTP client followed up to ten redirects, re-sending the request body on `307` and
-> `308` (difference 17). Point `controller.url` at the controller itself.
+A `3xx` answer to the enrollment request is not followed: it ends the agent as a refusal (`the
+controller refused this enrollment (HTTP 307)`), and no redirect is followed (difference 17). Point
+`controller.url` at the controller itself.
 
 The endpoint is hardened because it is public:
 
@@ -145,9 +141,8 @@ credential has been withdrawn cannot report the outcome of a mutation.
 An agent that is revoked while connected sees its socket closed and its next upgrade answered with
 `401`. Enrolling its hostname again issues a fresh token for the same `agentId`.
 
-> **Rust port.** The Rust controller finishes the revoked session's teardown even when the
-> revoke's operation budget has ended, so the agent always reads `offline` afterwards
-> (difference 26).
+The controller finishes the revoked session's teardown even when the revoke's operation budget has
+ended, so the agent always reads `offline` afterwards (difference 26).
 
 ---
 
@@ -265,9 +260,8 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `action` values: `container.restart`, `container.stop`, `container.remove`,
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
 `logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`, `inspect.container`,
-`inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, and from v0.6
-`network.remove`, `volume.remove`, `config.remove`, `secret.remove`, from protocol version 3
-`agentlogs.start`, and from protocol version 4 `servicelogs.start`.
+`inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, `network.remove`,
+`volume.remove`, `config.remove`, `secret.remove`, `agentlogs.start` and `servicelogs.start`.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -341,7 +335,8 @@ First message sent by the agent immediately after the WebSocket connection is es
     "engineVersion": "27.4.0",
     "swarmRole": "manager",
     "dockerAvailable": true,
-    "dockerError": ""
+    "dockerError": "",
+    "protocolVersion": 1
   }
 }
 ```
@@ -352,6 +347,10 @@ already-known session identity to update `agents.hostname`/`os`/`arch`/`engine_v
 `swarm_role` and the agent's Docker-health status (`dockerAvailable`/`dockerError`, same fields and
 handling as `heartbeat` below). `arch` is the OCI spelling with its variant (`amd64`, `arm64`,
 `arm/v7`), never the kernel's `x86_64`, `aarch64` or `armv7l`; node inventory carries the same.
+
+`protocolVersion` is the protocol the agent speaks, `1`. A session starts only with a `hello` at
+that version, and a later `hello` at another version ends the session: see
+[Versioning](#versioning).
 
 #### `heartbeat`
 
@@ -397,10 +396,10 @@ and then on change.
 ```
 
 `report` is a versioned envelope for facts the agent refreshes periodically, extended over the
-milestones rather than each addition becoming its own top-level field. `report.version` is
-`wire.AgentReportVersion` (**2** as of v0.7): version 1 added `selfNodeId` and `compose`, version 2
-adds `disk`. An agent that predates the envelope omits it entirely, which decodes as version `0` —
-"this agent does not report these facts", never "this agent reports there are none".
+milestones rather than each addition becoming its own top-level field. `report.version` is the
+report envelope version, **1** since the protocol reset (difference 9): every agent the controller
+accepts populates `selfNodeId`, `compose` and `disk` as it has them, so no fact in the envelope is
+gated on the version.
 
 ##### `report.disk` (v0.7)
 
@@ -457,13 +456,12 @@ is set only when the WebSocket session actually closes (see Connection lifecycle
 otherwise-open connection. What does close an otherwise-open connection is the controller's own
 `ping` probe going unanswered twice in a row — see `ping` above and `pong` below.
 
-> **Rust implementation (from the cutover):** the controller writes `status` and the redacted
-> `dockerError` whenever either differs from what it last wrote for this connection, not only when
-> the status changes, so an error that arrives after the status flipped (a `hello` sent before the
-> agent's first Docker check reports `dockerAvailable: false` with no error) is still stored. A
-> failed write is retried by the next identical `hello` or `heartbeat`. `AgentStatusChanged` is
-> still published only when the status changes, whether the write succeeded or not; an error-only
-> change publishes nothing (difference 40).
+The controller writes `status` and the redacted `dockerError` whenever either differs from what it
+last wrote for this connection, so an error that arrives after the status flipped (a `hello` sent
+before the agent's first Docker check reports `dockerAvailable: false` with no error) is still
+stored. A failed write is retried by the next identical `hello` or `heartbeat`.
+`AgentStatusChanged` is published only when the status changes, whether the write succeeded or
+not; an error-only change publishes nothing (difference 40).
 
 #### `pong`
 
@@ -581,9 +579,8 @@ when both samples agree — the full snapshot around all of them, a kind-scoped 
 list around its own one list. A complete `networks` list takes part in the same authority decision
 as the cluster-wide kinds, even in a network-only snapshot: the confirmed leader's list prunes, and
 tombstones, every swarm-scoped network it omits, and an `isLeader: false` list demotes the session
-it came from exactly as a service list would. A network-only list decides only from an agent at
-protocol version 5 or above (see [Versioning](#versioning)); an older agent sends every such list
-with `isLeader: false`, which is an unset field, not an answer. Trust is scoped to
+it came from exactly as a service list would.
+Trust is scoped to
 the specific WebSocket **session**, not the agent ID: `internal/transport/hub`'s
 `clusterWideKindsStep`/`decideClusterWideAuthorityLocked` upsert immediately for any session
 currently claiming `isLeader: true`, and — once the *same* session has claimed it across two
@@ -824,8 +821,7 @@ It is its own action rather than `logs.start` with a kind param because only a m
 serves a service's logs, and an agent too old to know that must ignore the action by name rather
 than read a service ID as a container's. The controller dispatches it only to the leader
 claimant, the connected agent currently claiming Swarm leadership (`502 no_manager` when there is
-none), and only to a session whose hello advertised protocol version 4 or later
-(`409 agent_unsupported` otherwise). The claim need not be confirmed: this is a read, and the worst
+none). The claim need not be confirmed: this is a read, and the worst
 a stale claim does is an error from that node, where a removal waits for a confirmed manager.
 
 - **`until` is enforced by the agent.** The Engine's service logs endpoint neither sends nor parses
@@ -861,8 +857,8 @@ as `logs.chunk` frames of at most 256 KiB of text, then — when following — e
 stopped with `logs.stop` like any other stream. An agent serves at most four such readers at once;
 past that it answers with a `logs.end` whose `reason` is `refused` and whose `code` is
 `too_many_streams`. A reader that falls 256 lines behind the logger is dropped and its stream ends
-with `reason` `overflow`. The controller refuses to dispatch it to a session whose hello advertised
-a protocol version below 3, and caps agent log streams at four per agent and 32 overall. Each agent
+with `reason` `overflow`. The controller caps agent log streams at four per agent and 32 overall.
+Each agent
 log stream is held on a 90-second lease that the viewing browser renews
 (`POST /api/streams/{streamId}/keepalive`); one nobody renewed is reclaimed the next time a stream
 is asked for, and the controller sends its agent `logs.stop` so the agent's own reader slot is freed
@@ -987,14 +983,13 @@ JSON encoding of a Go `[]byte`).
 }
 ```
 
-> **Rust implementation (from the cutover):** the agent gathers output that keeps arriving for up
-> to 2 ms after a frame's first read into that frame, still capped at 32 KiB, rather than sending
-> each read of the TTY as its own frame. The bytes and their order are unchanged; a flood such as
-> `yes` reaches the controller as a few hundred frames a second rather than tens of thousands, and
-> an echo can wait up to 2 ms (difference 20).
->
-> The Rust controller routes a `terminal.*` frame only when it arrives on the agent session that
-> owns its terminal session, and drops any other (difference 27).
+The agent gathers output that keeps arriving for up to 2 ms after a frame's first read into that
+frame, still capped at 32 KiB, rather than sending each read of the TTY as its own frame. The bytes
+and their order are unchanged; a flood such as `yes` reaches the controller as a few hundred frames
+a second rather than tens of thousands, and an echo can wait up to 2 ms (difference 20).
+
+The controller routes a `terminal.*` frame only when it arrives on the agent session that owns its
+terminal session, and drops any other with a warning (difference 27).
 
 #### `terminal.input`
 
@@ -1152,6 +1147,10 @@ Agent                                 Controller
   |-- inventory.snapshot -------------->  |
 ```
 
+A close is a handshake: the side that receives a close frame answers it with the same code and
+reason before the connection ends. An agent that closes its session with `1000` on shutdown reads
+`1000` back, not `1006`; the controller waits at most 5 s for its answer to be written.
+
 ### Reconnect policy (agent side)
 
 | Attempt | Wait before retry |
@@ -1278,30 +1277,57 @@ clean exit.
 
 ## Versioning
 
-The wire protocol does not have an explicit version field in v0.1. Forward compatibility is
-maintained by ignoring unknown `type` values and unknown `payload` fields. A version
-negotiation handshake will be added if breaking changes are needed in a future release.
+Within the protocol, forward compatibility is kept by ignoring unknown `type` values and unknown
+`payload` fields.
 
-What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **5** as of v0.8),
-which the controller reads to decide what an *absence* means. Five behaviors depend on it today:
+The agent advertises the protocol it speaks in `hello.protocolVersion`. This protocol is version
+**1** (`runhold_protocol::wire::PROTOCOL_VERSION`), and there are no feature gates: every agent
+speaks version 1, so `ping` and `pong`, `agentlogs.start`, `servicelogs.start`, `isLeader` on a
+network-only `inventory.snapshot`, and the Compose capability and declarations always apply. No
+route answers `409 agent_unsupported`. The protocol was reset to 1 with no compatibility path for
+an agent built before the reset (difference 9): such an agent sends version 5 and is refused, so
+every agent re-enrolls (difference 10) and runs the same release as the controller (see
+[Upgrading from a Go release](deployment-example.md#upgrading-from-a-go-release)).
 
-| Version | Meaning |
+### A session starts with a valid hello
+
+After the WebSocket upgrade the controller reads **one** first message, bounded by a 10 s hello
+timeout and the frame size limit (`MAX_MESSAGE_BYTES`, 4 MiB). Anything that is not a `hello` at
+version 1 is refused:
+
+- no message within 10 s, or the connection closing first;
+- another message type first, a `heartbeat` for example;
+- a message that does not decode;
+- a `hello` at any other version: 0, 2, 5 or any later one.
+
+A refused connection is never registered: an incumbent session for the same agent is neither
+evicted nor touched, nothing the refused connection sent is dispatched, and the agent's status does
+not change. Only a valid `hello` registers the session, evicts the incumbent, and starts dispatch.
+
+The refusal is a WebSocket close frame with code `1008` (policy violation) and a stable reason
+within the close frame's 123-byte limit:
+
+| Refused | Close reason |
 | --- | --- |
-| `>= 1` (v0.6) | The agent reports Compose capability and declared project sets. Below it, an absent capability report is permanent and the answer is to upgrade the agent, not to wait. |
-| `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
-| `>= 3` (v0.8) | The agent streams its own logs (`agentlogs.start`, `wire.ProtocolVersionAgentLogs`). Below it, `POST /api/agents/{agentId}/logs` answers `409 agent_unsupported` rather than dispatching an action the agent would silently ignore. The live session's hello decides, not the stored row. |
-| `>= 4` (v0.8) | The agent streams a Swarm service's logs (`servicelogs.start`, `wire.ProtocolVersionServiceLogs`). Below it, `POST /api/services/{serviceId}/logs` answers `409 agent_unsupported` when the leader claimant's agent is that old, rather than dispatching an action it would silently ignore. The live session's hello decides, not the stored row. |
-| `>= 5` (v0.8) | The agent sets `isLeader` on a network-only `inventory.snapshot`, sampled around the network list (`wire.ProtocolVersionNetworkLeaderClaim`), and reports network removals as lists rather than deltas. Below it, a network-only list takes no part in the cluster-authority decision and prunes no swarm-scoped network: its `isLeader: false` is an unset field, and reading it as a demotion would clear the confirmed leader on every network event its node reports. That agent's full snapshots still decide, since they have always sampled leadership around the network list. The live session's hello decides. |
+| A `hello` at another version | `protocol version <N> not supported; controller speaks 1` |
+| Anything else | `expected hello` |
 
-A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
-"this agent predates the field", never "this agent is faulty".
+For a known agent the reason is written to `agents.last_error` (`lastError` on `GET /api/agents`)
+after the refused socket has closed. The write runs under the hub's per-agent write lock, and only
+if no session of that agent is live, none was registered after the refused connection started, and
+the agent's credential (its token digest, not revoked) is still the one the refused socket
+authenticated with. So a valid reconnect, a token rotation or a revocation that wins the race is
+never overwritten. The write does not change `status`. A write that lands is announced on the
+event stream as an `agent.status_changed` carrying the unchanged status, so an open console
+refetches the agent and shows the reason; a skipped write is not announced.
 
-> **Rust implementation (from the cutover):** until the cutover, the Rust agent and controller speak
-> this protocol at version 5, so either runs against the other's Go build. At the cutover
-> `PROTOCOL_VERSION` resets to 1 and every version gate above is removed with its tests: both ends
-> speak only the current protocol, and there is no compatibility path for an agent built before the
-> cutover; whether the controller refuses a `hello` carrying any other version is settled in M7
-> phase 1 (difference 9).
+Inside a registered session a later `hello` at version 1 is applied as the first one is, for a
+change in Docker availability for example. A later `hello` at any other version is not applied: the
+session is closed with the same `1008` frame and reason, its normal teardown runs (the agent goes
+`offline`), and then the reason is written to `last_error` under the same rule.
+
+The agent reads the close reason, logs it at `error`, and reconnects on its normal backoff, from
+1 s to 60 s ([Reconnect policy](#reconnect-policy-agent-side)), never in a hot loop.
 
 ## Related
 

@@ -290,6 +290,12 @@ impl Link {
         loop {
             match socket::read(session, stream).await? {
                 Read::Closed => return Ok(()),
+                // Not a fault of the link's: the backoff spaces the retries, and an agent at the
+                // wrong version keeps saying why until it is replaced.
+                Read::Refused(reason) => {
+                    tracing::error!(reason, "controller refused the session");
+                    return Ok(());
+                }
                 Read::Envelope(envelope) => {
                     self.handle_incoming(session, &envelope, writer, actions)
                         .await;

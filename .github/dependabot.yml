@@ -57,51 +57,27 @@ updates:
       prefix: "fix(deps)"
     open-pull-requests-limit: 5
     # The controller's web stage stays on a Node LTS line, the one every setup-node step and
-    # release.yaml's NODE_LINE name (test/toolchain/pins_test.go holds them to one value), which
+    # release.yaml's NODE_LINE name (meta/tests/toolchain.rs holds them to one value), which
     # Dependabot does not move. It cannot tell an LTS line from a Current one, so the line is capped
     # here: once a newer even line reaches LTS, move them all by hand and raise this cap with them.
     # The tag floats within its line, so patch releases still arrive on rebuild.
-    ignore:
-      - dependency-name: "node"
-        versions: [">= 25"]
-      # The Go builder stays on the Go line of .go-version (1.26), the one CI tests with. Take
-      # updates within the current line only; move to a new minor by bumping .go-version, go.mod
-      # and every Dockerfile together, by hand. "golang" matches dhi.io/golang.
-      - dependency-name: "golang"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-    groups:
-      docker-base-images:
-        patterns:
-          - "*"
-
-  # The Rust images' Dockerfiles, on the same bases (dhi.io/static, the Docker CLI and the Compose
-  # plugin, the controller's web stage on dhi.io/node), so their bumps are fix(deps) too. The Rust
-  # builder, dhi.io/rust, moves by hand with rust-toolchain.toml, the musl rust-std pins and the
-  # Dockerfiles' RUST_VERSION, which Dependabot cannot move together: it is ignored here. The web
-  # stage keeps the Node line, as above.
-  - package-ecosystem: "docker"
-    directory: "/deployments/docker/rust"
-    registries: ["dhi"]
-    schedule:
-      interval: "monthly"
-    cooldown:
-      default-days: 7
-    labels: ["dependencies", "ci"]
-    commit-message:
-      prefix: "fix(deps)"
-    open-pull-requests-limit: 5
+    #
+    # The Rust builder, dhi.io/rust, moves by hand with rust-toolchain.toml, the musl rust-std pins
+    # and the Dockerfiles' RUST_VERSION, which Dependabot cannot move together: it is ignored here.
     ignore:
       - dependency-name: "node"
         versions: [">= 25"]
       - dependency-name: "rust"
     groups:
-      docker-rust-base-images:
+      docker-base-images:
         patterns:
           - "*"
 
   # The Rust workspace's crates. fix, not chore: the release version is derived from commit types,
   # and the product crates ship in the binaries and the images; a bump of a test or tooling crate
-  # releases a patch too, since one lockfile holds both.
+  # releases a patch too, since one lockfile holds both. The same holds for the docker bases above
+  # and for web/ below, whose build ships inside the controller. The Actions and pre-commit pins
+  # ship nothing and stay chore(deps).
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
@@ -114,26 +90,6 @@ updates:
     open-pull-requests-limit: 5
     groups:
       cargo:
-        patterns:
-          - "*"
-
-  - package-ecosystem: "gomod"
-    directory: "/"
-    schedule:
-      interval: "monthly"
-    cooldown:
-      default-days: 7
-    labels: ["dependencies", "ci"]
-    # fix, not chore: the release version is derived from commit types, so a
-    # Go dependency bump (security fixes included) produces a patch release.
-    # The same holds for the docker bases above and for web/ below, whose build
-    # ships inside the controller. The Actions and pre-commit pins ship nothing
-    # and stay chore(deps).
-    commit-message:
-      prefix: "fix(deps)"
-    open-pull-requests-limit: 5
-    groups:
-      go-modules:
         patterns:
           - "*"
 
@@ -160,7 +116,7 @@ updates:
     #
     # The Node types follow the Node line too, for the same reason as the node
     # image above: a newer major types APIs the Node the build runs on does not
-    # have, and test/toolchain holds them to the one Node line. Raise this cap
+    # have, and meta/tests/toolchain.rs holds them to the one Node line. Raise this cap
     # with the node one.
     ignore:
       - dependency-name: "typescript"

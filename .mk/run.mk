@@ -27,60 +27,24 @@ DEV_BOOTSTRAP_TOKEN ?= dev-bootstrap-token
 # config flag.
 AGENT_ARGS ?=
 
-# Which agent make run starts: go (dist/agent, from build) or rust (target/release/agent, built by
-# rust-test-agent-build). Checked when the Makefile is read, because the value picks a binary, a
-# build and the config flag's spelling: -config for Go, --config for Rust, which refuses -config.
-AGENT_IMPL ?= go
-ifeq ($(and $(filter 1,$(words $(AGENT_IMPL))),$(filter go rust,$(AGENT_IMPL))),)
-$(error AGENT_IMPL must be exactly one of go or rust)
-endif
+# make build (web.mk) runs WEB_BUILD_NEXT once the SPA is built: rust-dist-bins, rust-dist once
+# for each of RUST_DIST_BINS (the Makefile), so dist/controller and dist/agent are both rebuilt and
+# stamped (RUST_VERSION_ENV) on every build, the controller embedding the SPA just built.
+.PHONY: rust-dist-bins
+rust-dist-bins: ## Build every binary of RUST_DIST_BINS with rust-dist, stamped, into DIST_DIR
+	$(foreach bin,$(RUST_DIST_BINS),$(MAKE) --no-print-directory rust-dist BIN_NAME=$(bin) &&) true
 
-# Which controller make run starts: go (dist/controller, from build) or rust
-# (target/release/controller, built by rust-test-controller-build). Checked when the Makefile is
-# read, as AGENT_IMPL is. Both read the same environment and take no flag here.
-CONTROLLER_IMPL ?= go
-ifeq ($(and $(filter 1,$(words $(CONTROLLER_IMPL))),$(filter go rust,$(CONTROLLER_IMPL))),)
-$(error CONTROLLER_IMPL must be exactly one of go or rust)
-endif
-
-ifeq ($(CONTROLLER_IMPL),rust)
-RUN_CONTROLLER_BINARY := $(REPO_ROOT)/target/release/controller
-RUN_CONTROLLER_BUILD  := rust-test-controller-build
-# The Rust controller embeds web/dist when it compiles (include_dir!), so the SPA is built first;
-# only for this goal, so the integration suites' builds do not rebuild the web UI.
-.PHONY: rust-test-controller-build
-rust-test-controller-build: web-build
-else
 RUN_CONTROLLER_BINARY := $(REPO_ROOT)/$(DIST_DIR)/controller
-RUN_CONTROLLER_BUILD  :=
-endif
+RUN_AGENT_BINARY      := $(REPO_ROOT)/$(DIST_DIR)/agent
+AGENT_CONFIG_FLAG     := --config
 
-ifeq ($(AGENT_IMPL),rust)
-RUN_AGENT_BINARY  := $(REPO_ROOT)/target/release/agent
-RUN_AGENT_BUILD   := rust-test-agent-build
-AGENT_CONFIG_FLAG := --config
-else
-RUN_AGENT_BINARY  := $(REPO_ROOT)/$(DIST_DIR)/agent
-RUN_AGENT_BUILD   :=
-AGENT_CONFIG_FLAG := -config
-endif
-
-# A Rust build make run starts is stamped as the Go binaries are (GO_LDFLAGS), so the dev stack
-# reports the git version rather than devel. Exported for the whole invocation, since a
-# target-specific or pattern-specific variable would name the build targets a second time in this
-# file, which checkmake refuses; only when a Rust binary is run, so the integration suites'
-# unstamped builds are not rebuilt otherwise.
-ifneq ($(filter rust,$(CONTROLLER_IMPL) $(AGENT_IMPL)),)
-export RUNHOLD_VERSION := $(GIT_VERSION)
-endif
-
-# The binaries run's recipe starts get none of the stamps, whoever exported them (the export
-# above, rust.mk's RUST_STAMP_PREFIX, the caller's environment): both refuse an unknown RUNHOLD_*
+# The binaries run's recipe starts get none of the stamps, whoever exported them (rust.mk's
+# RUST_STAMP_PREFIX, the caller's environment): both refuse an unknown RUNHOLD_*
 # variable (difference 13), and the stamps are read when a binary is built, never when it runs.
 RUN_UNSTAMPED := env -u RUNHOLD_VERSION -u RUNHOLD_COMMIT -u RUNHOLD_DATE
 
 .PHONY: run
-run: build $(RUN_CONTROLLER_BUILD) $(RUN_AGENT_BUILD) ## Build the SPA, the controller and the agent, then start the dev stack (CONTROLLER_IMPL=rust and AGENT_IMPL=rust for the Rust builds; Ctrl+C stops both)
+run: build ## Build the SPA, the controller and the agent, then start the dev stack (Ctrl+C stops both)
 	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
 	DATA_DIR="$${TMPDIR:-/tmp}/runhold-agent-dev"; \
 	CTRL_DATA_DIR="$${TMPDIR:-/tmp}/runhold-controller-dev"; \

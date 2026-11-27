@@ -31,14 +31,12 @@ cd web && npm run build
 
 Preferred deployment artifact:
 
-- Controller image containing the Go controller binary and embedded or copied frontend static
-  assets.
-- Agent image containing the Go agent binary.
+- Controller image containing the controller binary, with the frontend static assets embedded.
+- Agent image containing the agent binary.
 
-> **Rust implementation (from the cutover):** the controller and the agent are static musl
-> executables for amd64 and arm64, built once into `dist/` with cargo-zigbuild. Each image's
-> `prebuilt` target, which releases ship, copies them, so the binary in a released image is
-> byte-identical to the release asset (difference 12).
+The controller and the agent are static musl executables for amd64 and arm64, built once into
+`dist/` with cargo-zigbuild. Each image's `prebuilt` target, which releases ship, copies them, so
+the binary in a released image is byte-identical to the release asset (difference 12).
 
 Alternative:
 

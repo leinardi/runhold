@@ -225,12 +225,12 @@ fn the_make_common_files_are_read_over_continuation_lines() {
     );
 }
 
-/// The control that the Go side did not move: a Go source still needs the header.
+/// The control that the non-Rust sources did not move: a shell script still needs the header.
 #[test]
-fn a_go_source_still_needs_the_header() {
+fn a_shell_script_still_needs_the_header() {
     assert_fails(
-        &[("internal/x/x.go", "package x\n")],
-        "internal/x/x.go",
-        "a .go without the header",
+        &[("scripts/x.sh", "#!/usr/bin/env bash\necho x\n")],
+        "scripts/x.sh",
+        "a .sh without the header",
     );
 }

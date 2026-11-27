@@ -29,9 +29,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use runhold_protocol::go_json::{self, GoTime};
 use runhold_protocol::wire::{
-    ActionResultPayload, ActionStatus, Envelope, MessageType, PROTOCOL_VERSION,
-    TERMINAL_OUTPUT_CHUNK_BYTES, TerminalEndPayload, TerminalInputPayload, TerminalOutputPayload,
-    TerminalStartedPayload,
+    ActionResultPayload, ActionStatus, Envelope, MessageType, TERMINAL_OUTPUT_CHUNK_BYTES,
+    TerminalEndPayload, TerminalInputPayload, TerminalOutputPayload, TerminalStartedPayload,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -108,7 +107,6 @@ async fn routing_hub() -> (Hub, Arc<Session>, mpsc::Receiver<Envelope>) {
         PingConfig::default(),
     );
     let (session, queue) = Session::new(AGENT_ID.to_owned(), uuid(), String::new());
-    session.record_hello(PROTOCOL_VERSION);
     hub.install_session_for_test(&session);
     (hub, session, queue)
 }

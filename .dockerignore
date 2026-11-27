@@ -16,11 +16,11 @@ tests
 
 # Local artifacts
 dist
-# The Rust workspace's build output: no Go image reads it, and it grows to tens of gigabytes,
-# enough to fill a builder's disk while the context is copied.
+# The Rust workspace's build output: no image reads it from the context, and it grows to tens of
+# gigabytes, enough to fill a builder's disk while the context is copied. Each Dockerfile under
+# deployments/docker/ has its own allow-list (<name>.Dockerfile.dockerignore), which BuildKit reads
+# in place of this file; this one covers a plain build of the repository root.
 target
-coverage.out
-coverage.html
 
 # Editor/IDE
 .idea
@@ -33,7 +33,7 @@ coverage.html
 __pycache__
 
 # A developer's local frontend build must never be what an image embeds; the controller image
-# builds its own. The tracked .gitkeep stays, so the embed directory exists for the Go build.
+# builds its own. The tracked .gitkeep stays, so the directory include_dir! embeds exists.
 web/dist/*
 !web/dist/.gitkeep
 web/dist-demo

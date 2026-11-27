@@ -166,6 +166,65 @@ pub async fn sweep_keeps_retained(test: TestHandle) -> TestResult {
     Ok(())
 }
 
+/// A hello at another protocol version is refused (M7 decision 1): the controller closes the
+/// socket with 1008 and the reason, never lists the agent online, and once the socket has
+/// closed writes the reason to the agent's `lastError`. Rust-only: Go accepted any version.
+pub async fn fake_agent_refused_hello(test: TestHandle) -> TestResult {
+    const HOSTNAME: &str = "fake-agent-refused";
+    const REASON: &str = "protocol version 5 not supported; controller speaks 1";
+    let api = start_controller(&test, &ControllerOpts::default()).await?;
+    let request = EnrollRequest {
+        hostname: HOSTNAME.to_owned(),
+        os: "linux".to_owned(),
+        arch: "amd64".to_owned(),
+        engine_version: "27.5.1".to_owned(),
+        swarm_role: "none".to_owned(),
+    };
+    let agent = FakeAgent::enroll_and_connect(test.ctx(), &api, &bootstrap_token(), &request)
+        .await
+        .or_fatal(&test)?;
+    agent.hello_at(HOSTNAME, 5).await.or_fatal(&test)?;
+    eventually(
+        &test,
+        INVENTORY_WAIT,
+        "the refused socket closes",
+        async || match agent.close_frame() {
+            Some(frame) if agent.is_closed() => {
+                if frame.code == 1008 && frame.reason == REASON {
+                    Ok(())
+                } else {
+                    Err(format!("closed with {frame:?}"))
+                }
+            }
+            frame => Err(format!("not closed yet ({frame:?})")),
+        },
+    )
+    .await?;
+    eventually(
+        &test,
+        INVENTORY_WAIT,
+        "the refusal is recorded",
+        async || {
+            let agents = api.agents(test.ctx()).await?;
+            let listed = agents
+                .iter()
+                .find(|listed| listed.hostname == HOSTNAME)
+                .ok_or_else(|| format!("{HOSTNAME} not listed in {agents:?}"))?;
+            if listed.status == AgentStatus::Online {
+                return Err(format!("a refused agent is listed online: {listed:?}"));
+            }
+            if listed.last_error.as_deref() == Some(REASON) {
+                Ok(())
+            } else {
+                Err(format!("lastError is {:?}", listed.last_error))
+            }
+        },
+    )
+    .await?;
+    agent.close().await;
+    Ok(())
+}
+
 /// This host and PID namespace, with the PID of a process that has exited.
 fn dead_owner() -> Result<Owner, String> {
     let mut child = std::process::Command::new("true")
@@ -185,7 +244,8 @@ fn dead_owner() -> Result<Owner, String> {
 /// The fake agent against the controller under test: it enrolls, connects and says hello, and
 /// is listed online under its hostname; it answers the controller's pings: the controller closes
 /// a session after two unanswered ones (`maxMissedPongs`), so a third ping proves the pongs
-/// count, and the agent is still online after it, with a heartbeat sent in between.
+/// count, and the agent is still online after it, with a heartbeat sent in between. Its close
+/// with 1000 is answered with 1000 (finding 249).
 pub async fn fake_agent_hello(test: TestHandle) -> TestResult {
     const HOSTNAME: &str = "fake-agent-hello";
     let ping = Ping {
@@ -247,6 +307,10 @@ pub async fn fake_agent_hello(test: TestHandle) -> TestResult {
     )
     .await?;
     eventually(&test, INVENTORY_WAIT, "the fake agent stays online", online).await?;
-    agent.close().await;
+    // The close handshake completes: the controller answers the agent's 1000 with 1000.
+    let answer = agent.close_normally(INVENTORY_WAIT).await.or_fatal(&test)?;
+    if answer.code != 1000 {
+        return Err(test.fatal(format!("the close was answered with {answer:?}")));
+    }
     Ok(())
 }

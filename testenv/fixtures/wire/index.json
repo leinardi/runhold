@@ -54,6 +54,6 @@
     "terminal.resize": "message/terminal.resize.json",
     "terminal.started": "message/terminal.started.json"
   },
-  "protocolVersion": 5,
+  "protocolVersion": 1,
   "ts": "2026-01-02T03:04:05.123456789Z"
 }

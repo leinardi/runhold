@@ -17,16 +17,22 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! `scripts/docker-run.sh` starts the agent image with the config flag its implementation reads:
-//! `-config` for Go, `--config` for Rust, whose CLI refuses the single-dash spelling. The script
-//! runs in a scratch repository with a stub `docker` first on `PATH`, which records every call and
-//! answers the ones the script waits on, so no container, network or socket of the host is
-//! touched. The Go side has no counterpart: the Go meta-tests never ran this script.
+//! `make docker-run` starts one controller image and one agent image, and `scripts/docker-run.sh`
+//! starts the agent with the long `--config`, the only spelling its CLI takes (difference 2).
+//!
+//! - docker-run.mk accepts exactly `controller` as the controller image and `agent` or
+//!   `agent-compose` as the agent image, checked when the Makefile is read: the value names a make
+//!   target and must never reach a recipe as anything else.
+//! - The script runs in a scratch repository with a stub `docker` first on `PATH`, which records
+//!   every call and answers the ones the script waits on, so no container, network or socket of
+//!   the host is touched. A setting left over from the Go days (`DOCKER_RUN_AGENT_IMPL`) changes
+//!   nothing, and an invalid input is refused before anything is created.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use repo_meta::scratch::ScratchRepo;
 
@@ -107,10 +113,10 @@ fn utf8(path: &Path) -> String {
 }
 
 /// Runs the real script in a scratch repository, with an agent config and an identity directory
-/// so both bind mounts and the config flag are exercised. `implementation` is
-/// `DOCKER_RUN_AGENT_IMPL`, left unset when `None`. The environment is cleared first, so nothing
-/// the test process carries (a `DOCKER_RUN_*` of its own) reaches the script.
-fn run(implementation: Option<&str>) -> Run {
+/// so both bind mounts and the config flag are exercised, and `extra` (`NAME=value` each) added to
+/// its environment. The environment is cleared first, so nothing the test process carries (a
+/// `DOCKER_RUN_*` of its own) reaches the script.
+fn run(extra: &[&str]) -> Run {
     let scratch = ScratchRepo::new();
     let script = meta::repo().read("scripts/docker-run.sh");
     scratch.write("scripts/docker-run.sh", &script);
@@ -146,9 +152,7 @@ fn run(implementation: Option<&str>) -> Run {
         format!("DOCKER_RUN_IDENTITY_DIR={identity_dir}"),
         format!("DOCKER_RUN_AGENT_CONFIG={agent_config}"),
     ];
-    if let Some(implementation) = implementation {
-        arguments.push(format!("DOCKER_RUN_AGENT_IMPL={implementation}"));
-    }
+    arguments.extend(extra.iter().map(|setting| (*setting).to_owned()));
     arguments.extend(["bash".to_owned(), "scripts/docker-run.sh".to_owned()]);
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let (passed, output) = scratch.run(Path::new("env"), &arguments);
@@ -178,119 +182,141 @@ fn run(implementation: Option<&str>) -> Run {
 
 /// A run that reached its end: the stack was created, both containers "exited", and the script
 /// removed what it made.
-fn completed(implementation: &str) -> Run {
-    let run = run(Some(implementation));
+fn completed(extra: &[&str]) -> Run {
+    let run = run(extra);
     assert!(
         run.output.contains("the stack has been removed"),
-        "the {implementation} run did not reach its end\n{}",
+        "the run with {extra:?} did not reach its end\n{}",
         run.output
     );
     run
 }
 
-/// No Go test: the config flag follows the implementation. The Go agent reads Go's `flag`
-/// spelling, `-config <path>`, as before this change.
+/// The agent gets `--config <path>`; its CLI refuses `-config`.
 #[test]
-fn the_go_agent_gets_the_single_dash_config_flag() {
-    let run = completed("go");
-    assert_eq!(run.agent_command(), ["-config", run.agent_config.as_str()]);
-}
-
-/// No Go test: the Rust agent gets `--config <path>`; its CLI refuses `-config`.
-#[test]
-fn the_rust_agent_gets_the_double_dash_config_flag() {
-    let run = completed("rust");
+fn the_agent_gets_the_long_config_flag() {
+    let run = completed(&[]);
     assert_eq!(run.agent_command(), ["--config", run.agent_config.as_str()]);
 }
 
-/// No Go test: an implementation other than exactly `go` or `rust`, the empty value included, is
-/// refused before docker is called at all, so nothing is created.
+/// The agent's create with the run's own scratch paths masked, so two runs compare.
+fn masked(run: &Run) -> Vec<String> {
+    let scratch = utf8(
+        Path::new(&run.identity_dir)
+            .parent()
+            .unwrap_or_else(|| panic!("{} has no parent", run.identity_dir)),
+    );
+    run.agent_create()
+        .iter()
+        .map(|argument| argument.replace(&scratch, "<scratch>"))
+        .collect()
+}
+
+/// A `DOCKER_RUN_AGENT_IMPL` left in the environment changes nothing: the script no longer reads
+/// it, so it cannot hand the agent Go's `-config`.
 #[test]
-fn an_unknown_implementation_is_refused_before_anything_is_created() {
-    for implementation in ["", "java", "Rust", "go ", "rust-agent"] {
-        let run = run(Some(implementation));
+fn a_leftover_implementation_setting_changes_nothing() {
+    let plain = completed(&[]);
+    for leftover in ["DOCKER_RUN_AGENT_IMPL=go", "DOCKER_RUN_AGENT_IMPL=java"] {
+        let run = completed(&[leftover]);
+        assert_eq!(
+            run.agent_command(),
+            ["--config", run.agent_config.as_str()],
+            "{leftover}"
+        );
+        assert_eq!(
+            masked(&run),
+            masked(&plain),
+            "{leftover}: another agent create"
+        );
+    }
+}
+
+/// The control of the refusal path: an invalid port is refused before docker is called at all, so
+/// `assert_nothing_created` sees a run that stopped where the script validates.
+#[test]
+fn an_invalid_port_is_refused_before_anything_is_created() {
+    for port in ["0", "65536", "http"] {
+        let run = run(&[&format!("CONTROLLER_PORT={port}")]);
         assert!(
             !run.passed,
-            "{implementation:?} was accepted\n{}",
+            "the port {port:?} was accepted\n{}",
             run.output
         );
         assert!(
-            run.output
-                .contains("DOCKER_RUN_AGENT_IMPL must be go or rust"),
-            "{implementation:?}: the refusal does not name the variable\n{}",
+            run.output.contains("CONTROLLER_PORT must be a port number"),
+            "{port:?}: the refusal does not name the variable\n{}",
             run.output
         );
         run.assert_nothing_created();
         assert!(
             run.calls.is_empty(),
-            "{implementation:?}: docker was called: {:?}",
+            "{port:?}: docker was called: {:?}",
             run.calls
         );
     }
 }
 
-/// No Go test: an unset implementation is refused like an unknown one, before anything is
-/// created.
+/// The identity directory and the agent config are bound read-only at their own absolute paths.
 #[test]
-fn a_missing_implementation_is_refused_before_anything_is_created() {
-    let run = run(None);
-    assert!(
-        !run.passed,
-        "an unset implementation was accepted\n{}",
-        run.output
-    );
-    assert!(
-        run.output
-            .contains("DOCKER_RUN_AGENT_IMPL must be go or rust"),
-        "the refusal does not name the variable\n{}",
-        run.output
-    );
-    run.assert_nothing_created();
-    assert!(run.calls.is_empty(), "docker was called: {:?}", run.calls);
+fn the_same_path_bind_mounts_are_read_only() {
+    let run = completed(&[]);
+    let create = run.agent_create();
+    for mount in [
+        format!("{0}:{0}:ro", run.identity_dir),
+        format!("{0}:{0}:ro", run.agent_config),
+    ] {
+        let bound = create
+            .windows(2)
+            .any(|pair| pair[0] == "-v" && pair[1] == mount);
+        assert!(bound, "no -v {mount} in {create:?}");
+    }
 }
 
-/// No Go test: the identity directory and the agent config are bound read-only at their own
-/// absolute paths, and the agent's create differs between the implementations only in the
-/// config flag.
+/// Whether make reads the Makefile with `setting`, and its stderr: docker-run.mk's image checks
+/// run when the Makefile is read, whatever the goal, so a dry run of `help` is enough.
+fn reads_with(setting: &str) -> (bool, String) {
+    let output = Command::new("make")
+        .current_dir(meta::repo().path("."))
+        .args(["--no-print-directory", "-n", "help", setting])
+        .env_remove("MAKEFLAGS")
+        .env_remove("MFLAGS")
+        .env_remove("MAKELEVEL")
+        .env_remove("MAKEOVERRIDES")
+        .output()
+        .unwrap_or_else(|error| panic!("run make with {setting}: {error}"));
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// docker-run.mk takes the one controller image and the two agent images, and refuses the Rust
+/// port's former names, a list and an empty value, each with the variable's own error.
 #[test]
-fn the_same_path_bind_mounts_do_not_depend_on_the_implementation() {
-    let go = completed("go");
-    let rust = completed("rust");
-    for run in [&go, &rust] {
-        let create = run.agent_create();
-        for mount in [
-            format!("{0}:{0}:ro", run.identity_dir),
-            format!("{0}:{0}:ro", run.agent_config),
-        ] {
-            let bound = create
-                .windows(2)
-                .any(|pair| pair[0] == "-v" && pair[1] == mount);
-            assert!(bound, "no -v {mount} in {create:?}");
-        }
+fn docker_run_takes_exactly_the_three_images() {
+    for setting in [
+        "DOCKER_RUN_CONTROLLER_IMAGE=controller",
+        "DOCKER_RUN_AGENT_IMAGE=agent",
+        "DOCKER_RUN_AGENT_IMAGE=agent-compose",
+    ] {
+        let (read, stderr) = reads_with(setting);
+        assert!(read, "{setting} is refused: {stderr}");
     }
-    // Each run has its own scratch directory; with the paths and the flag masked, the creates
-    // must be the same.
-    let masked = |run: &Run| -> Vec<String> {
-        run.agent_create()
-            .iter()
-            .map(|argument| {
-                argument
-                    .replace(&run.agent_config, "<config>")
-                    .replace(&run.identity_dir, "<identity>")
-                    .replace(
-                        &utf8(
-                            Path::new(&run.identity_dir)
-                                .parent()
-                                .unwrap_or_else(|| panic!("{} has no parent", run.identity_dir)),
-                        ),
-                        "<scratch>",
-                    )
-            })
-            .map(|argument| match argument.as_str() {
-                "-config" | "--config" => "<flag>".to_owned(),
-                _ => argument,
-            })
-            .collect()
-    };
-    assert_eq!(masked(&go), masked(&rust));
+    for (variable, value) in [
+        ("DOCKER_RUN_CONTROLLER_IMAGE", "rust-controller"),
+        ("DOCKER_RUN_CONTROLLER_IMAGE", "agent"),
+        ("DOCKER_RUN_CONTROLLER_IMAGE", ""),
+        ("DOCKER_RUN_AGENT_IMAGE", "rust-agent"),
+        ("DOCKER_RUN_AGENT_IMAGE", "rust-agent-compose"),
+        ("DOCKER_RUN_AGENT_IMAGE", "agent agent-compose"),
+        ("DOCKER_RUN_AGENT_IMAGE", "controller"),
+    ] {
+        let (read, stderr) = reads_with(&format!("{variable}={value}"));
+        assert!(!read, "{variable}={value:?} is accepted");
+        assert!(
+            stderr.contains(&format!("{variable} must be exactly")),
+            "{variable}={value:?}: refused, but not by its check: {stderr}"
+        );
+    }
 }

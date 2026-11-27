@@ -24,9 +24,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use runhold_protocol::wire::{
-    ActionResultPayload, ActionStatus, Envelope, MessageType, PROTOCOL_VERSION,
-};
+use runhold_protocol::wire::{ActionResultPayload, ActionStatus, Envelope, MessageType};
 use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
 
@@ -59,7 +57,6 @@ async fn pending_hub(sessions: &[&Arc<Session>]) -> Hub {
 /// A live session of [`AGENT`] (`namedSession`); the receiver keeps its buffer open.
 fn named_session(session_id: &str) -> (Arc<Session>, mpsc::Receiver<Envelope>) {
     let (session, queue) = Session::new(AGENT.to_owned(), session_id.to_owned(), String::new());
-    session.record_hello(PROTOCOL_VERSION);
     (session, queue)
 }
 

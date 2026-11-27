@@ -40,6 +40,7 @@ use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::tungstenite::http::{HeaderValue, Uri, header};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message as WsMessage};
 
 use crate::outbound::{Outbound, SendError};
@@ -225,6 +226,9 @@ pub(super) enum Read {
     Envelope(Box<Envelope>),
     /// The session ended without a fault: a close frame, or `cx` ended.
     Closed,
+    /// The controller refused the session with a 1008 close frame (M7 decision 1): its hello
+    /// was not at the protocol version the controller speaks. The reason is the frame's.
+    Refused(String),
 }
 
 /// The next envelope. A message that is not a JSON text envelope ends the session, as Go's
@@ -239,6 +243,9 @@ pub(super) async fn read(
             next = stream.next() => next,
         };
         match next {
+            Some(Ok(WsMessage::Close(Some(frame)))) if frame.code == CloseCode::Policy => {
+                return Ok(Read::Refused(frame.reason.as_str().to_owned()));
+            }
             None | Some(Ok(WsMessage::Close(_)) | Err(WsError::ConnectionClosed)) => {
                 return Ok(Read::Closed);
             }

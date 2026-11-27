@@ -69,6 +69,7 @@ async fn connect(live: &Live, hostname: &str, node_id: &str) -> (String, Client)
         // Bound to its node: without a binding the coverage cannot establish a Swarm at all,
         // and every answer is unknown.
         self_node_id: node_id.to_owned(),
+        protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         ..HelloPayload::default()
     };
     write(
@@ -76,6 +77,7 @@ async fn connect(live: &Live, hostname: &str, node_id: &str) -> (String, Client)
         &envelope(MessageType::Hello, "hello-1", &hello),
     )
     .await;
+    super::agent_flow::declare_no_compose(live, &mut client).await;
     wait_registered(live, &agent_id).await;
     (agent_id, client)
 }

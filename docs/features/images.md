@@ -313,16 +313,12 @@ difference.
 
 Required:
 
-- Registry interaction goes through the registry API client (`internal/registry`, built on
-  go-containerregistry), never by shelling out and scraping output.
+- Registry interaction goes through Runhold's own registry API client (on reqwest, with rustls),
+  wrapped by its throttle, per-host 429 backoff and error classes, never by shelling out and
+  scraping output
+  ([decisions §8](technical-stack/decisions.md#8-registry-client-v02--runholds-own-on-reqwest)).
 - This is already the design; it is recorded here because the failure mode is silent, plausible,
   and produces confidently wrong results rather than an error.
-
-> **Rust implementation (from the cutover):** the registry client is `oci-client` (rustls), wrapped
-> by Runhold's own throttle, per-host 429 backoff and error classes; if it cannot surface a status,
-> `Retry-After` or a body-size cap, the fixed fallback is Runhold's own client on `reqwest`. Either
-> way registry interaction stays an API client, never a shelled-out CLI ([decisions
-> §8](technical-stack/decisions.md#8-registry-client-v02--googlego-containerregistry)).
 
 ## Related
 

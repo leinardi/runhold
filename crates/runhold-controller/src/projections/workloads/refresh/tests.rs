@@ -21,7 +21,6 @@
 
 use jiff::Timestamp;
 use runhold_protocol::labels::Defaults;
-use runhold_protocol::wire::PROTOCOL_VERSION_COMPOSE_CAPABILITY;
 
 use super::{blocked_reason, sentence_case};
 use crate::compose_plan::cap;
@@ -103,13 +102,8 @@ fn standalone_answers_before_pins() {
 }
 
 /// One Compose agent on a live session (`composeLookups`).
-fn compose_lookups(
-    snapshot: &Snapshot,
-    protocol: i64,
-    capability: Option<cap::Capability>,
-) -> Lookups<'_> {
+fn compose_lookups(snapshot: &Snapshot, capability: Option<cap::Capability>) -> Lookups<'_> {
     let mut lookups = empty(snapshot);
-    lookups.agent_protocol.insert(AGENT_ID, protocol);
     if let Some(capability) = capability {
         lookups
             .compose_capability
@@ -217,7 +211,6 @@ fn plain_cases() -> Vec<(&'static str, Workload, &'static str)> {
 
 /// The Compose reasons: what the node reported, or that it did not.
 fn compose_cases(snapshot: &Snapshot) -> Vec<(&'static str, Lookups<'_>, &'static str)> {
-    let current = PROTOCOL_VERSION_COMPOSE_CAPABILITY;
     let project = |reason: &str, refresh_eligible| cap::Project {
         project_name: PROJECT.to_owned(),
         refresh_eligible,
@@ -228,12 +221,12 @@ fn compose_cases(snapshot: &Snapshot) -> Vec<(&'static str, Lookups<'_>, &'stati
         (
             // The capability check's own sentence, lower-case at its source.
             "compose: no registry credential",
-            compose_lookups(snapshot, current, Some(reported(vec![project("", true)]))),
+            compose_lookups(snapshot, Some(reported(vec![project("", true)]))),
             "The agent holds no registry credential for ghcr.io",
         ),
         (
             "compose: no configuration for the project",
-            compose_lookups(snapshot, current, Some(reported(Vec::new()))),
+            compose_lookups(snapshot, Some(reported(Vec::new()))),
             "The agent has no Compose configuration for this project",
         ),
         (
@@ -241,7 +234,6 @@ fn compose_cases(snapshot: &Snapshot) -> Vec<(&'static str, Lookups<'_>, &'stati
             "compose: agent-supplied reason",
             compose_lookups(
                 snapshot,
-                current,
                 Some(reported(vec![project(
                     "the pinned plugin is not usable",
                     false,
@@ -250,13 +242,8 @@ fn compose_cases(snapshot: &Snapshot) -> Vec<(&'static str, Lookups<'_>, &'stati
             "The pinned plugin is not usable",
         ),
         (
-            "compose: agent predates refresh",
-            compose_lookups(snapshot, 0, None),
-            "This node's agent predates Compose refresh",
-        ),
-        (
             "compose: not reported",
-            compose_lookups(snapshot, current, None),
+            compose_lookups(snapshot, None),
             "This node's agent has not reported its Compose capability yet",
         ),
     ]

@@ -17,15 +17,16 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! `make run` stamps the Rust builds it starts and never the binaries themselves
-//! (`.mk/run.mk`): both binaries refuse an unknown `RUNHOLD_*` variable (difference 13), and
-//! the stamps are such variables, so the stamp run.mk exports to the whole invocation stopped the
-//! Rust controller at its config load until run's recipe removed the stamps from the binaries'
-//! environment.
+//! `make run` starts `make build`'s binaries (`dist/controller` and `dist/agent`, whose stamped
+//! build `make_build.rs` checks) and never hands them a stamp (`.mk/run.mk`): both binaries refuse
+//! an unknown `RUNHOLD_*` variable (difference 13), and the stamps are such variables, so a stamp in
+//! the caller's environment would stop the controller at its config load. `make lab-run` hands the
+//! agent its config with the long `--config`, the only spelling its CLI takes (difference 2),
+//! whatever a caller still sets from the Go days (`AGENT_IMPL`, `CONTROLLER_IMPL`).
 //!
-//! The facts come from make running the real recipes, with the binaries and cargo replaced by
-//! probes that record their environment, and the builds `make run` would make first left alone
-//! (`-o`). A control empties run's `RUN_UNSTAMPED` and requires the probe to see every stamp.
+//! The facts come from make running the real recipes, with the binaries replaced by probes that
+//! record their environment, and the build `make run` would make first left alone (`-o`). A
+//! control empties run's `RUN_UNSTAMPED` and requires the probe to see every stamp.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -75,32 +76,22 @@ fn make(scratch: &Path, arguments: &[&str], environment: &[(&str, &str)]) -> Str
     stdout
 }
 
-/// The commit and date stamps, as a caller's environment (or rust.mk's prefix) would carry them.
-const CALLER_STAMPS: [(&str, &str); 2] = [
+/// The stamps, as a caller's environment would carry them.
+const CALLER_STAMPS: [(&str, &str); 3] = [
+    ("RUNHOLD_VERSION", "v0.0.0-meta"),
     ("RUNHOLD_COMMIT", "000000000000"),
     ("RUNHOLD_DATE", "2026-01-01T00:00:00Z"),
 ];
 
 /// The `RUNHOLD_*` environment of each binary `make run` started, one list per probe run, with
-/// `extra` added to make's arguments and the commit and date stamps in make's environment.
+/// `extra` added to make's arguments and the stamps in make's environment.
 fn started_environments(extra: &[&str]) -> Vec<Vec<String>> {
     let scratch = tempfile::tempdir().unwrap_or_else(|error| panic!("scratch dir: {error}"));
     let probe = scratch.path().join("binary.sh");
     script(&probe, r#"env | grep '^RUNHOLD_' > "$PROBE_OUT.$$""#);
     let controller = format!("RUN_CONTROLLER_BINARY={}", probe.display());
     let agent = format!("RUN_AGENT_BINARY={}", probe.display());
-    let mut arguments = vec![
-        "CONTROLLER_IMPL=rust",
-        "AGENT_IMPL=rust",
-        controller.as_str(),
-        agent.as_str(),
-        "-o",
-        "build",
-        "-o",
-        "rust-test-controller-build",
-        "-o",
-        "rust-test-agent-build",
-    ];
+    let mut arguments = vec![controller.as_str(), agent.as_str(), "-o", "build"];
     arguments.extend_from_slice(extra);
     arguments.push("run");
     make(scratch.path(), &arguments, &CALLER_STAMPS);
@@ -159,8 +150,8 @@ fn run_starts_both_binaries_without_the_stamps() {
     }
 }
 
-/// Control: without run's `RUN_UNSTAMPED`, the stamp run.mk exports and the ones the caller's
-/// environment carries all reach the binaries, so the check above can fail.
+/// Control: without run's `RUN_UNSTAMPED`, the stamps the caller's environment carries all reach
+/// the binaries, so the check above can fail.
 #[test]
 fn run_without_its_strip_passes_every_stamp_to_the_binaries() {
     let environments = started_environments(&["RUN_UNSTAMPED="]);
@@ -184,52 +175,60 @@ fn run_without_its_strip_passes_every_stamp_to_the_binaries() {
     }
 }
 
-/// What the probe cargo saw for each build of `targets`, with `settings` added.
-fn build_stamps(settings: &[&str], targets: &[&str]) -> String {
+/// What is wrong with the agent's command in a dry run of `make lab-run`: the agent binary must
+/// be started with `--config '<the lab's agent.yaml>'`.
+fn lab_config_problems(recipe: &str) -> Vec<String> {
+    let started: Vec<&str> = recipe
+        .lines()
+        .filter(|line| line.contains("/dist/agent\""))
+        .collect();
+    let [line] = started.as_slice() else {
+        return vec![format!(
+            "the dry run starts the agent {} times, want once:\n{recipe}",
+            started.len()
+        )];
+    };
+    let Some((_, arguments)) = line.split_once("/dist/agent\"") else {
+        return vec![format!("no agent arguments in {line:?}")];
+    };
+    if arguments.trim_start().starts_with("--config '") && arguments.contains("agent.yaml'") {
+        return Vec::new();
+    }
+    vec![format!(
+        "the agent is not started with --config and the lab's agent.yaml: {line}"
+    )]
+}
+
+/// A dry run of `make lab-run` with `extra`: lab-run's recipe runs make again, which a dry run
+/// still does, so the output holds run's recipe as lab-run calls it.
+fn lab_run(extra: &[&str]) -> String {
     let scratch = tempfile::tempdir().unwrap_or_else(|error| panic!("scratch dir: {error}"));
-    let cargo = scratch.path().join("cargo.sh");
-    script(
-        &cargo,
-        r#"echo "cargo $* RUNHOLD_VERSION=${RUNHOLD_VERSION-unset}""#,
-    );
-    let cargo_setting = format!("CARGO={}", cargo.display());
-    let mut arguments: Vec<&str> = settings.to_vec();
-    arguments.extend([cargo_setting.as_str(), "-o", "web-build"]);
-    arguments.extend_from_slice(targets);
+    let mut arguments = vec!["-n", "lab-run"];
+    arguments.extend_from_slice(extra);
     make(scratch.path(), &arguments, &[])
 }
 
 #[test]
-fn run_stamps_the_rust_builds_it_starts() {
-    let builds = build_stamps(
-        &["CONTROLLER_IMPL=rust", "AGENT_IMPL=rust"],
-        &["rust-test-controller-build", "rust-test-agent-build"],
-    );
-    for package in ["runhold-controller", "runhold-agent"] {
-        assert!(
-            builds.contains(&format!(
-                "cargo build --locked --release -p {package} RUNHOLD_VERSION=v0.0.0-meta"
-            )),
-            "{package} is not stamped: {builds}"
-        );
+fn lab_run_hands_the_agent_its_config_with_the_long_flag() {
+    for extra in [&[][..], &["AGENT_IMPL=go", "CONTROLLER_IMPL=go"][..]] {
+        let problems = lab_config_problems(&lab_run(extra));
+        assert!(problems.is_empty(), "{extra:?}: {}", problems.join("\n"));
     }
 }
 
-/// Only a Rust binary make run starts is stamped, so the integration suites' unstamped builds
-/// are not rebuilt by a run with the Go binaries.
+/// Control: the Go spelling, `-config`, and no config at all are found.
 #[test]
-fn run_leaves_the_builds_unstamped_without_a_rust_binary() {
-    let builds = build_stamps(
-        &[],
-        &["rust-test-controller-build", "rust-test-agent-build"],
-    );
-    for package in ["runhold-controller", "runhold-agent"] {
-        assert!(
-            builds.contains(&format!(
-                "cargo build --locked --release -p {package} RUNHOLD_VERSION=unset"
-            )),
-            "{package} is stamped: {builds}"
-        );
+fn lab_run_config_rule_refuses_the_go_flag() {
+    let recipe = lab_run(&[]);
+    for (name, broken) in [
+        (
+            "the Go flag",
+            recipe.replacen("\" --config '", "\" -config '", 1),
+        ),
+        ("no config", recipe.replacen("\" --config '", "\" '", 1)),
+    ] {
+        assert_ne!(broken, recipe, "{name}: the control changed nothing");
+        assert_eq!(lab_config_problems(&broken).len(), 1, "{name}");
     }
 }
 

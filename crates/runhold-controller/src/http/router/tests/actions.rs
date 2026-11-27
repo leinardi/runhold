@@ -100,7 +100,7 @@ impl Silent {
 
 async fn silent_agent(live: &Live) -> Silent {
     let (agent_id, token) = live.enroll().await;
-    let mut client = live.dial(&agent_id, &token).await;
+    let mut client = live.connect(&agent_id, &token).await;
     wait_registered(live, &agent_id).await;
     let (requests, received) = mpsc::unbounded_channel();
     let (drop_socket, dropped) = oneshot::channel::<()>();
@@ -216,7 +216,7 @@ async fn restart_path(live: &Live, agent_id: &str) -> String {
 async fn a_client_that_leaves_still_audits() {
     let live = action_live(Tracker::new()).await;
     let (agent_id, token) = live.enroll().await;
-    let mut client: Client = live.dial(&agent_id, &token).await;
+    let mut client: Client = live.connect(&agent_id, &token).await;
     wait_registered(&live, &agent_id).await;
     // The slow responder (`startSlowAgentResponder`): answers each request after 700 ms.
     tokio::spawn(async move {

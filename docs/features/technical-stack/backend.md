@@ -85,14 +85,11 @@ Reasons:
 - Easier to lock and avoid concurrent jobs.
 - Easier to expose manual run buttons.
 
-The scheduler uses robfig/cron (5-field standard cron) and runs inside the controller process.
-
-> **Rust implementation (from the cutover):** the scheduler parses schedules with `croner`: the
-> standard 5 fields and the `@` aliases. `@every` and a `CRON_TZ=` or `TZ=` prefix, which
-> robfig/cron's `ParseStandard` accepts, are refused as config problems, because the zone is
-> `maintenance.timezone`, and so are croner's extensions that robfig refuses (a seconds field, `L`,
-> `W`, `#`). A table of robfig next-fire times across DST transitions, generated from Go, gates the
-> parser, with the refused forms in it as expected refusals (difference 4).
+The scheduler runs inside the controller process and parses schedules with `croner`: the standard
+5 fields and the `@` aliases. `@every` and a `CRON_TZ=` or `TZ=` prefix are refused as config
+problems, because the zone is `maintenance.timezone`, and so are croner's own extensions (a seconds
+field, `L`, `W`, `#`). A table of next-fire times across DST transitions gates the parser, with
+the refused forms in it as expected refusals (difference 4).
 
 See [Maintenance](../maintenance.md) for the canonical scheduler configuration schema, job types,
 and YAML examples. The backend wires `maintenance.digest_refresh`, `maintenance.prune`, and the
@@ -120,10 +117,9 @@ runhold_service_removals_total
 runhold_rollback_detected_total
 ```
 
-> **Rust implementation (from the cutover):** `/metrics` is written in the OpenMetrics text format
-> by `prometheus-client`, with the `process_*` families from service-kit's process collector. Go's
-> `go_*` and `promhttp_metric_handler_*` families are gone, and the answer is never compressed.
-> Runhold's own families keep their names, types, labels and buckets (difference 6).
+`/metrics` is written in the OpenMetrics text format by `prometheus-client`, with the `process_*`
+families from service-kit's process collector, and the answer is never compressed. Runhold's own
+families keep their names, types, labels and buckets (difference 6).
 
 ## Related
 

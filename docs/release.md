@@ -31,7 +31,7 @@ first dispatch, dry runs included, do the [one-time setup](#one-time-setup).
   from the release workflow.
 - Three multi-arch (`linux/amd64`, `linux/arm64`) images, `ghcr.io/leinardi/runhold-controller`,
   `runhold-agent` and `runhold-agent-compose`, each tagged `:<version>` and built from its
-  Dockerfile's `prebuilt` target in `deployments/docker/rust/`: **each platform's image binary is
+  Dockerfile's `prebuilt` target in `deployments/docker/`: **each platform's image binary is
   that platform's release binary, byte for byte**. Their OCI labels carry the version, the commit
   and the commit date. Each carries an SBOM and `mode=max` BuildKit provenance in its index, a build
   provenance attestation and a keyless [cosign](https://docs.sigstore.dev/) signature made with the
@@ -139,19 +139,18 @@ The run has four jobs:
    `refs/heads/main`; then resolve the version, as in [Versioning](#versioning), and read the stamps
    from the commit: a fixed seven-character commit prefix, the commit date in UTC and the commit
    time.
-2. **`ci-green`**, after `guard`: `require-ci-green` on the commit, three times. CI's run for the
+2. **`ci-green`**, after `guard`: `require-ci-green` on the commit, twice. CI's run for the
    push of this exact commit to `main` (`.github/workflows/ci.yaml`, its `ci-result` job) must have
    concluded `success`, and so must the integration workflow's run for the same push
-   (`.github/workflows/integration.yaml`), both its `integration` job (the Go suite) and its
-   `rust-integration-matrix` job (the Rust suite on every cell of the port matrix). This replaces
-   the release-time lint, tests and full image tests ([What CI proves](#what-ci-proves)).
-3. **`audit`**, alongside the two: `make audit-deps` (govulncheck, `npm audit` of `web/` and
+   (`.github/workflows/integration.yaml`), its `integration` job (the black-box suite). This
+   replaces the release-time lint, tests and full image tests ([What CI proves](#what-ci-proves)).
+3. **`audit`**, alongside the two: `make audit-deps` (`npm audit` of `web/` and
    cargo-deny over the Rust workspace), because advisories are published every day. It needs
    nothing and nothing needs it, so it runs while the release job builds: the release job waits for
    it (`require-job-success`) only right before its first step that publishes anything, and stops
    unless it passed in the same run attempt.
 4. **`release`**, after `guard` and `ci-green`, in the `release` environment. It checks the
-   Dockerfile pins (`check-pinned-bases` over `deployments/docker/rust/*.Dockerfile`, as CI does),
+   Dockerfile pins (`check-pinned-bases` over `deployments/docker/*.Dockerfile`, as CI does),
    sets up the pinned Rust and the Node line (on a recovery, the releases the tag records, through
    `toolchain-recover`), starts the job-local registry, and then **decides the mode**
    (`scripts/release-images.sh mode`) from the Git tag on the remote and each image's `:<version>`
@@ -259,19 +258,18 @@ being released:
 
 - **The same commit.** `require-ci-green` accepts only a `push` run of `ci.yaml` whose head is the
   release's own SHA, on `main`, and its `ci-result` job must have passed. It accepts the
-  integration workflow's two jobs only on the same terms.
+  integration workflow's `integration` job only on the same terms.
 - **The code was tested on that commit.** `ci-result` needs every other job of `ci.yaml`
   (`meta/tests/workflows.rs` fails otherwise): `pre-commit-all` (every hook on every file, but the
   ones a dedicated job runs), the `rust` job (rustfmt, clippy, the tests, the docs, cargo-deny over
   the workspace and over each shipped crate's graph, and the sqlx offline query cache),
   `repo-gates` (the meta-tests), `web`, `audit`, `pinned-bases`, `compose-tool-pins`,
-  `credentials` and `image`, and the Go jobs `go-test` and `go-build` until M7 phase 1
-  ([rust-port.md](rust-port.md)). The reviewdog jobs (`actionlint`, `pre-commit-hooks`,
+  `credentials` and `image`. The reviewdog jobs (`actionlint`, `pre-commit-hooks`,
   `markdownlint`, `shellcheck`, `yamllint`) and `conventional-commits` need a pull request, and
   `ci-result` accepts them as skipped off pull requests and nothing else.
 - **The packaging was tested on that commit.** The `image` job runs on every pull request and every
   push to `main`, with no path filter. It builds the SPA and the static binaries with
-  `make rust-release-dist`, which runs the release's own `rust-release-binaries`, then each Rust
+  `make rust-release-dist`, which runs the release's own `rust-release-binaries`, then each
   image's `prebuilt` target from them, for both platforms (`make image-build-test`, through
   `scripts/image-test.sh`):
   - **linux/amd64, the full tier** (`IMAGE_TEST_TIER=full`): the smoke tier's checks; the binary is
@@ -280,7 +278,7 @@ being released:
     line exits 2 and a config problem exits 1. Then per image: the controller serves the SPA,
     runs as `65532`, becomes healthy hardened (read-only root, no-new-privileges, every capability
     dropped) on a fresh volume that outlives the container, honours `RUNHOLD_DB__PATH` and exits 0
-    on SIGTERM, and its parity checks against the Go controller image run
+    on SIGTERM, and its parity checks (identity, zoneinfo and trust roots) run
     (`make rust-controller-image-parity`); each agent, beside the prebuilt controller, enrolls and
     is listed degraded without the Docker socket and online with it; agent-compose's Docker CLI and
     Compose plugin are byte for byte those of the images its Dockerfile pins.
@@ -288,11 +286,10 @@ being released:
     image config.
 
   Both check that each image binary is byte for byte the `dist/` asset built in the job. The
-  binaries against a real Docker Engine are `integration.yaml`'s jobs, not this one: `integration`
-  runs the Go suite, and `rust-integration-matrix` runs `make rust-test-integration-matrix`, the
-  Rust suite on all four cells of the port matrix, on every pull request and every push to `main`.
-  `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's two jobs
-  separately ([Required checks](#required-checks)).
+  binaries against a real Docker Engine are `integration.yaml`'s job, not this one: `integration`
+  runs `make rust-test-integration`, the black-box suite, on every pull request and every push to
+  `main`. `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's
+  job separately ([Required checks](#required-checks)).
 - **The same build.** CI and the release build the binaries with the same make target, the same
   `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins
   (both workflows pass the same `zig-version` and `cargo-zigbuild-version` to `setup-zigbuild`), and
@@ -508,10 +505,8 @@ decides whether a merge releases anything ([Versioning](#versioning)):
 | --- | --- | --- | --- |
 | `github-actions` | `/` | `chore(deps)` |  |
 | `pre-commit` | `/` | `chore(deps)` |  |
-| `docker` (the Go images) | `/deployments/docker` | `fix(deps)` | `node` `>= 25`; `golang` minor and major updates |
-| `docker` (the Rust images) | `/deployments/docker/rust` | `fix(deps)` | `node` `>= 25`; `rust` |
+| `docker` | `/deployments/docker` | `fix(deps)` | `node` `>= 25`; `rust` |
 | `cargo` | `/` | `fix(deps)` |  |
-| `gomod` | `/` | `fix(deps)` |  |
 | `npm` | `/web` | `fix(deps)`, `chore(deps)` for devDependencies | `typescript` `>= 6`; `@types/node` `>= 25` |
 
 - **The docker entries** move the bases and the pinned images the Dockerfiles copy from (the Docker
@@ -543,7 +538,7 @@ none of them, so they are bumped by hand, resolving a new digest with
 deliberately not by digest**, because dhi.io republishes its tags often to ship security fixes:
 `dhi.io/static` for every shipped image, `dhi.io/node` for the controller's web stage and
 `dhi.io/rust` for the build stages and the controller's `data` stage, each with an explicit tag
-other than `latest` (`check-pinned-bases`, `meta/tests/dockerfiles.rs`, `test/dockerfiles`). The
+other than `latest` (`check-pinned-bases`, `meta/tests/dockerfiles.rs`). The
 other images in the Dockerfiles are pinned by tag and digest. Trivy is deliberately not pinned:
 the scans run its latest release, so they always apply the newest checks. svu, zig,
 cargo-zigbuild and cargo-deny are pinned with their checksums inside the gh-composite-actions that
@@ -568,7 +563,7 @@ adds `contents: write`, `packages: write`, `id-token: write`, `attestations: wri
 only by this workflow, which runs on `main` only, and so is its npm cache (no other job uses
 `setup-node`'s cache). CI's Rust caches (`shared-key: ci`, with the keys `static` for the `image`
 job and `integration` for `integration.yaml`) are saved only on `main`, so no pull request can seed
-a cache the release reads; the Go, web and pre-commit caches pull requests restore are written only
+a cache the release reads; the web and pre-commit caches pull requests restore are written only
 by the warm-ups, on `main`. A cache only speeds the build: the binaries come from `Cargo.lock` and
 the remapped, pinned toolchain either way, and a recovery checks them by sha256 against what was
 published. No image build uses a layer cache.
@@ -614,18 +609,18 @@ check for that. The rulesets are managed as code in
 [`leinardi/gh-leinardi-iac`](https://github.com/leinardi/gh-leinardi-iac), never by hand or with
 `gh api`: a change to them is a pull request there.
 
-The checks to require are `ci-result`, `integration` and `rust-integration-matrix`, set there as
-`default_branch_required_checks = ["ci-result", "integration", "rust-integration-matrix"]`.
+The checks to require are `ci-result` and `integration`, set there as
+`default_branch_required_checks = ["ci-result", "integration"]`.
 `ci-result` needs every other job of `ci.yaml` and fails unless each one succeeded, the
 pull-request-only jobs alone being allowed to skip off pull requests. A new `ci.yaml` job therefore
 becomes required by joining `ci-result`'s `needs`, not the ruleset, and GitHub counting a skipped
-required job as passing is why the jobs themselves are not listed. `integration` and
-`rust-integration-matrix` run in `integration.yaml`, which `ci-result` cannot need, so they are
-required by name. Neither workflow uses path filters, so every required check reports on every pull
-request.
+required job as passing is why the jobs themselves are not listed. `integration` runs in
+`integration.yaml`, which `ci-result` cannot need, so it is required by name. Neither workflow
+uses path filters, so every required check reports on every pull request.
 
 The release does not depend on the rule: it reads `ci-result` of the commit's `ci.yaml` push run
-and both jobs of its `integration.yaml` push run itself (`require-ci-green`, once for each).
+and the `integration` job of its `integration.yaml` push run itself (`require-ci-green`, once for
+each).
 
 Once the ruleset is applied, open one pull request and confirm the required checks report under
 exactly those names. A required check that never reports blocks every merge.
@@ -649,7 +644,7 @@ sha256 written in the Dockerfile, and those archives must be the image's exact r
 therefore one hand-made commit that moves, together:
 
 1. the image tag and `ARG RUST_VERSION` in every stage on it, in all three
-   `deployments/docker/rust/*.Dockerfile` (`test/dockerfiles` `TestRustReleaseIsOneValue` fails when
+   `deployments/docker/*.Dockerfile` (`meta/tests/dockerfiles.rs` fails when
    they differ from `rust-toolchain.toml`);
 2. the `rust-std` sha256s in those Dockerfiles (the `.sha256` file published next to each archive);
 3. `rust-toolchain.toml` and the root `Cargo.toml`'s `rust-version` (`meta/tests/toolchain.rs`

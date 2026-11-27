@@ -18,41 +18,75 @@
  *
  */
 
-//! Integration completeness: every Go `test/integration` test function, and every test of the Rust
-//! black-box suite, has its row in `docs/rust-port.md`'s Integration completeness table, so a Go
-//! test cannot be left behind without a written reason and a suite test cannot appear unmapped.
+//! Integration completeness: `docs/rust-port.md`'s Integration completeness table maps every Go
+//! `test/integration` test to the suite test that ports it, or to its reason for staying out, and
+//! every test of the Rust black-box suite to a Go test or to its reason for being Rust-only.
 //!
-//! - The Go names are the `func TestX(t *testing.T)` of `test/integration/*_test.go`; the suite's
-//!   are the `name:` entries of `testenv/tests/integration/main.rs`'s `TESTS`.
-//! - A row's first column names a Go test or is `(none: …)`; its second names a suite test or is
-//!   `—`, with the reason in the third. Each name has exactly one row, and every name a row gives
-//!   exists.
+//! The Go sources went at the cutover, so the table is the only list of the Go names left: the Go
+//! side is frozen there, at exactly [`GO_ROWS`] rows, each name once, so a row cannot quietly
+//! disappear. The Rust side is live: the suite's tests are the `TESTS` entries of
+//! `testenv/tests/integration/main.rs`, each with the module and function it runs.
 //!
-//! The rule is a function over the three texts, so it has negative controls.
+//! - A row's first cell names a Go test, as its name and its Go file in code spans, or is
+//!   `(Rust-only: …)`; its second names a suite test, as its name, then its file and function in
+//!   code spans, or is `—`, with the reason in the third.
+//! - Every suite test has exactly one row, and every suite test a row names exists, with the file
+//!   and function `TESTS` runs it by.
+//! - A row staying out names in its reason a Rust test (``path.rs` `function``) that exists,
+//!   and a Rust-only row names a suite test.
+//!
+//! The rule is a function over the two texts, so it has negative controls.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
 const RECORD: &str = "docs/rust-port.md";
-const GO_DIR: &str = "test/integration";
+const SUITE_DIR: &str = "testenv/tests/integration";
 const SUITE_MAIN: &str = "testenv/tests/integration/main.rs";
 const HEADING: &str = "## Integration completeness";
+/// The Go integration tests the cutover left: `test/integration`'s fifty-seven at its last commit.
+const GO_ROWS: usize = 57;
 
-static GO_TEST: LazyLock<Regex> =
-    LazyLock::new(|| repo_meta::pattern(r"(?m)^func (Test\w+)\(t \*testing\.T\)"));
-static SUITE_TEST: LazyLock<Regex> =
+static GO_CELL: LazyLock<Regex> =
+    LazyLock::new(|| repo_meta::pattern(r"^`(Test\w+)` \(`\w+_test\.go`\)$"));
+static SUITE_CELL: LazyLock<Regex> =
+    LazyLock::new(|| repo_meta::pattern(r"^`(Test\w+)` \(`(\w+)\.rs` `(\w+)`\)$"));
+static SUITE_ENTRY: LazyLock<Regex> = LazyLock::new(|| {
+    repo_meta::pattern(
+        r#"(?m)^\s*name: "(Test\w+)",\s*run: \|test\|\s*\{?\s*Box::pin\((\w+)::(\w+)\(\s*test,?\s*\)\)"#,
+    )
+});
+/// Every `TESTS` entry's name, read or not by [`SUITE_ENTRY`].
+static SUITE_NAME: LazyLock<Regex> =
     LazyLock::new(|| repo_meta::pattern(r#"(?m)^\s*name: "(Test\w+)","#));
-static NAME_CELL: LazyLock<Regex> = LazyLock::new(|| repo_meta::pattern(r"^`(Test\w+)`"));
+/// A Rust test a reason names: its file and its function.
+static RUST_TEST: LazyLock<Regex> =
+    LazyLock::new(|| repo_meta::pattern(r"`([\w/.-]+\.rs)` `(\w+)`"));
 
-/// One row of the table: the Go test and the suite test it names, if any.
+/// Where a row comes from: a Go test, or the suite alone.
+#[derive(Debug)]
+enum Origin {
+    Go(String),
+    RustOnly,
+}
+
+/// A suite test as a row names it, or none.
+#[derive(Debug, PartialEq, Eq)]
+struct SuiteTest {
+    name: String,
+    module: String,
+    function: String,
+}
+
+/// One row of the table.
 #[derive(Debug)]
 struct Row {
     line: usize,
-    go: Option<String>,
-    suite: Option<String>,
+    origin: Origin,
+    suite: Option<SuiteTest>,
+    reason: String,
 }
 
 /// The rows of the table under [`HEADING`], or a problem when the table is missing or a cell is
@@ -73,139 +107,193 @@ fn rows(record: &str) -> Result<Vec<Row>, String> {
         }
         let number = offset + 1;
         let cells: Vec<&str> = line.trim_matches('|').split(" | ").map(str::trim).collect();
-        let [go_cell, suite_cell, ..] = cells.as_slice() else {
+        let [origin_cell, suite_cell, reason] = cells.as_slice() else {
             return Err(format!(
-                "{RECORD}:{number}: a row with fewer than two cells"
+                "{RECORD}:{number}: a row without exactly three cells"
             ));
         };
-        let go = cell_name(go_cell, "(none: ").map_err(|cell| {
-            format!("{RECORD}:{number}: the Go cell is neither a name nor (none: …): {cell}")
-        })?;
-        let suite = cell_name(suite_cell, "—").map_err(|cell| {
-            format!("{RECORD}:{number}: the suite cell is neither a name nor —: {cell}")
-        })?;
+        let origin = if let Some(captures) = GO_CELL.captures(origin_cell) {
+            Origin::Go(captures[1].to_owned())
+        } else if origin_cell.starts_with("(Rust-only: ")
+            && origin_cell.len() > "(Rust-only: )".len()
+        {
+            Origin::RustOnly
+        } else {
+            return Err(format!(
+                "{RECORD}:{number}: the first cell is neither a Go test nor (Rust-only: …): {origin_cell}"
+            ));
+        };
+        let suite = if let Some(captures) = SUITE_CELL.captures(suite_cell) {
+            Some(SuiteTest {
+                name: captures[1].to_owned(),
+                module: captures[2].to_owned(),
+                function: captures[3].to_owned(),
+            })
+        } else if *suite_cell == "—" {
+            None
+        } else {
+            return Err(format!(
+                "{RECORD}:{number}: the suite cell is neither a suite test nor —: {suite_cell}"
+            ));
+        };
         rows.push(Row {
             line: number,
-            go,
+            origin,
             suite,
+            reason: (*reason).to_owned(),
         });
-    }
-    if rows.is_empty() {
-        return Err(format!("{RECORD}'s {HEADING:?} section has no rows"));
     }
     Ok(rows)
 }
 
-/// The test a cell names, `None` for its marker, or the cell back when it is neither.
-fn cell_name<'cell>(cell: &'cell str, marker: &str) -> Result<Option<String>, &'cell str> {
-    if let Some(captures) = NAME_CELL.captures(cell) {
-        return Ok(Some(captures[1].to_owned()));
-    }
-    if cell.starts_with(marker) {
-        return Ok(None);
-    }
-    Err(cell)
-}
-
-/// Every name `pattern`'s first group finds in `text`.
-fn names(pattern: &Regex, text: &str) -> Vec<String> {
-    pattern
-        .captures_iter(text)
-        .map(|captures| captures[1].to_owned())
+/// The suite's tests, by name, each with the module and function `TESTS` runs.
+fn suite_tests(main: &str) -> BTreeMap<String, SuiteTest> {
+    SUITE_ENTRY
+        .captures_iter(main)
+        .map(|captures| {
+            (
+                captures[1].to_owned(),
+                SuiteTest {
+                    name: captures[1].to_owned(),
+                    module: captures[2].to_owned(),
+                    function: captures[3].to_owned(),
+                },
+            )
+        })
         .collect()
 }
 
-/// The problems of one side: a name with no row or with two, and a row naming what does not exist.
-fn side_problems(side: &str, known: &[String], mapped: &[(usize, &str)]) -> Vec<String> {
-    let mut problems = Vec::new();
+/// Whether the Rust test `function` of `file` (relative to the root) exists.
+fn rust_test_exists(file: &str, function: &str) -> bool {
+    meta::repo()
+        .try_read(file)
+        .is_ok_and(|text| text.contains(&format!("fn {function}(")))
+}
+
+/// The Go side: exactly [`GO_ROWS`] Go rows, each name once.
+fn go_problems(rows: &[Row]) -> Vec<String> {
     let mut lines_by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for &(line, name) in mapped {
-        lines_by_name.entry(name).or_default().push(line);
-    }
-    for name in known {
-        match lines_by_name.get(name.as_str()).map(Vec::as_slice) {
-            None | Some([]) => problems.push(format!("{side} test {name} has no row")),
-            Some([_]) => {}
-            Some(lines) => problems.push(format!("{side} test {name} has rows at lines {lines:?}")),
+    for row in rows {
+        if let Origin::Go(name) = &row.origin {
+            lines_by_name.entry(name).or_default().push(row.line);
         }
     }
-    for (name, lines) in &lines_by_name {
-        if !known.iter().any(|known_name| known_name == name) {
-            problems.push(format!(
-                "{side} test {name} (line {lines:?}) does not exist"
-            ));
+    let count: usize = lines_by_name.values().map(Vec::len).sum();
+    let mut problems = Vec::new();
+    if count != GO_ROWS {
+        problems.push(format!(
+            "{RECORD} has {count} Go rows; the Go side is frozen at {GO_ROWS}"
+        ));
+    }
+    for (name, lines) in lines_by_name {
+        if lines.len() > 1 {
+            problems.push(format!("Go test {name} has rows at lines {lines:?}"));
         }
     }
     problems
 }
 
-/// Every problem of the table against the Go tests and the suite's tests.
-fn problems(record: &str, go_tests: &[String], suite_tests: &[String]) -> Vec<String> {
+/// The suite side: every suite test a row names exists, with `TESTS`' module and function, and
+/// every suite test has exactly one row; a row staying out names an existing Rust test; a
+/// Rust-only row names a suite test.
+fn suite_problems(rows: &[Row], suite: &BTreeMap<String, SuiteTest>) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut lines_by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for row in rows {
+        let line = row.line;
+        match (&row.suite, &row.origin) {
+            (Some(named), _) => {
+                lines_by_name.entry(&named.name).or_default().push(line);
+                match suite.get(&named.name) {
+                    None => problems.push(format!(
+                        "{RECORD}:{line}: suite test {} does not exist in {SUITE_MAIN}",
+                        named.name
+                    )),
+                    Some(run) if run != named => problems.push(format!(
+                        "{RECORD}:{line}: suite test {} runs {}::{}, the row says {}::{}",
+                        named.name, run.module, run.function, named.module, named.function
+                    )),
+                    Some(_) => {}
+                }
+            }
+            (None, Origin::RustOnly) => problems.push(format!(
+                "{RECORD}:{line}: a Rust-only row that names no suite test"
+            )),
+            (None, Origin::Go(name)) => {
+                let named: Vec<(String, String)> = RUST_TEST
+                    .captures_iter(&row.reason)
+                    .map(|captures| (captures[1].to_owned(), captures[2].to_owned()))
+                    .collect();
+                if !named
+                    .iter()
+                    .any(|(file, function)| rust_test_exists(file, function))
+                {
+                    problems.push(format!(
+                        "{RECORD}:{line}: {name} stays out of the suite, but its reason names no \
+                         Rust test that exists: {named:?}"
+                    ));
+                }
+            }
+        }
+    }
+    for name in suite.keys() {
+        match lines_by_name.get(name.as_str()).map(Vec::len) {
+            None => problems.push(format!("suite test {name} has no row")),
+            Some(1) => {}
+            Some(_) => problems.push(format!(
+                "suite test {name} has rows at lines {:?}",
+                lines_by_name[name.as_str()]
+            )),
+        }
+    }
+    problems
+}
+
+/// Every problem of the table against the suite's `TESTS`.
+fn problems(record: &str, main: &str) -> Vec<String> {
     let rows = match rows(record) {
         Ok(rows) => rows,
         Err(problem) => return vec![problem],
     };
-    let mut problems: Vec<String> = rows
-        .iter()
-        .filter(|row| row.go.is_none() && row.suite.is_none())
-        .map(|row| format!("{RECORD}:{}: a row that names no test", row.line))
+    let mut problems = go_problems(&rows);
+    let suite = suite_tests(main);
+    let unread: Vec<String> = SUITE_NAME
+        .captures_iter(main)
+        .map(|captures| captures[1].to_owned())
+        .filter(|name| !suite.contains_key(name))
         .collect();
-    let go_mapped: Vec<(usize, &str)> = rows
-        .iter()
-        .filter_map(|row| Some((row.line, row.go.as_deref()?)))
-        .collect();
-    let suite_mapped: Vec<(usize, &str)> = rows
-        .iter()
-        .filter_map(|row| Some((row.line, row.suite.as_deref()?)))
-        .collect();
-    problems.extend(side_problems("Go", go_tests, &go_mapped));
-    problems.extend(side_problems("suite", suite_tests, &suite_mapped));
+    if !unread.is_empty() {
+        problems.push(format!(
+            "{SUITE_MAIN} has entries this check cannot read the function of: {unread:?}"
+        ));
+    }
+    problems.extend(suite_problems(&rows, &suite));
     problems
 }
 
-/// The Go integration tests, from every `*_test.go` of [`GO_DIR`].
-fn go_tests() -> Vec<String> {
-    let directory = meta::repo().path(GO_DIR);
-    let mut files: Vec<_> = fs::read_dir(&directory)
-        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
-        .map(|entry| {
-            entry
-                .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
-                .path()
-        })
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.ends_with("_test.go"))
-        })
-        .collect();
-    files.sort();
-    files
-        .iter()
-        .flat_map(|path| {
-            let text = fs::read_to_string(path)
-                .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-            names(&GO_TEST, &text)
-        })
-        .collect()
+fn record() -> String {
+    meta::repo().read(RECORD)
 }
 
-fn suite_tests() -> Vec<String> {
-    names(&SUITE_TEST, &meta::repo().read(SUITE_MAIN))
+fn main_text() -> String {
+    meta::repo().read(SUITE_MAIN)
 }
 
 #[test]
 fn every_integration_test_is_mapped() {
-    let go = go_tests();
-    let suite = suite_tests();
+    let main = main_text();
+    let suite = suite_tests(&main);
     // Guards against a pattern that matches nothing, which would make the check vacuous.
-    assert!(
-        go.len() >= 57,
-        "only {} Go integration tests found",
-        go.len()
-    );
     assert!(suite.len() >= 64, "only {} suite tests found", suite.len());
-    let problems = problems(&meta::repo().read(RECORD), &go, &suite);
+    for test in suite.values() {
+        assert!(
+            rust_test_exists(&format!("{SUITE_DIR}/{}.rs", test.module), &test.function),
+            "{SUITE_MAIN} runs {}::{}, which {SUITE_DIR} does not define",
+            test.module,
+            test.function
+        );
+    }
+    let problems = problems(&record(), &main);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
@@ -219,84 +307,144 @@ fn mutated(text: &str, from: &str, to: &str) -> String {
     text.replacen(from, to, 1)
 }
 
-/// The controls: a Go test with no row, a suite test with no row, a row naming a test that does
-/// not exist, a name with two rows, a row naming nothing and a missing section are each found.
-#[test]
-fn the_controls_break_each_rule() {
-    let record = meta::repo().read(RECORD);
-    let go = go_tests();
-    let suite = suite_tests();
+/// Fails unless `found` has a problem containing `expected`.
+fn expect_problem(what: &str, found: &[String], expected: &str) {
     assert!(
-        problems(&record, &go, &suite).is_empty(),
+        found.iter().any(|problem| problem.contains(expected)),
+        "{what}: expected a problem containing {expected:?}, got {found:?}"
+    );
+}
+
+const HEALTHZ_GO: &str = "| `TestController_Healthz` (`enrollment_test.go`) |";
+const HEALTHZ_ROW: &str = "| `TestController_Healthz` (`enrollment_test.go`) | `TestController_Healthz` (`enrollment.rs` `controller_healthz`) | in |\n";
+const RUST_ONLY_ROW: &str = "| (Rust-only: the fake agent's control) | `TestHarness_FakeAgentHello` (`harness.rs` `fake_agent_hello`) | in |";
+
+/// The controls of the Go side and of the table's form: a dropped Go row, a duplicate Go name, a
+/// first cell of neither form and a missing section are each found.
+#[test]
+fn the_go_side_controls_fail() {
+    let record = record();
+    let main = main_text();
+    assert!(
+        problems(&record, &main).is_empty(),
         "the baseline must pass"
     );
+    expect_problem(
+        "a dropped Go row",
+        &problems(&mutated(&record, HEALTHZ_ROW, ""), &main),
+        "56 Go rows; the Go side is frozen at 57",
+    );
+    expect_problem(
+        "a duplicate Go name",
+        &problems(
+            &mutated(
+                &record,
+                HEALTHZ_GO,
+                "| `TestAgent_Enrollment` (`enrollment_test.go`) |",
+            ),
+            &main,
+        ),
+        "Go test TestAgent_Enrollment has rows at lines",
+    );
+    expect_problem(
+        "a first cell of neither form",
+        &problems(
+            &mutated(
+                &record,
+                RUST_ONLY_ROW,
+                &RUST_ONLY_ROW.replace("(Rust-only: ", "(none: "),
+            ),
+            &main,
+        ),
+        "the first cell is neither a Go test nor (Rust-only: …)",
+    );
+    expect_problem(
+        "a missing section",
+        &problems(&mutated(&record, HEADING, "## Renamed"), &main),
+        "has no \"## Integration completeness\" section",
+    );
+}
 
-    let with = |list: &[String], extra: &str| {
-        let mut list = list.to_vec();
-        list.push(extra.to_owned());
-        list
-    };
-    let row = "| `TestController_Healthz` (`enrollment_test.go`) |";
-    let cases = [
-        (
-            "a Go test with no row",
-            problems(&record, &with(&go, "TestNew_Unmapped"), &suite),
-            "Go test TestNew_Unmapped has no row",
-        ),
-        (
-            "a suite test with no row",
-            problems(&record, &go, &with(&suite, "TestNew_Unmapped")),
-            "suite test TestNew_Unmapped has no row",
-        ),
-        (
-            "a row naming a Go test that does not exist",
-            problems(
-                &mutated(
-                    &record,
-                    row,
-                    "| `TestController_Gone` (`enrollment_test.go`) |",
-                ),
-                &go,
-                &suite,
+/// The controls of the suite side: a row naming a suite test that does not exist or by another
+/// function, an unmapped suite test, an entry this check cannot read, a row staying out with no
+/// Rust test behind its reason, and a Rust-only row with no suite test are each found.
+#[test]
+fn the_suite_side_controls_fail() {
+    let record = record();
+    let main = main_text();
+    assert!(
+        problems(&record, &main).is_empty(),
+        "the baseline must pass"
+    );
+    expect_problem(
+        "a row naming a missing suite test",
+        &problems(
+            &mutated(
+                &record,
+                "| `TestController_Healthz` (`enrollment.rs`",
+                "| `TestController_Gone` (`enrollment.rs`",
             ),
-            "Go test TestController_Gone (line",
+            &main,
         ),
-        (
-            "a Go test with two rows",
-            problems(
-                &mutated(
-                    &record,
-                    row,
-                    "| `TestAgent_Enrollment` (`enrollment_test.go`) |",
+        "suite test TestController_Gone does not exist",
+    );
+    expect_problem(
+        "a row naming another function",
+        &problems(
+            &mutated(&record, "`controller_healthz`)", "`controller_health`)"),
+            &main,
+        ),
+        "suite test TestController_Healthz runs enrollment::controller_healthz",
+    );
+    let smoke = "    Test {\n        name: \"TestCluster_SwarmSmoke\",";
+    expect_problem(
+        "an unmapped suite test",
+        &problems(
+            &record,
+            &mutated(
+                &main,
+                smoke,
+                &format!(
+                    "    Test {{\n        name: \"TestNew_Unmapped\",\n        run: |test| Box::pin(harness::new_unmapped(test)),\n    }},\n{smoke}"
                 ),
-                &go,
-                &suite,
             ),
-            "Go test TestAgent_Enrollment has rows at lines",
         ),
-        (
-            "a row naming nothing",
-            problems(
-                &mutated(
-                    &record,
-                    "| `TestResources_Removal` (`resource_removal_test.go`) | — |",
-                    "| (none: a control) | — |",
-                ),
-                &go,
-                &suite,
+        "suite test TestNew_Unmapped has no row",
+    );
+    expect_problem(
+        "an entry this check cannot read",
+        &problems(
+            &record,
+            &mutated(
+                &main,
+                "run: |test| Box::pin(cluster_smoke::swarm_smoke(test)),",
+                "run: |test| Box::pin(async move { cluster_smoke::swarm_smoke(test).await }),",
             ),
-            "a row that names no test",
         ),
-        (
-            "a missing section",
-            problems(&mutated(&record, HEADING, "## Renamed"), &go, &suite),
-            "has no \"## Integration completeness\" section",
+        "has entries this check cannot read the function of",
+    );
+    expect_problem(
+        "a reason naming no Rust test that exists",
+        &problems(
+            &mutated(
+                &record,
+                "`crates/runhold-docker/src/ops_tests.rs` `resources_removal`",
+                "`crates/runhold-docker/src/ops_tests.rs` `gone`",
+            ),
+            &main,
         ),
-    ];
-    for (what, found, expected) in cases {
-        assert!(
-            found.iter().any(|problem| problem.contains(expected)),
-            "{what}: expected a problem containing {expected:?}, got {found:?}"
-        );
-    }
+        "stays out of the suite, but its reason names no Rust test",
+    );
+    expect_problem(
+        "a Rust-only row with no suite test",
+        &problems(
+            &mutated(
+                &record,
+                RUST_ONLY_ROW,
+                "| (Rust-only: the fake agent's control) | — | in |",
+            ),
+            &main,
+        ),
+        "a Rust-only row that names no suite test",
+    );
 }

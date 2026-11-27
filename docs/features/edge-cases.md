@@ -179,13 +179,11 @@ Separately, and cheaper: the refresh preflight collapses every scan refusal into
 project's files are a shape this refresh cannot account for". Surfacing the specific scan reason
 there, as the capability report already does, would tell an operator which construct to change.
 
-> **Rust implementation (from the cutover):** the agent reads a Compose file with its own YAML
-> parser rather than yaml.v3. Two malformed shapes yaml.v3 accepts are refused: a tag URI holding
-> `]` or `:`, and content on the same line after a flow-mapping root (`{}services:`). When both
-> parsers refuse a malformed file, the refusal's wording or line number can differ from Go's
-> (difference 19). The Compose plugin's `version --short` answer must be UTF-8: one that is not is
-> refused as `` `<plugin> version --short` answered "<text>", which is not UTF-8 ``, where Go
-> reported the bytes as the version (difference 18).
+The agent reads a Compose file with its own YAML parser, which refuses two malformed shapes: a tag
+URI holding `]` or `:`, and content on the same line after a flow-mapping root (`{}services:`)
+(difference 19). The Compose plugin's `version --short` answer must be UTF-8: one that is not is
+refused as `` `<plugin> version --short` answered "<text>", which is not UTF-8 ``, and so is a
+plugin found through an agent `PATH` entry that is not UTF-8 (difference 18).
 
 ### 15.9 Prune vs Active Updates
 
@@ -297,19 +295,12 @@ Behavior:
   declared. An agent pinned below 1.52 cannot: the daemon clears both fields on any update sent at
   an older version, so pinning `DOCKER_API_VERSION` that low against Docker 29 would drop a
   service's swap settings on every restart.
-- The service list is the one request Runhold sends itself rather than through the SDK, so that it
-  can read the deprecated top-level service networks the SDK no longer decodes. It goes over the
-  SDK's own connection, with the same path, version and `Host` header, but it dials the daemon
-  directly: for a `tcp://` host, `HTTP_PROXY`/`HTTPS_PROXY` do not apply to it, while they do to
-  every other call. An engine that is reachable only through such a proxy reports everything except
-  its services.
-
-> **Rust implementation (from the cutover):** every request to the engine, the service list
-> included, goes out the same way: the version is negotiated with moby's ping, and the engine is
-> dialled directly, since `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` are not read (difference
-> 15). An engine reachable only through such a proxy is unavailable to the agent. A `DOCKER_HOST`
-> with a path (`tcp://host:2375/prefix`) is refused when the agent starts, with an error naming
-> the variable (difference 16).
+- Every request to the engine, the service list included, goes out the same way: the version is
+  negotiated with the engine's ping, and the engine is dialled directly, since `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NO_PROXY` are not read (difference 15). An engine reachable only through such
+  a proxy is unavailable to the agent.
+- A `DOCKER_HOST` with a path (`tcp://host:2375/prefix`) is refused when the agent starts, with an
+  error naming the variable (difference 16).
 
 ### 15.17 Engines That Cannot Confirm Per-Container Accounting
 

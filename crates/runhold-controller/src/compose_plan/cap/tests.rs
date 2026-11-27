@@ -21,7 +21,7 @@
 use runhold_protocol::go_json;
 use runhold_protocol::wire::{
     COMPOSE_CAPABILITY_VERSION, ComposeCapability, ComposeProjectCapability,
-    ComposeProjectInvocation, PROTOCOL_VERSION_COMPOSE_CAPABILITY,
+    ComposeProjectInvocation,
 };
 
 use super::{
@@ -165,10 +165,8 @@ fn project_availability_never_reads_absence_as_eligible() {
         ..Capability::default()
     };
     let live = "session-live";
-    let supporting = PROTOCOL_VERSION_COMPOSE_CAPABILITY;
-    let ask = |protocol_version, capability, report_session, current_session, project_name| {
+    let ask = |capability, report_session, current_session, project_name| {
         project_availability(&Query {
-            protocol_version,
             capability,
             report_session,
             current_session,
@@ -178,43 +176,33 @@ fn project_availability_never_reads_absence_as_eligible() {
     let answer = |availability, reason: &str| (availability, reason.to_owned());
     let not_reported = answer(Availability::NotReported, "");
 
-    // A stored protocol version is a claim only once the agent has connected.
-    let got = ask(0, None, "", "", "media");
+    let got = ask(None, "", "", "media");
     assert_eq!(got, not_reported, "an agent that has never connected");
-    let got = ask(0, Some(&complete), live, live, "media");
-    assert_eq!(
-        got,
-        answer(Availability::Unsupported, ""),
-        "an agent that predates capability reporting"
-    );
-    let got = ask(supporting, None, "", live, "media");
-    assert_eq!(
-        got, not_reported,
-        "a supporting agent that has not reported yet"
-    );
-    let got = ask(supporting, Some(&complete), live, live, "media");
+    let got = ask(None, "", live, "media");
+    assert_eq!(got, not_reported, "an agent that has not reported yet");
+    let got = ask(Some(&complete), live, live, "media");
     assert_eq!(
         got,
         answer(Availability::Eligible, ""),
         "a project the agent can refresh"
     );
-    let got = ask(supporting, Some(&complete), "session-old", live, "media");
+    let got = ask(Some(&complete), "session-old", live, "media");
     assert_eq!(
         got, not_reported,
         "a report from a session that has been replaced"
     );
-    let got = ask(supporting, Some(&complete), live, "", "media");
+    let got = ask(Some(&complete), live, "", "media");
     assert_eq!(
         got, not_reported,
         "a report on an agent with no live session"
     );
-    let got = ask(supporting, Some(&complete), live, live, "blog");
+    let got = ask(Some(&complete), live, live, "blog");
     assert_eq!(
         got,
         answer(Availability::Ineligible, "the Compose CLI is not installed"),
         "a project the agent cannot refresh"
     );
-    let got = ask(supporting, Some(&complete), live, live, "absent");
+    let got = ask(Some(&complete), live, live, "absent");
     assert_eq!(
         got,
         answer(
@@ -223,7 +211,7 @@ fn project_availability_never_reads_absence_as_eligible() {
         ),
         "a project a complete report does not mention"
     );
-    let got = ask(supporting, Some(&partial), live, live, "absent");
+    let got = ask(Some(&partial), live, live, "absent");
     assert_eq!(
         got, not_reported,
         "a project a truncated report does not mention"
@@ -369,7 +357,6 @@ fn target_availability_keeps_a_credential_fact_off_a_projects_capability() {
     for (name, capability, target, want, want_reason) in cases {
         let got = target_availability(
             &Query {
-                protocol_version: PROTOCOL_VERSION_COMPOSE_CAPABILITY,
                 capability: Some(&capability),
                 report_session: "session-live",
                 current_session: "session-live",

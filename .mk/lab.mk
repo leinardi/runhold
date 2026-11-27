@@ -26,8 +26,6 @@ MK_LOCAL_LAB_INCLUDED := 1
 #   make lab-up                      deploy every scope (lab-up-standalone|compose|swarm for one)
 #   make lab-churn                   add the fixtures that never settle; not part of lab-up
 #   make lab-run                     make run, with an agent that may refresh the lab's Compose projects
-#   make lab-run AGENT_IMPL=rust     ...with the Rust agent (target/release/agent)
-#   make lab-run CONTROLLER_IMPL=rust ...with the Rust controller (target/release/controller)
 #   make lab-docker-run              make docker-run, with the same agent config
 #   make lab-down                    remove everything the lab created, churn included
 #   make lab-down LAB_PURGE_IMAGES=1 ...and the images it pulled that were absent before

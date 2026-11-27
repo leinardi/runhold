@@ -1,25 +1,27 @@
 # Go reference fixtures
 
-What the Go code does, recorded from Go runs, for the Rust port to be tested against
-([`docs/rust-port.md`](../../docs/rust-port.md#go-fixtures)). Nothing here is written by hand, with
-one exception: the `expect` field of each row of `cron/next_fire.json`.
+What the Go code did, recorded from Go runs, for the Rust port to be tested against
+([`docs/rust-port.md`](../../docs/rust-port.md#go-fixtures)). The Go code is gone since the cutover
+(M7), so these files are **frozen goldens owned by the Rust tests**: they were recorded from Go and
+are never regenerated. Nothing here is written by hand, with two exceptions: the `expect` field of
+each row of `cron/next_fire.json`, and the protocol reset (difference 9), which set
+`protocolVersion` in `wire/index.json` and `wire/message/hello.json` from 5 to 1 with `jq`,
+changing nothing else.
 
 Each generator was a temporary package-local test, a `zz_portgen_test.go` behind
-`//go:build portgen`. It was deleted before the commit that added its output, and that commit's
-body holds its source as a fenced block. To regenerate a file:
-
-1. find the commit that added it, with `git log --diff-filter=A -- testenv/fixtures/<file>`;
-2. copy the generator from its body to the package named below, as `zz_portgen_test.go`;
-3. run `go test -tags portgen -run TestPortGen ./internal/<package>/` from the repository root;
-4. delete the generator again.
+`//go:build portgen`, run against the Go package named in the Source column. It was deleted before
+the commit that added its output, and that commit's body holds its source as a fenced block
+(`git log --diff-filter=A -- testenv/fixtures/<file>`): the record of how each file was made, not
+a way to make it again.
 
 `testenv/tests/fixtures.rs` checks that every file parses, that this table and the tree agree,
-that `wire/` matches its index and that the service specs equal their Go testdata.
+that `wire/` matches its index and that the service specs are the frozen copies, pinned by
+sha256.
 
 | File | Source | Generator | What it pins |
 | --- | --- | --- | --- |
 | `wire/index.json` | `internal/transport/wire` | `TestPortGenWire` | The `MessageType`, `ActionType` and `ActionStatus` constants, collected with `go/parser` from `wire*.go`, each with its sample file; the protocol version, id and ts every sample carries |
-| `wire/message/<type>.json` | `internal/transport/wire` | `TestPortGenWire` | One envelope per `MessageType`, as `json.Marshal` writes it, every payload field filled: a named string type with its first constant, other text with its field name, numbers 1, booleans true. Three exceptions follow what Go sends: `hello` carries `protocolVersion` 5 (`wire.ProtocolVersion`), `inventory.delta` has a null `upsert` (the Go agent sends removals only), and a network's `ipam` has the shape `dockerclient` writes |
+| `wire/message/<type>.json` | `internal/transport/wire` | `TestPortGenWire` | One envelope per `MessageType`, as `json.Marshal` writes it, every payload field filled: a named string type with its first constant, other text with its field name, numbers 1, booleans true. Three exceptions follow what Go sends: `hello` carries `protocolVersion` (recorded as Go's 5, reset to 1 since the cutover), `inventory.delta` has a null `upsert` (the Go agent sends removals only), and a network's `ipam` has the shape `dockerclient` writes |
 | `wire/action.request/<action>.json` | `internal/transport/wire` | `TestPortGenWire` | One `action.request` per `ActionType`; `composeRefresh` only on `compose.image_digest_refresh` |
 | `wire/action.result/<status>.json` | `internal/transport/wire` | `TestPortGenWire` | One `action.result` per `ActionStatus`; no `error` on `success` |
 | `wire-encoding.json` | `internal/transport/wire` | `TestPortGenWireEncoding` | How `json.Marshal` writes what the samples under `wire/` do not reach, one case per shape: each payload type zero and with its slices, maps and pointers set but empty, record lists, nested optional objects, escaped text and map keys, bytes, exit codes, times, a raw payload compacted, no payload and a null one; and the error texts of the two times `MarshalJSON` refuses (year 10000, offset +24:00) |

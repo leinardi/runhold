@@ -20,7 +20,7 @@ controller.
 services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
-    command: ["-config", "/config/runhold.yaml"]
+    command: ["--config", "/config/runhold.yaml"]
     # The image runs unprivileged as UID/GID 65532 and owns /data, so a fresh volume mounted there
     # inherits that ownership. A volume left over from an earlier image, which declared no /data
     # for Docker to take ownership from, is root-owned instead — see "Volume ownership" below.
@@ -92,7 +92,7 @@ connections from the controller to agents are impractical (firewall-restricted n
 services:
   runhold-controller:
     image: ghcr.io/example/runhold-controller:latest
-    command: ["-config", "/config/runhold.yaml"]
+    command: ["--config", "/config/runhold.yaml"]
     # The image runs unprivileged as UID/GID 65532 and owns /data, so a fresh volume mounted there
     # inherits that ownership. A volume left over from an earlier image, which declared no /data
     # for Docker to take ownership from, is root-owned instead — see "Volume ownership" below.
@@ -124,7 +124,7 @@ services:
   runhold-agent:
     image: ghcr.io/example/runhold-agent:latest
     environment:
-      RUNHOLD_CONTROLLER_URL: http://runhold-controller:8080  # or https + mTLS
+      RUNHOLD_CONTROLLER__URL: http://runhold-controller:8080  # or https + mTLS
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # mTLS: mount agent cert + CA (or omit if using agent tokens)
@@ -178,7 +178,7 @@ services:
     image: ghcr.io/example/runhold-agent-compose:latest
     command: ["--config", "/etc/runhold/agent.yaml"]
     environment:
-      RUNHOLD_CONTROLLER_URL: http://runhold-controller:8080
+      RUNHOLD_CONTROLLER__URL: http://runhold-controller:8080
       # Explicit, not inherited: the runtime image is distroless and may define no $HOME, which is
       # where the Docker CLI would otherwise look for its config.
       DOCKER_CONFIG: /etc/runhold/docker-config
@@ -388,6 +388,58 @@ sudo chown -R 65532:65532 /srv/runhold/data
 Kubernetes deployments express the same thing as `securityContext.fsGroup: 65532`, which makes the
 kubelet apply the group to the mounted volume; `runAsNonRoot: true` then holds, because the image's
 `USER` is numeric.
+
+## Upgrading from a Go release
+
+The controller and agent of this release replace the Go binaries with no compatibility path: the
+database, the agent credentials and the wire protocol start over, and some configuration that a Go
+release accepted is now refused. Plan the upgrade as a fresh install of the same deployment shape.
+The numbers below are the rows of the port record's
+[differences table](../rust-port.md#intended-differences-from-go).
+
+1. **Start the controller on a fresh `/data` volume.** A database migrated by a Go release holds
+   goose's `goose_db_version` table and is refused at startup (difference 11):
+
+   ```text
+   migrate database: it was migrated by the Go controller (goose_db_version); the Rust controller does not read it: start on a fresh volume
+   ```
+
+   Nothing reads the old volume any more; keep it only as a copy of the Go audit log. A fresh named
+   volume takes its ownership from the image (see [Volume ownership](#volume-ownership)).
+2. **Re-enroll every agent with a new bootstrap token.** The wire protocol is reset to version 1
+   (difference 9): an agent of a Go release speaks version 5 and is refused, so every agent runs
+   the same release as the controller. Agent tokens are stored as SHA-256 digests (difference 10),
+   and the fresh database knows no agent, so no stored token verifies. For each agent:
+   1. set a new `auth.bootstrap_token` on the controller (once, for all agents);
+   2. remove the agent's stored state, `agent-state.json` in its `data_dir`
+      (`/var/lib/runhold/agent` by default), or the volume mounted there;
+   3. give the agent the new token as `controller.bootstrap_token` (or
+      `RUNHOLD_CONTROLLER__BOOTSTRAP_TOKEN`) and start it: it enrolls and connects.
+
+   An agent that keeps its old stored token is refused with `401` and backs off; it does not
+   enroll by itself.
+3. **Update the configuration.** Both binaries check their configuration more strictly, and a
+   deployment that a Go release started can stop at startup. Change:
+
+| # | Change |
+| --- | --- |
+| [1](../rust-port.md#intended-differences-from-go) | `log.format: plain`, the Go default, is refused: use `text` (the new default) or `json`. A log pipeline that parsed `plain` lines reads `text` or `json` instead, and matches fields by key, not position. |
+| [2](../rust-port.md#intended-differences-from-go) | Flags are `--` long flags only: `-config` becomes `--config` in `command:` lines, unit files and scripts. A single-dash long form exits with status 2. |
+| [3](../rust-port.md#intended-differences-from-go) | Durations follow jiff's friendly format with the day unit: a repeated or out-of-order unit (`1h1d`), a fraction before the last unit (`1.5h30m`) and more than nine fraction digits are refused. |
+| [4](../rust-port.md#intended-differences-from-go) | Cron schedules take the standard 5 fields and the `@` aliases only: `@every`, `CRON_TZ=` and `TZ=` are refused. Set the zone in `maintenance.timezone`. |
+| [5](../rust-port.md#intended-differences-from-go) | Every config problem is reported at once, with its config path and source, in new wording: update any tooling that matched the Go error texts. |
+| [6](../rust-port.md#intended-differences-from-go) | `/metrics` is OpenMetrics, without the `go_*` and `promhttp_metric_handler_*` families: move dashboards and alerts that read them to the `process_*` families. |
+| [7](../rust-port.md#intended-differences-from-go) | A request head over 16 KiB or with more than 100 headers is answered `431`, and an idle keep-alive connection is closed after 5 s: check what a proxy in front of the controller sends. |
+| [8](../rust-port.md#intended-differences-from-go) | `RUNHOLD_PPROF_ADDR` is an unknown variable and stops startup: remove it. |
+| [13](../rust-port.md#intended-differences-from-go) | Unknown YAML keys and unknown `RUNHOLD_*` variables stop startup: remove stale keys, such as `server.public_url`, `server.timezone` or `auth.local_admin.enabled`, and fix misspelled variables, such as the agent's `RUNHOLD_CONTROLLER_URL` (`RUNHOLD_CONTROLLER__URL`) or an indexed `RUNHOLD_REGISTRIES__0__HOST`. |
+| [14](../rust-port.md#intended-differences-from-go) | YAML scalars are typed as written: unquote a quoted number or boolean (`max_sessions: "32"`), give a duration its unit (`30s`, not `30000000000`), quote a label value such as `"true"`, and write environment integers in decimal with no leading zero. |
+| [15](../rust-port.md#intended-differences-from-go) | The agent dials a `tcp://` `DOCKER_HOST` directly and reads no `*_PROXY` variable for it: an engine reachable only through such a proxy is unavailable. |
+| [16](../rust-port.md#intended-differences-from-go) | A `DOCKER_HOST` with a path (`tcp://host:2375/prefix`) stops the agent at start. |
+| [17](../rust-port.md#intended-differences-from-go) | An enrollment answered with a redirect is refused: point `controller.url` at the controller itself. |
+| [21](../rust-port.md#intended-differences-from-go) | A reverse-proxy user header that is not UTF-8 authenticates nobody. |
+| [35](../rust-port.md#intended-differences-from-go) | The email channel requires STARTTLS: a relay that does not offer it is refused unless `notifications.channels.email.allow_plaintext: true` opts in, for a trusted network. |
+| [37](../rust-port.md#intended-differences-from-go) | `--version` prints `controller <version>` or `agent <version>`; `-version` is refused. Use it to check that every node runs the controller's release. |
+| [39](../rust-port.md#intended-differences-from-go) | Two `auth.api_tokens` entries with one `name`, or one token file under two roles (a symlink or a hard link included), stop the controller: give each entry its own name and file. |
 
 ## Related
 

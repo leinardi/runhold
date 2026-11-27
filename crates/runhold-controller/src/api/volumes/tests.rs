@@ -31,12 +31,21 @@ use crate::db::testing::memory;
 
 /// Every list, filter, page and detail body is what Go wrote over the same rows: the consumer block
 /// first, the removal verdicts, the stored JSON compacted with Go's escapes, the nulls and the 404.
+/// One reason differs (M7 decision 2): Go's offline agent 2 predated Compose declarations, so their
+/// absence decided nothing and its volumes' reason was the inventory one; every agent now
+/// publishes them, and an offline agent's are not current, which a volume's verdict checks first.
 #[tokio::test]
 async fn volumes_bodies_are_gos() {
     let (db, projector) = resource_world().await;
     let handler = Handler::new(db.clone(), projector, idle_reader(&db));
-    let want = go_rows("volumes");
+    let mut want = go_rows("volumes");
     assert!(!want.is_empty());
+    for row in &mut want {
+        row.body = row.body.replace(
+            r#"the owning agent \"agent-2\" has no fresh, complete volume and container inventory"#,
+            r#"the agent \"agent-2\" has not reported a complete, current set of what its Compose projects declare"#,
+        );
+    }
     for row in &want {
         let (path, query) = split_target(&row.path);
         let answer = match path.strip_prefix("/api/volumes/") {

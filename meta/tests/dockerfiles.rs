@@ -19,8 +19,7 @@
  * Adapted from bitgauge/meta/tests/dockerfiles.rs at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
  */
 
-//! The Rust images' Dockerfiles (`deployments/docker/rust/`): each has two targets on one base
-//! stage, `prebuilt`, which the release ships and which compiles nothing, and `runtime`, the
+//! The images' Dockerfiles (`deployments/docker/`): each has two targets on one base stage, `prebuilt`, which the release ships and which compiles nothing, and `runtime`, the
 //! default, which compiles here (docs/rust-port.md, M6 phase 7). The checks are `BitGauge`'s for its
 //! one image, kept per image: the pinned `BuildKit` frontend, the stage set, the bases pinned
 //! (dhi.io by an explicit tag alone, any other by tag and digest, the internal stages from their
@@ -29,9 +28,11 @@
 //! base, and the stamps as labels. Runhold adds the prebuilt target's stage ancestry, so a
 //! `prebuilt` that inherits a stage compiling Rust (or the SPA) fails here, not in a slow build.
 //!
-//! The Go side, `test/dockerfiles`, compares these files with the Go images instruction for
-//! instruction; the reader and the pin predicates are rust-common's `repo_meta::dockerfile`.
-//! Every check is a function of the text, and each is also run on input built to break it.
+//! Every dhi.io base also carries an explicit tag of its repository's shape (the Go
+//! `TestEveryBaseIsPinned`'s): the Node line, the exact Rust release, the dated static base, and
+//! no dhi.io repository without a shape. The reader and the pin predicates are rust-common's
+//! `repo_meta::dockerfile`. Every check is a function of the text, and each is also run on input
+//! built to break it.
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -44,10 +45,7 @@ use repo_meta::image;
 /// name in an apt-get line.
 static CURL: LazyLock<Regex> = LazyLock::new(|| repo_meta::pattern(r"(?:^|&&|;|\|)\s*curl\s"));
 
-/// The directory of the Rust images' Dockerfiles.
-const RUST_DIR: &str = "deployments/docker/rust/";
-
-/// One Rust image's Dockerfile, as the checks expect it.
+/// One image's Dockerfile, as the checks expect it.
 struct Image {
     path: &'static str,
     /// The named stages, in order; the last is the default target, so `runtime` stays last.
@@ -63,7 +61,7 @@ struct Image {
 }
 
 const CONTROLLER: Image = Image {
-    path: "deployments/docker/rust/controller.Dockerfile",
+    path: "deployments/docker/controller.Dockerfile",
     stages: &[
         "web", "build", "data", "dist", "base", "prebuilt", "runtime",
     ],
@@ -73,7 +71,7 @@ const CONTROLLER: Image = Image {
 };
 
 const AGENT: Image = Image {
-    path: "deployments/docker/rust/agent.Dockerfile",
+    path: "deployments/docker/agent.Dockerfile",
     stages: &["build", "dist", "base", "prebuilt", "runtime"],
     binary: "agent",
     user: "USER 0",
@@ -81,7 +79,7 @@ const AGENT: Image = Image {
 };
 
 const AGENT_COMPOSE: Image = Image {
-    path: "deployments/docker/rust/agent-compose.Dockerfile",
+    path: "deployments/docker/agent-compose.Dockerfile",
     stages: &[
         "build",
         "docker-cli",
@@ -355,22 +353,20 @@ fn assert_no_problems(problems: &[String]) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The Rust images' Dockerfiles are exactly the three checked here.
+/// Go: `TestEveryRustDockerfileIsChecked`. The repository's Dockerfiles are exactly the three
+/// checked here, so a new one cannot escape the pin, context and layout checks.
 #[test]
-fn every_rust_dockerfile_is_checked() {
-    let found: Vec<String> = image::dockerfiles(&meta::repo())
-        .into_iter()
-        .filter(|path| path.starts_with(RUST_DIR))
-        .collect();
+fn every_dockerfile_is_checked() {
+    let found = image::dockerfiles(&meta::repo());
     let mut listed: Vec<String> = IMAGES.iter().map(|image| image.path.to_owned()).collect();
     listed.sort();
     assert_eq!(
         found, listed,
-        "{RUST_DIR} holds other Dockerfiles than the checked ones"
+        "the repository holds other Dockerfiles than the checked ones"
     );
 }
 
-/// Go: `TestSyntaxDirectiveIsPinned`, for the Rust images: each names the docker/dockerfile
+/// Go: `TestSyntaxDirectiveIsPinned`: each image names the docker/dockerfile
 /// frontend by tag and digest on its first line.
 #[test]
 fn syntax_directive_is_pinned() {
@@ -690,4 +686,99 @@ fn syntax_checks_refuse_mutations() {
             "{name}: the frontend check passes"
         );
     }
+}
+
+/// The explicit tag each dhi.io repository's bases must carry: the Node line for node, the exact
+/// release for rust (the musl standard libraries installed on it are of that one release), and the
+/// dated tag for static. dhi.io republishes its tags with fixes, so a tag that floats past its
+/// shape (a bare major, `latest`) moves the build under the same name.
+const DHI_TAG_SHAPES: [(&str, &str); 3] = [
+    ("dhi.io/node", r"^\d+(\.\d+){0,2}-"),
+    ("dhi.io/rust", r"^\d+\.\d+\.\d+-"),
+    ("dhi.io/static", r"^\d{8}(-|$)"),
+];
+
+/// What is wrong with how `image`, a dhi.io base, is tagged: a repository with no shape in
+/// [`DHI_TAG_SHAPES`], or a tag not of its shape. Any other base is `base_problem`'s.
+fn dhi_tag_problem(image: &str) -> Option<String> {
+    if !dockerfile::from_dhi(image) {
+        return None;
+    }
+    let repository = dockerfile::repository(image);
+    let Some((_, shape)) = DHI_TAG_SHAPES
+        .iter()
+        .find(|(known, _)| *known == repository)
+    else {
+        return Some(format!(
+            "{image:?} is from a dhi.io repository with no tag shape"
+        ));
+    };
+    (!repo_meta::pattern(shape).is_match(dockerfile::tag(image)))
+        .then(|| format!("{image:?} is not an explicit tag of the shape {shape}"))
+}
+
+/// The dhi.io tag problems of one Dockerfile.
+fn dhi_tag_problems(path: &str, content: &str) -> Vec<String> {
+    match dockerfile::parse(content) {
+        Ok(stages) => stages
+            .iter()
+            .filter_map(|stage| dhi_tag_problem(&stage.image))
+            .map(|problem| format!("{path}: {problem}"))
+            .collect(),
+        Err(error) => vec![format!("{path}: {error}")],
+    }
+}
+
+/// Go: `TestEveryBaseIsPinned`'s tag shapes: every dhi.io base carries its repository's explicit
+/// tag.
+#[test]
+fn dhi_bases_carry_their_tag_shape() {
+    let problems: Vec<String> = IMAGES
+        .iter()
+        .flat_map(|image| dhi_tag_problems(image.path, &read(image)))
+        .collect();
+    assert_no_problems(&problems);
+}
+
+/// Go: `TestParseRejectsWhatTheAssertionsMustNotMiss`'s shapes, as the negative control: each
+/// floating or unknown dhi.io tag is refused, each explicit one passes, and an edit of a real
+/// Dockerfile to a floating Rust major is found.
+#[test]
+fn dhi_tag_checks_refuse_mutations() {
+    for (name, image) in [
+        ("a floating Rust major", "dhi.io/rust:1-debian13-dev"),
+        (
+            "a Rust line, not a release",
+            "dhi.io/rust:1.98-debian13-dev",
+        ),
+        ("latest", "dhi.io/node:latest"),
+        ("no tag", "dhi.io/static"),
+        ("an undated static", "dhi.io/static:latest"),
+        ("an unknown dhi.io repository", "dhi.io/python:3.13-dev"),
+    ] {
+        assert!(
+            dhi_tag_problem(image).is_some(),
+            "{name} ({image:?}) passes"
+        );
+    }
+    for image in [
+        "dhi.io/node:24-alpine3.23-dev",
+        "dhi.io/rust:1.98.1-debian13-dev",
+        "dhi.io/static:20250419",
+        "docker.io/library/docker:29.9.2-cli",
+    ] {
+        assert_eq!(dhi_tag_problem(image), None, "{image:?} is refused");
+    }
+    let agent = read(&AGENT);
+    let broken = edit(
+        AGENT.path,
+        &agent,
+        "dhi.io/rust:1.98.1-debian13-dev AS build",
+        "dhi.io/rust:1-debian13-dev AS build",
+    );
+    assert_eq!(
+        dhi_tag_problems(AGENT.path, &broken).len(),
+        1,
+        "a floating Rust major"
+    );
 }

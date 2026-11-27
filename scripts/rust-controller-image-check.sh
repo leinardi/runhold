@@ -17,9 +17,8 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# The Rust controller image's acceptance (docs/rust-port.md, M5 phase 13): what the M5 image adds
-# to the controller's runtime needs, each checked on the Rust image and, where the two must agree,
-# on the Go image too. Two modes (M6 decision 9):
+# The controller image's acceptance (docs/rust-port.md, M5 phase 13): what the image adds to the
+# controller's runtime needs, each checked against its expected value. Two modes (M6 decision 9):
 #
 #   --source-build   make rust-controller-image-check, on the runtime image it builds: identity,
 #                    with the image's binary held to the build stage's, exported with --target
@@ -30,8 +29,7 @@
 #                    trust roots.
 #
 #   identity    the image's binary, copied out with docker create and docker cp, is the Rust
-#               controller by testenv's identity check, and the Go image's binary is the Go one (and
-#               is refused as Rust: the negative control); it is static (no PT_INTERP); its sha256 is
+#               controller by testenv's identity check; it is static (no PT_INTERP); its sha256 is
 #               the build stage's binary's (--source-build) or the release asset's (--parity); the
 #               image's --version prints "controller <EXPECTED_VERSION>" (difference 37), and, with
 #               --parity, the running controller reports the same stamp (GET
@@ -39,16 +37,15 @@
 #   runtime     /healthz, /readyz and the SPA index answer; the process runs as 65532; the database
 #               on the /data volume survives a new container.
 #   zoneinfo    with maintenance.timezone Europe/Berlin, a 03:00 daily job's nextRun is the UTC
-#               instant of the next 03:00 Berlin wall time; under UTC it is 03:00Z. Both images must
-#               have the same outcome; if both refuse the zone, that is reported for finding 104.
+#               instant of the next 03:00 Berlin wall time; under UTC it is 03:00Z. A refused zone
+#               is a failure (finding 104).
 #   trust roots a container from a public TLS registry tag, collected by the Rust agent, is checked
 #               from inside the image with its own root store (no SSL_CERT_FILE, no mounted CA): the
-#               lookup must succeed with the digest the host resolves for the tag. Both images.
+#               lookup must succeed with the digest the host resolves for the tag.
 #
 # Inputs, from the environment (the make targets set them):
 #
-#   GO_CONTROLLER_IMAGE    the Go controller image reference (required)
-#   EXPECTED_VERSION       the version both images were stamped with (required)
+#   EXPECTED_VERSION       the version the image was stamped with (required)
 #   RUST_AGENT_BINARY      the Rust agent for the identity check, which also collects the
 #                          trust-roots container (required)
 #   RUST_CONTROLLER_IMAGE  --source-build: the Rust controller runtime image reference (required)
@@ -89,7 +86,6 @@ else
   asset=${RUST_CONTROLLER_ASSET:?RUST_CONTROLLER_ASSET is required}
   [[ -f ${asset} ]] || { printf 'image-check: RUST_CONTROLLER_ASSET %s does not exist\n' "${asset}" >&2; exit 1; }
 fi
-go_image=${GO_CONTROLLER_IMAGE:?GO_CONTROLLER_IMAGE is required}
 version=${EXPECTED_VERSION:?EXPECTED_VERSION is required}
 agent_binary=${RUST_AGENT_BINARY:?RUST_AGENT_BINARY is required}
 trust_image=${TRUST_IMAGE:-${DEFAULT_TRUST_IMAGE}}
@@ -179,14 +175,13 @@ extract() {
   docker rm -f "${name}" >/dev/null
 }
 
-# identity <impl> <binary>: testenv's identity check, in identity-only mode, on one binary.
+# identity <binary>: testenv's identity check, in identity-only mode, on one controller binary.
 identity() {
-  local implementation=$1 binary=$2
-  env RUNHOLD_TEST_IDENTITY_ONLY=true \
-    RUNHOLD_TEST_IMPL_CONTROLLER="${implementation}" RUNHOLD_TEST_CONTROLLER_BINARY="${binary}" \
-    RUNHOLD_TEST_IMPL_AGENT=rust RUNHOLD_TEST_AGENT_BINARY="${agent_binary}" \
+  local binary=$1
+  env RUNHOLD_TEST_IDENTITY_ONLY=true RUNHOLD_TEST_CONTROLLER_BINARY="${binary}" \
+    RUNHOLD_TEST_AGENT_BINARY="${agent_binary}" \
     cargo test --locked -q -p testenv --features integration --test integration \
-    >"${work}/identity-${implementation}.log" 2>&1
+    >"${work}/identity.log" 2>&1
 }
 
 # next_berlin_three: the UTC instant of the next 03:00 Europe/Berlin wall time after now.
@@ -214,24 +209,12 @@ next_utc_three() {
 # --- identity --------------------------------------------------------------------------------------
 
 rust_binary="${work}/rust-controller"
-go_binary="${work}/go-controller"
 extract "${rust_image}" "${rust_binary}"
-extract "${go_image}" "${go_binary}"
 
-if identity rust "${rust_binary}"; then
-  pass "the Rust image's binary is the Rust controller (testenv identity)"
+if identity "${rust_binary}"; then
+  pass "the image's binary is the Rust controller (testenv identity)"
 else
-  fail "the Rust image's binary is not the Rust controller: $(tail -n5 "${work}/identity-rust.log")"
-fi
-if identity go "${go_binary}"; then
-  pass "the Go image's binary is the Go controller (testenv identity)"
-else
-  fail "the Go image's binary is not the Go controller: $(tail -n5 "${work}/identity-go.log")"
-fi
-if identity rust "${go_binary}"; then
-  fail "the identity check took the Go image's binary for the Rust controller"
-else
-  pass "the identity check refuses the Go image's binary as the Rust controller"
+  fail "the image's binary is not the Rust controller: $(tail -n5 "${work}/identity.log")"
 fi
 
 if readelf -lW "${rust_binary}" | grep -q 'INTERP'; then
@@ -349,18 +332,7 @@ trust_check() {
 trust_name="${prefix}-trust-fixture"
 docker run -d --name "${trust_name}" "${trust_image}" sleep 3600 >/dev/null
 
-for label in rust go; do
-  image=${rust_image}
-  [[ ${label} == go ]] && image=${go_image}
-  trust_check "${image}" "${label}" || true
-done
-if [[ -s ${work}/digest-rust && -s ${work}/digest-go ]]; then
-  if [[ $(cat "${work}/digest-rust") == $(cat "${work}/digest-go") ]]; then
-    pass "both images resolved the same digest"
-  else
-    fail "the images resolved different digests"
-  fi
-fi
+trust_check "${rust_image}" rust || true
 
 rust_trust="${prefix}-rust-trust"
 if [[ -s ${work}/port-rust ]]; then
@@ -429,21 +401,17 @@ for zone in Europe/Berlin UTC; do
     before=$(next_berlin_three)
   fi
   rust_next=$(zone_outcome "${rust_image}" rust "${zone}")
-  go_next=$(zone_outcome "${go_image}" go "${zone}")
   if [[ ${zone} == UTC ]]; then
     after=$(next_utc_three)
   else
     after=$(next_berlin_three)
   fi
-  if [[ ${rust_next} != "${go_next}" ]]; then
-    fail "${zone}: the Rust image's nextRun is '${rust_next}', the Go image's '${go_next}'"
-  elif [[ ${rust_next} == refused* ]]; then
-    say "NOTE: ${zone}: both images refuse the zone (${rust_next}); record it on finding 104 for M6"
-    fail "${zone}: no zoneinfo in either image"
+  if [[ ${rust_next} == refused* ]]; then
+    fail "${zone}: the image refuses the zone (${rust_next}): no zoneinfo (finding 104)"
   elif [[ ${rust_next} == "${before}" || ${rust_next} == "${after}" ]]; then
-    pass "${zone}: a 0 3 * * * job's nextRun is ${rust_next} in both images"
+    pass "${zone}: a 0 3 * * * job's nextRun is ${rust_next}"
   else
-    fail "${zone}: nextRun is ${rust_next} in both images, want ${before}"
+    fail "${zone}: nextRun is ${rust_next}, want ${before}"
   fi
 done
 

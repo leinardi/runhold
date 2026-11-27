@@ -27,9 +27,7 @@ use std::time::Duration;
 use futures_util::SinkExt as _;
 use futures_util::stream::SplitSink;
 use runhold_protocol::go_json::{self, GoTime};
-use runhold_protocol::wire::{
-    Envelope, MessageType, PROTOCOL_VERSION_PING_PONG, PayloadError, PingPayload,
-};
+use runhold_protocol::wire::{Envelope, MessageType, PayloadError, PingPayload};
 use tokio::sync::{Mutex, mpsc};
 use tokio::time::{MissedTickBehavior, interval_at, sleep};
 use tokio_tungstenite::tungstenite::Message;
@@ -125,12 +123,6 @@ impl Hub {
                 biased;
                 () = session.done().cancelled() => return,
                 _ = ticks.tick() => {}
-            }
-            // A pre-v0.7 agent would discard the ping; one that said nothing yet is probed.
-            let (hello_seen, version) = session.hello();
-            if hello_seen && version < PROTOCOL_VERSION_PING_PONG {
-                missed = 0;
-                continue;
             }
             let sent_at = session.elapsed_nanos();
             let stamp = GoTime::utc(self.clock().now());

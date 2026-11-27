@@ -464,6 +464,27 @@ pub async fn update_agent_status(
     Ok(())
 }
 
+/// Sets the agent's last error alone, keeping its status: a refused hello's reason (M7 decision
+/// 1), written once the refused socket has closed.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn set_agent_last_error(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+    last_error: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE agents SET last_error = ? WHERE agent_id = ?",
+        last_error,
+        agent_id,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Refreshes the engine metadata of an enrolled agent, from a hello whose engine answered.
 ///
 /// # Errors

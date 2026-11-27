@@ -122,6 +122,18 @@ pub(crate) async fn safe_projector(db: &SqlitePool) -> Projector {
         .await
         .expect("seed coverage");
     }
+    // Every agent publishes its Compose declarations; this one's are complete and empty.
+    sqlx::query(
+        "INSERT INTO compose_declaration_coverage (agent_id, session_id, generation, complete, \
+         collected_at, updated_at) VALUES (?, ?, 1, 1, ?, ?)",
+    )
+    .bind(AGENT)
+    .bind(COVERED_SESSION)
+    .bind(&now)
+    .bind(&now)
+    .execute(db)
+    .await
+    .expect("seed compose declarations");
     let sessions = Arc::new(FakeSessions::default());
     sessions.set(AGENT, COVERED_SESSION);
     sessions.set_authority(AGENT);

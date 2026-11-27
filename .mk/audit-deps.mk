@@ -23,20 +23,14 @@ MK_LOCAL_AUDIT_DEPS_INCLUDED := 1
 # Local snippet (NOT part of make-common): check the dependencies this repository ships against
 # known vulnerabilities, with the tools their own ecosystems publish.
 #
-# What this is and is not. govulncheck is source-aware: it reports a vulnerable module only when
-# the build actually reaches the affected symbol, so it answers "is this repository exposed", not
-# "does a vulnerable version appear in the graph". npm audit is the opposite - it reads the
-# lockfile, so it answers the graph question for the frontend.
+# What this is and is not. npm audit reads the lockfile, so it answers "does a vulnerable version
+# appear in the graph" for the frontend; cargo-deny (rust-deny, rust.mk) answers the same question
+# for the Rust workspace from Cargo.lock, against the RustSec advisory database.
 #
-# Both need the network, and govulncheck over every package is far too slow to run on every Go
-# change. The pre-commit hooks run these same targets, but only when the dependency files
-# themselves change; this target is the one that is run deliberately, and it is a mandatory step of
-# the milestone health audit and of the go-public checklist rather than something to remember.
-#
-# The version is pinned so two runs mean the same thing. Bump it deliberately.
-
-GOVULNCHECK_VERSION ?= v1.8.0
-GOVULNCHECK        ?= golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+# Both need the network. The pre-commit hooks run these same targets, but only when the dependency
+# files themselves change; this target is the one that is run deliberately, and it is a mandatory
+# step of the milestone health audit and of the go-public checklist rather than something to
+# remember.
 
 # The level at which npm audit fails. high and above is what gets acted on; a moderate advisory in
 # a build-time devDependency is not worth failing a commit over.
@@ -48,13 +42,7 @@ NPM_AUDIT_LEVEL ?= high
 NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
 
 .PHONY: audit-deps
-audit-deps: audit-deps-go audit-deps-web audit-deps-scripts rust-deny ## Scan Go, web and Rust dependencies for known vulnerabilities (network required)
-
-.PHONY: audit-deps-go
-# -test: test packages are entry points too, so a vulnerable API reached only from a test is still
-# reported.
-audit-deps-go: ## Run the pinned govulncheck over every Go package, tests included
-	$(GO) run $(GOVULNCHECK) -test ./...
+audit-deps: audit-deps-web audit-deps-scripts rust-deny ## Scan web and Rust dependencies for known vulnerabilities (network required)
 
 .PHONY: audit-deps-web
 audit-deps-web: ## Run npm audit for the web workspace, with the accepted advisories applied

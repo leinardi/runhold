@@ -378,6 +378,21 @@ async fn agent_offline_flap_suppression() {
     notifier.stop().await;
 }
 
+/// A refused hello's announcement (`agent.status_changed` with the stored `offline` status
+/// unchanged, finding 248) is not a transition: it starts no `agent.offline` alert.
+#[tokio::test(start_paused = true)]
+async fn a_row_change_starts_no_offline_alert() {
+    let bus = Bus::new();
+    let webhook = FakeChannel::webhook();
+    let notifier = flapping(&bus, &webhook, Duration::from_millis(500));
+
+    bus.publish(&crate::hub::agent_row_changed("agent-1", "offline"));
+
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert!(webhook.received().is_empty());
+    notifier.stop().await;
+}
+
 /// Go: `TestNotifier_RevocationCancelsAPendingOfflineAlert`
 #[tokio::test(start_paused = true)]
 async fn revocation_cancels_a_pending_offline_alert() {

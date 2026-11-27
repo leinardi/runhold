@@ -17,13 +17,14 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! A scripted protocol-5 agent: it enrolls through the API, connects to
+//! A scripted protocol-1 agent: it enrolls through the API, connects to
 //! `/api/agents/connect` with its `agentId:token` bearer, and sends what a test tells it to,
 //! built from the Go reference envelopes in `testenv/fixtures/wire/message/`. It answers every
 //! `ping` with a `pong` under the ping's envelope id, as the Go agent does
 //! (`internal/transport/agent/client.go`, `handlePing`), and records every envelope it receives.
 
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures_util::SinkExt as _;
 use futures_util::stream::{SplitSink, StreamExt as _};
@@ -37,6 +38,8 @@ use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame as WsCloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use crate::Error;
@@ -55,7 +58,17 @@ pub struct FakeAgent {
     pub enrollment: Enrollment,
     sink: Arc<tokio::sync::Mutex<Sink>>,
     received: Arc<Mutex<Vec<Value>>>,
+    close_frame: Arc<Mutex<Option<CloseFrame>>>,
     reader: JoinHandle<()>,
+}
+
+/// The close frame the controller ended the session with: its code and reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloseFrame {
+    /// The close code; 1008 for a refused hello.
+    pub code: u16,
+    /// The reason.
+    pub reason: String,
 }
 
 impl std::fmt::Debug for FakeAgent {
@@ -107,7 +120,7 @@ fn fixture_payload(fixture: &str) -> Result<Map<String, Value>, Error> {
     }
 }
 
-/// The `hello` a Go agent on `hostname` sends: the reference payload (protocol 5, every field
+/// The `hello` an agent on `hostname` sends: the reference payload (protocol 1, every field
 /// present), with the values a healthy Linux agent outside a Swarm reports in place of the
 /// generator's field names.
 ///
@@ -228,10 +241,22 @@ impl FakeAgent {
         let (sink, mut stream) = socket.split();
         let sink = Arc::new(tokio::sync::Mutex::new(sink));
         let received = Arc::new(Mutex::new(Vec::new()));
+        let close_frame = Arc::new(Mutex::new(None));
         let reader = {
-            let (sink, received) = (Arc::clone(&sink), Arc::clone(&received));
+            let (sink, received, close_frame) = (
+                Arc::clone(&sink),
+                Arc::clone(&received),
+                Arc::clone(&close_frame),
+            );
             tokio::spawn(async move {
                 while let Some(Ok(message)) = stream.next().await {
+                    if let Message::Close(Some(frame)) = &message {
+                        *close_frame.lock().unwrap_or_else(PoisonError::into_inner) =
+                            Some(CloseFrame {
+                                code: u16::from(frame.code),
+                                reason: frame.reason.as_str().to_owned(),
+                            });
+                    }
                     let Message::Text(text) = message else {
                         continue;
                     };
@@ -258,6 +283,7 @@ impl FakeAgent {
             enrollment,
             sink,
             received,
+            close_frame,
             reader,
         })
     }
@@ -278,6 +304,18 @@ impl FakeAgent {
     /// See [`FakeAgent::send`].
     pub async fn hello(&self, hostname: &str) -> Result<(), Error> {
         self.send("hello", &hello_payload(hostname)?).await
+    }
+
+    /// Sends the `hello` of an agent on `hostname` that speaks `protocol_version`: the
+    /// controller refuses any but 1, with a 1008 close frame naming the version.
+    ///
+    /// # Errors
+    ///
+    /// See [`FakeAgent::send`].
+    pub async fn hello_at(&self, hostname: &str, protocol_version: i64) -> Result<(), Error> {
+        let mut payload = hello_payload(hostname)?;
+        payload["protocolVersion"] = Value::from(protocol_version);
+        self.send("hello", &payload).await
     }
 
     /// Sends the reference heartbeat.
@@ -308,6 +346,50 @@ impl FakeAgent {
             .clone()
     }
 
+    /// The close frame the controller sent, once it has.
+    #[must_use]
+    pub fn close_frame(&self) -> Option<CloseFrame> {
+        self.close_frame
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Whether the socket has closed: the reader stops at the end of the stream.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.reader.is_finished()
+    }
+
+    /// Closes the socket with 1000, as the agent does on shutdown, and returns the close frame the
+    /// controller answered with.
+    ///
+    /// # Errors
+    ///
+    /// The close could not be sent, or the socket ended within `wait` without an answer: the
+    /// controller dropped the connection instead of completing the handshake (1006).
+    pub async fn close_normally(self, wait: Duration) -> Result<CloseFrame, Error> {
+        let frame = WsCloseFrame {
+            code: CloseCode::Normal,
+            reason: "".into(),
+        };
+        self.sink
+            .lock()
+            .await
+            .send(Message::Close(Some(frame)))
+            .await
+            .map_err(|error| Error::new(format!("send the close: {error}")))?;
+        let mut reader = self.reader;
+        if tokio::time::timeout(wait, &mut reader).await.is_err() {
+            reader.abort();
+        }
+        self.close_frame
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .ok_or_else(|| Error::new("the controller did not answer the close"))
+    }
+
     /// Closes the socket.
     pub async fn close(self) {
         let _ = self.sink.lock().await.close().await;
@@ -335,12 +417,13 @@ mod tests {
         }
     }
 
-    /// The payloads come from the Go reference envelopes: the hello speaks protocol 5.
+    /// The payloads come from the Go reference envelopes: the hello speaks the controller's
+    /// protocol, version 1 since the reset (difference 9).
     #[test]
     fn payloads_come_from_the_go_fixtures() {
         let hello = hello_payload("manager-0").unwrap();
         assert_eq!(hello["hostname"], "manager-0");
-        assert_eq!(hello["protocolVersion"], 5);
+        assert_eq!(hello["protocolVersion"], 1);
         assert!(heartbeat_payload().unwrap().is_object());
         let snapshot = inventory_snapshot_payload().unwrap();
         assert!(snapshot["collectedAt"].as_str().unwrap().ends_with('Z'));
