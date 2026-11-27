@@ -29,7 +29,11 @@
 //!   static release binaries are built for;
 //! - the Node line: the controller's web stage, the Node types, `release.yaml`'s `NODE_LINE` and
 //!   every setup-node step, with Dependabot's caps on the node image and the Node types one line
-//!   above it.
+//!   above it;
+//! - zig and cargo-zigbuild, each one version: `.mk/rust-release.mk`'s (make-common's, read and
+//!   never edited here), every Dockerfile's `ARG` and every setup-zigbuild step of `ci.yaml` and
+//!   `release.yaml`, so the static binaries CI, the release and the images build link the same
+//!   bytes.
 //!
 //! `ShellCheck` is `workflows.rs`'s. The pin is rust-common's `repo_meta::toolchain::one_value`;
 //! each check is a function of the text, so each is also run on an in-memory copy built to break
@@ -51,6 +55,7 @@ const DOCKERFILES: [&str; 3] = [
 /// The Dockerfile whose web stage builds the SPA on the Node line.
 const WEB_DOCKERFILE: &str = "deployments/docker/controller.Dockerfile";
 const RELEASE: &str = ".github/workflows/release.yaml";
+const CI: &str = ".github/workflows/ci.yaml";
 const DEPENDABOT: &str = ".github/dependabot.yml";
 const WEB_MANIFEST: &str = "web/package.json";
 /// `release.yaml`'s Node line.
@@ -494,5 +499,206 @@ fn the_node_line_controls_fail() {
             !node_line_problems(&files, &broken).is_empty(),
             "a setup-node step on {what}"
         );
+    }
+}
+
+/// make-common's release make file, which pins zig and cargo-zigbuild for every static build.
+const RUST_RELEASE_MK: &str = ".mk/rust-release.mk";
+/// The workflows that install zig and cargo-zigbuild for the static builds.
+const ZIGBUILD_WORKFLOWS: [&str; 2] = [CI, RELEASE];
+/// The composite action those workflows install both tools with.
+const SETUP_ZIGBUILD: &str = "leinardi/gh-composite-actions/setup-zigbuild";
+
+/// One tool of the static builds, by the name each source gives its version.
+#[derive(Clone, Copy, Debug)]
+struct ZigbuildTool {
+    name: &'static str,
+    make_variable: &'static str,
+    dockerfile_arg: &'static str,
+    action_input: &'static str,
+}
+
+const ZIGBUILD_TOOLS: [ZigbuildTool; 2] = [
+    ZigbuildTool {
+        name: "zig",
+        make_variable: "RUST_RELEASE_ZIG_VERSION",
+        dockerfile_arg: "ZIG_VERSION",
+        action_input: "zig-version",
+    },
+    ZigbuildTool {
+        name: "cargo-zigbuild",
+        make_variable: "RUST_RELEASE_CARGO_ZIGBUILD_VERSION",
+        dockerfile_arg: "CARGO_ZIGBUILD_VERSION",
+        action_input: "cargo-zigbuild-version",
+    },
+];
+
+/// The texts zig and cargo-zigbuild are pinned in.
+#[derive(Clone)]
+struct ZigbuildFiles {
+    make: String,
+    dockerfiles: Vec<(&'static str, String)>,
+    workflows: Vec<(&'static str, String)>,
+}
+
+impl ZigbuildFiles {
+    fn read() -> Self {
+        Self {
+            make: read(RUST_RELEASE_MK),
+            dockerfiles: DOCKERFILES.iter().map(|file| (*file, read(file))).collect(),
+            workflows: ZIGBUILD_WORKFLOWS
+                .iter()
+                .map(|file| (*file, read(file)))
+                .collect(),
+        }
+    }
+}
+
+/// What is wrong with one tool's pin: `rust-release.mk` sets it, every Dockerfile declares it as
+/// an `ARG` default, each workflow has a setup-zigbuild step and every such step passes it, and
+/// all of them are one value.
+fn zigbuild_problems(tool: ZigbuildTool, files: &ZigbuildFiles) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    let mut values = Vec::new();
+    match toolchain::make_value(&files.make, tool.make_variable) {
+        Some(value) => values.push(PinValue::new(&value, RUST_RELEASE_MK)),
+        None => problems.push(Problem::at(
+            RUST_RELEASE_MK,
+            format!("does not set {}", tool.make_variable),
+        )),
+    }
+    for (file, text) in &files.workflows {
+        let document = match yaml::parse(file, text) {
+            Ok(document) => document,
+            Err(problem) => {
+                problems.push(problem);
+                continue;
+            }
+        };
+        let steps: Vec<ActionStep> = yaml::action_steps(file, &document)
+            .into_iter()
+            .filter(|step| step.action == SETUP_ZIGBUILD)
+            .collect();
+        if steps.is_empty() {
+            problems.push(Problem::at(
+                *file,
+                format!("has no {SETUP_ZIGBUILD} step; the check would compare nothing there"),
+            ));
+        }
+        for step in steps {
+            match step.with.get(tool.action_input) {
+                Some(value) => values.push(PinValue::new(value, file)),
+                None => problems.push(Problem::at(
+                    *file,
+                    format!("a {SETUP_ZIGBUILD} step passes no {}", tool.action_input),
+                )),
+            }
+        }
+    }
+    let arg = format!(r"(?m)^ARG {}=(\S+)\s*$", regex::escape(tool.dockerfile_arg));
+    let sources: Vec<PinSource> = files
+        .dockerfiles
+        .iter()
+        .map(|(file, text)| PinSource::new(file, text, &arg))
+        .collect();
+    problems.extend(toolchain::one_value(tool.name, &sources, &values));
+    problems
+}
+
+/// The version `rust-release.mk` pins for `tool`.
+fn zigbuild_pin(tool: ZigbuildTool, files: &ZigbuildFiles) -> String {
+    toolchain::make_value(&files.make, tool.make_variable)
+        .unwrap_or_else(|| panic!("{RUST_RELEASE_MK} does not set {}", tool.make_variable))
+}
+
+/// Decision 8 of the M7 run (docs/rust-port.md): zig and cargo-zigbuild are each one version
+/// across make-common's release make file, the Dockerfiles and the workflows.
+#[test]
+fn zig_and_cargo_zigbuild_are_one_value() {
+    let files = ZigbuildFiles::read();
+    let problems: Vec<Problem> = ZIGBUILD_TOOLS
+        .into_iter()
+        .flat_map(|tool| zigbuild_problems(tool, &files))
+        .collect();
+    assert!(problems.is_empty(), "{}", report(&problems));
+}
+
+/// The controls: for each tool, another version planted in `rust-release.mk`, in each
+/// Dockerfile and in each workflow is a mismatch, and a source that drops the pin is found.
+#[test]
+fn the_zigbuild_controls_fail() {
+    const OTHER: &str = "99.0.0";
+    let files = ZigbuildFiles::read();
+    for tool in ZIGBUILD_TOOLS {
+        assert!(
+            zigbuild_problems(tool, &files).is_empty(),
+            "the baseline for {}",
+            tool.name
+        );
+        let pin = zigbuild_pin(tool, &files);
+        assert_ne!(pin, OTHER, "the planted version must differ from the pin");
+        let make_line = format!("{} ?= {pin}", tool.make_variable);
+        let arg_line = format!("ARG {}={pin}\n", tool.dockerfile_arg);
+        let input_line = format!("{}: {pin}\n", tool.action_input);
+
+        let mut mismatches: Vec<(String, ZigbuildFiles)> = Vec::new();
+        let mut copy = files.clone();
+        copy.make = mutated(
+            &copy.make,
+            &make_line,
+            &format!("{} ?= {OTHER}", tool.make_variable),
+        );
+        mismatches.push((RUST_RELEASE_MK.to_owned(), copy));
+        for index in 0..files.dockerfiles.len() {
+            let mut copy = files.clone();
+            let (file, text) = &mut copy.dockerfiles[index];
+            *text = mutated(
+                text,
+                &arg_line,
+                &format!("ARG {}={OTHER}\n", tool.dockerfile_arg),
+            );
+            mismatches.push(((*file).to_owned(), copy));
+        }
+        for index in 0..files.workflows.len() {
+            let mut copy = files.clone();
+            let (file, text) = &mut copy.workflows[index];
+            *text = mutated(
+                text,
+                &input_line,
+                &format!("{}: {OTHER}\n", tool.action_input),
+            );
+            mismatches.push(((*file).to_owned(), copy));
+        }
+        for (file, copy) in &mismatches {
+            let problems = repo_meta::strings(&zigbuild_problems(tool, copy));
+            assert!(
+                problems
+                    .iter()
+                    .any(|problem| problem.contains("is not one value") && problem.contains(OTHER)),
+                "{} {OTHER} planted in {file}: want a mismatch, got {problems:?}",
+                tool.name
+            );
+        }
+
+        let mut dropped: Vec<(&str, ZigbuildFiles)> = Vec::new();
+        let mut copy = files.clone();
+        copy.make = mutated(&copy.make, &make_line, "");
+        dropped.push(("the make variable", copy));
+        let mut copy = files.clone();
+        copy.dockerfiles[0].1 = mutated(&copy.dockerfiles[0].1, &arg_line, "");
+        dropped.push(("a Dockerfile ARG", copy));
+        let mut copy = files.clone();
+        copy.workflows[0].1 = mutated(&copy.workflows[0].1, &input_line, "");
+        dropped.push(("a step input", copy));
+        let mut copy = files.clone();
+        copy.workflows[1].1 = copy.workflows[1].1.replace(SETUP_ZIGBUILD, "example/other");
+        dropped.push(("the setup-zigbuild step", copy));
+        for (what, copy) in &dropped {
+            assert!(
+                !zigbuild_problems(tool, copy).is_empty(),
+                "{}: dropping {what} found nothing",
+                tool.name
+            );
+        }
     }
 }
