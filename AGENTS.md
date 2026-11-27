@@ -53,6 +53,8 @@ make sqlx-prepare          # regenerate .sqlx/ after a query or migration change
 make rust-test-integration # the black-box suite on the built binaries (Docker; RUN=Test filters)
 make rust-test-testenv     # the harness library's unit tests (no Docker)
 make image-build-test      # build the prebuilt images from dist/ and test them (Docker)
+make image-test-controls   # the image tiers' negative controls, after image-build-test (Docker)
+make image-source-check    # the controller's runtime image against its build stage (Docker)
 make audit-deps            # cargo-deny + npm audit (network)
 make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
@@ -158,7 +160,8 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 2. After editing `api/openapi.yaml`, run `make api-types`, then `make verify-web`.
 3. After touching `crates/runhold-docker`, `crates/runhold-agent`, the controller's agent hub
    (`hub/`), `crates/runhold-protocol/src/wire` or `testenv/`, run `make rust-test-integration`.
-4. After touching a Dockerfile, run `make image-build-test`.
+4. After touching a Dockerfile, run `make image-build-test`, and `make image-source-check` for
+   the controller's.
 5. After a dependency change, run `make audit-deps`.
 6. Docs wrap at 100 columns.
 7. Demo parity, parity triage and QA rounds are on demand, through their skills.

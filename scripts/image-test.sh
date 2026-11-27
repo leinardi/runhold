@@ -32,12 +32,21 @@
 #   full     CI's amd64 test, host platform only: reduced, plus a refused command line (-version)
 #            exits 2 and a config problem (an unknown key) exits 1, as the binaries define them;
 #            then per image:
-#            controller     the SPA (/ and every script and stylesheet it links) is served; the
-#                           process runs as 65532; a hardened run (read-only root,
-#                           no-new-privileges, every capability dropped) on a fresh volume becomes
-#                           healthy, and its database outlives the container; an explicit
-#                           RUNHOLD_DB__PATH is honoured; a stop (SIGTERM) exits 0. The volume and
-#                           path checks are test/image's three Go tests.
+#            controller     identity: testenv's identity check (testenv/src/identity.rs) holds the
+#                           image's binary to the Rust controller and IMAGE_TEST_AGENT_BINARY to the
+#                           Rust agent. Then the SPA (/ and every script and stylesheet it links) is
+#                           served; the process runs as 65532; a hardened run (read-only root,
+#                           no-new-privileges, every capability dropped) on a fresh volume answers
+#                           /healthz and /readyz, reports the stamped version (GET
+#                           /api/controller/status), and its database outlives the container; an
+#                           explicit RUNHOLD_DB__PATH is honoured; a stop (SIGTERM) exits 0.
+#                           zoneinfo: with maintenance.timezone Europe/Berlin, a 03:00 daily job's
+#                           nextRun is the UTC instant of the next 03:00 Berlin wall time, and
+#                           03:00Z under UTC; a refused zone fails (finding 104). trust roots: the
+#                           agent asset collects a container of a public ghcr.io tag (TRUST_IMAGE)
+#                           from the host's engine, and the controller looks the tag up through the
+#                           image's own root store (no SSL_CERT_FILE, no mounted CA), to the digest
+#                           the host resolves.
 #            agent          beside the prebuilt controller (IMAGE_TEST_CONTROLLER_IMAGE) on a
 #                           private network: without the Docker socket it enrolls with a bootstrap
 #                           token and is listed degraded with a Docker error, with the socket it is
@@ -49,15 +58,25 @@
 # The file-level checks of the reduced tier run before anything is started, so a binary that is
 # not static fails as one, not as a container that does not start.
 #
+# --source-build DOCKERFILE (make image-source-check) tests the controller's local runtime image
+# (make docker-build-controller) instead of a prebuilt one, in the smoke or reduced tier and on the
+# host's platform: the expected binary is not a release asset but the one the Dockerfile's build
+# stage exports with --target build from the same inputs (the version build argument), so the
+# runtime image's binary is held to its own build stage byte for byte. Never on a prebuilt image,
+# which the tiers hold to dist/.
+#
 # Usage:
 #   scripts/image-test.sh --tier smoke|reduced|full --image IMAGE --platform os/arch \
 #     --binary FILE --expect-version "VERSION COMMIT DATE"
+#   scripts/image-test.sh --tier smoke|reduced --source-build DOCKERFILE --image IMAGE \
+#     --platform os/arch --expect-version "VERSION COMMIT DATE"
 #
 # IMAGE must be in the local image store for PLATFORM, and its repository name must end in
 # controller, agent or agent-compose, which selects its IMAGES row. The full tier of an agent image
 # needs IMAGE_TEST_CONTROLLER_IMAGE, a prebuilt controller image of the same platform, in the
-# environment. Everything it starts carries this run's prefix and is removed on exit, whatever the
-# outcome. Needs docker, curl, jq, sha256sum, tar and readelf.
+# environment, and the controller's needs IMAGE_TEST_AGENT_BINARY, the host platform's agent release
+# asset, and cargo (the identity check). Everything it starts carries this run's prefix and is
+# removed on exit, whatever the outcome. Needs docker, curl, jq, sha256sum, tar and readelf.
 
 set -euo pipefail
 # readelf and tar print in the C locale, the one the checks below read.
@@ -70,6 +89,12 @@ readonly UNKNOWN_KEY=RUNHOLD_IMAGE_TEST_UNKNOWN
 readonly SPA_MOUNT='<div id="app"></div>'
 readonly SOURCE_LABEL=https://github.com/leinardi/runhold
 readonly LICENSES_LABEL=GPL-3.0-only
+# How long the agent may take to report the trust-roots container.
+readonly COLLECT_TIMEOUT_S=120
+# A small multi-platform tag on ghcr.io, a TLS registry with anonymous pulls, that moves rarely. Not
+# a semver tag, which is semver-pinned and looks nothing up, and not a digest reference, which is
+# pinned (finding 209): the expected digest is the one the host resolves for the tag.
+readonly TRUST_IMAGE=ghcr.io/containerd/busybox:latest
 
 # One row per image, as its Dockerfile's base stage writes it: kind | binary | user | volumes |
 # exposed ports | health check | title label | description label. The entrypoint is
@@ -98,10 +123,11 @@ pass() {
   echo "image-test: ok: $*"
 }
 
-tier="" image="" platform="" binary="" expect_version=""
+tier="" image="" platform="" binary="" expect_version="" source_dockerfile=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --tier) tier="${2:-}" ;;
+    --source-build) source_dockerfile="${2:-}" ;;
     --image) image="${2:-}" ;;
     --platform) platform="${2:-}" ;;
     --binary) binary="${2:-}" ;;
@@ -116,8 +142,16 @@ case "${tier}" in
   full) level=3 ;;
   *) usage ;;
 esac
-[[ -n ${image} && -n ${platform} && -n ${binary} && -n ${expect_version} ]] || usage
-[[ -f ${binary} ]] || die "the release asset ${binary} does not exist"
+[[ -n ${image} && -n ${platform} && -n ${expect_version} ]] || usage
+if [[ -n ${source_dockerfile} ]]; then
+  # The build stage's export takes the release asset's place, so no --binary is handed.
+  [[ -z ${binary} ]] || usage
+  ((level <= 2)) || die "the source build runs the smoke or reduced tier, not ${tier}"
+  [[ -f ${source_dockerfile} ]] || die "the Dockerfile ${source_dockerfile} does not exist"
+else
+  [[ -n ${binary} ]] || usage
+  [[ -f ${binary} ]] || die "the release asset ${binary} does not exist"
+fi
 read -r want_version want_commit want_date extra <<<"${expect_version}"
 [[ -n ${want_date:-} && -z ${extra:-} ]] ||
   die "--expect-version takes \"VERSION COMMIT DATE\", got '${expect_version}'"
@@ -130,6 +164,10 @@ host_platform="linux/$(uname -m | sed 's/^x86_64$/amd64/; s/^aarch64$/arm64/')"
 # image.mk refuses a foreign full tier before its build; this is the same lock for a direct call.
 if ((level >= 3)) && [[ ${platform} != "${host_platform}" ]]; then
   die "the full tier runs on the host's platform (${host_platform}), not ${platform}"
+fi
+# The build stage is built for the builder's own platform, the host's.
+if [[ -n ${source_dockerfile} && ${platform} != "${host_platform}" ]]; then
+  die "the source build runs on the host's platform (${host_platform}), not ${platform}"
 fi
 
 # --- The image's row ---------------------------------------------------------------------------
@@ -146,6 +184,8 @@ case "${repository}" in
   *controller) kind=controller ;;
   *) die "the image repository ${repository} names no controller, agent or agent-compose" ;;
 esac
+[[ -z ${source_dockerfile} || ${kind} == controller ]] ||
+  die "the source build is the controller's, not ${kind}'s"
 row="$(awk -F'|' -v kind="${kind}" '{ k = $1; gsub(/^ +| +$/, "", k) } k == kind' <<<"${IMAGES}")"
 [[ -n ${row} ]] || die "no IMAGES row for ${kind}"
 IFS='|' read -r _ want_bin want_user want_volumes want_ports want_health want_title want_description <<<"${row}"
@@ -166,7 +206,12 @@ binary_path="usr/local/bin/${want_bin}"
 prefix="rhimgtest-$$"
 work="$(mktemp -d)"
 pulled=()
+agent_pid=""
 cleanup() {
+  if [[ -n ${agent_pid} ]]; then
+    kill "${agent_pid}" 2>/dev/null || true
+    wait "${agent_pid}" 2>/dev/null || true
+  fi
   # By the run's prefix, not by a list: a container made inside a command substitution is made by a
   # subshell, whose list the parent never sees.
   local -a ids
@@ -208,13 +253,25 @@ tar -xf "${work}/rootfs.tar" -C "${work}/rootfs" "${binary_path}" ||
   die "the image has no /${binary_path}"
 extracted="${work}/rootfs/${binary_path}"
 
+if [[ -n ${source_dockerfile} ]]; then
+  # The stage the runtime target copies its binary from, exported with the build argument it is
+  # compiled with; the stamps the labels carry do not reach it.
+  binary="${work}/build-stage-controller"
+  docker buildx build --quiet --target build --build-arg "VERSION=${want_version}" \
+    --output type=tar,dest=- -f "${source_dockerfile}" "${repo_root}" |
+    tar -xO out/controller >"${binary}" ||
+    die "the build stage of ${source_dockerfile} exported no out/controller"
+  expected="the build stage's out/controller"
+else
+  expected="the release asset ${binary}"
+fi
 want_sum="$(sha256sum "${binary}")"
 want_sum="${want_sum%% *}"
 got_sum="$(sha256sum "${extracted}")"
 got_sum="${got_sum%% *}"
 [[ ${got_sum} == "${want_sum}" ]] ||
-  die "/${binary_path} in the image is sha256 ${got_sum}, the release asset ${binary} is ${want_sum}"
-pass "/${binary_path} is the release asset (sha256 ${got_sum})"
+  die "/${binary_path} in the image is sha256 ${got_sum}, ${expected} is ${want_sum}"
+pass "/${binary_path} is ${expected} (sha256 ${got_sum})"
 
 # --- reduced: the binary as a file ----------------------------------------------------------------
 
@@ -359,9 +416,11 @@ await_get() {
   die "${path} of ${name} did not answer within ${TIMEOUT_S} s"
 }
 
+# api <port> <method> <path> [curl options...]
 api() {
   local port="$1" method="$2" path="$3"
-  curl -fsS --max-time 30 -X "${method}" -H 'X-Runhold-CSRF: 1' "http://127.0.0.1:${port}${path}"
+  shift 3
+  curl -fsS --max-time 60 -X "${method}" -H 'X-Runhold-CSRF: 1' "$@" "http://127.0.0.1:${port}${path}"
 }
 
 # stop_cleanly <name>: docker stop sends SIGTERM; the process must exit 0 within the grace period.
@@ -381,13 +440,21 @@ data_files() {
 # --- full: the controller --------------------------------------------------------------------------------
 
 check_controller() {
-  local port assets asset count=0 uids uid before after secure deadline
+  local port assets asset count=0 uids uid before after secure deadline reported
   # The posture the image is built for: it needs no capability and writes only to its volume.
   docker volume create "${prefix}-data" >/dev/null
   port="$(start_controller hardened "${image}" -v "${prefix}-data:/data" \
     --read-only --security-opt no-new-privileges:true --cap-drop ALL)"
   await_get hardened "${port}" /healthz "${work}/healthz"
-  pass "a hardened run (read-only root, no-new-privileges, every capability dropped) on a fresh volume becomes healthy"
+  await_get hardened "${port}" /readyz "${work}/readyz"
+  pass "a hardened run (read-only root, no-new-privileges, every capability dropped) on a fresh volume answers /healthz and /readyz"
+
+  # The stamp the running controller reports is a second source, beside --version.
+  reported="$(api "${port}" GET /api/controller/status | jq -r .version)" ||
+    die "GET /api/controller/status failed"
+  [[ ${reported} == "${want_version}" ]] ||
+    die "the running controller reports the version '${reported}', want '${want_version}'"
+  pass "the running controller reports the stamped version ${reported}"
 
   await_get hardened "${port}" / "${work}/index.html"
   grep -qF "${SPA_MOUNT}" "${work}/index.html" ||
@@ -451,6 +518,114 @@ check_controller() {
     die "a database was created at the image's default path despite RUNHOLD_DB__PATH"
   fi
   pass "an explicit RUNHOLD_DB__PATH is honoured (/data/instance-b.db, none at the default)"
+}
+
+# --- full: the controller's identity, zoneinfo and trust roots -------------------------------------
+
+# testenv's identity check, in identity-only mode: each binary must refuse -help with its own role's
+# answer, byte for byte, so a stale or swapped binary cannot pass for the controller or the agent.
+check_identity() {
+  if ! (cd "${repo_root}" && env RUNHOLD_TEST_IDENTITY_ONLY=true \
+    RUNHOLD_TEST_CONTROLLER_BINARY="${extracted}" RUNHOLD_TEST_AGENT_BINARY="${agent_binary}" \
+    cargo test --locked -q -p testenv --features integration --test integration) \
+    >"${work}/identity.log" 2>&1; then
+    die "identity: testenv refuses the image's binary or the agent ${agent_binary}: $(grep -m1 'identity: ' "${work}/identity.log" || tail -n 3 "${work}/identity.log")"
+  fi
+  pass "identity: the image's binary is the Rust controller and ${agent_binary} the Rust agent (testenv)"
+}
+
+# next_three <zone> <epoch>: the UTC instant of the first 03:00 wall time in <zone> after <epoch>.
+next_three() {
+  local zone="$1" now="$2" offset day candidate
+  for offset in 0 1 2; do
+    day="$(TZ="${zone}" date -d "@$((now + offset * 86400))" +%F)"
+    candidate="$(TZ="${zone}" date -d "${day} 03:00" +%s)"
+    if ((candidate > now)); then
+      date -u -d "@${candidate}" +%Y-%m-%dT%H:%M:%SZ
+      return
+    fi
+  done
+}
+
+# The digest refresh job, scheduled at 03:00 daily in maintenance.timezone, must next fire at the
+# zone's 03:00 as a UTC instant: the zone is read from the image's own zoneinfo, and a missing zone
+# is refused at startup (finding 104).
+check_zoneinfo() {
+  local zone name port before after next deadline
+  for zone in Europe/Berlin UTC; do
+    name="zone-${zone//\//-}"
+    before="$(next_three "${zone}" "$(date +%s)")"
+    port="$(start_controller "${name}" "${image}" -e "RUNHOLD_MAINTENANCE__TIMEZONE=${zone}" \
+      -e RUNHOLD_MAINTENANCE__DIGEST_REFRESH__ENABLED=true \
+      -e 'RUNHOLD_MAINTENANCE__DIGEST_REFRESH__SCHEDULE=0 3 * * *')"
+    deadline=$((SECONDS + TIMEOUT_S))
+    until curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${port}/healthz" 2>/dev/null; do
+      running "${name}" ||
+        die "zoneinfo: ${zone}: the controller refuses the zone: $(docker logs "${prefix}-${name}" 2>&1 | tail -n 3)"
+      ((SECONDS < deadline)) || die "zoneinfo: ${zone}: /healthz did not answer within ${TIMEOUT_S} s"
+      sleep 1
+    done
+    next="$(api "${port}" GET /api/jobs | jq -r '.items[] | select(.schedule == "0 3 * * *") | .nextRun')" ||
+      die "zoneinfo: ${zone}: GET /api/jobs failed"
+    after="$(next_three "${zone}" "$(date +%s)")"
+    # The next fire can move on between the two reads when 03:00 passes during the check.
+    [[ ${next} == "${before}" || ${next} == "${after}" ]] ||
+      die "zoneinfo: ${zone}: a 0 3 * * * job's nextRun is '${next}', want ${before}"
+    pass "zoneinfo: ${zone}: a 0 3 * * * job's nextRun is ${next}"
+    docker rm -f "${prefix}-${name}" >/dev/null
+  done
+}
+
+# The agent asset, on the host, collects the host's engine into a controller of the image, which
+# then looks TRUST_IMAGE up with its own root store: the lookup must succeed, with the digest the
+# host resolves for the tag (the index digest of a multi-platform tag, finding 209).
+check_trust_roots() {
+  local port ref="" deadline attempt expected row="" state got
+  if ! docker image inspect "${TRUST_IMAGE}" >/dev/null 2>&1; then
+    docker pull -q "${TRUST_IMAGE}" >/dev/null
+    pulled+=("${TRUST_IMAGE}")
+  fi
+  docker run -d --name "${prefix}-trust-fixture" "${TRUST_IMAGE}" sleep 3600 >/dev/null
+  port="$(start_controller trust "${image}")"
+  await_get trust "${port}" /healthz "${work}/healthz"
+  mkdir "${work}/agent"
+  env -i PATH="${PATH}" HOME="${work}" RUNHOLD_LOG__LEVEL=info \
+    RUNHOLD_CONTROLLER__URL="ws://127.0.0.1:${port}" RUNHOLD_CONTROLLER__BOOTSTRAP_TOKEN="${TOKEN}" \
+    RUNHOLD_DATA_DIR="${work}/agent" "${agent_binary}" >"${work}/agent.log" 2>&1 &
+  agent_pid=$!
+  deadline=$((SECONDS + COLLECT_TIMEOUT_S))
+  while ((SECONDS < deadline)); do
+    ref="$(api "${port}" GET '/api/images?limit=500' 2>/dev/null |
+      jq -r --arg repo "${TRUST_IMAGE%:*}" \
+        '(.items // [])[] | select((.registry + "/" + .repository) == $repo or .repository == $repo) | .imageRef' |
+      head -n1)" || ref=""
+    [[ -n ${ref} ]] && break
+    sleep 2
+  done
+  [[ -n ${ref} ]] ||
+    die "trust roots: the agent did not report ${TRUST_IMAGE} within ${COLLECT_TIMEOUT_S} s: $(tail -n 3 "${work}/agent.log")"
+  # Once more when the tag moved between the host's resolution and the controller's.
+  for attempt in 1 2; do
+    expected="$(docker buildx imagetools inspect "${TRUST_IMAGE}" --format '{{json .Manifest.Digest}}' | jq -r .)"
+    # A refused lookup is read from the row below, which records why.
+    api "${port}" POST /api/images/check -H 'Content-Type: application/json' \
+      -d "$(jq -cn --arg ref "${ref}" '{ref: $ref}')" >"${work}/check.json" 2>&1 || true
+    row="$(api "${port}" GET '/api/images?limit=500' | jq -c --arg ref "${ref}" '.items[] | select(.imageRef == $ref)')"
+    got="$(jq -r '.indexDigest // .remoteDigest // ""' <<<"${row}")"
+    [[ ${got} == "${expected}" ]] && break
+    ((attempt == 2)) || echo "image-test: trust roots: the controller saw '${got}', the host ${expected}; checking again" >&2
+  done
+  state="$(jq -r '.updateState // ""' <<<"${row}")"
+  case "${state}" in
+    current | update-available | major-available | pinned | semver-pinned | monitor) ;;
+    *) die "trust roots: ${ref} did not look up through the image's own roots: ${row}" ;;
+  esac
+  [[ ${got} == "${expected}" && $(jq -r '.failureClass // ""' <<<"${row}") == "" ]] ||
+    die "trust roots: ${ref} looked up as '${got}', the host resolved ${expected}: ${row}"
+  pass "trust roots: ${ref} looked up through the image's own roots: ${state}, ${got}"
+  kill "${agent_pid}" 2>/dev/null || true
+  wait "${agent_pid}" 2>/dev/null || true
+  agent_pid=""
 }
 
 # --- full: the agents --------------------------------------------------------------------------------------
@@ -560,7 +735,14 @@ check_compose_tools() {
 
 case "${kind}" in
   controller)
+    agent_binary="${IMAGE_TEST_AGENT_BINARY:-}"
+    [[ -x ${agent_binary} ]] ||
+      die "the full tier of the controller needs IMAGE_TEST_AGENT_BINARY, the host's agent asset, executable; got '${agent_binary}'"
+    command -v cargo >/dev/null 2>&1 || die "cargo is required (the identity check)"
+    check_identity
     check_controller
+    check_zoneinfo
+    check_trust_roots
     ;;
   agent)
     check_agent

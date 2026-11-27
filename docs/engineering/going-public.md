@@ -118,9 +118,11 @@ A fork has no such secret, so:
   - offer a public base as an alternative build path, accepting that what a contributor builds is
     not byte-for-byte what is released; or
   - move to a public hardened base and give the guarantee up.
-- [ ] Whichever is chosen, the image tiers (`scripts/image-test.sh`, `make image-build-test`) have
-      to keep working somewhere a contributor can run them, or stop being part of what a
-      contributor is asked to run.
+- [ ] Whichever is chosen, the image tiers (`scripts/image-test.sh`, `make image-build-test`,
+      `make image-source-check` and `make image-test-controls`) have to keep working somewhere a
+      contributor can run them, or stop being part of what a contributor is asked to run. The
+      controller's full tier also needs `cargo` (testenv's identity check) and anonymous pulls
+      from `ghcr.io` (the trust-roots container).
 
 ## 8. `ci.yaml` runs on push too
 

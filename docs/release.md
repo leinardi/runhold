@@ -52,8 +52,9 @@ referring artifact, so verifying it needs cosign v3, or v2.6 or later with `--ne
 The images' `runtime` target, the Dockerfiles' default, builds the SPA and the binary inside Docker
 for a local build. The release never ships it, and nothing claims that it equals `dist/`: only the
 `prebuilt` image is held to `dist/`, continuously, by the image tests' smoke tier. The `runtime`
-target's one continuous check is the controller's `make rust-controller-image-check`, which holds
-the runtime binary to its own `--target build` export.
+target's one continuous check is the controller's `make image-source-check`
+(`scripts/image-test.sh --source-build`), which holds the runtime binary to its own
+`--target build` export.
 
 ## How to release
 
@@ -278,8 +279,10 @@ being released:
     line exits 2 and a config problem exits 1. Then per image: the controller serves the SPA,
     runs as `65532`, becomes healthy hardened (read-only root, no-new-privileges, every capability
     dropped) on a fresh volume that outlives the container, honours `RUNHOLD_DB__PATH` and exits 0
-    on SIGTERM, and its parity checks (identity, zoneinfo and trust roots) run
-    (`make rust-controller-image-parity`); each agent, beside the prebuilt controller, enrolls and
+    on SIGTERM; its binary and the agent asset pass testenv's identity check, the running
+    controller reports the stamped version, a job scheduled in `Europe/Berlin` next fires at that
+    zone's instant in UTC, and a public `ghcr.io` tag looks up through the image's own root store
+    to the digest the host resolves; each agent, beside the prebuilt controller, enrolls and
     is listed degraded without the Docker socket and online with it; agent-compose's Docker CLI and
     Compose plugin are byte for byte those of the images its Dockerfile pins.
   - **linux/arm64, the reduced tier** under QEMU (`IMAGE_TEST_TIER=reduced`): the same up to the
