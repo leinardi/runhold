@@ -45,7 +45,7 @@ rust-controller-image-check: docker-build-controller rust-test-agent-build ## Bu
 #   make image-build-test-agent                                             # one image
 #   make image-test-controls                                                # the negative controls
 #
-# image.mk's targets cover the three images (the Makefile's split, M6 decision 4).
+# image.mk's targets cover the three images, the Makefile's DOCKER_TARGETS.
 IMAGE_TEST_IMAGES := controller agent agent-compose
 
 # The agents' full tier runs each agent beside the prebuilt controller of the same platform, so

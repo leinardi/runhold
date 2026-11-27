@@ -110,12 +110,7 @@ ARGS ?=
 # -----------------------------------------------------------------------------
 # Include shared make logic (fetched from make-common)
 # -----------------------------------------------------------------------------
-include $(addprefix $(MK_COMMON_DIR)/,$(filter-out image.mk,$(MK_COMMON_FILES)))
-
-# image.mk is included on its own, after the rest, as it was while the Go images were built beside
-# the Rust ones; it expands DOCKER_TARGETS while it is included, and sees the same three images as
-# docker.mk (docs/rust-port.md, cleanup ledger row 2 folds it back into the include above).
-include $(MK_COMMON_DIR)/image.mk
+include $(addprefix $(MK_COMMON_DIR)/,$(MK_COMMON_FILES))
 
 # -----------------------------------------------------------------------------
 # Include repo-local logic (no bootstrap; lives only in this repo)

@@ -18,17 +18,17 @@
  */
 
 //! The release build and the prebuilt images, as the Makefile wires make-common's
-//! `rust-release.mk` and `image.mk` (docs/rust-port.md, M6 decision 4):
+//! `rust-release.mk` and `image.mk`:
 //!
 //! - `image.mk` and docker.mk's `docker-build` see the same three images, `controller`,
-//!   `agent` and `agent-compose`;
+//!   `agent` and `agent-compose`, the one `DOCKER_TARGETS` list;
 //! - the release assets are `dist/<bin>-linux-<arch>` for both binaries and both platforms, never
 //!   `make build`'s `dist/controller` or `dist/agent`, stamped through `RUNHOLD_VERSION`;
 //! - each prebuilt image is built from its Dockerfile's prebuilt target with the `dist` context,
 //!   and tested against the asset of the binary it carries.
 //!
 //! The facts come from make itself (`make -pn` for the rule database, `make -n` for the recipes),
-//! since the split relies on when make expands the list. The rules are functions of that text, so
+//! since both make files expand the list into their targets while they are included. The rules are functions of that text, so
 //! each has negative controls.
 
 use std::process::Command;
