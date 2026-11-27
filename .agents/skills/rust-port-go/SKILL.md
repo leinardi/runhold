@@ -62,6 +62,17 @@ bugs, never into a guess.
   itself, read back through the list endpoint), poll where Go read once, and record each such
   test; order the setup so the binary cannot have observed the state before the change (start
   the agent after the retag). (runhold M2: 3 of 7 Go tests)
+- At the cutover, a compatibility gate that is removed (a protocol or report version below which a
+  peer had "nothing to declare") changes what the Go-recorded goldens read: rows captured from an
+  old-protocol peer now take the check the gate used to skip → substitute exactly the changed
+  text in the golden test, with the reason beside it, rather than re-recording from a Go that no
+  longer exists. (runhold findings 243 and 244)
+- A cutover sweep for Go paths (`\.go\b|go\.mod|golang|internal/`) misses Go named in prose:
+  an OpenAPI description ("the text exposition format from the Go controller"), a workspace
+  comment, a script's hint, an ignore-file entry's comment → also read every non-doc hit of the
+  bare word `Go` once, and leave files the user owns (scanner ignore lists) to them. A workflow
+  file deleted in the cutover stays listed, and active, on GitHub until the push, and a run may
+  not change a workflow's state → list it for the user. (runhold findings 247 and 251)
 
 ## 2. Semantic traps
 
@@ -499,7 +510,10 @@ bugs, never into a guess.
   echo, which leaves only on the next write or flush; a serve loop that stops writing once the
   peer closed drops the socket with the echo unsent, and the browser sees 1006 where Go's
   coder/websocket answered 1000 → note the peer's Close in the read loop and flush the sink, within
-  a bounded wait, before dropping the socket. (runhold finding 215)
+  a bounded wait, before dropping the socket. (runhold finding 215) Every serve loop has the same
+  arm, so sweep them all when one shows it: the agent hub's loop still returned on `Close` without
+  the flush after the terminal's fix, and an agent closing with 1000 read 1006. (runhold finding
+  249)
 - **HTTP client roots:** reqwest's `rustls-tls` feature trusts webpki's bundled roots and ignores
   the host's store, where Go's `net/http` reads the system's → `rustls-tls-native-roots`. (runhold
   finding 134, reqwest 0.12.28)
@@ -834,6 +848,23 @@ choice for a Go service built on timers, network I/O and `context` cancellation.
 - A vacuous-flag scan's `\bif:` matches rust-cache's `save-if: false` after the hyphen → allowlist
   that line with its reason, as BitGauge does, rather than loosening the pattern, and keep the
   allowance's own control. (Runhold finding 234)
+- An image identity check that told the Go build from the Rust one loses its negative control at
+  the cutover, and any foreign binary in the image fails an earlier tier first (the asset's
+  sha256, then `--version`) → make the control hand the other Rust role's binary (the controller
+  asset as the agent), which the identity check refuses on its own. (runhold finding 255)
+- `SOURCE_DATE_EPOCH` makes a BuildKit image's config and history times reproducible, not its
+  layers: a `COPY` of a release asset keeps the asset's file time and stamps the directories it
+  creates with the build time, so two clean builds of the same commit, byte-identical binaries
+  included, give different platform manifests → add `rewrite-timestamp=true` to the image
+  exporter's `--output`, and compare platform manifest digests from two clones, never the index,
+  whose attestations carry build times. (runhold finding 259: six of six platform manifests
+  differed, six of six matched with the option; buildx 0.39.1)
+- An idle comparison with Go reads RSS per window, not VmHWM alone: Linux updates `hiwater_rss`
+  only on some events, so a peak the Go runtime hands back with `madvise` in between is not
+  counted (Go's agent: VmHWM 19.07 MiB under a 21.57 MiB window reading), and a Rust agent's RSS
+  that rises for an hour may be a late allocator plateau or a leak → take the larger of VmHWM and
+  the highest window VmRSS, run both builds back to back on the same lab, and give a rising
+  series a longer run before calling it either. (runhold findings 241 and 242)
 - Version stamps via `option_env!` make a golden test need a stamped build → build a stamped copy
   once into `CARGO_TARGET_TMPDIR` behind a `OnceLock`, not in the shared target dir. (11 s once)
 - **Calibration:** an MQTT controller: Go 12 MB binary, 18 MB RSS; Rust 4.9–6.3 MB, about 5 MB.
