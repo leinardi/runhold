@@ -2,6 +2,27 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Backend Design
 
+## Runtime
+
+The controller and the agent are Rust binaries on tokio, in one Cargo workspace. The crates and the
+reasons behind each choice are in [the port record](../../rust-port.md#crates).
+
+| Concern | Crate or module |
+| --- | --- |
+| HTTP server | rust-common service-kit on hyper, the route table in `http::router` (axum only for the router's service and body types) |
+| WebSockets | tokio-tungstenite, behind `http::upgrade`'s Origin check and per-route read limit |
+| Persistence | sqlx on one SQLite connection, compile-checked queries and one baseline migration (`db-and-migrations`) |
+| Docker | `runhold-docker` over bollard and rust-common docker-client, the only product crate that talks to the Engine |
+| Configuration | rust-common config-layer: defaults, then the YAML file given with `--config`, then `RUNHOLD_*` |
+| Logging | tracing through rust-common tracing-setup, every line redacted (`runhold_protocol::redact`) |
+| Metrics | prometheus-client through service-kit, OpenMetrics text |
+| Scheduler | croner, in the maintenance zone |
+| Outbound TLS | rustls on ring with the system's roots |
+
+The wall clock is read only through an injected clock, product crates write no files (the agent's
+state file aside) and spawn no processes (the agent's Compose CLI aside); each crate's
+`clippy.toml` enforces it ([lint boundary](../../rust-port.md#lint-boundary)).
+
 ## API
 
 The REST API is specified in [`api/openapi.yaml`](../../../api/openapi.yaml). Browser log viewers

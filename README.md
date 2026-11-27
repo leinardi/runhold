@@ -22,7 +22,8 @@ state, but it must not change declared deployment intent.**
 
 ## Quickstart (development)
 
-Prerequisites: Go 1.26+, Node.js, Docker, [`pre-commit`](https://pre-commit.com/).
+Prerequisites: a Rust toolchain ([rustup](https://rustup.rs/) installs the pinned one), Node.js,
+Docker, [`pre-commit`](https://pre-commit.com/).
 
 ```bash
 make web-install        # install web dependencies

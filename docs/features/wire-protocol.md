@@ -42,7 +42,7 @@ Before an agent can connect, it must be enrolled. Enrollment is a one-time HTTP 
 a **bootstrap token** (a pre-shared secret set by the operator in the controller config).
 `POST /api/agents/enroll` sits outside the console's auth middleware in every auth mode; the
 bootstrap token travels as the bearer token in the `Authorization` header and is checked with a
-constant-time comparison (`internal/api/agents/handler.go`):
+constant-time comparison (the controller's `api/agents.rs`):
 
 ```
 POST /api/agents/enroll
@@ -110,7 +110,7 @@ The endpoint is hardened because it is public:
 Every WebSocket connection sends `<agentId>:<agentToken>` (both from the enrollment response) as a
 single bearer token in the HTTP `Authorization` header during the WebSocket upgrade handshake —
 not the token alone, since this is also how the controller identifies *which* agent is connecting
-(`internal/transport/hub/hub.go`'s `parseBearerToken`; there is no separate `agent_id` field on
+(`hub/connect.rs`'s bearer parsing in the controller; there is no separate `agent_id` field on
 `hello` or anywhere else on the wire — see `hello` below):
 
 ```
@@ -195,17 +195,17 @@ Sent by controller to ask the agent to perform a runtime action.
 }
 ```
 
-`id` and `operationId` are currently **the same UUID**: `dispatcher.exchange`
-(`internal/dispatcher/dispatcher.go`) sets `envelopeID := exc.operationID` and uses it for both
-the envelope's `id` and the payload's `operationId` — there is no independent envelope ID today.
-They remain two separate fields because they identify two different things that only happen to
-coincide: `id` is the request/reply correlation key (what `RegisterPending`/`completePending`
-key off), while `operationId` is the controller-generated UUID logged as the audit row's primary
-key. A future change could give the envelope its own ID without touching `operationId`'s
-semantics, so callers should not rely on the two ever being equal by contract — only on
-`operationId` being echoed back unchanged in `action.result`.
+`id` and `operationId` are currently **the same UUID**: `Dispatcher::exchange`
+(`dispatcher/exchange.rs`) builds the envelope with the operation ID and uses it for both the
+envelope's `id` and the payload's `operationId` — there is no independent envelope ID today. They
+remain two separate fields because they identify two different things that only happen to coincide:
+`id` is the request/reply correlation key (what the hub's pending entries key off), while
+`operationId` is the controller-generated UUID logged as the audit row's primary key. A future
+change could give the envelope its own ID without touching `operationId`'s semantics, so callers
+should not rely on the two ever being equal by contract — only on `operationId` being echoed back
+unchanged in `action.result`.
 
-For mutating actions, dispatched through `Dispatcher.Run` (`internal/dispatcher/dispatcher.go`),
+For mutating actions, dispatched through `Dispatcher::run` (`dispatcher.rs`),
 `operationId` is the audit row UUID and can be looked up in `audit_events`. A mutation also holds
 the target's dispatch lease for the duration of the exchange (see `action_intents` in
 [`data-model.md`](data-model.md)), so a second action against the same target is refused while the
@@ -237,7 +237,7 @@ mutation may run cannot rest on a string map where a missing key and an empty va
 not understand `version` refuses the operation whole rather than reading the fields it recognizes.
 
 Reads take neither. Observational reads — `inspect.*` and `stats.containers` — go through
-`Dispatcher.Call` and are not audited at all: `operationId` there is a fresh UUID for request/reply
+`Dispatcher::call` and are not audited at all: `operationId` there is a fresh UUID for request/reply
 correlation only, and corresponds to no `audit_events` row. Inspects were once audited on the theory
 that an operator reading a spec is worth recording, but the endpoint cannot tell an operator reading
 a spec from a detail page's own background refetch, so in practice the row recorded the UI, not the
@@ -281,8 +281,8 @@ The agent MUST reply with `action.result` using the same `id`.
 
 #### `ping`
 
-Liveness probe, sent per session every `agents.ping_interval` (default 30 s) by the controller's
-own timer — one goroutine per session in `internal/transport/hub/hub.go`.
+Liveness probe, sent per session every `agents.ping_interval` (default 30 s) by the controller's own
+timer — one task per session (`hub/link.rs`).
 
 ```json
 {
@@ -297,7 +297,7 @@ own timer — one goroutine per session in `internal/transport/hub/hub.go`.
 
 The agent MUST reply with `pong` echoing the same `id`. A probe with no answer within
 `agents.ping_timeout` (default 10 s) counts as missed; two consecutive misses close the socket, and
-the agent is marked offline through the ordinary teardown path (`becomeOfflineIfCurrent`) — the ping
+the agent is marked offline through the ordinary teardown path (`become_offline_if_current`) — the ping
 loop writes no status itself, so a reconnect that raced the close is never marked offline by the
 session it replaced. A failure to even queue the ping (a full send buffer, an exited write loop)
 counts as a miss on the same terms.
@@ -445,16 +445,16 @@ carries whatever the sampler last produced, and a sample that fails leaves the p
 place rather than clearing it — "this sample failed" is not evidence that the disk stopped being
 measurable.
 
-Like `hello`, there is no `agent_id`/`status` field — identity comes from the authenticated
-session. `dockerAvailable`/`dockerError` report the agent's local Docker engine reachability; the
-controller flips the agent between `online` and `degraded` accordingly (`dockerError` is only
-present, and only meaningful, when `dockerAvailable` is `false`) and updates `agents.last_seen_at`
-on every heartbeat, purely for display (`lastSeenAt` on `GET /api/agents`/`/api/nodes`) — it does
-not itself drive any status transition. There is currently no heartbeat-staleness sweep: `offline`
-is set only when the WebSocket session actually closes (see Connection lifecycle below and
-`becomeOfflineIfCurrent` in `internal/transport/hub/hub.go`), not from missed heartbeats on an
-otherwise-open connection. What does close an otherwise-open connection is the controller's own
-`ping` probe going unanswered twice in a row — see `ping` above and `pong` below.
+Like `hello`, there is no `agent_id`/`status` field — identity comes from the authenticated session.
+`dockerAvailable`/`dockerError` report the agent's local Docker engine reachability; the controller
+flips the agent between `online` and `degraded` accordingly (`dockerError` is only present, and only
+meaningful, when `dockerAvailable` is `false`) and updates `agents.last_seen_at` on every heartbeat,
+purely for display (`lastSeenAt` on `GET /api/agents`/`/api/nodes`) — it does not itself drive any
+status transition. There is currently no heartbeat-staleness sweep: `offline` is set only when the
+WebSocket session actually closes (see Connection lifecycle below and the session teardown in
+`hub/session.rs`), not from missed heartbeats on an otherwise-open connection. What does close an
+otherwise-open connection is the controller's own `ping` probe going unanswered twice in a row — see
+`ping` above and `pong` below.
 
 The controller writes `status` and the redacted `dockerError` whenever either differs from what it
 last wrote for this connection, so an error that arrives after the status flipped (a `hello` sent
@@ -488,7 +488,7 @@ an empty `sentAt` — silence is counted as a miss, and the `id` is what correla
 
 Sent by the agent: on connect (after `hello`, all kinds); on any explicit `action.request` with
 `action: inventory.refresh` (all kinds); on a periodic resync ticker, default every 5 minutes, all
-kinds (`internal/agent/collector/collector.go`'s `resyncInterval`); and kind-scoped — carrying only
+kinds (the agent's `collector` module, `DEFAULT_RESYNC_INTERVAL`); and kind-scoped — carrying only
 the affected kind — whenever a Docker event reports a non-removal change to that kind (a container
 started, a service updated, etc.; removals go through `inventory.delta` instead, see below).
 
@@ -512,8 +512,8 @@ container creates nothing and alters no state, image, mount, network or label th
 records, while a container with a healthcheck emits `exec_create`, `exec_start` and `exec_die` on
 every probe — enough that a settled host of health-checked containers spends its idle CPU
 re-collecting an inventory nothing changed. The agent drops them before anything else
-(`isExecAction` in `internal/agent/collector/docker_events.go`). `health_status: *`, the verdict the
-daemon derives from those probes, is a change and takes the full path.
+(`is_exec_action` in the agent's `collector/events.rs`). `health_status: *`, the verdict the daemon
+derives from those probes, is a change and takes the full path.
 
 `kinds` lists which resource kinds this particular snapshot is authoritative for: the receiver
 replaces its view of exactly those kinds with what's carried here (pruning anything of that kind
@@ -570,23 +570,21 @@ lists are empty (e.g. "every service on this manager was just removed"). It is t
 own collection-cycle timestamp, stamped once before any Docker `List*` call runs for this
 snapshot — not the controller's receipt time.
 
-`isLeader` reports whether this manager currently observes itself as the Swarm cluster's raft
-leader (`docker`'s own `swarm.ManagerStatus.Leader`, fetched via `NodeList` — see
-`internal/agent/collector/collector.go`'s `isSwarmLeader`), and is the sole authority signal the
-controller trusts for mutating cluster-wide kinds (services/configs/secrets) and for pruning
-swarm-scoped networks. A manager samples it before and after its `List*` calls and claims it only
-when both samples agree — the full snapshot around all of them, a kind-scoped service or network
-list around its own one list. A complete `networks` list takes part in the same authority decision
-as the cluster-wide kinds, even in a network-only snapshot: the confirmed leader's list prunes, and
-tombstones, every swarm-scoped network it omits, and an `isLeader: false` list demotes the session
-it came from exactly as a service list would.
-Trust is scoped to
-the specific WebSocket **session**, not the agent ID: `internal/transport/hub`'s
-`clusterWideKindsStep`/`decideClusterWideAuthorityLocked` upsert immediately for any session
-currently claiming `isLeader: true`, and — once the *same* session has claimed it across two
-consecutive cluster-wide-carrying envelopes — prune those kinds too. A reconnect always opens a
-new session, so it starts this count over rather than inheriting whatever its predecessor had
-accumulated; a competing session's claim immediately revokes whatever the previously-tracked
+`isLeader` reports whether this manager currently observes itself as the Swarm cluster's raft leader
+(the Engine API's own `ManagerStatus.Leader`, fetched via the node list — see the agent's
+`collector/updates.rs`, `is_swarm_leader`), and is the sole authority signal the controller trusts
+for mutating cluster-wide kinds (services/configs/secrets) and for pruning swarm-scoped networks. A
+manager samples it before and after its `List*` calls and claims it only when both samples agree —
+the full snapshot around all of them, a kind-scoped service or network list around its own one list.
+A complete `networks` list takes part in the same authority decision as the cluster-wide kinds, even
+in a network-only snapshot: the confirmed leader's list prunes, and tombstones, every swarm-scoped
+network it omits, and an `isLeader: false` list demotes the session it came from exactly as a
+service list would. Trust is scoped to the specific WebSocket **session**, not the agent ID: the
+hub's `apply_cluster_wide_kinds` and its authority decision (`hub/authority.rs`) upsert immediately
+for any session currently claiming `isLeader: true`, and — once the *same* session has claimed it
+across two consecutive cluster-wide-carrying envelopes — prune those kinds too. A reconnect always
+opens a new session, so it starts this count over rather than inheriting whatever its predecessor
+had accumulated; a competing session's claim immediately revokes whatever the previously-tracked
 session had, pending its own two-envelope reconfirmation. A non-leader's report of these kinds is
 accepted for its own agent/node facts but never applied to cluster-wide rows — and this holds
 regardless of what `kinds` claims: any non-empty `services`/`configs`/`secrets` is authority-gated
@@ -642,23 +640,22 @@ instead (see above), not as a delta upsert.
 }
 ```
 
-`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `volume` —
-the controller evicts the named row and, for `container` only, republishes the resource's own
-`*.status_changed` event (status `"removed"`) alongside `inventory.updated`. `volume`
-removal evicts the row and publishes `inventory.updated` with no resource-specific status event —
-there is no `volume.status_changed` today. `node`, `task`, `config`,
-`secret` are not sent via delta today (the agent always re-snapshots those kinds). `network` is no
-longer sent either: a network destroy or remove event re-sends the node's full network list. A
-swarm-scoped network's destroy event on one node means only that its last task there left, and a
-delta would evict a network that still exists; a list lets the controller prune node-local
-networks as before and leave swarm-scoped ones to the confirmed leader's list. A `network` delta
-from an older agent is still honored, but only for a non-swarm row that agent owns. `service` is
-deliberately excluded too, even though Docker's own event stream reports service removals: a
-delta-remove is a plain, unconditional delete with no leader-authority check and no tombstone, so
-a stale write from a non-leader (or a since-demoted former leader) could otherwise resurrect a
-service via a plain `INSERT` once the row is gone — services are cluster-wide and are only ever
-removed through the leader-gated, tombstone-protected `inventory.snapshot` path (see above and
-`internal/transport/hub/hub.go`'s `handleInventoryDelta`).
+`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `volume` — the
+controller evicts the named row and, for `container` only, republishes the resource's own
+`*.status_changed` event (status `"removed"`) alongside `inventory.updated`. `volume` removal evicts
+the row and publishes `inventory.updated` with no resource-specific status event — there is no
+`volume.status_changed` today. `node`, `task`, `config`, `secret` are not sent via delta today (the
+agent always re-snapshots those kinds). `network` is no longer sent either: a network destroy or
+remove event re-sends the node's full network list. A swarm-scoped network's destroy event on one
+node means only that its last task there left, and a delta would evict a network that still exists;
+a list lets the controller prune node-local networks as before and leave swarm-scoped ones to the
+confirmed leader's list. A `network` delta from an older agent is still honored, but only for a
+non-swarm row that agent owns. `service` is deliberately excluded too, even though Docker's own
+event stream reports service removals: a delta-remove is a plain, unconditional delete with no
+leader-authority check and no tombstone, so a stale write from a non-leader (or a since-demoted
+former leader) could otherwise resurrect a service via a plain `INSERT` once the row is gone —
+services are cluster-wide and are only ever removed through the leader-gated, tombstone-protected
+`inventory.snapshot` path (see above and `hub/inventory.rs`, which applies an `inventory.delta`).
 
 `upsert` is reserved for a future delta-collector path: the current agent never populates it —
 every resource *change* (as opposed to removal) goes through a full `inventory.snapshot` for the
@@ -728,23 +725,23 @@ republishes it to browsers on `/api/stream/events` as `docker.event`, with the o
 
 #### `action.result`
 
-Reply to a controller `action.request`. For mutating/inspect/stats actions this holds: the
-envelope `id` matches the request's, and `operationId` echoes the request payload's `operationId`
-— the hub correlates the reply to a waiting caller via the envelope `id`
-(`internal/transport/hub/hub.go`'s `pending` map). `operationId` is only an audit row UUID for
-actions dispatched via `Dispatcher.Run`; see the caveat on `action.request` above for the
-read-only `Dispatcher.Call` path.
+Reply to a controller `action.request`. For mutating/inspect/stats actions this holds: the envelope
+`id` matches the request's, and `operationId` echoes the request payload's `operationId` — the hub
+correlates the reply to a waiting caller via the envelope `id` (the hub's pending actions,
+`hub/pending.rs`). `operationId` is only an audit row UUID for actions dispatched via
+`Dispatcher::run`; see the caveat on `action.request` above for the read-only `Dispatcher::call`
+path.
 
-`logs.start`/`logs.stop`/`terminal.start`/`terminal.stop` are the exception: the agent
-(`internal/transport/agent/client.go`) replies to these through the same general-purpose send path
-used for `logs.chunk`/inventory pushes, which stamps a *new* random envelope `id` rather than
-reusing the request's — `operationId` is still empty on these requests (see `action.request`
-above) and so echoes back empty too. This is harmless in practice: the controller never registers
-a pending-result wait for these four (`SendAndRegisterStream`/`SendAndRegisterTerminalSink` fire
-the request and return immediately), so the mismatched `id` just means the hub's `completePending`
-lookup silently misses — the browser's actual confirmation for these comes from `logs.chunk`/
-`logs.end`/`terminal.started`/`terminal.end`, correlated by `streamId`/`sessionId`, not by this
-envelope.
+`logs.start`/`logs.stop`/`terminal.start`/`terminal.stop` are the exception: the agent (its `link`
+module) replies to these through the same general-purpose send path used for `logs.chunk`/inventory
+pushes, which stamps a *new* random envelope `id` rather than reusing the request's — `operationId`
+is still empty on these requests (see `action.request` above) and so echoes back empty too. This is
+harmless in practice: the controller never registers a pending-result wait for these four
+(`Hub::send_and_register_stream`/`Hub::send_and_register_terminal_sink` fire the request and
+return immediately), so the mismatched `id` just means the hub's `complete_pending` lookup silently
+misses — the browser's
+actual confirmation for these comes from `logs.chunk`/ `logs.end`/`terminal.started`/`terminal.end`,
+correlated by `streamId`/`sessionId`, not by this envelope.
 
 ```json
 {
@@ -763,8 +760,8 @@ envelope.
 
 `status`: `"success"`, `"failure"`, `"partial"`.
 `error`: `null` when `status == "success"`, otherwise a structured object — `{"code": "...",
-"message": "..."}` (see `ErrorCode` in `internal/transport/wire/wire.go`, e.g.
-`docker_unavailable`, `not_found`, `conflict`, `timeout`, `removal_unsupported`,
+"message": "..."}` (see `ErrorCode` in `crates/runhold-protocol/src/wire/mod.rs`,
+e.g. `docker_unavailable`, `not_found`, `conflict`, `timeout`, `removal_unsupported`,
 `service_update_unsupported`).
 `outputRef`: `{"inline": <base64 bytes>}` or `{"url": "..."}` for larger payloads cached
 server-side (v0.5+); `null` when there is no output to return (e.g. a plain restart/remove).
@@ -967,9 +964,9 @@ not probed, and by an agent that predates it.
 
 #### `terminal.output`
 
-A raw chunk of exec output, chunked at 32 KiB. TTY-mode exec combines stdout/stderr into a
-single stream, so unlike `logs.chunk` there is no stream field. `data` is base64-encoded (the
-JSON encoding of a Go `[]byte`).
+A raw chunk of exec output, chunked at 32 KiB. TTY-mode exec combines stdout/stderr into a single
+stream, so unlike `logs.chunk` there is no stream field. `data` is base64-encoded (the standard
+alphabet, with padding).
 
 ```json
 {
@@ -1047,7 +1044,7 @@ it still running), `unknown` (the final inspect failed, or the teardown ran out 
 field omits it, and the controller reads that as `unknown`.
 
 `terminal.stop` only asks: the agent answers it at once and tears the session down on the
-session's own goroutine, so the stop never waits on Docker inside the agent's inbound dispatch.
+session's own task, so the stop never waits on Docker inside the agent's inbound dispatch.
 The teardown writes end-of-transmission, then signals whatever still carries the session's
 `RUNHOLD_TERM_SESSION` marker with `SIGHUP` from a second `sh -c` exec, and sends exactly one
 `terminal.end` after its final inspect, inside a four-second budget counted from the stop. When the
@@ -1167,12 +1164,12 @@ Jitter: add ±10% of the wait interval to avoid thundering herd.
 
 ## Object schemas (summary)
 
-These are the Go-compatible JSON shapes carried inside `inventory.snapshot` (`upsert` in
-`inventory.delta` is reserved and currently unpopulated — see `inventory.delta` above). Field
-names are camelCase, matching the Go struct tags verbatim — there is no snake_case on the wire.
-They are the serialisation of what the Docker SDK returns, filtered and normalised. Full Go
-struct definitions live in `internal/transport/wire/wire.go` (`NodeRecord`) and
-`internal/transport/wire/wire_inventory.go` (`ContainerRecord`, `ServiceRecord`, and the rest).
+These are the JSON shapes carried inside `inventory.snapshot` (`upsert` in `inventory.delta` is
+reserved and currently unpopulated — see `inventory.delta` above). Field names are camelCase
+(`#[serde(rename_all = "camelCase")]`) — there is no snake_case on the wire. They are the
+serialisation of what the Docker SDK returns, filtered and normalised. The full type definitions
+live in `crates/runhold-protocol/src/wire/messages.rs` (`NodeRecord`) and
+`crates/runhold-protocol/src/wire/inventory.rs` (`ContainerRecord`, `ServiceRecord`, and the rest).
 
 ### Node object
 
@@ -1207,9 +1204,10 @@ of the reporting agent's, when this field is missing.
 `version` is Swarm's own raft object version (`Meta.Version.Index`) — a clock-independent,
 monotonically increasing sequence maintained by the swarm cluster itself, distinct from
 `collectedAt`. The controller's upsert guard checks `version` first and only falls back to
-`collectedAt` to break a tie on equal `version`; see `internal/db/queries/nodes.sql`. Every
-manager-scoped object below (`Service`, and `Task`/`Config`/`Secret` — omitted here for brevity,
-see the Go struct definitions) carries the same `version` field for the same reason.
+`collectedAt` to break a tie on equal `version`; see `upsert_node_rows` in the controller's
+`db/repo/nodes.rs`. Every manager-scoped object below (`Service`, and `Task`/`Config`/`Secret` —
+omitted here for brevity, see the type definitions) carries the same `version` field for the same
+reason.
 
 ### Container object
 

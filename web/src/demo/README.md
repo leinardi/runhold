@@ -49,7 +49,7 @@ web/src/demo/
   handlers.ts   URL pattern router (method × path → handler)
   adapter.ts    Public surface of the adapter (re-exports ./adapter/)
   adapter/      data.js shape → components['schemas']['X'] types, one module per resource
-  problems.ts   Stand-in for internal/problems over the fixture dataset
+  problems.ts   Stand-in for the controller's problems module over the fixture dataset
   dataset.ts    ?raw import + Function-eval of data.js
   ids.ts        Deterministic slug → UUID-shaped IDs (FNV-32)
   time.ts       Frozen "now" + relative string → ISO-8601 converter
@@ -61,10 +61,11 @@ web/src/demo/
 Where the adapter derives or simulates what the controller would compute, it mirrors the server
 rather than inventing its own answer:
 
-- **Sort chips.** `GET /api/workloads?sort=` is sorted like `internal/api/workloads/sort.go`:
-  attention tiers by default, name as the final tie-break, empty values last. **Last action** is the
-  newest fixture audit event against the workload or any container behind it. A Swarm service's
-  `project` is its stack namespace. Containers and Nodes sort client-side, as in production.
+- **Sort chips.** `GET /api/workloads?sort=` is sorted like the controller's
+  `projections/workloads/sort.rs`: attention tiers by default, name as the final tie-break, empty
+  values last. **Last action** is the newest fixture audit event against the workload or any
+  container behind it. A Swarm service's `project` is its stack namespace. Containers and Nodes sort
+  client-side, as in production.
 - **Activity.** `GET /api/audit` honors `order=asc|desc` and pages by `offset`, newest first by
   default.
 - **Nodes.** Each node carries `agentId`, service and container counts, and vCPU/RAM from the

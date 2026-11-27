@@ -2,12 +2,13 @@
 
 ## Prerequisites
 
-- Go 1.26+
-- Node.js (for the `web/` frontend)
+- A Rust toolchain through [rustup](https://rustup.rs/): `rust-toolchain.toml` pins the release,
+  its components and the musl targets, and rustup installs them on the first `cargo` call.
+  pre-commit also builds the Dockerfile linter,
+  [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
+- Node.js 24 (for the `web/` frontend)
 - Docker (for building container images and running integration tests)
 - [`pre-commit`](https://pre-commit.com/) — install hooks once with `make pre-commit-install`
-- A Rust toolchain (`cargo`): pre-commit builds the Dockerfile linter,
-  [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
 - [ShellCheck](https://www.shellcheck.net/) on PATH, at the release the shellcheck-py hook in
   `.pre-commit-config.yaml` wraps (CI installs it with `setup-shellcheck` from
   leinardi/gh-composite-actions): droast's required ShellCheck bridge runs it
@@ -15,9 +16,9 @@
 ## Building
 
 ```bash
-make go-build        # builds controller and agent binaries into ./dist/
-make build           # production build: frontend + controller (SPA embedded)
-make docker-build    # builds multi-arch container images for both binaries
+make rust-build      # builds the Rust workspace, every target, with the version stamps
+make build           # production build: the SPA, then dist/controller (SPA embedded) and dist/agent
+make docker-build    # builds the container images
 ```
 
 ## Running locally
@@ -32,15 +33,17 @@ make web-demo           # Vite dev server with fixture data (VITE_DEMO=1)
 ## Testing
 
 ```bash
-make go-test                          # go test -race ./...
+make rust-test                        # the Rust tests
+make rust-meta-tests                  # the repository's meta-tests (the meta crate)
 make web-test                         # web unit tests (Vitest)
 make web-lint                         # ESLint, then vue-tsc
+make verify                           # everything: verify-rust, rust-test-testenv and verify-web
 ```
 
 ## Linting
 
 ```bash
-make check           # runs the full pre-commit suite (golangci-lint, droast, shellcheck, etc.)
+make check           # runs the full pre-commit suite (cargo fmt, clippy, droast, shellcheck, etc.)
 make check-stage     # same, but only on staged files
 ```
 
@@ -86,7 +89,9 @@ request as a whole.
 After any change to the Docker integration path, verify against a live Docker daemon:
 
 ```bash
-make go-test-integration
+make rust-test-integration   # RUN=Test filters
 ```
 
-Integration tests require a running Docker daemon and carry `//go:build integration`.
+The integration suite (`testenv/tests/integration`) runs the shipped binaries against Docker in
+Docker, so it requires a running Docker daemon. After a Dockerfile change, also run
+`make image-build-test`.

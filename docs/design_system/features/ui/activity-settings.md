@@ -98,9 +98,9 @@ text); the jump button is hidden.
 ### Action Icons
 
 Audit `action` is an open string in the API, so a log written by a newer controller still renders.
-The names the controller records — historical ones included — are the API's `AuditAction` enum,
-held equal to `audit.AllActions()` by a parity test, and the console's icon map is typed by that
-enum: an action without an icon fails the build rather than rendering as a dot. Only an action
+The names the controller records — historical ones included — are the API's `AuditAction` enum, held
+equal to the controller's `audit::ACTIONS` by a parity test, and the console's icon map is typed by
+that enum: an action without an icon fails the build rather than rendering as a dot. Only an action
 newer than the console falls back to the neutral dot.
 
 | Action(s) | Icon | Notes |

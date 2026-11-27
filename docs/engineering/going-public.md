@@ -26,8 +26,8 @@ requests. The moment a fork can open one, direct push has to stop being the norm
 
 Done. The `pre-commit-all` job in `ci.yaml` runs every hook over every file, on every pull request
 and every push to `main`, and fails on any file a hook modified or created. It skips only the hooks
-a dedicated job runs: `go-test-product` (`go-test`), `meta-tests` (`repo-gates`), `audit-deps-go`
-and `audit-deps-web` (`audit`), `sqlc-generate` (`go-build`'s drift check), and
+a dedicated job runs: `cargo-test`, `cargo-deny-shipped` and `sqlx-prepare-check` (`rust`),
+`rust-meta-tests` (`repo-gates`), `audit-deps-web` and `cargo-deny` (`audit`), and
 `api-types-generate`, `web-eslint`, `web-typecheck` and `web-test` (`web`). The reviewdog jobs stay
 as pull request annotations; `ci-result` needs every job and is the one check to require.
 
@@ -38,7 +38,7 @@ as pull request annotations; `ci-result` needs every job and is the one check to
 ## 3. Scheduled security scanning
 
 `make audit-deps` is a deliberate local run (AGENTS.md, "Dependencies and dead code"), and the
-`audit` job in `ci.yaml` runs the same Go and web scans on every pull request and every push to
+`audit` job in `ci.yaml` runs the same Rust and web scans on every pull request and every push to
 `main`, so a CVE disclosed against a dependency nobody touches is seen by the next run. A quiet
 week still sees nothing, which is what the schedule below is for.
 
@@ -46,17 +46,18 @@ week still sees nothing, which is what the schedule below is for.
       is the one-time gate, not a future job: whatever the scan reports on the day the repository
       opens is what the first reader sees. A finding with no fix available is fine if it is a
       recorded decision; an unread scan is not.
-- [ ] `govulncheck` on a schedule — daily or weekly, over `./...`, pinned as the Makefile pins it.
+- [ ] cargo-deny's advisories (`make rust-deny`) on a schedule — daily or weekly, over the
+      workspace, at the version the workflows pin.
 - [ ] `npm audit --audit-level=high` for `web/` on the same schedule.
-- [ ] CodeQL for Go and JavaScript/TypeScript, on a schedule and on pull requests. Free for public
+- [ ] CodeQL for Rust and JavaScript/TypeScript, on a schedule and on pull requests. Free for public
       repositories, and the reason to wait until the repository is public.
 - [ ] Decide where failures go. A scheduled job that fails into an inbox nobody reads is not a
       control; an issue opened automatically is.
 
-Note the toolchain caveat that will otherwise produce a false alarm on day one: `govulncheck`
-reports standard-library findings against the Go version the runner has installed, not against the
-`go` directive, so the scheduled job has to pin the toolchain or expect a wall of findings that no
-repository change can fix.
+Note the coverage caveat that will otherwise hide a finding: cargo-deny leaves the workspace
+members' dev-dependencies out of its graph, so an advisory against a crate only the tests, `meta` or
+`testenv` use is not reported
+([`health-audit.md`](health-audit.md#1-run-make-audit-deps-and-triage-what-it-finds)).
 
 ## 4. Nice to have: coverage reporting
 
@@ -91,22 +92,35 @@ The project is GPL-3.0-or-later (`LICENSE`), and every source file carries the h
 
 ## 7. Docker Hardened Images block fork builds
 
-All three Dockerfiles build from `dhi.io/golang:1.26-alpine3.23-dev` and run on `dhi.io/static`.
-Those are Docker Hardened Images, pulled from a **private** registry with credentials `release.yaml`
-takes from the repository's configuration (`vars.DHI_USERNAME`, `secrets.DHI_TOKEN`).
+The three Dockerfiles (`deployments/docker/{controller,agent,agent-compose}.Dockerfile`) build on
+Docker Hardened Images, pulled from a **private** registry:
 
-A fork has no such secrets, so:
+- `dhi.io/rust` (`1.98.1-debian13-dev`), the build stage of all three, and the controller's
+  `/data` stage, which the `prebuilt` target uses too;
+- `dhi.io/node` (`24-alpine3.23-dev`), the controller's web stage, which only the `runtime`
+  target (a build in Docker, `make docker-build`) reaches;
+- `dhi.io/static` (`20250419`), the `base` every shipped image runs on.
 
-- [ ] A fork cannot build any image. `make docker-build`, `make go-test-image` and the release
-      workflow all fail on a `docker pull` a contributor cannot authorize.
+`ci.yaml` (the `credentials` and `image` jobs) and `release.yaml` (the release job) log in to
+`dhi.io` with the user name `leinardi`, written in the workflows, and `secrets.DHI_TOKEN`; no
+workflow reads a `DHI_USERNAME` variable any more ([release.md's one-time
+setup](../release.md#one-time-setup) says to remove it). Dependabot reads its own `DHI_TOKEN`.
+
+A fork has no such secret, so:
+
+- [ ] A fork cannot build any image. `make docker-build`, `make image-build-test` and the release
+      workflow all fail on a pull a contributor cannot authorize, and CI's `image` job is skipped
+      on a fork pull request, which `ci-result` fails with the reason
+      ([release.md](../release.md#fork-pull-requests)).
 - [ ] Decide before going public which it is to be:
   - keep the hardened bases and document plainly that image builds are maintainer-only, so an
     outside contributor is not left debugging an authentication failure that is by design; or
   - offer a public base as an alternative build path, accepting that what a contributor builds is
     not byte-for-byte what is released; or
   - move to a public hardened base and give the guarantee up.
-- [ ] Whichever is chosen, `test/image` has to keep working somewhere a contributor can run it, or
-      stop being part of what a contributor is asked to run.
+- [ ] Whichever is chosen, the image tiers (`scripts/image-test.sh`, `make image-build-test`) have
+      to keep working somewhere a contributor can run them, or stop being part of what a
+      contributor is asked to run.
 
 ## 8. `ci.yaml` runs on push too
 
@@ -120,26 +134,42 @@ off pull requests and nothing else.
 
 **GitHub CI stays off until the repository is public.** That is the maintainer's rule: the
 repository is private, with few Actions minutes, so nothing is enabled, dispatched or triggered
-before then, and the local gates (`make check`, `make verify`, the strict `meta-tests` commit hook
+before then, and the local gates (`make check`, `make verify`, the `rust-meta-tests` commit hook
 in place of `repo-gates`) are the check meanwhile. Turning CI on is therefore a going-public step,
 and the steps below run in that order.
 
-Today `gh workflow list --all` shows `CI`, `Integration tests`, `Scheduled scan`,
-`Go Cache Warm-up`, `Web Cache Warm-up` and `Pre-commit Cache Warm-up` as `disabled_manually`.
-`Release runhold` is dispatch-only and has never been dispatched; `Go unit tests` and `Web checks`
-are reusable workflows that only `ci.yaml` and the warm-ups call. No release can run in that state:
-`release.yaml` runs no tests itself, and its `ci-green` job requires, on the push of the commit it
-releases (`require-ci-green`):
+The workflows after the cutover (M7), by name, file and jobs:
 
-- `ci.yaml`'s `ci-result`, which needs every other `CI` job: `pre-commit-all`, the reviewdog jobs
-  (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`),
-  `conventional-commits`, `repo-gates`, `go-test` and `go-build` (until M7 phase 1), `rust`,
-  `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web` and `audit`;
-- `integration.yaml`'s `integration` (the Go suite) and `rust-integration-matrix` (the Rust suite
-  on all four cells of the port matrix).
+| Workflow | File | Jobs |
+| --- | --- | --- |
+| `CI` | `ci.yaml` | `pre-commit-all`, the reviewdog jobs (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`), `conventional-commits`, `repo-gates`, `rust`, `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web`, `audit` and `ci-result` |
+| `Integration tests` | `integration.yaml` | `integration` (the black-box suite, `make rust-test-integration`) |
+| `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit` and `release`, dispatch-only |
+| `Scheduled scan` | `scheduled-scan.yaml` | `image` and `dependencies`, dispatch-only while private |
+| `Web checks` | `web.yaml` | `web`, a reusable workflow that `ci.yaml` and the web warm-up call |
+| `Web Cache Warm-up` | `web-cache-warmup.yaml` | `web` and `prune` |
+| `Pre-commit Cache Warm-up` | `pre-commit-warmup.yaml` | `warm-pre-commit-cache` |
 
-`release.yaml` itself has four jobs, `guard`, `ci-green`, `audit` and `release`, with the image
-packaging in `scripts/release-images.sh` ([release.md](../release.md)).
+The cutover deleted `go-test.yaml` (`Go unit tests`) and `go-cache-warmup.yaml`
+(`Go Cache Warm-up`), and renamed `integration.yaml`'s one job from `rust-integration-matrix` to
+`integration` (the Go suite's job of that name went with the Go code).
+
+**What GitHub shows is not that table yet**
+([finding 247](../rust-port.md#findings-during-the-port)). On 2026-11-26 `gh workflow list --all`
+showed `Go unit tests`, `Release runhold`, `Web checks`, `Dependabot Updates` and
+`Dependency Graph` active, and `CI`, `Go Cache Warm-up`, `Integration tests`,
+`Pre-commit Cache Warm-up`, `Scheduled scan` and `Web Cache Warm-up` as `disabled_manually`.
+The deleted workflows still show there: `Go unit tests` (`go-test.yaml`, deleted in the cutover
+and still active) and `Go Cache Warm-up` (`go-cache-warmup.yaml`).
+
+- [ ] **The maintainer disables `Go unit tests`, `Release runhold` and `Web checks` by hand while
+      the repository is private.** No agent run may change a workflow's state. Disable
+      `Go unit tests` even though its file is gone, since GitHub still lists it as active, and
+      check after the cutover is pushed that neither deleted workflow can run.
+
+No release can run in that state: `release.yaml` runs no tests itself, and its `ci-green` job
+requires, on the push of the commit it releases (`require-ci-green`), `ci.yaml`'s `ci-result`,
+which needs every other `CI` job, and `integration.yaml`'s `integration` job.
 
 The release flow has only been rehearsed, with `make release-rehearsal` between local registries.
 The steps that rehearsal records as **unverified** first run for real once the repository is public
@@ -149,15 +179,38 @@ push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and 
 toolchain record and recover, binary attestations, release assets and pointers.
 
 - [ ] Do [release.md's one-time setup](../release.md#one-time-setup): the `release` environment,
-      the `DHI_TOKEN` secrets (environment, repository and Dependabot), the rulesets in
-      gh-leinardi-iac with `ci-result`, `integration` and `rust-integration-matrix` as the
-      required checks, and the scheduled scan's weekly schedule.
-- [ ] `gh workflow enable` `CI`, `Integration tests` and the three warm-ups, then `Scheduled scan`
-      once there is a release to scan, and confirm that a push to `main` runs `ci-result`,
-      `integration` and `rust-integration-matrix` green.
+      the `DHI_TOKEN` secrets (environment, repository and Dependabot), the removal of the stale
+      `DHI_USERNAME` variable, and the scheduled scan's weekly schedule.
+- [ ] **The `gh-leinardi-iac` pull request** for this repository's rulesets: the default-branch
+      ruleset requires exactly `ci-result` and `integration`
+      (`default_branch_required_checks = ["ci-result", "integration"]`). The three checks the
+      maintainer chose in M6 (`ci-result`, `integration` and `rust-integration-matrix`) became
+      two at the cutover: `rust-integration-matrix` is now the job named `integration`, so a ruleset
+      still naming it would wait forever for a check that never reports.
+- [ ] Recheck the `.trivyignore.yaml` entries before the first scan: `CVE-2026-78661`,
+      `CVE-2026-78669` and `CVE-2026-95839` all expire on **2026-12-31**. An expired entry fails
+      `trivy-gate` in the release and the scheduled scan; renew one only with its statement still
+      true, or remove it once the base is fixed.
+- [ ] `gh workflow enable` `CI`, `Integration tests` and the two warm-ups, then `Scheduled scan`
+      once there is a release to scan, and confirm that a push to `main` runs `ci-result` and
+      `integration` green, and that a pull request reports exactly those two required checks.
 - [ ] Dry-run the release (`dry_run: true`), whose CI gate has never run, then check each step the
       rehearsal marked unverified on the first real dispatch.
+- [ ] **On the first real dispatch, prove what the rehearsal could not**
+      ([finding 236](../rust-port.md#findings-during-the-port), M7 decision 9), and record each in
+      the release's notes or a finding:
+  - **cosign v3 keyless:** the release signs with cosign v3 under the workflow's OIDC identity and
+    stores a Sigstore bundle as an OCI 1.1 referrer; the rehearsal signed with the installed
+    cosign v2.6.1 and a throwaway key without a transparency log. Verify each published image with
+    `cosign verify` against the workflow's identity and issuer.
+  - **The latest Trivy:** `trivy-gate` installs the latest release, where the rehearsal scanned
+    with the installed 0.52.2. Read the gate's findings on the first run, and check that the
+    `.trivyignore.yaml` entries still match.
+  - **GHCR's absent-tag answers:** `scripts/release-images.sh` reads only `manifest unknown` and
+    `name unknown` as "absent", and fails closed on anything else. The first fresh release, with
+    no package yet, is the proof; if GHCR answers otherwise, the run fails before publishing, and
+    the answer is recorded.
 - [ ] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
       no path filter, the `image` job builds and tests three images on two platforms,
-      `rust-integration-matrix` runs four cells, `audit` repeats a network scan a schedule could
-      run, and on a push to `main` the warm-ups run `go-test` and `web` a second time.
+      `integration` runs the whole suite on every push and pull request, `audit` repeats a network
+      scan a schedule could run, and on a push to `main` the web warm-up runs `web` a second time.

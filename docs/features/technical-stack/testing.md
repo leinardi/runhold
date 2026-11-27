@@ -4,7 +4,7 @@
 
 ## Backend Tests
 
-Use Go tests for:
+Use Rust unit tests (`#[cfg(test)]` modules beside the code, `make rust-test`) for:
 
 - Image reference parsing.
 - Digest comparison logic.
@@ -16,6 +16,12 @@ Use Go tests for:
 - Authorization checks.
 - Audit event creation.
 
+The controller's handler and router tests run the real router over an in-memory database
+(`db::testing`) with agent stand-ins, and the `contract` crate validates every answer they read
+against `api/openapi.yaml`. The `meta` crate (`make rust-meta-tests`) checks what the compiler
+cannot: the lint boundary, the Docker SDK boundary, the toolchain and Dockerfile pins, and the
+workflows.
+
 ## Integration Tests
 
 The integration suite is a black-box suite in the `testenv` crate. It runs the controller and agent
@@ -26,118 +32,89 @@ binary starts with a clean environment.
 
 ### Layout
 
-One flat `integration_test` package sharing a single cluster brought up by
-`TestMain`. Files are named by the domain they cover, not by the milestone that
-introduced them, and tests are named `Test<Domain>_<Case>` so `RUN='^TestPrune_'`
+One suite, `testenv/tests/integration` (`harness = false`, its own runner in `main.rs`), shares a
+single cluster brought up before the first test and torn down after the last. Modules are named by
+the domain they cover, and tests keep their `Test<Domain>_<Case>` names, so `RUN='^TestPrune_'`
 selects a domain wherever its cases live.
+[`docs/rust-port.md`](../../rust-port.md#integration-completeness) maps every test to the Go test it
+replaced, or says it is Rust-only.
 
-| File | Covers |
+| Module | Covers |
 | --- | --- |
-| `main_test.go` | Cluster bring-up / teardown for the whole package |
-| `cluster_smoke_test.go` | The harness itself: nodes ready, Swarm formed |
-| `enrollment_test.go` | Health endpoints, agent enrollment |
-| `auth_test.go` | Viewer/admin RBAC, API tokens |
-| `agent_health_test.go` | Docker unavailable at startup, liveness ping/pong |
-| `inventory_test.go` | Node/container inventory, container state, audit rows |
-| `container_actions_test.go` | Restart / remove, protect-label guards |
-| `stream_test.go` | Browser event stream, Docker event stream |
-| `logs_test.go` | Log streaming: tail, since/until, driver |
-| `stats_test.go` | On-demand CPU/Mem |
-| `terminal_test.go` | Browser terminal exec |
-| `terminal_sessions_test.go` | Detached sessions: resume, takeover, idle timeout |
-| `digest_refresh_test.go` | Same-reference digest refresh on Swarm services |
-| `compose_refresh_test.go` | Compose digest refresh through a real agent |
-| `compose_cli_test.go` | What the pinned Compose plugin actually does |
-| `compose_credentials_test.go` | Private-registry credentials for Compose |
-| `maintenance_test.go` | Scheduled maintenance jobs |
-| `prune_test.go` | Scheduled and node-scoped prune |
-| `notifications_test.go` | Webhook routes, batching, dedup |
-| `audit_sink_test.go` | Audit webhook sink |
-| `release_test.go` | Release detection, private registries |
-| `workloads_test.go` | Compose workload projection |
-| `resource_consumers_test.go` | Network/volume consumers |
-| `resource_removal_test.go` | Resource removal endpoints |
-| `helpers_*_test.go` | Shared fixtures: cluster, controller, agent, docker, registry, compose, webhook, maintenance payloads |
+| `main.rs` | Setup in order: the environment, each binary's identity, the sweep, the cluster; one test after another; teardown |
+| `cluster_smoke.rs`, `harness.rs` | The harness itself: nodes ready, Swarm formed, the fake agent |
+| `enrollment.rs` | Health endpoints, agent enrollment |
+| `auth.rs` | Viewer/admin RBAC, API tokens |
+| `agent_health.rs` | Docker unavailable at startup, liveness ping/pong |
+| `inventory.rs`, `swarm.rs`, `legacy_networks.rs` | Node, container and Swarm inventory, container state, audit rows |
+| `actions.rs` | Restart / remove, protect-label guards |
+| `events.rs` | Browser event stream, Docker event stream |
+| `logs.rs` | Log streaming: tail, since/until, driver |
+| `stats.rs`, `nocgroup.rs`, `swap_bytes.rs` | On-demand CPU/Mem, an engine without cgroup accounting |
+| `terminal.rs`, `terminal_sessions.rs`, `terminal_teardown.rs` | Browser terminal exec; detached sessions: resume, takeover, idle timeout |
+| `digest_refresh.rs` | Same-reference digest refresh on Swarm services |
+| `compose_refresh.rs`, `compose_fixture.rs` | Compose digest refresh through a real agent, private-registry credentials |
+| `compose_cli.rs` | What the pinned Compose plugin actually does |
+| `maintenance.rs` | Scheduled maintenance jobs |
+| `prune.rs` | Scheduled and node-scoped prune |
+| `notifications.rs` | Webhook routes, batching, dedup |
+| `audit_sink.rs` | Audit webhook sink |
+| `release.rs`, `registry_client.rs` | Release detection, private registries |
+| `workloads.rs` | Compose workload projection |
+| `resource_consumers.rs`, `resource_removal.rs` | Network/volume consumers, resource removal endpoints |
+| `docker.rs`, `docker_names.rs`, `inspect.rs` | `runhold-docker` against a real engine, inspect documents |
+| `processes.rs`, `harness_helpers.rs`, `testing.rs` | Shared fixtures: the controller and agent processes, the waits, the test handle |
 
-### Tier 1 — DinD (default, CI)
+### DinD (the only tier)
 
-Privileged `docker:dind` containers on the host Docker daemon, connected via a
-shared user-defined bridge network. Fast (~30 s bring-up), no nested
-virtualisation required, runs on standard GitHub `ubuntu-latest` runners.
+Privileged `docker:dind` containers on the host Docker daemon, connected via a shared
+user-defined bridge network. Fast (~30 s bring-up), no nested virtualisation required, runs on
+standard GitHub `ubuntu-latest` runners. Go's Multipass tier was not ported.
 
 ```bash
-make go-test-integration                          # 1 manager + 2 workers, DinD
-make go-test-integration RUN='^TestPrune_'        # one domain (RUN goes to go test -run)
-make go-test-integration RUN='^TestPrune_NodeOnRequest$'  # one test, anchored
-RUNHOLD_TEST_KEEP_ON_FAILURE=true make go-test-integration  # keep cluster on failure
-docker ps --filter label=runhold.it.envid   # inspect kept cluster
-make sweep-test-leaks                 # GC leaked containers from prior panics
+make rust-test-integration                                    # 1 manager + 2 workers, DinD
+make rust-test-integration RUN='^TestPrune_'                  # one domain (Go's -run semantics)
+make rust-test-integration RUN='^TestPrune_NodeOnRequest$'    # one test, anchored
+make rust-test-integration RUNHOLD_TEST_KEEP_ON_FAILURE=true  # keep the cluster on failure
+docker ps --filter label=runhold.it.envid                     # inspect a kept cluster
+make sweep-test-leaks                                         # remove every leaked container
 ```
 
-### Tier 2 — Multipass (high-fidelity, local)
-
-Real Ubuntu VMs via the `multipass` CLI. Requires Multipass installed locally
-(`brew install multipass` on macOS, `sudo snap install multipass` on Linux).
-Recommended before merging architectural changes.
-
-```bash
-make go-test-integration-vm           # 1 manager + 2 workers, real VMs
-```
+`make rust-test-integration` builds both binaries in release first and runs the harness library's
+own tests (`make rust-test-testenv`, no Docker). A pattern that selects no test fails the run.
 
 ### Opt-in fixture — an engine that reports `CgroupDriver: none`
 
 `TestStats_NoCgroupAccounting` drives a real agent against a throwaway rootless engine started
 with the host's `dockerd-rootless.sh` and the `cgroupfs` driver, which reports `none`. It needs
 `dockerd-rootless.sh`, `rootlesskit` and `newuidmap`, and no privilege. The ordinary run skips it,
-with the reason, on a host that lacks them. This target fails instead:
+with the reason, on a host that lacks them. Set `RUNHOLD_TEST_REQUIRE_NOCGROUP=1` to fail instead:
 
 ```bash
-make go-test-integration-nocgroup     # the cgroup-driver-none stats test, mandatory
+RUNHOLD_TEST_REQUIRE_NOCGROUP=1 make rust-test-integration RUN='^TestStats_NoCgroupAccounting$'
 ```
 
 ### Environment variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `RUNHOLD_TEST_PROVIDER` | `dind` | `dind` or `multipass` |
-| `RUNHOLD_TEST_MANAGERS` | `1` | Number of Swarm managers |
+| `RUNHOLD_TEST_CONTROLLER_BINARY` | `target/release/controller` (make) | The controller under test; required by the suite |
+| `RUNHOLD_TEST_AGENT_BINARY` | `target/release/agent` (make) | The agent under test; required by the suite |
+| `RUNHOLD_TEST_MANAGERS` | `1` | Number of Swarm managers; only `1` is accepted |
 | `RUNHOLD_TEST_WORKERS` | `2` | Number of Swarm workers |
-| `RUNHOLD_TEST_KEEP_ON_FAILURE` | `false` | Keep cluster alive on test failure |
-| `RUNHOLD_TEST_BINARY` | `dist/controller` | Absolute path to controller binary |
-| `RUNHOLD_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override DinD node image |
+| `RUNHOLD_TEST_KEEP_ON_FAILURE` | `false` | Keep the cluster alive on test failure, and print its cleanup command |
+| `RUNHOLD_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override the DinD node image |
+| `RUNHOLD_TEST_SUITE_TIMEOUT` | `10m` | The whole run's deadline; teardown still runs after it |
+| `RUNHOLD_TEST_STALE_AFTER` | `1h` | How old an abandoned cluster must be before the sweep removes it |
 | `RUNHOLD_TEST_REQUIRE_NOCGROUP` | unset | `1` fails `TestStats_NoCgroupAccounting` when its fixture cannot run, instead of skipping it |
-| `RUNHOLD_TEST_VM_CPUS` | `2` | CPUs per Multipass VM |
-| `RUNHOLD_TEST_VM_MEMORY` | `2G` | Memory per Multipass VM |
-| `RUNHOLD_TEST_VM_DISK` | `10G` | Disk per Multipass VM |
-
-### MVP fixture coverage
-
-Each fixture creates and cleans up Swarm resources via `t.Cleanup`:
-
-| Fixture | Covers |
-| --- | --- |
-| `DeployNginxReplicated` | Replicated service, task scheduling, ingress port |
-| `DeployNginxGlobal` | Global service, one task per node |
-| `DeployWhoamiWithSecret` | Swarm Secrets, per-test token generation |
-| `DeployOverlayPair` | Overlay network, multi-service connectivity |
-
-### Which tier covers what
-
-| Test scenario | DinD | Multipass |
-| --- | --- | --- |
-| Swarm service listing / restart | ✓ | ✓ |
-| Agent-controller communication | ✓ | ✓ |
-| Logs streaming | ✓ | ✓ |
-| Terminal session setup | ✓ | ✓ |
-| Real systemd / Docker daemon socket behavior | — | ✓ |
+| `RUNHOLD_TEST_IDENTITY_ONLY` | unset | `true` ends the run after the identity check |
+| `RUNHOLD_TEST_EXPECT_MANIFEST` | unset | A file of test names: the run fails unless exactly those tests ran and passed |
 
 ### CI strategy
 
-- **Pull requests**: DinD tier runs on `ubuntu-latest` (15-min cap, ~5 min typical).
-- **Local development**: DinD for quick iteration; Multipass before major PRs.
-- **Multipass on public CI runners**: not supported (macOS runners lack nested
-  virtualisation; Linux runners are too constrained for 3 VMs). Use a self-hosted
-  runner with the label `multipass` when available.
+- **Pull requests**: the DinD suite runs on `ubuntu-latest` (`integration.yaml`'s `integration`
+  job).
+- **Local development**: `make rust-test-integration`, filtered with `RUN` while iterating.
 
 ## Frontend Tests
 

@@ -27,8 +27,8 @@ fixed.
    re-reported; an item under investigation gets a verdict this round.
 2. List every finding a commit fixed since the last round (`git log --grep 'QA-'`). Each is
    re-checked in its area and reported as holds, partly or regressed.
-3. Note the commit under test (`git log -1`) and that the worktree is clean. Rebuild `./dist`
-   (`make go-build`) if the auth harness will need it.
+3. Note the commit under test (`git log -1`) and that the worktree is clean. Rebuild
+   `./dist` (`make build`) if the auth harness will need it.
 
 ## 2. The stack
 
@@ -135,11 +135,11 @@ mark each blocked finding "Decided by D-n". Commit as `docs(qa): record the deci
 Suggest how to divide the open findings into fix plans, and record the agreed split in the QA file
 under **Suggested plan split**. No planning yet: only which findings go together.
 
-- **At most 30-40 findings per plan.** Toward 30 when the plan is mostly Go, API, agent or
-  security work, or has several highs; toward 40 when it is mostly copy, layout and small web
-  fixes. More findings than that make another plan.
+- **At most 30-40 findings per plan.** Toward 30 when the plan is mostly Rust, API, agent or
+  security work, or has several highs; toward 40 when it is mostly copy, layout and small web fixes.
+  More findings than that make another plan.
 - Split by the kind of work and the skills it needs: server, agent, API and security work
-  (`go-style-guide`, `api-contract`, `trust-boundary`, integration tests) apart from console
+  (`rust-style-guide`, `api-contract`, `trust-boundary`, integration tests) apart from console
   presentation (`vue-page-patterns`, `design-system-guard`, `demo-parity`).
 - Keep one model in one plan: findings that share a cause or a reading (a status model, a consumer
   count) land together, so the console never disagrees with itself between plans.

@@ -16,7 +16,7 @@ A small, always-visible inventory strip shows useful cluster-state counts:
 
 ## Problem and attention fields
 
-Projected controller-side by `internal/problems` and read from `GET /api/problems`; the console
+Projected controller-side by the `problems` module and read from `GET /api/problems`; the console
 renders that answer rather than inferring its own, which is what keeps the dashboard list, the
 sidebar badge and the node surfaces from disagreeing. The kinds:
 

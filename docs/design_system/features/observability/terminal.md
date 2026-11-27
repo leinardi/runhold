@@ -30,7 +30,7 @@ Heads-up:
 
 - The UI opens `GET /api/stream/terminal?containerId=...&cols=...&rows=...&cmd=...` directly (a
   dedicated WebSocket, not the shared browser event stream logs use). Admin role required
-  (`rbac.RequireRole(identity.RoleAdmin)`); `terminal.enabled: false` also returns 403.
+  (`rbac::require_role` with `Role::Admin`); `terminal.enabled: false` also returns 403.
 - Shell selection: with no `cmd`, the agent tries `terminal.default_shells` candidates in order over
   `ContainerExecCreate`/attach (TTY); the first that starts wins. Every candidate failing (missing
   binary, exit 126/127) ends the session with `shell_not_found` and the tried list — this is the
@@ -54,9 +54,9 @@ Heads-up:
 A session is no longer welded to one browser WebSocket. Closing the runtime panel, switching tabs,
 reloading the page or losing the network **detaches**; the PTY on the node keeps running.
 
-- **States**: `starting` → `attached` ⇄ `detached` → `ending` → ended. One session actor goroutine
-  owns every transition, so ordering between input, attachment replacement and end is decided at a
-  single point.
+- **States**: `starting` → `attached` ⇄ `detached` → `ending` → ended. One session actor task owns
+  every transition, so ordering between input, attachment replacement and end is decided at a single
+  point.
 - **Replay**: each session keeps a **256 KiB in-memory ring** of recent output. On attach the buffer
   is replayed, followed by a resize nudge, after which full-screen programs usually redraw (the ring
   tail cannot restore terminal mode or scrollback). The buffer is memory-only: it is never
@@ -95,17 +95,16 @@ reloading the page or losing the network **detaches**; the PTY on the node keeps
 
 - **"End session" ends the shell.** Docker does not terminate an exec process when the attachment
   goes away ([moby#9098](https://github.com/moby/moby/issues/9098)), so the agent does it. Its stop
-  only records the request and returns; the session's own goroutine tears down at whichever point
-  it has reached. Before an exec exists there is nothing to end. Once one exists — a stop that
-  arrived while it was being created included — the agent writes end-of-transmission, which a
-  shell at its prompt exits on, and inspects the exec. If it is still running, a second exec runs
-  `sh -c` to find every process carrying the session's `RUNHOLD_TERM_SESSION` marker in its
-  environment and sends it `SIGHUP`, then inspects once more. The marker is how the processes are
-  found because the PID an exec inspect reports is the host's. The teardown has a four-second
-  budget, inside the controller's five-second wait for `terminal.end`; a stop that lands while the
-  exec is still being negotiated waits for that first, so its end can arrive after the controller
-  has recorded `unknown`. An agent that is shutting down waits up to six seconds for its sessions'
-  teardowns before it exits.
+  only records the request and returns; the session's own task tears down at whichever point it has
+  reached. Before an exec exists there is nothing to end. Once one exists — a stop that arrived
+  while it was being created included — the agent writes end-of-transmission, which a shell at its
+  prompt exits on, and inspects the exec. If it is still running, a second exec runs `sh -c` to find
+  every process carrying the session's `RUNHOLD_TERM_SESSION` marker in its environment and sends it
+  `SIGHUP`, then inspects once more. The marker is how the processes are found because the PID an
+  exec inspect reports is the host's. The teardown has a four-second budget, inside the controller's
+  five-second wait for `terminal.end`; a stop that lands while the exec is still being negotiated
+  waits for that first, so its end can arrive after the controller has recorded `unknown`. An agent
+  that is shutting down waits up to six seconds for its sessions' teardowns before it exits.
 - `terminal.end` says what became of the process, and the `terminal.end` audit record keeps it as
   `processOutcome`: `exited` (an inspect saw it stop, with the exit code when one was reported),
   `running` (still running at the final inspect), `not_started` (no shell was found, or the stop

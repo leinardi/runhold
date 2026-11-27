@@ -136,14 +136,14 @@ All three tabs of the unified runtime panel are live.
 
 - **Logs** is fully implemented: live tail, range picker, line cap, timestamps, wrap.
 - **Inspect** is fully implemented for workloads, containers, nodes, and tasks.
-- **Terminal** shipped in v0.3 (`web/src/components/TerminalSession.vue`, `internal/terminal/`): a
-  real xterm.js session over `/api/stream/terminal`, admin-gated, with shell-candidate probing and a
-  custom-command fallback for shell-less and distroless images. v0.8 made the session outlive the
-  socket: closing the panel detaches, reopening offers Resume, idle timeout and session ownership
-  are enforced, and the session bar carries an End session action — see [Terminal
-  observability](../observability/terminal.md). Reopening a service's terminal with several
-  running tasks returns to the task holding the operator's resumable session, so Resume is offered
-  without picking it again; with none, the operator picks one.
+- **Terminal** shipped in v0.3 (`web/src/components/TerminalSession.vue`,
+  `crates/runhold-controller/src/terminal/`): a real xterm.js session over `/api/stream/terminal`,
+  admin-gated, with shell-candidate probing and a custom-command fallback for shell-less and
+  distroless images. v0.8 made the session outlive the socket: closing the panel detaches, reopening
+  offers Resume, idle timeout and session ownership are enforced, and the session bar carries an End
+  session action — see [Terminal observability](../observability/terminal.md). Reopening a service's
+  terminal with several running tasks returns to the task holding the operator's resumable session,
+  so Resume is offered without picking it again; with none, the operator picks one.
 
 ## Runtime Panel Tabs
 

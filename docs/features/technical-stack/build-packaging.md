@@ -7,13 +7,14 @@
 Current Make targets (see `AGENTS.md` for authoritative list):
 
 ```text
-make go-build              # build controller + agent into ./dist/
-make go-test               # go test -race ./...
-make go-vet
-make go-tidy               # go mod tidy + go mod verify
+make build                 # the SPA, then dist/controller (SPA embedded) and dist/agent
+make rust-build            # build the Rust workspace, every target, with the version stamps
+make rust-test             # the Rust tests
+make rust-clippy           # clippy, warnings as errors
+make verify                # verify-rust, rust-test-testenv and verify-web
 make check                 # pre-commit on all files
 make check-stage           # pre-commit on staging area only
-make docker-build          # build both container images
+make docker-build          # build the container images
 make docker-run-controller # run controller container locally
 make docker-run-agent      # run agent container locally (mounts Docker socket)
 make mk-common-update      # refresh shared Make snippets from leinardi/make-common
@@ -61,7 +62,8 @@ Output:
 web/dist
 ```
 
-The Go controller can serve this as static content.
+The controller compiles `web/dist` in (`include_dir!`, `crates/runhold-controller/src/http/spa.rs`)
+and serves it as static content, so `make build` builds the SPA before the controller.
 
 ## Container Images
 

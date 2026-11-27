@@ -79,10 +79,10 @@ Key labels for image policy:
 
 Release detection is visual-only.
 
-Shipped in v0.7 (`internal/imagecheck/release.go`). The release status is its own vocabulary, kept
-separate from the update state because they answer different questions: the update state is about
-the reference a workload runs, the release status is about what the repository publishes. Every
-value below is part of that wire vocabulary; all but `disabled` are also persisted:
+Shipped in v0.7 (the controller's `image/check/release.rs`). The release status is its own
+vocabulary, kept separate from the update state because they answer different questions: the update
+state is about the reference a workload runs, the release status is about what the repository
+publishes. Every value below is part of that wire vocabulary; all but `disabled` are also persisted:
 
 | Status | Means |
 | --- | --- |
@@ -277,8 +277,8 @@ weekly schedule, so one bad second cost a full week.
 Required (already satisfied — do not regress):
 
 - Per-image checks are isolated; a failing check records its own failure state and the run
-  continues. See `internal/imagecheck.Engine.CheckAll`, where each errgroup goroutine
-  captures its error into the per-service result and returns `nil`.
+  continues. See `Engine::check_all` (`image/check/engine.rs`): a registry failure is recorded in
+  that target's result, never returned as the sweep's error.
 - A run-level error is reserved for infrastructure failures (listing services, DB access),
   never for a single registry's response.
 

@@ -350,7 +350,7 @@ Eleven section cards arranged in `.wd-grid` (12-column, responsive):
 #### Available in v0.5
 
 The **Update & rollback forensics** section is fully wired to real Swarm data: the agent collects
-`swarm.Service.UpdateStatus`/`PreviousSpec` directly, so requested ref, resolved digest, previous
+the service's `UpdateStatus`/`PreviousSpec` directly, so requested ref, resolved digest, previous
 spec, update state, update/rollback window, rollback-phase badge, and the per-task failure timeline
 all reflect the actual rollout rather than a supplied runtime record. Since v0.7 the panel also
 shows the sequence behind that state: `GET /api/services/{id}` carries the ten most recent rows of
@@ -450,10 +450,10 @@ A Swarm service's status follows these rules:
   `scaled-down` ("Scaled to 0"), in the neutral tone: no task exited and nothing failed, an
   operator chose zero. It sorts with the steady workloads and is never in Needs attention.
 - **A service with nothing running.** It is `pending` while every live task is still on its way:
-  new, pending, assigned, accepted, ready, preparing or starting. A task that failed or was
-  rejected in the last 30 minutes makes it `failed`. That is the crash-loop window the problems
-  feed uses for failing tasks (`internal/taskfailure`); the feed lists a service with nothing
-  running as a replica deficit either way. A service with no live task at all is `failed`.
+  new, pending, assigned, accepted, ready, preparing or starting. A task that failed or was rejected
+  in the last 30 minutes makes it `failed`. That is the crash-loop window the problems feed uses for
+  failing tasks (`inventory::task_failure`); the feed lists a service with nothing running as a
+  replica deficit either way. A service with no live task at all is `failed`.
 - **A global service.** Its desired count is the daemon's, one task per eligible node, so it reads
   like a replicated service: a node short is `pending`, and the problems feed lists the deficit. A
   global service no node is eligible for desires nothing and is `exited`.

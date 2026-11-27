@@ -37,11 +37,11 @@ Its shape, in this order:
 make audit-deps
 ```
 
-That is the source-aware `govulncheck` over every Go package, plus `npm audit --audit-level=high`
-for `web/` (with the exceptions of `.npm-audit-exceptions` applied) and for the gitignored local
-`scripts/` root when it is installed. The commit hooks run
-the same targets, but only when a dependency file changes, so they say nothing about a CVE
-disclosed against a dependency nobody has touched. This run is the one that does.
+That is cargo-deny over the Rust workspace (`make rust-deny`: the RustSec advisories, licences, bans
+and sources of `deny.toml`), plus `npm audit --audit-level=high` for `web/` (with the exceptions of
+`.npm-audit-exceptions` applied) and for the gitignored local `scripts/` root when it is installed.
+The commit hooks run the same targets, but only when a dependency file changes, so they say nothing
+about a CVE disclosed against a dependency nobody has touched. This run is the one that does.
 
 **Every finding is triaged before the milestone closes.** Triage means one of three answers,
 written into the audit file's dependency-triage table:
@@ -55,10 +55,11 @@ the web audit until its expiry, at most 92 days out, and is still triaged here: 
 fix has been published, then remove the entry, or renew it with a new date and the reason still
 true. An expired entry fails `make audit-deps` and every CI run until that is done.
 
-One caveat that produces a false alarm otherwise: `govulncheck` reports standard-library findings
-against the **locally installed** Go toolchain, not against the `go` directive. A wall of
-`Found in: net/http@go1.x.y` means the local Go is behind — upgrade it and re-run before writing
-anything down.
+An advisory accepted in `deny.toml`'s `[advisories] ignore` is triaged the same way, by its ID and
+its reason. One caveat that hides findings otherwise: cargo-deny leaves the workspace members'
+dev-dependencies out of its graph, so an advisory against a crate only the tests, the `meta` crate
+or `testenv` use is not reported; `cargo tree -e dev -i <crate>` shows whether a crate named in a
+new advisory is one of them.
 
 ## 2. Re-run the three audit prompts
 
@@ -71,25 +72,29 @@ Run each in its own agent or session, with no memory of the others, and paste th
 into the audit file. Something that is "healthy" in three consecutive audits and then is not is the
 signal worth having, and only the committed reports can show it.
 
-### Prompt A — Go and backend health
+### Prompt A — Rust and backend health
 
-> Audit the Go side of this repository (`cmd/`, `internal/`, `test/`) and report on each of these
+> Audit the Rust side of this repository (`crates/`, `contract/`, `testenv/`, `meta/`) and report on
+> each of these
 > areas separately, with a verdict (healthy / minor / moderate / serious) and the concrete evidence
 > behind it — file and line, not impressions:
 >
-> 1. **Architecture conformance**: is the Docker SDK boundary intact, is there raw SQL outside
->    `internal/db`, is logging configured anywhere but `internal/logger`, does every mutating
->    route produce an audit event?
-> 2. **Dead code and hygiene**: unreferenced exported functions, unused query wrappers, TODO and
->    FIXME comments, commented-out code, and `nolint` directives whose reason no longer holds.
-> 3. **Concurrency and errors**: goroutines without a budget or a context, work that outlives its
->    caller, mutations whose audit write is best-effort, swallowed errors, partial writes on an
+> 1. **Architecture conformance**: is the Docker SDK boundary intact (only `runhold-docker` and
+>    `testenv` on the SDK crates), is there SQL outside the controller's `db::repo`, is logging
+>    configured anywhere but each binary's `logger`, does every mutating route produce an audit
+>    event?
+> 2. **Dead code and hygiene**: unreferenced public items, unused queries, TODO and FIXME comments,
+>    commented-out code, and `#[expect]` attributes whose reason no longer holds.
+> 3. **Concurrency and errors**: tasks spawned without a tracker, a budget or a cancellation
+>    token, work that outlives its caller, a lock or a borrow held across an `.await`,
+>    mutations whose audit write is best-effort, swallowed errors, partial writes on an
 >    error path.
 > 4. **Duplication**: the same rule implemented in more than one place — copied handler flows,
 >    repeated predicates, parallel helpers with different names.
-> 5. **Error envelope**: responses that bypass `apierr`, and error codes a client cannot switch on.
+> 5. **Error envelope**: responses that bypass `api::common`, and error codes a client cannot switch
+>    on.
 > 6. **Tests**: the test-to-source ratio, whether names describe behaviour, whether shared
->    harnesses are used, and how many `time.Sleep` calls stand where a wait belongs.
+>    harnesses are used, and how many sleeps stand where a wait belongs (`rust-style-guide` §5).
 
 ### Prompt B — Frontend health
 
@@ -133,14 +138,14 @@ PREVIOUS="$(git describe --tags --abbrev=0)"   # before the first release: the c
 
 ```bash
 # Largest files, both sides. A new entry near the top is the thing to look at.
-find internal cmd -name '*.go' ! -name '*_test.go' \
+find crates contract testenv meta -name '*.rs' ! -path '*/tests/*' ! -name 'tests.rs' ! -name '*_tests.rs' \
   | xargs wc -l | grep -v ' total$' | sort -rn | head -20
 find web/src \( -name '*.vue' -o -name '*.ts' \) \
   | grep -vE '(/components/ui/|/demo/|/test/|types\.gen\.ts|\.(test|spec)\.ts)' \
   | xargs wc -l | grep -v ' total$' | sort -rn | head -20
 
 # Suppressions added since the previous milestone, each to be read for its reason.
-git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(nolint:|eslint-disable|fallow-ignore-|shellcheck disable=|droast (global )?ignore=)'
+git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(#\[expect\(|eslint-disable|fallow-ignore-|shellcheck disable=|droast (global )?ignore=)'
 
 # Fix-per-file hotspots: which files keep needing repair.
 git log "$PREVIOUS"..HEAD --format='%H' --grep='^fix' --name-only \
@@ -179,44 +184,36 @@ Not a fourth required step: this is the tool the audit reaches for when a number
 explaining, or when idle cost is the thing under investigation. Read it before measuring anything,
 because most of it is about how to take a reading that means something.
 
-### Build a binary that has the listener
+There is no profiling listener: the Rust binaries have no debug build and no `pprof` endpoint, and
+`RUNHOLD_PPROF_ADDR` is an unknown variable that stops startup (difference 8). A profile is taken
+from outside the process with the host's `perf`, which needs nothing from Runhold and reads
+nothing it serves.
 
-The profiling listener exists only in a binary built with the `pprof` build tag. Release builds and
-the shipped images never carry it, and nothing in `Makefile` or `.mk/` needs editing — the tag goes
-in `GOFLAGS`:
+### Build binaries with symbols
 
-```bash
-GOFLAGS=-tags=pprof make go-build      # ./dist/controller and ./dist/agent
-```
-
-### Turn it on
-
-`RUNHOLD_PPROF_ADDR` is read once at startup. It is not a config key, and a binary built without
-the tag ignores it entirely.
+The release profile strips its binaries. Override that for one build, without editing
+`Cargo.toml`:
 
 ```bash
-RUNHOLD_PPROF_ADDR=127.0.0.1:6060 ./dist/controller
-RUNHOLD_PPROF_ADDR=127.0.0.1:6061 ./dist/agent -config deployments/lab/.state/agent.yaml
+CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=line-tables-only \
+  cargo build --locked --release -p runhold-controller -p runhold-agent
 ```
 
-Write the host out. The address is validated and **fails closed**: only a literal loopback IP is
-accepted, so `:6060` (every interface), `0.0.0.0:6060`, `[::]:6060`, a routable address and even
-`localhost:6060` are all refused, and the refusal is a startup error rather than a warning — a
-process that was asked to expose its own memory and could not do it safely does not come up at all.
-The listener serves unauthenticated heap contents, goroutine stacks and the command line; there is
-no way to widen it short of editing `internal/pprofserve`.
+The binaries are `target/release/controller` and `target/release/agent`. Start them with the
+environment `make run` uses (the agent with `--config deployments/lab/.state/agent.yaml` on the
+lab).
 
 ### Capture
 
 ```bash
-curl -o controller.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=60'
-curl -o agent.pprof      'http://127.0.0.1:6061/debug/pprof/profile?seconds=60'
-
-go tool pprof -top -cum controller.pprof | head -40
+perf record -F 99 -g -p <controller PID> -o controller.perf -- sleep 60
+perf report -i controller.perf --children --stdio | head -60
 ```
 
-`-cum` first: it ranks by time spent *below* a frame, which is what says which subsystem is
-expensive. Flat time says which function is, and is the second question, not the first.
+`--children` first: it ranks by time spent *below* a frame, which is what says which subsystem is
+expensive. Self time says which function is, and is the second question, not the first. A profile
+of a process holds its memory's addresses and its command line: keep it local, as any heap or
+stack dump.
 
 ### The measurement protocol
 
@@ -280,11 +277,12 @@ it is speculative, and a wrong one is more expensive than the copies. Revisit wh
 resource of the same shape appears: that is the point at which the shared shape is evidence rather
 than a guess.
 
-### An owner hand-review budget for `internal/transport/hub` and `internal/terminal`
+### An owner hand-review budget for the agent hub and the terminal sessions
 
-These two packages carry the most concurrency-shaped logic in the repository — session lifetime,
-fencing, authority, detach and resume — and three commits in particular are large, subtle and were
-reviewed by an agent rather than a person:
+The controller's `hub` and `terminal` modules carry the most concurrency-shaped logic in the
+repository — session lifetime, fencing, authority, detach and resume. Three Go commits in particular
+were large, subtle and reviewed by an agent rather than a person, and the Rust port carried their
+logic over (M4 and M5) under the same kind of review:
 
 | Commit | Date | What it did |
 | --- | --- | --- |
@@ -292,7 +290,7 @@ reviewed by an agent rather than a person:
 | `0a216e6` | 2026-08-29 | `fix(dispatcher)`: detach the action lifecycle from HTTP cancellation |
 | `35d097a` | 2026-09-05 | `feat(terminal)`: session actor, detach/resume and end lifecycle |
 
-This is a budget, not a task: set aside owner reading time for these two packages, in this order,
+This is a budget, not a task: set aside owner reading time for these two modules, in this order,
 and treat the result as a finding of the audit like any other. Nothing else in the audit
 substitutes for it — a correctness argument about fencing is exactly the thing a linter, a test
 suite and an agent reviewer can all agree on and still be wrong about.

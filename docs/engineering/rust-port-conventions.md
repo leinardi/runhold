@@ -1,11 +1,13 @@
 # Rust port: conventions to match
 
-Runhold is going to be ported from Go to Rust. The other leinardi Rust projects already share one
-layout, one CI shape and one release shape, and the port should land on the same ones rather than
-invent new ones. This page lists what "the same" means, and where to copy each piece from.
+Runhold was ported from Go to Rust (the cutover is M7 of [the port record](../rust-port.md)). The
+other leinardi Rust projects share one layout, one CI shape and one release shape, and the port
+landed on the same ones rather than inventing new ones. This page lists what "the same" means and
+where each piece was copied from, and it is the checklist a later change to the layout, CI or
+release is held to.
 
 It is a checklist, not a design: the port's own design decisions, and the record of which file was
-adapted from where, belong in a `docs/rust-port.md` of their own (see [Provenance](#provenance)).
+adapted from where, are in [`docs/rust-port.md`](../rust-port.md) (see [Provenance](#provenance)).
 
 ## Reference repositories
 
@@ -36,6 +38,34 @@ Copy from these, in this order of preference, and adapt:
   integration crates). Something two projects would need goes to rust-common first.
 - Build stamps (version, commit, date) come from the make fragment's `<PREFIX>_*` variables through
   `service-kit`'s `buildinfo!`.
+
+## The multi-crate variant
+
+SSE, SDA and BitGauge are one product crate each. Runhold has two binaries over four product
+crates, so it takes the same layout in its multi-crate form:
+
+- **A virtual workspace.** The root `Cargo.toml` has no package: `crates/runhold-protocol` and
+  `crates/runhold-docker` (libraries), `crates/runhold-agent` and `crates/runhold-controller` (the
+  two binaries, `agent` and `controller`), and the test crates `contract`, `meta` and `testenv`.
+  Every member takes the root `[workspace.lints]`.
+- **One `clippy.toml` per product crate, and none at the root.** clippy reads the file nearest to
+  each crate's manifest, so each product crate carries its own bans (the wall clock, file writes,
+  process spawn, and in `runhold-docker` every Docker mutation), and the test crates carry none.
+  `meta/tests/lint_inheritance.rs` checks each file holds its required bans, with a scratch-crate
+  negative control.
+- **One `deny-shipped-<crate>.toml` per product crate** beside the workspace `deny.toml`:
+  `deny-shipped-protocol.toml`, `deny-shipped-docker.toml`, `deny-shipped-agent.toml` and
+  `deny-shipped-controller.toml`. Each holds that crate's "must not link" list (the Docker SDK
+  outside `runhold-docker`, the test crates everywhere) and is run against that crate's graph
+  alone, `cargo deny --manifest-path crates/runhold-<crate>/Cargo.toml --config
+  deny-shipped-<crate>.toml check bans`: cargo-deny implies `--workspace` only for a virtual
+  manifest, so a member's manifest roots the graph at that crate. The Makefile lists the pairs in
+  `RUST_DENY_SHIPPED` (`<manifest>:<config>`), and make-common's `rust-deny-shipped` runs one check
+  per pair; the `cargo-deny-shipped` hook runs it on a manifest or deny file change. A single-crate
+  project keeps one `deny-shipped.toml`.
+- **Every binary in one release.** `RUST_RELEASE_BINS` and `RUST_DIST_BINS` name both binaries,
+  so `make rust-release-dist` builds and checksums every binary on every shipped platform, and
+  `make build` stamps both into `dist/`.
 
 ## Make
 
@@ -127,8 +157,13 @@ console), with the shared key order, groups, labels and cooldown (copy SSE's
 
 ## Provenance
 
-Every file adapted from another repository carries a header line, `Adapted from
-<repo>/<path> at <commit>, originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi.`, and a
-row in the reuse ledger of `docs/rust-port.md` (source path and revision, tests that came along,
-mode, the adaptation). Taking a later upstream revision means updating that row. SDA's
-`docs/rust-port.md` shows the format.
+Every file adapted from another repository carries a header line below its GPL-3.0-or-later header,
+`Adapted from <repo>/<path> at <commit>, originally <licence>, Copyright (c) <year> Roberto
+Leinardi.`, with the source's own licence and year: BitGauge is GPL-3.0-or-later, SDA Apache-2.0,
+SSE and awtrix-controller MIT. The copyright holder may relicense their own code under
+GPL-3.0-or-later; the line keeps the origin and the original licence visible. Only code the
+maintainer wrote is adapted (SDA's NVIDIA-derived cgroup files are not sources), and rust-common is
+a dependency, never copied, so it needs no line. Each adapted file also gets a row in the reuse
+ledger of `docs/rust-port.md` (source path and revision, tests that came along, mode, the
+adaptation). Taking a later upstream revision means updating that row. SDA's `docs/rust-port.md`
+shows the format.

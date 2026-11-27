@@ -222,7 +222,7 @@ fi
 if [[ ${#missing[@]} -gt 0 ]]; then
 	echo "These files lack the Runhold GPL-3.0-or-later header:" >&2
 	printf '  %s\n' "${missing[@]}" >&2
-	echo "Copy the header from any Go or shell file (IntelliJ: the GNU GPLv3 copyright profile)." >&2
+	echo "Copy the header from any Rust or shell file (IntelliJ: the GNU GPLv3 copyright profile)." >&2
 fi
 
 if [[ ${#missing[@]} -gt 0 || ${#malformed[@]} -gt 0 ]]; then

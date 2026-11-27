@@ -39,7 +39,7 @@ log:
   level: debug
 ```
 
-Start each controller with `./dist/controller -config <file>` in the background, then its agent
+Start each controller with `./dist/controller --config <file>` in the background, then its agent
 with `RUNHOLD_CONTROLLER__URL=ws://127.0.0.1:<port>`, its bootstrap token and its own
 `RUNHOLD_DATA_DIR`.
 

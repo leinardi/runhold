@@ -1,97 +1,81 @@
 ---
 name: db-and-migrations
 description: >
-  Persistence workflow for runhold's goose migrations and sqlc queries on SQLite:
-  migration naming and Up/Down rules, ASCII-only query files, regenerating
-  internal/db/sqlcgen (never hand-edited), and dbtest helpers for tests. Use when
-  adding or changing a table, column, migration, or query, or touching
-  internal/db/migrations/, internal/db/queries/, or sqlc.yaml.
+  Persistence workflow for runhold's controller database on SQLite: sqlx with compile-checked
+  queries against the committed .sqlx/ offline cache, the one baseline migration, forward-only
+  migrations, make sqlx-prepare (never a hand-edited .sqlx/), the db::repo modules, and the
+  db::testing helpers (memory, at_version) for tests. Use when adding or changing a table, column,
+  migration, or query, or touching crates/runhold-controller/migrations/,
+  crates/runhold-controller/src/db/**, or .sqlx/.
 ---
 
 # DB & Migrations — runhold
 
-SQLite (`modernc.org/sqlite`, CGO-free) + goose migrations + sqlc query layer.
-No inline SQL strings in business logic — everything goes through `db.Queries`.
+SQLite through sqlx, in the controller only (`crates/runhold-controller`). Every statement is a
+compile-checked `sqlx::query!`, `query_as!` or `query_scalar!` in a `db::repo` module: no SQL
+string in business logic.
 
 ---
 
-## 1. Migrations (`internal/db/migrations/`)
+## 1. The schema (`crates/runhold-controller/migrations/`)
 
-- Naming: zero-padded sequence prefix — `NNN_short_name.sql`, using the next number after the
-  highest file in `internal/db/migrations/`.
-- Every file: GPL header comment, then `-- +goose Up` and `-- +goose Down` sections.
-  Down must actually revert.
-- Embedded via `migrations/embed.go` (`embed.FS`); applied at startup by `db.Migrate`
-  (`internal/db/migrate.go`). No external goose CLI in production.
-- Never edit an already-committed migration — add a new one.
-- SQLite dialect: no `ALTER COLUMN`; use table-rebuild pattern when changing columns.
+- **One baseline.** `0001_baseline.sql` is the whole schema, the one the Go controller's goose
+  migrations built, squashed (difference 11). It was generated from Go and is never hand-edited;
+  `the_baseline_builds_the_schema_go_migrations_build` (`src/db/tests.rs`) compares what it
+  builds with the frozen `testenv/fixtures/db/schema.json`.
+- **A database the Go controller migrated is refused** at startup: it carries
+  `goose_db_version`, and the fix is a fresh volume. Runhold is unreleased, so there is no
+  installed base to carry over.
+- **Forward only.** A new migration is `NNNN_short_name.sql`, the next number after the highest
+  file, with the GPL header and no `.down.sql`. Never edit a migration already committed: add a
+  new one. A new migration also changes the schema the baseline test compares, so that test is
+  updated in the same commit, with the reason in its body.
+- **Embedded.** `db::MIGRATOR` is `sqlx::migrate!("./migrations")`, applied by `db::migrate` at
+  startup; there is no external migration CLI in production.
+- **SQLite dialect:** no `ALTER COLUMN`; use the table-rebuild pattern when a column changes.
+- **One connection** with Go's pragmas (`db::open`): a second connection or a pool size change is
+  a decision, not a tuning.
 
-## 2. Queries (`internal/db/queries/`)
+## 2. Queries (`src/db/repo/`)
 
-- One `.sql` file per table (`services.sql`, `agents.sql`, …), sqlc annotations:
-  `-- name: GetServiceByID :one`, `:many`, `:exec`.
-- **ASCII only**, comments included. sqlc slices statements by byte offset, so a multi-byte
-  character anywhere in the file silently truncates the tail of every statement after it
-  (`ORDER BY x ASC` → `ORDER BY x AS`). The result compiles and fails at runtime.
+- One module per table (`agents.rs`, `services.rs`, …), each function named for what it does
+  (`upsert_volume`, `get_agent_by_id`, `list_services`, `delete_service_by_id`).
+- A query of one statement takes any executor (`impl SqliteExecutor`), so it runs on the pool or
+  inside a caller's transaction. Statements that must commit together open their own transaction,
+  or take the caller's connection when they run inside one.
+- **Every stamp is a parameter**, never read from a clock in `db::repo`.
+- A list of IDs is one parameter, a JSON array the statement reads with `json_each`
+  (`repo::id_list`), so the statement stays compile-checked.
 - Upserts follow the existing `INSERT … ON CONFLICT(pk) DO UPDATE SET col = excluded.col`
-  pattern (see `queries/services.sql`).
-- Keep query naming consistent: `Upsert<X>`, `Get<X>ByID`, `List<X>s`, `Delete<X>`.
+  pattern (see `repo/services.rs`).
+- Runtime `sqlx::query` (unchecked) is for test seeds and schema introspection only.
 
-## 3. Regeneration
+## 3. The offline cache (`.sqlx/`)
 
-- `internal/db/sqlcgen/` is **generated** — never hand-edit (golangci excludes it).
-- The `sqlc-generate` pre-commit hook regenerates on changes to `queries/`, `migrations/`,
-  or `sqlc.yaml`; CI fails if committed output is stale. To run it by hand:
-  `pre-commit run sqlc-generate --all-files` (the hook pins the sqlc version).
-- sqlc reads the schema from the migration files — a new column needs a migration first,
-  then query changes, then regen.
+- The macros check every statement against the committed `.sqlx/` cache (`SQLX_OFFLINE=true`),
+  so a build needs no database.
+- After adding or changing a query or a migration, run `make sqlx-prepare`: it migrates a scratch
+  database from `migrations/` and rewrites `.sqlx/`. The `sqlx-prepare-check` hook
+  (`scripts/sqlx-prepare.sh --check`) fails a stale cache.
+- `.sqlx/` is generated: never hand-edit it.
 
 ## 4. Tests
 
-Unit tests that need a migrated database use `dbtest.Open(t)` / `dbtest.Queries(t)`
-(`internal/db/dbtest`): migrations run once per test binary and each call deserializes a fresh
-copy, which is far cheaper under `-race`. The `dbtest` schema-parity test fails the suite on a
-broken migration.
-
-Only a test *of* a migration opens and migrates its own database: a step-wise `TestMigrate_NNN_*`
-test in `internal/db/` (`migrate_NNN_test.go`) that walks the goose provider with `UpTo` and
-`Down` — copy `migrate_038_test.go`, which migrates to N-1, seeds rows, applies N, asserts,
-then runs `Down`.
-
----
-
-## 5. The Rust controller (`crates/runhold-controller`)
-
-While the port runs, both controllers exist; the Go rules above stay for Go.
-
-- **One baseline.** `crates/runhold-controller/migrations/0001_baseline.sql` is the schema Go's
-  goose migrations build, generated from Go, never hand-edited. The test
-  `the_baseline_builds_the_schema_go_migrations_build` compares it with
-  `testenv/fixtures/db/schema.json`, which a Go run writes; a Go migration added during the port
-  regenerates both (the M4 phase 2 commit body holds the generator). A database carrying
-  `goose_db_version` is refused at startup (difference 11).
-- **Forward only** (finding 12): a new migration is `NNNN_short_name.sql`, the next number, with
-  no `.down.sql`. Never edit one already committed.
+- `db::testing::memory()` is a fresh, fully migrated in-memory database for every test that needs
+  one; nothing written to it reaches any other.
 - **A data migration is tested from the version before it:** `db::testing::at_version(n, seed)`
-  migrates a fresh in-memory database up to `n` and runs the seed, the test calls
-  `db::migrate`, then asserts on what the migration made of the seed. `db::testing::memory()` is
-  a fresh, fully migrated database for every other test.
-- **Queries** are `sqlx::query!`/`query_as!`/`query_scalar!`, checked against the committed
-  `.sqlx/` cache (`SQLX_OFFLINE=true`). After adding or changing a query or a migration, run
-  `make sqlx-prepare`; the `sqlx-prepare-check` hook fails a stale cache. `.sqlx/` is never
-  hand-edited. Runtime `sqlx::query` is for tests that introspect the schema.
-- **One connection** with Go's pragmas (`db::open`): a second connection or a pool size change
-  is a decision, not a tuning.
+  migrates a fresh in-memory database up to `n` and runs the seed; the test then calls
+  `db::migrate` and asserts on what the migration made of the seed.
+- A handler test seeds rows with `api::testing::seed` rather than its own SQL helper
+  (`rust-style-guide` §2).
 
 ---
 
 ## Checklist
 
-- [ ] New migration `NNN_*.sql` with working Up **and** Down; old migrations untouched
-- [ ] Up and Down exercised by a step-wise `TestMigrate_NNN_*` test (`UpTo(N-1)` → `UpTo(N)` →
-      `Down`)
-- [ ] Queries via sqlc annotations; no SQL strings in handlers/services
-- [ ] `sqlcgen/` regenerated (hook), never edited
-- [ ] `make verify-go` green; fix and re-run until it is
-- [ ] Rust: a forward-only migration, an `at_version` test for a data migration, `make sqlx-prepare`
-      run, `make verify-rust` green
+- [ ] New migration `NNNN_*.sql`, the next number, forward only; committed migrations untouched
+- [ ] A data migration has an `at_version` test
+- [ ] Queries through `sqlx::query!`/`query_as!` in `db::repo`; no SQL strings in handlers or
+      services
+- [ ] `make sqlx-prepare` run, `.sqlx/` never hand-edited
+- [ ] `make verify-rust` green; fix and re-run until it is

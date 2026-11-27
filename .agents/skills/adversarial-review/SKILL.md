@@ -2,7 +2,7 @@
 name: adversarial-review
 description: >
   Adversarial code review of a set of changes to runhold — working tree, staged
-  diff, a branch vs main, a commit range, or a PR. Language-agnostic (Go, TS/Vue,
+  diff, a branch vs main, a commit range, or a PR. Language-agnostic (Rust, TS/Vue,
   bash, SQL, YAML, docs). Loads the relevant runhold domain skills for the paths that
   changed, hunts for real defects and IaC-safety violations, then reports ranked
   findings. Use when the user asks to review changes, a diff, a PR, a branch or a
@@ -34,9 +34,10 @@ signature or behavior change is only safe if every call site agrees.
 
 ## Authority (domain skills for the changed paths)
 
-Each project skill names the paths it owns in its description (`go-style-guide`,
+Each project skill names the paths it owns in its description (`rust-style-guide`,
 `mutating-action`, `api-contract`, `db-and-migrations`, `design-system-guard`, `vue-page-patterns`,
-`trust-boundary`, `demo-parity`, and the vendored Vue skills). Load the ones the diff touches
+`trust-boundary`, `demo-parity`, and the vendored Vue skills); for Rust, also
+`beautiful-rust:rust-best-practices`. Load the ones the diff touches
 **before** judging those files: the skill is the source of truth for its rules, and a violation
 there is a finding even when lint is green. For JS/TS at scale, `fallow` can surface structural
 risk on the changed set — evidence, not the review.
@@ -48,11 +49,12 @@ No skill matches (bash, Makefile, plain YAML, Markdown)? Use the invariants and 
 
 Check the diff against every item of the Rules section of `AGENTS.md`. A change to declared
 deployment intent (IaC safety) is top-severity regardless of how clean the code is; a Docker SDK
-import outside the depguard boundary, a mutation without its audit event, a secret reaching a
-log or a serialized struct, and a hand-edit to a generated tree are findings too. For release and
-CI changes, [`docs/release.md`](../../../docs/release.md) is the contract that
-`.github/workflows/release.yaml` implements: tags are immutable, so the order of the release job
-is the safety property.
+dependency outside the crate-graph boundary (`runhold-docker` and `testenv`), a new
+`#[expect(clippy::disallowed_methods)]` without an IaC review, a mutation without its audit event, a
+secret reaching a log or a serialized struct, and a hand-edit to a generated tree are findings too.
+For release and CI changes, [`docs/release.md`](../../../docs/release.md) is the contract that
+`.github/workflows/release.yaml` implements: tags are immutable, so the order of the release job is
+the safety property.
 
 - **Commit type matches whether it ships.** `svu` derives the release from the Conventional
   Commits since the last tag (`AGENTS.md`, `docs/release.md`): a change to the binaries, images
@@ -65,9 +67,10 @@ is the safety property.
 Beyond the generic passes (logic, nil and empty input, aliasing, errors, concurrency, resources,
 security), run these with a "how would I make this fail" framing, and name one concrete failing
 input per candidate rather than asserting "looks fine". Angles that bite in runhold: a mutation
-running under `req.Context()`, which a browser disconnect cancels (use `opctx.Detach`); `%v`
-where `%w` was needed, so `errors.Is` and `cerrdefs` stop matching; an authz check after the
-effect; input from outside with no size limit.
+run inside the handler's own future, which a browser disconnect drops (detach it through the
+dispatcher, `rust-style-guide` §2); an error mapped to text where its kind was needed, so a
+caller's match on the error stops matching; a lock guard or a borrow held across an `.await`; an
+authz check after the effect; input from outside with no size limit.
 
 - **Contract drift:** a public signature, JSON field, DB column, error code, config key or
   environment variable changed without updating every consumer and the docs/spec (*Docs and spec
@@ -83,8 +86,9 @@ because each names a way this repository has actually lost something without any
 
 ### (a) Trust boundary
 
-If the diff touches `internal/auth/**`, `internal/config/**`, `internal/server/router.go` or its
-middleware, enrollment, tokens, the WebSocket ticket path, or a Dockerfile, load the
+If the diff touches the controller's `auth`, `config`, `clientip`, `ratelimit` or `wsticket`
+modules, `http/**` (the route table, the auth checks or the middleware), enrollment, tokens, the
+WebSocket ticket path, the agent's config, or a Dockerfile, load the
 `trust-boundary` skill and walk its checklist against the diff. Anywhere else, ask the one
 question it is built on: does this change create a new place where something from outside becomes
 something the controller believes — a config value that becomes a policy, a header that becomes an
@@ -116,19 +120,20 @@ that line retires and no more?
 
 ### (c) A new suppression has to show its work
 
-Any new `//nolint:`, `eslint-disable`, `fallow-ignore-*`, `# shellcheck disable=` or
+Any new `#[expect(...)]`, `eslint-disable`, `fallow-ignore-*`, `# shellcheck disable=` or
 `# droast ignore=` is a standing decision to let a linter stay silent. Nothing mechanical tells
 whether the finding was unfixable or merely inconvenient.
 
 So demand the attempt: for a complexity or length rule, was the obvious extraction tried and what
-broke? For `wrapcheck`, why is wrapping wrong here? For `varnamelen`, why does the name have to be
-short? A suppression whose reason comment restates the rule instead of explaining why the fix does
-not apply is a finding, and so is a suppression with no reason comment at all.
+broke? For `disallowed_methods`, is the call really the reviewed exception? For `min_ident_chars`,
+why does the name have to be short? A suppression whose reason comment restates the rule instead of
+explaining why the fix does not apply is a finding, and so is a suppression with no reason comment
+at all.
 
 ### (d) Cross-file duplication
 
 Before accepting a new helper, search for the one that already exists. Search by *behavior*, not by
-the name the author chose — `internal/**` for Go, `web/src/lib/` and `web/src/composables/` for the
+the name the author chose — `crates/**` for Rust, `web/src/lib/` and `web/src/composables/` for the
 frontend. Two implementations of the same rule drift apart, and the one the reviewer did not read
 is the one that keeps the bug.
 
@@ -139,9 +144,9 @@ the changed set. Use it as evidence for a finding, not as the finding.
 
 Two contracts in this repository are written down twice and can disagree silently:
 
-- **Config.** A new or changed key under `internal/config` needs its entry in
-  `docs/features/configuration.md`, a `validate*` clause that rejects bad values by name, and — if
-  it is accepted but not enforced — a line in `Config.Warnings()` saying so. A key the code
+- **Config.** A new or changed key in the controller's or the agent's `config` module needs its
+  entry in `docs/features/configuration.md`, a validation clause that rejects bad values by name,
+  and — if it is accepted but not enforced — a startup warning saying so. A key the code
   reads and the docs do not mention is a finding; so is a documented key nothing reads.
 - **API.** A route or schema change needs `api/openapi.yaml` in the same commit and
   `make api-types` run. The parity tests catch a missing route; they do not catch a description
@@ -149,8 +154,8 @@ Two contracts in this repository are written down twice and can disagree silentl
 
 ### (f) A meta-test that can no longer fail
 
-The tests under `test/` guard claims the compiler cannot
-check: the SDK boundary, the Dockerfile pins.
+The tests in the `meta` crate (`meta/tests/`) guard claims the compiler cannot
+check: the SDK boundary, the lint inheritance, the Dockerfile and toolchain pins, the workflows.
 Try to make the guarded thing go wrong and see whether the test still notices. A test that passes
 because its input is empty, its rule never ran, or its cached result was replayed after the file
 it reads changed, is a false pass and a finding.
@@ -168,7 +173,7 @@ no dry run reported. Judge what is missing against `AGENTS.md`'s *Validation*: e
 owes the checks its row names. A failure in that evidence caused by the change is a confirmed
 finding. Never say that a check you did not see passed, and a skipped test (`SKIP` in `-v` output)
 is not a pass. Judge whether the change's tests prove it: a behavior change needs a test that fails
-on the old code. When invoked directly, one focused test (`go test ./internal/<pkg> -run <Name>`)
+on the old code. When invoked directly, one focused test (`cargo test -p <crate> <name>`)
 may be run to confirm a single suspected finding, never a full suite or gate. A candidate that is
 neither reproduced nor traced end to end is dropped: a vague "consider" is not a finding.
 

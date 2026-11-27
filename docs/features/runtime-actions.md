@@ -150,8 +150,8 @@ not that answer: inventory upserts overwrite `agent_id` with whichever agent rep
 last, and every node in a Swarm sees the same overlay network — so an overlay network's recorded
 agent is routinely a worker, which cannot remove it.
 
-Routing is therefore by Docker **scope**, resolved at dispatch time from live session state
-(`internal/dispatcher`, `Router`):
+Routing is therefore by Docker **scope**, resolved at dispatch time from live session state (the
+controller's `dispatcher::Router`):
 
 | Object | Runs on |
 | --- | --- |

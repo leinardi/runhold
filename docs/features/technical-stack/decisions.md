@@ -126,9 +126,9 @@ Supporting frontend decisions:
 
 Every mutating action's audit `Action` field uses a dotted `<domain>.<verb>` name (e.g.
 `service.restart`, `service.image_digest_refresh`, `terminal.start`, `terminal.end`), matching the
-convention already used across `internal/dispatcher` and `internal/terminal`. Locked at v0.3 when
-terminal sessions became the first non-dispatcher writer of audit events, so future writers do not
-invent a different naming scheme.
+convention already used across the controller's `dispatcher` and `terminal` modules. Locked at v0.3
+when terminal sessions became the first non-dispatcher writer of audit events, so future writers do
+not invent a different naming scheme.
 
 Terminal audit records — `terminal.start`, `terminal.attach`, `terminal.detach`,
 `terminal.end_requested`, `terminal.end` — carry only session metadata (session ID, agent ID, shell
@@ -144,11 +144,11 @@ worker that never blocks the session actor, drops nothing, and is drained at shu
 
 ### 11. Terminal reconnect model — controller-side session actor with replay (v0.8)
 
-A terminal session is owned by the controller, not by a browser socket. One session actor goroutine
-per session owns every state transition (`starting` → `attached` ⇄ `detached` → `ending`), holds a
+A terminal session is owned by the controller, not by a browser socket. One session actor task per
+session owns every state transition (`starting` → `attached` ⇄ `detached` → `ending`), holds a
 256 KiB in-memory ring of recent output, and admits exactly one attachment at a time. Closing the
-browser socket detaches; the exec on the node keeps running until Runhold stops managing the
-session — an operator ending it, the idle or lifetime bound expiring, the agent going away, or the
+browser socket detaches; the exec on the node keeps running until Runhold stops managing the session
+— an operator ending it, the idle or lifetime bound expiring, the agent going away, or the
 controller shutting down — at which point the agent is asked to detach and what happens to the
 process itself is Docker's business, not Runhold's.
 

@@ -18,8 +18,8 @@
 #
 # Adapted from bitgauge/Cargo.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 
-# The Rust port (docs/rust-port.md): a virtual workspace beside the Go module, with the four
-# product crates and the two test crates. The Go code ships until the cutover (M7).
+# A virtual workspace (docs/rust-port.md, Workspace layout): the four product crates and the test
+# crates.
 
 [workspace]
 # Listed explicitly, never as a glob: the meta-tests check each member's manifest.
