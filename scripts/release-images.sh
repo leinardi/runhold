@@ -578,10 +578,13 @@ step_build() {
     metadata="${state}/build-${image}.json"
     # push=true inside --output rather than --push, which adds a second, tagged exporter. gzip,
     # forced: for a zstd layer skopeo rewrites the index entries, which --preserve-digests then
-    # refuses.
+    # refuses. rewrite-timestamp: SOURCE_DATE_EPOCH sets only the config's and history's times, and
+    # the exporter must clamp the layers' file times to it too, or the COPY of the release asset
+    # carries the time dist/ was built and two builds of one commit differ (finding 259). It only
+    # lowers a time past the epoch, which every asset built after checking the commit out is.
     docker buildx build "${builder[@]}" --platform "${platforms}" --target prebuilt \
       --build-context dist="${dist}" -f "${repo_root}/deployments/docker/${image}.Dockerfile" \
-      --output "type=image,name=${source_prefix}${image},push-by-digest=true,name-canonical=true,push=true,compression=gzip,force-compression=true" \
+      --output "type=image,name=${source_prefix}${image},push-by-digest=true,name-canonical=true,push=true,compression=gzip,force-compression=true,rewrite-timestamp=true" \
       --provenance mode=max --sbom true \
       --build-arg VERSION="${version}" --build-arg COMMIT="${commit}" --build-arg DATE="${date}" \
       --build-arg SOURCE_DATE_EPOCH="${source_date_epoch}" \
