@@ -44,6 +44,17 @@ describe('AuthRequiredState', () => {
     expect(recoverSession).toHaveBeenCalledTimes(1)
   })
 
+  // QA-177 and QA-154: the state stands in for the page, so its title is the page's heading; and a
+  // first visit has no session to have stopped accepting.
+  it("is the page's heading, and claims no session the visitor never had", () => {
+    recordAuthRequired('basic')
+    const wrapper = mountWithI18n(AuthRequiredState)
+
+    expect(wrapper.get('h1').text()).toBe('Sign-in required')
+    expect(wrapper.text()).toContain('This controller requires sign-in.')
+    expect(wrapper.text()).not.toContain('no longer accepts')
+  })
+
   it('sends a proxy user to the proxy and says the page reconnects by itself', () => {
     recordAuthRequired('proxy')
     const wrapper = mountWithI18n(AuthRequiredState)

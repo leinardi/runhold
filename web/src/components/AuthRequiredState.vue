@@ -46,6 +46,7 @@ const copy = computed(() => {
   <EmptyState
     class="auth-required"
     :heading="t('shell.auth.heading')"
+    heading-tag="h1"
     :body="copy.body"
     :cta-label="copy.cta"
     @cta="recoverSession"

@@ -189,7 +189,9 @@ The topbar holds exactly five elements:
   cached query fetched under the old one, and only then leaves the state and reconnects the event
   stream; nothing that was open is reopened. A 401 there keeps the state, and any other failure is
   read by the rules above, never as signed out. While the state holds the console is signed in as
-  nobody: the account chip shows no name or role, and no admin action is offered.
+  nobody: the account chip and its popover say **Not signed in**, with no name, role or mode, and
+  no admin action is offered. The sign-in state's title is the page's heading, and its copy never
+  speaks of a session, since a first visit has none.
 
   **Changed identity.** A `403` with code `forbidden` may mean the identity changed underneath the
   console — a proxy now forwarding another user, a role taken away — so it asks `/api/me` once

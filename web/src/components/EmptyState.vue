@@ -24,11 +24,15 @@ withDefaults(defineProps<{
   ctaLabel?: string
   ctaTo?: string
   variant?: 'card' | 'plain'
+  // The element the heading is: a paragraph inside a page, the page's own h1 when the state stands
+  // in for the whole page.
+  headingTag?: 'p' | 'h1'
 }>(), {
   body: undefined,
   ctaLabel: undefined,
   ctaTo: undefined,
   variant: 'card',
+  headingTag: 'p',
 })
 
 const emit = defineEmits<{
@@ -48,9 +52,12 @@ const emit = defineEmits<{
     >
       <slot name="icon" />
     </div>
-    <p class="empty-state__heading">
+    <component
+      :is="headingTag"
+      class="empty-state__heading"
+    >
       {{ heading }}
-    </p>
+    </component>
     <p
       v-if="body"
       class="empty-state__body"

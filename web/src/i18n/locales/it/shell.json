@@ -73,9 +73,11 @@
         "dark": "Scuro"
       },
       "accountAriaLabel": "Account: {name}, {role}. Apri i dettagli dell'account.",
+      "accountSignedOutAriaLabel": "Account: accesso non effettuato. Apri i dettagli dell'account.",
       "account": {
         "dialogLabel": "Dettagli dell'account",
         "signedInAs": "Accesso effettuato come",
+        "notSignedIn": "Accesso non effettuato",
         "name": "Nome",
         "role": "Ruolo",
         "source": "Autenticazione",
@@ -91,7 +93,7 @@
     "skipToContent": "Vai al contenuto",
     "auth": {
       "heading": "Accesso richiesto",
-      "basic": "Il controller non accetta più questa sessione. Accedi per continuare; la pagina si riconnette senza ricaricarsi.",
+      "basic": "Questo controller richiede l'accesso. Accedi per continuare; la pagina si riconnette senza ricaricarsi.",
       "proxy": "Accedi tramite il tuo proxy; questa pagina si riconnette da sola.",
       "bearer": "Questo controller accetta solo token API e la console non può accedere con un token. Usa l'API, oppure un controller in modalità local_admin o reverse_proxy.",
       "signIn": "Accedi",

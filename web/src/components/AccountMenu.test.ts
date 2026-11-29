@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import AccountMenu from './AccountMenu.vue'
 import { forgetUser, useSession } from '@/composables/useSession'
+import { clearAuthRequired, recordAuthRequired } from '@/composables/useConnectionState'
 import { mountWithI18n } from '@/test/mount'
 
 const ADMIN = { subject: 'ada', displayName: 'Ada Admin', role: 'admin' as const, source: 'local_admin' }
@@ -43,6 +44,7 @@ async function openMenu(wrapper: VueWrapper) {
 describe('AccountMenu', () => {
   afterEach(() => {
     useSession().user.value = null
+    clearAuthRequired()
   })
 
   it('names the signed-in identity, its role and its mode', async () => {
@@ -56,6 +58,25 @@ describe('AccountMenu', () => {
 
     expect(popoverText()).toContain('Ada Admin')
     expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(true)
+  })
+
+  // QA-177: while sign-in is required the console is signed in as nobody, and says so in words
+  // rather than with a "Signed in as" over fields that are all a dash.
+  it('says Not signed in while sign-in is required', async () => {
+    recordAuthRequired('basic')
+    const wrapper = mountMenu()
+
+    expect(wrapper.get('.topbar__name').text()).toBe('Not signed in')
+    expect(wrapper.get('.topbar__user-chip').attributes('aria-label')).toBe('Account: not signed in. Open account details.')
+
+    await openMenu(wrapper)
+
+    expect(popoverText()).toContain('Not signed in')
+    expect(popoverText()).not.toContain('Signed in as')
+    expect(popoverText()).not.toContain('—')
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+
+    wrapper.unmount()
   })
 
   // A forgotten identity is nobody: no name, no role, and no admin link left over from before.

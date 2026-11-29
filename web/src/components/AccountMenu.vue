@@ -30,13 +30,23 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown, Shield } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useSession } from '@/composables/useSession'
+import { isAuthRequired } from '@/composables/useConnectionState'
 import { NO_VALUE } from '@/lib/statsFormat'
 
 const { t } = useI18n()
 const { user, userInitials, isAdmin } = useSession()
 const open = ref(false)
 
+// While sign-in is required the console is signed in as nobody (navigation.md): the chip and the
+// popover say so, rather than naming an identity whose every field is empty.
+const signedOut = computed(() => isAuthRequired.value && !user.value)
+
 const name = computed(() => user.value?.displayName ?? NO_VALUE)
+const chipLabel = computed(() => (
+  signedOut.value
+    ? t('shell.topbar.accountSignedOutAriaLabel')
+    : t('shell.topbar.accountAriaLabel', { name: name.value, role: role.value })
+))
 const role = computed(() => user.value?.role ?? NO_VALUE)
 
 // The modes the controller names an identity by (identity.Source); anything newer reads as sent.
@@ -59,15 +69,15 @@ const source = computed(() => {
         type="button"
         aria-haspopup="dialog"
         :aria-expanded="open"
-        :aria-label="t('shell.topbar.accountAriaLabel', { name, role })"
-        :title="t('shell.topbar.accountAriaLabel', { name, role })"
+        :aria-label="chipLabel"
+        :title="chipLabel"
       >
         <span
           class="topbar__avatar"
           aria-hidden="true"
         >{{ userInitials() }}</span>
         <span class="topbar__who">
-          <span class="topbar__name">{{ name }}</span>
+          <span class="topbar__name">{{ signedOut ? t('shell.topbar.account.notSignedIn') : name }}</span>
           <span class="topbar__role">{{ user?.role ?? '' }}</span>
         </span>
         <ChevronDown
@@ -85,9 +95,12 @@ const source = computed(() => {
       :aria-label="t('shell.topbar.account.dialogLabel')"
     >
       <h3 class="account-pop__head">
-        {{ t('shell.topbar.account.signedInAs') }}
+        {{ signedOut ? t('shell.topbar.account.notSignedIn') : t('shell.topbar.account.signedInAs') }}
       </h3>
-      <dl class="account-pop__rows">
+      <dl
+        v-if="!signedOut"
+        class="account-pop__rows"
+      >
         <dt>{{ t('shell.topbar.account.name') }}</dt>
         <dd>{{ name }}</dd>
         <dt>{{ t('shell.topbar.account.role') }}</dt>

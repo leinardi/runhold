@@ -73,9 +73,11 @@
         "dark": "Dark"
       },
       "accountAriaLabel": "Account: {name}, {role}. Open account details.",
+      "accountSignedOutAriaLabel": "Account: not signed in. Open account details.",
       "account": {
         "dialogLabel": "Account details",
         "signedInAs": "Signed in as",
+        "notSignedIn": "Not signed in",
         "name": "Name",
         "role": "Role",
         "source": "Authentication",
@@ -91,7 +93,7 @@
     "skipToContent": "Skip to content",
     "auth": {
       "heading": "Sign-in required",
-      "basic": "The controller no longer accepts this session. Sign in to continue; this page reconnects without a reload.",
+      "basic": "This controller requires sign-in. Sign in to continue; this page reconnects without a reload.",
       "proxy": "Sign in through your proxy; this page reconnects by itself.",
       "bearer": "This controller accepts API tokens only, and the console cannot sign in with one. Use the API, or a controller in local_admin or reverse_proxy mode.",
       "signIn": "Sign in",
