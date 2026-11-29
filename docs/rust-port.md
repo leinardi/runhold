@@ -574,6 +574,7 @@ integration test asserts internals" fallback was not taken.
 | (Rust-only: the registry client against `registry:2`, finding 164) | `TestRegistry_PrivateRegistryClient` (`registry_client.rs` `private_registry_client`) | in |
 | (Rust-only: the `container.*` coverage rows) | `TestActions_ContainerLifecycle` (`actions.rs` `container_lifecycle`) | in |
 | (Rust-only: the `*.remove` resource coverage rows) | `TestActions_ResourceRemoval` (`resource_removal.rs` `resource_removal`) | in |
+| (Rust-only: QA-133, the health route against a real failing probe) | `TestContainerHealth_AnswersRedactedCappedProbes` (`container_health.rs` `answers_redacted_capped_probes`) | in |
 
 ## Cleanup ledger
 

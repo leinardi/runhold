@@ -19,6 +19,7 @@
 
 import { DL } from '../dataset'
 import { containerId, getContainerName, paginate, parseDemoMem, CPU_FRACTION_TO_PERCENT, DEMO_MEM_LIMIT_BYTES, type Container, type ContainerStats } from './mappers'
+import type { components } from '@/api/types.gen'
 import { ALL_CONTAINERS, CONTAINER_BY_ID } from './indexes'
 
 export function listContainersData(params: URLSearchParams): { items: Container[]; total: number } {
@@ -178,4 +179,29 @@ export function getContainerStatsData(id: string): ContainerStats {
     sampledAt: new Date().toISOString(),
     error: sampled ? undefined : 'container is not running',
   }
+}
+
+// The fixtures carry a health status only, so the probes are made up from it: a healthy container's
+// last probes passed, an unhealthy one's failed, and a starting one has not run any yet.
+const DEMO_PROBE_COUNT = 3
+const DEMO_PROBE_INTERVAL_MS = 30_000
+
+export function getContainerHealthData(id: string): components['schemas']['ContainerHealth'] | undefined {
+  const c = CONTAINER_BY_ID.get(id)
+  if (!c) return undefined
+  const status = c.healthStatus ?? null
+  if (status !== 'healthy' && status !== 'unhealthy') return { status, failingStreak: status ? 0 : null, probes: [] }
+  const failing = status === 'unhealthy'
+  const now = Date.now()
+  const probes = Array.from({ length: DEMO_PROBE_COUNT }, (_, index) => {
+    const end = new Date(now - (DEMO_PROBE_COUNT - 1 - index) * DEMO_PROBE_INTERVAL_MS)
+    return {
+      start: new Date(end.getTime() - 40).toISOString(),
+      end: end.toISOString(),
+      exitCode: failing ? 1 : 0,
+      output: failing ? 'curl: (7) Failed to connect to localhost port 8080: Connection refused\n' : 'ok\n',
+      truncated: false,
+    }
+  })
+  return { status, failingStreak: failing ? DEMO_PROBE_COUNT : 0, probes }
 }

@@ -56,12 +56,17 @@ fn delete(pattern: &str, group: Group, handler: Handler) -> Route {
 }
 
 /// The protected group's [`Live`] routes, in `buildRouter`'s order.
-fn live_routes() -> [Route; 14] {
+fn live_routes() -> [Route; 15] {
     [
         get(
             "/api/containers/{id}/inspect",
             Protected,
             Handler::Live(Live::ContainersInspect),
+        ),
+        get(
+            "/api/containers/{id}/health",
+            Protected,
+            Handler::Live(Live::ContainersHealth),
         ),
         get(
             "/api/services/{id}/inspect",

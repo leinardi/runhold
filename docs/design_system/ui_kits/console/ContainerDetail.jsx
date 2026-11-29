@@ -31,6 +31,37 @@
    degraded agent with read-only inventory still visible. */
 const { useState: _useStateC } = React;
 
+// The last healthcheck probes, read from the node only once opened (QA-133): the inventory has the
+// status alone. The prototype makes them up from the status, as the demo does.
+function HealthChecks({ health }) {
+  const [open, setOpen] = _useStateC(false);
+  const failing = health === "unhealthy";
+  const probes = health === "starting" ? [] : [0, 1, 2].map((i) => ({
+    exit: failing ? 1 : 0,
+    end: "14:0" + (2 - i) + ":11",
+    output: failing ? "curl: (7) Failed to connect to localhost port 8080: Connection refused" : "ok"
+  }));
+  return (
+      <Section icon="heart-pulse" title="Health checks">
+        <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
+          {open ? "Hide the probes" : "Show the last probes"}
+        </button>
+        {open && (probes.length === 0 ?
+            <p className="faint" style={{ margin: "var(--space-3) 0 0" }}>No probe has run yet.</p> :
+            <ol style={{ listStyle: "none", margin: "var(--space-3) 0 0", padding: 0, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+              {probes.map((p, i) =>
+                  <li key={i}>
+                    <div style={{ display: "flex", gap: "var(--space-3)", fontSize: "var(--text-caption)" }}>
+                      <span className="mono" style={{ color: p.exit === 0 ? "var(--ok-fg)" : "var(--danger-fg)" }}>exit {p.exit}</span>
+                      <span className="mono faint">{p.end}</span>
+                    </div>
+                    <pre className="mono" style={{ margin: "var(--space-1-5) 0 0", padding: "var(--space-2) var(--space-2-5)", background: "var(--surface-1)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", fontSize: "var(--text-caption)", whiteSpace: "pre-wrap" }}>{p.output}</pre>
+                  </li>)}
+            </ol>)}
+      </Section>);
+}
+
 /* Build the panel target for a container so Logs / Terminal / Inspect open
    scoped to this single instance (replicas [1,1] → no task selector). */
 function containerDrawerTarget(c) {
@@ -321,6 +352,8 @@ function ContainerDetail({
               ]} />
             </Section>
           </div>
+          {c.health && c.health !== "stale" &&
+              <div className="col-6"><HealthChecks health={c.health} /></div>}
 
           <div className="col-6">
             <Section icon="layers" title="Image">

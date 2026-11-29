@@ -1671,6 +1671,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/containers/{containerId}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A container's last healthcheck probes, read on demand
+         * @description A read, like inspect: the container's own agent answers its inspect document and the controller keeps only `State.Health`, dropping the rest unread; nothing about the runtime changes, no target lease is taken, no audit event is recorded, and nothing is stored, since the inventory carries a container's health status, never a probe's output. At most the last five probes, Docker's own bound, oldest first. Docker keeps the start of each output, its first 4096 bytes; a URL authority its cut left open, which may be half a userinfo, is dropped. The output then has its credentials redacted (a URL's userinfo, a query ticket) before the controller's own cut, a backstop at 4099 bytes that keeps the start, so neither cut can leave part of a credential the redactor no longer recognises. A container with no healthcheck answers a null status and no probes. An offline agent answers as the other on-demand reads do.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    containerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The container's health and its last probes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContainerHealth"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                429: components["responses"]["TooManyRequests"];
+                500: components["responses"]["InternalError"];
+                502: components["responses"]["BadGateway"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers/{containerId}/stats": {
         parameters: {
             query?: never;
@@ -4528,6 +4575,22 @@ export interface components {
         ServiceTimelineList: {
             items: components["schemas"]["ServiceTimelineEntry"][];
             total: number;
+        };
+        ContainerHealth: {
+            /** @description Docker's health verdict (`starting`, `healthy`, `unhealthy`); null with no healthcheck. */
+            status: string | null;
+            /** @description How many probes in a row have failed. */
+            failingStreak: number | null;
+            /** @description The last probes Docker kept, oldest first. */
+            probes: {
+                start: string | null;
+                end: string | null;
+                exitCode: number | null;
+                /** @description The start of the probe's output, credentials redacted, at most 4099 bytes: Docker keeps an output's first 4096 bytes and appends `...` when there was more (the length bound is in characters, which a byte bound never exceeds). */
+                output: string;
+                /** @description Whether the end of the output was dropped, by Docker or by the controller. */
+                truncated: boolean;
+            }[];
         };
         /** @description One on-demand CPU/memory sample for a single container, taken when the request is made (the equivalent of `docker stats --no-stream`). Nothing is stored or scraped on a timer, so there is no history and no Prometheus series behind this. */
         ContainerStats: {

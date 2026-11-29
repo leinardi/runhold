@@ -62,6 +62,7 @@
         "node": "Contesto del nodo",
         "runtime": "Stato di runtime",
         "timing": "Tempistica",
+        "healthcheck": "Health check",
         "image": "Immagine",
         "network": "Rete",
         "storage": "Storage",
@@ -153,6 +154,15 @@
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili"
       },
+      "healthcheck": {
+        "show": "Mostra gli ultimi controlli",
+        "hide": "Nascondi i controlli",
+        "loading": "Lettura dei controlli dal nodo",
+        "error": "Non è stato possibile leggere i controlli dal nodo.",
+        "empty": "Nessun controllo è ancora stato eseguito.",
+        "exitCode": "uscita {code}",
+        "truncated": "È mostrata solo la parte iniziale di questo output."
+      },
       "stats": {
         "unavailable": "Impossibile rilevare CPU e memoria di questo container.",
         "accounting": {
@@ -203,7 +213,7 @@
         },
         "unhealthy": {
           "title": "Container non integro",
-          "body": "L'health check non va a buon fine. L'output del controllo non viene riportato qui; apri i log per vedere cosa dice il container."
+          "body": "L'health check non va a buon fine. Apri Health check per leggere l'output degli ultimi controlli, oppure i log per vedere cosa dice il container."
         },
         "desiredMismatch": {
           "title": "Stato desiderato non corrispondente",

@@ -53,6 +53,7 @@ export {
   getContainerData,
   inspectContainerData,
   getContainerStatsData,
+  getContainerHealthData,
 } from './adapter/containers'
 export {
   listNetworksData,

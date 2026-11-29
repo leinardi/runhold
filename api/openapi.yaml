@@ -1972,6 +1972,42 @@ components:
         total:
           type: integer
 
+    ContainerHealth:
+      type: object
+      additionalProperties: false
+      required: [status, failingStreak, probes]
+      properties:
+        status:
+          type: [string, "null"]
+          description: Docker's health verdict (`starting`, `healthy`, `unhealthy`); null with no healthcheck.
+        failingStreak:
+          type: [integer, "null"]
+          description: How many probes in a row have failed.
+        probes:
+          type: array
+          maxItems: 5
+          description: The last probes Docker kept, oldest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end, exitCode, output, truncated]
+            properties:
+              start:
+                type: [string, "null"]
+              end:
+                type: [string, "null"]
+              exitCode:
+                type: [integer, "null"]
+              output:
+                type: string
+                maxLength: 4099
+                description: >-
+                  The start of the probe's output, credentials redacted, at most 4099 bytes:
+                  Docker keeps an output's first 4096 bytes and appends `...` when there was more
+                  (the length bound is in characters, which a byte bound never exceeds).
+              truncated:
+                type: boolean
+                description: Whether the end of the output was dropped, by Docker or by the controller.
     ContainerStats:
       type: object
       description: >
@@ -4392,6 +4428,48 @@ paths:
             application/json:
               schema:
                 type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/containers/{containerId}/health:
+    get:
+      tags: [containers]
+      summary: A container's last healthcheck probes, read on demand
+      description: >-
+        A read, like inspect: the container's own agent answers its inspect document and the
+        controller keeps only `State.Health`, dropping the rest unread; nothing about the runtime
+        changes, no target lease is taken, no audit event is recorded, and nothing is stored, since
+        the inventory carries a container's health status, never a probe's output. At most the last
+        five probes, Docker's own bound, oldest first. Docker keeps the start of each output, its
+        first 4096 bytes; a URL authority its cut left open, which may be half a userinfo, is
+        dropped. The output then has its credentials redacted (a URL's userinfo, a query ticket)
+        before the controller's own cut, a backstop at 4099 bytes that keeps the start, so neither
+        cut can leave part of a credential the redactor no longer recognises. A
+        container with no healthcheck answers a null status and no probes. An offline agent
+        answers as the other on-demand reads do.
+      parameters:
+        - name: containerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The container's health and its last probes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContainerHealth"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":

@@ -39,6 +39,7 @@ const agentKeys: Record<string, readonly unknown[]> = {
   inspectVolume: agentReadKeys.inspectVolume('agent-1', 'data'),
   statsService: agentReadKeys.statsService('svc-1'),
   statsContainer: agentReadKeys.statsContainer('ctr-1'),
+  healthContainer: agentReadKeys.healthContainer('ctr-1'),
 }
 
 // The roots the event stream and the mutation paths invalidate. TanStack matches by prefix, so a

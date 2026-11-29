@@ -62,6 +62,7 @@
         "node": "Node context",
         "runtime": "Runtime status",
         "timing": "Timing",
+        "healthcheck": "Health checks",
         "image": "Image",
         "network": "Network",
         "storage": "Storage",
@@ -153,6 +154,15 @@
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable"
       },
+      "healthcheck": {
+        "show": "Show the last probes",
+        "hide": "Hide the probes",
+        "loading": "Reading the probes from the node",
+        "error": "The probes could not be read from the node.",
+        "empty": "No probe has run yet.",
+        "exitCode": "exit {code}",
+        "truncated": "Only the start of this output is shown."
+      },
       "stats": {
         "unavailable": "CPU and memory could not be sampled from this container.",
         "accounting": {
@@ -203,7 +213,7 @@
         },
         "unhealthy": {
           "title": "Container unhealthy",
-          "body": "Its health check is failing. The check's own output is not reported here; open Logs to see what the container says."
+          "body": "Its health check is failing. Open Health checks to read the last probes' output, or Logs to see what the container says."
         },
         "desiredMismatch": {
           "title": "Desired state mismatch",

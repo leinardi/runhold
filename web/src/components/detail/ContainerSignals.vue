@@ -132,8 +132,8 @@ const signals = computed(() => {
   }
   const banner = readingSignal(code)
   if (banner) result.push(banner)
-  // The payload carries no healthcheck output (containers.md), so the signal names the state and
-  // sends the operator to the container's own logs.
+  // The inventory carries the health status, never a probe's output (containers.md), so the signal
+  // names the state and sends the operator to the Health checks section and the logs.
   if (isUnhealthy(props.container)) {
     result.push({ variant: 'warn', title: t('containers.detail.signals.unhealthy.title'), body: t('containers.detail.signals.unhealthy.body') })
   }

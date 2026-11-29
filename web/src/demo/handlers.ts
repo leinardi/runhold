@@ -105,6 +105,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/containers$/, (_, p) => adapter.listContainersData(p)],
   ['GET', /^\/api\/containers\/([^/]+)\/inspect$/, m => req(adapter.inspectContainerData(m[1]), 'container', m[1])],
   ['GET', /^\/api\/containers\/([^/]+)\/stats$/, m => adapter.getContainerStatsData(m[1])],
+  ['GET', /^\/api\/containers\/([^/]+)\/health$/, m => req(adapter.getContainerHealthData(m[1]), 'container', m[1])],
   ['GET', /^\/api\/containers\/([^/]+)$/, m => req(adapter.getContainerData(m[1]), 'container', m[1])],
   ['POST', /^\/api\/containers\/([^/]+)\/logs$/, m => startLogs('container', m[1])],
   ['POST', /^\/api\/containers\/([^/]+)\/restart$/, () => adapter.demoActionData()],

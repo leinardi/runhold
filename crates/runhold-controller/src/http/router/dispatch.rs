@@ -224,6 +224,7 @@ async fn run_live(
 ) -> Response {
     match live {
         Live::ContainersInspect => services.containers.inspect(id).await,
+        Live::ContainersHealth => services.containers.health(id).await,
         Live::ServicesInspect => services.services.inspect(id).await,
         Live::NodesInspect => services.nodes.inspect(id).await,
         Live::NetworksInspect => services.networks.inspect(id).await,

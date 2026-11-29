@@ -135,7 +135,8 @@ describe('ContainerSignals, QA-124', () => {
   it('warns that a live container is unhealthy, and not a stopped one', () => {
     expect(signals({ status: 'running', healthStatus: 'unhealthy' }))
       .toEqual([{ variant: 'warn', title: 'Container unhealthy' }])
-    expect(bodies({ status: 'running', healthStatus: 'unhealthy' })[0]).toContain('open Logs')
+    expect(bodies({ status: 'running', healthStatus: 'unhealthy' })[0]).toContain('Open Health checks')
+    expect(bodies({ status: 'running', healthStatus: 'unhealthy' })[0]).toContain('Logs')
     expect(signals({ status: 'exited', exitCode: 143, healthStatus: 'unhealthy' }))
       .toEqual([{ variant: 'info', title: 'Container stopped' }])
   })

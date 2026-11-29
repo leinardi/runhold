@@ -47,4 +47,6 @@ export const agentReadKeys = {
     [...agentReadKeys.all, 'inspect', 'volume', agentId, name] as const,
   statsService: (id: string) => [...agentReadKeys.all, 'stats', 'service', id] as const,
   statsContainer: (id: string) => [...agentReadKeys.all, 'stats', 'container', id] as const,
+  // A container's last healthcheck probes, read from its inspect document when the section opens.
+  healthContainer: (id: string) => [...agentReadKeys.all, 'health', 'container', id] as const,
 }

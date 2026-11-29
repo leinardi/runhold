@@ -61,6 +61,7 @@ mod workloads;
 mod compose_cli;
 mod compose_fixture;
 mod compose_refresh;
+mod container_health;
 mod registry_client;
 // Suite: actions, digest refresh, maintenance jobs, prune, inspect, engine inspect, legacy networks, stats.
 mod actions;
@@ -338,6 +339,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestPrune_NodeOfflineAgentIsRefused",
         run: |test| Box::pin(prune::node_offline_agent_is_refused(test)),
+    },
+    Test {
+        name: "TestContainerHealth_AnswersRedactedCappedProbes",
+        run: |test| Box::pin(container_health::answers_redacted_capped_probes(test)),
     },
     Test {
         name: "TestInspect_RecordsNoAudit",

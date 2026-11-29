@@ -44,6 +44,7 @@ import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
 import ContainerRuntimeSection from '@/components/detail/ContainerRuntimeSection.vue'
 import ContainerTimingSection from '@/components/detail/ContainerTimingSection.vue'
+import ContainerHealthSection from '@/components/detail/ContainerHealthSection.vue'
 import ContainerImageSection from '@/components/detail/ContainerImageSection.vue'
 import ContainerNetworkSection from '@/components/detail/ContainerNetworkSection.vue'
 import ContainerMetadataSection from '@/components/detail/ContainerMetadataSection.vue'
@@ -246,6 +247,14 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
         :container="container"
         :finished-at="container.finishedAt ?? swarmTask?.finishedAt"
       />
+    </div>
+
+    <!-- Health checks (col-6), only for a container with a healthcheck -->
+    <div
+      v-if="container.healthStatus"
+      class="col-6"
+    >
+      <ContainerHealthSection :container-id="container.containerId" />
     </div>
 
     <!-- Image (col-6) -->

@@ -188,6 +188,8 @@ pub enum Image {
 pub enum Live {
     /// `GET /api/containers/{id}/inspect`.
     ContainersInspect,
+    /// `GET /api/containers/{id}/health`.
+    ContainersHealth,
     /// `GET /api/services/{id}/inspect`.
     ServicesInspect,
     /// `GET /api/nodes/{id}/inspect`.

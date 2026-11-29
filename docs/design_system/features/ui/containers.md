@@ -218,7 +218,7 @@ State-driven signals follow in priority order:
 | Container could not start | `danger` | `container.state === 'created'` with a non-empty `container.error`; the body is the engine's error. |
 | Container failed | `danger` | The container reads `failed` (the list's order above), with the exit code — the container's own, else its Swarm task's — and when it finished, in local time: "Exit code 3 · finished <time>." The finish time is the container's own, else its Swarm task's, and is left out when neither is known. |
 | Container stopped / Task replaced | `info` | The container reads `stopped` or `replaced`: an end state, not a failure. A stop carries its exit code and finish time as a failure does. A clean exit (`complete`) raises no banner. |
-| Container unhealthy | `warn` | A live container (running or restarting) whose health check reports `unhealthy`. The payload carries no health-check output, so the body names the state and points at Logs. |
+| Container unhealthy | `warn` | A live container (running or restarting) whose health check reports `unhealthy`. The body names the state and points at the Health checks section, which reads the last probes' output on demand, and at Logs. |
 | Container starting | `info` | The container reads `pending` and is on its way up: it has started before, or its Swarm task is desired `running`. |
 | Container created — not started yet | `info` | The container reads `pending`, has never started and nothing is bringing it up. The body says logs, health and a terminal arrive once it is started. |
 | Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
@@ -226,7 +226,8 @@ State-driven signals follow in priority order:
 
 #### Section Grid
 
-Fourteen section cards in `.wd-grid` (12-column, responsive):
+Fifteen section cards in `.wd-grid` (12-column, responsive), one of them only for a container with a
+healthcheck:
 
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
@@ -235,6 +236,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
 | Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
 | Timing | col-6 | Created, started, finished times, local and to the second; uptime / finished age | — |
+| Health checks | col-6 | Only for a container with a healthcheck: a disclosure that, once opened, reads the last five probes from the node (`GET /api/containers/{id}/health`), newest first, each with its exit code, end time and output. Docker keeps the first 4 KiB of an output; the output has its credentials redacted, and a note says when its end was dropped | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
 | Storage | col-6 | Mounts table with type / src / dest / RO flag (from `inspectContainer`) | — |
@@ -322,7 +324,7 @@ cases](actions-and-edge-cases.md).
 | Running | Runtime state, health, image, node, logs, terminal, and restart availability are clear. |
 | Ended: failed, stopped, replaced or complete | Which of the four it is, with the exit code, OOM kill, error, finished time, restart count, and parent workload context visible without opening raw JSON. Only failed is a danger. |
 | Created / starting | Show that the container may not have logs, health, or terminal availability yet. |
-| Unhealthy | Health state and healthcheck error/output summary are visible when Docker exposes them. |
+| Unhealthy | Health state is visible, and the Health checks section reads the last probes' exit code and output from the node when opened, credentials redacted, each output its start as Docker kept it. |
 | Swarm task desired state differs from current state | Show both desired and current task state so reconciliation is understandable. |
 | Swarm task failed before a container existed | There may be no Container Detail; Workload Detail should open task inspect/details instead. |
 | Agent degraded | Connected to the controller but cannot reach its local Docker daemon; inventory from this node has stopped moving. Show last-known state and disable logs, terminal, restart, stop, and remove, as for offline. |

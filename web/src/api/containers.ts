@@ -23,6 +23,7 @@ import type { components } from './types.gen'
 
 export type Container = components['schemas']['Container']
 export type ContainerStats = components['schemas']['ContainerStats']
+export type ContainerHealth = components['schemas']['ContainerHealth']
 
 export interface ListContainersParams {
   agentId?: string
@@ -89,4 +90,10 @@ export function inspectContainer(containerId: string, signal?: AbortSignal): Pro
 // roughly a second. Nothing is collected unless a detail page asks for it.
 export function getContainerStats(containerId: string, signal?: AbortSignal): Promise<ContainerStats> {
   return apiFetch<ContainerStats>(`/api/containers/${containerId}/stats`, { signal })
+}
+
+// On-demand: the controller reads the container's inspect document through its agent and answers
+// only the last healthcheck probes, credentials redacted and each output cut to its tail.
+export function getContainerHealth(containerId: string, signal?: AbortSignal): Promise<ContainerHealth> {
+  return apiFetch<ContainerHealth>(`/api/containers/${containerId}/health`, { signal })
 }

@@ -24,6 +24,7 @@
 
 mod actions;
 mod flags;
+mod health;
 mod image_facts;
 mod stats;
 
@@ -217,6 +218,42 @@ impl Handler {
             ..CallOptions::default()
         };
         common::inspect::write(&self.dispatcher, &options).await
+    }
+
+    /// `GET /api/containers/{id}/health`: the container's last healthcheck probes, from the
+    /// inspect document its own agent answers, read on demand and recording nothing. The rest of
+    /// the document is dropped unread; each probe's output is redacted, then cut to its tail.
+    pub async fn health(&self, container_id: &str) -> Response {
+        let row = match containers::get_container_by_id(&self.db, container_id).await {
+            Ok(Some(row)) => row,
+            Ok(None) => return common::not_found(),
+            Err(error) => return common::internal("look up container for its health", &error),
+        };
+        let Some(agent_id) = row.agent_id else {
+            return common::error(
+                StatusCode::BAD_GATEWAY,
+                "no_agent",
+                "container has no associated agent",
+            );
+        };
+        let options = CallOptions {
+            agent_id,
+            action: ActionType::InspectContainer,
+            target_id: container_id.to_owned(),
+            ..CallOptions::default()
+        };
+        let document = match common::inspect::fetch(&self.dispatcher, &options).await {
+            Ok(document) => document,
+            Err(refused) => return *refused,
+        };
+        match health::health_of(&document) {
+            Ok(health) => common::json("encode container health", &health),
+            Err(_) => common::error(
+                StatusCode::BAD_GATEWAY,
+                "bad_agent_output",
+                "agent returned an inspect payload that is not a container document",
+            ),
+        }
     }
 
     /// One row in its wire shape (`containerToJSON`).
