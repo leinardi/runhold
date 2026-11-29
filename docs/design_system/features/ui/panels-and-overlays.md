@@ -213,7 +213,8 @@ Function contract:
   read, the tab must render a clear unsupported state instead of an empty viewer. When lines arrived
   before the stream was refused, they stay, and the reason appears at the live edge: below them when
   oldest first, above them when newest first. The line that says a stream has ended sits at the live
-  edge in the same way.
+  edge in the same way. A stream that ends before any line arrived says that it ended without any
+  lines, never that it is still waiting for them.
 - Download writes the lines in the order they are shown, to a file named after the same name the
   header shows, made safe for a filename (`media-web-1-logs.txt`).
 - Historical retrieval controls must not imply the backend can always return the full history;

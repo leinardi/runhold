@@ -57,6 +57,7 @@
       "starting": "Starting log stream…",
       "waiting": "Waiting for log lines…",
       "ended": "# stream ended",
+      "endedEmpty": "The stream ended without any log lines.",
       "search": "Search logs",
       "noMatches": "No log lines match your search.",
       "truncatedNote": "Showing the last {count} lines retrieved from the engine — choose “All available” or a wider time range to see more.",

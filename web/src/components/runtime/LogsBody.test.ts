@@ -65,6 +65,22 @@ describe('LogsBody', () => {
     expect(view.scrollTop).toBe(CONTENT)
   })
 
+  // QA-174: a window with no lines ends cleanly at once; the view must say so rather than wait.
+  it('says a stream that ended with no lines has ended, not that it is waiting', async () => {
+    const { wrapper } = mountBody()
+    await wrapper.setProps({ lines: [] })
+    expect(wrapper.text()).toContain('Waiting for log lines')
+
+    await wrapper.setProps({ ended: true })
+
+    expect(wrapper.text()).toContain('The stream ended without any log lines.')
+    expect(wrapper.text()).not.toContain('Waiting for log lines')
+
+    // A search that matches nothing still says so: the lines may be there, only filtered out.
+    await wrapper.setProps({ searching: true })
+    expect(wrapper.text()).toContain('No log lines match your search.')
+  })
+
   it('marks the search where it matches each line', () => {
     const { wrapper } = mountBody('LO')
 

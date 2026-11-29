@@ -57,6 +57,7 @@
       "starting": "Avvio dello stream dei log…",
       "waiting": "In attesa di righe di log…",
       "ended": "# stream terminato",
+      "endedEmpty": "Lo stream è terminato senza righe di log.",
       "search": "Cerca nei log",
       "noMatches": "Nessuna riga di log corrisponde alla ricerca.",
       "truncatedNote": "Sono mostrate le ultime {count} righe recuperate dall'engine — scegli “Tutte le disponibili” o un intervallo di tempo più ampio per vederne altre.",

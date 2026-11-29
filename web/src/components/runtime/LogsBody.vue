@@ -179,6 +179,13 @@ function unsupportedText(): string {
     >
       {{ t('drawer.logs.noMatches') }}
     </div>
+    <!-- A clean end with nothing to show: the window held no lines, and nothing more is coming. -->
+    <div
+      v-else-if="ended"
+      class="runtime-state logs-empty"
+    >
+      {{ t('drawer.logs.endedEmpty') }}
+    </div>
     <div
       v-else
       class="runtime-state logs-empty"
