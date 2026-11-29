@@ -47,6 +47,7 @@ import { useResourceFilters } from '@/composables/useResourceFilters'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { oneOf, useQueryParam } from '@/composables/useQueryParam'
 import { countedOptions } from '@/lib/facets'
+import { keepFocusAfter } from '@/composables/useFocusReturn'
 
 const { t } = useI18n()
 
@@ -228,8 +229,10 @@ const projectOptions = computed(() =>
 
 const groupOptions = computed(() => countedOptions(facetCounts.value?.groups, groupFilter.value))
 
+// Focus goes with the button, disabled while a page loads and gone after the last: it comes back to
+// the button while there is more, else to the last card loaded (QA-180).
 function loadMore() {
-  void fetchNextPage()
+  void keepFocusAfter(fetchNextPage(), () => document.querySelector('.loadmore__btn'), () => document.querySelector('.cardgrid')?.lastElementChild)
 }
 </script>
 

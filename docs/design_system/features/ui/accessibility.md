@@ -32,6 +32,16 @@ canonical discoverability surface for keyboard users.
   `Enter` never confirms a destructive action; a primary dialog focuses its confirm button. A
   blocked confirm stays focusable with `aria-disabled` and points at the reason with
   `aria-describedby`. Closing a dialog returns focus to the control that opened it.
+- When that control has gone or can no longer take focus, focus goes to the nearest thing that
+  can, never to `body`. In order: the trigger of the menu or sheet it sat in, the overflow trigger
+  of its card or row, the next row of its list, then the previous one, the list's heading, and the
+  page's heading. So Remove from a detail ⋯ menu returns to ⋯, Stop from the phone Actions sheet
+  returns to More actions, and a confirmed Restart whose button the rollout disabled returns to
+  its card's ⋯. A row shortcut that opened a confirmation returns to the row, and one that
+  navigated returns to the new page's heading. The palette closed without running a command
+  returns to what was focused before it opened, or to the page's heading. Some controls are
+  replaced by their result: End session gives focus to New session, and a Load more that loaded
+  the last page gives it to the last card loaded.
 - Skip-to-content link on every page for screen readers and keyboard users. It is the first
   focusable element and moves focus to the main content.
 - The phone navigation drawer is a modal sheet. Opening it moves focus in, focus is trapped

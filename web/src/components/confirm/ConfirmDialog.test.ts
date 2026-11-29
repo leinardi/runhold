@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { RotateCw, Trash2 } from '@lucide/vue'
 import { mountWithI18n } from '@/test/mount'
@@ -291,5 +291,42 @@ describe('ConfirmDialog', () => {
 
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+})
+
+// QA-180: on close the dialog hands focus back to a control that can still take it. Its Escape
+// under an overlay is covered with the real overlay, in ShortcutOverlay.test.ts.
+describe('ConfirmDialog focus and layering', () => {
+  let fixture: HTMLElement | null = null
+  let mounted: VueWrapper | null = null
+  afterEach(() => {
+    mounted?.unmount()
+    fixture?.remove()
+    mounted = null
+    fixture = null
+  })
+
+  it('returns focus to the ⋯ trigger when the menu item that opened it has gone', async () => {
+    fixture = document.createElement('div')
+    fixture.innerHTML = `<main><h1>web</h1><button id="more">⋯</button>
+      <div role="menu" aria-labelledby="more" id="menu"><div role="menuitem" tabindex="-1" id="remove">Remove</div></div></main>`
+    document.body.appendChild(fixture)
+    document.getElementById('remove')!.focus()
+    const wrapper = mountWithI18n(ConfirmDialog, {
+      props: { open: false, kind: 'danger', icon: Trash2, title: 'Remove api?', description: 'Removes it.', confirmLabel: 'Remove' },
+      attach: true,
+    })
+    mounted = wrapper
+    await wrapper.setProps({ open: true })
+    document.getElementById('menu')!.remove()
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    await wrapper.setProps({ open: false })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+
+    expect(document.activeElement).toBe(document.getElementById('more'))
   })
 })

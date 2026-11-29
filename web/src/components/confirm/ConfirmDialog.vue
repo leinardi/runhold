@@ -32,6 +32,7 @@ import { DialogContent, DialogDescription, DialogPortal, DialogRoot, DialogTitle
 import { Info, ShieldCheck, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import ConfirmPreflight from './ConfirmPreflight.vue'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 import {
   confirmVariant,
   type ConfirmBlock,
@@ -91,6 +92,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const hintId = useId()
 const contentRef = ref<InstanceType<typeof DialogContent> | null>(null)
+const focusReturn = useFocusReturn()
 
 const isDanger = computed(() => props.kind === 'danger')
 
@@ -120,9 +122,16 @@ function variantOf(hasPreflightSlot: boolean): ConfirmVariant {
 }
 
 // Esc belongs to the dialog alone (keyboard-shortcuts.md): taken in the capture phase at the window
-// and stopped there, so neither the runtime panel nor the page's own Esc handling also fires.
+// and stopped there, so neither the runtime panel nor the page's own Esc handling also fires. Only
+// while focus is in it, though: an overlay opened over it (the `?` overlay, a menu) holds focus and
+// takes its own Escape, and closing the confirmation under it would answer a question the operator
+// cannot see (QA-167). Focus, not document order, says which layer is on top: a teleport mounted
+// at startup sits before one a page mounted later, whatever opened last.
 function onWindowKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
+  const root = contentRef.value?.$el as HTMLElement | undefined
+  const active = document.activeElement
+  if (root && active && active !== document.body && !root.contains(active)) return
   event.stopPropagation()
   emit('cancel')
 }
@@ -131,6 +140,8 @@ function onWindowKeydown(event: KeyboardEvent) {
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
     overridden.value = false
+    // Before the dialog takes focus, so what is focused now is the opener.
+    focusReturn.capture()
     window.addEventListener('keydown', onWindowKeydown, true)
   } else {
     window.removeEventListener('keydown', onWindowKeydown, true)
@@ -172,6 +183,7 @@ function onConfirm() {
           aria-modal="true"
           :data-variant="variantOf(!!$slots.preflight)"
           @open-auto-focus="onOpenAutoFocus"
+          @close-auto-focus="focusReturn.onCloseAutoFocus"
           @escape-key-down.prevent
           @interact-outside.prevent
         >

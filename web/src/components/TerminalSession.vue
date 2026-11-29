@@ -42,6 +42,7 @@ import { useSession } from '@/composables/useSession'
 import { useTerminalRetry } from '@/composables/useTerminalRetry'
 import { useToast } from '@/composables/useToast'
 import { useXterm } from '@/composables/useXterm'
+import { keepFocusAfter } from '@/composables/useFocusReturn'
 import { endTerminalSession } from '@/api/mutations'
 import { errorMessage } from '@/api/errors'
 import TerminalEndDialog from '@/components/confirm/TerminalEndDialog.vue'
@@ -497,7 +498,8 @@ function resumeSession(takeover: boolean) {
 async function confirmEnd() {
   endDialogOpen.value = false
 
-  await endCurrentSession()
+  // End session goes with the session, and focus with it: New session takes its place (QA-180).
+  await keepFocusAfter(endCurrentSession(), () => termEl.value?.parentElement?.querySelector('[data-new-session]'))
 }
 
 /**
@@ -979,6 +981,7 @@ onBeforeUnmount(() => {
       <button
         class="term-btn"
         type="button"
+        data-new-session
         @click="retry"
       >
         {{ t('drawer.terminal.newSession') }}

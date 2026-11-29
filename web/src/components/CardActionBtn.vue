@@ -20,9 +20,10 @@
 <script setup lang="ts">
 // One icon action in a list card's footer: the design system's .cardact. A refused action keeps its
 // place and says why through BlockedBtn; an available one names itself in its native tooltip.
-import type { Component } from 'vue'
+import { nextTick, useTemplateRef, watch, type Component, type ComponentPublicInstance } from 'vue'
 import { Button } from '@/components/ui/button'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import { focusFirst, isFocusLost } from '@/composables/useFocusReturn'
 
 const props = withDefaults(defineProps<{
   label: string
@@ -39,6 +40,20 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+// Blocking swaps the live button for another element, and focus would drop on body with the old one:
+// a Restart the rollout it started has just blocked (QA-180). Focus goes to the card's own overflow
+// trigger, the control still live beside it. Read before the swap renders, while the old button is
+// still in the document.
+const live = useTemplateRef<ComponentPublicInstance>('live')
+watch(() => props.blocked, (blocked) => {
+  const el = live.value?.$el as Element | undefined
+  if (!blocked || !el?.contains(document.activeElement)) return
+  const card = el.closest('[data-shortcut-row]')
+  void nextTick(() => {
+    if (isFocusLost()) focusFirst(() => card?.querySelector('[aria-haspopup="menu"]'))
+  })
+})
 </script>
 
 <template>
@@ -61,6 +76,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   </BlockedBtn>
   <Button
     v-else
+    ref="live"
     variant="card-action"
     :aria-label="props.label"
     :title="props.title ?? props.label"

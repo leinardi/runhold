@@ -21,7 +21,9 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref, nextTick } from 'vue'
 import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogPortal, AlertDialogRoot, AlertDialogTitle } from 'reka-ui'
+import { RotateCw } from '@lucide/vue'
 import ShortcutOverlay from './ShortcutOverlay.vue'
+import ConfirmDialog from './confirm/ConfirmDialog.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { workloadActions } from '@/actions/actionDefs'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
@@ -241,5 +243,32 @@ describe('ShortcutOverlay as a dialog', () => {
     expect(overlay()).toBeNull()
     expect(document.activeElement).toBe(opener)
     wrapper.unmount()
+  })
+})
+
+// QA-167 with the console's own confirmation, which takes Escape at the window in the capture phase.
+describe('ShortcutOverlay over a ConfirmDialog', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('takes the first Escape, and the confirmation stays open', async () => {
+    // Mounted first, as the shell mounts it at startup: its teleport sits before the page's dialog.
+    const wrapper = mountOverlay()
+    const confirmation = mount(ConfirmDialog, {
+      props: { open: true, kind: 'primary', icon: RotateCw, title: 'Restart web?', description: 'Restarts it.', confirmLabel: 'Restart' },
+      global: { plugins: [makeTestI18n()] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await openOverlay()
+    await flushPromises()
+
+    ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')).toBeNull()
+    expect(confirmation.emitted('cancel')).toBeUndefined()
+    wrapper.unmount()
+    confirmation.unmount()
   })
 })

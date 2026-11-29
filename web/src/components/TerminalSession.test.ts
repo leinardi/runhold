@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { LogOut } from '@lucide/vue'
 import TerminalSession from './TerminalSession.vue'
 import { makeTestI18n } from '@/test/i18n'
@@ -697,6 +697,33 @@ describe('TerminalSession resume', () => {
     expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('session ended by an operator')
     expect(wrapper.text()).not.toContain('session live')
+  })
+
+  // QA-180: End session goes with the session it ends, and focus with it; New session takes its
+  // place, so focus goes there rather than to body.
+  it('gives focus to New session once the session has ended', async () => {
+    let answer: () => void = () => {}
+    mutationMocks.endTerminalSession.mockImplementationOnce(() => new Promise<void>((resolve) => { answer = resolve }))
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    const endBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))!
+    await endBtn.trigger('click')
+    await wrapper.vm.$nextTick()
+    wrapper.findComponent({ name: 'TerminalEndDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    // The control focus was on goes with the session; the browser drops focus on body.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    answer()
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain('session ended by an operator'))
+    await vi.waitFor(() => {
+      expect(document.activeElement?.tagName).toBe('BUTTON')
+      expect(document.activeElement?.textContent?.trim()).toBe('New session')
+    })
+    wrapper.unmount()
   })
 
   // The same account Settings → Terminal gives for the same action: consequences on the Runhold side.

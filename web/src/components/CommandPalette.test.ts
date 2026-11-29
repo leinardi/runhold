@@ -155,3 +155,64 @@ describe('CommandPalette phone sheet', () => {
     expect(css).toMatch(/\.pal-close \{[^}]*min-width: 44px;[^}]*min-height: 44px;/)
   })
 })
+
+// QA-153: a palette closed without running anything gives focus back to where it was.
+describe('CommandPalette focus return', () => {
+  let fixture: HTMLElement | null = null
+  let mounted: { unmount: () => void } | null = null
+  afterEach(() => {
+    useCommandPalette().close()
+    mounted?.unmount()
+    fixture?.remove()
+    mounted = null
+    fixture = null
+  })
+
+  function page(markup: string) {
+    fixture = document.createElement('div')
+    fixture.innerHTML = markup
+    document.body.appendChild(fixture)
+  }
+
+  async function closeWithEscape() {
+    document.querySelector<HTMLInputElement>('#pal-input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+  }
+
+  it('goes back to the control focused before Ctrl+K', async () => {
+    page('<main><h1>Workloads</h1><button id="filter">Filter</button></main>')
+    document.getElementById('filter')!.focus()
+    mocks.candidates = []
+    mounted = (await openWith('')).wrapper
+
+    await closeWithEscape()
+
+    expect(document.activeElement).toBe(document.getElementById('filter'))
+  })
+
+  it("goes to the page's heading when nothing was focused before Ctrl+K", async () => {
+    page('<main><h1 id="heading">Workloads</h1></main>')
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    mocks.candidates = []
+    mounted = (await openWith('')).wrapper
+
+    await closeWithEscape()
+
+    expect(document.activeElement).toBe(document.getElementById('heading'))
+  })
+
+  it("goes to the page's heading when that control has gone", async () => {
+    page('<main><h1 id="heading">Workloads</h1><button id="filter">Filter</button></main>')
+    document.getElementById('filter')!.focus()
+    mocks.candidates = []
+    mounted = (await openWith('')).wrapper
+    document.getElementById('filter')!.remove()
+
+    await closeWithEscape()
+
+    expect(document.activeElement).toBe(document.getElementById('heading'))
+  })
+})

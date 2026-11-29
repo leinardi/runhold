@@ -26,6 +26,7 @@ import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot } f
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useCommandRegistry, type CommandCandidate, type CommandGroup } from '@/composables/useCommandRegistry'
 import { matchCommands } from '@/lib/commandMatch'
+import { useFocusReturn } from '@/composables/useFocusReturn'
 
 const { t } = useI18n()
 const { isOpen, close } = useCommandPalette()
@@ -36,11 +37,23 @@ const inputRef = ref<HTMLInputElement | null>(null)
 
 const { candidates } = useCommandRegistry(isOpen)
 
+// Closed without running anything, the palette hands focus back to where it was when it opened, or
+// to the page's heading when that has gone (QA-153). A command that ran owns where focus goes next:
+// the page it navigated to, or the dialog it opened.
+const focusReturn = useFocusReturn()
+let ranCommand = false
+
+function onCloseAutoFocus(event: Event) {
+  if (!ranCommand) focusReturn.onCloseAutoFocus(event)
+}
+
 // The spec's group order (command-search.md), the same order the registry lists candidates in.
 const GROUP_ORDER: CommandGroup[] = ['goto', 'workloads', 'containers', 'nodes', 'resources', 'actions', 'events', 'maintenance']
 
 watch(isOpen, (val) => {
   if (!val) return
+  ranCommand = false
+  focusReturn.capture()
   query.value = ''
   selectedIndex.value = 0
   void nextTick(() => inputRef.value?.focus())
@@ -72,6 +85,7 @@ const groupedCommands = computed(() => {
 
 function runCommand(cmd: CommandCandidate) {
   if (cmd.blockedReason) return
+  ranCommand = true
   close()
   if (cmd.route) {
     void router.push(cmd.route)
@@ -114,6 +128,7 @@ function flatIndex(groupIndex: number, itemIndex: number) {
         class="palette"
         :aria-label="t('shell.commandPalette.ariaLabel')"
         @keydown="onKeydown"
+        @close-auto-focus="onCloseAutoFocus"
       >
         <div class="pal-input">
           <Search

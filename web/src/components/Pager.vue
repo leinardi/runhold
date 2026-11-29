@@ -33,8 +33,10 @@
 -->
 
 <script setup lang="ts">
+import { nextTick, useTemplateRef, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Flag, History } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { focusFirst, isFocusLost, rowFocusTarget } from '@/composables/useFocusReturn'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/composables/useTimeFormat'
 
@@ -70,10 +72,28 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// Focus goes with the load button, disabled while a page loads and gone after the last (QA-180): it
+// comes back to the button while there is more, else to the last row loaded, the one just above.
+const root = useTemplateRef<HTMLElement>('root')
+let loadPressed = false
+
+function loadMore() {
+  loadPressed = true
+  emit('loadMore')
+}
+
+watch(() => props.loading, async (loading, wasLoading) => {
+  if (loading || !wasLoading || !loadPressed) return
+  loadPressed = false
+  await nextTick()
+  if (isFocusLost()) focusFirst(() => root.value?.querySelector('.pg-load'), rowFocusTarget(root.value?.previousElementSibling))
+})
 </script>
 
 <template>
   <div
+    ref="root"
     :class="['pager', { stream: props.mode === 'stream' }]"
     :aria-live="props.mode === 'stream' ? 'polite' : undefined"
   >
@@ -125,7 +145,7 @@ const { t } = useI18n()
         variant="ghost"
         size="sm"
         :disabled="props.loading"
-        @click="emit('loadMore')"
+        @click="loadMore"
       >
         <History
           :size="14"
