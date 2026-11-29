@@ -96,6 +96,7 @@ async fn opened(gate: &watch::Sender<bool>) {
 }
 
 /// Go: `TestManager_Stop_ShellExitsOnEndOfTransmission`, the end as the portgen run encoded it.
+/// Unlike Go, the hangup still goes out (QA-175): a job the shell backgrounded outlives it.
 #[tokio::test]
 async fn manager_stop_shell_exits_on_end_of_transmission() {
     let runner = FakeRunner::default();
@@ -112,10 +113,23 @@ async fn manager_stop_shell_exits_on_end_of_transmission() {
         runner.stream("exec-1-/bin/bash").wrote(&[0x04]),
         "no end-of-transmission"
     );
-    assert!(
-        runner.hangups().is_empty(),
-        "a signal for a shell that exited on its own"
+    assert_eq!(
+        runner.hangups().len(),
+        1,
+        "no hangup for what the exited shell left running"
     );
+}
+
+/// QA-175: a hangup that cannot be sent after the shell exited on end-of-input still reports the
+/// shell's exit, the outcome of the process the session ran.
+#[tokio::test]
+async fn manager_stop_reports_the_exit_when_the_hangup_cannot_be_sent() {
+    let runner = FakeRunner::default();
+    runner.set_run_hook(Arc::new(|_| Box::pin(async { Ok(127) })));
+    let (terminals, frames) = fixture(&runner).await;
+    terminals.stop(SESSION_ID);
+    let end = frames.end().await;
+    assert_eq!(outcome(&end), ("stopped", ProcessOutcome::Exited, Some(0)));
 }
 
 /// Go: `TestManager_Stop_AfterTheSessionOutlivedTheBudget`

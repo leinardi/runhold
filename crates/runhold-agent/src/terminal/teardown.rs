@@ -158,6 +158,10 @@ impl Terminals {
 
     /// Ends the process inside `cx`'s deadline (`teardown`): end-of-transmission first, then
     /// SIGHUP, what a closing terminal sends, to every process carrying the session's marker.
+    ///
+    /// The hangup goes out even when the shell exited on end-of-input: a job the shell started
+    /// in the background outlives it, carries the marker, and nothing can reach it once the
+    /// session is gone.
     async fn teardown(&self, cx: &CallContext, running: &Running<'_>) -> Process {
         let timing = &self.shared.timing;
         let wrote = tokio::select! {
@@ -176,17 +180,29 @@ impl Terminals {
             );
         }
         let state = self.await_exit(cx, running.exec_id, timing.eot_grace).await;
-        if matches!(state, Process::Exited(_)) || cx.err().is_some() {
+        if cx.err().is_some() {
             return state;
         }
-        // Still running, or an inspect that failed and so says nothing either way.
+        let exited = matches!(state, Process::Exited(_));
         if let Err(error) = self.hangup(cx, running.container, running.session_id).await {
-            tracing::warn!(
-                session_id = running.session_id,
-                err = error,
-                "termsession: the shell did not exit on end-of-transmission and could not be \
-                 signaled"
-            );
+            if exited {
+                tracing::warn!(
+                    session_id = running.session_id,
+                    err = error,
+                    "termsession: the shell exited, but what it left running could not be signaled"
+                );
+            } else {
+                tracing::warn!(
+                    session_id = running.session_id,
+                    err = error,
+                    "termsession: the shell did not exit on end-of-transmission and could not be \
+                     signaled"
+                );
+            }
+        }
+        // The shell's own exit is what the outcome reports; the hangup was for what it left.
+        if exited {
+            return state;
         }
         if cx.err().is_some() {
             return Process::Unknown;

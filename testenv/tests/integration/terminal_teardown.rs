@@ -227,39 +227,57 @@ pub async fn stop_leaves_no_shell(test: TestHandle) -> TestResult {
     // A program in the foreground does not read the end-of-transmission, so this one needs the
     // hangup that finds the session by its marker.
     test.run("stop with a foreground program", async |sub| {
-        let since = audit_window().await;
-        let mut stream = open_session(&sub, &api, &container_id).await?;
-        let started = expect_frame(&sub, &mut stream, "started").await?;
-        let session_id = started["sessionId"].as_str().unwrap_or_default().to_owned();
-        type_input(&sub, &mut stream, "sleep 600\n").await?;
-        eventually(
-            &sub,
-            SHELL_GONE_WAIT,
-            "the foreground program running",
-            async || {
-                let listed = commands(&sub, &container_id).await?;
-                if listed.iter().any(|command| command == "sleep 600") {
-                    Ok(())
-                } else {
-                    Err(format!("processes: {listed:?}"))
-                }
-            },
-        )
-        .await?;
-        end(&sub, &api, &session_id).await?;
-        let exit = expect_frame(&sub, &mut stream, "exit").await?;
-        stream.close().await;
-        if reason(&exit) != "ended_by_operator" {
-            sub.error(format!("exit {}, want ended_by_operator", describe(&exit)));
-        }
-        let record =
-            wait_end_reason(&sub, &api, &container_id, &since, "ended_by_operator").await?;
-        let outcome = &terminal_outcome(&record)["processOutcome"];
-        if *outcome != "exited" {
-            sub.error(format!("processOutcome {outcome}, want exited"));
-        }
-        wait_only_sleeper(&sub, &container_id).await
+        stop_with(&sub, &api, &container_id, "sleep 600\n", "sleep 600").await
+    })
+    .await;
+
+    // QA-175: the shell exits on the end-of-transmission, but a job it backgrounded carries the
+    // session's marker and outlives it, so the hangup goes out whether or not the shell exited.
+    test.run("stop with a background job", async |sub| {
+        stop_with(&sub, &api, &container_id, "sleep 601 &\n", "sleep 601").await
     })
     .await;
     Ok(())
+}
+
+/// Types `input` into a new session, waits for `command` to run, ends the session as an operator
+/// and finds the shell exited and nothing but the sleeper left.
+async fn stop_with(
+    sub: &TestHandle,
+    api: &Api,
+    container_id: &str,
+    input: &str,
+    command: &str,
+) -> TestResult {
+    let since = audit_window().await;
+    let mut stream = open_session(sub, api, container_id).await?;
+    let started = expect_frame(sub, &mut stream, "started").await?;
+    let session_id = started["sessionId"].as_str().unwrap_or_default().to_owned();
+    type_input(sub, &mut stream, input).await?;
+    eventually(
+        sub,
+        SHELL_GONE_WAIT,
+        &format!("{command} running"),
+        async || {
+            let listed = commands(sub, container_id).await?;
+            if listed.iter().any(|listed| listed == command) {
+                Ok(())
+            } else {
+                Err(format!("processes: {listed:?}"))
+            }
+        },
+    )
+    .await?;
+    end(sub, api, &session_id).await?;
+    let exit = expect_frame(sub, &mut stream, "exit").await?;
+    stream.close().await;
+    if reason(&exit) != "ended_by_operator" {
+        sub.error(format!("exit {}, want ended_by_operator", describe(&exit)));
+    }
+    let record = wait_end_reason(sub, api, container_id, &since, "ended_by_operator").await?;
+    let outcome = &terminal_outcome(&record)["processOutcome"];
+    if *outcome != "exited" {
+        sub.error(format!("processOutcome {outcome}, want exited"));
+    }
+    wait_only_sleeper(sub, container_id).await
 }

@@ -123,7 +123,7 @@
       "endDescription": "Runhold termina la sessione e l'agent del nodo termina la sua shell.",
       "endDescriptionOn": "Runhold termina la sessione su {container} e l'agent del suo nodo termina la shell.",
       "endNoteLead": "La sessione Runhold termina, e con essa la sua shell.",
-      "endNote": "La shell riceve la fine dell'input, poi un hangup se è ancora in esecuzione. A un'immagine senza sh non è possibile inviare l'hangup, quindi un programma al suo interno potrebbe continuare a girare.",
+      "endNote": "La shell riceve la fine dell'input, poi un hangup raggiunge tutto ciò che la sessione sta ancora eseguendo. A un'immagine senza sh non è possibile inviare l'hangup, quindi un programma al suo interno potrebbe continuare a girare.",
       "endNoteIacLead": "La configurazione dichiarata resta intatta.",
       "endNoteIac": "Il container continua a funzionare esattamente come dichiarato.",
       "endNoteAudit": "La chiusura viene registrata nell'audit log a tuo nome, e la fine della sessione a nome del suo proprietario.",

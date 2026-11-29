@@ -558,12 +558,12 @@ function App() {
   });
 
   // End a terminal session (Settings → Terminal). The node agent ends its shell: end-of-input, then a
-  // hangup — except in an image with no sh, where a foreground program may keep running.
+  // hangup to whatever the session still runs — except in an image with no sh, where a foreground program may keep running.
   const doEndSession = (t, onDone) => setConfirm({
     kind: "danger", icon: "log-out", wide: true, title: "End this terminal session?",
     body: `Runhold ends <b>${t.owner}</b>'s session in <span class="mono">${t.container}</span> on <b>${t.node}</b>, and its node agent ends the shell.`,
     steps: [
-      "<b>The Runhold session ends, and so does its shell.</b> The shell gets end-of-input, then a hangup if it is still running. An image with no sh cannot be sent the hangup, so a program there may keep running.",
+      "<b>The Runhold session ends, and so does its shell.</b> The shell gets end-of-input, then a hangup goes to whatever the session still runs. An image with no sh cannot be sent the hangup, so a program there may keep running.",
       "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.",
       `The end is recorded in the audit log against you, and the session's own end is recorded against its owner, <b>${t.owner}</b>.`
     ],

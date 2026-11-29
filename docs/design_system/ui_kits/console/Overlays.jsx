@@ -610,7 +610,7 @@ function TerminalView({ service, data, probeMode }) {
               kind: "danger", icon: "log-out", wide: true, title: "End this terminal session?",
               body: `Runhold ends your session in <span class="mono">${task}</span> on <b>${service.nodes[0]}</b>, and its node agent ends the shell.`,
               steps: [
-                "<b>The Runhold session ends, and so does its shell.</b> The shell gets end-of-input, then a hangup if it is still running. An image with no sh cannot be sent the hangup, so a program there may keep running.",
+                "<b>The Runhold session ends, and so does its shell.</b> The shell gets end-of-input, then a hangup goes to whatever the session still runs. An image with no sh cannot be sent the hangup, so a program there may keep running.",
                 "<b>Declared configuration is untouched.</b> The container keeps running exactly as declared.",
                 "The end is recorded in the audit log."
               ],
