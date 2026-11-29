@@ -144,7 +144,10 @@ breakpoint through `composables/useMediaQuery.ts` rather than restating it.
 
 ## Touch Targets and Gestures
 
-- Minimum touch target: **44 × 44 px** on mobile.
+- Minimum touch target: **44 × 44 px** on mobile. A control that is a box (a button, a chip, a tab,
+  a menu item, a search field) grows to it. A control set in a line of text (a copyable ID, an
+  inline link, a disclosure) keeps its look and takes the taps on an invisible 44 px box centred on
+  it, unless the cell it sits in clips its overflow, where it grows instead.
 - Hover-only affordances must have a touch equivalent — typically a tap to reveal, or a swipe.
 - Suggested gestures:
   - Swipe-left on a list row reveals quick actions. **Not implemented.** A card's actions are

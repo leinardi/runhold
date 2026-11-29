@@ -1003,3 +1003,74 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   white-space: nowrap;
   border: 0;
 }
+
+/* Phone tap targets, past QA-152's list (QA-179, QA-139): every control a phone taps is 44 px
+   (viewports.md). The controls that are boxes grow to it. min-height and min-width win over the
+   height and width a component sets, whatever that rule's weight, so neither the vendored button
+   nor any scoped style is edited, and nothing changes above 768 px. */
+@media (max-width: 768px) {
+  .dl-btn,
+  [role="menuitem"],
+  .sort-chip,
+  .facet-chip,
+  .filter-chip,
+  .seg,
+  .search-input,
+  .set-item,
+  .tab,
+  .th-sort,
+  .sib,
+  .allbtn,
+  .mo-btn,
+  .agent-banner__link {
+    min-height: 44px;
+  }
+
+  .dl-btn-icon {
+    min-width: 44px;
+  }
+
+  /* The field fills the box, so a tap anywhere in it lands in the input. */
+  .search-input__field {
+    align-self: stretch;
+  }
+
+  /* A node chip clips its name, so it cannot carry a hit box wider than itself; it grows instead. */
+  .node-chip--clickable {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* Controls set in a line of text keep their look and the line its height: an invisible box of at
+     least 44 px, centred on each, takes the taps, as the Reduce motion switch does. */
+  .dash-link,
+  .idline,
+  .link-btn,
+  .agent-err,
+  .act-jump,
+  .expand-btn {
+    position: relative;
+  }
+
+  /* A value cell clips its overflow for the ellipsis, and would clip the box with it: a control
+     there grows instead. */
+  .v :is(.idline, .link-btn) {
+    min-height: 44px;
+  }
+
+  .dash-link::after,
+  .idline::after,
+  .link-btn::after,
+  .agent-err::after,
+  .act-jump::after,
+  .expand-btn::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}

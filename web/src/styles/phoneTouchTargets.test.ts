@@ -72,4 +72,41 @@ describe('phone touch targets', () => {
   it('makes Run now and Dry run 44px', () => {
     expect(phone('src/components/maintenance/MaintJobRow.vue')).toMatch(/\.maint-act \{\s*min-height: 44px;/)
   })
+
+  // QA-179 and QA-139: the controls QA-152 did not list. Re-measured in Chromium at 390 and 768 px.
+  describe('past QA-152', () => {
+    // From the block's own media query on: main.css holds other rules for the same classes above it.
+    const all = phone('src/styles/main.css')
+    const css = all.slice(all.indexOf('(QA-179, QA-139)'))
+    const escape = (text: string) => text.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')
+    // The declarations of the rule a selector heads or is listed in.
+    const rule = (selector: string) => {
+      const at = css.search(new RegExp('(^|[\\s,])' + escape(selector) + '[\\s,]'))
+      expect(at, selector).toBeGreaterThanOrEqual(0)
+      return css.slice(at, css.indexOf('}', at))
+    }
+
+    it.each([
+      '.dl-btn', '[role="menuitem"]', '.sort-chip', '.facet-chip', '.filter-chip', '.seg', '.search-input', '.set-item',
+      '.tab', '.th-sort', '.sib', '.allbtn', '.mo-btn', '.agent-banner__link', '.node-chip--clickable',
+    ])('grows %s to 44px', (selector) => {
+      expect(rule(selector)).toMatch(/min-height: 44px;/)
+    })
+
+    it('widens an icon-only button to 44px', () => {
+      expect(rule('.dl-btn-icon')).toMatch(/min-width: 44px;/)
+    })
+
+    it('grows a control in a clipping value cell, where a hit box would be cut off', () => {
+      expect(css).toMatch(/\.v :is\(\.idline, \.link-btn\) \{\s*min-height: 44px;/)
+    })
+
+    it.each(['.dash-link', '.idline', '.link-btn', '.agent-err', '.act-jump', '.expand-btn'])(
+      'gives %s a 44px hit box centred on it',
+      (selector) => {
+        expect(rule(selector + '::after')).toMatch(/width: max\(100%, 44px\);\s*height: max\(100%, 44px\);/)
+        expect(rule(selector)).toMatch(/position: relative;/)
+      },
+    )
+  })
 })
