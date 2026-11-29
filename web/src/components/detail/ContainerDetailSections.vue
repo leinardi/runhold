@@ -39,6 +39,7 @@ import { useContainerInspectFacts } from '@/composables/useContainerInspectFacts
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { containerStatus, taskStatus } from '@/lib/containerStatus'
 import { isCurrentTask, type Status } from '@/lib/statusMap'
+import { taskLabel } from '@/lib/taskName'
 import Section from '@/components/detail/Section.vue'
 import ContainerSignals from '@/components/detail/ContainerSignals.vue'
 import ContainerContextCards from '@/components/detail/ContainerContextCards.vue'
@@ -174,7 +175,7 @@ const siblings = computed(() => {
     if (!task.containerId && isCurrentTask(task)) {
       result.push({
         id: task.taskId,
-        label: `${props.parentService?.name ?? '?'}.${task.slot ?? '?'}`,
+        label: taskLabel(props.parentService?.name ?? '?', task),
         state: taskStatus(task),
         node: nodes.value.find(node => node.nodeId === task.nodeId)?.hostname ?? null,
         isCurrent: false,

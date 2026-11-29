@@ -60,7 +60,7 @@ const {
   actionStates, blockedReason, isProtected, offersRemoveOverride, removeTaskCount, removeLastSeen,
   showRestartConfirm, showRemoveConfirm, showRefreshConfirm, showComposeRefresh,
   showForceRefreshConfirm, openRuntime, openInstanceRuntime, openRefreshConfirm, openTaskInstance,
-  confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh, handleCopyId,
+  confirmRestart, handleRemove, handleRefreshDigest, confirmComposeRefresh, handleCopyName,
   instanceRequest, restartWorkload, removeWorkload, stopWorkload,
 } = actions
 
@@ -89,7 +89,7 @@ const missing = computed(() => {
       @restart="restartWorkload"
       @refresh="openRefreshConfirm"
       @inspect="openRuntime('inspect')"
-      @copy-id="handleCopyId"
+      @copy-name="handleCopyName"
       @force-refresh="showForceRefreshConfirm = true"
       @remove="removeWorkload"
       @stop="stopWorkload"
@@ -148,6 +148,7 @@ const missing = computed(() => {
     :title="t('workloads.dialog.restart.title', { name: service?.name ?? '' })"
     :description="t('workloads.dialog.restart.body')"
     :confirm-label="t('workloads.dialog.restart.confirm')"
+    scope="swarm"
     @confirm="confirmRestart"
     @cancel="showRestartConfirm = false"
   />

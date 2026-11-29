@@ -60,6 +60,8 @@ export interface PreflightDiffData {
 export interface PreflightRows {
   usedBy?: string
   protectedLabels?: string
+  /** The update policy a forced run overrides: a policy, never a label. */
+  policy?: string
   lastSeen?: string
   diff?: PreflightDiffData
   /** One sentence, or several facts each on its own line (a prune's plan, policy and limits). */

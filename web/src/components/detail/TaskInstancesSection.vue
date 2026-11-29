@@ -22,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 import { Layers } from '@lucide/vue'
 import type { Task } from '@/api/tasks'
 import { formatDigest } from '@/lib/digest'
+import { taskLabel } from '@/lib/taskName'
 import { isTerminalTaskState, taskReachedDesired } from '@/lib/statusMap'
 import { taskStatus } from '@/lib/containerStatus'
 import { formatDateTime } from '@/composables/useTimeFormat'
@@ -46,7 +47,7 @@ const { t } = useI18n()
 // replacement. That includes a task still draining (desired shutdown, still running) beside the
 // one replacing it.
 function openLabel(task: Task): string {
-  const name = `${props.serviceName}.${task.slot ?? '?'}`
+  const name = taskLabel(props.serviceName, task)
   const open = task.containerId
     ? t('workloads.detail.instances.openContainer', { name })
     : t('workloads.detail.instances.openTask', { name })
@@ -101,8 +102,7 @@ function openLabel(task: Task): string {
               class="rowhead mono"
               data-label="Instance"
             >
-              <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-              {{ serviceName }}.{{ task.slot ?? '?' }}
+              {{ taskLabel(serviceName, task) }}
               <span
                 v-if="!task.containerId"
                 class="inst-tag"

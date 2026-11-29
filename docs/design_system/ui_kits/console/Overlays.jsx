@@ -20,9 +20,10 @@
 /* Overlays: confirmation modal, bottom runtime panel (logs / terminal / inspect), toasts */
 const { useState: _useStateOv, useEffect: _useEffectOv, useRef: _useRefOv } = React;
 
-/* The two canonical scope lines (layout.md § Alert dialogs · Copy). Context
-   that is specific to one action goes in the body or note, never here. */
+/* The canonical scope lines (layout.md § Alert dialogs · Copy), one per kind of
+   target. Context that is specific to one action goes in the body or note, never here. */
 const SCOPE_RUNTIME = "Runtime action — Runhold won't change your Compose files or IaC.";
+const SCOPE_SWARM = "Runtime action — Runhold won't change your service definitions, stack files or IaC.";
 const SCOPE_RUNHOLD = "Runhold-side change — your Compose files, IaC and running workloads are not touched.";
 
 /* ConfirmModal — the ONE alert dialog. Variant follows from the config
@@ -73,6 +74,7 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
               <div className="preflight">
                 <div className="pf-row"><span className="pf-k">Used by</span><span className="pf-v">{c.usedBy}</span></div>
                 <div className="pf-row"><span className="pf-k">Protected labels</span><span className="pf-v mono">{c.protectedLabels}</span></div>
+                {c.policy && <div className="pf-row"><span className="pf-k">Update policy</span><span className="pf-v">{c.policy}</span></div>}
                 <div className="pf-row"><span className="pf-k">Last seen used</span><span className="pf-v">{c.lastSeen}</span></div>
                 {/* Compact running → resolved diff (review 4.4) — reuses the forensics
                 .digline/.hash vocabulary so “exactly what changes” is scannable. */}
@@ -1269,4 +1271,4 @@ function Toasts({ toasts, onDismiss }) {
   );
 }
 
-Object.assign(window, { SCOPE_RUNTIME, SCOPE_RUNHOLD, ConfirmModal, CommandPalette, RuntimePanel, Toasts, LogsView, TerminalView, InspectView });
+Object.assign(window, { SCOPE_RUNTIME, SCOPE_SWARM, SCOPE_RUNHOLD, ConfirmModal, CommandPalette, RuntimePanel, Toasts, LogsView, TerminalView, InspectView });

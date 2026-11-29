@@ -50,6 +50,13 @@ function text(): string {
   return document.querySelector('.modal')?.textContent ?? ''
 }
 
+// The value of the preflight row a label names, so a fact is asserted in the row it belongs to.
+function row(label: string): string | undefined {
+  return Array.from(document.querySelectorAll('.modal .pf-row'))
+    .find((r) => r.querySelector('.pf-k')?.textContent?.trim() === label)
+    ?.querySelector('.pf-v')?.textContent?.trim()
+}
+
 function button(label: string): HTMLButtonElement {
   return Array.from(document.querySelectorAll<HTMLButtonElement>('.modal .mf button'))
     .find((b) => b.textContent?.trim() === label)!
@@ -64,9 +71,12 @@ describe('DigestRefreshDialog', () => {
     expect(text()).toContain('sha256:bbbbbbbbb…bbbb')
     expect(text()).toContain('registry.example/api:latest')
     expect(text()).toContain('3 tasks on pollux, castor')
-    expect(text()).toContain('com.docker.stack.namespace')
+    expect(row('Protected labels')).toBe('com.docker.stack.namespace')
+    expect(row('Update policy')).toBeUndefined()
     expect(text()).toContain('No — allowed with confirmation')
-    expect(text()).toContain("Runtime action — Runhold won't change your Compose files or IaC.")
+    // QA-195: a Swarm service has no Compose files, so the scope line names its definition and stack.
+    expect(document.querySelector('.modal .scope')?.textContent?.trim())
+      .toBe("Runtime action — Runhold won't change your service definitions, stack files or IaC.")
     // The recommended path: a primary review, with no note.
     expect(wrapper.findComponent(ConfirmDialog).props('kind')).toBe('primary')
     expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('review')
@@ -84,7 +94,10 @@ describe('DigestRefreshDialog', () => {
     })
 
     expect(text()).toContain('Force refresh digest for api?')
-    expect(text()).toContain('policy: pinned tag')
+    // QA-195: the overridden policy has its own row; Protected labels keeps the stack label.
+    expect(row('Update policy')).toBe('pinned tag')
+    expect(row('Protected labels')).toBe('com.docker.stack.namespace')
+    expect(document.querySelector('.modal .scope')?.textContent).not.toContain('Compose files')
     expect(text()).toContain('overriding the policy for this run only')
     expect(document.querySelector('.md-note')?.textContent).toContain('This run only:')
     expect(document.querySelector('.md-note')?.textContent).toContain('the standing policy is not changed')
@@ -104,8 +117,8 @@ describe('DigestRefreshDialog', () => {
   })
 
   it.each([
-    ['monitor-only', 'monitor-only policy; showing status without updating', 'policy: monitor-only'],
-    ['disabled', 'update checks disabled by runhold.update=disabled label', 'policy: do-not-auto-update'],
+    ['monitor-only', 'monitor-only policy; showing status without updating', 'monitor-only'],
+    ['disabled', 'update checks disabled by runhold.update=disabled label', 'do-not-auto-update'],
   ])('identifies %s policy from its stable label marker', async (_, reason, expected) => {
     await mountDialog(true, {
       ...service,
@@ -113,7 +126,7 @@ describe('DigestRefreshDialog', () => {
       reason,
     })
 
-    expect(text()).toContain(expected)
+    expect(row('Update policy')).toBe(expected)
   })
 
   // A Workload card maps itself in: its project is the stack, its update reason the policy reason,
@@ -144,6 +157,19 @@ describe('DigestRefreshDialog', () => {
     expect(text()).toContain('sha256:aaaaaaaaa…aaaa')
     expect(text()).toContain('sha256:bbbbbbbbb…bbbb')
     expect(text()).toContain('2 tasks on pollux, castor')
-    expect(text()).toContain('policy: do-not-auto-update')
+    expect(row('Update policy')).toBe('do-not-auto-update')
+    expect(row('Protected labels')).toBe('com.docker.stack.namespace')
+  })
+
+  // QA-195: the card's Swarm restart and remove dialogs said Runhold won't change Compose files.
+  it.each(['restart', 'remove'] as const)('words the card %s dialog for a Swarm service', async (dialog) => {
+    mountWithI18n(WorkloadCardDialogs, {
+      props: { dialog, workload: makeWorkload({ name: 'api', project: 'production', nodes: ['pollux'] }) },
+      attach: true,
+    })
+    await flushPromises()
+
+    expect(document.querySelector('.modal .scope')?.textContent?.trim())
+      .toBe("Runtime action — Runhold won't change your service definitions, stack files or IaC.")
   })
 })

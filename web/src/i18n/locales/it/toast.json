@@ -16,6 +16,8 @@
       "removeError": "Impossibile rimuovere {name}",
       "idCopied": "ID del workload copiato",
       "idCopyError": "Impossibile copiare l'ID del workload",
+      "serviceNameCopied": "Nome del servizio copiato",
+      "containerNameCopied": "Nome del container copiato",
       "digestRefresh": {
         "success": "Aggiornamento del digest inviato per {name}",
         "failed": "Aggiornamento del digest non riuscito per {name}"

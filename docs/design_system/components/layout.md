@@ -243,10 +243,13 @@ Copy rules:
 - Title is a question — `Verb object?`. Never "Are you sure?".
 - Header icon is the verb glyph and the confirm button repeats it (Remove = `trash-2`, never a
   generic alert triangle). Confirm label repeats the title's verb — never OK / Yes / Confirm.
-- Scope strip is always present and uses one of two canonical lines (`SCOPE_RUNTIME` /
-  `SCOPE_RUNHOLD` in Overlays.jsx):
+- Scope strip is always present and uses the canonical line for its target (`SCOPE_RUNTIME` /
+  `SCOPE_SWARM` / `SCOPE_RUNHOLD` in Overlays.jsx):
   *"Runtime action — Runhold won't change your Compose files or IaC."* ·
-  *"Runhold-side change — your Compose files, IaC and running workloads are not touched."*
+  a Swarm service's *"Runtime action — Runhold won't change your service definitions, stack files
+  or IaC."* · *"Runhold-side change — your Compose files, IaC and running workloads are not
+  touched."* A standalone container's action says instead that nothing declares it, so there is
+  no IaC to change.
   Action-specific context (policy untouched, workloads skipped) goes in the note.
 - A "discouraged" steer lives in the warn note, not the body; the body stays factual.
 

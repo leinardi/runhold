@@ -133,7 +133,7 @@ function terminalItem(wrapper: VueWrapper) {
 }
 
 function restartButton(wrapper: VueWrapper) {
-  return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')!
+  return wrapper.findAll('button').find((b) => b.attributes('aria-label')?.startsWith('Restart '))!
 }
 
 function removeItem(wrapper: VueWrapper) {
@@ -149,8 +149,20 @@ function copyIdItem(wrapper: VueWrapper) {
 }
 
 function logsButton(wrapper: VueWrapper) {
-  return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Logs')!
+  return wrapper.findAll('button').find((b) => b.attributes('aria-label')?.startsWith('Logs for '))!
 }
+
+// QA-194: sixty-one cards each offered a "Logs" and a "Restart", where the overflow beside them is
+// named after its workload; a screen reader's list of buttons could not tell them apart.
+describe('WorkloadCard icon actions', () => {
+  it('names each after its workload', () => {
+    mocks.isAdmin.value = true
+    const wrapper = mountCard(withWorkload({ name: 'billing' }))
+
+    expect(logsButton(wrapper).attributes('aria-label')).toBe('Logs for billing')
+    expect(restartButton(wrapper).attributes('aria-label')).toBe('Restart billing')
+  })
+})
 
 // Logs, Inspect and Terminal all open the one runtime panel on this service, on their own tab.
 describe('WorkloadCard runtime panel', () => {

@@ -53,6 +53,21 @@ describe('TaskInstancesSection', () => {
     expect(wrapper.find('.ct').text()).toBe('2')
   })
 
+  // QA-157: a global service's or a job's task has no slot, so it reads as its task ID prefix, as
+  // `docker service ps` names it, rather than a "?" every such task shares.
+  it('names a task without a slot by its task ID prefix', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'agent',
+        instances: [task({ taskId: 'abcdefghijklmnopqrstuvwxy', slot: null, containerId: 'c-1' })],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    expect(wrapper.find('tbody th').text()).toBe('agent.abcdefghijkl')
+    expect(wrapper.find('tbody tr').attributes('aria-label')).toBe('Open container detail for agent.abcdefghijkl')
+  })
+
   // Swarm reports exit code 0 beside a running container; only an ended task has an exit code.
   it('shows an exit code only for a task that has ended', () => {
     const wrapper = mountWithI18n(TaskInstancesSection, {

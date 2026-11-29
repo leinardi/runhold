@@ -78,7 +78,10 @@ Targets that require preflight:
 - Remove network, volume, config, secret.
 - Remove or stop a container that backs declared state.
 - Run prune on a node.
-- Force a digest refresh against policy.
+- Force a digest refresh against policy. Its preflight adds an **Update policy** row between
+  Protected labels and Last seen used, naming the policy the run overrides (pinned tag,
+  monitor-only, do-not-auto-update): a policy is not a label, so it never fills the Protected
+  labels row.
 - Revoke an agent's credential (Settings → Agents). It removes no runtime state at all — that is the
   point of the panel: the preflight says what stops (the session, and every node-local action that
   depends on it), what does not (everything the host is actually running), and what undoes it

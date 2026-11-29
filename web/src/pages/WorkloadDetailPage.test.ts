@@ -1366,18 +1366,30 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(refreshDigest).not.toHaveBeenCalled()
   })
 
-  it('copies the workload id, not the empty service id', async () => {
+  // QA-193: the overflow copied the opaque workload ID; the spec and the prototype offer the name,
+  // the service's or a standalone container's.
+  it('copies the service name, or a standalone container\'s', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
 
     const wrapper = mountPage()
     await flushPromises()
 
-    const copyItem = wrapper.findAllComponents(DropdownMenuItem)[0]
+    const copyItem = wrapper.findAllComponents(DropdownMenuItem)[0]!
     await copyItem.trigger('click')
     await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('web')
 
-    expect(writeText).toHaveBeenCalledWith(composeId)
+    routeMocks.params = { workloadId: standaloneId }
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({ ...workloadFixture, id: standaloneId, type: 'standalone', name: 'solo' })
+    const standalone = mountPage()
+    await flushPromises()
+
+    const standaloneItem = standalone.findAllComponents(DropdownMenuItem)[0]!
+    await standaloneItem.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenLastCalledWith('solo')
 
     vi.unstubAllGlobals()
   })

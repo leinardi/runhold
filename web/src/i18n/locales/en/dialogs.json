@@ -21,6 +21,7 @@
       "preflight": {
         "usedBy": "Used by",
         "protectedLabels": "Protected labels",
+        "policy": "Update policy",
         "lastSeen": "Last seen used",
         "willHappen": "What will happen",
         "blocked": "Blocked?",
@@ -37,6 +38,7 @@
       },
       "scopeLine": {
         "runtime": "Runtime action — Runhold won't change your Compose files or IaC.",
+        "swarm": "Runtime action — Runhold won't change your service definitions, stack files or IaC.",
         "runhold": "Runhold-side change — your Compose files, IaC and running workloads are not touched.",
         "standalone": "Runtime action — nothing declares a standalone container, so there is no IaC for Runhold to change."
       },
@@ -57,9 +59,9 @@
       "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task. | Runhold applies the resolved digest and performs a rolling restart of {count} tasks.",
       "forceWillHappen": "Runhold resolves the latest digest and rolls {count}/{count} task, overriding the policy for this run only. | Runhold resolves the latest digest and rolls {count}/{count} tasks, overriding the policy for this run only.",
       "policy": {
-        "pinned": "policy: pinned tag",
-        "monitor": "policy: monitor-only",
-        "disabled": "policy: do-not-auto-update"
+        "pinned": "pinned tag",
+        "monitor": "monitor-only",
+        "disabled": "do-not-auto-update"
       },
       "forceNoteLead": "This run only:",
       "forceNote": "the standing policy is not changed — the next scheduled check behaves exactly as before."

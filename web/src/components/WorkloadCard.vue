@@ -342,7 +342,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
       >
         <!-- Logs -->
         <CardActionBtn
-          :label="t('workloads.card.action.logs')"
+          :label="t('workloads.card.action.logsFor', { name: workload.name })"
           :icon="logsDef.icon"
           :blocked="logsDisabled"
           :reason="logsHint"
@@ -351,7 +351,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
 
         <!-- Restart -->
         <CardActionBtn
-          :label="t('workloads.card.action.restart')"
+          :label="t('workloads.card.action.restartNamed', { name: workload.name })"
           :icon="restartDef.icon"
           :blocked="restartDisabled"
           :reason="restartHint"

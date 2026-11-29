@@ -64,6 +64,11 @@ const { t } = useI18n()
           mono
         />
         <PreflightRow
+          v-if="rows.policy"
+          :label="t('dialogs.confirm.preflight.policy')"
+          :value="rows.policy"
+        />
+        <PreflightRow
           v-if="rows.lastSeen"
           :label="t('dialogs.confirm.preflight.lastSeen')"
           :value="rows.lastSeen"

@@ -16,6 +16,8 @@
       "removeError": "Failed to remove {name}",
       "idCopied": "Workload ID copied",
       "idCopyError": "Failed to copy workload ID",
+      "serviceNameCopied": "Service name copied",
+      "containerNameCopied": "Container name copied",
       "digestRefresh": {
         "success": "Digest refresh dispatched for {name}",
         "failed": "Digest refresh failed for {name}"

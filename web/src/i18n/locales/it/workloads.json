@@ -54,8 +54,8 @@
       "actionsAriaLabel": "Azioni per {name}",
       "replicas": "{running}/{desired} repliche",
       "action": {
-        "logs": "Log",
-        "restart": "Riavvia",
+        "logsFor": "Log di {name}",
+        "restartNamed": "Riavvia {name}",
         "terminal": "Terminale",
         "inspect": "Ispeziona",
         "copyId": "Copia l'ID del workload",
@@ -190,7 +190,8 @@
         "forceRefresh": "Forza l'aggiornamento ignorando la policy",
         "inspect": "Ispeziona",
         "moreActions": "Altre azioni per {name}",
-        "copyId": "Copia l'ID del workload",
+        "copyServiceName": "Copia il nome del servizio",
+        "copyContainerName": "Copia il nome del container",
         "stop": "Arresta",
         "remove": "Rimuovi"
       },

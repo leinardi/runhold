@@ -58,8 +58,8 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
   return (
       <div className="wcard-foot" onClick={(e) => e.stopPropagation()}>
         <div className="qa" role="toolbar" aria-label={"Actions for " + w.id}>
-          <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} reason={offline || instanceOnly} />
-          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} reason={offline || instanceOnly || hold("restarting")} />
+          <Btn icon="scroll-text" label={"Logs for " + w.id} on={() => onLogs(w)} reason={offline || instanceOnly} />
+          <Btn icon="rotate-cw" label={"Restart " + w.id} on={() => onRestart(w)} reason={offline || instanceOnly || hold("restarting")} />
           <OverflowMenu label={"More actions for " + w.id} btnClass="cardact" size={16} items={[
             { icon: "file-json", label: "Inspect", onClick: () => onInspect(w) },
             {

@@ -54,8 +54,8 @@
       "actionsAriaLabel": "Actions for {name}",
       "replicas": "{running}/{desired} replicas",
       "action": {
-        "logs": "Logs",
-        "restart": "Restart",
+        "logsFor": "Logs for {name}",
+        "restartNamed": "Restart {name}",
         "terminal": "Terminal",
         "inspect": "Inspect",
         "copyId": "Copy workload ID",
@@ -190,7 +190,8 @@
         "forceRefresh": "Force refresh against policy",
         "inspect": "Inspect",
         "moreActions": "More actions for {name}",
-        "copyId": "Copy workload ID",
+        "copyServiceName": "Copy service name",
+        "copyContainerName": "Copy container name",
         "stop": "Stop",
         "remove": "Remove"
       },

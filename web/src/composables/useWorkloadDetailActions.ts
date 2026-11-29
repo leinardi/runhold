@@ -32,6 +32,7 @@ import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import { useMutateWithFeedback } from '@/composables/useMutateWithFeedback'
 import { openRuntimePanel } from '@/composables/useRuntimePanel'
 import type { RuntimeTab } from '@/lib/runtimePanelTarget'
+import { taskLabel } from '@/lib/taskName'
 import { useSession } from '@/composables/useSession'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useWorkloadActionReasons } from '@/composables/useWorkloadActionReasons'
@@ -142,7 +143,7 @@ export function useWorkloadDetailActions(
       kind: 'runtime',
       targetType: 'task',
       targetId: task.taskId,
-      title: `${service.value?.name}.${task.slot ?? '?'}`,
+      title: taskLabel(service.value?.name ?? '', task),
       tab: 'inspect',
     })
   }
@@ -256,10 +257,14 @@ export function useWorkloadDetailActions(
     await handleRefreshDigest(false)
   }
 
-  async function handleCopyId() {
-    // The workload id, not the service id: for the two derived kinds the service id is empty, and
-    // this id is what every link and future endpoint takes.
-    await copyId(id.value, t('toast.workload.idCopied'))
+  // The name, as the spec and the prototype offer it: the service's, or a standalone container's.
+  // The workload ID is opaque, and the card's overflow already copies it (QA-193).
+  async function handleCopyName() {
+    const current = workload.value
+    if (!current) return
+    await copyId(current.name, current.type === 'standalone'
+      ? t('toast.workload.containerNameCopied')
+      : t('toast.workload.serviceNameCopied'))
   }
 
   // runhold.prune.protect is the label the backend enforces (internal/labels); any other spelling
@@ -386,6 +391,6 @@ export function useWorkloadDetailActions(
     handleRemove,
     handleRefreshDigest,
     confirmComposeRefresh,
-    handleCopyId,
+    handleCopyName,
   }
 }

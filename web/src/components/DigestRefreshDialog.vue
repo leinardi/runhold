@@ -63,8 +63,10 @@ const digestsMatch = computed(() => resolvedCached.value && !!props.service?.ima
 const usedBy = computed(() => props.nodeNames.length
   ? t('dialogs.digestRefresh.taskCountOnNodes', { count: taskCount.value, nodes: props.nodeNames.join(', ') }, taskCount.value)
   : t('dialogs.digestRefresh.taskCount', { count: taskCount.value }, taskCount.value))
-const protectedLabels = computed(() => {
-  if (!props.force) return props.service?.stackName ? 'com.docker.stack.namespace' : '—'
+const protectedLabels = computed(() => props.service?.stackName ? 'com.docker.stack.namespace' : '—')
+// The policy a forced run overrides has its own row: it is not a label (QA-195).
+const policy = computed(() => {
+  if (!props.force) return undefined
   if (props.service?.updateState === 'semver-pinned') return t('dialogs.digestRefresh.policy.pinned')
   if (props.service?.reason?.includes('runhold.update=disabled')) return t('dialogs.digestRefresh.policy.disabled')
   return t('dialogs.digestRefresh.policy.monitor')
@@ -77,6 +79,7 @@ const willHappen = computed(() => props.force
 const preflight = computed<PreflightRows>(() => ({
   usedBy: usedBy.value,
   protectedLabels: protectedLabels.value,
+  policy: policy.value,
   diff: {
     from: formatDigest(props.service?.imageDigest),
     to: resolvedCached.value ? formatDigest(resolvedDigest.value) : t('dialogs.digestRefresh.atExecution'),
@@ -97,6 +100,7 @@ const preflight = computed<PreflightRows>(() => ({
     :description="description"
     :confirm-label="confirmLabel"
     :preflight="preflight"
+    scope="swarm"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   >

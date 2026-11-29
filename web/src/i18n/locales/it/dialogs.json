@@ -21,6 +21,7 @@
       "preflight": {
         "usedBy": "Utilizzato da",
         "protectedLabels": "Label protette",
+        "policy": "Policy di aggiornamento",
         "lastSeen": "Ultimo utilizzo rilevato",
         "willHappen": "Cosa accadrà",
         "blocked": "Bloccato?",
@@ -37,6 +38,7 @@
       },
       "scopeLine": {
         "runtime": "Azione runtime — Runhold non modificherà i tuoi file Compose né l'IaC.",
+        "swarm": "Azione runtime — Runhold non modificherà le definizioni dei servizi, i file degli stack né l'IaC.",
         "runhold": "Modifica lato Runhold — i tuoi file Compose, l'IaC e i workload in esecuzione non vengono toccati.",
         "standalone": "Azione runtime — nessuna definizione dichiara un container standalone, quindi non c'è IaC che Runhold possa modificare."
       },
@@ -57,9 +59,9 @@
       "willHappen": "Runhold applica il digest risolto ed esegue un riavvio progressivo di {count} task.",
       "forceWillHappen": "Runhold risolve il digest più recente e aggiorna {count}/{count} task, ignorando la policy solo per questa esecuzione.",
       "policy": {
-        "pinned": "policy: tag fissato",
-        "monitor": "policy: solo monitoraggio",
-        "disabled": "policy: nessun aggiornamento automatico"
+        "pinned": "tag fissato",
+        "monitor": "solo monitoraggio",
+        "disabled": "nessun aggiornamento automatico"
       },
       "forceNoteLead": "Solo questa esecuzione:",
       "forceNote": "la policy in vigore non cambia — il prossimo controllo pianificato si comporta esattamente come prima."

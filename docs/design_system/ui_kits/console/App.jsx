@@ -296,7 +296,7 @@ function App() {
     lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
     diff: { ref: w.image, from: fmtDigest(w.running), to: fmtDigest(w.remote || w.declared) },
     willHappen: `Runhold pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
-    scope: SCOPE_RUNTIME,
+    scope: w.type === "Swarm" ? SCOPE_SWARM : SCOPE_RUNTIME,
     confirmLabel: "Refresh digest",
     onConfirm: () => {
       setWorkloads((arr) => arr.map((x) => x.id === w.id ? {
@@ -326,13 +326,14 @@ function App() {
   const doForceRefresh = (w) => setConfirm({
     kind: "danger", icon: "refresh-cw", preflight: true, title: `Force refresh ${w.id} against policy?`,
     usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
-    protectedLabels: w.update === "pinned" ? "policy: pinned tag" : w.update === "monitor" ? "policy: monitor-only" : "policy: do-not-auto-update",
+    protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
+    policy: w.update === "pinned" ? "pinned tag" : w.update === "monitor" ? "monitor-only" : "do-not-auto-update",
     lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
     diff: { ref: w.image, from: fmtDigest(w.running || w.declared), to: fmtDigest(w.remote || w.running || w.declared) },
     willHappen: `Runhold pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
     body: `<b>${w.id}</b> is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy <b>this one time</b>.`,
     note: "<b>This run only:</b> the standing policy is not changed — the next scheduled check behaves exactly as before.",
-    scope: SCOPE_RUNTIME,
+    scope: w.type === "Swarm" ? SCOPE_SWARM : SCOPE_RUNTIME,
     confirmLabel: "Force refresh", confirmIcon: "refresh-cw",
     onConfirm: () => {
       setConfirm(null);
@@ -373,7 +374,7 @@ function App() {
   const doRestart = (w) => setConfirm({
     kind: "primary", icon: "rotate-cw", title: `Restart ${w.id}?`,
     body: `This will force a <b>rolling task recreation</b> using the existing service definition. It does not change the declared image, replicas, mounts, labels, or networks.`,
-    scope: SCOPE_RUNTIME,
+    scope: w.type === "Swarm" ? SCOPE_SWARM : SCOPE_RUNTIME,
     confirmLabel: "Restart",
     onConfirm: () => {
       setConfirm(null);
@@ -394,7 +395,7 @@ function App() {
         ? "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply."
         : "The container is removed. Compose/IaC may recreate it on the next apply.",
     body: `Removing <b>${w.id}</b> affects running state. Review what depends on it before continuing.`,
-    scope: SCOPE_RUNTIME,
+    scope: w.type === "Swarm" ? SCOPE_SWARM : SCOPE_RUNTIME,
     confirmLabel: "Remove", confirmIcon: "trash-2",
     onConfirm: () => {
       setConfirm(null);

@@ -67,8 +67,9 @@ const props = withDefaults(defineProps<{
   stepsTitle?: string
   note?: string
   noteKind?: 'info' | 'warn'
-  /** What the action leaves alone: declared config, Runhold's own state, or — standalone — nothing declared. */
-  scope?: 'runtime' | 'runhold' | 'standalone'
+  /** What the action leaves alone: Compose or IaC, a Swarm service's definition and stack, Runhold's own
+   *  state, or — standalone — nothing declared. */
+  scope?: 'runtime' | 'swarm' | 'runhold' | 'standalone'
 }>(), {
   confirmIcon: null,
   wide: false,
@@ -273,6 +274,9 @@ function onConfirm() {
             </span>
             <template v-if="scope === 'runhold'">
               {{ t('dialogs.confirm.scopeLine.runhold') }}
+            </template>
+            <template v-else-if="scope === 'swarm'">
+              {{ t('dialogs.confirm.scopeLine.swarm') }}
             </template>
             <template v-else-if="scope === 'standalone'">
               {{ t('dialogs.confirm.scopeLine.standalone') }}

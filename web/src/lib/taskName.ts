@@ -41,6 +41,17 @@ export function parseTaskName(name: string): TaskName | null {
     : { service, taskId, slot: null, nodeId: slotOrNode }
 }
 
+const TASK_LABEL_ID_LENGTH = 12
+
+/**
+ * The name a task row reads: <service>.<slot>, or — a global service's or a job's task, which has no
+ * slot — <service>.<task ID prefix>, as the task's container name and `docker service ps` tell
+ * such tasks apart, rather than a "?" that every one of them shares.
+ */
+export function taskLabel(service: string, task: { slot?: number | null; taskId: string }): string {
+  return `${service}.${task.slot ?? task.taskId.slice(0, TASK_LABEL_ID_LENGTH)}`
+}
+
 /**
  * The name an operator reads for a container: a task's ID cut to taskIdLength, and a global task's
  * node ID replaced by what hostOf calls that node — the node ID is a string nobody recognises, the

@@ -271,9 +271,14 @@ describe('ConfirmDialog', () => {
       .toContain("Runtime action — Runhold won't change your Compose files or IaC.")
     wrapper.unmount()
 
-    await mountDialog({ scope: 'runhold' })
+    const runhold = await mountDialog({ scope: 'runhold' })
     expect(document.querySelector('.scope')?.textContent)
       .toContain('Runhold-side change — your Compose files, IaC and running workloads are not touched.')
+    runhold.unmount()
+
+    await mountDialog({ scope: 'swarm' })
+    expect(document.querySelector('.scope')?.textContent)
+      .toContain("Runtime action — Runhold won't change your service definitions, stack files or IaC.")
   })
 
   it('renders steps with their bold leads', async () => {

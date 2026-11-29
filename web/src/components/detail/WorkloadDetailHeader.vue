@@ -70,7 +70,7 @@ const emit = defineEmits<{
   restart: []
   refresh: []
   inspect: []
-  copyId: []
+  copyName: []
   forceRefresh: []
   remove: []
   stop: []
@@ -207,8 +207,8 @@ const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.wor
         <DropdownMenu>
           <DetailMoreBtn :label="t('workloads.detail.action.moreActions', { name: workload.name })" />
           <DetailMoreMenuContent :collision-padding="MENU_COLLISION_PADDING">
-            <DropdownMenuItem @click="emit('copyId')">
-              <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
+            <DropdownMenuItem @click="emit('copyName')">
+              <Copy :size="15" /> {{ workload.type === 'standalone' ? t('workloads.detail.action.copyContainerName') : t('workloads.detail.action.copyServiceName') }}
             </DropdownMenuItem>
             <DropdownMenuItem
               v-if="actions.forceRefreshOffered"

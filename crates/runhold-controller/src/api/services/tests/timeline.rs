@@ -528,3 +528,32 @@ async fn services_timeline_fallback_rollout_summary_drops_a_repeated_state() {
         assert!(item.get("summary").is_none(), "{item}");
     }
 }
+
+/// A global service's or a job's task has no slot, so its rows name it `service.<task ID prefix>`,
+/// as the console's Instances rows do, rather than by a bare task ID (QA-157).
+#[tokio::test]
+async fn services_timeline_names_a_task_without_a_slot_by_its_id_prefix() {
+    let db = memory().await;
+    seed_fixture(&db).await;
+    exec(
+        &db,
+        "INSERT INTO tasks (task_id, service_id, node_id, slot, image_ref, current_state, \
+         desired_state, collected_at, started_at) VALUES ('d2zx0znyabcdefghijklmnopq', 'svc-1', \
+         'node-1', NULL, 'nginx:1.27', 'running', 'running', '2026-01-02T15:05:35Z', \
+         '2026-01-02T15:05:10Z')",
+    )
+    .await;
+    let items = timeline(&db, None).await;
+    let summaries: Vec<&str> = of_source(&items, "task")
+        .into_iter()
+        .map(|item| item["summary"].as_str().expect("a summary"))
+        .collect();
+    assert!(
+        summaries.contains(&"web.d2zx0znyabcd"),
+        "the slot-less task by its prefix: {summaries:?}"
+    );
+    assert!(
+        summaries.iter().any(|summary| summary.starts_with("web.2")),
+        "a slotted task keeps its slot: {summaries:?}"
+    );
+}

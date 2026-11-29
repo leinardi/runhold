@@ -437,12 +437,23 @@ fn notify_kind(outcome: &str, severity: &str) -> &'static str {
     }
 }
 
-/// A task as Swarm names it, `service.slot`, or its ID for a global task, which has no slot.
+/// How much of a task ID names a task that has no slot: `docker service ps`'s short ID.
+const TASK_ID_PREFIX_LEN: usize = 12;
+
+/// A task as Swarm names it, `service.slot`, or, for a global service's or a job's task, which has
+/// no slot, `service.<task ID prefix>`: a bare task ID did not say which service it belongs to,
+/// and the console's Instances rows name the same task the same way.
 fn task_display_name(service: &Service, task: &Task) -> String {
-    match task.slot.filter(|slot| *slot > 0) {
-        Some(slot) => format!("{}.{slot}", service.name),
-        None => task.task_id.clone(),
-    }
+    let suffix = task.slot.filter(|slot| *slot > 0).map_or_else(
+        || {
+            task.task_id
+                .get(..TASK_ID_PREFIX_LEN)
+                .unwrap_or(&task.task_id)
+                .to_owned()
+        },
+        |slot| slot.to_string(),
+    );
+    format!("{}.{suffix}", service.name)
 }
 
 /// An indeterminate result is neutral, not amber: it is an absence of knowledge (`auditKind`).

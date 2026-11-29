@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { parseTaskName, readableTaskName } from './taskName'
+import { parseTaskName, readableTaskName, taskLabel } from './taskName'
 
 const NODE_ID = 'k3x9q2m7v5n8b4c6z1w0p5r7t'
 const TASK_ID = 'abcdefghijklmnopqrstuvwxy'
@@ -57,5 +57,16 @@ describe('readableTaskName', () => {
 
   it('leaves any other name as it is, without the leading slash', () => {
     expect(readableTaskName('/media-jellyfin-1', hosts, 6)).toBe('media-jellyfin-1')
+  })
+})
+
+describe('taskLabel', () => {
+  it('names a replicated task by its slot', () => {
+    expect(taskLabel('web', { slot: 2, taskId: TASK_ID })).toBe('web.2')
+  })
+
+  // QA-157: a global or job task has no slot; its ID prefix tells it apart, where "?" did not.
+  it('names a task without a slot by its task ID prefix', () => {
+    expect(taskLabel('agent', { slot: null, taskId: TASK_ID })).toBe('agent.abcdefghijkl')
   })
 })

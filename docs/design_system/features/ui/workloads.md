@@ -347,9 +347,9 @@ Eleven section cards arranged in `.wd-grid` (12-column, responsive):
 | Runtime resources | col-8 | `inspectService` → ports, networks, mounts | — (CPU% / Mem landed in v0.5) |
 | Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |
 | Logs support | col-6 | `inspectService` → `LogDriver.Name`, availability | — |
-| Instances | col-12 | `listTasks({serviceId})` — slot, node, state, health/error, age, digest; row click → Container Detail | — |
+| Instances | col-12 | `listTasks({serviceId})` — slot, node, state, health/error, age, digest; row click → Container Detail. A row reads `<service>.<slot>`, or `<service>.<task ID prefix>` for a task with no slot (a global service's or a job's), as `docker service ps` tells such tasks apart | — |
 | Recent activity | col-6 | `listAuditEvents({targetId: serviceId, limit: 5})` | — |
-| Event timeline | col-6 | `GET /api/services/{id}/timeline` — merged audit/task/docker/swarm feed | — (merged endpoint landed v0.5, see below) |
+| Event timeline | col-6 | `GET /api/services/{id}/timeline` — merged audit/task/docker/swarm feed; a task row names its task as the Instances rows do | — (merged endpoint landed v0.5, see below) |
 
 #### Available in v0.5
 

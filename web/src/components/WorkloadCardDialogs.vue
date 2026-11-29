@@ -72,6 +72,7 @@ function close() {
     :title="t('workloads.dialog.restart.title', { name: workload.name })"
     :description="t('workloads.dialog.restart.body')"
     :confirm-label="t('workloads.dialog.restart.confirm')"
+    scope="swarm"
     @confirm="emit('restart')"
     @cancel="close"
   />

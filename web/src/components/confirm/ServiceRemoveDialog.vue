@@ -93,6 +93,7 @@ const override = computed(() => (props.protected && props.canOverride
     :blocked="blocked"
     :protect-block="protectBlock"
     :override="override"
+    scope="swarm"
     @confirm="(overridden) => emit('confirm', overridden)"
     @cancel="emit('cancel')"
   />
