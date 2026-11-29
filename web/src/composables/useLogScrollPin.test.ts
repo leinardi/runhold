@@ -17,18 +17,25 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { useLogScrollPin, type LogLiveEdge } from '@/composables/useLogScrollPin'
 import { mountWithI18n } from '@/test/mount'
 
 // jsdom lays nothing out, so the view's geometry is set by hand: 1000px of lines in a 200px view,
-// one line being 20px.
+// one line being 20px. The view is attached to the document: jsdom, as the CSSOM spec says, computes
+// no style for a detached element, so its line height would read as empty.
 const LINE = 20
 const CONTENT = 1000
 const VIEWPORT = 200
 const BOTTOM = CONTENT - VIEWPORT
+
+const mounted: Array<{ unmount: () => void }> = []
+
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
 
 function mountPin(initial: { live?: boolean; edge?: LogLiveEdge } = {}) {
   const live = ref(initial.live ?? true)
@@ -38,12 +45,13 @@ function mountPin(initial: { live?: boolean; edge?: LogLiveEdge } = {}) {
   const view = ref<HTMLElement | null>(null)
   let pin!: ReturnType<typeof useLogScrollPin>
 
-  mountWithI18n(defineComponent({
+  const wrapper = mountWithI18n(defineComponent({
     setup() {
       pin = useLogScrollPin(view, { live, newest, restart, edge })
       return () => h('div', { ref: view, style: { lineHeight: `${LINE}px` } })
     },
-  }))
+  }), { attach: true })
+  mounted.push(wrapper)
 
   const el = view.value!
   Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => CONTENT })
