@@ -45,9 +45,13 @@
 #
 # Usage:
 #   scripts/image-test-controls.sh --image IMAGE --platform os/arch --binary FILE \
-#     --expect-version "VERSION COMMIT DATE"
+#     [--expect-version "VERSION COMMIT DATE"]
 #
-# The arguments are image-test.sh's, for the image as built; the controller's controls read
+# The arguments are image-test.sh's, for the image as built. Without --expect-version the stamps
+# are read from the image's own version, revision and created labels: the controls prove that
+# each check fails on its own fault, not that the image carries this make run's stamps, which
+# make image-build-test has already checked and which a later make run would take from a new
+# clock (BUILD_DATE). The controller's controls read
 # image-test.sh's IMAGE_TEST_AGENT_BINARY and IMAGE_TEST_CONTROLLER_DOCKERFILE from the
 # environment. The committed images are removed on exit. Needs docker, readelf and openssl.
 
@@ -78,7 +82,12 @@ while [[ $# -gt 0 ]]; do
   esac
   shift 2 || usage
 done
-[[ -n ${image} && -n ${platform} && -n ${binary} && -n ${expect_version} ]] || usage
+[[ -n ${image} && -n ${platform} && -n ${binary} ]] || usage
+if [[ -z ${expect_version} ]]; then
+  expect_version="$(docker image inspect --format \
+    '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ index .Config.Labels "org.opencontainers.image.revision" }} {{ index .Config.Labels "org.opencontainers.image.created" }}' \
+    "${image}")" || die "cannot read the stamps of ${image}"
+fi
 read -r version commit date <<<"${expect_version}"
 [[ -n ${date:-} ]] || die "--expect-version takes \"VERSION COMMIT DATE\", got '${expect_version}'"
 

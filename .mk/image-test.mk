@@ -62,11 +62,12 @@ image-source-check: docker-build-controller ## Build the controller runtime imag
 
 # The negative controls of scripts/image-test.sh (scripts/image-test-controls.sh), on the host
 # platform's prebuilt images, which make image-build-test leaves in the image store. The
-# controller's include the source build's, which builds the controller's build stage.
+# controller's include the source build's, which builds the controller's build stage. The controls
+# take the stamps from each image's labels, not from this make run, whose BUILD_DATE is a new
+# clock reading unless it is passed (finding 257).
 .PHONY: image-test-controls
 image-test-controls: ## Run image-test.sh's negative controls on the host platform's prebuilt images
 	$(foreach t,$(IMAGE_TEST_IMAGES),"$(REPO_ROOT)/scripts/image-test-controls.sh" --image "$(PREBUILT_IMAGE_$(t))" \
-	  --platform "$(IMAGE_HOST_PLATFORM)" --binary "$(call rust_release_asset,$(IMAGE_HOST_PLATFORM),$(IMAGE_BIN_$(t)))" \
-	  --expect-version "$(GIT_VERSION) $(GIT_COMMIT) $(BUILD_DATE)" &&) true
+	  --platform "$(IMAGE_HOST_PLATFORM)" --binary "$(call rust_release_asset,$(IMAGE_HOST_PLATFORM),$(IMAGE_BIN_$(t)))" &&) true
 
 endif  # MK_LOCAL_IMAGE_TEST_INCLUDED
