@@ -612,6 +612,16 @@ describe('WorkloadCard identity line', () => {
     expect(wrapper.find('.sub').text()).toBe('2/3 replicas')
   })
 
+  // QA-160: a finished job read COMPLETE · 0/1, or 0/0 for a global one, with no completions.
+  it.each([
+    ['replicated', 1, { completed: 1, total: 1 }, '0/1 (1/1 completed)'],
+    ['global', 0, { completed: 2, total: 2 }, '0/0 (2/2 completed)'],
+  ])('reads a finished %s job\'s completions as docker does', (_, desired, jobProgress, want) => {
+    const wrapper = mountCard(withWorkload({ status: 'complete', replicasRunning: 0, replicasDesired: desired, jobProgress }))
+
+    expect(wrapper.find('.sub').text()).toBe(want)
+  })
+
   it('breadcrumbs the project before the name', () => {
     const wrapper = mountCard(withWorkload({ project: 'edge' }))
 

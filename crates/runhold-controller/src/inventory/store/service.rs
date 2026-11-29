@@ -100,6 +100,7 @@ impl Store {
             mode: canonical_service_mode(&record.mode),
             replicas_desired: Some(record.replicas_desired),
             replicas_running: Some(record.replicas_running),
+            completed_tasks: Some(record.completed_tasks),
             image_ref: record.image_ref.clone(),
             image_digest: text(&record.image_digest),
             declared_image_ref: text(&record.declared_image_ref),

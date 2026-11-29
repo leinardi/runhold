@@ -144,7 +144,20 @@ function openLabel(task: Task): string {
               class="num"
               :data-label="t('workloads.detail.tableHeaders.age')"
             >
-              <Uptime :started-at="task.startedAt" />
+              <!-- A task that completed ran, so when it has no start it ran and ended between two
+                   collections: its age is unknown, not its finish time (QA-160). A task that ended
+                   otherwise, rejected say, may never have run, so it makes no such claim. -->
+              <template v-if="!task.startedAt && task.finishedAt && task.currentState === 'complete'">
+                <span
+                  class="faint"
+                  :title="t('workloads.detail.instances.startNotObserved')"
+                ><span aria-hidden="true">—</span><span class="sr-only">{{ t('workloads.detail.instances.startNotObserved') }}</span></span>
+                <span class="ended">{{ t('workloads.detail.instances.ended', { time: formatDateTime(task.finishedAt) }) }}</span>
+              </template>
+              <Uptime
+                v-else
+                :started-at="task.startedAt"
+              />
             </td>
             <td
               class="mono dig"
@@ -189,6 +202,12 @@ function openLabel(task: Task): string {
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.ended {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .empty-cell {

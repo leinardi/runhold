@@ -466,6 +466,14 @@ A Swarm service's status follows these rules:
   `failed` for as long as Swarm keeps the task, with no window: a job's outcome is terminal and
   does not expire. A retry is a newer attempt, so a job that failed once and then succeeded is
   `complete`.
+  Its card and Placement's replicas row add its completions to its replica counts, as
+  `docker service ls` does (`0/1 (1/1 completed)`): the completed count is the daemon's for the
+  job's current run, never an earlier run's tasks; a replicated job's total is its
+  `TotalCompletions`, a global job's the nodes still to run plus those already complete. Without
+  them a finished job read `0/1`, or `0/0` for a global one. A job task that ran and ended
+  between two collections was never seen running, so it has no start: a completed one's Age reads
+  `—`, titled "start not observed", beside when it ended, and its finish is never read as its
+  start.
 - **A paused rollout.** A service whose rollout Docker paused (`rolloutState` `paused` or
   `rollback_paused`) is `update-paused`, whatever its tasks say. Docker pauses an update because its
   new tasks fail, so reading those tasks would call the service `failed` and hide the one action

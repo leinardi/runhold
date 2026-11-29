@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest'
 import type { Task } from '@/api/tasks'
 import TaskInstancesSection from './TaskInstancesSection.vue'
 import { mountWithI18n } from '@/test/mount'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 function task(overrides: Partial<Task>): Task {
   return {
@@ -66,6 +67,42 @@ describe('TaskInstancesSection', () => {
 
     expect(wrapper.find('tbody th').text()).toBe('agent.abcdefghijkl')
     expect(wrapper.find('tbody tr').attributes('aria-label')).toBe('Open container detail for agent.abcdefghijkl')
+  })
+
+  // QA-160: a job task that ran and ended between two collections was never seen running, so it
+  // has no start. Its age is unknown, and says why, rather than its finish being read as a start.
+  it('reads an unobserved start as unknown, beside when the task ended', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'job-ok',
+        instances: [task({
+          currentState: 'complete', desiredState: 'complete', startedAt: null, finishedAt: '2026-11-27T10:00:00Z',
+        })],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    const age = wrapper.find('[data-label="Age"]')
+    expect(age.find('[title]').attributes('title')).toBe('Start not observed: the task ran and ended between two collections, so Runhold never saw it running.')
+    expect(age.find('.ended').text()).toBe(`ended ${formatDateTime('2026-11-27T10:00:00Z')}`)
+  })
+
+  // A rejected task never ran, so its missing start is not one Runhold failed to observe.
+  it('makes no unobserved-start claim for a task that never ran', () => {
+    const wrapper = mountWithI18n(TaskInstancesSection, {
+      props: {
+        serviceName: 'web',
+        instances: [task({
+          currentState: 'rejected', desiredState: 'shutdown', startedAt: null, finishedAt: '2026-11-27T10:00:00Z',
+        })],
+      },
+      stubs: { NodeChip: true, StatusBadge: true },
+    })
+
+    const age = wrapper.find('[data-label="Age"]')
+    expect(age.find('[title]').exists()).toBe(false)
+    expect(age.find('.ended').exists()).toBe(false)
+    expect(age.text()).toBe('—')
   })
 
   // Swarm reports exit code 0 beside a running container; only an ended task has an exit code.

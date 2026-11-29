@@ -52,6 +52,28 @@ function jobWorkloadStatus(tasks: Task[]): Workload['status'] {
   return tasks.every(t => t.currentState === 'complete') ? 'complete' : 'pending'
 }
 
+// A job's completions, standing in for the daemon's count of its current run: the fixtures hold
+// one run, so a replicated job's are its completed tasks, and a global job's the nodes whose newest
+// attempt completed. A replicated job's total is its desired count; a global job's adds the
+// completed to the nodes the daemon still wants.
+function jobProgress(svc: Service): Workload['jobProgress'] {
+  if (!svc.mode?.endsWith('-job')) return undefined
+  const tasks = ALL_TASKS.filter(t => t.serviceId === svc.serviceId)
+  const desired = svc.replicasDesired ?? 0
+  if (!svc.mode.startsWith('global')) {
+    return { completed: tasks.filter(t => t.currentState === 'complete').length, total: desired }
+  }
+  const newest = new Map<string, Task>()
+  for (const t of tasks) {
+    const key = t.nodeId ?? t.taskId
+    const seen = newest.get(key)
+    if (!seen || (t.createdAt ?? '') > (seen.createdAt ?? '')) newest.set(key, t)
+  }
+  const completed = [...newest.values()].filter(t => t.currentState === 'complete').length
+
+  return { completed, total: desired + completed }
+}
+
 function serviceWorkloadStatus(svc: Service): Workload['status'] {
   if (svc.mode?.endsWith('-job')) return jobWorkloadStatus(liveTasks(svc))
   // A paused rollout outranks its replicas, as derive.go's swarmStatus reads it.
@@ -167,6 +189,7 @@ function serviceToWorkload(svc: Service): Workload {
     status: serviceWorkloadStatus(svc),
     replicasDesired: svc.replicasDesired ?? null,
     replicasRunning: svc.replicasRunning ?? null,
+    jobProgress: jobProgress(svc),
     refreshBlockedReason: stale ? 'An agent backing this workload is offline' : null,
     flags,
     nodes,

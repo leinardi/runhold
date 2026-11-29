@@ -19,6 +19,10 @@ migrations follow it:
   before it, sets it to that check's time; a failure after a failure keeps it, NULL included; a
   success clears it. A row already failing when the migration runs has no recoverable onset and
   stays NULL, never guessed from `last_check_at`.
+- `0003_service_completed_tasks.sql` adds `services.completed_tasks`: the daemon's count of a
+  Swarm job's current-run tasks that completed (`ServiceStatus.CompletedTasks`), 0 for a service
+  that is not a job. The stored tasks also keep an earlier run's, so they cannot answer it. A row
+  written before the migration stays NULL until the service is collected again.
 
 ---
 
@@ -214,6 +218,7 @@ controller never edits service specs.
 | `mode` | TEXT | NOT NULL | `replicated`, `global`, `replicated-job`, `global-job`. |
 | `replicas_desired` | INTEGER |  | Desired replica count; NULL for global services. |
 | `replicas_running` | INTEGER |  | Currently running tasks. |
+| `completed_tasks` | INTEGER |  | A job's current-run completed tasks, the daemon's count; 0 for a service that is not a job, NULL before it was collected. |
 | `update_state` | TEXT |  | `updating`, `paused`, `rollback_started`, `rollback_completed`, etc. |
 | `stack_name` | TEXT |  | Value of `com.docker.stack.namespace` label, if present. |
 | `labels` | TEXT |  | JSON object of all service labels. |

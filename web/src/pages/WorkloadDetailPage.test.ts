@@ -1909,6 +1909,21 @@ describe('WorkloadDetailPage failed banner', () => {
     expect(wrapper.text().includes('Workload is failed.')).toBe(raised)
   })
 
+  // QA-160: Placement's replicas row read a finished job as 0 / 1, with no completions.
+  it('reads a finished job\'s completions in Placement', async () => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockImplementation(() => Promise.resolve({
+      ...workloadFixture, status: 'complete', replicasRunning: 0, replicasDesired: 1, jobProgress: { completed: 1, total: 1 },
+    } as never))
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, mode: 'replicated-job', replicasRunning: 0, replicasDesired: 1 })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('0 / 1 (1/1 completed)')
+  })
+
   // QA-59: a paused rollout is not failed and is not in progress: it waits on an operator. The
   // header badge says so, and the Update in progress banner is a moving rollout's alone.
   it.each([

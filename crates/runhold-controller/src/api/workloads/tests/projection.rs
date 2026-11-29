@@ -1371,3 +1371,114 @@ async fn sort_by_last_action() {
         ["task-action", "web", "own-action", "untouched"]
     );
 }
+
+/// A job's completions as `docker service ls` reads them (`0/1 (1/1 completed)`), not the 0/1,
+/// or 0/0 for a global job, its replica counts read alone (QA-160). The completed count is the
+/// daemon's for the current run, so an earlier run's completed tasks do not count; a replicated
+/// job's total is its desired count, and a global job's adds the completed to the daemon's
+/// remaining nodes.
+#[tokio::test]
+async fn a_job_reads_its_completions() {
+    type Case<'case> = (
+        &'case str,
+        &'case str,
+        i64,
+        Option<i64>,
+        &'case [(&'case str, &'case str)],
+        (i64, i64),
+    );
+    let cases: [Case<'_>; 5] = [
+        (
+            "finished replicated job",
+            "replicated-job",
+            1,
+            Some(1),
+            &[("node-1", "complete")],
+            (1, 1),
+        ),
+        (
+            "a re-run does not count the earlier run's tasks",
+            "replicated-job",
+            3,
+            Some(0),
+            &[
+                ("node-1", "complete"),
+                ("node-1", "complete"),
+                ("node-1", "complete"),
+                ("node-1", "running"),
+            ],
+            (0, 3),
+        ),
+        (
+            "finished global job",
+            "global-job",
+            0,
+            Some(2),
+            &[("node-1", "complete"), ("node-2", "complete")],
+            (2, 2),
+        ),
+        (
+            "global job with a node left",
+            "global-job",
+            1,
+            Some(1),
+            &[("node-1", "complete"), ("node-2", "running")],
+            (1, 2),
+        ),
+        (
+            "a row collected before the count",
+            "replicated-job",
+            1,
+            None,
+            &[("node-1", "complete")],
+            (0, 1),
+        ),
+    ];
+    for (name, mode, desired, completed_tasks, tasks, (completed, total)) in cases {
+        let db = memory().await;
+        seed_agent(&db, "online").await;
+        seed_node(&db, "node-1", "castor").await;
+        seed_node(&db, "node-2", "pollux").await;
+        seed_service(
+            &db,
+            &ServiceSeed {
+                mode,
+                ..service("svc-job", "backup-runner", "backup:2", desired, 0)
+            },
+        )
+        .await;
+        sqlx::query("UPDATE services SET completed_tasks = ? WHERE service_id = 'svc-job'")
+            .bind(completed_tasks)
+            .execute(&db)
+            .await
+            .expect("set the daemon's completed count");
+        for (index, (node, current)) in tasks.iter().enumerate() {
+            seed_task(
+                &db,
+                &TaskSeed {
+                    current,
+                    desired: "complete",
+                    ..running_task(&format!("task-{index}"), "svc-job", node, "backup:2")
+                },
+            )
+            .await;
+        }
+        let body = list(&db, "").await;
+        let item = &items(&body)[0];
+        assert_eq!(
+            item["jobProgress"]["completed"], completed,
+            "{name}: {item}"
+        );
+        assert_eq!(item["jobProgress"]["total"], total, "{name}: {item}");
+    }
+}
+
+/// A service that is not a job carries no completions.
+#[tokio::test]
+async fn a_service_that_is_not_a_job_has_no_job_progress() {
+    let db = memory().await;
+    seed_agent(&db, "online").await;
+    seed_service(&db, &service("svc-web", "web", "nginx:1", 2, 2)).await;
+    let body = list(&db, "").await;
+    assert!(items(&body)[0].get("jobProgress").is_none(), "{body}");
+}

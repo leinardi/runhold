@@ -31,7 +31,7 @@ use serde_json::{Map, Value};
 
 use super::NodeRecord;
 use crate::go_enum::go_string_enum;
-use crate::go_json::{is_false, sorted_map_opt, sorted_values_opt};
+use crate::go_json::{is_false, is_zero, sorted_map_opt, sorted_values_opt};
 
 go_string_enum! {
     /// A resource kind in an inventory message (`wire.InventoryKind`).
@@ -170,6 +170,9 @@ pub struct ServiceRecord {
     pub replicas_desired: i64,
     /// The running replicas.
     pub replicas_running: i64,
+    /// A job's current-run completed tasks, the daemon's count; absent for anything else.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub completed_tasks: i64,
     /// The image reference.
     pub image_ref: String,
     /// The image digest.

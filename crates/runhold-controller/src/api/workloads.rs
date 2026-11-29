@@ -40,7 +40,7 @@ use crate::inventory::container_state::HEALTH_UNHEALTHY;
 use crate::inventory::{rollout, workload_id};
 use crate::projections::release_view::ReleaseJson;
 use crate::projections::workloads::{
-    self, Lookups, RunningDigest, STATUS_FAILED, Snapshot, Workload, unique_sorted,
+    self, JobProgress, Lookups, RunningDigest, STATUS_FAILED, Snapshot, Workload, unique_sorted,
 };
 
 mod refresh;
@@ -89,6 +89,9 @@ struct WorkloadJson<'workload> {
     status: &'static str,
     replicas_desired: Option<i64>,
     replicas_running: Option<i64>,
+    /// A Swarm job's completions; absent for anything that is not a job.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job_progress: Option<JobProgress>,
     image_ref: &'workload str,
     image_digest: Option<&'workload str>,
     remote_digest: Option<&'workload str>,
@@ -415,6 +418,7 @@ fn workload_json(workload: &Workload) -> WorkloadJson<'_> {
         status: workload.status,
         replicas_desired: workload.replicas_desired,
         replicas_running: workload.replicas_running,
+        job_progress: workload.job_progress,
         image_ref: &workload.image_ref,
         image_digest: non_empty(&workload.image_digest),
         remote_digest: non_empty(&workload.remote_digest),

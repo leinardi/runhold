@@ -53,6 +53,7 @@
       "openAriaLabel": "Apri {name}",
       "actionsAriaLabel": "Azioni per {name}",
       "replicas": "{running}/{desired} repliche",
+      "jobReplicas": "{running}/{desired} ({completed}/{total} completati)",
       "action": {
         "logsFor": "Log di {name}",
         "restartNamed": "Riavvia {name}",
@@ -81,6 +82,7 @@
     },
     "detail": {
       "back": "Workload",
+      "jobReplicas": "{running} / {desired} ({completed}/{total} completati)",
       "actionsAriaLabel": "Azioni per {name}",
       "noTasks": "Nessun task trovato.",
       "noChanges": "Ancora nessuna azione di Runhold o voce di audit per questo workload.",
@@ -310,6 +312,8 @@
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
         "exitCode": "uscita {code}",
+        "startNotObserved": "Avvio non osservato: il task è stato eseguito e si è concluso tra due raccolte, quindi Runhold non lo ha mai visto in esecuzione.",
+        "ended": "concluso {time}",
         "openHint": "apri un'istanza per i dettagli completi del runtime →",
         "openContainer": "Apri il dettaglio del container {name}",
         "openTask": "Apri il dettaglio del task {name}",

@@ -49,6 +49,8 @@ INSERT INTO services (service_id, agent_id, name, mode, replicas_desired, image_
  ('svc-pinned', 'agent-1', 'pinned', 'replicated', 1,
   'nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111', NULL, NULL, NULL,
   '2026-11-18T09:59:00Z', NULL, NULL);
+-- The daemon's completed count for each job's current run, which Go did not collect (QA-160).
+UPDATE services SET completed_tasks = 1 WHERE service_id IN ('svc-job', 'svc-gjob');
 INSERT INTO tasks (task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state,
    desired_state, error, container_id, collected_at, created_at, started_at, finished_at, version) VALUES
  ('t-api-1', 'svc-api', 'node-a', 'agent-1', 1, 'api:1', 'sha256:api1', 'running', 'running', NULL, 'c-api-1',

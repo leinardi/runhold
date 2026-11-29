@@ -26,9 +26,9 @@ use runhold_protocol::labels::{self, Defaults};
 
 use super::snapshot::{Lookups, TASK_STATE_COMPLETE};
 use super::{
-    RunningDigest, STATUS_COMPLETE, STATUS_EXITED, STATUS_FAILED, STATUS_PENDING, STATUS_RUNNING,
-    STATUS_SCALED_DOWN, STATUS_UPDATE_PAUSED, TYPE_SWARM, Workload, append_unique, apply_images,
-    refresh,
+    JobProgress, RunningDigest, STATUS_COMPLETE, STATUS_EXITED, STATUS_FAILED, STATUS_PENDING,
+    STATUS_RUNNING, STATUS_SCALED_DOWN, STATUS_UPDATE_PAUSED, TYPE_SWARM, Workload, append_unique,
+    apply_images, refresh,
 };
 use crate::db::repo::services::Service;
 use crate::db::repo::tasks::Task;
@@ -136,6 +136,7 @@ pub(super) fn workload(service: &Service, lookups: &Lookups<'_>) -> Workload {
         .get(service.service_id.as_str())
         .map_or(&[][..], Vec::as_slice);
     workload.running_digests = running_digests(all);
+    workload.job_progress = job_progress(service);
     // An action on the service and one on any of its task containers both count.
     let on_service = lookups.latest_action("service", [service.service_id.as_str()]);
     let on_containers = lookups.latest_action("container", container_ids);
@@ -310,6 +311,27 @@ fn job_status(service: &Service, tasks: &[&Task]) -> &'static str {
     } else {
         STATUS_EXITED
     }
+}
+
+/// A job's completions, as `docker service ls` counts them (`0/1 (1/1 completed)`): the replicas
+/// count alone reads a finished job as 0/1, or 0/0 for a global one. The completed count is the
+/// daemon's for the job's current run: the stored tasks also keep an earlier run's, so counting them
+/// would read a job that is re-running as complete. A replicated job's total is its spec's
+/// `TotalCompletions`, which the collector stores as the desired count; a global job's desired count
+/// is the daemon's, the nodes still to complete, so its total adds the completed. A service row
+/// collected before the count was has none, and reads 0 completed until it is collected again.
+fn job_progress(service: &Service) -> Option<JobProgress> {
+    if !is_job(service) {
+        return None;
+    }
+    let desired = service.replicas_desired.unwrap_or_default();
+    let completed = service.completed_tasks.unwrap_or_default();
+    let total = if is_global(service) {
+        desired.saturating_add(completed)
+    } else {
+        desired
+    };
+    Some(JobProgress { completed, total })
 }
 
 /// The newest task per slot, or per node when `by_node` (`newestAttempts`), in first-seen

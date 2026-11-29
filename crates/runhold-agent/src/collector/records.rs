@@ -97,6 +97,7 @@ pub(super) fn service(info: ServiceInfo) -> ServiceRecord {
         mode: info.mode,
         replicas_desired: info.replicas_desired,
         replicas_running: info.replicas_running,
+        completed_tasks: info.completed_tasks,
         image_ref: info.image_ref,
         image_digest: info.image_digest,
         declared_image_ref: info.declared_image_ref,

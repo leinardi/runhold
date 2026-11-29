@@ -72,6 +72,15 @@ pub struct RunningDigest {
     pub count: i64,
 }
 
+/// How far a Swarm job has run, as `docker service ls` reads it: `completed` of `total`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct JobProgress {
+    /// The tasks that ran to completion.
+    pub completed: i64,
+    /// The tasks the job runs in all.
+    pub total: i64,
+}
+
 /// One deployable unit, resolved at projection time (`workload`).
 #[derive(Debug, Clone, Default)]
 pub struct Workload {
@@ -89,6 +98,8 @@ pub struct Workload {
     pub replicas_desired: Option<i64>,
     /// The running instance count.
     pub replicas_running: Option<i64>,
+    /// A Swarm job's completions; `None` for anything that is not a job.
+    pub job_progress: Option<JobProgress>,
     /// The one image every instance runs.
     pub image_ref: String,
     /// Its digest.

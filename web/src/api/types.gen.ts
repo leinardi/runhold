@@ -4128,6 +4128,13 @@ export interface components {
             status: "running" | "restarting" | "paused" | "pending" | "exited" | "stopped" | "failed" | "complete" | "update-paused" | "scaled-down";
             replicasDesired?: number | null;
             replicasRunning?: number | null;
+            /** @description A Swarm job's completions, as `docker service ls` reads them (`0/1 (1/1 completed)`): the replica counts alone read a finished job as 0/1, or 0/0 for a global one. Absent for anything that is not a job. */
+            jobProgress?: {
+                /** @description The tasks that ran to completion. */
+                completed: number;
+                /** @description The tasks the job runs in all: a replicated job's TotalCompletions, or a global job's remaining nodes plus those already complete. */
+                total: number;
+            };
             /** @description The image every backing instance runs. Empty when they disagree — see imageState. */
             imageRef: string;
             imageDigest?: string | null;

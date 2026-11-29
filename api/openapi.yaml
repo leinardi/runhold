@@ -1019,6 +1019,23 @@ components:
           type: [integer, "null"]
         replicasRunning:
           type: [integer, "null"]
+        jobProgress:
+          type: object
+          description: >-
+            A Swarm job's completions, as `docker service ls` reads them (`0/1 (1/1 completed)`):
+            the replica counts alone read a finished job as 0/1, or 0/0 for a global one. Absent for
+            anything that is not a job.
+          required: [completed, total]
+          additionalProperties: false
+          properties:
+            completed:
+              type: integer
+              description: The tasks that ran to completion.
+            total:
+              type: integer
+              description: >-
+                The tasks the job runs in all: a replicated job's TotalCompletions, or a global
+                job's remaining nodes plus those already complete.
         imageRef:
           type: string
           description: >-

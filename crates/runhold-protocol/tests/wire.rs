@@ -577,3 +577,21 @@ fn engine_numbers_survive_decode_and_re_encode() {
         r#"{"cpuPercent":0.1,"memoryBytes":18446744073709551615,"memoryLimitBytes":9007199254740993}"#
     );
 }
+
+/// A job's completed count travels only when there is one: the record of a service that is not a
+/// job, or of an agent that predates the field, stays as it was (QA-160).
+#[test]
+fn service_record_carries_a_job_s_completed_count_only_when_set() {
+    let job = ServiceRecord {
+        mode: "replicated-job".to_owned(),
+        completed_tasks: 2,
+        ..ServiceRecord::default()
+    };
+    assert_eq!(object(&job).get("completedTasks"), Some(&Value::from(2)));
+    assert_eq!(round_trip(&job).completed_tasks, 2);
+    let service = ServiceRecord::default();
+    assert!(!object(&service).contains_key("completedTasks"));
+    let absent: ServiceRecord =
+        serde_json::from_str(r#"{"serviceId":"svc-1"}"#).expect("a record without the count");
+    assert_eq!(absent.completed_tasks, 0);
+}

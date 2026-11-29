@@ -65,6 +65,7 @@ import TimelineSection from '@/components/detail/TimelineSection.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import { swarmSignals } from './workloadSignals'
 import { isRolloutMoving } from '@/lib/workloadStatus'
+import { placementReplicasLabel } from '@/lib/workloadReplicas'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 
 const props = defineProps<{
@@ -252,7 +253,7 @@ const placementRows = computed(() => {
   return [
     { k: t('workloads.detail.fields.mode'), v: modeLabel },
     { k: t('workloads.detail.fields.nodes'), slot: 'nodes' },
-    { k: t('workloads.detail.fields.replicas'), v: `${svc.replicasRunning ?? 0} / ${svc.replicasDesired ?? 0}`, mono: true },
+    { k: t('workloads.detail.fields.replicas'), v: placementReplicasLabel({ ...svc, jobProgress: props.workload.jobProgress }, t), mono: true },
   ]
 })
 </script>

@@ -54,6 +54,8 @@ pub struct Service {
     pub replicas_desired: Option<i64>,
     /// The tasks currently running, counted live from `tasks`.
     pub replicas_running: Option<i64>,
+    /// A job's current-run completed tasks, the daemon's count; `None` before it was collected.
+    pub completed_tasks: Option<i64>,
     /// The image reference as deployed.
     pub image_ref: String,
     /// The image's repo digest.
@@ -107,6 +109,8 @@ pub struct UpsertService {
     pub replicas_desired: Option<i64>,
     /// The running replica count the agent saw (stored, never read back).
     pub replicas_running: Option<i64>,
+    /// A job's current-run completed tasks, the daemon's count.
+    pub completed_tasks: Option<i64>,
     /// The image reference.
     pub image_ref: String,
     /// The image's repo digest.
@@ -157,13 +161,13 @@ pub async fn upsert_service_rows(
 ) -> Result<u64, sqlx::Error> {
     let done = sqlx::query!(
         "INSERT INTO services (
-             service_id, agent_id, name, mode, replicas_desired, replicas_running,
+             service_id, agent_id, name, mode, replicas_desired, replicas_running, completed_tasks,
              image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json,
              collected_at, version, update_state, update_msg, update_started_at,
              update_completed_at, previous_image, network_refs_json, config_refs_json,
              secret_refs_json, created_at
          ) VALUES (
-             ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?, ?, ?,
              ?, ?, ?, ?, ?, ?, ?, ?,
              ?, ?, ?, ?, ?, ?,
              ?, ?, ?, ?
@@ -174,6 +178,7 @@ pub async fn upsert_service_rows(
              mode                = excluded.mode,
              replicas_desired    = excluded.replicas_desired,
              replicas_running    = excluded.replicas_running,
+             completed_tasks     = excluded.completed_tasks,
              image_ref           = excluded.image_ref,
              image_digest        = excluded.image_digest,
              declared_image_ref  = excluded.declared_image_ref,
@@ -210,6 +215,7 @@ pub async fn upsert_service_rows(
         service.mode,
         service.replicas_desired,
         service.replicas_running,
+        service.completed_tasks,
         service.image_ref,
         service.image_digest,
         service.declared_image_ref,
@@ -252,7 +258,7 @@ pub async fn get_service_by_id(
                   WHERE tasks.service_id = services.service_id
                     AND tasks.current_state = 'running'
                ) AS "replicas_running: i64",
-               services.image_ref, services.image_digest, services.stack, services.ports,
+               services.completed_tasks, services.image_ref, services.image_digest, services.stack, services.ports,
                services.labels, services.spec_json, services.collected_at,
                services.declared_image_ref, services.update_state, services.update_msg,
                services.update_started_at, services.update_completed_at, services.previous_image,
@@ -295,7 +301,7 @@ pub async fn list_services(db: impl SqliteExecutor<'_>) -> Result<Vec<Service>, 
                   WHERE tasks.service_id = services.service_id
                     AND tasks.current_state = 'running'
                ) AS "replicas_running: i64",
-               services.image_ref, services.image_digest, services.stack, services.ports,
+               services.completed_tasks, services.image_ref, services.image_digest, services.stack, services.ports,
                services.labels, services.spec_json, services.collected_at,
                services.declared_image_ref, services.update_state, services.update_msg,
                services.update_started_at, services.update_completed_at, services.previous_image,
@@ -325,7 +331,7 @@ pub async fn list_services_by_stack(
                   WHERE tasks.service_id = services.service_id
                     AND tasks.current_state = 'running'
                ) AS "replicas_running: i64",
-               services.image_ref, services.image_digest, services.stack, services.ports,
+               services.completed_tasks, services.image_ref, services.image_digest, services.stack, services.ports,
                services.labels, services.spec_json, services.collected_at,
                services.declared_image_ref, services.update_state, services.update_msg,
                services.update_started_at, services.update_completed_at, services.previous_image,

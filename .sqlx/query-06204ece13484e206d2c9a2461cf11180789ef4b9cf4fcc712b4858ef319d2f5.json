@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT\n               services.id AS \"id!\", services.service_id, services.agent_id, services.name,\n               services.mode, services.replicas_desired,\n               (SELECT COUNT(*) FROM tasks\n                  WHERE tasks.service_id = services.service_id\n                    AND tasks.current_state = 'running'\n               ) AS \"replicas_running: i64\",\n               services.image_ref, services.image_digest, services.stack, services.ports,\n               services.labels, services.spec_json, services.collected_at,\n               services.declared_image_ref, services.update_state, services.update_msg,\n               services.update_started_at, services.update_completed_at, services.previous_image,\n               services.version, services.network_refs_json, services.config_refs_json,\n               services.secret_refs_json, services.created_at\n           FROM services ORDER BY services.name ASC",
+  "query": "SELECT\n               services.id AS \"id!\", services.service_id, services.agent_id, services.name,\n               services.mode, services.replicas_desired,\n               (SELECT COUNT(*) FROM tasks\n                  WHERE tasks.service_id = services.service_id\n                    AND tasks.current_state = 'running'\n               ) AS \"replicas_running: i64\",\n               services.completed_tasks, services.image_ref, services.image_digest, services.stack, services.ports,\n               services.labels, services.spec_json, services.collected_at,\n               services.declared_image_ref, services.update_state, services.update_msg,\n               services.update_started_at, services.update_completed_at, services.previous_image,\n               services.version, services.network_refs_json, services.config_refs_json,\n               services.secret_refs_json, services.created_at\n           FROM services WHERE services.stack = ? ORDER BY services.name ASC",
   "describe": {
     "columns": [
       {
@@ -76,8 +76,19 @@
         "origin": "Expression"
       },
       {
-        "name": "image_ref",
+        "name": "completed_tasks",
         "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "services",
+            "name": "completed_tasks"
+          }
+        }
+      },
+      {
+        "name": "image_ref",
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -88,7 +99,7 @@
       },
       {
         "name": "image_digest",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -99,7 +110,7 @@
       },
       {
         "name": "stack",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -110,7 +121,7 @@
       },
       {
         "name": "ports",
-        "ordinal": 10,
+        "ordinal": 11,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -121,7 +132,7 @@
       },
       {
         "name": "labels",
-        "ordinal": 11,
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -132,7 +143,7 @@
       },
       {
         "name": "spec_json",
-        "ordinal": 12,
+        "ordinal": 13,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -143,7 +154,7 @@
       },
       {
         "name": "collected_at",
-        "ordinal": 13,
+        "ordinal": 14,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -154,7 +165,7 @@
       },
       {
         "name": "declared_image_ref",
-        "ordinal": 14,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -165,7 +176,7 @@
       },
       {
         "name": "update_state",
-        "ordinal": 15,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -176,7 +187,7 @@
       },
       {
         "name": "update_msg",
-        "ordinal": 16,
+        "ordinal": 17,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -187,7 +198,7 @@
       },
       {
         "name": "update_started_at",
-        "ordinal": 17,
+        "ordinal": 18,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -198,7 +209,7 @@
       },
       {
         "name": "update_completed_at",
-        "ordinal": 18,
+        "ordinal": 19,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -209,7 +220,7 @@
       },
       {
         "name": "previous_image",
-        "ordinal": 19,
+        "ordinal": 20,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -220,7 +231,7 @@
       },
       {
         "name": "version",
-        "ordinal": 20,
+        "ordinal": 21,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -231,7 +242,7 @@
       },
       {
         "name": "network_refs_json",
-        "ordinal": 21,
+        "ordinal": 22,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -242,7 +253,7 @@
       },
       {
         "name": "config_refs_json",
-        "ordinal": 22,
+        "ordinal": 23,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -253,7 +264,7 @@
       },
       {
         "name": "secret_refs_json",
-        "ordinal": 23,
+        "ordinal": 24,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -264,7 +275,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 24,
+        "ordinal": 25,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -275,7 +286,7 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false,
@@ -285,6 +296,7 @@
       false,
       true,
       false,
+      true,
       false,
       true,
       true,
@@ -305,5 +317,5 @@
       true
     ]
   },
-  "hash": "0af1c185266cec8065ff3319a012a5fb1bada095b296523655411e0e514912f6"
+  "hash": "06204ece13484e206d2c9a2461cf11180789ef4b9cf4fcc712b4858ef319d2f5"
 }

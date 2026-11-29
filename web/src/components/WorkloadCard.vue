@@ -53,6 +53,7 @@ import HealthPill from './HealthPill.vue'
 import NodeChip from './NodeChip.vue'
 import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
 import { workloadImageLabel } from '@/lib/mixedImages'
+import { cardReplicasLabel } from '@/lib/workloadReplicas'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -86,9 +87,7 @@ const isProtected = computed(() => props.workload.protected)
 // Replicas only. The CPU figure that used to follow is not planned for the card
 // (ui/workloads.md § Progressive enrichment): it is sampled on demand from the open detail page, so
 // on the card it was a permanent —.
-const subLine = computed(() => t('workloads.card.replicas', {
-  running: props.workload.replicasRunning ?? 0, desired: props.workload.replicasDesired ?? 0,
-}))
+const subLine = computed(() => cardReplicasLabel(props.workload, t))
 
 // The rollout in flight over the replica-derived status, agreeing with the tier the card sorts in.
 const computedStatus = computed(() => workloadBadgeStatus(props.workload))

@@ -146,7 +146,9 @@ fn task_info_from_swarm(task: &Task, collected_at: &str) -> TaskInfo {
             });
     let stamp = || (!task.status.timestamp.is_zero()).then(|| swarm_time(&task.status.timestamp));
     // The timestamp is when the task entered its current state, so it is a start only on a
-    // snapshot taken while the task ran as Swarm wanted.
+    // snapshot taken while the task ran as Swarm wanted. A task that ran and ended between two
+    // snapshots, a short job's above all, is never seen running and so has no start (QA-160): its
+    // finish is not one.
     let started_at = if ran_as_asked(task) { stamp() } else { None };
     let finished_at = if terminal { stamp() } else { None };
     TaskInfo {

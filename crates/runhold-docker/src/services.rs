@@ -48,6 +48,9 @@ pub struct ServiceInfo {
     pub replicas_desired: i64,
     /// The tasks it runs.
     pub replicas_running: i64,
+    /// The tasks of a job's current run that completed, the daemon's count: unlike the stored
+    /// tasks, it leaves out an earlier run's. 0 for a service that is not a job.
+    pub completed_tasks: i64,
     /// The image reference without its digest.
     pub image_ref: String,
     /// The digest the reference is pinned to, empty for none.
@@ -215,9 +218,15 @@ struct UpdateStatus {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the fields are Docker's ServiceStatus keys as PascalCase spells them; dropping the \
+              shared suffix would take a serde rename per field to restore the API's own names"
+)]
 struct ServiceStatus {
     running_tasks: u64,
     desired_tasks: u64,
+    completed_tasks: u64,
 }
 
 impl Client {
@@ -245,9 +254,10 @@ impl Client {
 
 fn service_info_from_swarm(service: &Service, collected_at: &str) -> ServiceInfo {
     let (mode, mut desired) = resolve_service_mode(service);
-    let mut running = 0;
+    let (mut running, mut completed) = (0, 0);
     if let Some(status) = &service.status {
         running = status.running_tasks.cast_signed();
+        completed = status.completed_tasks.cast_signed();
         // A global service declares no count, so the daemon's desired count is the only answer.
         if service.spec.mode.global.is_some() || service.spec.mode.global_job.is_some() {
             desired = status.desired_tasks.cast_signed();
@@ -268,6 +278,7 @@ fn service_info_from_swarm(service: &Service, collected_at: &str) -> ServiceInfo
         mode: mode.to_owned(),
         replicas_desired: desired,
         replicas_running: running,
+        completed_tasks: completed,
         image_ref,
         image_digest,
         declared_image_ref: declared,
@@ -585,6 +596,32 @@ mod tests {
                 "",
             );
             assert_eq!(info.replicas_desired, want, "{name}");
+        }
+    }
+
+    /// A job's completions are the daemon's count for its current run: the stored tasks also keep
+    /// an earlier run's (QA-160). A service the daemon sent no status for has none.
+    #[test]
+    fn a_job_reads_the_daemons_completed_count() {
+        let cases = [
+            (
+                json!({"ReplicatedJob": {"TotalCompletions": 3}}),
+                json!({"RunningTasks": 1, "DesiredTasks": 1, "CompletedTasks": 2}),
+                2,
+            ),
+            (
+                json!({"GlobalJob": {}}),
+                json!({"DesiredTasks": 0, "CompletedTasks": 3}),
+                3,
+            ),
+            (json!({"GlobalJob": {}}), json!(null), 0),
+        ];
+        for (mode, status, want) in cases {
+            let info = service_info_from_swarm(
+                &service(&json!({"Spec": {"Mode": mode}, "ServiceStatus": status})),
+                "",
+            );
+            assert_eq!(info.completed_tasks, want, "{mode} {status}");
         }
     }
 
