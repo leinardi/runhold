@@ -5,6 +5,7 @@
       "sub": "Networks, volumes, configs, secrets, and images · observation and actions together",
       "filterAriaLabel": "Filter {tab}",
       "searchPlaceholder": "Filter {tab} by name…",
+      "tabsAriaLabel": "Resource types",
       "tabs": {
         "networks": "Networks",
         "volumes": "Volumes",

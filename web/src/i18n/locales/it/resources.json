@@ -5,6 +5,7 @@
       "sub": "Reti, volumi, config, secret e immagini · osservazione e azioni insieme",
       "filterAriaLabel": "Filtra {tab}",
       "searchPlaceholder": "Filtra {tab} per nome…",
+      "tabsAriaLabel": "Tipi di risorsa",
       "tabs": {
         "networks": "Reti",
         "volumes": "Volumi",

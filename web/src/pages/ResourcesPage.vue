@@ -398,12 +398,19 @@ function kindNoun(kind: ResourceKind): string {
 
     <!-- Tab bar -->
     <div class="resources__tabs">
-      <div class="tabs">
+      <div
+        class="tabs"
+        role="tablist"
+        :aria-label="t('resources.page.tabsAriaLabel')"
+      >
         <button
           v-for="tab in RES_TAB_IDS"
           :key="tab"
           class="tab"
           :class="{ active: activeTab === tab }"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab"
           @click="changeTab(tab)"
         >
           <component

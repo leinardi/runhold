@@ -220,9 +220,10 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
           </div>
         </div>
 
-        <div className="tabs scroll-x" style={{ marginBottom: "var(--space-3-5)" }}>
+        <div className="tabs scroll-x" role="tablist" aria-label="Resource types" style={{ marginBottom: "var(--space-3-5)" }}>
           {RES_TABS.map((t) => (
-              <button key={t.id} className={"tab" + (tab === t.id ? " active" : "")} onClick={() => changeTab(t.id)}>
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
+                      className={"tab" + (tab === t.id ? " active" : "")} onClick={() => changeTab(t.id)}>
                 <Icon name={t.icon} size={15} />{t.label}<span className="faint mono"
                                                                style={{ marginLeft: "var(--space-0-5)" }}>{r[t.id].length}</span>
               </button>

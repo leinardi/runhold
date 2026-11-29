@@ -188,11 +188,11 @@ export async function openJob(driver: SideDriver, page: Page, job: Job): Promise
 }
 
 export async function openResourceTab(_driver: SideDriver, page: Page, tab: ResourceTab): Promise<void> {
-  // Tab buttons carry their count ("Networks 5"), which is fixture data, not part of the target.
+  // Tabs carry their count ("Networks 5"), which is fixture data, not part of the target.
   const label = RESOURCE_TAB_LABELS[tab]
   await page
     .getByRole('main')
-    .getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) })
+    .getByRole('tab', { name: new RegExp(`^${label}( \\d+)?$`) })
     .first()
     .click()
 }

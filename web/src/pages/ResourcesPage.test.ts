@@ -211,6 +211,17 @@ describe('ResourcesPage routing', () => {
     expect(wrapper.get('button.active').text()).toContain('Volumes')
   })
 
+  // QA-183: the active tab is named to assistive tech, not only drawn.
+  it('marks the active tab selected in a named tab list', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.get('[role="tablist"]').attributes('aria-label')).toBe('Resource types')
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(
+      tabs.map((tab) => String(tab.text().includes('Volumes'))),
+    )
+  })
+
   it('pushes a resource route when clicking the Configs tab', async () => {
     const wrapper = await mountPage()
     const configsTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Configs'))
@@ -366,6 +377,22 @@ describe('ResourcesPage consumer safety', () => {
 
   // Images has no consumer-safety verdict, so it gets no safe-to-remove chip. It gets the one chip
   // only it can answer instead: the rows whose last check failed.
+  // QA-183: the multi-arch expander says whether its platforms are shown.
+  it('says whether a multi-arch image is expanded', async () => {
+    startTab = 'images'
+    queryItems.images = [{ ...resourceFixtures.images[0], nodes: [
+      { nodeId: 'node-amd64', platform: 'linux/amd64', digest: 'sha256:aaaa' },
+      { nodeId: 'node-arm64', platform: 'linux/arm64', digest: 'sha256:bbbb' },
+    ] } as never]
+    const wrapper = await mountPage()
+    const expander = () => wrapper.get('button.expand-btn')
+
+    expect(expander().attributes('aria-expanded')).toBe('false')
+    await expander().trigger('click')
+    await flushPromises()
+    expect(expander().attributes('aria-expanded')).toBe('true')
+  })
+
   it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {
     startTab = 'images'
     queryItems.images = [...resourceFixtures.images, { ...resourceFixtures.images[0], imageRef: 'registry.example/broken:1', failureClass: 'auth' }]

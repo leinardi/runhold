@@ -145,6 +145,7 @@ function releasePillClass(status: string): string {
                 <button
                   v-if="img.nodes && img.nodes.length > 1"
                   class="expand-btn"
+                  :aria-expanded="expanded.has(img.imageRef)"
                   :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
                   @click.stop="emit('toggleExpand', img.imageRef)"
                 >

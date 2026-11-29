@@ -64,6 +64,8 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 | Action bar | `toolbar` with descriptive `aria-label` |
 | Runtime panel (logs / terminal / inspect) | `complementary` with an `aria-label` — it pushes the page instead of covering it, so it is never `aria-modal`. Its top edge is a focusable `separator` with `aria-valuenow` / `aria-valuemin` / `aria-valuemax` in px |
 | Command palette | `combobox` + listbox pattern (W3C combobox practice) |
+| Tab bars (Resources, the panels' tabs) | `tablist` with an `aria-label`; each tab is a `tab`, the active one `aria-selected` |
+| Disclosures (the multi-arch image expander) | `button` with `aria-expanded` |
 | Alert dialog, danger tone | `alertdialog`, `aria-modal`, labelled by its title and described by its body — see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs) |
 | Alert dialog, primary tone | `dialog`, `aria-modal`, labelled by its title and described by its body |
 | Toasts / banners | `status` (polite) or `alert` (assertive) per severity |
