@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
 import JobLastRunSection from './JobLastRunSection.vue'
 import { makeJob, makeRun } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
@@ -44,9 +44,18 @@ describe('JobLastRunSection', () => {
   // maintenance.md, Last run outcome: outcome, time, trigger and duration in the header; the count
   // line, the per-target table, the unlisted targets and the way to the audit entries.
   it('reads the run\'s header, counts, unlisted targets and audit link', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const wrapper = mountSection({ job: makeJob({ lastRun: run }), run, pending: false })
 
-    expect(wrapper.get('.lr-when').text()).toBe('2026-06-03 02:00 · Scheduled · 0:47')
+    expect(wrapper.get('.lr-when').text()).toBe('2026-06-03 11:00 · Scheduled · 0:47')
+    const when = wrapper.get('.lr-when time')
+    expect(when.attributes('datetime')).toBe('2026-06-03T02:00:00.000Z')
+    expect(when.attributes('title')).toBe('Jun 3, 2026, 11:00:00 AM GMT+9')
     expect(wrapper.get('.lr-summary').text()).toBe('42 checked · 2 refreshed · 39 skipped · 1 failed')
     expect(wrapper.get('.tgt-more').text()).toBe('40 more targets · digest current · no change')
     expect(wrapper.get('.lr-note').text()).toBe('Every run writes audit entries with actor, target, and result.')

@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ForensicsPanel from './ForensicsPanel.vue'
 import { makeTestI18n } from '@/test/i18n'
@@ -30,6 +30,27 @@ function mountPanel(forensics: ServiceForensics | null) {
 }
 
 describe('ForensicsPanel', () => {
+  // QA-159: the window printed raw ISO UTC where the rest of the page reads local time.
+  it('prints the window in the viewer\'s timezone, and an open end as a dash', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
+    const wrapper = mountPanel({
+      declaredRef: 'nginx:1.27',
+      resolvedDigest: 'sha256:abc',
+      updateState: 'rollback_started',
+      rollback: true,
+      rollbackPhase: 'started',
+      lastStart: '2026-11-24T16:14:16Z',
+      lastEnd: null,
+    })
+    const window = wrapper.findAll('.v').find(v => v.text().includes('→'))
+    expect(window?.text()).toBe('11/25/2026, 1:14:16 AM → —')
+  })
+
   it('null forensics → empty-state message, no Updating badge', () => {
     const wrapper = mountPanel(null)
     expect(wrapper.text()).toContain('No update or rollback history')

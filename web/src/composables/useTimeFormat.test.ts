@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatUtcDate, formatUtcStamp } from './useTimeFormat'
+import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatLocalStamp, formatUtcDate, formatUtcStamp } from './useTimeFormat'
 import { datetimeFormats } from '@/i18n'
 import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
@@ -274,6 +274,28 @@ describe('formatUtcDate', () => {
   })
 })
 
+describe('formatLocalStamp', () => {
+  const originalTZ = process.env.TZ
+
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ
+    else process.env.TZ = originalTZ
+  })
+
+  // QA-136: a run started at 18:10 UTC read "18:10", unmarked, in a Tokyo browser.
+  it('states the date and time to the minute in the viewer\'s timezone', () => {
+    process.env.TZ = 'Asia/Tokyo'
+
+    expect(formatLocalStamp('2026-11-05T18:10:57Z')).toBe('2026-11-06 03:10')
+  })
+
+  it('renders a missing value as an em dash and an unparseable one as Invalid Date', () => {
+    expect(formatLocalStamp(null)).toBe('—')
+    expect(formatLocalStamp('')).toBe('—')
+    expect(formatLocalStamp('not a date')).toBe('Invalid Date')
+  })
+})
+
 describe('formatUtcStamp', () => {
   const originalTZ = process.env.TZ
 
@@ -286,7 +308,7 @@ describe('formatUtcStamp', () => {
     expect(formatUtcStamp('2026-06-03T02:00:41Z')).toBe('2026-06-03 02:00')
   })
 
-  // The column sits under a UTC badge, so a viewer far from UTC still reads the UTC time.
+  // A schedule's next run is printed with its UTC marker, so a viewer far from UTC still reads UTC.
   it('keeps the UTC time whatever the timezone', () => {
     process.env.TZ = 'Etc/GMT-12'
 

@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import MaintenancePage from './MaintenancePage.vue'
@@ -166,15 +166,22 @@ describe('MaintenancePage', () => {
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
   })
 
-  // Recent runs is a record under a UTC badge: its times compare down the column as stamps.
-  it('dates a recent run by its UTC start to the minute, in a <time>', async () => {
+  // Recent runs is a record: its times compare down the column as stamps, in the viewer's zone
+  // (QA-136).
+  it('dates a recent run by its local start to the minute, in a <time>', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     jobsFixture = []
     runsFixture = [completedRun]
     const wrapper = mountPage()
     await flushPromises()
 
     const when = wrapper.get('tr.rowlink time')
-    expect(when.text()).toBe('2026-07-04 04:00')
+    expect(when.text()).toBe('2026-07-04 13:00')
     expect(when.attributes('datetime')).toBe('2026-07-04T04:00:00.000Z')
   })
 

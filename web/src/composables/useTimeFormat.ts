@@ -58,16 +58,30 @@ export function formatUtcDate(dateVal: TimeInput | null | undefined): string {
 }
 
 /**
- * Record time contract: the UTC date and time to the minute as YYYY-MM-DD HH:MM, for maintenance
- * schedules and run records shown under a UTC badge, which are scanned and compared down a column
- * rather than read as an age. A missing value renders as an em dash; an unparseable one as "Invalid
- * Date", as formatUtcDate does.
+ * Schedule time contract: the UTC date and time to the minute as YYYY-MM-DD HH:MM, for a time a UTC
+ * cron schedule yields, printed with its UTC marker beside it. A missing value renders as an em
+ * dash; an unparseable one as "Invalid Date", as formatUtcDate does.
  */
 export function formatUtcStamp(dateVal: TimeInput | null | undefined): string {
   if (isMissing(dateVal)) return MISSING
   const date = new Date(dateVal)
   if (Number.isNaN(date.getTime())) return String(date)
   return date.toISOString().slice(0, 16).replace('T', ' ')
+}
+
+/**
+ * Record time contract: the date and time to the minute as YYYY-MM-DD HH:MM in the viewer's
+ * timezone, for run records, which are scanned and compared down a column rather than read as an
+ * age. A run happened at an instant, so it reads in local time like every other time the console
+ * prints (activity-settings.md); only what a UTC schedule yields is stated in UTC. A missing value
+ * renders as an em dash; an unparseable one as "Invalid Date", as formatUtcStamp does.
+ */
+export function formatLocalStamp(dateVal: TimeInput | null | undefined): string {
+  if (isMissing(dateVal)) return MISSING
+  const date = new Date(dateVal)
+  if (Number.isNaN(date.getTime())) return String(date)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 export function formatDateTimeWithZone(dateVal: string | number | Date): string {

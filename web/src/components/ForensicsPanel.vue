@@ -22,6 +22,7 @@ import { XCircle } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '@/api/types.gen'
+import { formatDateTime } from '@/composables/useTimeFormat'
 import { NO_VALUE } from '@/lib/statsFormat'
 import ConditionBadge from './ConditionBadge.vue'
 import RelTime from './RelTime.vue'
@@ -109,7 +110,7 @@ const rollbackStatus = computed(() => {
       <span class="v faint">{{ forensics!.updateMsg }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.window') }}</span>
-      <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics!.lastStart, end: forensics!.lastEnd }) }}</span>
+      <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: formatDateTime(forensics!.lastStart), end: formatDateTime(forensics!.lastEnd) }) }}</span>
     </div>
 
     <!-- The sequence, not just the last step: the service row holds only its current state, so a

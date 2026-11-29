@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import JobSubstatus from './JobSubstatus.vue'
 import { makeJob, makeRun } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
@@ -35,7 +35,14 @@ describe('JobSubstatus', () => {
   })
 
   // maintenance.md, Job detail: schedule pill · cadence · next run · last-run outcome.
+  // The cadence is the UTC schedule's; the last run is an instant, in the viewer's zone (QA-136).
   it('reads the cadence, the next run and the last run at its absolute time', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const job = makeJob({
       schedule: '0 2 * * *',
       nextRun: '2026-06-04T02:00:00Z',
@@ -44,7 +51,7 @@ describe('JobSubstatus', () => {
     const wrapper = mountWithI18n(JobSubstatus, { props: { job } })
 
     const parts = wrapper.findAll('.wl-substatus > *').map((el) => el.text())
-    expect(parts).toEqual(['Enabled', '·', 'Daily · 02:00', '·', 'next in 12h', '·', 'Failed', 'last run 2026-06-03 02:00'])
+    expect(parts).toEqual(['Enabled', '·', 'Daily · 02:00', '·', 'next in 12h', '·', 'Failed', 'last run 2026-06-03 11:00'])
     expect(wrapper.find('time').attributes('datetime')).toBe('2026-06-03T02:00:00.000Z')
   })
 

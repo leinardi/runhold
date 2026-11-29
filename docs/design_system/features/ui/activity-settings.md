@@ -128,15 +128,17 @@ Different surfaces show timestamps at different granularities. Use the following
 
 | Surface | Format | Rationale |
 | --- | --- | --- |
-| Activity log rows | local date/time | Matches Maintenance recent runs and keeps audit entries unambiguous across days. |
-| Dashboard — Recent activity feed | local date/time | Same data source as Activity; must agree. |
+| Activity log rows | relative age (`14m ago`), local date/time on hover | A feed is read by recency; the hover keeps an entry unambiguous across days (Q-2). |
+| Dashboard — Recent activity feed | relative age, local date/time on hover | Same data source as Activity; must agree. |
+| Maintenance run records (job rows, Last run, Run history, Recent runs) | local `YYYY-MM-DD HH:MM`, full form on hover | Compared down a column. A run is an instant, not a UTC-sourced field (QA-136). |
 | Workload timeline tab | `HH:MM:SS` | Sub-minute ordering matters when a rollback spans multiple events within the same minute. |
 | Runtime panel log lines | `HH:MM:SS.mmm` | Log lines need millisecond precision for debugging performance and race conditions. |
 
 All times are displayed in the user's local timezone unless the user is explicitly viewing a
-UTC-sourced field (e.g., a scheduled job's cron expression). Relative times (`14m ago`, `3h ago`)
-may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
-prune) but absolute format must be available on hover.
+UTC-sourced field (e.g., a scheduled job's cron expression and the next run it yields, marked
+`UTC`). Relative times (`14m ago`, `3h ago`) may stand in for absolute timestamps in read-only
+summary contexts (activity feeds, node heartbeat, last prune), but the absolute local form must be
+available on hover.
 
 This page matters because Runhold has privileged access to Docker.
 

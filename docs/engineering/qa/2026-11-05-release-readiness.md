@@ -105,7 +105,8 @@ and audit recording passed their exercised paths.
 - **Evidence:** verified in Chromium with explicit timezone, API and source. No runtime change
   beyond the read-only scan.
 - **Release assessment:** nonblocking, but misleading during incident correlation across midnight.
-- **Status:** Open.
+- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+  [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-137: returning to Settings silently clears the user's Reduce motion choice
 

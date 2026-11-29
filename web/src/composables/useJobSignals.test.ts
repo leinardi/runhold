@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { useJobSignals } from './useJobSignals'
@@ -67,6 +67,12 @@ describe('useJobSignals', () => {
   })
 
   it('names the failed run by its start and each failing target by its detail', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const run = makeRun({
       status: 'failed',
       startedAt: '2026-06-03T02:00:04Z',
@@ -74,16 +80,22 @@ describe('useJobSignals', () => {
     })
 
     expect((await signalsOf(makeJob(), run))[0]).toBe(
-      'Last run failed. The run at 2026-06-03 02:00 finished with failures — registry auth failed for internal-api. '
+      'Last run failed. The run at 2026-06-03 11:00 finished with failures — registry auth failed for internal-api. '
       + 'Per-target results are in the last-run outcome below.',
     )
   })
 
   it('still names the failed run when no target says why', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const run = makeRun({ status: 'failed', startedAt: '2026-06-03T02:00:04Z', targets: [] })
 
     expect(await signalsOf(makeJob(), run)).toEqual([
-      'Last run failed. The run at 2026-06-03 02:00 finished with failures. Per-target results are in the last-run outcome below.',
+      'Last run failed. The run at 2026-06-03 11:00 finished with failures. Per-target results are in the last-run outcome below.',
     ])
   })
 

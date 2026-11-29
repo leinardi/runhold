@@ -23,7 +23,7 @@ import { useQuery } from '@tanstack/vue-query'
 import type { Job, MaintenanceRun, TargetResult } from '@/api/maintenance'
 import { imageKeys, listImages, type Image } from '@/api/images'
 import { agentKeys, listAgents } from '@/api/agents'
-import { formatRelative, formatUtcStamp } from '@/composables/useTimeFormat'
+import { formatLocalStamp, formatRelative } from '@/composables/useTimeFormat'
 import { allTargetNodesUnreachable, hasOfflineTarget, registryAuthFailures, unreachableTargetNodes } from '@/lib/maintenanceOutcome'
 import { sameImage } from '@/lib/imageRef'
 
@@ -79,7 +79,7 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
   })
 
   function lastRunFailedBody(run: MaintenanceRun): string {
-    const when = formatUtcStamp(run.startedAt)
+    const when = formatLocalStamp(run.startedAt)
     const failures = (run.targets ?? [])
       .filter(target => target.result === 'failed' && target.detail)
       .map(target => t('maintenance.detail.signals.lastRunFailed.failure', {

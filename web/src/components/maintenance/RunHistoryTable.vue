@@ -25,8 +25,8 @@ import { ArrowUpRight, ChevronDown, Loader2 } from '@lucide/vue'
 import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/maintenance'
 import { runStatusToOutcome, triggerLabel, durationLabel, runCountsLine } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
-import UtcStamp from '@/components/UtcStamp.vue'
-import { formatUtcStamp } from '@/composables/useTimeFormat'
+import LocalStamp from '@/components/LocalStamp.vue'
+import { formatLocalStamp } from '@/composables/useTimeFormat'
 import TargetResultsTable from './TargetResultsTable.vue'
 
 const props = defineProps<{
@@ -43,7 +43,7 @@ const expandedRunId = ref<string | null>(props.focusRunId ?? null)
 
 // A row is named for what activating it does, and which run it is.
 function rowLabel(run: MaintenanceRun): string {
-  const when = formatUtcStamp(run.startedAt)
+  const when = formatLocalStamp(run.startedAt)
   return expandedRunId.value === run.runId
     ? t('maintenance.history.collapseAriaLabel', { when })
     : t('maintenance.history.expandAriaLabel', { when })
@@ -109,7 +109,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             class="mono subtle"
             :data-label="t('maintenance.history.col.when')"
           >
-            <UtcStamp :value="run.startedAt" />
+            <LocalStamp :value="run.startedAt" />
           </td>
           <td
             class="mono"
@@ -153,7 +153,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
               <router-link
                 :to="{ path: '/activity', query: { runId: run.runId } }"
                 class="act-jump"
-                :aria-label="t('maintenance.history.auditAriaLabel', { when: formatUtcStamp(run.startedAt) })"
+                :aria-label="t('maintenance.history.auditAriaLabel', { when: formatLocalStamp(run.startedAt) })"
                 @click.stop
                 @keydown.enter.stop
               >

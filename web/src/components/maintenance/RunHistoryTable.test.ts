@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import RunHistoryTable from './RunHistoryTable.vue'
 import { makeRun } from '@/test/fixtures'
@@ -66,10 +66,16 @@ describe('RunHistoryTable', () => {
 
   // Every row carries a jump, so each one is named for its own run.
   it('names the jump for the run it opens', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:00Z', endedAt })] })
     await flushPromises()
 
-    expect(wrapper.get('.col-links a').attributes('aria-label')).toBe('View audit entries for the run at 2026-06-03 02:00')
+    expect(wrapper.get('.col-links a').attributes('aria-label')).toBe('View audit entries for the run at 2026-06-03 11:00')
   })
 
   it('focusRunId auto-expands the matching row on mount', async () => {
@@ -100,24 +106,37 @@ describe('RunHistoryTable', () => {
 
   // A row is named for what activating it does, and which run it is, so a screen reader hears more
   // than the row's cells read in a line.
-  it('names a row for expanding or collapsing the run at its UTC start', async () => {
+  it('names a row for expanding or collapsing the run at its local start', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:00Z', endedAt })] })
     await flushPromises()
 
     const row = wrapper.find('[data-run-id="r1"]')
-    expect(row.attributes('aria-label')).toBe('Expand per-target results for the run at 2026-06-03 02:00')
+    expect(row.attributes('aria-label')).toBe('Expand per-target results for the run at 2026-06-03 11:00')
 
     await row.trigger('click')
-    expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 02:00')
+    expect(row.attributes('aria-label')).toBe('Collapse per-target results for the run at 2026-06-03 11:00')
   })
 
-  // Run history is the record of runs: an absolute UTC start scans and compares down the column.
-  it('writes each run\'s start as its UTC time', async () => {
+  // Run history is the record of runs: an absolute start scans and compares down the column. A run
+  // is an instant, so it reads in the viewer's zone like every other time (QA-136).
+  it('writes each run\'s start in the viewer\'s timezone', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', startedAt: '2026-06-03T02:00:04Z', endedAt })] })
     await flushPromises()
 
     const when = wrapper.find('[data-run-id="r1"] time')
-    expect(when.text()).toBe('2026-06-03 02:00')
+    expect(when.text()).toBe('2026-06-03 11:00')
     expect(when.attributes('datetime')).toBe('2026-06-03T02:00:04.000Z')
   })
 

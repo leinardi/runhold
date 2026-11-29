@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { GitCompare, ScanSearch } from '@lucide/vue'
@@ -267,7 +267,13 @@ describe('MaintJobRow', () => {
     expect(wrapper.find('.sc .mono').text()).toBe('0 2 * * * ·')
   })
 
-  it('dates the last run in UTC beside its outcome and counts', () => {
+  it('dates the last run in the viewer\'s timezone beside its outcome and counts', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
     const wrapper = mountRow(digestJob({
       lastRun: makeRun({
         status: 'failed',
@@ -276,7 +282,7 @@ describe('MaintJobRow', () => {
       }),
     }))
 
-    expect(wrapper.find('.res').text().replace(/\s+/g, ' ')).toBe('Failed last run 2026-06-03 02:00 · 2 refreshed · 1 failed')
+    expect(wrapper.find('.res').text().replace(/\s+/g, ' ')).toBe('Failed last run 2026-06-03 11:00 · 2 refreshed · 1 failed')
   })
 
   it('reads the next run as how far ahead it is', () => {

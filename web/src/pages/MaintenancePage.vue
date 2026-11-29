@@ -27,7 +27,7 @@ import { maintenanceKeys, listJobs, listMaintenanceRuns, type Job } from '@/api/
 import { useJobRun } from '@/composables/useJobRun'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
-import UtcStamp from '@/components/UtcStamp.vue'
+import LocalStamp from '@/components/LocalStamp.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
@@ -179,7 +179,6 @@ function openJob(jobName: string) {
           />
         </span>
         <span class="t">{{ t('maintenance.page.recentRuns') }}</span>
-        <span class="tz-badge right">{{ t('common.utc') }}</span>
       </div>
       <div class="tbl-wrap">
         <table class="tbl flip">
@@ -210,7 +209,7 @@ function openJob(jobName: string) {
                 :data-label="t('maintenance.page.tableHeaders.when')"
                 class="mono subtle stamp"
               >
-                <UtcStamp :value="run.startedAt" />
+                <LocalStamp :value="run.startedAt" />
               </td>
               <td
                 :data-label="t('maintenance.page.tableHeaders.job')"
@@ -329,16 +328,6 @@ function openJob(jobName: string) {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-faint);
-}
-
-.tz-badge {
-  font-size: var(--text-micro);
-  color: var(--fg-faint);
-  text-transform: uppercase;
-}
-
-.right {
-  margin-left: auto;
 }
 
 .maint-empty {

@@ -29,7 +29,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowUpRight, ClipboardCheck } from '@lucide/vue'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 import { durationLabel, runCountsLine, runStatusToOutcome, triggerLabel } from '@/lib/maintenanceOutcome'
-import { formatUtcStamp } from '@/composables/useTimeFormat'
+import LocalStamp from '@/components/LocalStamp.vue'
 import Section from '@/components/detail/Section.vue'
 import RunOutcome from './RunOutcome.vue'
 import TargetResultsTable from './TargetResultsTable.vue'
@@ -78,7 +78,7 @@ const auditLink = computed(() => (header.value ? { path: '/activity', query: { r
           v-else
           class="run-outcome would"
         >{{ t('maintenance.outcome.running') }}</span>
-        <span class="lr-when">{{ formatUtcStamp(header.startedAt) }} · {{ triggerLabel(header) }} · {{ durationLabel(header) }}</span>
+        <span class="lr-when"><LocalStamp :value="header.startedAt" /> · {{ triggerLabel(header) }} · {{ durationLabel(header) }}</span>
       </span>
     </template>
     <!-- A job with no run has no report to wait for, though its disabled query reads pending. -->

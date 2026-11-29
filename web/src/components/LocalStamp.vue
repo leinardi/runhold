@@ -18,14 +18,14 @@
   -->
 
 <!--
-  UtcStamp — an absolute UTC timestamp to the minute (YYYY-MM-DD HH:MM) in a <time>, with the full
-  local form on hover. RelTime's counterpart for a record column under a UTC badge, such as a run
-  history, where times are compared down the column rather than read as ages.
+  LocalStamp — an absolute timestamp to the minute (YYYY-MM-DD HH:MM) in the viewer's timezone in a
+  <time>, with the full form, zone named, on hover. RelTime's counterpart for a record column, such
+  as a run history, where times are compared down the column rather than read as ages.
 -->
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatDateTimeWithZone, formatUtcStamp } from '@/composables/useTimeFormat'
+import { formatDateTimeWithZone, formatLocalStamp } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   value: string | number | Date | null | undefined
@@ -40,7 +40,7 @@ const valid = computed(() => props.value != null && props.value !== '' && !Numbe
     class="reltime"
     :datetime="new Date(value!).toISOString()"
     :title="formatDateTimeWithZone(value!)"
-  >{{ formatUtcStamp(value) }}</time>
+  >{{ formatLocalStamp(value) }}</time>
   <span
     v-else
     class="reltime"

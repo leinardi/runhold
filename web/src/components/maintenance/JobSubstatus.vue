@@ -29,7 +29,7 @@ import { describeCron } from '@/lib/cron'
 import { runStatusToOutcome } from '@/lib/maintenanceOutcome'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
-import UtcStamp from '@/components/UtcStamp.vue'
+import LocalStamp from '@/components/LocalStamp.vue'
 
 const props = defineProps<{ job: Job }>()
 
@@ -62,7 +62,7 @@ const nextIn = useRelativeTime(() => props.job.nextRun)
       >{{ t('maintenance.outcome.running') }}</span>
       <span class="last-run mono">
         {{ t('maintenance.row.lastRun') }}
-        <UtcStamp :value="job.lastRun.startedAt" />
+        <LocalStamp :value="job.lastRun.startedAt" />
       </span>
     </template>
   </div>

@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import { Ban, CircleStop, Dot, Play, ScanSearch, ShieldOff, SkipForward, Trash2 } from '@lucide/vue'
 import ActivityRow from './ActivityRow.vue'
 import { mountWithI18n } from '@/test/mount'
@@ -44,6 +44,24 @@ function mountRow(props: { event: AuditEvent; compact?: boolean }) {
 }
 
 describe('ActivityRow', () => {
+  // Q-2: a feed is read by recency, so a row shows its age; the local date and time, zone named, is
+  // its hover (activity-settings.md, Timestamp precision rules).
+  it('shows its age, with the local date and time on hover', () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Asia/Tokyo'
+    onTestFinished(() => {
+      if (tz === undefined) delete process.env.TZ
+      else process.env.TZ = tz
+    })
+    vi.useFakeTimers({ now: new Date('2026-07-04T05:00:00Z') })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const when = mountRow({ event: event() }).get('time.act-t')
+    expect(when.text()).toBe('1h ago')
+    expect(when.attributes('title')).toBe('Jul 4, 2026, 01:00:00 PM GMT+9')
+  })
+
   // Every action the controller records has a glyph of its own — the map is typed by the API's
   // AuditAction enum — and only a name newer than this console falls back to the dot (QA-35).
   it.each([
