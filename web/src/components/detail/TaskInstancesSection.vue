@@ -24,7 +24,8 @@ import type { Task } from '@/api/tasks'
 import { formatDigest } from '@/lib/digest'
 import { isTerminalTaskState, taskReachedDesired } from '@/lib/statusMap'
 import { taskStatus } from '@/lib/containerStatus'
-import { formatDateTime, formatUptime } from '@/composables/useTimeFormat'
+import { formatDateTime } from '@/composables/useTimeFormat'
+import Uptime from '@/components/Uptime.vue'
 import Section from '@/components/detail/Section.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -143,7 +144,7 @@ function openLabel(task: Task): string {
               class="num"
               :data-label="t('workloads.detail.tableHeaders.age')"
             >
-              {{ formatUptime(task.startedAt, { seconds: true }) }}
+              <Uptime :started-at="task.startedAt" />
             </td>
             <td
               class="mono dig"

@@ -539,6 +539,9 @@ Recommended columns:
 | Age | Uptime, started age, or finished age | Uptime or started age | Uptime or started age |
 | Image | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary |
 
+Age is counted the same way in every column, in seconds under a minute ("45s", then "3m", "2h"),
+and it moves while the page is open, as Last action's age does.
+
 A Compose service's `docker compose run` one-offs (`com.docker.compose.oneoff=True`) are not its
 instances: they are listed on Containers only, and the Instances section, its count and a
 multi-instance run's before-and-after membership check all leave them out.

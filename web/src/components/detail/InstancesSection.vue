@@ -54,7 +54,7 @@ import Section from './Section.vue'
 import NodeChip from '../NodeChip.vue'
 import StatusBadge from '../StatusBadge.vue'
 import InstanceActionDialog, { type InstanceAction, type InstanceRequest } from './InstanceActionDialog.vue'
-import { formatUptime } from '@/composables/useTimeFormat'
+import Uptime from '@/components/Uptime.vue'
 
 const props = defineProps<{
   workloadName: string
@@ -433,7 +433,7 @@ const busy = computed(() => run.running.value)
               class="num"
               :data-label="t('workloads.detail.tableHeaders.age')"
             >
-              {{ formatUptime(instance.startedAt) }}
+              <Uptime :started-at="instance.startedAt" />
             </td>
             <td
               class="mono dig"

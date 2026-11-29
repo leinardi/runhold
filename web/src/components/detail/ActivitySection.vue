@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { History } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { formatRelative, useNowTick } from '@/composables/useTimeFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useAuditEventSummary } from '@/composables/useAuditOutcomePhrase'
 import Section from '@/components/detail/Section.vue'
@@ -37,13 +37,15 @@ const props = defineProps<{
 const { t } = useI18n()
 const auditResultLabel = useAuditResultLabel()
 const summary = useAuditEventSummary()
+// The age of the last action moves while the page is open (QA-189).
+const now = useNowTick()
 
 // The most recent Runhold action, its result and when, before the list (workloads.md § Required
 // Information), in the words Activity uses rather than as an audit key (QA-100).
 const lastAction = computed(() => {
   const latest = props.events[0]
   return latest
-    ? [summary(latest), auditResultLabel(latest.result), formatRelative(latest.startedAt)].join(' · ')
+    ? [summary(latest), auditResultLabel(latest.result), formatRelative(latest.startedAt, now.value)].join(' · ')
     : t('detail.activity.noneRecorded')
 })
 </script>

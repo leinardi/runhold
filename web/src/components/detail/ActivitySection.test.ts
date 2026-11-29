@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AuditEvent } from '@/api/audit'
 import ActivitySection from './ActivitySection.vue'
 import { mountWithI18n } from '@/test/mount'
@@ -35,6 +35,23 @@ const restart = {
 } as unknown as AuditEvent
 
 describe('ActivitySection', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  // QA-189: Last action's age moves while the page is open.
+  it("keeps Last action's age current", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-29T10:14:00Z'))
+    const event = { ...restart, startedAt: '2026-11-29T10:00:00Z' } as AuditEvent
+    const wrapper = mountWithI18n(ActivitySection, { props: { title: 'Recent activity', events: [event], emptyText: 'none' } })
+    expect(wrapper.find('.la-v').text()).toContain('14m ago')
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(wrapper.find('.la-v').text()).toContain('15m ago')
+  })
+
   it('leads with the last action and lists what each event did, not who ran it', () => {
     const wrapper = mountWithI18n(ActivitySection, { props: { title: 'Recent activity', events: [restart], emptyText: 'none' } })
 

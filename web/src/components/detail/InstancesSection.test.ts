@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import InstancesSection from './InstancesSection.vue'
 import InstanceActionDialog from './InstanceActionDialog.vue'
@@ -90,6 +90,27 @@ function mountSection(
     attach: true,
   })
 }
+
+// QA-189: a Compose instance's age counts in seconds, as a Swarm task's does, and moves while the
+// page is open.
+describe('InstancesSection age', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('counts in seconds and keeps counting', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-11-29T10:00:05Z'))
+    const wrapper = mountSection([container({ startedAt: '2026-11-29T10:00:00Z' })])
+    const age = () => wrapper.find('tbody tr td.num').text()
+    expect(age()).toBe('5s')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(age()).toBe('15s')
+    wrapper.unmount()
+  })
+})
 
 function allButton(wrapper: ReturnType<typeof mountSection>, label: string) {
   return wrapper.findAll('button.allbtn').find((b) => b.text() === label)!

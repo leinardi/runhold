@@ -18,7 +18,7 @@
  */
 
 import { computed, toValue } from 'vue'
-import type { ComputedRef } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 import { useIntervalFn, useNow } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 import { coarseUptime } from '@/lib/duration'
@@ -120,6 +120,9 @@ export function formatRelative(
  * Uptime contract: how long a process has been running since startedAt, as a bare unit count
  * ("45s", "3m", "2h", "5d"). Minutes are the smallest unit unless seconds is set.
  *
+ * The age is taken at `now`, the current time unless given: a view that shows it live passes its
+ * ticking clock (useNowTick), or the age stays what it was when the view last rendered.
+ *
  * A missing startedAt renders as an em dash. A startedAt in the future (clock skew between the host
  * and the browser) renders as an em dash too by default; with future: 'minutes' it renders the
  * negative minute count instead ("-1m"), which is what the container card has always shown. An
@@ -127,10 +130,10 @@ export function formatRelative(
  */
 export function formatUptime(
   startedAt: TimeInput | null | undefined,
-  options: { seconds?: boolean; future?: 'dash' | 'minutes' } = {},
+  options: { seconds?: boolean; future?: 'dash' | 'minutes'; now?: number | Date } = {},
 ): string {
   if (isMissing(startedAt)) return MISSING
-  const ms = Date.now() - new Date(startedAt).getTime()
+  const ms = new Date(options.now ?? Date.now()).getTime() - new Date(startedAt).getTime()
   if (!(ms >= 0)) {
     if (options.future === 'minutes') return `${Math.floor(ms / 60_000)}m`
     if (ms < 0) return MISSING
@@ -147,12 +150,19 @@ export function useDateTime(dateVal: MaybeRefOrGetter<string | number | Date | n
   })
 }
 
+/**
+ * The current time, ticking at the smallest unit an age is counted in: an age counted in seconds has
+ * to move every second, or it reads one stale for a minute.
+ */
+export function useNowTick(options: { seconds?: boolean } = {}): Ref<Date> {
+  return useNow({ scheduler: (cb) => useIntervalFn(cb, options.seconds ? 1000 : 60000) })
+}
+
 export function useRelativeTime(
   timestamp: MaybeRefOrGetter<string | number | Date | null | undefined>,
   options: { seconds?: boolean } = {},
 ): ComputedRef<string | null> {
-  // An age counted in seconds has to move every second, or it reads one stale for a minute.
-  const now = useNow({ scheduler: (cb) => useIntervalFn(cb, options.seconds ? 1000 : 60000) })
+  const now = useNowTick(options)
   return computed(() => {
     const val = toValue(timestamp)
     if (!val) return null
