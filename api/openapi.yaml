@@ -1050,6 +1050,25 @@ components:
           items:
             type: string
           description: The distinct digests in play. Present only when imageState is mixed.
+        runningDigests:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [digest, count]
+            properties:
+              digest:
+                type: string
+              count:
+                type: integer
+                minimum: 1
+          description: >-
+            Swarm only: the distinct digests the service's running tasks actually run, sorted by
+            digest, each with how many running tasks run it. A task not yet running is left out, so
+            mid-rollout this lists the old digest while the old task still runs, and both while old
+            and new run side by side. Independent of updateState, which compares the declared
+            digest with the registry, and of rolloutState. Absent when no task runs, and for Compose
+            and standalone workloads.
         updateState:
           type: [string, "null"]
           description: >-

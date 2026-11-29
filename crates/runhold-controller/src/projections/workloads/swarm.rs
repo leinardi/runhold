@@ -26,7 +26,7 @@ use runhold_protocol::labels::{self, Defaults};
 
 use super::snapshot::{Lookups, TASK_STATE_COMPLETE};
 use super::{
-    STATUS_COMPLETE, STATUS_EXITED, STATUS_FAILED, STATUS_PENDING, STATUS_RUNNING,
+    RunningDigest, STATUS_COMPLETE, STATUS_EXITED, STATUS_FAILED, STATUS_PENDING, STATUS_RUNNING,
     STATUS_SCALED_DOWN, STATUS_UPDATE_PAUSED, TYPE_SWARM, Workload, append_unique, apply_images,
     refresh,
 };
@@ -129,6 +129,13 @@ pub(super) fn workload(service: &Service, lookups: &Lookups<'_>) -> Workload {
         }
     }
     apply_images(&mut workload, &refs, &digests);
+    // Every task of the service, whatever Swarm wants of it: mid-rollout the old task is already
+    // desired shutdown while it still runs, and it is the one RUNNING has to show.
+    let all = lookups
+        .all_tasks_by_service
+        .get(service.service_id.as_str())
+        .map_or(&[][..], Vec::as_slice);
+    workload.running_digests = running_digests(all);
     // An action on the service and one on any of its task containers both count.
     let on_service = lookups.latest_action("service", [service.service_id.as_str()]);
     let on_containers = lookups.latest_action("container", container_ids);
@@ -155,6 +162,33 @@ pub(super) fn workload(service: &Service, lookups: &Lookups<'_>) -> Workload {
     );
     workload.refresh_blocked_reason = refresh::blocked_reason(&workload, lookups);
     workload
+}
+
+/// The digests the service's running tasks run, with their counts, sorted by digest. A task not
+/// yet running is left out: mid-rollout, its digest is the one the old task has not yet left.
+fn running_digests(tasks: &[&Task]) -> Vec<RunningDigest> {
+    let mut counted: Vec<RunningDigest> = Vec::new();
+    for task in tasks
+        .iter()
+        .filter(|task| task.current_state == STATUS_RUNNING)
+    {
+        let Some(digest) = task
+            .image_digest
+            .as_deref()
+            .filter(|digest| !digest.is_empty())
+        else {
+            continue;
+        };
+        match counted.iter_mut().find(|known| known.digest == digest) {
+            Some(known) => known.count += 1,
+            None => counted.push(RunningDigest {
+                digest: digest.to_owned(),
+                count: 1,
+            }),
+        }
+    }
+    counted.sort_by(|left, right| left.digest.cmp(&right.digest));
+    counted
 }
 
 /// The nodes of a service's newest placed attempts, for a service with no live task on a node

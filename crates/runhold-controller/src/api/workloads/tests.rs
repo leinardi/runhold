@@ -27,6 +27,7 @@ mod projection;
 mod refresh_digest;
 mod release;
 mod remote_digest;
+mod running_digests;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -240,14 +241,16 @@ pub(super) struct ServiceSeed<'seed> {
     pub(super) rollout: &'seed str,
     pub(super) stack: &'seed str,
     pub(super) created: &'seed str,
+    /// The spec's digest, the one the update state compares.
+    pub(super) digest: &'seed str,
 }
 
 /// `seedService`.
 pub(super) async fn seed_service(db: &SqlitePool, seed: &ServiceSeed<'_>) {
     sqlx::query(
         "INSERT INTO services (service_id, agent_id, name, mode, replicas_desired, \
-         replicas_running, image_ref, labels, update_state, stack, created_at, collected_at) \
-         VALUES (?, 'agent-1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         replicas_running, image_ref, labels, update_state, stack, created_at, collected_at, \
+         image_digest) VALUES (?, 'agent-1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(seed.id)
     .bind(seed.name)
@@ -264,6 +267,7 @@ pub(super) async fn seed_service(db: &SqlitePool, seed: &ServiceSeed<'_>) {
     .bind(null(seed.stack))
     .bind(null(seed.created))
     .bind(stamp::rfc3339(now()))
+    .bind(null(seed.digest))
     .execute(db)
     .await
     .unwrap_or_else(|error| panic!("seed service {}: {error}", seed.id));
@@ -282,14 +286,16 @@ pub(super) struct TaskSeed<'seed> {
     pub(super) slot: Option<i64>,
     pub(super) created_at: Option<Timestamp>,
     pub(super) finished_at: Option<Timestamp>,
+    /// The digest the task's image resolved to.
+    pub(super) digest: &'seed str,
 }
 
 /// `seedTask`.
 pub(super) async fn seed_task(db: &SqlitePool, seed: &TaskSeed<'_>) {
     sqlx::query(
         "INSERT INTO tasks (task_id, service_id, node_id, agent_id, image_ref, current_state, \
-         desired_state, container_id, collected_at, slot, created_at, finished_at) VALUES (?, \
-         ?, ?, 'agent-1', ?, ?, ?, ?, ?, ?, ?, ?)",
+         desired_state, container_id, collected_at, slot, created_at, finished_at, image_digest) \
+         VALUES (?, ?, ?, 'agent-1', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(seed.id)
     .bind(seed.service_id)
@@ -302,6 +308,7 @@ pub(super) async fn seed_task(db: &SqlitePool, seed: &TaskSeed<'_>) {
     .bind(seed.slot)
     .bind(seed.created_at.map(stamp::rfc3339))
     .bind(seed.finished_at.map(stamp::rfc3339))
+    .bind(null(seed.digest))
     .execute(db)
     .await
     .unwrap_or_else(|error| panic!("seed task {}: {error}", seed.id));

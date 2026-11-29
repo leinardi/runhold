@@ -40,7 +40,7 @@ use crate::inventory::container_state::HEALTH_UNHEALTHY;
 use crate::inventory::{rollout, workload_id};
 use crate::projections::release_view::ReleaseJson;
 use crate::projections::workloads::{
-    self, Lookups, STATUS_FAILED, Snapshot, Workload, unique_sorted,
+    self, Lookups, RunningDigest, STATUS_FAILED, Snapshot, Workload, unique_sorted,
 };
 
 mod refresh;
@@ -97,6 +97,8 @@ struct WorkloadJson<'workload> {
     image_refs: &'workload [String],
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     image_digests: &'workload [String],
+    #[serde(skip_serializing_if = "<[RunningDigest]>::is_empty")]
+    running_digests: &'workload [RunningDigest],
     update_state: Option<&'static str>,
     update_decision: Option<&'static str>,
     update_reason: Option<&'workload str>,
@@ -419,6 +421,7 @@ fn workload_json(workload: &Workload) -> WorkloadJson<'_> {
         image_state: workload.image_state,
         image_refs: &workload.image_refs,
         image_digests: &workload.image_digests,
+        running_digests: &workload.running_digests,
         update_state: (!workload.update_state.is_empty()).then_some(workload.update_state),
         update_decision: (!workload.update_decision.is_empty()).then_some(workload.update_decision),
         update_reason: non_empty(&workload.update_reason),

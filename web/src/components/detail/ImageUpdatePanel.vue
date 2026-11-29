@@ -22,6 +22,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, RefreshCw } from '@lucide/vue'
 import { formatDigest } from '@/lib/digest'
+import { isRolloutMoving } from '@/lib/workloadStatus'
 import { releaseLatestTag, releaseStatusLabelKey, releaseStatusNoteKey, type ReleaseInfo } from '@/lib/releaseStatus'
 import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import ActionBtn from './ActionBtn.vue'
@@ -38,6 +39,13 @@ const props = defineProps<{
   runningDigest?: string | null
   /** Where that digest was read: a running task's image, or the service spec when no task runs. */
   digestSource?: 'running' | 'spec'
+  /**
+   * A Swarm service's running tasks by digest. When given, RUNNING lists these rather than the
+   * declared digest, which mid-rollout is not yet what runs.
+   */
+  runningDigests?: { digest: string; count: number }[]
+  /** Docker's rollout state, shown apart from the update state it is independent of. */
+  rolloutState?: string | null
   remoteDigest?: string | null
   updateState?: string | null
   decision?: string | null
@@ -54,6 +62,16 @@ const emit = defineEmits<{ refresh: [] }>()
 const { t } = useI18n()
 
 const available = computed(() => props.updateState === 'update-available')
+
+const running = computed(() => props.runningDigests ?? [])
+
+const rollout = computed(() => {
+  if (!isRolloutMoving(props.rolloutState)) return null
+
+  return props.rolloutState === 'rollback_started'
+    ? t('workloads.detail.rollout.rollingBack')
+    : t('workloads.detail.rollout.rollingOut')
+})
 
 // What each update state means, in the console's words. A registry failure is explained by the
 // server's own reason when it gave one.
@@ -118,7 +136,19 @@ const candidates = computed(() =>
       <span class="hash declared">{{ ref && ref !== '—' ? ref : t('workloads.detail.fields.noDeclaredRef') }}</span>
     </div>
     <div
-      v-if="runningDigest"
+      v-for="(entry, idx) in running"
+      :key="entry.digest"
+      class="digline"
+    >
+      <span class="tag">{{ running.length > 1 ? t('workloads.detail.fields.runningNth', { n: idx + 1, total: running.length }) : t('workloads.detail.fields.running') }}</span>
+      <span class="hash same">{{ formatDigest(entry.digest) }}</span>
+      <span
+        v-if="running.length > 1"
+        class="rel-text"
+      >{{ t('workloads.detail.fields.taskCount', { count: entry.count }, entry.count) }}</span>
+    </div>
+    <div
+      v-if="!running.length && runningDigest"
       class="digline"
     >
       <span class="tag">{{ digestSource === 'spec' ? t('workloads.detail.fields.specDigest') : t('workloads.detail.fields.running') }}</span>
@@ -131,6 +161,13 @@ const candidates = computed(() =>
       <span class="tag">{{ t('workloads.detail.fields.remote') }}</span>
       <span class="arrow"><ArrowRight :size="14" /></span>
       <span class="hash diff">{{ formatDigest(remoteDigest) }}</span>
+    </div>
+    <div
+      v-if="rollout"
+      class="digline"
+    >
+      <span class="tag">{{ t('workloads.detail.fields.rollout') }}</span>
+      <span class="hash declared">{{ rollout }}</span>
     </div>
     <slot />
     <div

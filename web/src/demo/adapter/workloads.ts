@@ -120,10 +120,13 @@ function dockerRolloutState(state: string | undefined): string | null {
 // fixtures carry on the forensics block, and is a different question from image freshness.
 function serviceImageFacts(
   svc: Service,
-): Pick<Workload, 'imageRef' | 'imageDigest' | 'remoteDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState'> {
+): Pick<Workload, 'imageRef' | 'imageDigest' | 'remoteDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState' | 'runningDigests'> {
+  const running = svc.replicasRunning ?? 0
   return {
     imageRef: svc.imageRef,
     imageDigest: svc.imageDigest ?? null,
+    // The fixtures run every task on the service's digest, so its running tasks are all on it.
+    runningDigests: running > 0 && svc.imageDigest ? [{ digest: svc.imageDigest, count: running }] : undefined,
     remoteDigest: svc.remoteDigest ?? null,
     imageState: 'uniform',
     updateState: svc.updateState ?? null,

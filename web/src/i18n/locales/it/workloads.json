@@ -169,7 +169,10 @@
         "memUsage": "Memoria",
         "ports": "Porte",
         "publishedPorts": "Porte pubblicate",
-        "mounts": "Mount"
+        "mounts": "Mount",
+        "runningNth": "In esecuzione {n} di {total}",
+        "taskCount": "{count} task | {count} task",
+        "rollout": "Rollout"
       },
       "tableHeaders": {
         "instance": "Istanza",
@@ -320,6 +323,10 @@
         "pinned": "Immagine fissata a un digest immutabile: non esiste un digest con lo stesso riferimento a cui aggiornare. Modifica il digest fissato nel tuo IaC per cambiarlo.",
         "monitor": "Runhold osserva questo workload ma non interviene.",
         "checkFailed": "Impossibile autenticarsi al registry per verificare gli aggiornamenti."
+      },
+      "rollout": {
+        "rollingOut": "Aggiornamento in corso",
+        "rollingBack": "Rollback in corso"
       }
     },
     "instances": {

@@ -27,6 +27,8 @@ mod snapshot;
 mod sort;
 mod swarm;
 
+use serde::Serialize;
+
 use crate::projections::release_view::ReleaseJson;
 
 pub use self::snapshot::{Lookups, Snapshot, SnapshotError};
@@ -61,6 +63,15 @@ const IMAGE_UNIFORM: &str = "uniform";
 /// The instances disagree about their image.
 const IMAGE_MIXED: &str = "mixed";
 
+/// One digest a Swarm service's running tasks run, and how many run it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RunningDigest {
+    /// The task's image digest.
+    pub digest: String,
+    /// How many running tasks run it.
+    pub count: i64,
+}
+
 /// One deployable unit, resolved at projection time (`workload`).
 #[derive(Debug, Clone, Default)]
 pub struct Workload {
@@ -88,6 +99,9 @@ pub struct Workload {
     pub image_refs: Vec<String>,
     /// Their digests.
     pub image_digests: Vec<String>,
+    /// A Swarm service's running tasks by the digest each runs, sorted by digest: what RUNNING
+    /// shows, apart from the declared digest the update state compares and from the rollout.
+    pub running_digests: Vec<RunningDigest>,
     /// The image-policy state; empty when nothing was computed.
     pub update_state: &'static str,
     /// What the registry last resolved the reference to, from the same check row.

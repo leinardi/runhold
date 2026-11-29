@@ -169,7 +169,10 @@
         "memUsage": "Memory",
         "ports": "Ports",
         "publishedPorts": "Published ports",
-        "mounts": "Mounts"
+        "mounts": "Mounts",
+        "runningNth": "Running {n} of {total}",
+        "taskCount": "{count} task | {count} tasks",
+        "rollout": "Rollout"
       },
       "tableHeaders": {
         "instance": "Instance",
@@ -320,6 +323,10 @@
         "pinned": "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it.",
         "monitor": "Runhold observes this workload but will not act on it.",
         "checkFailed": "Couldn't authenticate to the registry to check for updates."
+      },
+      "rollout": {
+        "rollingOut": "Rolling out",
+        "rollingBack": "Rolling back"
       }
     },
     "instances": {

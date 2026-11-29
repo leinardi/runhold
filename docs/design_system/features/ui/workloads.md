@@ -660,6 +660,14 @@ A stack service is not digest-pinned just because its spec carries the digest `d
 resolved: when its `com.docker.stack.image` label names the same image without a digest, that tag is
 its declared reference ([Image intelligence §9.3](../images.md#93-digest-pinned-images)).
 
+For a Swarm service, Running lists the digests its running tasks actually run, never the declared
+digest, each with its task count when they differ: mid-rollout it reads the old digest while the
+old task still runs, and both while old and new run side by side. A task not yet running is not
+counted. With no running task's digest reported, the spec's digest is shown under Spec instead.
+A rollout under way is its own line (Rolling out, or Rolling back), apart from the update state,
+which keeps comparing the declared digest with the registry: a settled service whose tasks all run
+the declared digest still reads update available when the registry serves a newer one.
+
 The explanation for why an image can or cannot update should be first-class.
 
 ## Related

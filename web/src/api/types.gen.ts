@@ -4095,6 +4095,11 @@ export interface components {
             imageRefs?: string[];
             /** @description The distinct digests in play. Present only when imageState is mixed. */
             imageDigests?: string[];
+            /** @description Swarm only: the distinct digests the service's running tasks actually run, sorted by digest, each with how many running tasks run it. A task not yet running is left out, so mid-rollout this lists the old digest while the old task still runs, and both while old and new run side by side. Independent of updateState, which compares the declared digest with the registry, and of rolloutState. Absent when no task runs, and for Compose and standalone workloads. */
+            runningDigests?: {
+                digest: string;
+                count: number;
+            }[];
             /** @description The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6 runs image checks against them — unpopulated rather than defaulted, since "no answer" and "up to date" are different facts. */
             updateState?: string | null;
             /** @description What Runhold would do about updateState — the same decision vocabulary the services endpoint uses (`allowed`, `blocked`, `informational`, `unsafe`, `skipped`, `unknown`). Null whenever updateState is, since a decision about no answer is not an answer. */

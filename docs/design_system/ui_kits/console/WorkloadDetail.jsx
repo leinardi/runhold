@@ -165,6 +165,11 @@ function ImagePanel({ w, onRefresh, blocked, inFlight, refreshUnavailable }) {
             <div className="digline"><span className="tag">Remote</span><span className="arrow"><Icon name="arrow-right" size={14} /></span><span
                 className="hash diff">{w.remote}</span></div>
         )}
+        {/* A rollout under way is its own line: the update state keeps comparing the declared
+            digest with the registry, whatever the tasks are doing. */}
+        {w.status === "updating" && (
+            <div className="digline"><span className="tag">Rollout</span><span className="hash declared">Rolling out</span></div>
+        )}
         <div className="updnote">
           <div className="us"><UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} /></div>
           <div className="um">

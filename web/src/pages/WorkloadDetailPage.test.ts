@@ -1543,9 +1543,11 @@ describe('WorkloadDetailPage Swarm creation time', () => {
   })
 
   // QA-100: with no task running, the digest shown is the service spec's, so it is not called Running.
+  // QA-191: Running is what the running tasks report, so it needs their digests, not just a count.
   it.each([[0, 'Spec'], [2, 'Running']])('labels the digest by where it was read with %i running', async (replicasRunning, label) => {
     const { getWorkload } = await import('@/api/workloads')
-    vi.mocked(getWorkload).mockResolvedValue({ ...workloadFixture, replicasRunning })
+    const runningDigests = replicasRunning ? [{ digest: 'sha256:' + 'a'.repeat(64), count: replicasRunning }] : undefined
+    vi.mocked(getWorkload).mockResolvedValue({ ...workloadFixture, replicasRunning, runningDigests })
 
     const wrapper = mountPage()
     await flushPromises()
