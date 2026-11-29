@@ -125,11 +125,13 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
   > above are the contract; the kit's always-enabled buttons are not evidence they are ungated.
 
 **Top of body:** a five-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role /
-Capacity / Disk reclaimable. The Capacity tile carries the core count with total memory as its
-sub-line (`8 vCPU` / `32 GiB RAM`) — one tile rather than two columns, because they are one fact
-about the host and they arrive together. The reclaimable tile carries the byte figure, with
-used-of-total as its sub-line; it reads "no reading reported yet" until this node's agent reports
-one. Collapses to 2 columns at ≤ 1024 px.
+Capacity / Disk reclaimable · engine-wide. The Capacity tile carries the core count with total
+memory as its sub-line (`8 vCPU` / `32 GiB RAM`) — one tile rather than two columns, because they
+are one fact about the host and they arrive together. The reclaimable tile carries the byte figure,
+with used-of-total as its sub-line; it reads "no reading reported yet" until this node's agent
+reports one. Its figure is engine-wide, as `docker system df` counts it, and is not the prune
+preview's, which counts only what this node's prune policy would remove: its label says engine-wide,
+and its title says why. Collapses to 2 columns at ≤ 1024 px.
 
 > **Card → detail parity.** Every figure a node card shows must be reachable on this page — a card
 > is a summary of the detail, so anything visible there and absent here is a dead end for an
@@ -162,9 +164,15 @@ one. Collapses to 2 columns at ≤ 1024 px.
     stack into a doubly-disabled button.
   - **Result** — the tiles, stamped with the run time, under an intro that says running
     containers, named volumes (unless enabled) and tagged images are never touched. A reclaimable
-    figure with no timestamp cannot be judged stale. The footer reads "Reclaimable: 2.0 GB · volumes
-    excluded by default · dry-run estimate", the total leaving the volume category out; when the
-    node's policy prunes volumes it counts them and reads "volumes included" instead. Re-running is
+    figure with no timestamp cannot be judged stale. The footer reads "Reclaimable: at least 2.0 GB
+    · volumes excluded by default · dry-run estimate", the total leaving the volume category out; when
+    the node's policy prunes volumes it counts them and reads "volumes included" instead. The figure
+    is a floor: an image counts only the bytes no other image shares (`Size - SharedSize`), and a
+    build-cache record only when it is neither shared nor in use, since no Engine endpoint answers
+    which image owns a layer with its size. A layer shared only by images the prune removes is freed
+    but not counted. Shared build-cache records are still counted among the records evicted. The
+    images and build-cache tiles mark their bytes with ≥ for the same reason. It is
+    not `docker system df`'s figure, which is engine-wide and ignores the prune policy. Re-running is
     the action-bar button; the card carries no second control for the same verb (the not-run CTA is
     the standard empty-state affordance, not a duplicate disclosure).
   - **Agent offline** — the unavailable message, since the dry run cannot reach the Docker engine.

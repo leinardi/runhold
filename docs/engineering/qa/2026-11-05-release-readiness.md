@@ -83,7 +83,8 @@ and audit recording passed their exercised paths.
   `spaceReclaimed` exactly equals the sum of eligible image summaries' full sizes. Actual freed
   bytes were deliberately not tested: no destructive prune was authorized.
 - **Release assessment:** nonblocking diagnostic error. No wrong eligibility or deletion observed.
-- **Status:** Open.
+- **Status:** Fixed after the cutover: a policy-scoped floor, each image's unshared bytes and
+  the build cache's unshared, unused records (see [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-136: maintenance run timestamps show unmarked UTC instead of the user's local time
 

@@ -91,7 +91,8 @@
         "capacity": "Capacità",
         "vcpu": "{n} vCPU",
         "ram": "{total} di RAM",
-        "diskReclaimable": "Disco recuperabile",
+        "diskReclaimable": "Disco recuperabile · intero motore",
+        "diskReclaimableHint": "Su tutto il motore, come lo conta docker system df: non è la stima dell'anteprima di prune, che conta solo ciò che la policy di prune di questo nodo rimuoverebbe",
         "lastSeen": "visto l'ultima volta {relative}",
         "diskPending": "nessuna lettura ancora ricevuta",
         "diskUsed": "{used} di {total} usati",
@@ -120,8 +121,8 @@
       "pruneError": "Impossibile calcolare l'anteprima del prune.",
       "pruneNeverTouched": "I container in esecuzione, i volumi con nome (se non abilitati) e le immagini con tag non vengono mai toccati.",
       "pruneReclaimable": {
-        "volumesExcluded": "Recuperabile: {size} · volumi esclusi per impostazione predefinita · stima da simulazione",
-        "volumesIncluded": "Recuperabile: {size} · volumi inclusi · stima da simulazione"
+        "volumesExcluded": "Recuperabile: almeno {size} · volumi esclusi per impostazione predefinita · stima da simulazione",
+        "volumesIncluded": "Recuperabile: almeno {size} · volumi inclusi · stima da simulazione"
       },
       "noEventsOffline": "Nessun evento da quando l'agent è andato offline {relative}.",
       "noEvents": "Nessun evento registrato per questo nodo.",

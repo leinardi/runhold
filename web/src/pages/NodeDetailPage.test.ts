@@ -224,8 +224,8 @@ describe('NodeDetailPage prune preview on demand', () => {
 
   // QA-91: the footer's figure leaves volumes out unless the policy prunes them, and says which.
   it.each([
-    [false, 'Reclaimable: 2.0 GB · volumes excluded by default · dry-run estimate'],
-    [true, 'Reclaimable: 7.0 GB · volumes included · dry-run estimate'],
+    [false, 'Reclaimable: at least 2.0 GB · volumes excluded by default · dry-run estimate'],
+    [true, 'Reclaimable: at least 7.0 GB · volumes included · dry-run estimate'],
   ])('totals the reclaimable space with volumes %s', async (volumes, footer) => {
     sessionMocks.isAdmin.value = true
     const { prunePlanForNode } = await import('@/api/mutations')
@@ -653,6 +653,17 @@ describe('NodeDetailPage navigation and capacity', () => {
     expect(tile).toBeDefined()
     expect(tile!.text()).toContain('8 vCPU')
     expect(tile!.text()).toContain('32 GiB RAM')
+  })
+
+  // QA-135: the tile is the engine's figure, not the prune preview's, and its label says so where
+  // every reader sees it, not only in a hover title.
+  it('labels the reclaimable tile as the engine-wide figure', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const label = wrapper.findAll('.sumcard .k').find((k) => k.text().startsWith('Disk reclaimable'))
+    expect(label?.text()).toBe('Disk reclaimable · engine-wide')
+    expect(label?.attributes('title')).toContain('not the prune preview')
   })
 
   it('counts the workloads and containers on this node', async () => {

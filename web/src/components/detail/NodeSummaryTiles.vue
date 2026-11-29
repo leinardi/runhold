@@ -106,7 +106,10 @@ const lastSeenAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: true
       </div>
     </div>
     <div class="sumcard">
-      <div class="k">
+      <div
+        class="k"
+        :title="t('nodes.detail.sumcard.diskReclaimableHint')"
+      >
         {{ t('nodes.detail.sumcard.diskReclaimable') }}
       </div>
       <div

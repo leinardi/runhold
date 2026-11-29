@@ -1,0 +1,59 @@
+[
+  {
+    "Containers": -1,
+    "Created": 1795786415,
+    "Id": "sha256:312d90e363e32d20ae94e918c241aaf65f1f7f530dfc38e17e85d5a58453927f",
+    "Labels": {},
+    "ParentId": "",
+    "RepoDigests": [],
+    "RepoTags": [],
+    "SharedSize": 78889739,
+    "Size": 87833563
+  },
+  {
+    "Containers": -1,
+    "Created": 1795786407,
+    "Id": "sha256:8998782fee21d1eb5c0cf3b4e5066099ecbd2ad31c1f1711dc5025fcc5595f57",
+    "Labels": {},
+    "ParentId": "",
+    "RepoDigests": [],
+    "RepoTags": [],
+    "SharedSize": 1865398,
+    "Size": 10809222
+  },
+  {
+    "Containers": -1,
+    "Created": 1795786387,
+    "Id": "sha256:f72a08ee108e69027c09e631063f464a4a6d29417b508721cedebc8ecc3b6c48",
+    "Labels": {},
+    "ParentId": "",
+    "RepoDigests": [],
+    "RepoTags": [],
+    "SharedSize": 1865398,
+    "Size": 19273814
+  },
+  {
+    "Containers": -1,
+    "Created": 1793133837,
+    "Id": "sha256:11a22a620c838fc3b4cb1127e6cf34fce83cdc9e639e6705bdfe3eee6175b671",
+    "Labels": {},
+    "ParentId": "",
+    "RepoDigests": [],
+    "RepoTags": [],
+    "SharedSize": 0,
+    "Size": 3736400
+  },
+  {
+    "Containers": -1,
+    "Created": 1795954797,
+    "Id": "sha256:fe055d16316590caf6d6bf43a1006c2acdad1d81c15653141ad4d33b46f76526",
+    "Labels": {},
+    "ParentId": "",
+    "RepoDigests": [],
+    "RepoTags": [
+      "app:1"
+    ],
+    "SharedSize": 78889739,
+    "Size": 87833563
+  }
+]

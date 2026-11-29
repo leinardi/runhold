@@ -255,7 +255,8 @@
         "volumes": "Volumi",
         "buildCache": "Cache di build",
         "excluded": "Escluso dalla policy",
-        "protectedSkipped": "{n} protetto saltato | {n} protetti saltati"
+        "protectedSkipped": "{n} protetto saltato | {n} protetti saltati",
+        "atLeast": "≥ {size}"
       },
       "blast": {
         "label": {
@@ -266,11 +267,11 @@
           "buildCache": "cache di build",
           "volumes": "volumi inutilizzati"
         },
-        "buildCache": "{size} di cache di build",
+        "buildCache": "almeno {size} di cache di build",
         "category": "{count} {label}",
         "wouldDelete": "Eliminerebbe {parts}",
         "acrossNodes": "{headline} su {nodes}",
-        "reclaimable": "{headline} · ~{size} recuperabili",
+        "reclaimable": "{headline} · almeno {size} recuperabili",
         "skipped": "{headline} · agent offline, saltati: {nodes}",
         "nothingAnywhere": "Niente da eliminare sui nodi target.",
         "nothingButSkipped": "Niente da eliminare · agent offline, saltati: {nodes}"

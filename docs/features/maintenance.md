@@ -251,8 +251,12 @@ Would remove:
 - 3 unused networks
 - 0 volumes
 
-Estimated reclaimed space: 4.7 GB
+Estimated reclaimed space: at least 4.7 GB
 ```
+
+The estimate is a floor: an image counts only the bytes no other image shares, and the build
+cache only what is neither shared nor in use, so a layer shared only by images the prune removes is
+freed but not counted ([Nodes — Prune preview](ui/nodes.md)).
 
 Requirements:
 

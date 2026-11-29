@@ -112,6 +112,8 @@ struct ImageEntry {
     repo_tags: Option<Vec<String>>,
     repo_digests: Option<Vec<String>>,
     size: i64,
+    /// The bytes it shares with any other image; `-1` unless the list was asked for it.
+    shared_size: i64,
 }
 
 impl ImageEntry {
@@ -395,14 +397,15 @@ impl Client {
     }
 
     /// What both image passes read (`imagePruneInputs`): the images any container, running or
-    /// not, still uses, and the image list.
+    /// not, still uses, and the image list, `query` asking it for what the pass needs.
     async fn image_prune_inputs(
         &self,
         cx: &CallContext,
+        query: &str,
     ) -> Result<(BTreeSet<String>, Vec<ImageEntry>), Error> {
         let containers = self.prune_containers_list(cx, "all=1").await?;
         let in_use = containers.into_iter().map(|entry| entry.image_id).collect();
-        let images = self.get(cx, "list images", "/images/json", "").await?;
+        let images = self.get(cx, "list images", "/images/json", query).await?;
         Ok((in_use, images))
     }
 
@@ -428,7 +431,7 @@ impl Client {
         cx: &CallContext,
         policy: &PrunePolicy,
     ) -> Result<u64, Error> {
-        let (in_use, images) = self.image_prune_inputs(cx).await?;
+        let (in_use, images) = self.image_prune_inputs(cx, "").await?;
         let protected = self
             .image_candidates(policy, &in_use, &images)
             .filter(|image| protected(&image.labels))
@@ -436,12 +439,17 @@ impl Client {
         Ok(protected as u64)
     }
 
+    /// The images a prune would remove and a conservative estimate of what that frees: each
+    /// one's bytes no other image shares (`Size - SharedSize`), which removing it certainly frees.
+    /// A layer shared only by images the prune removes is freed too but not counted: no Engine
+    /// endpoint answers layer ownership with sizes, so the figure is a floor, never the engine's
+    /// `docker system df`. An image whose shared size went uncomputed counts whole.
     async fn plan_image_prune(
         &self,
         cx: &CallContext,
         policy: &PrunePolicy,
     ) -> Result<PruneCategoryResult, Error> {
-        let (in_use, images) = self.image_prune_inputs(cx).await?;
+        let (in_use, images) = self.image_prune_inputs(cx, "shared-size=true").await?;
         let mut result = PruneCategoryResult::default();
         for image in self.image_candidates(policy, &in_use, &images) {
             if protected(&image.labels) && !policy.protect_override {
@@ -449,7 +457,12 @@ impl Client {
                 continue;
             }
             result.count += 1;
-            result.space_reclaimed = add_size(result.space_reclaimed, image.size);
+            let own = if image.shared_size >= 0 && image.size >= 0 {
+                image.size.saturating_sub(image.shared_size).max(0)
+            } else {
+                image.size
+            };
+            result.space_reclaimed = add_size(result.space_reclaimed, own);
         }
         Ok(result)
     }
@@ -478,8 +491,8 @@ impl Client {
     }
 
     /// The build-cache records a prune would evict (`planBuildCachePrune`). A shared record is
-    /// counted, on purpose: the prune evicts it and the engine puts its size in what it freed,
-    /// though the disk-usage summary leaves those bytes to the image layers holding them.
+    /// counted, since the prune evicts it, but its bytes are not: they are image layers, which
+    /// stay on disk while an image holds them, so the figure is what the eviction certainly frees.
     async fn plan_build_cache_prune(
         &self,
         cx: &CallContext,
@@ -497,7 +510,9 @@ impl Client {
                 continue;
             }
             result.count += 1;
-            result.space_reclaimed = add_size(result.space_reclaimed, record.size);
+            if !record.shared {
+                result.space_reclaimed = add_size(result.space_reclaimed, record.size);
+            }
         }
         Ok(result)
     }

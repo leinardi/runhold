@@ -1,0 +1,20 @@
+{
+  "LayersSize": 0,
+  "Images": [],
+  "Containers": [],
+  "Volumes": [],
+  "BuildCache": [
+    {"ID": "b-own", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": false, "Size": 300, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-shared", "Parents": null, "Type": "regular", "Description": "", "InUse": false,
+     "Shared": true, "Size": 400, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-busy", "Parents": null, "Type": "regular", "Description": "", "InUse": true,
+     "Shared": false, "Size": 500, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1},
+    {"ID": "b-busy-shared", "Parents": null, "Type": "regular", "Description": "", "InUse": true,
+     "Shared": true, "Size": 50, "CreatedAt": "2026-01-01T00:00:00Z",
+     "LastUsedAt": "2026-01-01T00:00:00Z", "UsageCount": 1}
+  ]
+}

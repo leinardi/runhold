@@ -91,7 +91,8 @@
         "capacity": "Capacity",
         "vcpu": "{n} vCPU",
         "ram": "{total} RAM",
-        "diskReclaimable": "Disk reclaimable",
+        "diskReclaimable": "Disk reclaimable · engine-wide",
+        "diskReclaimableHint": "Engine-wide, as docker system df counts it: not the prune preview's estimate, which counts only what this node's prune policy would remove",
         "lastSeen": "last seen {relative}",
         "diskPending": "no reading reported yet",
         "diskUsed": "{used} of {total} used",
@@ -120,8 +121,8 @@
       "pruneError": "Failed to compute the prune preview.",
       "pruneNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
       "pruneReclaimable": {
-        "volumesExcluded": "Reclaimable: {size} · volumes excluded by default · dry-run estimate",
-        "volumesIncluded": "Reclaimable: {size} · volumes included · dry-run estimate"
+        "volumesExcluded": "Reclaimable: at least {size} · volumes excluded by default · dry-run estimate",
+        "volumesIncluded": "Reclaimable: at least {size} · volumes included · dry-run estimate"
       },
       "noEventsOffline": "No events since the agent went offline {relative}.",
       "noEvents": "No events recorded for this node.",

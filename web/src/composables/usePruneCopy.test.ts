@@ -48,13 +48,14 @@ function policy(allImages: boolean): PrunePolicy {
 }
 
 describe('pruneBlastHeadline', () => {
+  // QA-135: the dry run's bytes are a floor (shared layers are left out), so the headline says so.
   it('names categories, nodes, total reclaimable, and offline skips', () => {
     const headline = pruneCopy().pruneBlastHeadline(run([
       { service: 'castor', result: 'would_prune', prune: { containers: { count: 3, spaceReclaimed: 400_000_000 } } },
       { service: 'helios', result: 'failed', detail: 'agent offline' },
     ]), policy(false))
 
-    expect(headline).toBe('Would delete 3 stopped containers across castor · ~400.0 MB reclaimable · helios skipped: agent offline')
+    expect(headline).toBe('Would delete 3 stopped containers across castor · at least 400.0 MB reclaimable · helios skipped: agent offline')
   })
 
   // A dangling-only policy deletes untagged layers; "unused images" would promise every image no
@@ -68,7 +69,7 @@ describe('pruneBlastHeadline', () => {
       { service: 'castor', result: 'would_prune', prune: { images: { count: 27, spaceReclaimed: 1_000_000_000 } } },
     ]), prunePolicy)
 
-    expect(headline).toBe(`Would delete ${want} across castor · ~1.0 GB reclaimable`)
+    expect(headline).toBe(`Would delete ${want} across castor · at least 1.0 GB reclaimable`)
   })
 
   it('names build cache by the space it holds rather than by a count', () => {
@@ -76,7 +77,7 @@ describe('pruneBlastHeadline', () => {
       { service: 'castor', result: 'would_prune', prune: { buildCache: { count: 12, spaceReclaimed: 1_800_000_000 } } },
     ]), policy(false))
 
-    expect(headline).toBe('Would delete 1.8 GB of build cache across castor · ~1.8 GB reclaimable')
+    expect(headline).toBe('Would delete at least 1.8 GB of build cache across castor · at least 1.8 GB reclaimable')
   })
 
   it('reports nothing to prune when no target has anything to remove', () => {

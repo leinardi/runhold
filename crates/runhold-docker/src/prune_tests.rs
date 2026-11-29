@@ -434,7 +434,8 @@ async fn computed_pin_prune_real_run() {
     }
 }
 
-/// Go: `TestComputedPin_PrunePlan`
+/// Go: `TestComputedPin_PrunePlan`, but for the build cache's bytes, which leave out the shared
+/// record's (QA-135; Go counted them, 720 and 780).
 #[tokio::test]
 async fn computed_pin_prune_plan() {
     let plan_reads = [
@@ -445,7 +446,7 @@ async fn computed_pin_prune_plan() {
     ];
     let disk_reads = [
         "GET /containers/json?all=1",
-        "GET /images/json",
+        "GET /images/json?shared-size=true",
         "GET /system/df?type=build-cache&verbose=1",
         "GET /system/df?type=volume&verbose=1",
     ];
@@ -462,7 +463,7 @@ async fn computed_pin_prune_plan() {
                 containers: Some(category(1, 250, 1)),
                 networks: Some(category(1, 0, 0)),
                 images: Some(category(1, 300, 1)),
-                build_cache: Some(category(3, 720, 0)),
+                build_cache: Some(category(3, 320, 0)),
                 volumes: Some(category(1, 700, 0)),
             },
         ),
@@ -484,7 +485,7 @@ async fn computed_pin_prune_plan() {
                 containers: Some(category(3, 287, 0)),
                 networks: Some(category(3, 0, 0)),
                 images: Some(category(4, 1549, 0)),
-                build_cache: Some(category(4, 780, 0)),
+                build_cache: Some(category(4, 380, 0)),
                 volumes: Some(category(2, 755, 0)),
             },
         ),
@@ -501,7 +502,8 @@ async fn computed_pin_prune_plan() {
     }
 }
 
-/// Go: `TestPrunePlan_SameFiguresInBothResponseShapes`
+/// Go: `TestPrunePlan_SameFiguresInBothResponseShapes`, with the build cache's bytes as
+/// [`computed_pin_prune_plan`] reads them.
 #[tokio::test]
 async fn prune_plan_same_figures_in_both_response_shapes() {
     let disk_only = PrunePolicy {
@@ -518,7 +520,7 @@ async fn prune_plan_same_figures_in_both_response_shapes() {
                 ..disk_only
             },
             PruneResult {
-                build_cache: Some(category(3, 720, 0)),
+                build_cache: Some(category(3, 320, 0)),
                 volumes: Some(category(1, 700, 0)),
                 ..PruneResult::default()
             },
@@ -530,7 +532,7 @@ async fn prune_plan_same_figures_in_both_response_shapes() {
                 ..disk_only
             },
             PruneResult {
-                build_cache: Some(category(4, 780, 0)),
+                build_cache: Some(category(4, 380, 0)),
                 volumes: Some(category(2, 755, 0)),
                 ..PruneResult::default()
             },
@@ -554,6 +556,119 @@ async fn prune_plan_same_figures_in_both_response_shapes() {
             assert_eq!(got, want, "{name} at API {version}");
         }
     }
+}
+
+/// QA-135, on a hand-built answer that pins the floor's meaning: two dangling images sharing a base no other image holds, one with no shared layer,
+/// and an image a container uses. Each counts the bytes no other image shares: the shared base is
+/// left out though the prune would free it, so the estimate is a floor; the unshared image counts
+/// whole, and the image in use not at all.
+#[tokio::test]
+async fn an_image_preview_counts_only_the_bytes_no_other_image_shares() {
+    let engine = Engine::start(&[
+        (
+            "/containers/json",
+            Reply::ok(r#"[{"Id": "c-run", "ImageID": "sha256:img-run", "State": "running"}]"#),
+        ),
+        (
+            "/images/json",
+            Reply::ok(include_str!("../testdata/prune-images-shared.json")),
+        ),
+    ]);
+    let policy = PrunePolicy {
+        images: true,
+        dry_run: true,
+        ..PrunePolicy::default()
+    };
+    let got = engine
+        .client()
+        .prune_node(&engine.cx(), &policy)
+        .await
+        .unwrap();
+    assert_eq!(
+        engine.sent(),
+        pinned(&[
+            "GET /containers/json?all=1",
+            "GET /images/json?shared-size=true"
+        ])
+    );
+    assert_eq!(got.images, Some(category(3, 500 + 800 + 700, 0)));
+}
+
+/// QA-135: the build-cache preview counts every record the prune would evict, shared ones
+/// included, but only the bytes of the records neither shared nor in use.
+#[tokio::test]
+async fn a_build_cache_preview_counts_shared_records_but_not_their_bytes() {
+    let engine = Engine::start(&[(
+        "/system/df",
+        Reply::ok(include_str!("../testdata/prune-build-cache-shared.json")),
+    )]);
+    let policy = PrunePolicy {
+        build_cache: true,
+        dry_run: true,
+        ..PrunePolicy::default()
+    };
+    let got = engine
+        .client()
+        .prune_node(&engine.cx(), &policy)
+        .await
+        .unwrap();
+    assert_eq!(got.build_cache, Some(category(2, 300, 0)));
+}
+
+/// QA-135, on `/images/json?shared-size=true` as a real engine (API 1.57, queried at 1.47)
+/// answered it, trimmed to five entries with their labels dropped and the tagged image renamed:
+/// with `shared-size=true` every `SharedSize` is computed, so no image falls back to its whole
+/// size, and the four dangling ones count `Size - SharedSize`.
+#[tokio::test]
+async fn an_image_preview_on_a_captured_engine_answer_counts_unshared_bytes() {
+    let images = include_str!("../testdata/prune-images-captured.json");
+    let listed: Vec<ImageEntry> = serde_json::from_str(images).unwrap();
+    assert!(
+        listed.iter().all(|image| image.shared_size >= 0),
+        "the engine computed every shared size"
+    );
+    let engine = Engine::start(&[
+        (
+            "/containers/json",
+            Reply::ok(
+                r#"[{"Id": "c-run", "ImageID": "sha256:fe055d16316590caf6d6bf43a1006c2acdad1d81c15653141ad4d33b46f76526", "State": "running"}]"#,
+            ),
+        ),
+        ("/images/json", Reply::ok(images)),
+    ]);
+    let policy = PrunePolicy {
+        images: true,
+        dry_run: true,
+        ..PrunePolicy::default()
+    };
+    let got = engine
+        .client()
+        .prune_node(&engine.cx(), &policy)
+        .await
+        .unwrap();
+    assert_eq!(got.images, Some(category(4, 39_032_464, 0)));
+}
+
+/// QA-135, on `/system/df?type=build-cache` as the same engine answered it, trimmed to two shared
+/// and two unshared records with their descriptions blanked: all four are evicted, and only the
+/// unshared ones' bytes count.
+#[tokio::test]
+async fn a_build_cache_preview_on_a_captured_engine_answer_leaves_shared_bytes_out() {
+    let engine = Engine::start(&[(
+        "/system/df",
+        Reply::ok(include_str!("../testdata/prune-build-cache-captured.json")),
+    )]);
+    let policy = PrunePolicy {
+        build_cache: true,
+        dry_run: true,
+        ..PrunePolicy::default()
+    };
+    let got = engine
+        .client()
+        .prune_node(&engine.cx(), &policy)
+        .await
+        .unwrap();
+    assert_eq!(got.build_cache, Some(category(4, 233_280_706, 0)));
 }
 
 /// How a failing route answers.

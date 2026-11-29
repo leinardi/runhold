@@ -37,6 +37,10 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
+// The categories whose bytes are a floor (QA-135): an image counts only what no other image
+// shares, and the build cache only what is neither shared nor in use.
+const FLOORS = new Set<string>(['images', 'buildCache'])
+
 const CATEGORIES = [
   { key: 'containers', icon: Box },
   { key: 'images', icon: Layers },
@@ -84,7 +88,7 @@ const tiles = computed(() => CATEGORIES.map(cat => ({
         class="pt-value"
       >
         <span class="mono">{{ tile.entry.count }}</span>
-        <span class="pt-size mono">{{ formatBytes(tile.entry.spaceReclaimed) }}</span>
+        <span class="pt-size mono">{{ FLOORS.has(tile.key) ? t('maintenance.prune.category.atLeast', { size: formatBytes(tile.entry.spaceReclaimed) }) : formatBytes(tile.entry.spaceReclaimed) }}</span>
         <span
           v-if="tile.entry.protectedSkipped"
           class="pt-protected"

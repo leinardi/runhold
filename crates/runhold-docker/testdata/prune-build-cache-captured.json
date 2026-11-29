@@ -1,0 +1,48 @@
+{
+  "BuildCache": [
+    {
+      "ID": "28w3xnaqle1vyscxgtlcqam5b",
+      "Type": "regular",
+      "Description": "",
+      "InUse": false,
+      "Shared": true,
+      "Size": 386384,
+      "CreatedAt": "2026-11-12T16:39:29.629793172Z",
+      "LastUsedAt": "2026-11-12T16:44:38.163361811Z",
+      "UsageCount": 6
+    },
+    {
+      "ID": "qezd0nhcqvcnroyi0v6in143k",
+      "Type": "regular",
+      "Description": "",
+      "InUse": false,
+      "Shared": true,
+      "Size": 3737488,
+      "CreatedAt": "2026-10-27T21:27:28.516881646Z",
+      "LastUsedAt": "2026-10-27T21:27:28.73274096Z",
+      "UsageCount": 1
+    },
+    {
+      "ID": "l2qbikyvrq7xo7zgur4b1zfvg",
+      "Type": "regular",
+      "Description": "",
+      "InUse": false,
+      "Shared": false,
+      "Size": 231173225,
+      "CreatedAt": "2026-11-26T10:31:00.543415756Z",
+      "LastUsedAt": "2026-11-26T10:33:11.581077809Z",
+      "UsageCount": 1
+    },
+    {
+      "ID": "ntr3hul55d0ld2c4aox2bmyxw",
+      "Type": "regular",
+      "Description": "",
+      "InUse": false,
+      "Shared": false,
+      "Size": 2107481,
+      "CreatedAt": "2026-11-27T12:15:57.720296973Z",
+      "LastUsedAt": "2026-11-27T12:18:11.961591671Z",
+      "UsageCount": 1
+    }
+  ]
+}

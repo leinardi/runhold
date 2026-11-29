@@ -63,12 +63,13 @@ function PrunePreview({ node, ranAt }) {
                    title={optIn ? "Excluded by default — volumes=false. Opt in explicitly to reclaim." : undefined}>
                 <div className="k">{k}{optIn && <span className="pc-opt">opt-in</span>}</div>
                 <div className="n">{v[0]}</div>
-                <div className="b">{v[1]}</div>
+                {/* Images and build cache are floors (QA-135): only the bytes nothing else shares. */}
+                <div className="b">{k === "Images" || k === "Build cache" ? "≥ " + v[1] : v[1]}</div>
               </div>
           ))}
         </div>
         <div className="prune-foot">
-          <span className="total">Reclaimable: <b>{defaultTotal.toFixed(1)} GB</b></span>
+          <span className="total">Reclaimable: at least <b>{defaultTotal.toFixed(1)} GB</b></span>
           <span className="subtle" style={{ fontSize: "var(--text-caption)" }}>· volumes excluded by default · dry-run estimate</span>
         </div>
       </div>
@@ -204,7 +205,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
             <div className="sub"><span className="mono">{node.memTotal}</span> RAM</div>
           </div>
           <div className="sumcard">
-            <div className="k">Disk reclaimable</div>
+            <div className="k" title="Engine-wide, as docker system df counts it: not the prune preview's estimate, which counts only what this node's prune policy would remove">Disk reclaimable · engine-wide</div>
             <div className="v mono"
                  style={{ fontSize: "var(--text-base)", color: offline ? "var(--fg-faint)" : "var(--warn-fg)" }}>{node.disk.reclaimable}</div>
             {/* Used / total too: every figure the node CARD shows must be

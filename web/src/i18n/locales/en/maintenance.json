@@ -255,7 +255,8 @@
         "volumes": "Volumes",
         "buildCache": "Build cache",
         "excluded": "Excluded by policy",
-        "protectedSkipped": "{n} protected skipped"
+        "protectedSkipped": "{n} protected skipped",
+        "atLeast": "≥ {size}"
       },
       "blast": {
         "label": {
@@ -266,11 +267,11 @@
           "buildCache": "build cache",
           "volumes": "unused volumes"
         },
-        "buildCache": "{size} of build cache",
+        "buildCache": "at least {size} of build cache",
         "category": "{count} {label}",
         "wouldDelete": "Would delete {parts}",
         "acrossNodes": "{headline} across {nodes}",
-        "reclaimable": "{headline} · ~{size} reclaimable",
+        "reclaimable": "{headline} · at least {size} reclaimable",
         "skipped": "{headline} · {nodes} skipped: agent offline",
         "nothingAnywhere": "Nothing to prune on any targeted node.",
         "nothingButSkipped": "Nothing to prune · {nodes} skipped: agent offline"
