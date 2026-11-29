@@ -119,6 +119,19 @@ function overlayTrigger(el: Element): Element | null {
   return null
 }
 
+// The triggers of every overlay `el` sits in, innermost first: a menu inside the Actions sheet
+// closes along with the sheet, and then the sheet's own trigger is the one left. Bounded, so a
+// trigger that names its own overlay cannot loop.
+function overlayTriggers(el: Element | null): Element[] {
+  const triggers: Element[] = []
+  for (let trigger = el && overlayTrigger(el); trigger && triggers.length < 3; trigger = overlayTrigger(trigger)) {
+    if (triggers.includes(trigger)) break
+    triggers.push(trigger)
+  }
+
+  return triggers
+}
+
 /** A row as a focus target: the row itself when it takes focus, else its first control. */
 export function rowFocusTarget(row: Element | null | undefined): FocusCandidate {
   return () => {
@@ -143,9 +156,9 @@ function listHeading(row: Element | null): FocusCandidate {
 /**
  * Where focus goes back to when a dialog, the palette or a menu closes (accessibility.md: closing a
  * modal returns focus to its opener). The opener is captured as the overlay opens; on close it is
- * used only if it can still take focus. Then, in order: the trigger of the menu or sheet the opener
- * sat in, the overflow trigger of the card or row it sat in, the next and previous row of that list,
- * the list's heading, and the page's heading.
+ * used only if it can still take focus. Then, in order: the triggers of the menus and sheets the
+ * opener sat in, innermost first, the overflow trigger of the card or row it sat in, the next and
+ * previous row of that list, the list's heading, and the page's heading.
  *
  * Reka returns focus to whatever was focused before it opened, which is the right answer only while
  * that element survives: a menu item that opened the dialog, a button the action disabled, a row the
@@ -158,11 +171,11 @@ export function useFocusReturn() {
   function capture(): void {
     const active = document.activeElement
     const origin = active && active !== document.body ? active : null
-    const trigger = origin ? overlayTrigger(origin) : null
-    const row = (trigger ?? origin)?.closest(ROW) ?? null
+    const triggers = overlayTriggers(origin)
+    const row = (triggers.at(-1) ?? origin)?.closest(ROW) ?? null
     chain = [
       origin,
-      trigger,
+      ...triggers,
       rowMenuTrigger(row),
       rowFocusTarget(row?.nextElementSibling),
       rowFocusTarget(row?.previousElementSibling),

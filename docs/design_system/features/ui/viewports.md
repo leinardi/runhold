@@ -132,7 +132,9 @@ Surfaces that cannot trivially reflow need explicit mobile design:
   visible.
 - **Audit log filters:** filter chips collapse into a bottom-sheet form on mobile.
 - **Action bar:** desktop sticky bar becomes a fixed bottom action bar on mobile, with the primary
-  safe action exposed and the rest in a menu.
+  safe action exposed and the rest in a menu. An action chosen from that menu closes it before the
+  confirmation or panel it opens, including an item of the page's own overflow menu inside it, so
+  nothing it opens sits under the menu.
 
 Implemented at ≤ 768 px in `components/detail/DetailActionBar.vue` (fixed bottom bar, primary safe
 action plus an overflow sheet), `components/FilterSheet.vue` (filters behind a "Filters (n)"

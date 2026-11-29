@@ -48,7 +48,7 @@ import HealthPill from '@/components/HealthPill.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
-import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DetailMoreMenuContent from '@/components/detail/DetailMoreMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 
@@ -194,7 +194,7 @@ function handleIdCopied() {
         />
         <DropdownMenu>
           <DetailMoreBtn :label="t('containers.detail.action.moreActions', { name: container.name })" />
-          <DropdownMenuContent :collision-padding="MENU_COLLISION_PADDING">
+          <DetailMoreMenuContent :collision-padding="MENU_COLLISION_PADDING">
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" />
               {{ t('containers.detail.action.copyId') }}
@@ -227,7 +227,7 @@ function handleIdCopied() {
                 class="ovf-hint"
               >{{ actions.remove.reason }}</span>
             </DropdownMenuItem>
-          </DropdownMenuContent>
+          </DetailMoreMenuContent>
         </DropdownMenu>
       </DetailActionBar>
     </div>

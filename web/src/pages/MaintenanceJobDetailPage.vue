@@ -54,7 +54,7 @@ import JobLastRunSection from '@/components/maintenance/JobLastRunSection.vue'
 import RunHistoryTable from '@/components/maintenance/RunHistoryTable.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DetailMoreBtn from '@/components/detail/DetailMoreBtn.vue'
-import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DetailMoreMenuContent from '@/components/detail/DetailMoreMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
 import { useCopyId } from '@/composables/useCopyId'
@@ -252,7 +252,7 @@ function goBack() {
 
           <DropdownMenu>
             <DetailMoreBtn :label="t('maintenance.detail.action.moreActions', { name: job.name })" />
-            <DropdownMenuContent>
+            <DetailMoreMenuContent>
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('maintenance.detail.action.copyId') }}
               </DropdownMenuItem>
@@ -269,7 +269,7 @@ function goBack() {
                   <Trash2 :size="15" /> {{ t('maintenance.detail.action.delete') }}
                 </DropdownMenuItem>
               </BlockedBtn>
-            </DropdownMenuContent>
+            </DetailMoreMenuContent>
           </DropdownMenu>
         </DetailActionBar>
       </div>

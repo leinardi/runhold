@@ -44,7 +44,7 @@ import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
-import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DetailMoreMenuContent from '@/components/detail/DetailMoreMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
@@ -210,7 +210,7 @@ const imageLabel = computed(() =>
         />
         <DropdownMenu>
           <DetailMoreBtn :label="t('workloads.detail.action.moreActions', { name: workload.name })" />
-          <DropdownMenuContent :collision-padding="MENU_COLLISION_PADDING">
+          <DetailMoreMenuContent :collision-padding="MENU_COLLISION_PADDING">
             <DropdownMenuItem @click="emit('copyId')">
               <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
             </DropdownMenuItem>
@@ -249,7 +249,7 @@ const imageLabel = computed(() =>
                 class="ovf-hint"
               >{{ actions.remove.reason }}</span>
             </DropdownMenuItem>
-          </DropdownMenuContent>
+          </DetailMoreMenuContent>
         </DropdownMenu>
       </DetailActionBar>
     </div>

@@ -81,6 +81,15 @@ describe('useFocusReturn', () => {
     expect(await closeAfter('stop', () => byId('sheet').remove())).toBe(byId('more'))
   })
 
+  // QA-173: Force refresh or Remove chosen from the overflow menu inside the phone Actions sheet; the
+  // menu and the sheet close together, and the sheet's trigger is what is left.
+  it("goes to More actions when the sheet's overflow menu that held Remove has closed with it", async () => {
+    html(`<main><h1>Page</h1><button id="actions" aria-controls="sheet">More actions</button>
+      <div role="dialog" id="sheet"><button id="more">⋯</button></div>
+      <div role="menu" aria-labelledby="more" id="menu"><div role="menuitem" tabindex="-1" id="remove">Remove</div></div></main>`)
+    expect(await closeAfter('remove', () => { byId('menu').remove(); byId('sheet').remove() })).toBe(byId('actions'))
+  })
+
   // The chain's own step; the card's real flow, blocked after the dialog has closed, is
   // CardActionBtn.test.ts.
   it('goes to the card or row overflow trigger when the opener can no longer take focus', async () => {

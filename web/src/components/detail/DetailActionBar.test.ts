@@ -21,6 +21,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import DetailActionBar from './DetailActionBar.vue'
+import DetailMoreBtn from './DetailMoreBtn.vue'
+import DetailMoreMenuContent from './DetailMoreMenuContent.vue'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { mountWithI18n } from '@/test/mount'
 import { stubViewport } from '@/test/viewport'
 
@@ -148,6 +152,71 @@ describe('DetailActionBar', () => {
     expect(document.querySelector('.detail-actionsheet__list')).toBeNull()
 
     wrapper.unmount()
+  })
+
+  // QA-173: the page's overflow menu sits in the sheet, but its items are portalled outside it, so
+  // their clicks never reach the sheet's list. A confirmation opened under a sheet still on screen
+  // cannot be answered on a touch screen: the sheet covers both its buttons.
+  describe('an item of the overflow menu in the sheet', () => {
+    function mountWithMenu(onRemove: () => void) {
+      return mountWithI18n(DetailActionBar, {
+        props: { label: 'Actions for api' },
+        slots: {
+          default: () => h(DropdownMenu, null, {
+            default: () => [
+              h(DetailMoreBtn, { label: 'More actions for api' }),
+              h(DetailMoreMenuContent, null, {
+                default: () => [
+                  h(DropdownMenuItem, { onClick: onRemove }, { default: () => 'Remove' }),
+                  h(DropdownMenuItem, { disabled: true }, { default: () => 'Delete' }),
+                ],
+              }),
+            ],
+          }),
+        },
+        attach: true,
+      })
+    }
+
+    async function openMenu(): Promise<void> {
+      document.querySelector<HTMLElement>('.detail-actionbar__more')!.click()
+      await flushPromises()
+      document.querySelector<HTMLElement>('.detail-actionsheet__list .detail-more-btn')!.click()
+      await flushPromises()
+    }
+
+    const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((el) => el.textContent?.includes(name))!
+
+    it('closes the sheet once the action is taken', async () => {
+      stubViewport(true)
+      const onRemove = vi.fn()
+      const wrapper = mountWithMenu(onRemove)
+      await flushPromises()
+      await openMenu()
+
+      item('Remove').click()
+      await flushPromises()
+
+      expect(onRemove).toHaveBeenCalledOnce()
+      expect(document.querySelector('.detail-actionsheet__list')).toBeNull()
+
+      wrapper.unmount()
+    })
+
+    it('leaves the sheet open for a disabled item', async () => {
+      stubViewport(true)
+      const wrapper = mountWithMenu(vi.fn())
+      await flushPromises()
+      await openMenu()
+
+      item('Delete').click()
+      await flushPromises()
+
+      expect(document.querySelector('.detail-actionsheet__list')).not.toBeNull()
+
+      wrapper.unmount()
+    })
   })
 
   // A blocked action is not an action. ActionBtn renders those as aria-disabled buttons that still

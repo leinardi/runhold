@@ -41,6 +41,7 @@ import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sh
 import AppSheetContent from '@/components/AppSheetContent.vue'
 import { useIsCompact } from '@/composables/useMediaQuery'
 import { keepRuntimePanelFocus } from '@/composables/useRuntimePanel'
+import { provideActionSheetDismiss } from '@/components/detail/actionSheet'
 
 // Read by the one global rule that reserves the room the fixed bar covers (styles/main.css).
 const FIXED_BAR_BODY_CLASS = 'has-fixed-actionbar'
@@ -73,6 +74,12 @@ function closeOnAction(event: MouseEvent) {
 
   isOpen.value = false
 }
+
+// A page's overflow menu renders its items outside the sheet, so they close it through this instead
+// (DetailMoreMenuContent).
+provideActionSheetDismiss(() => {
+  isOpen.value = false
+})
 
 // The bar floats over the page, so the page has to end above it rather than under it. The room is
 // reserved by a class on <body> rather than by a spacer element: this component renders inside the
