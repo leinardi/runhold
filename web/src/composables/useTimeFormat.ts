@@ -103,8 +103,9 @@ function formatAhead(ms: number): string {
  * Relative age contract: how long before baseTime the timestamp was, in the largest whole unit.
  * Under a minute it reads "now" by default, as CLDR (Intl.RelativeTimeFormat) words a zero offset; with seconds it counts them instead ("45s ago"),
  * still "now" under one second, and a timestamp after baseTime then reads as a negative count. Without seconds, a timestamp a
- * minute or more after baseTime reads as the time still to come ("in 12h"). A missing timestamp
- * renders as an em dash.
+ * minute or more after baseTime reads as the time still to come ("in 12h"). Every wording is the UI's
+ * language (common.ago, as formatAhead reads common.ahead). A missing timestamp renders as an em
+ * dash.
  */
 export function formatRelative(
   timestamp: TimeInput | null | undefined,
@@ -112,22 +113,23 @@ export function formatRelative(
   options: { seconds?: boolean } = {},
 ): string {
   if (isMissing(timestamp)) return MISSING
+  const { t } = i18n.global
   const diff = new Date(baseTime).getTime() - new Date(timestamp).getTime()
   const secs = Math.floor(diff / 1000)
   const mins = Math.floor(diff / 60_000)
   const hours = Math.floor(diff / 3_600_000)
   const days = Math.floor(diff / 86_400_000)
   if (options.seconds) {
-    if (secs === 0) return 'now'
-    if (secs < 60) return `${secs}s ago`
+    if (secs === 0) return t('common.ago.now')
+    if (secs < 60) return t('common.ago.seconds', { n: secs })
   } else if (diff <= -60_000) {
     return formatAhead(-diff)
   } else if (mins < 1) {
-    return 'now'
+    return t('common.ago.now')
   }
-  if (mins < 60) return `${mins}m ago`
-  if (hours < 24) return `${hours}h ago`
-  return `${days}d ago`
+  if (mins < 60) return t('common.ago.minutes', { n: mins })
+  if (hours < 24) return t('common.ago.hours', { n: hours })
+  return t('common.ago.days', { n: days })
 }
 
 /**

@@ -20,7 +20,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatLocalStamp, formatUtcDate, formatUtcStamp } from './useTimeFormat'
-import { datetimeFormats } from '@/i18n'
+import { datetimeFormats, i18n } from '@/i18n'
 import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
 describe('useTimeFormat utility and composables', () => {
@@ -271,6 +271,26 @@ describe('formatUtcDate', () => {
     expect(new Date('2026-04-02T23:30:00Z').getTimezoneOffset()).toBe(offsetMinutes)
     expect(formatUtcDate('2026-04-02T23:30:00Z')).toBe('2026-04-02')
     expect(formatUtcDate('2026-04-02T00:30:00Z')).toBe('2026-04-02')
+  })
+})
+
+// QA-181: in Italian the ages stayed English ("now", "3m ago", "13s ago") beside a translated
+// "tra 12 h".
+describe('formatRelative in Italian', () => {
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
+  it('words every age in the UI\'s language', () => {
+    i18n.global.locale.value = 'it'
+    const base = new Date('2026-06-07T12:00:00Z')
+
+    expect(formatRelative('2026-06-07T12:00:00Z', base)).toBe('ora')
+    expect(formatRelative('2026-06-07T11:59:47Z', base, { seconds: true })).toBe('13 s fa')
+    expect(formatRelative('2026-06-07T11:57:00Z', base)).toBe('3 min fa')
+    expect(formatRelative('2026-06-07T09:00:00Z', base)).toBe('3 h fa')
+    expect(formatRelative('2026-06-04T12:00:00Z', base)).toBe('3 g fa')
+    expect(formatRelative('2026-06-08T00:00:00Z', base)).toBe('tra 12 h')
   })
 })
 

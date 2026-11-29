@@ -35,6 +35,13 @@
       "minutes": "tra {n} min",
       "hours": "tra {n} h",
       "days": "tra {n} g"
+    },
+    "ago": {
+      "now": "ora",
+      "seconds": "{n} s fa",
+      "minutes": "{n} min fa",
+      "hours": "{n} h fa",
+      "days": "{n} g fa"
     }
   }
 }

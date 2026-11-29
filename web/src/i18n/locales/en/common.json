@@ -35,6 +35,13 @@
       "minutes": "in {n}m",
       "hours": "in {n}h",
       "days": "in {n}d"
+    },
+    "ago": {
+      "now": "now",
+      "seconds": "{n}s ago",
+      "minutes": "{n}m ago",
+      "hours": "{n}h ago",
+      "days": "{n}d ago"
     }
   }
 }
