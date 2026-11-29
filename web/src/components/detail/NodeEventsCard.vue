@@ -22,7 +22,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { History } from '@lucide/vue'
-import { auditKeys, listAuditEvents } from '@/api/audit'
+import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
 import { eventKind, fmtEventTime } from '@/lib/eventFormat'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 import { useAuditEventSummary } from '@/composables/useAuditOutcomePhrase'
@@ -42,6 +42,17 @@ const auditResultLabel = useAuditResultLabel()
 // The phrase Activity shows for the same event, as the workload's Recent activity reads it: an
 // action name alone cannot tell a prune from its dry-run preview, or say what either reclaimed.
 const summary = useAuditEventSummary()
+
+// Each event as its action and what it acted on, then the phrase Activity shows for it (QA-171):
+// "container.stop media-web-1 · stopped running container". The node itself goes unnamed on its own
+// page, and a phrase that is only the action name again is not repeated.
+function eventLine(event: AuditEvent): string {
+  const target = event.targetType === 'node' ? null : (event.targetName ?? event.targetId)
+  const head = target ? `${event.action} ${target}` : event.action
+  const phrase = summary(event)
+
+  return phrase === event.action ? head : `${head} · ${phrase}`
+}
 
 const EVENT_LIMIT = 10
 
@@ -92,7 +103,7 @@ const lastSeenAgo = useRelativeTime(() => props.lastSeenAt, { seconds: true })
             :title="auditResultLabel(event.result)"
             :aria-label="auditResultLabel(event.result)"
           />
-          <span class="tx">{{ summary(event) }}</span>
+          <span class="tx">{{ eventLine(event) }}</span>
         </div>
       </div>
       <p

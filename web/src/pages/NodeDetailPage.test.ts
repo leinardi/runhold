@@ -887,10 +887,10 @@ describe('NodeDetailPage recent node events', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    // QA-100: the phrase alone, as the workload's Recent activity reads it, not the audit key.
+    // QA-100 and QA-171: the action, then the phrase Activity shows for it (nodes.md). On this page
+    // the target is the node itself, so it goes unnamed.
     const row = wrapper.get('.tl-row .tx').text()
-    expect(row).toMatch(/^would reclaim/)
-    expect(row).not.toContain('node.prune')
+    expect(row).toMatch(/^node\.prune · would reclaim/)
     expect(row).toContain('would remove 687')
     expect(row).not.toMatch(/\d removed/)
   })

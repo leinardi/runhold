@@ -181,10 +181,12 @@ and its title says why. Collapses to 2 columns at ≤ 1024 px.
 
 - "Recent node events" — a vertical timeline card of the audit events recorded on this node
   (the `node_id` filter, so a container restart, a terminal session or a network removal here
-  counts as much as a prune), newest first, each as its action followed by the phrase Activity
-  shows for it, so a prune preview reads "node.prune · would reclaim 1.8 GB · would remove 12"
-  rather than as a prune. With none it says "No events recorded for this node."; with the agent
-  offline it says no events have arrived since the agent went offline.
+  counts as much as a prune), newest first, each as its action and what it acted on, then the
+  phrase Activity shows for it: a stop reads "container.stop media-web-1 · stopped running
+  container". The node itself goes unnamed on its own page, so a prune preview reads "node.prune ·
+  would reclaim 1.8 GB · would remove 12" rather than as a prune. With none it says "No events
+  recorded for this node."; with the agent offline it says no events have arrived since the agent
+  went offline.
 
 At ≤ 1024 px the grid collapses to single column.
 
