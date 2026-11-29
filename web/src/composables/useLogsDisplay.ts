@@ -22,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 import type { LogLine } from '@/api/logs'
 import { useLogLineFormat } from '@/composables/useLogLineFormat'
 import { useLogsOrder } from '@/composables/useLogsOrder'
+import { logTime, mergeByTime, type LogTime } from '@/lib/logMerge'
 
 /**
  * A received line and its arrival number. The number is the line's identity for rendering: two
@@ -31,6 +32,8 @@ import { useLogsOrder } from '@/composables/useLogsOrder'
 export interface ShownLogLine {
   line: LogLine
   seq: number
+  /** The line's time, parsed once on arrival, by which it is merged in. */
+  time: LogTime | null
 }
 
 /**
@@ -53,8 +56,11 @@ export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
 
   const { formatLogLine, formatLogLinePrefix } = useLogLineFormat({ title: options.title, showTimestamps })
 
+  // Merged in by time, not appended: an aggregate service stream interleaves its tasks' chunks. The
+  // cap applies to the merged lines, so it keeps the newest by time rather than by arrival.
   function appendLines(batch: LogLine[]) {
-    lines.value = [...lines.value, ...batch.map((line) => ({ line, seq: nextSeq++ }))]
+    const arrived = batch.map((line) => ({ line, seq: nextSeq++, time: logTime(line.ts) }))
+    lines.value = mergeByTime(lines.value, arrived, (shown) => shown.time)
   }
 
   function clearLines() {

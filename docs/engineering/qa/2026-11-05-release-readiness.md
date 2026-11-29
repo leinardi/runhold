@@ -168,7 +168,8 @@ and audit recording passed their exercised paths.
   source. Bounded history rules out a moving live edge. Distinct from the accepted one-replica
   live-follow limitation: this finding concerns ordering of already-loaded history.
 - **Release assessment:** nonblocking forensic inaccuracy; use individual-task logs for chronology.
-- **Status:** Open.
+- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+  [the cutover round](2026-11-27-cutover.md)).
 
 ## Low
 

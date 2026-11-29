@@ -56,6 +56,17 @@ describe('useLogsDisplay', () => {
     expect(display.shownLines.value.map((shown) => shown.seq)).toEqual([100])
   })
 
+  // QA-140: a service's logs interleave its tasks' chunks; the view is one timeline, and the cap
+  // keeps the newest lines by time.
+  it('merges interleaved chunks by time, and caps the merged lines', () => {
+    const display = mountComposable()
+    display.lineCap.value = '3'
+    display.appendLines([{ line: 'task1 a', ts: '2026-11-29T10:00:01Z' }, { line: 'task1 b', ts: '2026-11-29T10:00:04Z' }])
+    display.appendLines([{ line: 'task2 a', ts: '2026-11-29T10:00:00Z' }, { line: 'task2 b', ts: '2026-11-29T10:00:03Z' }])
+
+    expect(display.shownLines.value.map((shown) => shown.line.line)).toEqual(['task1 a', 'task2 b', 'task1 b'])
+  })
+
   // A restarted stream's lines must never take the keys of the ones they replaced.
   it('never reuses a number after the lines are cleared', () => {
     const display = mountComposable()

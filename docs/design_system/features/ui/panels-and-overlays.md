@@ -157,7 +157,10 @@ Toolbar contents:
 - **Source selector** — when multiple replicas/tasks exist, choose the task or container whose
   stream should be shown. For single-instance targets, omit the selector. The first option, and the
   default, is "All tasks", which streams the service aggregate; picking a task streams that task's
-  container. The list is the service's containers in inventory, exited ones included, running ones
+  container. The aggregate interleaves the chunks of every task, so the lines are merged into one
+  timeline by their timestamps as they arrive: lines with the same timestamp keep the order they
+  arrived in, a line without one stays where it arrived, and the line cap keeps the newest lines by
+  time. The list is the service's containers in inventory, exited ones included, running ones
   first — a task whose container was pruned has no logs to read and is not listed. While the list
   loads the selector holds only "All tasks", disabled; when it cannot be loaded, the selector's slot
   says "Task list unavailable" with a Retry, and the aggregated stream keeps running. A task is
