@@ -236,6 +236,8 @@ describe('SettingsAgentsSection', () => {
 
     const row = wrapper.get('.agent-err-row')
     expect(row.get('pre').text()).toBe(dockerError)
+    // The controller may have written it (a hello refusal's close reason), so no reporter is named.
+    expect(row.get('.k').text()).toBe('Last error')
 
     // The copy control names what it copies instead of printing the message a second time.
     const copy = row.get('button.idline')

@@ -350,7 +350,7 @@ function AgentsSection({ data, onRevokeAgent }) {
                       <tr className="agent-err-row">
                         <td colSpan={8}>
                           <div className="agent-err-full">
-                            <div className="k">Last error reported by <span className="mono">{a.hostname}</span></div>
+                            <div className="k">Last error</div>
                             <pre className="agent-err-pre">{a.lastError}</pre>
                             <Copyable value={a.lastError} what="Error message" />
                           </div>

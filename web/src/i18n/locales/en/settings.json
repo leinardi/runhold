@@ -70,7 +70,7 @@
       "revokedWhy": "A revoked agent is kept so the history attached to it stays readable. It cannot connect, and enrolling its hostname again reuses the same agent and issues a fresh token.",
       "showError": "Show last error for {hostname}",
       "hideError": "Hide last error for {hostname}",
-      "errorReportedBy": "Last error reported by {hostname}",
+      "errorHeading": "Last error",
       "errorWhat": "error message",
       "verbatimNote": "Errors are reported verbatim as the agent received them — Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token.",
       "empty": "No agents enrolled yet.",

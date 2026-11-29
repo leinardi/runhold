@@ -70,7 +70,7 @@
       "revokedWhy": "Un agent revocato viene conservato perché la cronologia associata resti leggibile. Non può connettersi, e registrare di nuovo il suo hostname riusa lo stesso agent ed emette un nuovo token.",
       "showError": "Mostra l'ultimo errore di {hostname}",
       "hideError": "Nascondi l'ultimo errore di {hostname}",
-      "errorReportedBy": "Ultimo errore segnalato da {hostname}",
+      "errorHeading": "Ultimo errore",
       "errorWhat": "messaggio di errore",
       "verbatimNote": "Gli errori sono riportati alla lettera, così come l'agent li ha ricevuti — Runhold non riscrive i messaggi del daemon o del trasporto, perché il testo esatto è la diagnosi. Revocare la credenziale di un agent è un'azione da admin, soggetta a conferma; registrare di nuovo lo stesso hostname emette un nuovo token.",
       "empty": "Nessun agent ancora registrato.",

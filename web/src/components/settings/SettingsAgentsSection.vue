@@ -266,7 +266,7 @@ function toggleError(agentId: string) {
                 <td :colspan="isAdmin ? 8 : 7">
                   <div class="agent-err-full">
                     <div class="k">
-                      {{ t('settings.agents.errorReportedBy', { hostname: agent.hostname }) }}
+                      {{ t('settings.agents.errorHeading') }}
                     </div>
                     <pre class="agent-err-pre">{{ agent.lastError }}</pre>
                     <CopyableId
