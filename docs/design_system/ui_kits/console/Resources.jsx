@@ -29,6 +29,14 @@
    h-scrolls (viewports.md). */
 const { useState: _useStateRes, useEffect: _useEffectRes } = React;
 
+// A failure class in words, as the Failure chip reads it; a class this prototype does not know reads
+// verbatim.
+const FAILURE_LABEL = {
+  auth: "Auth failed", forbidden: "Forbidden", not_found: "Not found", rate_limited: "Rate limited",
+  tls: "TLS error", manifest_mismatch: "Manifest mismatch", transport: "Unreachable",
+  no_credential: "No credential",
+};
+
 const RES_TABS = [
   { id: "networks", label: "Networks", icon: "network" },
   { id: "volumes", label: "Volumes", icon: "hard-drive" },
@@ -434,7 +442,7 @@ function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
                               <td data-label="Failure">{im.failureClass
                                   ?
                                   <span className="failure-chip mono" title={(im.release && im.release.failureDetail) || im.checkError || undefined}>
-                                    {im.failureClass}</span>
+                                    {FAILURE_LABEL[im.failureClass] || im.failureClass}</span>
                                   : <span className="subtle">—</span>}</td>
                               <td data-label="Policy source" className="subtle">{im.policySource || "—"}</td>
                               <td data-label="Running digest"><span className="dg">{fmtDigest(im.running)}</span></td>

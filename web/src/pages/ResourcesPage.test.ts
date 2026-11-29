@@ -29,6 +29,8 @@ import type { RuntimePanelTarget } from '@/lib/runtimePanelTarget'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
+import { agentKeys } from '@/api/agents'
+import { nodeKeys } from '@/api/nodes'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const panelMocks = vi.hoisted(() => ({ openRuntimePanel: vi.fn() }))
@@ -61,7 +63,10 @@ vi.mock('@tanstack/vue-query', () => ({
     queryFns[queryKey[0]!] = queryFn
 
     return {
-      data: ref(enabled?.value === false ? undefined : { items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
+      // The node and agent lists the expanded platforms name hosts from answer bare arrays.
+      data: ref(enabled?.value === false
+        ? undefined
+        : [nodeKeys.all[0], agentKeys.all[0]].includes(queryKey[0] as never) ? [] : { items: queryItems[queryKey[0] as keyof typeof queryItems] ?? [] }),
       isPending: ref(false),
       isError: ref(false),
     }
@@ -418,6 +423,40 @@ describe('ResourcesPage consumer safety', () => {
     await flushPromises()
     expect(expander().attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('.multiarch-row').text()).toContain('linux/arm64')
+  })
+
+  // QA-182: the expander counted node entries, so one platform at two digests read "+ 2 platforms".
+  // It still opens for one platform, since the expansion is where each node's digest is read.
+  it('names what an image\'s entries differ by: platforms, then digests', async () => {
+    startTab = 'images'
+    queryItems.images = [
+      { ...resourceFixtures.images[0], imageRef: 'registry.example/one:1', nodes: [
+        { nodeId: 'n1', platform: 'linux/amd64', digest: 'sha256:aaaa' },
+        { nodeId: 'n1', platform: 'linux/amd64', digest: 'sha256:bbbb' },
+      ] },
+      { ...resourceFixtures.images[0], imageRef: 'registry.example/two:1', nodes: [
+        { nodeId: 'n1', platform: 'linux/amd64', digest: 'sha256:aaaa' },
+        { nodeId: 'n2', platform: 'linux/amd64', digest: 'sha256:aaaa' },
+        { nodeId: 'n3', platform: 'linux/arm64', digest: 'sha256:cccc' },
+      ] },
+    ] as never
+    const wrapper = await mountPage()
+
+    expect(wrapper.findAll('button.expand-btn').map((button) => button.text())).toEqual([
+      'registry.example/one:1 + 2 digests',
+      'registry.example/two:1 + 2 platforms',
+    ])
+  })
+
+  // QA-186: the Failure column printed the raw class with no hover; the prototype's chip carries the
+  // registry's detail in its title.
+  it('words the failure class and puts the registry\'s detail on hover', async () => {
+    startTab = 'images'
+    queryItems.images = [{ ...resourceFixtures.images[0], failureClass: 'no_credential', failureDetail: 'no credential for localhost:5055' }] as never
+    const chip = (await mountPage()).get('td[data-label="Failure"] span')
+
+    expect(chip.text()).toBe('No credential')
+    expect(chip.attributes('title')).toBe('no credential for localhost:5055')
   })
 
   it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {

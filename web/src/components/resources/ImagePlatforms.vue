@@ -26,6 +26,7 @@
 import { useI18n } from 'vue-i18n'
 import type { Image } from '@/api/images'
 import { formatDigest } from '@/lib/digest'
+import { useNodeNames } from '@/composables/useNodeNames'
 
 defineProps<{
   indexDigest?: Image['indexDigest']
@@ -33,6 +34,8 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+// A node is named as everywhere else in the console, never by a raw ID (QA-182).
+const { nameOf } = useNodeNames()
 </script>
 
 <template>
@@ -54,13 +57,13 @@ const { t } = useI18n()
       <tbody>
         <tr
           v-for="nd in nodes"
-          :key="nd.nodeId + nd.platform"
+          :key="`${nd.nodeId}|${nd.platform}|${nd.digest}`"
         >
           <td class="mono">
             {{ nd.platform }}
           </td>
           <td class="faint">
-            {{ nd.nodeId.slice(0, 12) }}
+            {{ nameOf(nd.nodeId) ?? nd.nodeId.slice(0, 12) }}
           </td>
           <td class="mono faint">
             {{ formatDigest(nd.digest) }}

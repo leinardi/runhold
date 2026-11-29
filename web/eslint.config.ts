@@ -111,6 +111,9 @@ export default [
           // Looked up from the release status the API returns, so no literal key appears in source.
           '/^badges\\.release\\./',
           '/^resources\\.images\\.release\\./',
+          // Looked up from the failure class the API returns (ImageFailureChip), and from what an
+          // image's node entries differ by (ImagesTable).
+          '/^resources\\.images\\.(?:failure|spread)\\./',
           '/^maintenance\\.group\\./',
           '/^maintenance\\.type\\./',
           '/^maintenance\\.outcome\\.(?:ok|warn|skip|fail|would)$/',

@@ -175,6 +175,13 @@ The twelve columns fit beside the sidebar at 1440 px: the state and release pill
 age and the registry break onto a second line rather than widening the table, so the pinned Actions
 column covers no other column (QA-134). Narrower, the table scrolls inside its wrapper.
 
+**Failure** names the class of the last check's failure in words (No credential, Rate limited, …),
+with the registry's own detail on hover; a class newer than the console reads verbatim (QA-186). A
+reference with more than one node entry offers an expander, which names what its entries differ by:
+distinct platforms first, then digests, then nodes. One platform pulled at two digests reads
+"+ 2 digests", never "+ 2 platforms" (QA-182). Expanded, it lists each entry's platform, its node
+by name and its digest.
+
 **Release** and **Update state** answer different questions and are deliberately separate columns:
 the update state says whether the tag this reference already runs has moved, the release state
 whether a newer version exists behind a different tag. Only the first is something Runhold can act

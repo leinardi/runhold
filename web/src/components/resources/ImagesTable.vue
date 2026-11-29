@@ -40,6 +40,8 @@ import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
 import ImagePlatforms from './ImagePlatforms.vue'
+import ImageFailureChip from './ImageFailureChip.vue'
+import { platformSpread } from '@/lib/imagePlatforms'
 
 /** An image row as the page sorts it: the nested release status lifted to a value. */
 type ImageRow = Image & { releaseStatus: string }
@@ -107,6 +109,13 @@ function releaseLabel(img: ImageRow): string {
 // none: the --release family is release *awareness*, and "detection is off" is not that.
 const RELEASE_AVAILABLE_STATES = new Set(['patch-available', 'minor-available', 'major-available'])
 
+// What the expansion lists, named by what differs between its entries (QA-182).
+function spread(img: Image): string {
+  const { unit, n } = platformSpread(img.nodes)
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(`resources.images.spread.${unit}`, { n }, n)
+}
+
 function releasePillClass(status: string): string {
   return RELEASE_AVAILABLE_STATES.has(status) ? 'pill release' : 'pill neutral'
 }
@@ -144,14 +153,14 @@ function releasePillClass(status: string): string {
                 class="rowhead mono"
               >
                 <button
-                  v-if="img.nodes && img.nodes.length > 1"
+                  v-if="(img.nodes?.length ?? 0) > 1"
                   class="expand-btn"
                   :aria-expanded="expanded.has(img.imageRef)"
-                  :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
+                  :title="t('resources.images.multiArchTitle', { what: spread(img) })"
                   @click.stop="emit('toggleExpand', img.imageRef)"
                 >
                   {{ img.imageRef }}
-                  <span class="expand-hint faint">{{ expanded.has(img.imageRef) ? t('resources.images.multiArchCollapse', { n: img.nodes.length }) : t('resources.images.multiArchExpand', { n: img.nodes.length }) }}</span>
+                  <span class="expand-hint faint">{{ expanded.has(img.imageRef) ? t('resources.images.multiArchCollapse', { what: spread(img) }) : t('resources.images.multiArchExpand', { what: spread(img) }) }}</span>
                 </button>
                 <span v-else>{{ img.imageRef }}</span>
               </th>
@@ -206,10 +215,11 @@ function releasePillClass(status: string): string {
                 {{ img.sizeBytes == null ? '—' : formatBytes(img.sizeBytes) }}
               </td>
               <td :data-label="t('resources.images.col.failureClass')">
-                <span
+                <ImageFailureChip
                   v-if="img.failureClass"
-                  class="failure-chip"
-                >{{ img.failureClass }}</span>
+                  :failure-class="img.failureClass"
+                  :detail="img.failureDetail"
+                />
                 <span
                   v-else
                   class="faint"
@@ -383,18 +393,6 @@ function releasePillClass(status: string): string {
   border-radius: var(--radius-xs);
   padding: 1px var(--space-1-5);
   margin-right: var(--space-1);
-}
-
-.failure-chip {
-  display: inline-block;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-xs);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  background: var(--danger-bg);
-  color: var(--danger);
 }
 
 .expand-btn {

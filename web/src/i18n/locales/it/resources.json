@@ -91,9 +91,24 @@
       },
       "lastCheckFailed": "non riuscito {time}",
       "notChecked": "non controllata",
-      "multiArchTitle": "Multi-arch: {n} piattaforme",
-      "multiArchExpand": "+ {n} piattaforme",
-      "multiArchCollapse": "- {n} piattaforme",
+      "multiArchTitle": "{what} dietro questo riferimento",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} piattaforma | {n} piattaforme",
+        "digests": "{n} digest | {n} digest",
+        "nodes": "{n} nodo | {n} nodi"
+      },
+      "failure": {
+        "auth": "Autenticazione fallita",
+        "forbidden": "Accesso negato",
+        "not_found": "Non trovata",
+        "rate_limited": "Limite di richieste",
+        "tls": "Errore TLS",
+        "manifest_mismatch": "Manifest non corrispondente",
+        "transport": "Non raggiungibile",
+        "no_credential": "Nessuna credenziale"
+      },
       "indexDigest": "indice",
       "platform": "Piattaforma",
       "platforms": "Piattaforme",
