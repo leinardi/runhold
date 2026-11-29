@@ -270,7 +270,7 @@ impl Bearer {
         let Some(realm) = ping.parameters.get("realm") else {
             return Err(Failure::message(format!(
                 "malformed www-authenticate, missing realm: {}",
-                go_map(&ping.parameters)
+                challenge_params(&ping.parameters)
             )));
         };
         validate_realm(realm, registry.as_str(), ping.insecure)
@@ -478,13 +478,13 @@ fn wire_quote(text: &str) -> String {
     runhold_protocol::go_text::quote(text)
 }
 
-/// Go's `%v` of a `map[string]string`: `map[k:v …]` in key order.
-fn go_map(map: &BTreeMap<String, String>) -> String {
+/// A challenge's parameters as the header writes them, `key="value"` in key order.
+pub(super) fn challenge_params(map: &BTreeMap<String, String>) -> String {
     let pairs: Vec<String> = map
         .iter()
-        .map(|(key, value)| format!("{key}:{value}"))
+        .map(|(key, value)| format!("{key}={}", wire_quote(value)))
         .collect();
-    format!("map[{}]", pairs.join(" "))
+    pairs.join(", ")
 }
 
 /// `validateRealmURL`: HTTPS (HTTP only for an insecure registry), and not a private or

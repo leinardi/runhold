@@ -71,6 +71,17 @@ describe('ProblemRow', () => {
     expect(wrapper.find('.prob-main__dt').text()).toBe('1 target failed · 10h ago')
   })
 
+  // QA-151: a registry's refusal names the access it wanted in the token grammar, and the row
+  // shows the server's sentence as it came.
+  it('shows a registry-auth detail with its token scope as written', () => {
+    const detail = 'GET https://reg.example/v2/library/herdquay/manifests/1: UNAUTHORIZED: '
+      + 'authentication required; repository:library/herdquay:pull'
+    const wrapper = mountWithI18n(ProblemRow, { props: { problem: problem({ kind: 'Registry auth failed', detail }) } })
+
+    expect(wrapper.find('.prob-main__dt').text()).toBe(detail)
+    expect(wrapper.text()).not.toContain('map[')
+  })
+
   it('shows the detail alone when the problem carries no since', () => {
     const wrapper = mountWithI18n(ProblemRow, { props: { problem: problem() } })
 

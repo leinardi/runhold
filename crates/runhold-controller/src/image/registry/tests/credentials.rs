@@ -277,12 +277,12 @@ fn status_error_texts() {
     assert_eq!(
         with(
             vec![
-                diagnostic("A", "one", Some("map[Name:x]")),
+                diagnostic("A", "one", Some("repository:x:pull")),
                 diagnostic("B", "two", None)
             ],
             "{}"
         ),
-        "GET https://r/v2/a/manifests/1: multiple errors returned: A: one; map[Name:x]; B: two"
+        "GET https://r/v2/a/manifests/1: multiple errors returned: A: one; repository:x:pull; B: two"
     );
     assert_eq!(
         with(Vec::new(), "not json"),

@@ -133,7 +133,8 @@ pub(super) struct Diagnostic {
     pub(super) code: String,
     /// `message`.
     pub(super) message: String,
-    /// `detail`, already written as Go's `%v` writes it; `None` when absent or null.
+    /// `detail`, already written for an operator (`wire::detail_text`); `None` when absent or
+    /// null.
     pub(super) detail: Option<String>,
 }
 

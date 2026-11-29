@@ -20,6 +20,7 @@
 
 mod auth;
 mod credentials;
+mod diagnostics;
 mod gates;
 mod go_keys;
 mod resolve;

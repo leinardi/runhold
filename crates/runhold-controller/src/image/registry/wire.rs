@@ -323,7 +323,7 @@ pub(super) fn status_error(answer: &Answer, body: &[u8]) -> Failure {
 
 /// The `errors` of a registry's error body, read as leniently as Go's `json.Unmarshal`, which
 /// keeps what decoded and ignores the error.
-fn diagnostics(body: &[u8]) -> Vec<Diagnostic> {
+pub(super) fn diagnostics(body: &[u8]) -> Vec<Diagnostic> {
     let Ok(Value::Object(top)) = serde_json::from_slice::<Value>(body) else {
         return Vec::new();
     };
@@ -341,7 +341,7 @@ fn diagnostics(body: &[u8]) -> Vec<Diagnostic> {
                 .as_object()
                 .and_then(|object| field(object, "detail"))
                 .filter(|detail| !detail.is_null())
-                .map(go_value);
+                .map(detail_text);
             Diagnostic {
                 code: text("code"),
                 message: text("message"),
@@ -364,48 +364,63 @@ pub(super) fn field<'object>(
     })
 }
 
-/// A decoded JSON value as Go's `%v` prints an `any`: `map[k:v]` in key order, `[a b]`,
-/// numbers as `%g` would.
-fn go_value(value: &Value) -> String {
+/// A diagnostic's `detail` for an operator. A registry refusing a token details the access it
+/// wanted, which reads as the token grammar writes a scope (`repository:library/app:pull`); any
+/// other detail is its JSON, a string bare.
+fn detail_text(value: &Value) -> String {
+    if let Some(scopes) = token_scopes(value) {
+        return scopes.join(" ");
+    }
     match value {
-        Value::Null => "<nil>".to_owned(),
-        Value::Bool(flag) => flag.to_string(),
-        Value::Number(number) => number.as_f64().map_or_else(|| number.to_string(), go_float),
         Value::String(text) => text.clone(),
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(go_value).collect();
-            format!("[{}]", items.join(" "))
-        }
-        Value::Object(object) => {
-            let mut keys: Vec<&String> = object.keys().collect();
-            keys.sort();
-            let pairs: Vec<String> = keys
-                .into_iter()
-                .map(|key| format!("{key}:{}", go_value(&object[key])))
-                .collect();
-            format!("map[{}]", pairs.join(" "))
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+            value.to_string()
         }
     }
 }
 
-/// `%v` of a `float64` (`strconv.FormatFloat(value, 'g', -1, 64)`): the shortest digits, in
-/// exponent form below `1e-4` and from `1e6`.
-fn go_float(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_owned();
+/// The scopes of an access detail, one entry or a list, as `type[(class)]:name:actions`, the
+/// actions of one resource joined by commas; `None` when any entry is not an access.
+fn token_scopes(value: &Value) -> Option<Vec<String>> {
+    let entries: Vec<&Value> = match value {
+        Value::Array(items) if !items.is_empty() => items.iter().collect(),
+        Value::Object(_) => vec![value],
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            return None;
+        }
+    };
+    let mut scopes: Vec<(String, Vec<String>)> = Vec::new();
+    for entry in entries {
+        let (resource, action) = access(entry)?;
+        match scopes.iter_mut().find(|(known, _)| *known == resource) {
+            Some((_, actions)) if !actions.contains(&action) => actions.push(action),
+            Some(_) => {}
+            None => scopes.push((resource, vec![action])),
+        }
     }
-    if value.is_infinite() {
-        return if value > 0.0 { "+Inf" } else { "-Inf" }.to_owned();
+    Some(
+        scopes
+            .into_iter()
+            .map(|(resource, actions)| format!("{resource}:{}", actions.join(",")))
+            .collect(),
+    )
+}
+
+/// One access entry, distribution's `auth.Access`: its resource (`type[(class)]:name`) and its
+/// action.
+fn access(entry: &Value) -> Option<(String, String)> {
+    let object = entry.as_object()?;
+    let text = |name: &str| match field(object, name) {
+        Some(Value::String(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    let (kind, name, action) = (text("Type")?, text("Name")?, text("Action")?);
+    if kind.is_empty() || name.is_empty() || action.is_empty() {
+        return None;
     }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
-    }
-    let scientific = format!("{value:e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    if (-4..6).contains(&exponent) {
-        return format!("{value}");
-    }
-    let sign = if exponent < 0 { '-' } else { '+' };
-    format!("{mantissa}e{sign}{:02}", exponent.abs())
+    let resource = match text("Class").filter(|class| !class.is_empty()) {
+        Some(class) => format!("{kind}({class}):{name}"),
+        None => format!("{kind}:{name}"),
+    };
+    Some((resource, action.to_owned()))
 }
