@@ -21,7 +21,7 @@
 //! container's here, a service's in `servicelogs.rs`, both read by [`deliver_lines`].
 //!
 //! The frames come from docker-client's `logs`, demultiplexed as moby's `stdcopy.StdCopy` does
-//! (or raw, for a TTY service). Each pipe is scanned into lines as Go's `bufio.Scanner` scans it: a
+//! (or raw, for a TTY container or service). Each pipe is scanned into lines as Go's `bufio.Scanner` scans it: a
 //! trailing `\r` dropped, a last line without a newline kept at the end, and a line of 64 KiB or
 //! more the end of the stream (`token too long`). The lines go out in batches of at most 100, a
 //! partial batch after at most 50 ms, so a quiet followed stream still shows its lines.
@@ -39,6 +39,7 @@ use docker_client::logs::{self, LogItem, StreamEnd};
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::wire::LogLine;
+use serde::Deserialize;
 use tokio::sync::mpsc;
 use tokio::time::{Instant, MissedTickBehavior};
 
@@ -101,14 +102,16 @@ impl<E> From<Error> for LogStreamError<E> {
 impl Client {
     /// Streams a container's log (`StreamContainerLogs`), handing each batch to `chunk`.
     ///
-    /// The stream is read as multiplexed, as Go reads every container's (finding 59). `since` and
-    /// `until` go out as the engine reads them, `<seconds>.<nanoseconds>` (finding 35).
+    /// The engine sends a TTY container's log raw, every other one multiplexed, so the framing is
+    /// picked from the container's `Config.Tty` (finding 59); raw lines all read as `stdout`.
+    /// `since` and `until` go out as the engine reads them, `<seconds>.<nanoseconds>` (finding
+    /// 35).
     ///
     /// # Errors
     ///
     /// [`LogStreamError::Chunk`] with the handler's error; [`LogStreamError::Docker`] with
-    /// `container logs "<id>": …` when the request fails, and `scan stdout: …` when the stream
-    /// does, the context's own error when it ended first.
+    /// `container logs "<id>": …` when the inspect or the request fails, and `scan stdout: …`
+    /// when the stream does, the context's own error when it ended first.
     pub async fn stream_container_logs<E, F, Fut>(
         &self,
         cx: &CallContext,
@@ -132,6 +135,11 @@ impl Client {
         request.tail = Some(tail_or_default(&options.tail).to_owned());
         request.since = engine_timestamp("since", &options.since).map_err(refused)?;
         request.until = engine_timestamp("until", &options.until).map_err(refused)?;
+        // A failed inspect fails the request: guessing a framing would misread the stream.
+        let framing = self
+            .container_log_framing(cx, id)
+            .await
+            .map_err(|error| Error::new(error.kind(), format!("{context}: {error}")))?;
         let config = self.config(cx).await?;
         let reading = cx.cancellation_at_deadline();
         // Ends the deadline's watcher with the call, however it ends, rather than at the deadline.
@@ -140,7 +148,7 @@ impl Client {
             &config,
             id,
             &request,
-            Framing::Multiplexed,
+            framing,
             cx.remaining(),
             FRAME_CAPACITY,
             reading,
@@ -152,6 +160,35 @@ impl Client {
             Ok(vec![container_line(text, stream, timestamps)])
         };
         deliver_lines(cx, items, &parse, Chunked(chunk)).await
+    }
+}
+
+/// The part of a container's inspect that decides its log framing.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+struct TtyInspect {
+    config: Option<TtyConfig>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+struct TtyConfig {
+    tty: bool,
+}
+
+impl Client {
+    /// How the engine frames the container's log: raw for a TTY container, else multiplexed. The
+    /// inspect is decoded only for `Config.Tty`, as the health inspect is, so the rest of the
+    /// document (its environment and command line) is never held.
+    async fn container_log_framing(&self, cx: &CallContext, id: &str) -> Result<Framing, Error> {
+        let inspected: TtyInspect = self
+            .inspect(cx, "container", "containers", "/json", id)
+            .await?;
+        Ok(if inspected.config.is_some_and(|config| config.tty) {
+            Framing::Raw
+        } else {
+            Framing::Multiplexed
+        })
     }
 }
 

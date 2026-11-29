@@ -213,6 +213,8 @@ pub struct DeployOpts {
     pub bare: bool,
     /// How many tasks it runs; 0 means one.
     pub replicas: u64,
+    /// Gives the task's container a TTY, so the engine sends its log raw.
+    pub tty: bool,
 }
 
 /// Go's `deployService`: a replicated service `<envid>-<base>` on `image`, shaped by `opts`,
@@ -227,9 +229,9 @@ pub async fn deploy_service(
     image: &str,
     opts: &DeployOpts,
 ) -> Result<String, Fatal> {
-    if opts.bare && (!opts.cmd.is_empty() || opts.log_driver.is_some()) {
+    if opts.bare && (!opts.cmd.is_empty() || opts.log_driver.is_some() || opts.tty) {
         return Err(test.fatal(
-            "DeployOpts::bare creates an image-only service and cannot take cmd or log_driver",
+            "DeployOpts::bare creates an image-only service and cannot take cmd, log_driver or tty",
         ));
     }
     let mut task_template = TaskSpec {
@@ -245,6 +247,7 @@ pub async fn deploy_service(
                 image: Some(image.to_owned()),
                 command: (!opts.cmd.is_empty()).then(|| opts.cmd.clone()),
                 stop_grace_period: Some(STOP_GRACE_NANOS),
+                tty: opts.tty.then_some(true),
                 ..TaskSpecContainerSpec::default()
             }),
             placement: Some(TaskSpecPlacement {

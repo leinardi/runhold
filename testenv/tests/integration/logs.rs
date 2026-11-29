@@ -67,6 +67,8 @@ pub struct LogLine {
     pub ts: String,
     /// The line, without its newline.
     pub line: String,
+    /// `stdout` or `stderr`, the pipe the line came from.
+    pub stream: String,
     /// The Swarm task, on a service stream.
     pub task: String,
     /// The replica slot, on a service stream.
@@ -413,6 +415,47 @@ pub async fn tail_since_until_and_driver(test: TestHandle) -> TestResult {
         async |sub| Box::pin(unsupported_driver(&sub)).await,
     )
     .await;
+    test.run("tty_container_lines_come_back_intact", async |sub| {
+        Box::pin(tty_lines(&sub)).await
+    })
+    .await;
+    Ok(())
+}
+
+/// No Go test (finding 59): a TTY container's log, which the engine sends raw, comes back line
+/// for line on stdout, never misread as frame headers.
+async fn tty_lines(sub: &TestHandle) -> TestResult {
+    let (api, container_id, mut stream) = container_logs_setup(
+        sub,
+        "v3-logs-tty",
+        &DeployOpts {
+            cmd: shell("echo tty-first; echo tty-second; sleep 3600"),
+            tty: true,
+            ..DeployOpts::default()
+        },
+        None,
+    )
+    .await?;
+    let stream_id = start_stream(
+        sub,
+        &api,
+        &format!("/api/containers/{container_id}/logs"),
+        Some(&json!({"tail": "all", "follow": false})),
+    )
+    .await?;
+    let (lines, end) = drain_logs_stream(sub, &mut stream, &stream_id, INVENTORY_WAIT).await?;
+    if end.reason != "eof" || !end.code.is_empty() {
+        sub.error(format!("end {end:?}, want reason eof and no code"));
+    }
+    let got: Vec<(&str, &str)> = lines
+        .iter()
+        .map(|line| (line.stream.as_str(), line.line.as_str()))
+        .collect();
+    if got != [("stdout", "tty-first"), ("stdout", "tty-second")] {
+        sub.error(format!(
+            "a TTY container's lines, want tty-first and tty-second on stdout: {got:?}"
+        ));
+    }
     Ok(())
 }
 

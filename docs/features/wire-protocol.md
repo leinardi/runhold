@@ -810,7 +810,10 @@ classification in `failure` and drops the text.
 `"100"`), `follow` (default `"true"`), `timestamps` (default `"true"`), `since` / `until`
 (optional RFC3339 timestamps bounding the range). Server-side validation of these fields
 happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
-`POST /api/services/{id}/logs`) before the `action.request` is dispatched.
+`POST /api/services/{id}/logs`) before the `action.request` is dispatched. The agent reads the
+container's `Config.Tty` before it asks for the log: the engine sends a TTY container's log raw
+and any other multiplexed, and a TTY merges the two pipes, so every raw line reads as `stdout`.
+An inspect that fails fails the request rather than guess a framing.
 
 `servicelogs.start` streams a Swarm service's logs, aggregated across all of its tasks, and takes
 exactly the `logs.start` params with the service ID as `targetId`. It is stopped with `logs.stop`.

@@ -57,6 +57,43 @@ pub(crate) fn held_reply(content_type: &str, body: &[u8]) -> Reply {
 }
 
 pub(crate) const MULTIPLEXED: &str = "application/vnd.docker.multiplexed-stream";
+const RAW: &str = "application/vnd.docker.raw-stream";
+
+/// An engine answering the container's inspect, a TTY one when `tty`, and its log with `logs`.
+fn logs_engine(tty: bool, logs: Reply) -> Engine {
+    Engine::start(&[
+        (
+            &format!("/containers/{CONTAINER}/json"),
+            Reply::ok(&format!(
+                r#"{{"Id":"{CONTAINER}","Config":{{"Tty":{tty}}}}}"#
+            )),
+        ),
+        (&format!("/containers/{CONTAINER}/logs"), logs),
+    ])
+}
+
+/// Every line a container's log stream delivered, as `(stream, line)`, and how it ended.
+async fn container_lines(
+    engine: &Engine,
+) -> (
+    Vec<(String, String)>,
+    Result<(), LogStreamError<Infallible>>,
+) {
+    let mut lines = Vec::new();
+    let outcome = engine
+        .client()
+        .stream_container_logs(
+            &engine.cx(),
+            CONTAINER,
+            &LogStreamOptions::default(),
+            |batch: Vec<LogLine>| {
+                lines.extend(batch.into_iter().map(|line| (line.stream, line.line)));
+                std::future::ready(Ok::<(), Infallible>(()))
+            },
+        )
+        .await;
+    (lines, outcome)
+}
 
 /// A receiver holding `items`, its sender gone.
 fn items_of(items: Vec<LogItem>) -> mpsc::Receiver<LogItem> {
@@ -176,10 +213,7 @@ async fn demux_logs_lines_before_system_error_all_delivered() {
         body.extend(frame(2, format!("err {index}\n").as_bytes()));
     }
     body.extend(frame(3, b"Error grabbing logs: boom\n"));
-    let engine = Engine::start(&[(
-        &format!("/containers/{CONTAINER}/logs"),
-        stream_reply(MULTIPLEXED, &body),
-    )]);
+    let engine = logs_engine(false, stream_reply(MULTIPLEXED, &body));
     let mut count = 0;
     let outcome = engine
         .client()
@@ -204,10 +238,7 @@ async fn demux_logs_lines_before_system_error_all_delivered() {
 /// Go: `TestStreamContainerLogs_CancelledReturnsContextError` (`streamend_internal_test.go`)
 #[tokio::test]
 async fn stream_container_logs_cancelled_returns_context_error() {
-    let engine = Engine::start(&[(
-        &format!("/containers/{CONTAINER}/logs"),
-        held_reply(MULTIPLEXED, &frame(1, b"hello\n")),
-    )]);
+    let engine = logs_engine(false, held_reply(MULTIPLEXED, &frame(1, b"hello\n")));
     let cx = engine.cx();
     let options = LogStreamOptions {
         follow: true,
@@ -293,10 +324,7 @@ async fn wire_pin_container_logs() {
              &until=1767312000.000000000",
         ),
     ] {
-        let engine = Engine::start(&[(
-            &format!("/containers/{CONTAINER}/logs"),
-            stream_reply(MULTIPLEXED, b""),
-        )]);
+        let engine = logs_engine(false, stream_reply(MULTIPLEXED, b""));
         engine
             .client()
             .stream_container_logs(&engine.cx(), CONTAINER, &options, |_: Vec<LogLine>| {
@@ -306,7 +334,10 @@ async fn wire_pin_container_logs() {
             .unwrap();
         assert_eq!(
             engine.sent(),
-            [format!("GET /v1.47/containers/{CONTAINER}/logs?{want}")],
+            [
+                format!("GET /v1.47/containers/{CONTAINER}/json"),
+                format!("GET /v1.47/containers/{CONTAINER}/logs?{want}")
+            ],
             "{name}"
         );
     }
@@ -518,4 +549,62 @@ async fn a_reader_gone_without_an_end_is_an_error() {
         "scan stdout: read stream: unexpected EOF"
     );
     assert_eq!(batches.concat().len(), 1);
+}
+
+/// Finding 59: a TTY container's log is read raw, so its bytes are never taken for frame headers;
+/// every line reads as `stdout`.
+#[tokio::test]
+async fn a_tty_container_log_is_read_raw() {
+    let engine = logs_engine(true, stream_reply(RAW, b"tty one\r\ntty two\nlast"));
+    let (lines, outcome) = container_lines(&engine).await;
+    outcome.unwrap();
+    let want = [
+        ("stdout", "tty one"),
+        ("stdout", "tty two"),
+        ("stdout", "last"),
+    ];
+    assert_eq!(
+        lines,
+        want.map(|(stream, line)| (stream.to_owned(), line.to_owned()))
+    );
+}
+
+/// A container without a TTY is still demultiplexed, its stderr kept apart.
+#[tokio::test]
+async fn a_container_without_a_tty_is_demultiplexed() {
+    let mut body = frame(1, b"out\n");
+    body.extend(frame(2, b"err\n"));
+    let engine = logs_engine(false, stream_reply(MULTIPLEXED, &body));
+    let (lines, outcome) = container_lines(&engine).await;
+    outcome.unwrap();
+    let want = [("stdout", "out"), ("stderr", "err")];
+    assert_eq!(
+        lines,
+        want.map(|(stream, line)| (stream.to_owned(), line.to_owned()))
+    );
+}
+
+/// An inspect that fails fails the request, under the log's context, and asks for no log.
+#[tokio::test]
+async fn a_failed_inspect_fails_the_request() {
+    let engine = Engine::start(&[(
+        &format!("/containers/{CONTAINER}/json"),
+        Reply::error(404, &format!("No such container: {CONTAINER}")),
+    )]);
+    let (lines, outcome) = container_lines(&engine).await;
+    let Err(LogStreamError::Docker(error)) = outcome else {
+        panic!("want the inspect's error, got {outcome:?}")
+    };
+    assert!(lines.is_empty());
+    assert!(error.is_not_found(), "{error}");
+    assert!(
+        error.to_string().starts_with(&format!(
+            "container logs \"{CONTAINER}\": inspect container"
+        )),
+        "{error}"
+    );
+    assert_eq!(
+        engine.sent(),
+        [format!("GET /v1.47/containers/{CONTAINER}/json")]
+    );
 }
