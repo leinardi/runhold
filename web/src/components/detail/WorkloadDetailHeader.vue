@@ -49,6 +49,7 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import HealthPill from '@/components/HealthPill.vue'
+import { workloadImageLabel } from '@/lib/mixedImages'
 
 const props = defineProps<{
   /** The projection, which answers for all three workload kinds. Null until it arrives. */
@@ -87,13 +88,7 @@ const replicaText = computed(
   () => `${props.workload?.replicasRunning ?? 0}/${props.workload?.replicasDesired ?? 0}`,
 )
 
-// Mixed images have no single reference to name, so the header says how many are in play instead of
-// picking one of them.
-const imageLabel = computed(() =>
-  props.workload?.imageState === 'mixed'
-    ? t('workloads.card.mixedImages', { count: props.workload.imageRefs?.length ?? 0 })
-    : props.workload?.imageRef ?? '',
-)
+const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.workload, t) : ''))
 </script>
 
 <template>

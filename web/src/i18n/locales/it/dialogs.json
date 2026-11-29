@@ -51,6 +51,7 @@
       "reference": "riferimento",
       "unchanged": "— invariato",
       "resolvedAtExecution": "Il digest target più recente verrà risolto dal registry al momento dell'esecuzione.",
+      "atExecution": "all'esecuzione",
       "taskCount": "{count} task",
       "taskCountOnNodes": "{count} task su {nodes}",
       "willHappen": "Runhold applica il digest risolto ed esegue un riavvio progressivo di {count} task.",

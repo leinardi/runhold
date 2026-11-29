@@ -51,6 +51,7 @@
       "reference": "reference",
       "unchanged": "— unchanged",
       "resolvedAtExecution": "Latest target digest will be resolved from the registry at execution.",
+      "atExecution": "at execution",
       "taskCount": "{count} task | {count} tasks",
       "taskCountOnNodes": "{count} task on {nodes} | {count} tasks on {nodes}",
       "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task. | Runhold applies the resolved digest and performs a rolling restart of {count} tasks.",

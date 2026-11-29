@@ -14,6 +14,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Service } from '@/api/services'
 import { makeService, makeWorkload } from '@/test/fixtures'
 import { mountWithI18n } from '@/test/mount'
+import { formatDigest } from '@/lib/digest'
 import DigestRefreshDialog from './DigestRefreshDialog.vue'
 import ConfirmDialog from './confirm/ConfirmDialog.vue'
 import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
@@ -72,7 +73,9 @@ describe('DigestRefreshDialog', () => {
     expect(document.querySelector('.md-note')).toBeNull()
   })
 
-  it('uses running digest and one-run policy copy when force target is not cached', async () => {
+  // QA-158: with no cached registry answer, the running digest was labelled Resolved beside a note
+  // saying the target is resolved at execution. The Resolved row now says so itself.
+  it('says the target is resolved at execution, with one-run policy copy, when not cached', async () => {
     const wrapper = await mountDialog(true, {
       ...service,
       imageRef: 'registry.example/api:1.2.3',
@@ -86,7 +89,8 @@ describe('DigestRefreshDialog', () => {
     expect(document.querySelector('.md-note')?.textContent).toContain('This run only:')
     expect(document.querySelector('.md-note')?.textContent).toContain('the standing policy is not changed')
     expect(document.querySelector('.modal')?.getAttribute('data-variant')).toBe('preflight')
-    expect(text()).not.toContain('Resolved —')
+    const rows = [...document.querySelectorAll('.pf-diff .digline')].map((row) => row.textContent?.replace(/\s+/g, ' ').trim())
+    expect(rows).toEqual([`Running${formatDigest(service.imageDigest)}`, 'Resolved at execution'])
     expect(text()).toContain('Latest target digest will be resolved from the registry at execution.')
     expect(document.querySelector('.hash.diff')).not.toBeNull()
     expect(document.querySelector('.hash.same')).toBeNull()

@@ -29,6 +29,7 @@ import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import Section from '@/components/detail/Section.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { workloadImageLabel } from '@/lib/mixedImages'
 
 const props = defineProps<{
   nodeId: string
@@ -84,11 +85,8 @@ const nodeWorkloads = computed(() =>
   [...(workloadsData.value?.items ?? [])].sort((left, right) => qualifiedName(left).localeCompare(qualifiedName(right))),
 )
 
-// Mixed images have no single reference to show, so the cell says so, as the workload card does.
 function imageLabel(workload: Workload): string {
-  return workload.imageState === 'mixed'
-    ? t('workloads.card.mixedImages', { count: workload.imageRefs?.length ?? 0 })
-    : workload.imageRef
+  return workloadImageLabel(workload, t)
 }
 
 // What a screen reader hears for the row: the project with a Compose service, as the cell shows it.

@@ -52,6 +52,7 @@ import ConditionBadge from './ConditionBadge.vue'
 import HealthPill from './HealthPill.vue'
 import NodeChip from './NodeChip.vue'
 import WorkloadCardDialogs from './WorkloadCardDialogs.vue'
+import { workloadImageLabel } from '@/lib/mixedImages'
 
 // This component renders the card and the dialogs it opens as siblings, so Vue has no single root
 // to hand a parent's attributes to and silently drops them. The list pages address a card by
@@ -92,13 +93,7 @@ const subLine = computed(() => t('workloads.card.replicas', {
 // The rollout in flight over the replica-derived status, agreeing with the tier the card sorts in.
 const computedStatus = computed(() => workloadBadgeStatus(props.workload))
 
-// Mixed images have no single reference to show. Reporting one of them would be a confident answer
-// to a question with no answer, so the card says so instead.
-const imageLabel = computed(() =>
-  props.workload.imageState === 'mixed'
-    ? t('workloads.card.mixedImages', { count: props.workload.imageRefs?.length ?? 0 })
-    : props.workload.imageRef,
-)
+const imageLabel = computed(() => workloadImageLabel(props.workload, t))
 
 // Shared with the detail page (lib/forceRefresh.ts) so both overflows offer the override for the
 // same states and hide it where forcing cannot do anything — mixed images included.

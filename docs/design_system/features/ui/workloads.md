@@ -267,6 +267,10 @@ because a publisher may re-push the same tag.
 | **Refresh digest** | Re-resolves the declared tag to the digest the registry serves **now** and redeploys. Offered when policy already permits it, so it is a plain primary action. | Possibly |
 | **Force refresh against policy** | The same re-resolve and redeploy, but run **against a standing policy that declines to do it** — a semver-pinned or monitor-only workload. A one-time override. | Possibly |
 
+Its preflight compares **Running** with **Resolved**. Resolved is only ever the registry's answer:
+with none cached it reads "at execution", beside the note that the target is resolved from the
+registry when the run starts, never the running digest under the Resolved label (QA-158).
+
 What "override" does and does not mean: it applies to **that run only**. The declared IaC is not
 edited and the standing policy is not changed, so the next scheduled check behaves exactly as
 before. That is why it is a runtime action rather than a configuration change — and why it still
@@ -391,7 +395,7 @@ its own grid, built from its backing containers rather than from a service:
 
 | Section | Container-backed workload |
 | --- | --- |
-| Image & update | The workload's image, or every image in play when the instances disagree, plus the server's reason when a digest refresh is unavailable |
+| Image & update | The workload's image, or every image in play when the instances disagree, plus the server's reason when a digest refresh is unavailable. That reason is said once, with no in-card Refresh digest, and a published digest then reads "Same reference, new digest published." rather than offering what nothing can apply (QA-192). A mixed workload's "N different images" counts its digests, so one reference at two digests mid-refresh is two (QA-190) |
 | Identity & ownership | Compose project and service, or the container name; ownership; a copyable container ID |
 | Placement | The nodes its instances run on |
 | Runtime resources | Ports, networks and mounts from **one** instance, named in the section — inspecting every backing container would fan a request per instance out on each page load. CPU and memory are sampled per container by Container Detail, which the instance rows link to |

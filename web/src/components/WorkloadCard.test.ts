@@ -652,6 +652,21 @@ describe('WorkloadCard mixed images', () => {
 
     expect(wrapper.find('.img').text()).toBe('2 different images')
   })
+
+  // QA-190: mid-refresh a Compose service ran one reference at two digests, and read "1 different
+  // images"; the count is of the images, by digest.
+  it('counts one reference at two digests as two images', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(withWorkload({
+      imageRef: '',
+      imageState: 'mixed',
+      imageRefs: ['nginx:1.27'],
+      imageDigests: ['sha256:aaaa', 'sha256:bbbb'],
+    }))
+
+    expect(wrapper.find('.img').text()).toBe('2 different images')
+  })
 })
 
 function refreshDigestButton(wrapper: VueWrapper) {

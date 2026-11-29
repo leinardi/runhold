@@ -318,6 +318,7 @@
       "updateNote": {
         "current": "Running digest matches the declared reference.",
         "available": "Digest refresh available · same reference, new digest. Runhold can apply this.",
+        "availableBlocked": "Same reference, new digest published.",
         "majorAvailable": "Informational only: automatic major upgrades are disabled. Update your IaC to adopt.",
         "semverPinned": "Semver-pinned tag; automatic refresh disabled by policy.",
         "pinned": "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it.",

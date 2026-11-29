@@ -65,6 +65,17 @@ describe('ImageUpdatePanel', () => {
     expect(wrapper.find('.spec-note').text()).toBe('Unavailable — nothing declares a standalone container')
   })
 
+  // QA-192: a standalone container with an update read "… Runhold can apply this" beside the reason
+  // nothing can, and the reason printed twice (the in-card button's tip and the note).
+  it('offers no refresh, and says why once, when nothing can apply the update', () => {
+    const reason = 'Unavailable — nothing declares a standalone container'
+    const wrapper = mountPanel({ updateState: 'update-available', refreshUnavailable: reason, refresh: { disabled: true, reason } })
+
+    expect(wrapper.find('.um').text()).toBe('Same reference, new digest published.')
+    expect(wrapper.findAll('button').some(b => b.text() === 'Refresh digest')).toBe(false)
+    expect(wrapper.text().split(reason)).toHaveLength(2)
+  })
+
   it('says a registry failure in its own words, not as a missing state', () => {
     expect(mountPanel({ updateState: 'auth-failed', reason: null }).find('.um').text())
       .toBe('Couldn\'t authenticate to the registry to check for updates.')

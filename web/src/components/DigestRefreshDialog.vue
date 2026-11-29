@@ -55,7 +55,9 @@ const confirmLabel = computed(() => props.force
   ? t('workloads.dialog.forceRefreshConfirm')
   : t('workloads.dialog.refreshConfirm'))
 const resolvedCached = computed(() => !!props.service?.remoteDigest)
-const resolvedDigest = computed(() => props.service?.remoteDigest ?? props.service?.imageDigest)
+// Only the registry's answer is a resolved digest. With none cached the row says it is resolved at
+// execution, rather than labelling the running digest Resolved (QA-158).
+const resolvedDigest = computed(() => props.service?.remoteDigest)
 const digestsMatch = computed(() => resolvedCached.value && !!props.service?.imageDigest
   && props.service.imageDigest === resolvedDigest.value)
 const usedBy = computed(() => props.nodeNames.length
@@ -77,7 +79,7 @@ const preflight = computed<PreflightRows>(() => ({
   protectedLabels: protectedLabels.value,
   diff: {
     from: formatDigest(props.service?.imageDigest),
-    to: formatDigest(resolvedDigest.value),
+    to: resolvedCached.value ? formatDigest(resolvedDigest.value) : t('dialogs.digestRefresh.atExecution'),
     same: digestsMatch.value,
     reference: props.service?.imageRef ?? '—',
     note: resolvedCached.value ? undefined : t('dialogs.digestRefresh.resolvedAtExecution'),

@@ -318,6 +318,7 @@
       "updateNote": {
         "current": "Il digest in esecuzione coincide con il riferimento dichiarato.",
         "available": "Aggiornamento del digest disponibile · stesso riferimento, nuovo digest. Runhold può applicarlo.",
+        "availableBlocked": "Stesso riferimento, nuovo digest pubblicato.",
         "majorAvailable": "Solo informativo: gli upgrade major automatici sono disabilitati. Aggiorna il tuo IaC per adottarlo.",
         "semverPinned": "Tag con semver fissato; aggiornamento automatico disabilitato dalla policy.",
         "pinned": "Immagine fissata a un digest immutabile: non esiste un digest con lo stesso riferimento a cui aggiornare. Modifica il digest fissato nel tuo IaC per cambiarlo.",

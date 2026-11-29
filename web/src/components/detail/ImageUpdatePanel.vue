@@ -88,6 +88,9 @@ const notes = computed<Record<string, string>>(() => ({
 
 const note = computed(() => {
   const state = props.updateState ?? ''
+  // Nothing Runhold can run applies it here (a standalone container, a blocked Compose refresh), so
+  // the note does not offer it; the reason below says why, once (QA-192).
+  if (state === 'update-available' && props.refreshUnavailable) return t('workloads.detail.updateNote.availableBlocked')
   if (REGISTRY_FAILURES.has(state)) return props.reason || t('workloads.detail.updateNote.checkFailed')
 
   return notes.value[state] ?? props.reason ?? ''
@@ -217,7 +220,7 @@ const candidates = computed(() =>
       </div>
     </div>
     <ActionBtn
-      v-if="available"
+      v-if="available && !refreshUnavailable"
       :icon="RefreshCw"
       :label="t('workloads.detail.action.refreshDigest')"
       primary
