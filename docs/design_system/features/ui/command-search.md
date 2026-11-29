@@ -55,7 +55,11 @@ Candidate groups:
 - `Resources` — networks, volumes, configs, secrets, images, digests, and labels once those list and
   inspect endpoints are loaded.
 - `Actions` — global and contextual actions derived from the same action definitions used by row,
-  card, and detail-page action bars.
+  card, and detail-page action bars. The one global action, for an admin, is **Refresh images
+  (re-check all)**: the scheduled image check run now, every image with its release pass. It opens
+  a confirmation on the Images tab, and its toast counts in images, each once however many
+  workloads run it, what was checked, what has an update and what failed, any registry failure
+  included.
 - `Recent events` — audit and runtime events once event data is loaded.
 - `Maintenance` — configured jobs, manual triggers, prune previews, and digest-refresh opportunities
   once scheduler and maintenance reports exist. A refresh opportunity is a Swarm service or a

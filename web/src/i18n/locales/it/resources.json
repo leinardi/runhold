@@ -56,6 +56,11 @@
       }
     },
     "images": {
+      "checkAll": {
+        "title": "Ricontrollare ogni immagine per aggiornamenti?",
+        "description": "Runhold chiede al registry di ogni immagine il digest e la release correnti, per ogni servizio e container, come fa il controllo pianificato. Nulla di ciò che è in esecuzione viene modificato.",
+        "confirm": "Ricontrolla le immagini"
+      },
       "col": {
         "imageRef": "Riferimento",
         "registry": "Registry",

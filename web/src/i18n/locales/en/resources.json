@@ -56,6 +56,11 @@
       }
     },
     "images": {
+      "checkAll": {
+        "title": "Re-check every image for updates?",
+        "description": "Runhold asks each image's registry for its current digest and release, for every service and container, as the scheduled check does. Nothing that runs is changed.",
+        "confirm": "Re-check images"
+      },
       "col": {
         "imageRef": "Reference",
         "registry": "Registry",

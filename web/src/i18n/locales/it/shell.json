@@ -178,6 +178,7 @@
         "runNow": "Esegui {name} ora",
         "dryRun": "Prova (dry run) {name}",
         "refreshOpportunity": "Aggiorna il digest — {name}",
+        "checkAllImages": "Aggiorna le immagini (ricontrolla tutte)",
         "allAgentsOffline": "Tutti gli agent sono offline — azione non disponibile"
       },
       "action": {

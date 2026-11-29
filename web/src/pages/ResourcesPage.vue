@@ -45,6 +45,8 @@ import PageHead from '@/components/PageHead.vue'
 import { useResourceRemoval } from '@/composables/useResourceRemoval'
 import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
 import { useSession } from '@/composables/useSession'
+import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
+import CheckAllImagesDialog from '@/components/resources/CheckAllImagesDialog.vue'
 import { sortResourceRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import {
@@ -70,7 +72,7 @@ import ResourceTabs from '@/components/resources/ResourceTabs.vue'
 const { t } = useI18n()
 const queryClient = useQueryClient()
 const toast = useToast()
-const { isAdmin } = useSession()
+const { isAdmin, isSessionPending } = useSession()
 const removal = useResourceRemoval()
 
 const route = useRoute()
@@ -159,6 +161,12 @@ function settleCheck(imageRef: string, ok: boolean) {
     doneTimers.delete(imageRef)
   }, DONE_LINGER_MS))
 }
+
+// The palette's Re-check all images lands here (Q-3); the sweep is the admin's, as its route is.
+const checkAllOpen = ref(false)
+useDeepLinkActions().watchConfirmAction(['check-all'], () => !isSessionPending.value, () => {
+  checkAllOpen.value = isAdmin.value
+})
 
 async function handleRecheckImage(imageRef: string) {
   if (checkStates.value[imageRef]) return
@@ -519,6 +527,10 @@ function kindNoun(kind: ResourceKind): string {
     :can-override="isAdmin"
     @confirm="removal.confirm"
     @cancel="removal.close"
+  />
+  <CheckAllImagesDialog
+    :open="checkAllOpen"
+    @close="checkAllOpen = false"
   />
 </template>
 

@@ -33,7 +33,6 @@ import {
   Trash2,
   Play,
   Search,
-  RefreshCw,
   Activity,
 } from '@lucide/vue'
 import { serviceKeys, listServices, type Service } from '@/api/services'
@@ -47,6 +46,7 @@ import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable, jobNeedsConfirm } from '@/lib/maintenanceOutcome'
 import { navigationCandidates } from './commandNavigation'
 import { swarmWorkloadCandidate, useCommandWorkloads } from './commandWorkloads'
+import { checkAllImagesCandidate, refreshOpportunityCandidates } from './commandImages'
 import { isAgentUnreachable } from './useAgentReachability'
 import {
   actionReasonText,
@@ -233,19 +233,6 @@ function jobCandidates(job: Job, offlineReason: string | undefined, canTrigger: 
   return [open, jobRunCandidate(job, offlineReason, t), jobDryRunCandidate(job, offlineReason, t)]
 }
 
-function refreshOpportunityCandidate(serviceId: string, name: string, img: Image, offlineReason: string | undefined, t: Translate): CommandCandidate {
-  const base = {
-    id: `refresh-opportunity-${serviceId}-${img.imageRef}`,
-    group: 'maintenance' as const,
-    label: t('shell.commandPalette.maintenanceJob.refreshOpportunity', { name }),
-    hint: img.imageRef,
-    icon: RefreshCw,
-  }
-  return offlineReason
-    ? { ...base, blockedReason: offlineReason }
-    : { ...base, danger: true, route: `/workloads/${serviceId}?confirm=refresh-digest` }
-}
-
 function actionCandidate<TTarget, TCtx>(
   id: string,
   basePath: string,
@@ -288,21 +275,6 @@ function nodeActionCandidates(n: { nodeId: string; hostname: string }, ctx: Node
   return nodeActions.map((def) =>
     actionCandidate(`action-node-${def.id}-${n.nodeId}`, `/nodes/${n.nodeId}`, n.hostname, def, { nodeId: n.nodeId, hostname: n.hostname }, ctx, t),
   )
-}
-
-// One candidate per (eligible image, service using it) — a service can appear more than
-// once if it shares an update-available image tag with another service.
-function refreshOpportunityCandidates(
-  images: Image[],
-  serviceNames: Map<string, string>,
-  offlineReason: string | undefined,
-  t: Translate,
-): CommandCandidate[] {
-  return images
-    .filter((img) => img.updateState === 'update-available')
-    .flatMap((img) => img.usedByServices.map((serviceId) => ({ serviceId, name: serviceNames.get(serviceId), img })))
-    .filter((entry): entry is { serviceId: string; name: string; img: Image } => !!entry.name)
-    .map((entry) => refreshOpportunityCandidate(entry.serviceId, entry.name, entry.img, offlineReason, t))
 }
 
 // Candidate registry backing the command palette (docs/design_system/features/ui/command-search.md).
@@ -416,7 +388,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
       return nodeActionCandidates({ nodeId: n.nodeId, hostname: n.hostname }, ctx, t)
     })
 
-    return [...workloadItems, ...containerItems, ...nodeItems]
+    return [...(isAdmin.value ? [checkAllImagesCandidate(t)] : []), ...workloadItems, ...containerItems, ...nodeItems]
   })
 
   const maintenanceCandidates = computed<CommandCandidate[]>(() => {

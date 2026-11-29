@@ -66,6 +66,7 @@ export {
 } from './adapter/resources'
 export {
   listImagesData,
+  demoImageSweepData,
   listImageRefreshHistoryData,
   listFailedRefreshHistoryData,
 } from './adapter/images'

@@ -21,7 +21,6 @@ import { apiFetch } from './client'
 import type { components } from './types.gen'
 
 export type Image = components['schemas']['Image']
-// fallow-ignore-next-line unused-type
 export type ImageCheckSummary = components['schemas']['ImageCheckSummary']
 export type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 

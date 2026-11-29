@@ -179,6 +179,19 @@ describe('useCommandRegistry', () => {
     expect(mountRegistry(ref(true)).candidates.some((c) => c.id === 'refresh-opportunity-cmp_x')).toBe(false)
   })
 
+  // Q-3: the full image re-check opens the Images tab's confirmation, for an admin only.
+  it('offers an admin the re-check of every image, and a viewer nothing', () => {
+    sessionMocks.isAdmin.value = true
+    expect(mountRegistry(ref(true)).candidates.find((c) => c.id === 'images-check-all')).toMatchObject({
+      group: 'actions',
+      label: 'Refresh images (re-check all)',
+      route: '/resources/images?confirm=check-all',
+    })
+
+    sessionMocks.isAdmin.value = false
+    expect(mountRegistry(ref(true)).candidates.some((c) => c.id === 'images-check-all')).toBe(false)
+  })
+
   it('gates every list query on the active ref so idle pages pay no fetches', () => {
     const active = ref(false)
     mountRegistry(active)

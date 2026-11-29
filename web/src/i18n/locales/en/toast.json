@@ -41,7 +41,9 @@
       "recheckError": "Image check failed",
       "recheckFailedFor": "Check failed for {ref}",
       "recheckFailedDetail": "{reason} — Runhold can't see whether an update exists.",
-      "registrySettings": "Registry settings"
+      "registrySettings": "Registry settings",
+      "checkAllDone": "Checked {checked} images: {updates} with an update, {failed} failed",
+      "checkAllError": "The image check did not run"
     },
     "node": {
       "pruneStarted": "Pruning {name}"

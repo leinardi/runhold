@@ -128,7 +128,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/images$/, () => adapter.listImagesData()],
   ['GET', /^\/api\/images\/refresh-history\/failed$/, () => adapter.listFailedRefreshHistoryData()],
   ['GET', /^\/api\/images\/([^/]+)\/refresh-history$/, m => adapter.listImageRefreshHistoryData(m[1])],
-  ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
+  ['POST', /^\/api\/images\/check$/, (_m, _p, body) => (body === undefined ? adapter.demoImageSweepData() : adapter.demoActionData())],
   // Terminal sessions
   ['GET', /^\/api\/terminal\/sessions$/, () => adapter.listTerminalSessionsData()],
   ['DELETE', /^\/api\/terminal\/sessions\/([^/]+)$/, () => null],

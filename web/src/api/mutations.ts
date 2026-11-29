@@ -19,6 +19,7 @@
 
 import { apiFetch } from './client'
 import type { components, paths } from './types.gen'
+import type { ImageCheckSummary } from './images'
 import type { MaintenanceRun, NodePrunePlan } from './maintenance'
 
 export type ActionAccepted = components['schemas']['ActionAccepted']
@@ -141,6 +142,15 @@ export function refreshWorkloadDigest(workloadId: string): Promise<ComposeRefres
 // fallow-ignore-next-line unused-export
 export function checkService(serviceId: string): Promise<ImageCheckResult> {
   return apiFetch<ImageCheckResult>(`/api/services/${serviceId}/check`, { method: 'POST' })
+}
+
+/**
+ * The full sweep: every service's and container's image, with the release pass and the registry
+ * diagnostics, as the scheduled check runs it. Bodyless, which is what makes it the sweep rather than
+ * one reference's check (Q-3).
+ */
+export function checkAllImages(): Promise<ImageCheckSummary> {
+  return apiFetch<ImageCheckSummary>('/api/images/check', { method: 'POST' })
 }
 
 export function checkImage(imageRef: string): Promise<ImageCheckResult[]> {

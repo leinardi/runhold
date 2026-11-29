@@ -18,6 +18,7 @@
  */
 
 import { relativeToISO } from '../time'
+import type { components } from '@/api/types.gen'
 import type { DLImageEntry } from '../dataset'
 import { DL } from '../dataset'
 import { demoConsumers, overlayRelease, parseSize, type Image, type RefreshHistoryList } from './mappers'
@@ -85,6 +86,30 @@ const ALL_IMAGES: Image[] = DL.resources.images.map(toImage)
 
 export function listImagesData(): { items: Image[]; total: number } {
   return { items: ALL_IMAGES, total: ALL_IMAGES.length }
+}
+
+// A bodyless check is the full sweep (Q-3): one result per demo image as it stands, and the
+// counters as the controller's check_all counts them, so the palette's Refresh images reads like the
+// real one rather than "0 checked".
+export function demoImageSweepData(): components['schemas']['ImageCheckSummary'] {
+  const results = ALL_IMAGES.map((img) => ({
+    serviceId: img.usedByServices[0] ?? '',
+    serviceName: '',
+    imageRef: img.imageRef,
+    updateState: img.updateState as components['schemas']['ImageCheckResult']['updateState'],
+    policySource: 'default' as const,
+  }))
+  const count = (...states: string[]) => results.filter((result) => states.includes(result.updateState)).length
+
+  return {
+    checked: results.length,
+    current: count('current'),
+    updateAvailable: count('update-available'),
+    authFailed: count('auth-failed'),
+    pinned: count('pinned', 'semver-pinned'),
+    monitor: count('monitor'),
+    results,
+  }
 }
 
 // The runs of every workload on this reference, newest first.

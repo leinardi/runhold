@@ -41,7 +41,9 @@
       "recheckError": "Controllo immagini non riuscito",
       "recheckFailedFor": "Controllo non riuscito per {ref}",
       "recheckFailedDetail": "{reason} — Runhold non può sapere se esiste un aggiornamento.",
-      "registrySettings": "Impostazioni dei registry"
+      "registrySettings": "Impostazioni dei registry",
+      "checkAllDone": "Controllate {checked} immagini: {updates} con un aggiornamento, {failed} non riuscite",
+      "checkAllError": "Il controllo delle immagini non è stato eseguito"
     },
     "node": {
       "pruneStarted": "Prune di {name} in corso"

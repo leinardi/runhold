@@ -79,7 +79,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
 const sessionState = vi.hoisted(() => ({ admin: true }))
 
 vi.mock('@/composables/useSession', () => ({
-  useSession: () => ({ isAdmin: computed(() => sessionState.admin) }),
+  useSession: () => ({ isAdmin: computed(() => sessionState.admin), isSessionPending: computed(() => false) }),
 }))
 
 vi.mock('@/api/mutations', () => ({
@@ -228,6 +228,24 @@ describe('ResourcesPage routing', () => {
     await flushPromises()
 
     expect(urlOf(router)).toBe('/resources/networks?q=net&dir=asc')
+  })
+
+  // Q-3: the palette's Re-check all images lands on the Images tab and opens its confirmation, for
+  // an admin; the link is consumed either way.
+  it('opens the re-check-all confirmation from its deep link, for an admin only', async () => {
+    sessionState.admin = true
+    const admin = await mountPage(true, '/resources/images?confirm=check-all')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Re-check every image for updates?')
+    expect(urlOf(router)).toBe('/resources/images')
+    admin.unmount()
+
+    sessionState.admin = false
+    const viewer = await mountPage(true, '/resources/images?confirm=check-all')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Re-check every image for updates?')
+    expect(urlOf(router)).toBe('/resources/images')
+    viewer.unmount()
   })
 
   it('pushes a resource route when clicking the Configs tab', async () => {
