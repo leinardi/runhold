@@ -35,8 +35,11 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/workloads', name: 'workloads', params: {} }),
 }))
 
+// The active reads a refresh finds afterwards; none by default, so a refresh finds nothing failed.
+let activeQueries: { state: { status: string; errorUpdatedAt: number; error: unknown } }[] = []
+const queryCache = { getAll: () => [], findAll: () => activeQueries, subscribe: () => () => {} }
 vi.mock('@tanstack/vue-query', () => ({
-  useQueryClient: () => ({ invalidateQueries }),
+  useQueryClient: () => ({ invalidateQueries, getQueryCache: () => queryCache }),
 }))
 
 const refreshControllerStatus = vi.hoisted(() => vi.fn())
@@ -63,10 +66,8 @@ vi.mock('@/composables/useTheme', () => ({
   useTheme: () => ({ theme: ref('system'), setTheme: vi.fn() }),
 }))
 
-vi.mock('@/composables/useToast', async () => {
-  const { toastSpies } = await import('@/test/mocks')
-  return { useToast: () => toastSpies() }
-})
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('@/composables/useToast', () => ({ useToast: () => toast }))
 
 
 const session = vi.hoisted(() => ({
@@ -112,8 +113,25 @@ const stubs = {
 describe('Topbar refresh button', () => {
   beforeEach(() => {
     invalidateQueries.mockClear()
+    toast.success.mockClear()
+    toast.error.mockClear()
+    activeQueries = []
     isUnreachable.value = false
     connectionState.value = 'connected'
+  })
+
+  // QA-166: invalidateQueries resolves even when every refetch failed, which once toasted "In sync
+  // with the controller" on a console that had loaded nothing.
+  it('says the refresh failed, not that it is in sync, when the reads failed', async () => {
+    activeQueries = [{ state: { status: 'error', errorUpdatedAt: Number.MAX_SAFE_INTEGER, error: new Error('Sign-in required') } }]
+    const wrapper = mountWithI18n(Topbar, { stubs })
+
+    await wrapper.get('button[aria-label*="Refresh backend data"]').trigger('click')
+    await flushPromises()
+
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Refresh failed', { description: '1 of 1 reads failed: Sign-in required' })
+    expect(wrapper.get('button[aria-label*="Refresh backend data"]').attributes('aria-label')).toContain('nothing loaded yet')
   })
 
   // The configs and secrets resync is by design (QA round 2): the tooltip says what Refresh reads,
@@ -277,6 +295,8 @@ describe('Topbar health indicator states', () => {
   // the same computation rather than two that drift apart.
   it('hands the popover the freshness the refresh tooltip shows', async () => {
     const wrapper = mountWithI18n(Topbar, { stubs })
+    await wrapper.get('button[aria-label*="Refresh backend data"]').trigger('click')
+    await flushPromises()
 
     await wrapper.get('button.topbar__health').trigger('click')
     await flushPromises()

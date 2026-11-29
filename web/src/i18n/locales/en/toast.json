@@ -31,7 +31,10 @@
     },
     "data": {
       "refreshed": "Data refreshed",
-      "inSync": "In sync with the controller."
+      "inSync": "In sync with the controller.",
+      "refreshFailed": "Refresh failed",
+      "refreshFailedDetail": "{failed} of {total} reads failed: {reason}",
+      "refreshFailedUnknown": "the controller did not answer"
     },
     "images": {
       "recheckDone": "Image check complete — {count} service checked | Image check complete — {count} services checked",

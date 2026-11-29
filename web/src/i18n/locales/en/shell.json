@@ -41,6 +41,7 @@
         "never": "never",
         "cachedData": "Cached data",
         "updated": "Updated {freshness}",
+        "notLoaded": "Nothing has loaded yet",
         "agents": "Agents",
         "agentCounts": "{online} online · {degraded} degraded · {offline} offline of {total}",
         "agentsRevoked": "{n} revoked, outside the counts above",
@@ -58,7 +59,9 @@
         "unknown": "unknown"
       },
       "refreshTitle": "Re-read the controller (updated {freshness}). Configs and secrets made outside Runhold appear within about 5 minutes.",
+      "refreshTitleNever": "Re-read the controller (nothing has loaded yet). Configs and secrets made outside Runhold appear within about 5 minutes.",
       "refreshAriaLabel": "Refresh backend data, last updated {freshness}",
+      "refreshAriaLabelNever": "Refresh backend data, nothing loaded yet",
       "refreshing": "Refreshing…",
       "refreshingAriaLabel": "Refreshing data",
       "controllerUnreachableTitle": "Controller unreachable — can't refresh",

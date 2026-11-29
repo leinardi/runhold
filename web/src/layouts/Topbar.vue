@@ -19,10 +19,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useIntervalFn, useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQueryClient } from '@tanstack/vue-query'
 import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
 import { MOBILE_NAV_ID, useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
@@ -32,7 +30,7 @@ import ControllerStatusPopover from '@/components/ControllerStatusPopover.vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import { refreshControllerStatus } from '@/composables/useControllerProbe'
 import { useTheme, type Theme } from '@/composables/useTheme'
-import { useToast } from '@/composables/useToast'
+import { useDataRefresh } from '@/composables/useDataRefresh'
 import { isRuntimePanelOpen } from '@/composables/useRuntimePanel'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
@@ -45,40 +43,12 @@ const THEME_META: Record<Theme, { icon: typeof Monitor }> = {
 }
 
 const route = useRoute()
-const queryClient = useQueryClient()
-const toast = useToast()
 const { mobileOpen, toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { connectionState, isUnreachable } = useConnectionState()
 const { theme, setTheme } = useTheme()
 
-const refreshing = ref(false)
-const lastRefresh = ref(Date.now())
-const clock = ref(Date.now())
-
-const { pause: pauseClock, resume: resumeClock } = useIntervalFn(() => {
-  clock.value = Date.now()
-}, 20_000)
-
-useEventListener(document, 'visibilitychange', () => {
-  if (document.hidden) {
-    pauseClock()
-  } else {
-    clock.value = Date.now()
-    resumeClock()
-  }
-})
-
-// One freshness answer for the refresh tooltip and the popover's Cached data line, never two.
-const freshness = computed(() => {
-  const s = Math.max(0, Math.round((clock.value - lastRefresh.value) / 1000))
-  if (s < 45) return t('connection.freshness.justNow')
-
-  const m = Math.round(s / 60)
-  if (m < 60) return t('connection.freshness.minutes', { n: m })
-
-  return t('connection.freshness.hours', { n: Math.round(m / 60) })
-})
+const { refreshing, freshness, refresh } = useDataRefresh()
 
 const statusOpen = ref(false)
 
@@ -100,11 +70,13 @@ const showRefresh = computed(() => !route.path.startsWith('/settings') && !isRun
 const refreshTitle = computed(() => {
   if (isUnreachable.value) return t('shell.topbar.controllerUnreachableTitle')
   if (refreshing.value) return t('shell.topbar.refreshing')
+  if (freshness.value === null) return t('shell.topbar.refreshTitleNever')
   return t('shell.topbar.refreshTitle', { freshness: freshness.value })
 })
 
 const refreshAriaLabel = computed(() => {
   if (refreshing.value) return t('shell.topbar.refreshingAriaLabel')
+  if (freshness.value === null) return t('shell.topbar.refreshAriaLabelNever')
   return t('shell.topbar.refreshAriaLabel', { freshness: freshness.value })
 })
 
@@ -112,16 +84,8 @@ async function refreshData() {
   // Only unreachability disables a refresh (D7): a paused stream is exactly when an operator wants
   // to fetch by hand, and disabling the button there removes the one control that still works.
   if (isUnreachable.value || refreshing.value) return
-  refreshing.value = true
-  try {
-    refreshControllerStatus()
-    await queryClient.invalidateQueries()
-    lastRefresh.value = Date.now()
-    clock.value = lastRefresh.value
-    toast.success(t('toast.data.refreshed'), { description: t('toast.data.inSync') })
-  } finally {
-    refreshing.value = false
-  }
+  refreshControllerStatus()
+  await refresh()
 }
 
 const themeMeta = computed(() => THEME_META[theme.value])

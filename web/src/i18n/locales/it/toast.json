@@ -31,7 +31,10 @@
     },
     "data": {
       "refreshed": "Dati aggiornati",
-      "inSync": "In sincronia con il controller."
+      "inSync": "In sincronia con il controller.",
+      "refreshFailed": "Aggiornamento non riuscito",
+      "refreshFailedDetail": "{failed} letture su {total} non riuscite: {reason}",
+      "refreshFailedUnknown": "il controller non ha risposto"
     },
     "images": {
       "recheckDone": "Controllo immagini completato — {count} servizio controllato | Controllo immagini completato — {count} servizi controllati",

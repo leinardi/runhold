@@ -236,7 +236,10 @@ The button is disabled (and shows a tooltip) in two situations:
 
 On success a toast notifies the operator that data is in sync. The freshness label in the tooltip
 resets to "just now" and then ages in 20 s increments without triggering a full re-render of the
-shell.
+shell. A refresh with any read that failed is not a success: an error toast says how many of the
+page's reads failed and why the first one did, and the freshness keeps the age of the data on
+screen. The freshness starts at the first read that succeeds, so a console that has loaded nothing
+says so instead of "just now".
 
 ### Agent-offline banner
 

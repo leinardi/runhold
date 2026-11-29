@@ -36,8 +36,8 @@ import RetryCountdown from './RetryCountdown.vue'
 
 defineProps<{
   // The freshness the refresh button already shows. Passed in rather than recomputed so the two
-  // cannot disagree about how old the data on screen is.
-  freshness: string
+  // cannot disagree about how old the data on screen is. Null until something has loaded.
+  freshness: string | null
 }>()
 
 const { t } = useI18n()
@@ -182,7 +182,7 @@ const lastScan = useRelativeTime(() => {
         {{ t('shell.topbar.status.cachedData') }}
       </h3>
       <p class="ctrl-pop__line">
-        {{ t('shell.topbar.status.updated', { freshness }) }}
+        {{ freshness === null ? t('shell.topbar.status.notLoaded') : t('shell.topbar.status.updated', { freshness }) }}
       </p>
     </section>
 
