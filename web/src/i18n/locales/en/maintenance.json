@@ -100,6 +100,9 @@
       "computing": "Computing preview…",
       "error": "Failed to compute dry-run preview.",
       "blast": "Would refresh {would} of {scanned} scanned services",
+      "skipped": "{n} skipped: {reasons}",
+      "skippedNoReasons": "{n} skipped",
+      "noReason": "no reason given",
       "noteNoMutation": "Nothing is mutated by a dry run — it evaluates the same policy gates a real run would use.",
       "noteNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
       "noteIac": "IaC will not be affected."

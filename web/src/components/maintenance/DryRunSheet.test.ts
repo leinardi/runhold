@@ -23,12 +23,16 @@ import { flushPromises } from '@vue/test-utils'
 import DryRunSheet from './DryRunSheet.vue'
 import { Button } from '@/components/ui/button'
 import { makeJob } from '@/test/fixtures'
-import { mountWithI18n } from '@/test/mount'
+import { mountWithQuery } from '@/test/mountQuery'
 import { runJob } from '@/api/mutations'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 
 vi.mock('@/api/mutations', () => ({ runJob: vi.fn() }))
 vi.mock('@/api/client', () => ({ errorMessage: (_err: unknown, fallback: string) => fallback }))
+vi.mock('@/api/workloads', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workloads')>()),
+  listWorkloads: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
 
 const globalStubs = { TargetResultsTable: true, PrunePlanCategories: true }
 
@@ -46,7 +50,7 @@ const runReport = {
 
 // The sheet portals into the body, so assertions read the document rather than the wrapper.
 function mountSheet(open: boolean, currentJob: Job | null) {
-  return mountWithI18n(DryRunSheet, {
+  return mountWithQuery(DryRunSheet, {
     props: { open, job: currentJob },
     stubs: globalStubs,
     attach: true,
@@ -78,6 +82,44 @@ async function settle(): Promise<void> {
 describe('DryRunSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  // QA-188: the headline read only "Would refresh 0 of 18 scanned services"; it names why the rest
+  // were skipped (maintenance.md, Dry run).
+  it('breaks the skipped targets down by reason in the headline', async () => {
+    vi.mocked(runJob).mockResolvedValue({
+      ...runReport,
+      summary: { scanned: 3, updated: 0, skipped: 3, failed: 0 },
+      targets: [
+        { targetType: 'service', targetId: 's1', image: 'a:1', result: 'skipped', detail: 'skipped: pinned digest', durationMs: 1 },
+        { targetType: 'service', targetId: 's2', image: 'b:1', result: 'skipped', detail: 'skipped: pinned digest', durationMs: 1 },
+        { targetType: 'service', targetId: 's3', image: 'c:1', result: 'skipped', detail: 'skipped: monitor-only', durationMs: 1 },
+      ],
+    } as unknown as MaintenanceRun)
+    const wrapper = mountSheet(false, null)
+    await wrapper.setProps({ open: true, job })
+    await settle()
+
+    expect(sheet()?.querySelector('.dr-blast-t')?.textContent)
+      .toBe('Would refresh 0 of 3 scanned services · 3 skipped: pinned digest (2), monitor-only')
+    wrapper.unmount()
+  })
+
+  // QA-188: a Swarm service's line names no node; the sheet hands the table where it runs.
+  it('hands the table the nodes each Swarm service runs on', async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [{ id: 'svc-1', type: 'swarm', nodes: ['n1', 'n2'] }],
+      total: 1,
+    } as never)
+    vi.mocked(runJob).mockResolvedValue(runReport)
+    const wrapper = mountSheet(false, null)
+    await wrapper.setProps({ open: true, job })
+    await settle()
+
+    const table = wrapper.findComponent({ name: 'TargetResultsTable' })
+    expect(table.props('serviceNodes')('svc-1')).toEqual(['n1', 'n2'])
+    wrapper.unmount()
   })
 
   it('renders nothing when closed', () => {
@@ -158,7 +200,7 @@ describe('DryRunSheet', () => {
         ]
       },
     })
-    mountWithI18n(Host, { stubs: globalStubs, attach: true })
+    mountWithQuery(Host, { stubs: globalStubs, attach: true })
 
     const trigger = document.getElementById('dry-run-trigger')!
     trigger.focus()

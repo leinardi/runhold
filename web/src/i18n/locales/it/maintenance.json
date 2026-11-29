@@ -100,6 +100,9 @@
       "computing": "Calcolo dell'anteprima…",
       "error": "Impossibile calcolare l'anteprima della simulazione.",
       "blast": "Aggiornerebbe {would} dei {scanned} servizi analizzati",
+      "skipped": "{n} saltati: {reasons}",
+      "skippedNoReasons": "{n} saltati",
+      "noReason": "nessun motivo indicato",
       "noteNoMutation": "Una simulazione non modifica nulla — valuta gli stessi controlli di policy di un'esecuzione reale.",
       "noteNeverTouched": "I container in esecuzione, i volumi con nome (se non abilitati) e le immagini con tag non vengono mai toccati.",
       "noteIac": "L'IaC non verrà modificato."

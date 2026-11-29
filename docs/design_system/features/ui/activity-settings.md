@@ -88,9 +88,10 @@ candidate list. The session's own record says `session accepted on <node>`.
 
 The jump icon opens the row's **subject**: a workload, a container, or a node goes to its detail
 page, and a job-targeted event carrying a `runId` goes to that run report. When the target has no
-detail route — a registry, a maintenance job with no run — the cell is left empty rather than
-rendering a control that goes nowhere. The **dashboard compact variant** of ActivityRows omits the
-jump icon — see [Dashboard — Recent Activity](dashboard.md#recent-activity).
+detail route — a registry, a maintenance job with no run, a preview, whose run is never saved and
+whose event therefore names none (QA-164) — the cell is left empty rather than rendering a control
+that goes nowhere. The **dashboard compact variant** of ActivityRows omits the jump icon — see
+[Dashboard — Recent Activity](dashboard.md#recent-activity).
 
 At ≤ 768 px, `.act-row` drops the 7-column grid and collapses to a 2-column layout (icon | stacked
 text); the jump button is hidden.

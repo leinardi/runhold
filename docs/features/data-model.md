@@ -482,7 +482,7 @@ query time (difference 11).
 | `error_details` | TEXT |  | Error message or stack trace excerpt if `result = failure`. |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
-| `run_id` | TEXT |  | The maintenance run that produced this event, `NULL` for manual work (v0.4a). |
+| `run_id` | TEXT |  | The maintenance run that produced this event, `NULL` for manual work (v0.4a) and for a preview, whose run is never saved (QA-164). |
 | `outcome` | TEXT |  | v0.6 (migration 040). JSON: what the operation actually did, as a discriminated union keyed on `kind` — `lifecycle`, `digest`, `prune`, `run`, `reason`, `terminal`, `error`. Structured, never prose: enums, counts, bytes, digests and hostnames only. `NULL` for rows written before it existed and for actions whose own name is the whole phrase. |
 
 `outcome` is what the console renders the Activity "Detail" column and the service timeline from.

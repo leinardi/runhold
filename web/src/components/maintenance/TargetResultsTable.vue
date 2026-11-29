@@ -25,10 +25,12 @@ import { formatPruneResultDetail } from '@/lib/pruneFormat'
 import RunOutcome from './RunOutcome.vue'
 import NodeChip from '@/components/NodeChip.vue'
 
-defineProps<{
+const props = defineProps<{
   rows: TargetResult[]
   /** A trailing line for the targets the rows do not list, worded by the caller. */
   more?: string | null
+  /** The nodes a Swarm service's tasks run on: its line names none of its own. */
+  serviceNodes?: (serviceId: string) => string[]
 }>()
 
 const { t } = useI18n()
@@ -43,6 +45,14 @@ function wouldLabel(row: TargetResult): string | undefined {
 // protect-skips) on `.prune` — render it from that structured data rather than only the
 // free-text `.detail` string, so a consumer of TargetResult never has to parse prose to get the
 // numbers (maintenance.md §10.6).
+// A Swarm service's line has no node of its own, so it shows where the service runs, when the
+// caller knows (QA-188).
+function nodesOf(row: TargetResult): string[] {
+  if (row.node) return [row.node]
+  const serviceId = row.targetType === 'service' ? (row.targetId ?? row.serviceId) : undefined
+  return serviceId && props.serviceNodes ? props.serviceNodes(serviceId) : []
+}
+
 function detailText(row: TargetResult): string {
   return row.prune ? formatPruneResultDetail(row.prune) : (row.detail ?? '—')
 }
@@ -71,10 +81,16 @@ function detailText(row: TargetResult): string {
             {{ row.targetName || row.service || row.targetId }}
           </td>
           <td :data-label="t('maintenance.targets.col.node')">
-            <NodeChip
-              v-if="row.node"
-              :node-id="row.node"
-            />
+            <span
+              v-if="nodesOf(row).length"
+              class="tgt-nodes"
+            >
+              <NodeChip
+                v-for="nodeId in nodesOf(row)"
+                :key="nodeId"
+                :node-id="nodeId"
+              />
+            </span>
             <span
               v-else
               class="faint"
@@ -116,6 +132,12 @@ function detailText(row: TargetResult): string {
 /* A row with no node (a scan's registry-wide row) says so, as a placement with none does. */
 .faint {
   color: var(--fg-faint);
+}
+
+.tgt-nodes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 /* A compact monospace record (maintenance.md, per-target results): tighter cells and a caption

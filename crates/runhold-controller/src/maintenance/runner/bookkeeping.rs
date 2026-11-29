@@ -367,7 +367,14 @@ fn job_event(
 ) -> AuditEvent {
     AuditEvent {
         operation_id: String::new(),
-        run_id: run_id.to_owned(),
+        // A preview is never saved, so its event names no run: a run ID there would point the
+        // Activity log at a report that answers 404 (QA-164). A saved dry run (a scan, a job
+        // configured dry_run) keeps its ID and its report link.
+        run_id: if options.persist {
+            run_id.to_owned()
+        } else {
+            String::new()
+        },
         trigger: options.trigger,
         actor: options.actor.clone(),
         target_type: TargetType::Job,

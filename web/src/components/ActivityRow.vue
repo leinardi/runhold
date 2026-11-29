@@ -123,6 +123,7 @@ const jumpTarget = computed<{ to: RouteLocationRaw, label: string } | null>(() =
   const { targetType, targetId, targetName, runId } = props.event
   const name = targetName ?? targetId
 
+  // A preview's event carries no run ID, since its run is never saved (QA-164).
   if (targetType === 'job' && runId) {
     return {
       to: { path: `/maintenance/${targetId}`, query: { runId } },

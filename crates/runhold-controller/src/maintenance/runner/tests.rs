@@ -251,6 +251,36 @@ async fn a_dry_run_previews_the_refresh() {
     assert_eq!(report.status, "completed");
 }
 
+/// QA-164: a preview is never saved, so its audit row names no run (Activity would link a report
+/// that answers 404); a saved dry run keeps its run ID.
+#[tokio::test]
+async fn a_preview_is_audited_without_a_run_id() {
+    let harness = Harness::new(FakeChecker::answering([(
+        "svc-eligible",
+        check(STATE_UPDATE_AVAILABLE, "sha256:new"),
+    )]))
+    .await;
+    seed_service(&harness.db, "svc-eligible", Some("agent-1"), None).await;
+    harness
+        .run(JOB_NAME_DIGEST_REFRESH, true, false)
+        .await
+        .expect("the preview");
+    let saved = harness
+        .run(JOB_NAME_DIGEST_REFRESH, true, true)
+        .await
+        .expect("the saved dry run");
+    let audit = harness.job_audit().await;
+    assert_eq!(audit.len(), 2);
+    assert_eq!(
+        (audit[0].0.as_str(), audit[0].3.as_deref()),
+        ("job.dry_run", None)
+    );
+    assert_eq!(
+        (audit[1].0.as_str(), audit[1].3.as_deref()),
+        ("job.dry_run", Some(saved.run_id.as_str()))
+    );
+}
+
 /// Go: `TestRunner_Run_ScanJob_NeverDispatchesEvenWithoutDryRunFlag`
 #[tokio::test]
 async fn a_scan_is_always_a_dry_run() {

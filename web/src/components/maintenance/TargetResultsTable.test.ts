@@ -23,14 +23,24 @@ import TargetResultsTable from './TargetResultsTable.vue'
 import { makeTestI18n } from '@/test/i18n'
 import type { TargetResult } from '@/api/maintenance'
 
-function mountTable(rows: TargetResult[]) {
+function mountTable(rows: TargetResult[], serviceNodes?: (serviceId: string) => string[]) {
   return mount(TargetResultsTable, {
-    props: { rows },
+    props: { rows, serviceNodes },
     global: { stubs: { NodeChip: true }, plugins: [makeTestI18n()] },
   })
 }
 
 describe('TargetResultsTable', () => {
+  // QA-188: a Swarm service's line names no node, so its Node cell read "—"; it shows where the
+  // service runs when the caller knows.
+  it('names the nodes a Swarm service runs on', () => {
+    const wrapper = mountTable([
+      { targetType: 'service', targetId: 'svc-1', targetName: 'traefik', image: 'traefik:v3', result: 'would_refresh', durationMs: 1 },
+    ] as TargetResult[], (serviceId) => (serviceId === 'svc-1' ? ['n1', 'n2'] : []))
+
+    expect(wrapper.findAllComponents({ name: 'NodeChip' }).map((chip) => chip.props('nodeId'))).toEqual(['n1', 'n2'])
+  })
+
   it('falls back to the free-text detail for a non-prune row', () => {
     const wrapper = mountTable([
       { serviceId: 's1', service: 'traefik', node: 'n1', image: 'traefik:v3', result: 'updated', detail: 'updated to new digest', durationMs: 100 },

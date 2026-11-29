@@ -121,8 +121,12 @@ the blast radius precisely before anything runs**:
   skipped: pinned tag, monitor-only · 1 unreachable: helios."* Prune: *"Would delete 11 stopped
   containers, 34 dangling images, and 1.8 GB of build cache across castor, pollux, and rhea · ~11.1
   GB reclaimable · helios skipped: agent offline."*
+  The skipped count names its reasons, each with its count when more than one target shares it:
+  *"Would refresh 0 of 18 scanned services · 18 skipped: semver pinned (12), monitor-only (6)"*
+  (QA-188).
 - The per-target table (mono) using the shared result vocabulary plus the prediction kind **Would
-  refresh / Would delete** (`circle-dashed`, info hue).
+  refresh / Would delete** (`circle-dashed`, info hue). A Swarm service's line names no node of its
+  own, so its Node cell lists the nodes the service runs on.
 - Policy notes, always ending with the IaC reassurance. Prune dry-run lists exactly what would be
   deleted and states **"IaC will not be affected."**
 - Footer: the runtime-only scope line + **Close** and **Run now…** — Run now routes through the same

@@ -37,6 +37,7 @@ import { usePruneCopy } from '@/composables/usePruneCopy'
 import { Button } from '@/components/ui/button'
 import TargetResultsTable from './TargetResultsTable.vue'
 import PrunePlanCategories from './PrunePlanCategories.vue'
+import { useSwarmServiceNodes } from '@/composables/useSwarmServiceNodes'
 
 const props = defineProps<{
   open: boolean
@@ -83,12 +84,31 @@ watch(
 
 const isPrune = computed(() => props.job?.type === 'prune')
 
+// A Swarm service's line names no node; the sheet shows where it runs (maintenance.md, Dry run).
+const { nodesOf } = useSwarmServiceNodes(() => props.open && !isPrune.value)
+
+// The skipped targets by the reason each gives, so the headline says what held them back rather
+// than only how few would refresh (QA-188): "18 skipped: semver pinned (12), monitor-only (6)".
+function skippedBreakdown(run: MaintenanceRun, count: number): string {
+  const byReason = new Map<string, number>()
+  for (const target of (run.targets ?? []).filter((line) => line.result === 'skipped')) {
+    // The runner words a skipped line "skipped: <reason>"; the headline already says skipped.
+    const reason = target.detail?.replace(/^skipped:\s*/i, '') || t('maintenance.dryRun.noReason')
+    byReason.set(reason, (byReason.get(reason) ?? 0) + 1)
+  }
+  const reasons = [...byReason].map(([reason, n]) => (n > 1 ? `${reason} (${n})` : reason)).join(', ')
+  return reasons
+    ? t('maintenance.dryRun.skipped', { n: count, reasons })
+    : t('maintenance.dryRun.skippedNoReasons', { n: count })
+}
+
 const blastHeadline = computed(() => {
   if (!report.value) return ''
   if (isPrune.value) return pruneBlastHeadline(report.value, report.value.prunePolicy)
   const summary = report.value.summary
   if (!summary) return ''
-  return t('maintenance.dryRun.blast', { would: summary.updated, scanned: summary.scanned })
+  const blast = t('maintenance.dryRun.blast', { would: summary.updated, scanned: summary.scanned })
+  return summary.skipped ? `${blast} · ${skippedBreakdown(report.value, summary.skipped)}` : blast
 })
 
 const policyNote = computed(() => {
@@ -178,7 +198,10 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
                 v-if="isPrune"
                 :result="pruneAggregate"
               />
-              <TargetResultsTable :rows="report.targets ?? []" />
+              <TargetResultsTable
+                :rows="report.targets ?? []"
+                :service-nodes="nodesOf"
+              />
               <ul class="dr-notes">
                 <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
                 <li v-if="isPrune">

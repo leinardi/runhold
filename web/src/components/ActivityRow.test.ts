@@ -105,6 +105,15 @@ describe('ActivityRow', () => {
     expect(link.attributes('title')).toBe(title)
   })
 
+  // QA-164: a preview is never saved, so the controller records it with no run ID and the row
+  // offers no report; a saved dry run, such as a scheduled scan, keeps its link.
+  it('offers a run report for a saved dry run, and none for a preview', () => {
+    const dryRun = { action: 'job.dry_run', targetType: 'job', targetId: 'image-scan', targetName: 'image-scan' } as Partial<AuditEvent>
+
+    expect(mountRow({ event: event({ ...dryRun, runId: 'run-9' }) }).get('a').attributes('aria-label')).toBe('View run report')
+    expect(mountRow({ event: event(dryRun) }).find('a').exists()).toBe(false)
+  })
+
   it('names the subject by id when it has no name', () => {
     const wrapper = mountRow({ event: event({ targetName: null, targetId: 'svc-1' }) })
 
