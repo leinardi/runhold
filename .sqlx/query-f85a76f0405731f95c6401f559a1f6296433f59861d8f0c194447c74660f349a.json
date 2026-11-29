@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,\n                  last_check_at, last_success_at, anonymous, size_bytes\n           FROM image_checks\n           WHERE image_ref = ? AND platform = ?\n           LIMIT 1",
+  "query": "SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,\n                  last_check_at, last_success_at, anonymous, size_bytes, failing_since\n           FROM image_checks\n           ORDER BY last_check_at DESC, image_ref ASC, platform ASC",
   "describe": {
     "columns": [
       {
@@ -112,10 +112,21 @@
             "name": "size_bytes"
           }
         }
+      },
+      {
+        "name": "failing_since",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "image_checks",
+            "name": "failing_since"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 0
     },
     "nullable": [
       false,
@@ -127,8 +138,9 @@
       false,
       true,
       false,
+      true,
       true
     ]
   },
-  "hash": "31add789df84babd0a0dca07d5612acbea4e5e9bced0187d03c96035bc3ab162"
+  "hash": "f85a76f0405731f95c6401f559a1f6296433f59861d8f0c194447c74660f349a"
 }

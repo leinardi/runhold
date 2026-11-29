@@ -1,0 +1,22 @@
+-- This file is part of Runhold.
+--
+-- Copyright (c) 2026 Roberto Leinardi
+--
+-- Runhold is free software: you can redistribute it and/or modify
+-- it under the terms of the GNU General Public License as published by
+-- the Free Software Foundation, either version 3 of the License, or
+-- (at your option) any later version.
+--
+-- Runhold is distributed in the hope that it will be useful,
+-- but WITHOUT ANY WARRANTY; without even the implied warranty of
+-- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-- GNU General Public License for more details.
+--
+-- You should have received a copy of the GNU General Public License
+-- along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+
+-- When a platform's current run of failed registry checks began, Unix seconds (QA-169): set by a
+-- failure that follows a success or no row, kept by a failure after a failure, cleared by a
+-- success. A row already failing when this runs has no recoverable onset, so it stays NULL; it is
+-- never guessed from last_check_at.
+ALTER TABLE image_checks ADD COLUMN failing_since INTEGER;

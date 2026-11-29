@@ -23,6 +23,7 @@ use super::{
     TEST_IMAGE_REF, TEST_SERVICE_ID, ago, declared_image_service, failed_check, failed_refresh,
     find, has, kinds, options, resolved_ref,
 };
+use crate::db::repo::image_checks::ImageCheck;
 use crate::db::stamp;
 use crate::problems::{Kind, Snapshot, project};
 
@@ -107,15 +108,86 @@ fn no_credential_is_an_auth_failure() {
     assert_eq!(problem.detail, "no registry credential configured");
 }
 
-/// Non-auth failures land on the generic kind, dated from the last check that worked.
+/// Non-auth failures land on the generic kind, dated from when the failing run began, never
+/// from the last check or the last success (QA-169).
 /// Go: `TestRegistryCheckFailedKindAndSince`
 #[test]
 fn registry_check_failed_kind_and_since() {
     let snapshot = Snapshot {
-        image_checks: vec![failed_check("nginx:latest", "rate_limited", "")],
+        image_checks: vec![ImageCheck {
+            failing_since: Some(ago(30).as_second()),
+            ..failed_check("nginx:latest", "rate_limited", "")
+        }],
         ..Snapshot::default()
     };
     let problem = find(&project(&snapshot, &options()), Kind::RegistryCheckFailed);
     assert_eq!(problem.detail, "registry check failed (registry-error)");
-    assert_eq!(problem.since, stamp::rfc3339(ago(60)));
+    assert_eq!(problem.since, stamp::rfc3339(ago(30)));
+}
+
+/// A failure whose onset is unknown has no `since`: not the latest check, not the last success.
+#[test]
+fn a_registry_failure_with_an_unknown_onset_has_no_since() {
+    let snapshot = Snapshot {
+        image_checks: vec![failed_check("nginx:latest", "auth", "")],
+        ..Snapshot::default()
+    };
+    let problem = find(&project(&snapshot, &options()), Kind::RegistryAuthFailed);
+    assert_eq!(problem.since, "");
+}
+
+/// `platform`'s failing check of `nginx:latest`, its run begun `began` seconds ago.
+fn failing_platform(platform: &str, began: Option<i64>) -> ImageCheck {
+    ImageCheck {
+        platform: platform.to_owned(),
+        failing_since: began.map(|seconds| ago(seconds).as_second()),
+        ..failed_check("nginx:latest", "auth", "")
+    }
+}
+
+/// The reference's problem reads the earliest onset among its failing platforms; a platform
+/// that recovered no longer counts, and an unknown onset on a failing one leaves it undated.
+#[test]
+fn a_registry_problem_reads_the_earliest_failing_platform() {
+    let recovered = ImageCheck {
+        platform: "linux/arm/v7".to_owned(),
+        remote_digest: Some("sha256:aaaa".to_owned()),
+        failure_class: None,
+        failure_detail: None,
+        failing_since: None,
+        ..failed_check("nginx:latest", "", "")
+    };
+    for (name, checks, want) in [
+        (
+            "two failing platforms",
+            vec![
+                failing_platform("linux/amd64", Some(120)),
+                failing_platform("linux/arm64", Some(600)),
+            ],
+            stamp::rfc3339(ago(600)),
+        ),
+        (
+            "one failing, one recovered",
+            vec![
+                failing_platform("linux/amd64", Some(120)),
+                recovered.clone(),
+            ],
+            stamp::rfc3339(ago(120)),
+        ),
+        (
+            "one onset unknown",
+            vec![
+                failing_platform("linux/amd64", Some(120)),
+                failing_platform("linux/arm64", None),
+            ],
+            String::new(),
+        ),
+    ] {
+        let snapshot = Snapshot {
+            image_checks: checks,
+            ..Snapshot::default()
+        };
+        let problem = find(&project(&snapshot, &options()), Kind::RegistryAuthFailed);
+        assert_eq!(problem.since, want, "{name}");
+    }
 }

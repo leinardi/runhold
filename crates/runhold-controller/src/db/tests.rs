@@ -216,12 +216,13 @@ async fn applied(pool: &SqlitePool) -> i64 {
 }
 
 /// The baseline equivalence gate: the baseline builds, column by column, index by index and
-/// statement by statement, the schema Go's 44 goose migrations build.
+/// statement by statement, the schema Go's 44 goose migrations build. Only the baseline: the
+/// forward migrations after it are Runhold's own and are tested one by one.
 /// Go: `TestOpen_MatchesAFreshMigration`, and every `TestMigrate_0NN_*` (test map).
 #[tokio::test]
 async fn the_baseline_builds_the_schema_go_migrations_build() {
     let want: Value = serde_json::from_str(GO_SCHEMA).expect("the fixture is JSON");
-    let got = schema(&memory().await).await;
+    let got = schema(&at_version(1, "").await).await;
     let want_tables: Vec<&String> = want["tables"].as_object().expect("tables").keys().collect();
     let got_tables: Vec<&String> = got["tables"].as_object().expect("tables").keys().collect();
     assert_eq!(got_tables, want_tables);
@@ -382,7 +383,10 @@ async fn a_seed_before_a_migration_is_migrated_over() {
     migrate(&pool)
         .await
         .expect("the baseline applies over the seed");
-    assert_eq!(applied(&pool).await, 1);
+    assert_eq!(
+        usize::try_from(applied(&pool).await).expect("a count"),
+        MIGRATOR.iter().count()
+    );
     let tables = table_names(&pool).await;
     assert!(tables.contains(&"agents".to_owned()), "{tables:?}");
     let kept: String = sqlx::query_scalar("SELECT value FROM seed_probe")

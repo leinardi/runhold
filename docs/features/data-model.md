@@ -11,7 +11,14 @@ sqlx manages the schema, from `.sql` migrations embedded in the controller
 (`crates/runhold-controller/migrations/`) and applied at startup. The schema starts from one
 baseline migration, `0001_baseline.sql`. A database that carries goose's `goose_db_version` table,
 which a Go release wrote, is refused at startup; the fix is a fresh volume (difference 11;
-[decisions §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)).
+[decisions §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)). Forward
+migrations follow it:
+
+- `0002_image_check_failing_since.sql` adds `image_checks.failing_since`, Unix seconds: when a
+  platform's current run of failed registry checks began. A failure after a success, or with no row
+  before it, sets it to that check's time; a failure after a failure keeps it, NULL included; a
+  success clears it. A row already failing when the migration runs has no recoverable onset and
+  stays NULL, never guessed from `last_check_at`.
 
 ---
 
@@ -1140,7 +1147,7 @@ place. Migrations go forward only now (`db-and-migrations`), so there is no roll
 audit rows the narrower CHECKs cannot represent.
 
 This list is history: the controller ships one baseline migration that creates the schema these
-migrations reach, and runs none of them (difference 11).
+migrations reach, and runs none of them (difference 11), then its own forward migrations.
 
 ---
 

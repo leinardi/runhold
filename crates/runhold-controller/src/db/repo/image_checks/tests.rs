@@ -17,12 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The upsert's size and success rules and the fenced delete (`internal/db`).
+//! The upsert's size, success and failure-onset rules and the fenced delete (`internal/db`).
 
 use super::{
     UpsertImageCheck, delete_image_check_if_not_refreshed, get_image_check, upsert_image_check,
 };
-use crate::db::testing::memory;
+use crate::db::migrate;
+use crate::db::testing::{at_version, memory};
 
 const IMAGE_REF: &str = "nginx:latest";
 const AMD64: &str = "linux/amd64";
@@ -158,4 +159,100 @@ async fn delete_image_check_if_not_refreshed_keeps_refreshed_row() {
         .expect("read")
         .expect("the refreshed row survives");
     assert_eq!(kept.last_check_at, reconcile_start + 1);
+}
+
+/// One attempt on `IMAGE_REF`/`AMD64` at `at`: a failure of `class`, or a success.
+fn attempt(class: Option<&str>, at: i64) -> UpsertImageCheck {
+    match class {
+        Some(class) => UpsertImageCheck {
+            image_ref: IMAGE_REF.to_owned(),
+            platform: AMD64.to_owned(),
+            failure_class: Some(class.to_owned()),
+            last_check_at: at,
+            ..UpsertImageCheck::default()
+        },
+        None => UpsertImageCheck {
+            last_success_at: Some(at),
+            ..sized("sha256:aaaa", at, None)
+        },
+    }
+}
+
+async fn failing_since(db: &sqlx::SqlitePool) -> Option<i64> {
+    get_image_check(db, IMAGE_REF, AMD64)
+        .await
+        .expect("read the check")
+        .expect("a row")
+        .failing_since
+}
+
+/// QA-169: a failure with no row before it starts a run; failures after it, of any class, keep
+/// the run's start; a success clears it.
+#[tokio::test]
+async fn failures_after_a_failure_keep_the_first_onset() {
+    let db = memory().await;
+    upsert_image_check(&db, &attempt(Some("auth"), 1_000))
+        .await
+        .expect("first failure");
+    assert_eq!(failing_since(&db).await, Some(1_000));
+    for (class, at) in [("auth", 2_000), ("transport", 3_000)] {
+        upsert_image_check(&db, &attempt(Some(class), at))
+            .await
+            .expect("another failure");
+        assert_eq!(
+            failing_since(&db).await,
+            Some(1_000),
+            "after {class} at {at}"
+        );
+    }
+    upsert_image_check(&db, &attempt(None, 4_000))
+        .await
+        .expect("a success");
+    assert_eq!(failing_since(&db).await, None);
+}
+
+/// QA-169: two failures after a success keep the first failure's time; a success, then a failure,
+/// starts a new run at that failure.
+#[tokio::test]
+async fn a_failure_after_a_success_starts_a_new_onset() {
+    let db = memory().await;
+    for (class, at) in [
+        (None, 1_000),
+        (Some("auth"), 2_000),
+        (Some("auth"), 3_000),
+        (None, 4_000),
+        (Some("tls"), 5_000),
+        (Some("tls"), 6_000),
+    ] {
+        upsert_image_check(&db, &attempt(class, at))
+            .await
+            .expect("an attempt");
+    }
+    assert_eq!(failing_since(&db).await, Some(5_000));
+}
+
+/// QA-169: a row already failing when the column is added has no recoverable onset. The
+/// migration leaves it unknown, and a failure after it keeps it unknown rather than invent one
+/// from the check time; only a success and a new failure date a run.
+#[tokio::test]
+async fn a_row_failing_before_the_migration_keeps_an_unknown_onset() {
+    let db = at_version(
+        1,
+        "INSERT INTO image_checks (image_ref, platform, failure_class, last_check_at, last_success_at)
+         VALUES ('nginx:latest', 'linux/amd64', 'auth', 1000, NULL);",
+    )
+    .await;
+    migrate(&db).await.expect("the migration applies");
+    assert_eq!(failing_since(&db).await, None);
+    upsert_image_check(&db, &attempt(Some("auth"), 2_000))
+        .await
+        .expect("another failure");
+    assert_eq!(failing_since(&db).await, None);
+    upsert_image_check(&db, &attempt(None, 3_000))
+        .await
+        .expect("a success");
+    upsert_image_check(&db, &attempt(Some("auth"), 4_000))
+        .await
+        .expect("a new failure");
+    assert_eq!(failing_since(&db).await, Some(4_000));
 }

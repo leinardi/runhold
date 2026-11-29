@@ -34,7 +34,9 @@ use crate::problems::Kind;
 /// Every kind's row over one database (Go: `zz_portgen_test.go` in `internal/api/problems`).
 const GO_SEED: &str = include_str!("../testdata/problems_seed.sql");
 
-/// What Go's `List` answered over [`GO_SEED`] at 2026-11-18T10:00:00Z.
+/// What Go's `List` answered over [`GO_SEED`] at 2026-11-18T10:00:00Z, but for the registry rows'
+/// `since`, which Go took from the last check or the last success and which now reads the seeded
+/// onset (QA-169).
 const GO_BODY: &str = include_str!("../testdata/problems_go_body.json");
 
 /// `thresholds`.

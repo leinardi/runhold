@@ -69,15 +69,36 @@ pub(super) fn problems(snapshot: &Snapshot, accounted: &Accounted) -> Vec<Proble
         {
             continue;
         }
-        found.push(problem(image_ref, worst, state));
+        let since = by_ref.get(image_ref).and_then(|checks| onset(checks));
+        found.push(problem(image_ref, worst, state, since));
     }
     found
+}
+
+/// When the reference's registry failure began: the earliest `failing_since` among its platforms
+/// whose latest check is a registry failure, a platform that succeeds no longer counting. `None`
+/// when any of them has no recorded onset (a row already failing before onsets were recorded),
+/// since the earliest known one could then be later than the real start.
+fn onset(checks: &[ImageCheck]) -> Option<i64> {
+    let mut earliest: Option<i64> = None;
+    for check in checks {
+        let failing = check
+            .failure_class
+            .as_deref()
+            .and_then(checkmodel::failure_state_ok)
+            .is_some();
+        if failing {
+            let began = check.failing_since?;
+            earliest = Some(earliest.map_or(began, |known| known.min(began)));
+        }
+    }
+    earliest
 }
 
 /// `registryProblem`. A missing credential is an authentication failure, the archetypal "this
 /// registry needs auth and has none", and auth failures are the category an operator navigates
 /// by (ui/dashboard.md).
-fn problem(image_ref: &str, check: &ImageCheck, state: &str) -> Problem {
+fn problem(image_ref: &str, check: &ImageCheck, state: &str, since: Option<i64>) -> Problem {
     let (kind, mut detail) = match state {
         STATE_NO_CREDENTIAL => (
             Kind::RegistryAuthFailed,
@@ -105,6 +126,8 @@ fn problem(image_ref: &str, check: &ImageCheck, state: &str) -> Problem {
         target_type: TARGET_TYPE_IMAGE.to_owned(),
         target_id: image_ref.to_owned(),
         node_id: String::new(),
-        since: super::unix_rfc3339(check.last_success_at.unwrap_or(check.last_check_at)),
+        // Absent rather than approximated: the latest check or the last success is not when the
+        // failure began (QA-169).
+        since: since.map(super::unix_rfc3339).unwrap_or_default(),
     }
 }

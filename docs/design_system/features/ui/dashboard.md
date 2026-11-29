@@ -96,6 +96,10 @@ last of them (`agent_degraded`) added after v0.7:
   from an offline agent is not reported: like that agent's container rows, it froze when the
   heartbeat did, and the offline agent itself is the honest row to show. Reclaimable space is *not*
   pressure evidence — it is a maintenance opportunity, reported in the section below.
+- A registry failure's `since` is when its current run of failed checks began: the earliest onset
+  among the reference's failing platforms, a platform that succeeds no longer counting. It is
+  absent when a failing platform's onset is unknown (it was already failing before onsets were
+  recorded), never the latest check or the last success.
 - A recorded image-refresh failure stays a problem only while it is unresolved: it drops off once a
   later refresh landed for that target, once the target's own check reads `current`, or once the
   target is gone.

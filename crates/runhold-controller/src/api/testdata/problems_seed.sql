@@ -75,13 +75,15 @@ INSERT INTO containers (container_id, agent_id, node_id, name, image_ref, status
   '2026-11-18T09:59:00Z'),
  ('c-frozen', 'agent-off', 'node-off', 'frozen', 'frozen:1', 'running', 'unhealthy', 0, NULL,
   '2026-11-18T09:39:00Z');
+-- failing_since postdates Go (QA-169): private:1 has failed since 09:30, and tool:2's onset is
+-- unknown, so it has no since.
 INSERT INTO image_checks (image_ref, platform, remote_digest, failure_class, failure_detail,
-   last_check_at, last_success_at, anonymous) VALUES
- ('nginx:latest', 'linux/amd64', 'sha256:new', NULL, NULL, 1794995880, 1794995880, 1),
+   last_check_at, last_success_at, anonymous, failing_since) VALUES
+ ('nginx:latest', 'linux/amd64', 'sha256:new', NULL, NULL, 1794995880, 1794995880, 1, NULL),
  ('ghcr.io/org/private:1', 'linux/amd64', NULL, 'auth', 'unauthorized: authentication required',
-  1794995820, NULL, 0),
- ('quay.io/org/tool:2', 'linux/amd64', NULL, 'tls', '', 1794995760, 1794988800, 1),
- ('nginx@sha256:aaaa', 'linux/amd64', NULL, 'digest_only_pinned', NULL, 1794995700, NULL, 1);
+  1794995820, NULL, 0, 1794994200),
+ ('quay.io/org/tool:2', 'linux/amd64', NULL, 'tls', '', 1794995760, 1794988800, 1, NULL),
+ ('nginx@sha256:aaaa', 'linux/amd64', NULL, 'digest_only_pinned', NULL, 1794995700, NULL, 1, NULL);
 INSERT INTO image_update_history (id, target_type, target_id, target_name, image_ref, outcome,
    failure_class, failure_detail, actor, started_at) VALUES
  ('run-stale', 'service', 'svc-stale', 'stale', 'nginx:latest', 'timeout', 'timeout', 'deadline',

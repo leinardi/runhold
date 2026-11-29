@@ -48,6 +48,9 @@ pub struct ImageCheck {
     pub anonymous: i64,
     /// The image's compressed size, when the registry reported it.
     pub size_bytes: Option<i64>,
+    /// When the current run of failed attempts began, Unix seconds; `None` on success, and on a
+    /// failure whose onset is unknown (a row already failing before the column existed).
+    pub failing_since: Option<i64>,
 }
 
 /// Every check row, the latest attempt first (`ListImageChecks`).
@@ -61,7 +64,7 @@ pub async fn list_image_checks(
     sqlx::query_as!(
         ImageCheck,
         r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
-                  last_check_at, last_success_at, anonymous, size_bytes
+                  last_check_at, last_success_at, anonymous, size_bytes, failing_since
            FROM image_checks
            ORDER BY last_check_at DESC, image_ref ASC, platform ASC"#,
     )
@@ -97,7 +100,10 @@ pub struct UpsertImageCheck {
     pub size_bytes: Option<i64>,
 }
 
-/// Records one check (`UpsertImageCheck`).
+/// Records one check (`UpsertImageCheck`). `failing_since` follows the previous attempt: a
+/// failure after a success, or with no row before it, starts a run at this attempt; a failure
+/// after a failure keeps the run's start as it is, an unknown one included, so an onset is never
+/// invented; a success clears it.
 ///
 /// # Errors
 ///
@@ -110,8 +116,9 @@ pub async fn upsert_image_check(
     sqlx::query!(
         r#"INSERT INTO image_checks (
                image_ref, platform, remote_digest, index_digest,
-               failure_class, failure_detail, last_check_at, last_success_at, anonymous, size_bytes
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               failure_class, failure_detail, last_check_at, last_success_at, anonymous, size_bytes,
+               failing_since
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN COALESCE(?, '') = '' THEN NULL ELSE ? END)
            ON CONFLICT(image_ref, platform) DO UPDATE SET
                remote_digest   = COALESCE(excluded.remote_digest, image_checks.remote_digest),
                index_digest    = COALESCE(excluded.index_digest, image_checks.index_digest),
@@ -121,6 +128,12 @@ pub async fn upsert_image_check(
                                       WHEN excluded.remote_digest IS image_checks.remote_digest
                                           THEN image_checks.size_bytes
                                       ELSE NULL
+                                  END,
+               failing_since   = CASE
+                                      WHEN COALESCE(excluded.failure_class, '') = '' THEN NULL
+                                      WHEN COALESCE(image_checks.failure_class, '') = ''
+                                          THEN excluded.failing_since
+                                      ELSE image_checks.failing_since
                                   END,
                failure_class   = excluded.failure_class,
                failure_detail  = excluded.failure_detail,
@@ -140,6 +153,8 @@ pub async fn upsert_image_check(
         check.last_success_at,
         anonymous,
         check.size_bytes,
+        check.failure_class,
+        check.last_check_at,
     )
     .execute(db)
     .await?;
@@ -159,7 +174,7 @@ pub async fn get_image_check(
     sqlx::query_as!(
         ImageCheck,
         r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
-                  last_check_at, last_success_at, anonymous, size_bytes
+                  last_check_at, last_success_at, anonymous, size_bytes, failing_since
            FROM image_checks
            WHERE image_ref = ? AND platform = ?
            LIMIT 1"#,
@@ -183,7 +198,7 @@ pub async fn list_image_checks_for_ref(
     sqlx::query_as!(
         ImageCheck,
         r#"SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail,
-                  last_check_at, last_success_at, anonymous, size_bytes
+                  last_check_at, last_success_at, anonymous, size_bytes, failing_since
            FROM image_checks
            WHERE image_ref = ?"#,
         image_ref,
