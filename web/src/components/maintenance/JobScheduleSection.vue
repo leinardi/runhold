@@ -39,21 +39,24 @@ const { t } = useI18n()
 
 const rows = computed(() => {
   const job = props.job
+  // Every row wraps (QA-170), as Scope & targets does: on a phone a one-line cut hid each value's end.
   return [
-    { k: t('maintenance.detail.fields.cadence'), slot: 'cadence' },
+    { k: t('maintenance.detail.fields.cadence'), slot: 'cadence', wrap: true },
     {
       k: t('maintenance.detail.fields.nextRun'),
       v: job.enabled
         ? (job.nextRun ? `${formatUtcStamp(job.nextRun)} ${t('common.utc')}` : null)
         : t('maintenance.detail.fields.nextRunPaused'),
       mono: job.enabled,
+      wrap: true,
     },
-    { k: t('maintenance.detail.fields.overlap'), v: t('maintenance.detail.fields.overlapValue') },
+    { k: t('maintenance.detail.fields.overlap'), v: t('maintenance.detail.fields.overlapValue'), wrap: true },
     {
       k: t('maintenance.detail.fields.onFailure'),
       v: job.notifyOnFailure ? t('maintenance.detail.fields.onFailureNotify') : t('maintenance.detail.fields.onFailureRecord'),
+      wrap: true,
     },
-    { k: t('maintenance.detail.fields.configSource'), slot: 'source' },
+    { k: t('maintenance.detail.fields.configSource'), slot: 'source', wrap: true },
   ]
 })
 </script>

@@ -46,6 +46,16 @@ describe('JobScheduleSection', () => {
     expect(wrapper.get('.source .note').text()).toBe('UI editing disabled — this file is the source of truth.')
   })
 
+  // QA-170: on a phone a one-line cut hid the end of every value; each one wraps, as Scope & targets
+  // does.
+  it('wraps every value rather than cutting it to one line', () => {
+    const wrapper = mountWithI18n(JobScheduleSection, { props: { job: makeJob() } })
+    const values = wrapper.findAll('.kv .v')
+
+    expect(values.length).toBeGreaterThan(0)
+    expect(values.every((value) => value.classes().includes('wrap'))).toBe(true)
+  })
+
   it('records a failure without notifying when the job does not notify', () => {
     const wrapper = mountWithI18n(JobScheduleSection, { props: { job: makeJob({ notifyOnFailure: false }) } })
 
