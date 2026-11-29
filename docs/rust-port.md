@@ -3955,7 +3955,9 @@ links the finding or the checklist that holds its detail.
 - **Disable the active workflows while the repository is private** (finding 247): `Go unit tests`
   (its file `go-test.yaml` is deleted but GitHub still lists it as active), `Release runhold` and
   `Web checks`, still active at the [M7 outcome](#m7-outcome). An agent run may not change a
-  workflow's state.
+  workflow's state. Re-read on 2026-11-29: `Go unit tests` is gone with the push, and neither
+  remaining one can start on its own (`release.yaml` runs on `workflow_dispatch` only, `web.yaml`
+  on `workflow_call` from disabled callers), so disabling them is tidiness, not a cost.
 - **At going public** ([`engineering/going-public.md`](engineering/going-public.md) §9):
   - enable the workflows;
   - the `gh-leinardi-iac` pull request that requires exactly `ci-result` and `integration`
@@ -3969,8 +3971,17 @@ links the finding or the checklist that holds its detail.
   fixes all three (findings 231 and 232; finding 251's stale comment fixed).
 - **A longer idle run of the Rust agent** (finding 242), before the roadmap's final idle gate. A
   20 × 900 s run started on 2026-11-29 was stopped before its first window, for time.
-- **A TTY container's log framing** (finding 59): whether it is read raw now that Go is gone, as a
-  `fix` row.
+- **A TTY container's log framing** (finding 59): the engine sends a TTY container's log raw, and
+  `stream_container_logs` reads every one as multiplexed, so a `tty: true` container's log is
+  misread. A `fix` commit: read the container's `Config.Tty` and pick the framing, as service logs
+  do.
+- **The cutover QA round** ([`2026-11-27-cutover.md`](engineering/qa/2026-11-27-cutover.md)):
+  QA-166 to QA-199 are open, with its three open questions (Q-1 blocks QA-172), and its
+  "Suggested plan split" proposes three fix plans.
+- **The Dependabot pull requests opened before the cutover:** #55, #56 and #57 closed on
+  2026-11-29 (the moved Dockerfiles, the one compose-bin move, Go gone); #58, #60, #61 and #63
+  applied on `main` the same day, with the web-dev bump's jsdom 31 needing an attached view in
+  `useLogScrollPin.test.ts`.
 - **QA-178's wording** (finding 248): the agent row labels a controller-written reason "Last error
   reported by" the agent's host.
 - **A make target for the mandatory cgroup-less stats run** (finding 252), if one is wanted.
