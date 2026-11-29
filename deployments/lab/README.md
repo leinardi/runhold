@@ -103,7 +103,7 @@ The expected observed states below were recorded on Linux with Docker Engine 29.
 | Container | Image | Expected observed state |
 | --- | --- | --- |
 | `rhlab-sh` | `alpine:3.20` | running; terminal with `sh` |
-| `rhlab-bash` | `bash:5.2` | running; terminal with `bash` |
+| `rhlab-bash` | `bash:5.2` | running; terminal with `bash`, through a `/bin/bash` link to the image's `/usr/local/bin/bash` (the shell probe tries `/bin/bash`); `up` fails if the link is missing after 10 s |
 | `rhlab-distroless` | `registry.k8s.io/pause:3.10` | running; no shell: Terminal probes and says "No shell could be attached" |
 | `rhlab-noshell-http` | `traefik/whoami:v1.10.0` | running; scratch image serving HTTP, no shell |
 | `rhlab-completed` | `alpine:3.20` | exited 0 |

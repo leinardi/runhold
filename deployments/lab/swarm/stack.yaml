@@ -226,9 +226,11 @@ services:
 
   bash:
     image: bash:5.2
+    # bash:5.2 installs bash at /usr/local/bin only; the terminal's shell probe tries /bin/bash.
     command:
-      - sleep
-      - infinity
+      - bash
+      - -c
+      - ln -sf /usr/local/bin/bash /bin/bash && exec sleep infinity
     init: true
     labels: *owned
     logging: *logging

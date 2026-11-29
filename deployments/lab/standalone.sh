@@ -81,6 +81,17 @@ std_run() {
 
 oom_killed() { [ "$(docker inspect --format '{{.State.OOMKilled}}' rhlab-oom 2>/dev/null)" = true ]; }
 
+bash_linked() { docker exec rhlab-bash test -x /bin/bash; }
+
+# The terminal's shell probe tries /bin/bash; a fixture without it reads as a plain sh container.
+check_bash() {
+	if wait_for 10 "rhlab-bash to have /bin/bash" bash_linked; then
+		log "rhlab-bash: /bin/bash present"
+		return 0
+	fi
+	die "rhlab-bash has no /bin/bash"
+}
+
 check_oom() {
 	log "waiting up to 30s for rhlab-oom to be OOM-killed"
 	if wait_for 30 "rhlab-oom to be OOM-killed" oom_killed; then
@@ -107,7 +118,9 @@ up_standalone() {
 
 	# Running, one per shell shape.
 	std_run rhlab-sh "$IMG_ALPINE" sh -c "$IDLE_SCRIPT"
-	std_run rhlab-bash "$IMG_BASH" bash -c "$IDLE_SCRIPT"
+	# The bash image installs bash at /usr/local/bin only, and the terminal's shell probe tries
+	# /bin/bash: the link gives the fixture the bash shape the README promises.
+	std_run rhlab-bash "$IMG_BASH" bash -c "ln -sf /usr/local/bin/bash /bin/bash && $IDLE_SCRIPT"
 	std_run rhlab-distroless "$IMG_PAUSE"
 	std_run rhlab-noshell-http "$IMG_WHOAMI"
 
@@ -190,4 +203,5 @@ up_standalone() {
 	fi
 
 	check_oom
+	check_bash
 }
