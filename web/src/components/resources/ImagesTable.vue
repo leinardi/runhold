@@ -420,7 +420,7 @@ function releasePillClass(status: string): string {
 
 .imgtbl .dg.none { color: var(--fg-faint); }
 
-.imgtbl .reg { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-subtle); }
+.imgtbl .reg { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--fg-subtle); overflow-wrap: anywhere; }
 
 .imgtbl .lc {
   display: inline-flex;
@@ -429,7 +429,6 @@ function releasePillClass(status: string): string {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-subtle);
-  white-space: nowrap;
 }
 
 .imgtbl .lc.fail { color: var(--danger-fg); }

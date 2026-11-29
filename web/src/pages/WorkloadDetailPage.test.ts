@@ -1120,6 +1120,18 @@ describe('WorkloadDetailPage per-type rendering', () => {
     )
   })
 
+  // The bar sits at the header's right edge, and Inspect's refusal is the longest it gives: centred
+  // on the button, the reason ran past the viewport and widened the page to 1511 px at 1440 (QA-138).
+  it('opens the Inspect refusal leftward from its right edge', async () => {
+    sessionMocks.isAdmin.value = true
+    await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(actionButton(wrapper, 'Inspect').find('.has-tip').classes()).toContain('tip-end')
+  })
+
   // The list and the projection are separate queries. Until both have answered there is no target
   // and no stale flag, and reporting either as settled would offer an action on a workload nothing
   // has vouched for yet.

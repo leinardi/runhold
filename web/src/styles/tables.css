@@ -415,3 +415,12 @@
   right: 0;
   transform: none;
 }
+
+/* The Images table has twelve columns (QA-134). Its state and release pills, its last-check age and
+   its registry break onto a second line rather than holding the table wider than its wrapper, so at
+   1440 px it fits beside the sidebar and its pinned Actions column covers no other column;
+   narrower, the wrapper scrolls. */
+.imgtbl td .pill,
+.imgtbl td .update-badge {
+  white-space: normal;
+}

@@ -171,6 +171,10 @@ tooltip naming the reason — never hidden, never silently inert. Hiding it lose
 unexplained disabled button looks like a bug. The tooltip states the cause and, where relevant, when
 the action becomes available.
 
+A tooltip on a control near the page's right edge (an Actions column, a detail page's action bar)
+opens leftward from the control's right edge, so its reason is never clipped by the viewport and
+never widens the page (QA-138).
+
 | Disabled because | Tooltip reason |
 | --- | --- |
 | Node agent offline | `Agent offline — action unavailable` |

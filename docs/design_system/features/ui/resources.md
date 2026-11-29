@@ -171,6 +171,10 @@ Used by on its count. **Used by** counts one consumer per workload: a Swarm task
 counted beside its own service. **Show consumers** names each one; its footer says the list is
 informational, because an image has no Remove for its consumers to block.
 
+The twelve columns fit beside the sidebar at 1440 px: the state and release pills, the last-check
+age and the registry break onto a second line rather than widening the table, so the pinned Actions
+column covers no other column (QA-134). Narrower, the table scrolls inside its wrapper.
+
 **Release** and **Update state** answer different questions and are deliberately separate columns:
 the update state says whether the tag this reference already runs has moved, the release state
 whether a newer version exists behind a different tag. Only the first is something Runhold can act

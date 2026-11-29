@@ -206,6 +206,7 @@ const imageLabel = computed(() =>
           :label="t('workloads.detail.action.inspect')"
           :disabled="actions.inspect.disabled"
           :reason="actions.inspect.reason"
+          tip-end
           @click="emit('inspect')"
         />
         <DropdownMenu>

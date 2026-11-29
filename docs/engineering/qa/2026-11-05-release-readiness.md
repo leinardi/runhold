@@ -144,7 +144,8 @@ and audit recording passed their exercised paths.
 - **Evidence:** verified with Chromium geometry/hover and source. API and Docker both confirm two
   healthy instances. Distinct from the fixed QA-75/QA-101 phone/activity overflow.
 - **Release assessment:** nonblocking usability failure; the instance action remains usable.
-- **Status:** Open.
+- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+  [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-140: aggregate task logs claim chronological order while retaining timestamp reversals
 
@@ -184,7 +185,7 @@ and audit recording passed their exercised paths.
 | Existing ID | Verdict | Current evidence |
 | --- | --- | --- |
 | QA-133 | Fixed in code after the cutover (see [the cutover round](2026-11-27-cutover.md)) | Ordinary container detail/API still omits a healthcheck output summary even when Docker exposes output. A scratch failing healthcheck verified this. Important correction: raw Inspect **does** expose `State.Health.Log`, so Inspect is a workaround; the earlier claim that no surface shows output was too broad. |
-| QA-134 | Still open; nonblocking | Images is still 1416 px in a 1154 px wrapper at 1440. Sticky Actions overlaps Remote digest/Last checked; sideways scrolling exposes remaining columns. Running digest remains unclipped. Same defect, no new ID. |
+| QA-134 | Fixed in code after the cutover, the lab re-check pending (see [the cutover round](2026-11-27-cutover.md)); nonblocking | Images is still 1416 px in a 1154 px wrapper at 1440. Sticky Actions overlaps Remote digest/Last checked; sideways scrolling exposes remaining columns. Running digest remains unclipped. Same defect, no new ID. |
 | QA-104 | Fixed in code after the cutover, the lab re-check pending (see [the cutover round](2026-11-27-cutover.md)) | Healthy startup still briefly paints “Live updates paused” before first connect. Three fresh Chromium pages sampled with requestAnimationFrame show a fully opaque 34 px banner around 30–107 ms, fading out by about 264–290 ms. No failed request or socket was needed. `beginStreamGrace` runs only in `useEventStream`'s onMounted hook, after shell's initial render. Actual disconnect/reconnect handling passes. |
 
 QA-104's remaining startup warning violates [Navigation](../../features/ui/navigation.md), lines
