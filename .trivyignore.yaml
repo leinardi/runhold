@@ -15,17 +15,17 @@
 vulnerabilities:
   # The Compose plugin agent-compose copies from docker/compose-bin, which upstream builds: Runhold
   # cannot rebuild it with a newer golang.org/x/net. v5.6.1 ships x/net v0.58.0, and every later
-  # release up to the newest, v5.8.0 (checked 2026-11-26: v5.7.0, v5.7.1, v5.7.2 and v5.8.0), still
-  # ships v0.60.0, short of the v0.62.0 that fixes CVE-2026-78661. Bump compose-bin (with
-  # internal/composescan's manifest and schema snapshot) once a release carries x/net v0.62.0 or
-  # later, then drop all three entries.
+  # release up to the newest, v5.8.1 (checked 2026-11-29: v5.7.0, v5.7.1, v5.7.2, v5.8.0 and
+  # v5.8.1), still ships v0.60.0, short of the v0.62.0 that fixes CVE-2026-78661. Bump compose-bin
+  # (with crates/runhold-agent/src/compose/scan/manifest.yaml and its schema snapshot) once a
+  # release carries x/net v0.62.0 or later, then drop all three entries.
   - id: CVE-2026-78661
     paths:
       - usr/local/lib/docker/cli-plugins/docker-compose
     statement: >-
       golang.org/x/net/html in the upstream-built Compose plugin; no compose-bin release ships the
-      fixed x/net v0.62.0 yet (checked 2026-11-26: v5.8.0, the newest, has v0.60.0).
-    expired_at: 2026-12-31
+      fixed x/net v0.62.0 yet (checked 2026-11-29: v5.8.1, the newest, has v0.60.0).
+    expired_at: 2027-01-31
   # Fixed in x/net v0.60.0, which compose-bin v5.7.0 and later ship; the bump waits for the entry
   # above.
   - id: CVE-2026-78669
@@ -33,9 +33,9 @@ vulnerabilities:
       - usr/local/lib/docker/cli-plugins/docker-compose
     statement: >-
       golang.org/x/net/http2 in the upstream-built Compose plugin v5.6.1 (x/net v0.58.0). v5.7.0
-      and later fix it, but still carry CVE-2026-78661 (checked 2026-11-26, up to v5.8.0), so
+      and later fix it, but still carry CVE-2026-78661 (checked 2026-11-29, up to v5.8.1), so
       compose-bin moves once, to a release that fixes both.
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   # Fixed in containerd v2.4.2, which compose-bin v5.7.0 and later ship; the bump waits for the
   # first entry, as the second's does.
   - id: CVE-2026-95839
@@ -43,6 +43,6 @@ vulnerabilities:
       - usr/local/lib/docker/cli-plugins/docker-compose
     statement: >-
       github.com/containerd/containerd/v2 v2.4.1 in the upstream-built Compose plugin v5.6.1.
-      v5.7.0 and later ship the fixed v2.4.2, but still carry CVE-2026-78661 (checked 2026-11-26,
-      up to v5.8.0), so compose-bin moves once, to a release that fixes every entry here.
-    expired_at: 2026-12-31
+      v5.7.0 and later ship the fixed v2.4.2, but still carry CVE-2026-78661 (checked 2026-11-29,
+      up to v5.8.1), so compose-bin moves once, to a release that fixes every entry here.
+    expired_at: 2027-01-31

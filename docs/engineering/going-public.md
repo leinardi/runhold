@@ -190,7 +190,7 @@ toolchain record and recover, binary attestations, release assets and pointers.
       two at the cutover: `rust-integration-matrix` is now the job named `integration`, so a ruleset
       still naming it would wait forever for a check that never reports.
 - [ ] Recheck the `.trivyignore.yaml` entries before the first scan: `CVE-2026-78661`,
-      `CVE-2026-78669` and `CVE-2026-95839` all expire on **2026-12-31**. An expired entry fails
+      `CVE-2026-78669` and `CVE-2026-95839` all expire on **2027-01-31**. An expired entry fails
       `trivy-gate` in the release and the scheduled scan; renew one only with its statement still
       true, or remove it once the base is fixed.
 - [ ] `gh workflow enable` `CI`, `Integration tests` and the two warm-ups, then `Scheduled scan`
