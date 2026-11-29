@@ -72,6 +72,9 @@ To make Runhold useful beyond one specific homelab topology, support at least tw
 
 #### 4.5.1 Direct Mode
 
+Not implemented: a future option ([decisions §3](technical-stack/decisions.md)). Today every agent
+dials the controller (§4.5.2), and no agent listens on a port.
+
 The controller connects directly to agents over a private network.
 
 Good for:

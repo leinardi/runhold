@@ -7,14 +7,11 @@
 This is an illustrative deployment shape for Docker Swarm. Secrets and TLS certificates must be
 provisioned by IaC; this example shows the expected mounts and variables.
 
-There are two connectivity modes. Choose **one** and use the matching example.
-
----
-
-### Direct Mode
-
-The controller dials each agent over the overlay network. Agents must be reachable from the
-controller.
+Every agent dials the controller (`/api/agents/connect`) and keeps that connection open; the
+controller never connects to an agent, and an agent listens on no port. An agent enrolls once with
+the controller's bootstrap token, then authenticates with the per-agent token it is issued, which
+it keeps in its state file under `data_dir` (`/var/lib/runhold/agent` by default; see
+[wire protocol § Enrollment](wire-protocol.md#enrollment)).
 
 ```yaml
 services:
@@ -29,14 +26,11 @@ services:
       # The image already sets RUNHOLD_DB__PATH to /data/runhold.db; set it here only to move the
       # database somewhere else, and mount storage at that path.
       # auth.mode is required and has no default: set it in runhold.yaml, or here as
-      # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
+      # RUNHOLD_AUTH__MODE. The controller refuses to start without it. auth.bootstrap_token is
+      # the secret agents enroll with; keep it in runhold.yaml, which IaC provisions.
     volumes:
       - runhold-data:/data
       - ./runhold.yaml:/config/runhold.yaml:ro
-      # mTLS: mount controller cert + CA (or omit if using agent tokens)
-      # - /run/secrets/runhold_controller_cert:/certs/controller.crt:ro
-      # - /run/secrets/runhold_controller_key:/certs/controller.key:ro
-      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
     secrets:
       - runhold_oidc_client_secret     # optional: required if auth.oidc.enabled
       - runhold_audit_webhook_token    # optional: required if audit webhook is set
@@ -51,14 +45,17 @@ services:
 
   runhold-agent:
     image: ghcr.io/example/runhold-agent:latest
+    # The agent config holds controller.bootstrap_token, so it is a secret, not a bind mount.
+    command: ["--config", "/run/secrets/runhold_agent_config"]
+    environment:
+      RUNHOLD_CONTROLLER__URL: http://runhold-controller:8080  # or https://, with controller.tls
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # mTLS: mount agent cert + CA (or omit if using agent tokens)
-      # - /run/secrets/runhold_agent_cert:/certs/agent.crt:ro
-      # - /run/secrets/runhold_agent_key:/certs/agent.key:ro
-      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
+      # The agent's state, its issued token included, so a restart reconnects without enrolling
+      # again. A node-local volume: each agent of the global service keeps its own.
+      - runhold-agent-state:/var/lib/runhold/agent
     secrets:
-      - runhold_agent_token            # alternative to mTLS; set one or the other
+      - runhold_agent_config
     networks:
       - runhold
     deploy:
@@ -69,7 +66,7 @@ secrets:
     external: true
   runhold_audit_webhook_token:
     external: true
-  runhold_agent_token:
+  runhold_agent_config:
     external: true
 
 networks:
@@ -79,82 +76,18 @@ networks:
 
 volumes:
   runhold-data:
+  runhold-agent-state:
 ```
 
----
-
-### Reverse Mode
-
-Agents dial out to the controller and maintain a persistent connection. Use this when inbound
-connections from the controller to agents are impractical (firewall-restricted nodes, remote sites).
+The agent config secret needs only the bootstrap token; with an `https://` controller URL behind a
+private CA, it also names that CA:
 
 ```yaml
-services:
-  runhold-controller:
-    image: ghcr.io/example/runhold-controller:latest
-    command: ["--config", "/config/runhold.yaml"]
-    # The image runs unprivileged as UID/GID 65532 and owns /data, so a fresh volume mounted there
-    # inherits that ownership. A volume left over from an earlier image, which declared no /data
-    # for Docker to take ownership from, is root-owned instead — see "Volume ownership" below.
-    environment:
-      RUNHOLD_LOG__LEVEL: info
-      # The image already sets RUNHOLD_DB__PATH to /data/runhold.db; set it here only to move the
-      # database somewhere else, and mount storage at that path.
-      # auth.mode is required and has no default: set it in runhold.yaml, or here as
-      # RUNHOLD_AUTH__MODE. The controller refuses to start without it.
-    volumes:
-      - runhold-data:/data
-      - ./runhold.yaml:/config/runhold.yaml:ro
-      # mTLS: mount controller cert + CA (or omit if using agent tokens)
-      # - /run/secrets/runhold_controller_cert:/certs/controller.crt:ro
-      # - /run/secrets/runhold_controller_key:/certs/controller.key:ro
-      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
-    secrets:
-      - runhold_oidc_client_secret     # optional: required if auth.oidc.enabled
-      - runhold_audit_webhook_token    # optional: required if audit webhook is set
-    networks:
-      - runhold
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-    # Controller is NOT exposed publicly. Place it behind an internal reverse proxy.
-    # The reverse proxy forwards X-Forwarded-User and handles TLS termination.
-
-  runhold-agent:
-    image: ghcr.io/example/runhold-agent:latest
-    environment:
-      RUNHOLD_CONTROLLER__URL: http://runhold-controller:8080  # or https + mTLS
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # mTLS: mount agent cert + CA (or omit if using agent tokens)
-      # - /run/secrets/runhold_agent_cert:/certs/agent.crt:ro
-      # - /run/secrets/runhold_agent_key:/certs/agent.key:ro
-      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
-    secrets:
-      - runhold_agent_token            # alternative to mTLS; set one or the other
-    networks:
-      - runhold
-    deploy:
-      mode: global
-    # In reverse mode the agent does not listen on an inbound port.
-    # Remove the agent port from any firewall allowlists.
-
-secrets:
-  runhold_oidc_client_secret:
-    external: true
-  runhold_audit_webhook_token:
-    external: true
-  runhold_agent_token:
-    external: true
-
-networks:
-  runhold:
-    driver: overlay
-    attachable: false
-
-volumes:
-  runhold-data:
+# runhold_agent_config
+controller:
+  bootstrap_token: "<the controller's auth.bootstrap_token>"
+  # tls:
+  #   ca_file: /run/secrets/runhold_ca   # mount that secret too
 ```
 
 ---
@@ -176,6 +109,7 @@ other respect and reports Compose refresh as unavailable, giving the missing CLI
 services:
   runhold-agent:
     image: ghcr.io/example/runhold-agent-compose:latest
+    # This agent.yaml also carries controller.bootstrap_token: keep it readable by root only.
     command: ["--config", "/etc/runhold/agent.yaml"]
     environment:
       RUNHOLD_CONTROLLER__URL: http://runhold-controller:8080
@@ -189,8 +123,7 @@ services:
       - /srv/compose/media:/srv/compose/media:ro
       # Registry credentials, needed only for images that cannot be resolved anonymously.
       - /etc/runhold/docker-config:/etc/runhold/docker-config:ro
-    secrets:
-      - runhold_agent_token
+      - runhold-agent-state:/var/lib/runhold/agent
     networks:
       - runhold
     deploy:
@@ -340,15 +273,15 @@ plugin installed or replaced on the host is noticed on the next heartbeat. Two t
 | Service | Port | Purpose |
 | --- | --- | --- |
 | controller | 8080 | HTTP (reverse-proxy only; do not expose to WAN) |
-| agent | 8090 | Internal agent API (direct mode only) |
 
-In reverse mode the agent dials out to the controller and does not listen on port 8090.
+The agent listens on no port: it dials the controller.
 
 ## Heads-up
 
 - The agent has Docker socket access and is highly privileged.
 - The controller port must not be exposed to the WAN. Use an internal reverse proxy.
-- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security
+- Agents authenticate with the bootstrap token once and their issued token afterwards; an admin
+  revokes one with `POST /api/agents/{agentId}/revoke`. See [Security
   model](security.md#54-agent-authentication).
 - The controller image runs unprivileged: UID/GID `65532`, with `/data` owned by that user, declared
   as a `VOLUME`, and `RUNHOLD_DB__PATH` set to `/data/runhold.db` inside the image. Mounting a
