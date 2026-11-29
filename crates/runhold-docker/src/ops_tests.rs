@@ -361,7 +361,7 @@ async fn a_blocked_removal_removes_nothing() {
     assert_eq!(network.kind(), ErrorKind::RemovalUnsupported);
     assert_eq!(
         network.to_string(),
-        "removal is not supported for this resource: network driver \"weaveworks/net-plugin\" \
+        "removal is not supported for this resource: Network driver \"weaveworks/net-plugin\" \
          is not one Runhold supports removing (bridge, overlay, macvlan, ipvlan)"
     );
     let volume = client.remove_volume(&cx, "v1").await.unwrap_err();

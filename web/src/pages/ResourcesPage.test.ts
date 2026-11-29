@@ -868,14 +868,14 @@ describe('ResourcesPage removal preflight', () => {
       ...mixedNetworks[0],
       labels: { 'runhold.prune.protect': 'true' },
       removalEligible: false,
-      removalBlockedReason: 'network driver "weave" is not one Runhold supports removing',
+      removalBlockedReason: 'Network driver "weave" is not one Runhold supports removing',
     }]
 
     const wrapper = await mountPage(true)
 
     expect(wrapper.find('tbody td.col-actions button.iconact--danger').exists()).toBe(false)
     expect(wrapper.get('tbody td.col-actions').findComponent({ name: 'BlockedBtn' }).props('reason'))
-      .toBe('network driver "weave" is not one Runhold supports removing')
+      .toBe('Network driver "weave" is not one Runhold supports removing')
   })
 
   it('offers no removal at all on a protected resource that is in use', async () => {

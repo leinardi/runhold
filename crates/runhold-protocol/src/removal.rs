@@ -87,7 +87,7 @@ pub fn network(name: &str, driver: &str, scope: &str, ingress: bool) -> Verdict 
     }
     if ingress {
         return Verdict::Blocked(
-            "the Swarm ingress network is managed by Docker and is not removable through Runhold"
+            "The Swarm ingress network is managed by Docker and is not removable through Runhold"
                 .to_owned(),
         );
     }
@@ -100,14 +100,14 @@ pub fn network(name: &str, driver: &str, scope: &str, ingress: bool) -> Verdict 
     }
     if !REMOVABLE_NETWORK_DRIVERS.contains(&driver) {
         return Verdict::Blocked(format!(
-            "network driver {} is not one Runhold supports removing (bridge, overlay, macvlan, \
+            "Network driver {} is not one Runhold supports removing (bridge, overlay, macvlan, \
              ipvlan)",
             quote(driver)
         ));
     }
     if scope != SCOPE_LOCAL && scope != SCOPE_SWARM {
         return Verdict::Blocked(format!(
-            "networks of scope {} are not removable through Runhold",
+            "Networks of scope {} are not removable through Runhold",
             quote(scope)
         ));
     }
@@ -120,13 +120,13 @@ pub fn network(name: &str, driver: &str, scope: &str, ingress: bool) -> Verdict 
 pub fn volume(driver: &str, scope: &str) -> Verdict {
     if driver != DRIVER_LOCAL {
         return Verdict::Blocked(format!(
-            "volume driver {} is not one Runhold supports removing (local only)",
+            "Volume driver {} is not one Runhold supports removing (local only)",
             quote(driver)
         ));
     }
     if scope != SCOPE_LOCAL {
         return Verdict::Blocked(format!(
-            "volumes of scope {} are not removable through Runhold",
+            "Volumes of scope {} are not removable through Runhold",
             quote(scope)
         ));
     }
@@ -173,7 +173,7 @@ mod tests {
                 "local",
                 false,
                 Some(
-                    "network driver \"weaveworks/net-plugin\" is not one Runhold supports \
+                    "Network driver \"weaveworks/net-plugin\" is not one Runhold supports \
                      removing (bridge, overlay, macvlan, ipvlan)",
                 ),
             ),
@@ -208,7 +208,7 @@ mod tests {
                 "swarm",
                 true,
                 Some(
-                    "the Swarm ingress network is managed by Docker and is not removable through \
+                    "The Swarm ingress network is managed by Docker and is not removable through \
                      Runhold",
                 ),
             ),
@@ -229,7 +229,7 @@ mod tests {
                 "overlay",
                 "global",
                 false,
-                Some("networks of scope \"global\" are not removable through Runhold"),
+                Some("Networks of scope \"global\" are not removable through Runhold"),
             ),
             (
                 "unknown scope",
@@ -237,7 +237,7 @@ mod tests {
                 "bridge",
                 "somethingelse",
                 false,
-                Some("networks of scope \"somethingelse\" are not removable through Runhold"),
+                Some("Networks of scope \"somethingelse\" are not removable through Runhold"),
             ),
         ] {
             let got = network(name, driver, scope, ingress);
@@ -256,7 +256,7 @@ mod tests {
                 "rexray/ebs",
                 "local",
                 Some(
-                    "volume driver \"rexray/ebs\" is not one Runhold supports removing (local \
+                    "Volume driver \"rexray/ebs\" is not one Runhold supports removing (local \
                      only)",
                 ),
             ),
@@ -264,7 +264,7 @@ mod tests {
                 "global scope",
                 "local",
                 "global",
-                Some("volumes of scope \"global\" are not removable through Runhold"),
+                Some("Volumes of scope \"global\" are not removable through Runhold"),
             ),
         ] {
             let got = volume(driver, scope);
