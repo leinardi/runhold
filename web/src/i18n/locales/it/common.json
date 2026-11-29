@@ -9,6 +9,7 @@
     "loading": "Caricamento…",
     "close": "Chiudi",
     "adminRequired": "Richiesto il ruolo Admin",
+    "roleRefused": "Ruolo admin richiesto: il tuo ruolo non può effettuare questa modifica.",
     "action": {
       "viewInActivity": "Vedi in Attività",
       "clearSearch": "Cancella ricerca"

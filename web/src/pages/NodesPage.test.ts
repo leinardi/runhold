@@ -248,6 +248,15 @@ describe('NodesPage URL state', () => {
     expect(shown(sorted)).toEqual(['n-a', 'n-b', 'n-c'])
   })
 
+  // QA-155: a role the API cannot answer filtered to nothing and stayed in the URL.
+  it('drops an unknown role from the URL and shows every node', async () => {
+    const wrapper = await mountPage('/nodes?role=bogus')
+    await flushPromises()
+
+    expect(urlOf(wrapper.vm.$router)).toBe('/nodes')
+    expect(shown(wrapper)).toHaveLength(3)
+  })
+
   it('writes the controls back to the URL, and drops one it does not know', async () => {
     const wrapper = await mountPage('/nodes?agent=sideways')
     await flushPromises()

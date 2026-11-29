@@ -164,6 +164,26 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockBeginStreamGrace).toHaveBeenCalled()
   })
 
+  // QA-104: begun on mount, the first painted frame had already drawn "Live updates paused"; the
+  // grace has to hold by the time the consumer first renders.
+  it('begins the connection grace before the first render', async () => {
+    mockBeginStreamGrace.mockClear()
+    const { useEventStream } = await import('./useEventStream')
+    let graceAtRender: number | null = null
+    const second = mount(defineComponent({
+      setup() {
+        useEventStream()
+        return () => {
+          graceAtRender ??= mockBeginStreamGrace.mock.calls.length
+          return null
+        }
+      },
+    }))
+
+    expect(graceAtRender).toBe(1)
+    second.unmount()
+  })
+
   it('sets streamConnected=true on open', () => {
     lastWs!.onopen!(new Event('open'))
     expect(mockIsConnected.value).toBe(true)

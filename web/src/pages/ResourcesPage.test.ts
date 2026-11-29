@@ -222,6 +222,14 @@ describe('ResourcesPage routing', () => {
     )
   })
 
+  // QA-155: a sort key no tab has is dropped from the URL rather than kept as an inert parameter.
+  it('drops an unknown sort key from the URL', async () => {
+    await mountPage(false, '/resources/networks?sort=bogus&dir=asc&q=net')
+    await flushPromises()
+
+    expect(urlOf(router)).toBe('/resources/networks?q=net&dir=asc')
+  })
+
   it('pushes a resource route when clicking the Configs tab', async () => {
     const wrapper = await mountPage()
     const configsTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Configs'))
@@ -391,6 +399,7 @@ describe('ResourcesPage consumer safety', () => {
     await expander().trigger('click')
     await flushPromises()
     expect(expander().attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.multiarch-row').text()).toContain('linux/arm64')
   })
 
   it('swaps the safe-to-remove chip for Check failed on the Images tab', async () => {

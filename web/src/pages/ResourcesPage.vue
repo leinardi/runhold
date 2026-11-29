@@ -22,7 +22,7 @@ import { ref, computed, watch, onBeforeUnmount, useTemplateRef, type ComponentPu
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FilterX, Check, Lock } from '@lucide/vue'
+import { Layers, FilterX, Check, Lock } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages } from '@/api/images'
@@ -53,7 +53,6 @@ import {
   matchesSearch,
   NETWORKS,
   REMOVABLE_KINDS,
-  RES_TAB_IDS,
   RESOURCE_SORT_KEYS,
   SECRETS,
   tabChipParsers,
@@ -65,6 +64,8 @@ import {
   type ResourceKindBase,
   type SafeToRemove,
 } from '@/pages/resources/kinds'
+import { RES_TAB_ICONS } from '@/pages/resources/tabIcons'
+import ResourceTabs from '@/components/resources/ResourceTabs.vue'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
@@ -72,17 +73,13 @@ const toast = useToast()
 const { isAdmin } = useSession()
 const removal = useResourceRemoval()
 
-const TAB_ICONS: Record<ResTab, typeof Network> = {
-  networks: Network, volumes: HardDrive, configs: FileCog, secrets: KeyRound, images: Layers,
-}
-
 const route = useRoute()
 const router = useRouter()
 
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 // The tab's own icon heads its empty state when nothing is filtered: a filter icon there would
 // promise a Clear filters that has nothing to clear.
-const activeTabIcon = computed(() => TAB_ICONS[activeTab.value])
+const activeTabIcon = computed(() => RES_TAB_ICONS[activeTab.value])
 // The search box is kept under ?q=, which is also the command palette's deep link: a resource found
 // in the palette lands pre-filtered on this page (command-search.md), and a later ?q= link
 // re-scopes it.
@@ -100,7 +97,8 @@ const {
 
 // The column sort, kept as two keys. Either half missing, or a key the showing tab has no column
 // for, leaves the table unsorted rather than half-applied.
-const sortParam = useQueryParam('sort', '')
+// A key no tab sorts by is dropped from the URL (QA-155); one another tab has is reset with the tab.
+const sortParam = useQueryParam('sort', '', { parse: oneOf([...new Set(Object.values(RESOURCE_SORT_KEYS).flat())]) })
 const dirParam = useQueryParam('dir', '', { parse: oneOf(['asc', 'desc']) })
 const sortKey = computed(() =>
   dirParam.value && RESOURCE_SORT_KEYS[activeTab.value].includes(sortParam.value) ? sortParam.value : null,
@@ -396,36 +394,11 @@ function kindNoun(kind: ResourceKind): string {
       :sub="t('resources.page.sub')"
     />
 
-    <!-- Tab bar -->
-    <div class="resources__tabs">
-      <div
-        class="tabs"
-        role="tablist"
-        :aria-label="t('resources.page.tabsAriaLabel')"
-      >
-        <button
-          v-for="tab in RES_TAB_IDS"
-          :key="tab"
-          class="tab"
-          :class="{ active: activeTab === tab }"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === tab"
-          @click="changeTab(tab)"
-        >
-          <component
-            :is="TAB_ICONS[tab]"
-            :size="15"
-            :stroke-width="1.75"
-          />
-          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{ t(`resources.page.tabs.${tab}`) }}
-          <span
-            class="faint mono"
-          >{{ tabCounts[tab] }}</span>
-        </button>
-      </div>
-    </div>
+    <ResourceTabs
+      :active="activeTab"
+      :counts="tabCounts"
+      @change="changeTab"
+    />
 
     <FilterBar
       :label="t('resources.page.filterAriaLabel', { tab: activeTab })"
@@ -553,20 +526,6 @@ function kindNoun(kind: ResourceKind): string {
 .resources {
   display: flex;
   flex-direction: column;
-}
-
-.resources__tabs {
-  margin-bottom: var(--space-3-5);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.resources__tabs > .tabs {
-  min-width: max-content;
-}
-
-.tab .mono {
-  margin-left: var(--space-0-5);
 }
 
 .faint {

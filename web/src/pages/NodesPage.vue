@@ -52,7 +52,9 @@ const {
   clearFilters,
 } = useResourceFilters({
   facets: { agent: 'all' as AgentFilter, role: '' },
-  parsers: { agent: oneOf(['online', 'offline']) },
+  // A role the API cannot answer is dropped from the URL rather than kept as a filter matching
+  // nothing (QA-155).
+  parsers: { agent: oneOf(['online', 'offline']), role: oneOf(['manager', 'worker']) },
   trimSearch: true,
 })
 

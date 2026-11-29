@@ -244,10 +244,13 @@ export function useEventStream() {
 
   const queryClient = useQueryClient()
 
+  // Before the first render, not on mount: begun on mount, the shell's first painted frame had
+  // already read the stream that had not opened yet as paused (QA-104). It runs once per load.
+  beginStreamGrace()
+
   onMounted(() => {
     refCount++
     if (refCount === 1) {
-      beginStreamGrace()
       streamClient = queryClient
       void connect(queryClient)
     }

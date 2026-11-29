@@ -39,6 +39,7 @@ import { formatDigest, runningIsCurrent } from '@/lib/digest'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
+import ImagePlatforms from './ImagePlatforms.vue'
 
 /** An image row as the page sorts it: the nested release status lifted to a value. */
 type ImageRow = Image & { releaseStatus: string }
@@ -339,39 +340,10 @@ function releasePillClass(status: string): string {
                 :data-label="t('resources.images.platforms')"
                 :colspan="12"
               >
-                <div class="multiarch-wrap">
-                  <div
-                    v-if="img.indexDigest"
-                    class="multiarch-index mono faint"
-                  >
-                    {{ t('resources.images.indexDigest') }}: {{ formatDigest(img.indexDigest) }}
-                  </div>
-                  <table class="multiarch-tbl">
-                    <thead>
-                      <tr>
-                        <th>{{ t('resources.images.platform') }}</th>
-                        <th>{{ t('resources.images.node') }}</th>
-                        <th>{{ t('resources.images.digest') }}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr
-                        v-for="nd in img.nodes"
-                        :key="nd.nodeId + nd.platform"
-                      >
-                        <td class="mono">
-                          {{ nd.platform }}
-                        </td>
-                        <td class="faint">
-                          {{ nd.nodeId.slice(0, 12) }}
-                        </td>
-                        <td class="mono faint">
-                          {{ formatDigest(nd.digest) }}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                <ImagePlatforms
+                  :index-digest="img.indexDigest"
+                  :nodes="img.nodes"
+                />
               </td>
             </tr>
           </template>
@@ -475,30 +447,4 @@ function releasePillClass(status: string): string {
   padding: 0;
 }
 
-.multiarch-wrap {
-  padding: var(--space-2) var(--space-4);
-}
-
-.multiarch-index {
-  font-size: var(--text-caption);
-  margin-bottom: var(--space-2);
-}
-
-.multiarch-tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-caption);
-}
-
-.multiarch-tbl th,
-.multiarch-tbl td {
-  padding: 2px var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.multiarch-tbl th {
-  font-weight: var(--weight-medium);
-  color: var(--fg-muted);
-}
 </style>

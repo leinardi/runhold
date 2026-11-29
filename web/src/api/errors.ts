@@ -17,6 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { i18n } from '@/i18n'
 import { classifyFailure, type FailureClass } from '@/lib/responseClass'
 
 export class ApiError extends Error {
@@ -43,6 +44,11 @@ export class ApiError extends Error {
 }
 
 export function errorMessage(err: unknown, fallback: string): string {
+  // The role refusal in the console's words, not the API's "insufficient permissions" (QA-156): a
+  // console whose identity was demoted under it learns why its action was refused.
+  if (err instanceof ApiError && err.status === 403 && err.code === 'forbidden') {
+    return i18n.global.t('common.roleRefused')
+  }
   if (err instanceof Error && err.message) {
     return err.message
   }

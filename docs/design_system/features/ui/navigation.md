@@ -93,7 +93,9 @@ The list pages — Workloads, Containers, Nodes, Resources and Activity — keep
 and sort in the URL query, with every control at its default omitted. Browser Back, a reload and a
 shared link therefore restore the list as it was. A filter edit replaces the current history entry
 rather than adding one, so Back leaves the list instead of stepping through its edits. On Resources
-the tab stays part of the path, and switching tabs starts the new tab unfiltered.
+the tab stays part of the path, and switching tabs starts the new tab unfiltered. A value a control
+cannot take — a sort key no column has, a role no node can have — is dropped from the URL as the
+page opens, and the control shows its default, so a mistyped link is not passed on as it was.
 
 A link to a list — the sidebar, a keyboard shortcut, the inventory strip, the command palette, a
 toast's action — opens it as the link names it, even when it is the page already showing: the
@@ -197,8 +199,10 @@ The topbar holds exactly five elements:
   console — a proxy now forwarding another user, a role taken away — so it asks `/api/me` once
   (concurrent refusals share the request). When the subject, the role or the auth source differs,
   the console takes the new identity and drops every cached query; when none does, nothing
-  changes. A `403 csrf_header_required` is the console's own request at fault and asks nothing,
-  and neither kind of 403 enters or leaves the sign-in state. There is no re-check on focus or on
+  changes. The refused action's toast says why in the console's words, "Admin role required: your
+  role cannot make this change.", never the API's message. A `403 csrf_header_required` is the
+  console's own request at fault and asks nothing, and neither kind of 403 enters or leaves the
+  sign-in state. There is no re-check on focus or on
   a timer, so a swap to another identity with the same role and source and nothing refused goes
   unnoticed until a refusal or a reload.
 - **Search / command palette trigger** — a combined input that opens both global search and the
