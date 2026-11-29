@@ -163,6 +163,17 @@ fn ineligible(evaluation: &Evaluation) -> Option<Response> {
         EligibilityClass::Pinned if state == STATE_SEMVER_PINNED => policy_blocked(state),
         EligibilityClass::Pinned | EligibilityClass::NotEligible => not_eligible(state),
         EligibilityClass::PolicyBlocked => policy_blocked(state),
+        // Refused with or without the override: the override lifts policy, and an unknown
+        // running digest is not policy but a comparison nobody could make.
+        EligibilityClass::RunningDigestUnknown => common::error(
+            StatusCode::CONFLICT,
+            "running_digest_unknown",
+            &format!(
+                "service update state is {} ({}); digest refresh refused",
+                quote(state),
+                evaluation.check.reason
+            ),
+        ),
         EligibilityClass::RegistryFailure => common::error(
             StatusCode::CONFLICT,
             "not_override_eligible",

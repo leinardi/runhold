@@ -388,6 +388,9 @@ components:
           type: [integer, "null"]
         updateState:
           type: [string, "null"]
+          description: >
+            `unknown` when the running digest could not be read, so nothing was compared: no update is
+            claimed and no digest refresh is eligible, with or without an override.
           enum:
             [
               current,
@@ -401,6 +404,7 @@ components:
               registry-error,
               manifest-mismatch,
               no-credential,
+              unknown,
               null,
             ]
         policySource:
@@ -1509,6 +1513,9 @@ components:
           type: string
         updateState:
           type: string
+          description: >
+            `unknown` when the running digest could not be read, so nothing was compared: no update is
+            claimed and no digest refresh is eligible, with or without an override.
           enum:
             [
               current,
@@ -1522,6 +1529,7 @@ components:
               registry-error,
               manifest-mismatch,
               no-credential,
+              unknown,
             ]
         policySource:
           type: string
@@ -1707,6 +1715,9 @@ components:
                   sized that platform — which is not the same as zero.
         updateState:
           type: [string, "null"]
+          description: >
+            `unknown` when the running digest could not be read, so nothing was compared: no update is
+            claimed and no digest refresh is eligible, with or without an override.
           enum:
             [
               current,
@@ -1720,6 +1731,7 @@ components:
               registry-error,
               manifest-mismatch,
               no-credential,
+              unknown,
               null,
             ]
         policySource:
@@ -3724,7 +3736,8 @@ paths:
         "409":
           description: >
             Not eligible for a refresh; `no_remote_digest` when the registry could not be
-            resolved; `target_busy` when another operation holds the service; `target_quarantined`
+            resolved; `running_digest_unknown` when the service's running digest could not be
+            read, so nothing was compared, with or without `X-Runhold-Override`; `target_busy` when another operation holds the service; `target_quarantined`
             when an unresolved earlier outcome has quarantined it; or `service_update_unsupported`
             when the service's spec attaches networks through the deprecated top-level field, and
             nothing was sent to the engine.

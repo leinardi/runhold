@@ -248,7 +248,7 @@ pub async fn records_no_audit(test: TestHandle) -> TestResult {
         config_name,
         secret_id,
         secret_name,
-    } = inspected_objects(&test).await?;
+    } = Box::pin(inspected_objects(&test)).await?;
 
     let audit_before = audit_total(&test, &api).await?;
 

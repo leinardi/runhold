@@ -85,6 +85,22 @@ async fn bare_service(test: &TestHandle, base: &str, reference: &str) -> Result<
     deploy_service(test, base, reference, &image_only).await
 }
 
+/// The same, running `digest` on `reference`'s tag as a stack deploy leaves it, so it can be
+/// refreshed: a running digest nobody can read never is (QA-172).
+async fn running_service(
+    test: &TestHandle,
+    base: &str,
+    reference: &str,
+    digest: &str,
+) -> Result<String, Fatal> {
+    let image_only = DeployOpts {
+        bare: true,
+        running_digest: Some(digest.to_owned()),
+        ..DeployOpts::default()
+    };
+    deploy_service(test, base, reference, &image_only).await
+}
+
 /// `POST /api/jobs/{job}/run` for a real run, answered 202, and the run settled.
 pub async fn run_settled(test: &TestHandle, api: &Api, job: &str) -> Result<MaintenanceRun, Fatal> {
     let accepted = trigger(test, api, job).await?;
@@ -224,7 +240,7 @@ pub async fn jobs(test: TestHandle) -> TestResult {
         },
     )
     .await?;
-    let service_id = bare_service(&test, "v04-app", &floating_ref).await?;
+    let service_id = running_service(&test, "v04-app", &floating_ref, &digest1).await?;
     start_agent(&test, &api, &cluster().manager).await?;
     wait_services_listed(&test, &api, &[&service_id]).await?;
 
@@ -261,7 +277,7 @@ pub async fn jobs(test: TestHandle) -> TestResult {
     }
     // A fresh service: the one the real run refreshed now runs `tag@digest`, which reads as
     // digest-pinned and is no longer eligible.
-    let dry_id = bare_service(&test, "v04-dryrun-app", &dry_ref).await?;
+    let dry_id = running_service(&test, "v04-dryrun-app", &dry_ref, &dry_digest1).await?;
     let eligible = Eligible {
         service_id: dry_id,
         new_digest: dry_digest2,

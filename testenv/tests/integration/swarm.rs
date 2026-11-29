@@ -215,7 +215,17 @@ pub struct DeployOpts {
     pub replicas: u64,
     /// Gives the task's container a TTY, so the engine sends its log raw.
     pub tty: bool,
+    /// Deploys `<image>@<digest>` with `com.docker.stack.image` naming `<image>`, the shape
+    /// `docker stack deploy` leaves, so the service runs a known digest on its mutable tag. A
+    /// bare service otherwise has none (no node can resolve the test registry), and a running
+    /// digest nobody can read is never refreshed (QA-172).
+    pub running_digest: Option<String>,
 }
+
+/// A digest no registry serves, for a service that must run a known digest other than the one its
+/// tag resolves to.
+pub const OLD_DIGEST: &str =
+    "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
 /// Go's `deployService`: a replicated service `<envid>-<base>` on `image`, shaped by `opts`,
 /// removed when the test ends (its tasks reaped unless bare). It does not wait for a task to
@@ -234,6 +244,12 @@ pub async fn deploy_service(
             "DeployOpts::bare creates an image-only service and cannot take cmd, log_driver or tty",
         ));
     }
+    let tag = image;
+    let spec_image = opts
+        .running_digest
+        .as_ref()
+        .map_or_else(|| tag.to_owned(), |digest| format!("{tag}@{digest}"));
+    let image = spec_image.as_str();
     let mut task_template = TaskSpec {
         container_spec: Some(TaskSpecContainerSpec {
             image: Some(image.to_owned()),
@@ -262,12 +278,13 @@ pub async fn deploy_service(
         };
     }
     let name = service_name(base);
+    let mut labels = HashMap::from([(ENV_IDS.label.to_owned(), cluster().spec.env_id.clone())]);
+    if opts.running_digest.is_some() {
+        labels.insert("com.docker.stack.image".to_owned(), tag.to_owned());
+    }
     let spec = ServiceSpec {
         name: Some(name.clone()),
-        labels: Some(HashMap::from([(
-            ENV_IDS.label.to_owned(),
-            cluster().spec.env_id.clone(),
-        )])),
+        labels: Some(labels),
         task_template: Some(task_template),
         mode: Some(ServiceSpecMode {
             replicated: Some(ServiceSpecModeReplicated {

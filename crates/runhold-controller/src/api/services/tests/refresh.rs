@@ -33,8 +33,9 @@ use crate::db::testing::memory;
 use crate::hub::testing::{self, test_clock};
 use crate::image::check::CheckResult;
 use crate::image::checkmodel::{
-    FAILURE_CLASS_DIGEST_ONLY_PINNED, STATE_AUTH_FAILED, STATE_FORBIDDEN, STATE_MANIFEST_MISMATCH,
-    STATE_MONITOR, STATE_PINNED, STATE_REGISTRY_ERROR, STATE_SEMVER_PINNED, STATE_UPDATE_AVAILABLE,
+    FAILURE_CLASS_DIGEST_ONLY_PINNED, REASON_RUNNING_DIGEST_UNKNOWN, STATE_AUTH_FAILED,
+    STATE_FORBIDDEN, STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_PINNED, STATE_REGISTRY_ERROR,
+    STATE_SEMVER_PINNED, STATE_UNKNOWN, STATE_UPDATE_AVAILABLE,
 };
 use crate::maintenance::refresh::{Checker, Dispatch};
 use crate::maintenance::testing::{FakeChecker, FakeDispatch, refresher};
@@ -180,6 +181,51 @@ async fn an_override_dispatches_past_the_policy_gates() {
         .await;
         let answer = read(handler.refresh_digest(overriding(&admin()), "svc-1").await).await;
         assert_eq!(answer.status, 202, "{state}: {}", answer.body);
+    }
+}
+
+/// QA-172 (Q-1): a service whose running digest could not be read is refused, with and without
+/// the override, saying nothing was compared. Nothing is dispatched and, as for every refusal
+/// before dispatch, nothing is recorded: no history row, no audit row.
+#[tokio::test]
+async fn an_unknown_running_digest_is_refused_even_with_override() {
+    for with_override in [false, true] {
+        let db = memory().await;
+        seed(&db, "agent-1", "svc-1", "").await;
+        let result = CheckResult {
+            reason: REASON_RUNNING_DIGEST_UNKNOWN.to_owned(),
+            ..check(STATE_UNKNOWN, "sha256:new")
+        };
+        let dispatch = Arc::new(FakeDispatch::succeeding());
+        let handler = handler(
+            &db,
+            answering("svc-1", result),
+            Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        );
+        let identity = admin();
+        let mutation = if with_override {
+            overriding(&identity)
+        } else {
+            honoring(&identity)
+        };
+        let answer = read(handler.refresh_digest(mutation, "svc-1").await).await;
+        assert_eq!(answer.status, 409, "override={with_override}");
+        assert_eq!(answer.code(), "running_digest_unknown");
+        assert!(
+            answer.body.contains(REASON_RUNNING_DIGEST_UNKNOWN),
+            "{}",
+            answer.body
+        );
+        assert!(dispatch.sent().is_empty(), "override={with_override}");
+        let runs = list_image_update_runs_by_target(&db, "service", "svc-1")
+            .await
+            .expect("the history");
+        assert!(runs.is_empty(), "override={with_override}: {runs:?}");
+        let audited: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_events")
+            .fetch_one(&db)
+            .await
+            .expect("count audit rows");
+        assert_eq!(audited, 0, "override={with_override}");
     }
 }
 

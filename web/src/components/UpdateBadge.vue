@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, CircleHelp, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLongPress } from '@/composables/useLongPress'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
@@ -39,6 +39,7 @@ type UpdateStatus =
   | 'registry-error'
   | 'manifest-mismatch'
   | 'no-credential'
+  | 'unknown'
 
 export interface UpdateBadgeProps {
   updateStatus?: string
@@ -83,6 +84,10 @@ const config = computed(() => {
       return { icon: KeyRound, cls: 'update--danger', label: t('badges.update.noCredential.label'), title: t('badges.update.noCredential.title') }
     case 'forbidden':
       return { icon: ShieldAlert, cls: 'update--danger', label: t('badges.update.forbidden.label'), title: t('badges.update.forbidden.title') }
+    // Neutral, not danger: nothing failed, the running digest could not be read, so nothing was
+    // compared and Runhold will not act (Q-1).
+    case 'unknown':
+      return { icon: CircleHelp, cls: 'update--muted', label: t('badges.update.unknown.label'), title: t('badges.update.unknown.title') }
     case 'registry-error':
     case 'manifest-mismatch':
       return { icon: AlertCircle, cls: 'update--danger', label: t('badges.update.registryError.label'), title: t('badges.update.registryError.title') }

@@ -49,7 +49,7 @@ use crate::image::check::{CheckError, CheckResult, Engine, ReleaseSummary, Targe
 use crate::image::checkmodel::{
     CheckTarget, FAILURE_CLASS_DIGEST_ONLY_PINNED, STATE_AUTH_FAILED, STATE_FORBIDDEN,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED,
-    STATE_REGISTRY_ERROR, STATE_SEMVER_PINNED, STATE_UPDATE_AVAILABLE,
+    STATE_REGISTRY_ERROR, STATE_SEMVER_PINNED, STATE_UNKNOWN, STATE_UPDATE_AVAILABLE,
 };
 use crate::metrics::Recorder;
 
@@ -305,6 +305,9 @@ pub fn classify_check(check: &CheckResult, override_policy: bool) -> Eligibility
 pub fn classify_update_state(state: &str, override_policy: bool) -> EligibilityClass {
     match state {
         STATE_UPDATE_AVAILABLE => EligibilityClass::Eligible,
+        // Read before the gates an override lifts: the override is a policy decision, and an
+        // unknown digest is not policy.
+        STATE_UNKNOWN => EligibilityClass::RunningDigestUnknown,
         STATE_SEMVER_PINNED | STATE_MONITOR if override_policy => EligibilityClass::Eligible,
         STATE_PINNED | STATE_SEMVER_PINNED => EligibilityClass::Pinned,
         STATE_MONITOR => EligibilityClass::PolicyBlocked,

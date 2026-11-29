@@ -280,6 +280,15 @@ pub(crate) fn evaluation_line(
             (RESULT_SKIPPED, "skipped: pinned digest".to_owned(), None)
         }
         EligibilityClass::NotEligible => (RESULT_SKIPPED, not_eligible_detail(state), None),
+        // Nothing was compared, so nothing is refreshed; the reason names each platform's outcome.
+        EligibilityClass::RunningDigestUnknown => (
+            RESULT_SKIPPED,
+            format!("skipped: {}", evaluation.check.reason),
+            Some(RefreshSkip::new(
+                ReasonPhase::Preflight,
+                reason_for_image_state(state),
+            )),
+        ),
     };
     line.result = result.to_owned();
     line.detail = detail;

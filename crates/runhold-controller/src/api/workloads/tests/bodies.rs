@@ -34,7 +34,9 @@ const SEED: &str = include_str!("../../testdata/workloads_seed.sql");
 const GO_BODIES: &str = include_str!("../../testdata/workloads_go_bodies.jsonl");
 
 /// The list under every chip, filter, search, sort and page, and the single gets of each kind,
-/// answer what Go answered over the same rows.
+/// answer what Go answered over the same rows, but for the three workloads with no running digest:
+/// Go read them update-available, and they now read unknown, with no drift flag and out of
+/// Updates available (QA-172).
 #[tokio::test]
 async fn workloads_bodies_match_go() {
     let db = memory().await;

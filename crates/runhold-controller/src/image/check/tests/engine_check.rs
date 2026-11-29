@@ -57,6 +57,10 @@ fn empty_registry() -> Arc<FakeRegistry> {
 }
 
 /// Checks the service `service_id` as stored, asserting the check itself did not fail.
+/// A running digest for a service whose test is about a gate or a resolution, not about an unknown
+/// running digest (QA-172), so its comparison is made.
+const RUNNING: &str = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+
 async fn check_service(engine: &Engine, db: &SqlitePool, service_id: &str) -> CheckResult {
     let checked = engine.check(&fetch_service(db, service_id).await).await;
     assert!(
@@ -148,7 +152,7 @@ async fn check() {
     ];
     for case in cases {
         let db = memory().await;
-        insert_service(&db, "svc", &case.image_ref, "", case.labels).await;
+        insert_service(&db, "svc", &case.image_ref, RUNNING, case.labels).await;
         let engine = new_engine(&db, case.registry, &StepClock::new());
 
         let result = check_service(&engine, &db, "svc").await;
@@ -227,7 +231,7 @@ async fn check_concurrent_services_same_declared_ref_different_overrides_no_cros
         &db,
         "svc-a",
         "nginx:latest",
-        "",
+        RUNNING,
         r#"{"runhold.declared-image":"ghcr.io/org/app-a:latest"}"#,
     )
     .await;
@@ -235,7 +239,7 @@ async fn check_concurrent_services_same_declared_ref_different_overrides_no_cros
         &db,
         "svc-b",
         "nginx:latest",
-        "",
+        RUNNING,
         r#"{"runhold.declared-image":"ghcr.io/org/app-b:latest"}"#,
     )
     .await;
@@ -1341,7 +1345,7 @@ async fn check_force_disabled_outranks_a_semver_pin() {
     ];
     for (name, labels, state) in cases {
         let db = memory().await;
-        insert_service(&db, "svc-force", "busybox:1.36", "", labels).await;
+        insert_service(&db, "svc-force", "busybox:1.36", RUNNING, labels).await;
         let engine = new_engine(
             &db,
             FakeRegistry::answering(remote(REMOTE)),
@@ -1357,6 +1361,46 @@ async fn check_force_disabled_outranks_a_semver_pin() {
         assert_eq!(
             checked.result.remote_digest, REMOTE,
             "{name}: the forced resolution"
+        );
+    }
+}
+
+/// QA-172 (Q-1): a forced check lifts the semver-pin and monitor-only gates, never an unknown
+/// running digest. The gate's state is not restored over it, and the refresh refuses it with the
+/// override.
+#[tokio::test]
+async fn check_force_keeps_an_unknown_running_digest() {
+    for (name, image_ref, labels) in [
+        ("semver pin", "busybox:1.36", ""),
+        (
+            "monitor-only",
+            "busybox:latest",
+            r#"{"runhold.update":"monitor-only"}"#,
+        ),
+        ("floating", "busybox:latest", ""),
+    ] {
+        let db = memory().await;
+        insert_service(&db, "svc-force", image_ref, "", labels).await;
+        let engine = new_engine(
+            &db,
+            FakeRegistry::answering(remote("sha256:new")),
+            &StepClock::new(),
+        );
+
+        let checked = engine
+            .check_force(&fetch_service(&db, "svc-force").await)
+            .await;
+
+        assert!(checked.error.is_none(), "{name}: {:?}", checked.error);
+        assert_eq!(
+            checked.result.update_state,
+            checkmodel::STATE_UNKNOWN,
+            "{name}"
+        );
+        assert_eq!(
+            crate::maintenance::refresh::classify_check(&checked.result, true),
+            crate::maintenance::model::EligibilityClass::RunningDigestUnknown,
+            "{name}: refused even with the override"
         );
     }
 }

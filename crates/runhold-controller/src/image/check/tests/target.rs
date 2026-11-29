@@ -28,7 +28,7 @@ use crate::image::check::testing::{
     AMD64, ARM64, FakeRegistry, StepClock, check_rows, insert_compose_container, new_engine,
     seed_check, upsert_container,
 };
-use crate::image::checkmodel::{self, CheckTarget};
+use crate::image::checkmodel::{self, CheckTarget, DecisionClass, TargetPlatform};
 use crate::image::registry::RemoteDigest;
 
 /// A label set as the inventory stores it, a JSON object.
@@ -370,4 +370,80 @@ async fn container_targets_skips_what_the_service_path_already_answers() {
     let targets = container_targets(&db, engine.defaults()).await;
 
     assert!(targets.is_empty(), "{targets:?}");
+}
+
+/// A target running `(platform, digest)` pairs, its own running digest unknown, so a platform
+/// without a digest has nothing to fall back to.
+fn platforms_target(platforms: &[(&str, &str, &str)]) -> CheckTarget {
+    CheckTarget {
+        id: "ctr-multi".to_owned(),
+        name: "multi".to_owned(),
+        image_ref: "nginx:latest".to_owned(),
+        platforms: platforms
+            .iter()
+            .map(|(os, arch, digest)| TargetPlatform {
+                platform: runhold_protocol::platform::Platform {
+                    os: (*os).to_owned(),
+                    arch: (*arch).to_owned(),
+                    variant: String::new(),
+                },
+                running_digest: (*digest).to_owned(),
+            })
+            .collect(),
+        platforms_complete: true,
+        ..CheckTarget::default()
+    }
+}
+
+/// QA-172 (Q-1): the fold of the returned result. A platform whose running digest is unknown
+/// reads unknown alone, and beside an update-available or a current sibling the image reads
+/// unknown too, never masked; the reason names every platform's own outcome, so a real update
+/// elsewhere is still said. The decision is unknown.
+#[tokio::test]
+async fn an_unknown_platform_reads_unknown_and_is_never_masked() {
+    let unknown = "running digest unknown, nothing compared";
+    for (name, platforms, reason) in [
+        (
+            "alone",
+            vec![("linux", "arm64", "")],
+            checkmodel::REASON_RUNNING_DIGEST_UNKNOWN.to_owned(),
+        ),
+        (
+            "beside update-available",
+            vec![("linux", "amd64", "sha256:old"), ("linux", "arm64", "")],
+            format!("linux/amd64: update available; linux/arm64: {unknown}"),
+        ),
+        (
+            "beside current",
+            vec![("linux", "amd64", "sha256:new"), ("linux", "arm64", "")],
+            format!("linux/amd64: current; linux/arm64: {unknown}"),
+        ),
+        (
+            "first, beside update-available",
+            vec![("linux", "arm64", ""), ("linux", "amd64", "sha256:old")],
+            format!("linux/arm64: {unknown}; linux/amd64: update available"),
+        ),
+    ] {
+        let db = memory().await;
+        let engine = new_engine(
+            &db,
+            FakeRegistry::answering(remote("sha256:new")),
+            &StepClock::new(),
+        );
+
+        let checked = engine.check_image(&platforms_target(&platforms)).await;
+
+        assert!(checked.error.is_none(), "{name}: {:?}", checked.error);
+        assert_eq!(
+            checked.result.update_state,
+            checkmodel::STATE_UNKNOWN,
+            "{name}"
+        );
+        assert_eq!(checked.result.reason, reason, "{name}");
+        assert_eq!(
+            checked.result.decision,
+            Some(DecisionClass::Unknown),
+            "{name}"
+        );
+    }
 }

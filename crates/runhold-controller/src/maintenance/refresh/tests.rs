@@ -138,6 +138,19 @@ async fn every_check_maps_to_one_class() {
             false,
             EligibilityClass::RegistryFailure,
         ),
+        // QA-172 (Q-1): fails closed, and the override does not lift it.
+        (
+            "running digest unknown",
+            check(crate::image::checkmodel::STATE_UNKNOWN, "sha256:new"),
+            false,
+            EligibilityClass::RunningDigestUnknown,
+        ),
+        (
+            "running digest unknown override",
+            check(crate::image::checkmodel::STATE_UNKNOWN, "sha256:new"),
+            true,
+            EligibilityClass::RunningDigestUnknown,
+        ),
     ];
     for (name, result, override_policy, want) in cases {
         let checker = FakeChecker::answering([("svc-1", result)]);

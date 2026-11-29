@@ -29,8 +29,7 @@ use runhold_protocol::labels::{
 
 use super::checkmodel::{
     self, CheckTarget, REASON_UPDATE_DISABLED, RELEASE_STATUS_MAJOR_AVAILABLE, STATE_CURRENT,
-    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED,
-    STATE_UPDATE_AVAILABLE,
+    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED, STATE_UNKNOWN,
 };
 use crate::db::repo::image_checks::ImageCheck;
 use crate::db::repo::image_release_checks::ImageReleaseCheck;
@@ -211,6 +210,11 @@ fn derive_update_state(
         let parsed = parsed.unwrap_or_default();
         return check_failure_state(target, &policy, parsed, class, source);
     }
+    let compared = check.map(|check| check_digest_state(target, check));
+    // As the live check reads it: an unknown running digest outranks monitor-only.
+    if let Some((STATE_UNKNOWN, reason)) = &compared {
+        return derived(STATE_UNKNOWN, source, reason);
+    }
     if policy.update == UpdatePolicy::MonitorOnly {
         return derived(
             STATE_MONITOR,
@@ -218,10 +222,9 @@ fn derive_update_state(
             "monitor-only policy; showing status without updating",
         );
     }
-    let Some(check) = check else {
+    let Some((state, reason)) = compared else {
         return derived("", source, "");
     };
-    let (state, reason) = check_digest_state(target, check);
     Derived {
         state,
         policy_source: source,
@@ -240,29 +243,18 @@ fn pin_policy_source(policy: &Policy, source: String) -> String {
 }
 
 /// A resolved check against the running digest, by either of its digests
-/// (`checkDigestState`); empty when the check never resolved one.
+/// (`checkDigestState`, through [`checkmodel::compare_running`]); empty when the check never
+/// resolved one.
 fn check_digest_state(target: &CheckTarget, check: &ImageCheck) -> (&'static str, String) {
     let remote = check.remote_digest.as_deref().unwrap_or_default();
     if remote.is_empty() {
         return ("", String::new());
     }
-    if checkmodel::running_is_current(
+    checkmodel::compare_running(
         &target.running_digest,
         remote,
         check.index_digest.as_deref().unwrap_or_default(),
-    ) {
-        return (
-            STATE_CURRENT,
-            "running digest matches the remote platform or index digest; image is up to date"
-                .to_owned(),
-        );
-    }
-    (
-        STATE_UPDATE_AVAILABLE,
-        format!(
-            "{} is a floating tag; remote digest differs from running digest",
-            runhold_protocol::go_text::quote(&target.image_ref),
-        ),
+        &target.image_ref,
     )
 }
 

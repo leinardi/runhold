@@ -84,6 +84,10 @@
         "label": "Accesso negato",
         "title": "Il registry ha negato l'accesso (403); verifica le credenziali o la visibilità del repository."
       },
+      "unknown": {
+        "label": "Sconosciuto",
+        "title": "Impossibile leggere il digest in esecuzione, quindi non è stato confrontato nulla; Runhold non lo aggiorna."
+      },
       "registryError": {
         "label": "Errore del registry",
         "title": "Il registry ha restituito un errore; impossibile completare il controllo del digest."

@@ -97,17 +97,21 @@ fn compute_state_update_available() {
     assert_eq!(state, checkmodel::STATE_UPDATE_AVAILABLE);
 }
 
-/// Go: `TestComputeState_NoRunningDigest_UpdateAvailable`
-/// An unknown running digest is never current.
+/// Go: `TestComputeState_NoRunningDigest_UpdateAvailable`, changed by Q-1 (QA-172): an unknown
+/// running digest is never current, and never update-available either, since nothing was
+/// compared; it reads unknown under any policy, monitor-only included, so a forced check that
+/// lifts the policy cannot read it as refreshable.
 #[test]
-fn compute_state_no_running_digest_update_available() {
-    let (state, _) = compute_state(
-        &Policy::default(),
-        "",
-        &remote("sha256:new"),
-        "nginx:latest",
-    );
-    assert_eq!(state, checkmodel::STATE_UPDATE_AVAILABLE);
+fn compute_state_no_running_digest_is_unknown() {
+    let monitor = Policy {
+        update: runhold_protocol::labels::UpdatePolicy::MonitorOnly,
+        ..Policy::default()
+    };
+    for policy in [Policy::default(), monitor] {
+        let (state, reason) = compute_state(&policy, "", &remote("sha256:new"), "nginx:latest");
+        assert_eq!(state, checkmodel::STATE_UNKNOWN, "{policy:?}");
+        assert_eq!(reason, checkmodel::REASON_RUNNING_DIGEST_UNKNOWN);
+    }
 }
 
 /// Go: `TestClassifyFailure`

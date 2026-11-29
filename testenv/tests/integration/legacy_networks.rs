@@ -38,7 +38,7 @@ use crate::processes::{
     ControllerOpts, INVENTORY_WAIT, eventually, start_agents_per_node, start_controller,
 };
 use crate::resource_removal::run_labels;
-use crate::swarm::{DeployOpts, deploy_service, op, teardown_ctx};
+use crate::swarm::{DeployOpts, OLD_DIGEST, deploy_service, op, teardown_ctx};
 use crate::testing::{Fatal, OrFatal as _, TestHandle, TestResult, cluster, swarm};
 
 /// Go's `legacyCreateAPIVersion`: the last Engine API that accepts networks at the top level of
@@ -152,10 +152,14 @@ async fn create_legacy_service(
     image: &str,
     network_id: &str,
 ) -> Result<String, Fatal> {
+    // A known digest on its tag, as a stack deploy leaves it, so the refresh is dispatched: a
+    // running digest nobody can read never is (QA-172).
+    let mut labels = run_labels();
+    labels.insert("com.docker.stack.image".to_owned(), image.to_owned());
     let spec = json!({
         "Name": ENV_IDS.resource_name(&cluster().spec.env_id, "legacy-net-svc"),
-        "Labels": run_labels(),
-        "TaskTemplate": {"ContainerSpec": {"Image": image}},
+        "Labels": labels,
+        "TaskTemplate": {"ContainerSpec": {"Image": format!("{image}@{OLD_DIGEST}")}},
         "Mode": {"Replicated": {"Replicas": 1}},
         "Networks": [{"Target": network_id}],
     });

@@ -28,7 +28,7 @@ use testenv::registry::Registry;
 
 use crate::actions::wait_services_listed;
 use crate::processes::{ControllerOpts, INVENTORY_WAIT, eventually, start_agent, start_controller};
-use crate::swarm::{DeployOpts, deploy_service, op};
+use crate::swarm::{DeployOpts, OLD_DIGEST, deploy_service, op};
 use crate::testing::{Fatal, OrFatal as _, TestHandle, TestResult, cluster, swarm};
 
 #[derive(Debug, Deserialize)]
@@ -98,11 +98,11 @@ pub async fn spec_image(test: &TestHandle, service_id: &str) -> Result<String, S
 
 /// Go: `TestDigestRefresh_SwarmService`, plus the audit row's digest outcome.
 ///
-/// The floating service is deployed on the bare tag, as in Go. The manager cannot resolve it here,
-/// so the inventory holds no digest for it, and the Go controller records the outcome with `to`
-/// and no `from` (its `oldDigest` is empty). A service pinned to a digest instead reads `pinned`
-/// and is refused as not eligible, so the action-coverage row's `from` cannot be reached on this
-/// path: the test asserts Go's outcome, and the gap is an open question of phase 7.
+/// Go deployed the floating service on the bare tag, which the manager cannot resolve here, so the
+/// inventory held no digest for it and Go refreshed it anyway, recording `to` with no `from`. A
+/// running digest nobody can read is now never refreshed (QA-172), so each service is deployed as a
+/// stack deploy leaves it, `tag@digest` with the stack label naming the tag: the floating one on
+/// the first push, whose refresh records `from` and `to`.
 pub async fn swarm_service(test: TestHandle) -> TestResult {
     let registry = Registry::start().await.or_fatal(&test)?;
     let floating_ref = registry.reference("test/app", "v1");
@@ -128,18 +128,24 @@ pub async fn swarm_service(test: TestHandle) -> TestResult {
         },
     )
     .await?;
-    let bare = DeployOpts {
+    // Each runs a known digest on its tag, as a stack deploy leaves it: a service whose running
+    // digest nobody can read is never refreshed (QA-172).
+    let running = |digest: &str| DeployOpts {
         bare: true,
+        running_digest: Some(digest.to_owned()),
         ..DeployOpts::default()
     };
-    let floating_id = deploy_service(&test, "v02-app-float", &floating_ref, &bare).await?;
-    let semver_id = deploy_service(&test, "v02-app-semver", &semver_ref, &bare).await?;
+    let floating_id =
+        deploy_service(&test, "v02-app-float", &floating_ref, &running(&digest1)).await?;
+    let semver_id =
+        deploy_service(&test, "v02-app-semver", &semver_ref, &running(OLD_DIGEST)).await?;
     start_agent(&test, &api, &cluster().manager).await?;
     wait_services_listed(&test, &api, &[&floating_id, &semver_id]).await?;
 
     let floating = Floating {
         service_id: floating_id,
         reference: floating_ref,
+        from: digest1,
         to: digest2,
     };
     test.run(
@@ -246,10 +252,12 @@ async fn service_tasks_filter(
     Ok(())
 }
 
-/// The floating service of [`swarm_service`]: deployed on `reference`, whose tag has moved to `to`.
+/// The floating service of [`swarm_service`]: deployed on `reference` at `from`, whose tag has
+/// moved to `to`.
 struct Floating {
     service_id: String,
     reference: String,
+    from: String,
     to: String,
 }
 
@@ -279,13 +287,12 @@ async fn floating_refresh(
     let field = |name: &str| digest.and_then(|arm| arm.get(name)?.as_str());
     if event.outcome_kind() != Some("digest")
         || field("change") != Some("refreshed")
-        // Go: no digest was known before the refresh, so none is recorded.
-        || field("from").is_some()
+        || field("from") != Some(floating.from.as_str())
         || field("to") != Some(floating.to.as_str())
     {
         sub.error(format!(
-            "audit outcome {:?}, want digest refreshed to {}, with no from",
-            event.outcome, floating.to
+            "audit outcome {:?}, want digest refreshed from {} to {}",
+            event.outcome, floating.from, floating.to
         ));
     }
 

@@ -84,6 +84,10 @@
         "label": "Forbidden",
         "title": "Registry refused access (403); check credentials or repo visibility."
       },
+      "unknown": {
+        "label": "Unknown",
+        "title": "Running digest could not be read, so nothing was compared; Runhold will not refresh it."
+      },
       "registryError": {
         "label": "Registry error",
         "title": "Registry returned an error; digest check could not complete."

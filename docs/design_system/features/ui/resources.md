@@ -183,7 +183,9 @@ image occupies on a node, where layers are decompressed and shared between image
 reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty
 image.
 
-**Running digest** is read from the node, so it is always known. **Remote digest** is the
+**Running digest** is read from the node. An image the engine keeps no `RepoDigests` for (built
+or loaded locally) has none: the field reads `—`, and the update state reads **Unknown** with the
+reason that nothing was compared, never Update available (Q-1, QA-172). **Remote digest** is the
 registry's answer to the same reference, and it has three renderings, because "the same digest",
 "a different digest" and "no answer" are three different facts: a running digest equal to the
 remote digest or its index digest reads as a quiet `same`, as the verdict reads it; a differing

@@ -319,26 +319,21 @@ fn compute_state(
     remote: &RemoteDigest,
     image_ref: &str,
 ) -> (String, String) {
-    if policy.update == UpdatePolicy::MonitorOnly {
+    let (state, reason) = checkmodel::compare_running(
+        running_digest,
+        &remote.digest,
+        &remote.index_digest,
+        image_ref,
+    );
+    // An unknown running digest is read before the monitor-only policy: a forced check lifts that
+    // policy, and must not then refresh an image whose digest nobody compared.
+    if state != checkmodel::STATE_UNKNOWN && policy.update == UpdatePolicy::MonitorOnly {
         return (
             checkmodel::STATE_MONITOR.to_owned(),
             "monitor-only policy; showing status without updating".to_owned(),
         );
     }
-    if checkmodel::running_is_current(running_digest, &remote.digest, &remote.index_digest) {
-        return (
-            checkmodel::STATE_CURRENT.to_owned(),
-            "running digest matches the remote platform or index digest; image is up to date"
-                .to_owned(),
-        );
-    }
-    (
-        checkmodel::STATE_UPDATE_AVAILABLE.to_owned(),
-        format!(
-            "{} is a floating tag; remote digest differs from running digest",
-            runhold_protocol::go_text::quote(image_ref)
-        ),
-    )
+    (state.to_owned(), reason)
 }
 
 /// Whether a target short-circuits before resolution and records one default-platform row

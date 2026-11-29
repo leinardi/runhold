@@ -57,6 +57,9 @@ pub enum EligibilityClass {
     DigestOnlyPinned,
     /// Otherwise eligible, but the registry could not resolve a remote digest.
     NoRemoteDigest,
+    /// The running digest could not be read, so nothing was compared; never override-eligible,
+    /// since a refresh would move the target to a digest nobody compared with what it runs.
+    RunningDigestUnknown,
 }
 
 impl EligibilityClass {
@@ -71,6 +74,7 @@ impl EligibilityClass {
             Self::RegistryFailure => "registry_failure",
             Self::DigestOnlyPinned => "digest_only_pinned",
             Self::NoRemoteDigest => "no_remote_digest",
+            Self::RunningDigestUnknown => "running_digest_unknown",
         }
     }
 }

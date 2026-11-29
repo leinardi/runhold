@@ -288,8 +288,11 @@ impl Engine {
             )
             .await;
         }
+        // An unknown running digest keeps its state: restoring the gate's would let the override
+        // that lifts the gate refresh an image nobody compared.
         if let Some(gate) = gate_state
             && aggregate.failure_class.is_empty()
+            && aggregate.update_state != checkmodel::STATE_UNKNOWN
         {
             gate.clone_into(&mut aggregate.update_state);
         }

@@ -122,6 +122,7 @@
         "instanceStopped": "not every instance is running",
         "mixedImages": "the instances run different images",
         "noImageCheck": "no image check has resolved this image yet",
+        "runningDigestUnknown": "the running digest could not be read, so nothing was compared",
         "registryHost": "registry {host}",
         "dryRun": "preview only, nothing was changed",
         "protected": "protected by runhold.prune.protect",

@@ -582,6 +582,28 @@ async fn a_pinned_image_is_not_up_to_date() {
     );
 }
 
+/// QA-172 (Q-1): the scheduled refresh skips a service whose running digest could not be read,
+/// with the check's reason, rather than refreshing it.
+#[tokio::test]
+async fn a_scheduled_refresh_skips_an_unknown_running_digest() {
+    let unknown = CheckResult {
+        reason: crate::image::checkmodel::REASON_RUNNING_DIGEST_UNKNOWN.to_owned(),
+        ..check(crate::image::checkmodel::STATE_UNKNOWN, "sha256:new")
+    };
+    let harness = Harness::new(FakeChecker::answering([("svc-unknown", unknown)])).await;
+    seed_service(&harness.db, "svc-unknown", Some("agent-1"), None).await;
+    let report = harness
+        .run(JOB_NAME_DIGEST_REFRESH, false, false)
+        .await
+        .expect("the run");
+    assert_eq!(report.targets.len(), 1);
+    assert_eq!(report.targets[0].result, "skipped");
+    assert_eq!(
+        report.targets[0].detail,
+        "skipped: running digest could not be read, so nothing was compared"
+    );
+}
+
 /// A service no agent reports is skipped as offline, without a check.
 #[tokio::test]
 async fn a_service_without_an_agent_is_offline() {

@@ -895,7 +895,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description Not eligible for a refresh; `no_remote_digest` when the registry could not be resolved; `target_busy` when another operation holds the service; `target_quarantined` when an unresolved earlier outcome has quarantined it; or `service_update_unsupported` when the service's spec attaches networks through the deprecated top-level field, and nothing was sent to the engine. */
+                /** @description Not eligible for a refresh; `no_remote_digest` when the registry could not be resolved; `running_digest_unknown` when the service's running digest could not be read, so nothing was compared, with or without `X-Runhold-Override`; `target_busy` when another operation holds the service; `target_quarantined` when an unresolved earlier outcome has quarantined it; or `service_update_unsupported` when the service's spec attaches networks through the deprecated top-level field, and nothing was sent to the engine. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3787,8 +3787,11 @@ export interface components {
             mode: "replicated" | "global" | "replicated-job" | "global-job";
             replicasDesired?: number | null;
             replicasRunning?: number | null;
-            /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
+            /**
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @enum {string|null}
+             */
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -4297,8 +4300,11 @@ export interface components {
             serviceName: string;
             imageRef: string;
             platform?: string;
-            /** @enum {string} */
-            updateState: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential";
+            /**
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @enum {string}
+             */
+            updateState: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown";
             /** @enum {string} */
             policySource: "label" | "inferred" | "config" | "default";
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -4393,8 +4399,11 @@ export interface components {
                  */
                 sizeBytes?: number | null;
             }[];
-            /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
+            /**
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @enum {string|null}
+             */
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /**

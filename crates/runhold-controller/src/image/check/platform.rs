@@ -71,15 +71,36 @@ pub(crate) struct AuthFailed {
     pub(crate) registry: String,
 }
 
+/// Each platform's outcome in a few words, `<platform>: <outcome>`, joined by `; `.
+fn platform_outcomes(outcomes: &[(String, String)]) -> String {
+    outcomes
+        .iter()
+        .map(|(platform, state)| {
+            let said = match state.as_str() {
+                checkmodel::STATE_UNKNOWN => "running digest unknown, nothing compared",
+                checkmodel::STATE_UPDATE_AVAILABLE => "update available",
+                checkmodel::STATE_CURRENT => "current",
+                checkmodel::STATE_MONITOR => "monitor-only",
+                other => other,
+            };
+            format!("{platform}: {said}")
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 /// The priority of an update state when platforms or workloads are folded: the most actionable
-/// wins (`statePriority`).
+/// wins (`statePriority`). Unknown ranks above update-available, so a platform nobody could
+/// compare is never masked by a sibling's update and an unknown image is never refreshed, and
+/// below the registry failures, which say why nothing could be checked at all.
 pub(super) fn state_priority(state: &str) -> i32 {
     match state {
         checkmodel::STATE_AUTH_FAILED
         | checkmodel::STATE_FORBIDDEN
         | checkmodel::STATE_REGISTRY_ERROR
         | checkmodel::STATE_MANIFEST_MISMATCH
-        | checkmodel::STATE_NO_CREDENTIAL => 5,
+        | checkmodel::STATE_NO_CREDENTIAL => 6,
+        checkmodel::STATE_UNKNOWN => 5,
         checkmodel::STATE_UPDATE_AVAILABLE => 4,
         // Above current, below update-available, which has an action behind it.
         checkmodel::STATE_MAJOR_AVAILABLE => 3,
@@ -170,6 +191,7 @@ impl Engine {
         let mut aggregate = pass.base.clone();
         aggregate.update_state.clear();
         let mut all_persisted = true;
+        let mut outcomes: Vec<(String, String)> = Vec::with_capacity(pass.infos.len());
         for info in pass.infos {
             let mut result = pass.base.clone();
             result.platform = platform_label(&info.platform);
@@ -208,6 +230,7 @@ impl Engine {
             {
                 all_persisted = false;
             }
+            outcomes.push((result.platform.clone(), result.update_state.clone()));
             if state_priority(&result.update_state) > state_priority(&aggregate.update_state) {
                 aggregate.update_state.clone_from(&result.update_state);
                 aggregate.platform.clone_from(&result.platform);
@@ -220,6 +243,11 @@ impl Engine {
                 aggregate.failure_detail.clone_from(&result.failure_detail);
                 aggregate.reason.clone_from(&result.reason);
             }
+        }
+        // An unknown platform outranks a sibling's update, so the reason names every platform's own
+        // outcome: a real update elsewhere is still said, beside what could not be compared.
+        if aggregate.update_state == checkmodel::STATE_UNKNOWN && outcomes.len() > 1 {
+            aggregate.reason = platform_outcomes(&outcomes);
         }
         aggregate.decision = Some(checkmodel::decision_for_state(
             &aggregate.update_state,

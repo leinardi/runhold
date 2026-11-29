@@ -22,7 +22,8 @@ use runhold_protocol::labels::Defaults;
 
 use super::*;
 use crate::image::checkmodel::{
-    DecisionClass, RELEASE_STATUS_MINOR_AVAILABLE, STATE_AUTH_FAILED, decision_for_state,
+    DecisionClass, REASON_RUNNING_DIGEST_UNKNOWN, RELEASE_STATUS_MINOR_AVAILABLE,
+    STATE_AUTH_FAILED, STATE_UPDATE_AVAILABLE, decision_for_state,
 };
 
 const RUNNING_DIGEST: &str =
@@ -215,12 +216,38 @@ fn derive_for_target_either_digest_of_the_check_is_current() {
             STATE_CURRENT,
         ),
         ("another digest", RUNNING_DIGEST, STATE_UPDATE_AVAILABLE),
-        ("nothing known", "", STATE_UPDATE_AVAILABLE),
+        // QA-172: an empty running digest was compared with nothing, so it is not an update.
+        ("nothing known", "", STATE_UNKNOWN),
     ];
     for (name, running, want) in cases {
         let target = target("ctr-a", "localhost:5000/team/app:latest", running, "");
         let got = derive_for_target(&target, Some(&check), None, &Defaults::default());
         assert_eq!(got.state, want, "{name}");
+    }
+}
+
+/// QA-172 (Q-1): a resolved check against a target whose running digest is unknown reads unknown,
+/// with a reason saying nothing was compared, monitor-only included, and its decision is unknown.
+#[test]
+fn an_unknown_running_digest_reads_unknown() {
+    for (name, labels) in [
+        ("floating tag", ""),
+        ("monitor-only", r#"{"runhold.update":"monitor"}"#),
+    ] {
+        let target = target("ctr-a", "busybox:latest", "", labels);
+        let got = derive_for_target(
+            &target,
+            Some(&checked(REMOTE_DIGEST)),
+            None,
+            &Defaults::default(),
+        );
+        assert_eq!(got.state, STATE_UNKNOWN, "{name}");
+        assert_eq!(got.reason, REASON_RUNNING_DIGEST_UNKNOWN, "{name}");
+        assert_eq!(
+            decision_for_state(got.state, &got.reason),
+            DecisionClass::Unknown,
+            "{name}"
+        );
     }
 }
 

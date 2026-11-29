@@ -29,7 +29,7 @@ use super::{IMAGE_MIXED, TYPE_COMPOSE, TYPE_SWARM, Workload};
 use crate::compose_plan::{self, cap};
 use crate::db::repo::image_release_checks::ImageReleaseCheck;
 use crate::image::checkmodel::{
-    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED,
+    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED, STATE_UNKNOWN,
 };
 use crate::projections::release_view::{self, ReleaseJson};
 
@@ -70,6 +70,10 @@ fn blocked_cause(workload: &Workload, lookups: &Lookups<'_>) -> String {
         "the image is semver-pinned; a refresh needs an explicit override"
     } else if workload.update_state == STATE_MONITOR {
         "this workload is monitor-only; Runhold reports its state without updating it"
+    } else if workload.update_state == STATE_UNKNOWN {
+        // Fails closed (Q-1): a refresh would move it to a digest nobody compared with its own.
+        "its running digest could not be read, so nothing was compared and there is nothing to \
+         refresh to"
     } else if workload.update_state == STATE_MAJOR_AVAILABLE {
         // Current on its own reference; only the declaration can move to the newer major.
         "already current on its reference; the newer major is informational \u{2014} adopting it \

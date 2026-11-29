@@ -37,7 +37,7 @@ use crate::docker::{
 use crate::processes::{
     ControllerOpts, INVENTORY_WAIT, eventually, start_agents_per_node, start_controller_process,
 };
-use crate::swarm::{DeployOpts, deploy_service, op, wait_container_id};
+use crate::swarm::{DeployOpts, OLD_DIGEST, deploy_service, op, wait_container_id};
 use crate::testing::{OrFatal as _, TestHandle, TestResult, swarm};
 
 const MARKER: &str = "harness-helpers-marker";
@@ -103,6 +103,8 @@ pub async fn suite_helpers(test: TestHandle) -> TestResult {
         &image,
         &DeployOpts {
             bare: true,
+            // A known digest other than the pushed one, so the refresh has something to move.
+            running_digest: Some(OLD_DIGEST.to_owned()),
             ..DeployOpts::default()
         },
     )

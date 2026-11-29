@@ -299,6 +299,8 @@ closed_enum! {
         NoImageCheck => "no-image-check",
         /// The image state is unknown.
         UnknownImageState => "unknown-image-state",
+        /// The running digest could not be read, so nothing was compared.
+        RunningDigestUnknown => "running-digest-unknown",
         /// The registry refused authentication.
         RegistryAuthFailure => "registry-auth-failed",
     }

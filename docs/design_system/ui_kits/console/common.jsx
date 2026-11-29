@@ -137,6 +137,7 @@ const UPDATE_BADGE = {
   },
   pinned: { cls: "u-pinned", icon: "pin", label: "Pinned", tip: "Semver-pinned tag; automatic refresh disabled by policy." },
   monitor: { cls: "u-monitor", icon: "eye", label: "Monitor only", tip: "Runhold observes this workload but will not act on it." },
+  unknown: { cls: "u-monitor", icon: "circle-help", label: "Unknown", tip: "Running digest could not be read, so nothing was compared; Runhold will not refresh it." },
   "registry-auth": {
     cls: "u-auth",
     icon: "lock",

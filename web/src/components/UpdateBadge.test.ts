@@ -109,6 +109,19 @@ describe('UpdateBadge major-available', () => {
   })
 })
 
+// QA-172 (Q-1): an image whose running digest could not be read is not "Update available": it
+// reads Unknown, neutral, since nothing failed and nothing was compared.
+describe('UpdateBadge unknown', () => {
+  it('renders Unknown, neutral, never as an available update', () => {
+    const wrapper = mountBadge({ updateStatus: 'unknown', reason: 'running digest could not be read, so nothing was compared' })
+
+    const badge = wrapper.find('.update-badge')
+    expect(badge.text()).toBe('Unknown')
+    expect(badge.classes()).toContain('update--muted')
+    expect(badge.classes()).not.toContain('update--warn')
+  })
+})
+
 describe('UpdateBadge event propagation inside a clickable card', () => {
   it('does not trigger card navigation on click', async () => {
     const { wrapper, navigate } = mountBadgeInsideCard()

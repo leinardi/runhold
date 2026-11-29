@@ -92,6 +92,13 @@ pub const STATE_MANIFEST_MISMATCH: &str = "manifest-mismatch";
 pub const STATE_MAJOR_AVAILABLE: &str = "major-available";
 /// No credential is configured for the host that refused an anonymous request.
 pub const STATE_NO_CREDENTIAL: &str = "no-credential";
+/// The running digest could not be read (an image with no `RepoDigests`), so nothing was
+/// compared: neither current nor update-available can be claimed (Q-1, QA-172).
+pub const STATE_UNKNOWN: &str = "unknown";
+
+/// The reason an unknown running digest gives.
+pub const REASON_RUNNING_DIGEST_UNKNOWN: &str =
+    "running digest could not be read, so nothing was compared";
 
 /// The reason stored when `runhold.update=disabled` turns checks off (`ReasonUpdateDisabled`).
 pub const REASON_UPDATE_DISABLED: &str = "update checks disabled by runhold.update=disabled label";
@@ -160,6 +167,36 @@ pub fn running_is_current(running: &str, remote_digest: &str, index_digest: &str
     }
     let index = image::digest_of(index_digest);
     !index.is_empty() && bare == index
+}
+
+/// The state and reason of comparing the running digest with a resolved one, the one rule the
+/// live check and the cached read share: unknown when the running digest is empty, since an
+/// empty digest matches nothing and reading that as "differs" would claim an update nobody
+/// compared; current when it matches either digest; update-available otherwise.
+#[must_use]
+pub fn compare_running(
+    running: &str,
+    remote_digest: &str,
+    index_digest: &str,
+    image_ref: &str,
+) -> (&'static str, String) {
+    if image::digest_of(running).is_empty() {
+        return (STATE_UNKNOWN, REASON_RUNNING_DIGEST_UNKNOWN.to_owned());
+    }
+    if running_is_current(running, remote_digest, index_digest) {
+        return (
+            STATE_CURRENT,
+            "running digest matches the remote platform or index digest; image is up to date"
+                .to_owned(),
+        );
+    }
+    (
+        STATE_UPDATE_AVAILABLE,
+        format!(
+            "{} is a floating tag; remote digest differs from running digest",
+            runhold_protocol::go_text::quote(image_ref)
+        ),
+    )
 }
 
 /// The update state of a classified failure, `None` for a class the registry classifier never

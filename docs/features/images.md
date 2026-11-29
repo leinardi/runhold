@@ -121,11 +121,17 @@ Examples:
 | Auto-refresh blocked | `app:v1.2.3` is semver-pinned by policy |
 | Informational only | New major release `v2` exists, but service uses `v1` |
 | Unknown | Registry auth failed |
+| Unknown | The running digest could not be read (no `RepoDigests`), so nothing was compared; no update is claimed and no refresh, forced or not, is eligible |
 | Skipped | Label disabled update checks, even on a semver-pinned tag |
 | Unsafe | Image is digest-pinned with an immutable reference |
 
 The explanation should include the policy source where possible: inferred, label, config, or
 default.
+
+The policy gates are read before any comparison: a digest-pinned, semver-pinned or disabled image
+reads as its gate (Unsafe, Auto-refresh blocked, Skipped) whatever its running digest, as an
+unforced check never resolves it. An override that lifts a gate runs the forced check, which does
+compare, so an image whose running digest is unknown reads Unknown there and is still refused.
 
 ### 9.7 Multi-Architecture Images
 

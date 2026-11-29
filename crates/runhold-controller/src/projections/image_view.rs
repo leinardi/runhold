@@ -352,7 +352,9 @@ fn image_state_priority(state: &str) -> i32 {
         | checkmodel::STATE_FORBIDDEN
         | checkmodel::STATE_REGISTRY_ERROR
         | checkmodel::STATE_MANIFEST_MISMATCH
-        | checkmodel::STATE_NO_CREDENTIAL => 5,
+        | checkmodel::STATE_NO_CREDENTIAL => 6,
+        // As the platform fold ranks it: never masked by a contributor's update.
+        checkmodel::STATE_UNKNOWN => 5,
         checkmodel::STATE_UPDATE_AVAILABLE => 4,
         checkmodel::STATE_MAJOR_AVAILABLE => 3,
         checkmodel::STATE_CURRENT => 2,
