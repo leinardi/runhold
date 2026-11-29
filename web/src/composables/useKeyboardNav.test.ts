@@ -350,3 +350,51 @@ describe('useKeyboardNav / onKeyDown', () => {
     dialog.remove()
   })
 })
+
+// QA-167, QA-168: while a dialog is open, the global keys reach nothing behind it.
+describe('useKeyboardNav with a dialog open', () => {
+  let wrapper: ReturnType<typeof mount>
+  let dialog: HTMLElement
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    __resetShortcutContext()
+    const { useKeyboardNav } = await import('./useKeyboardNav')
+    wrapper = mount(host(() => { useKeyboardNav() }), { attachTo: document.body })
+    dialog = document.createElement('div')
+    dialog.setAttribute('role', 'alertdialog')
+    document.body.appendChild(dialog)
+  })
+
+  afterEach(() => {
+    dialog.remove()
+    wrapper.unmount()
+  })
+
+  it('Ctrl+K stacks no palette on the dialog, and still keeps the browser binding away', () => {
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(event)
+
+    expect(mockOpenPalette).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('\\ leaves the sidebar alone', () => {
+    fireKey({ key: '\\' })
+    expect(mockToggle).not.toHaveBeenCalled()
+  })
+
+  it('g then a navigates nowhere', () => {
+    fireKey({ key: 'g' })
+    fireKey({ key: 'a' })
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('a chord begun before the dialog opened navigates nowhere', () => {
+    dialog.remove()
+    fireKey({ key: 'g' })
+    document.body.appendChild(dialog)
+    fireKey({ key: 'w' })
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+})

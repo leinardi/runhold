@@ -34,6 +34,8 @@ owns:
 - **While a dialog, drawer or overlay is open**, the contextual keys (`j`/`k`/`Enter`/`Esc`, the
   letter actions, `F`) reach only that dialog. The surface behind it does not move, open, or act —
   an `x` read off the shortcut overlay must not open a removal preflight the operator cannot see.
+  The global keys stop there too: Ctrl/Cmd+K opens no palette over it, `\` does not fold the
+  sidebar under it, and the `g` chord does not navigate the page behind it.
 - **`Enter` belongs to whatever is focused.** With a button, link, tab or menu item focused, `Enter`
   activates it; only when focus is on the row itself (or nowhere in particular) does `Enter` open
   the focused row.
@@ -43,7 +45,9 @@ owns:
   steps the runtime panel down or gives up row focus.
 
 The `?` overlay is sampled the moment before it opens, so it lists what a key would have reached:
-with a drawer or a confirmation already on screen it shows that surface's keys, not the page's.
+with a drawer or a confirmation already on screen it shows that surface's keys, not the page's. It
+is a dialog of its own, on top of that surface: it takes focus and holds it, the first `Esc` closes
+it and nothing under it, and focus goes back to where it was when `?` was pressed.
 
 ## Global Navigation
 

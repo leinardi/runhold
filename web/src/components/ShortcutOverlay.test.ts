@@ -18,8 +18,9 @@
  */
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { defineComponent, ref, nextTick } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, ref, nextTick } from 'vue'
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogPortal, AlertDialogRoot, AlertDialogTitle } from 'reka-ui'
 import ShortcutOverlay from './ShortcutOverlay.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { workloadActions } from '@/actions/actionDefs'
@@ -176,6 +177,69 @@ describe('ShortcutOverlay', () => {
     expect(text).not.toContain('Next row')
     expect(text).not.toContain('Logs')
 
+    wrapper.unmount()
+  })
+})
+
+// QA-167, QA-168: the overlay is a dialog layer of its own, over whatever is already open.
+describe('ShortcutOverlay as a dialog', () => {
+  // The confirmation as a bare reka layer, mounted beside the overlay. Its open state follows what
+  // the layer asks for, as a v-model would, so an Escape it takes really closes it.
+  const mountConfirmation = () => {
+    const confirmation = mount(AlertDialogRoot, {
+    props: { open: true, 'onUpdate:open': (open: boolean) => { void confirmation.setProps({ open }) } },
+    slots: {
+      default: () => h(AlertDialogPortal, () => h(AlertDialogContent, { 'data-testid': 'confirmation' }, () => [
+        h(AlertDialogTitle, () => 'Restart?'),
+        h(AlertDialogDescription, () => 'It restarts.'),
+        h(AlertDialogCancel, () => 'Cancel'),
+      ])),
+    },
+    attachTo: document.body,
+  })
+    return confirmation
+  }
+
+  const overlay = () => document.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')
+  const pressEscape = () =>
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+  beforeEach(() => __resetShortcutContext())
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('closes on Escape before the confirmation underneath does', async () => {
+    const confirmation = mountConfirmation()
+    const wrapper = mountOverlay()
+    await flushPromises()
+    await openOverlay()
+    await flushPromises()
+    expect(overlay()).not.toBeNull()
+
+    pressEscape()
+    await flushPromises()
+
+    expect(overlay()).toBeNull()
+    expect(document.querySelector('[data-testid="confirmation"]')).not.toBeNull()
+    wrapper.unmount()
+    confirmation.unmount()
+  })
+
+  it('takes focus, and gives it back to its opener on Escape', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = 'Opener'
+    document.body.appendChild(opener)
+    const wrapper = mountOverlay()
+    opener.focus()
+
+    await openOverlay()
+    await flushPromises()
+    expect(overlay()?.contains(document.activeElement)).toBe(true)
+
+    pressEscape()
+    await flushPromises()
+
+    expect(overlay()).toBeNull()
+    expect(document.activeElement).toBe(opener)
     wrapper.unmount()
   })
 })

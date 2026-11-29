@@ -70,7 +70,8 @@ export function useKeyboardNav() {
     gPressed = false
     if (gTimer) clearTimeout(gTimer)
     const route = CHORD_ROUTES[key]
-    if (route) {
+    // A dialog opened between the two keys owns the second one.
+    if (route && !shortcuts.isDialogOpen()) {
       e.preventDefault()
       void router.push(route)
     }
@@ -113,18 +114,25 @@ export function useKeyboardNav() {
     return false
   }
 
+  // While a dialog is open, keys reach only that dialog (keyboard-shortcuts.md): the global keys
+  // would otherwise stack the palette on a confirmation, fold the sidebar or move the page behind a
+  // modal. Ctrl/Cmd+K still keeps the browser's own binding away, as it does with no dialog.
   // fallow-ignore-next-line complexity
   function onKeyDown(e: KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openPalette(); return }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault()
+      if (!shortcuts.isDialogOpen()) openPalette()
+      return
+    }
     if (isTypingTarget()) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const key = e.key
-    if (key === '\\') { toggle(); return }
+    if (key === '\\') { if (!shortcuts.isDialogOpen()) toggle(); return }
     if (gPressed) { resolveChord(key, e); return }
     if (key === '/') { focusSearch(e); return }
     // The chord wins over the contextual `d`: `g d` is a two-key sequence whose second key is only
     // ever a destination, and it has already returned above.
-    if (key === 'g') { armChord(); return }
+    if (key === 'g') { if (!shortcuts.isDialogOpen()) armChord(); return }
     const lower = key.length === 1 ? key.toLowerCase() : key
     if (handleContextual(lower)) e.preventDefault()
   }

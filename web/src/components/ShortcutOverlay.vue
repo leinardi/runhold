@@ -21,6 +21,7 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { commandPaletteShortcutLabel, isTypingTarget } from '@/lib/shortcuts'
 import {
   useShortcutContext,
@@ -141,14 +142,14 @@ function open() {
   context.value = activeContext()
   isOpen.value = true
 }
-function close() { isOpen.value = false }
 
-// fallow-ignore-next-line complexity
+// Only the opening key is listened for here. Escape, the focus trap and the return of focus to the
+// opener are the dialog layer's, so a confirmation underneath never takes the Escape meant for
+// this overlay (QA-167, QA-168).
 function onKeydown(e: KeyboardEvent) {
   // Same conflict rule as every other shortcut, terminal panes included: `?` typed into a shell is
   // a character the shell is owed, not a request for this overlay.
-  if (e.key === '?' && !isOpen.value && !isTypingTarget()) { open(); return }
-  if (e.key === 'Escape' && isOpen.value) close()
+  if (e.key === '?' && !isOpen.value && !isTypingTarget()) open()
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
@@ -156,60 +157,53 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="overlay">
-      <!-- Pointer backdrop has equivalent Escape-key dismissal via the window handler. -->
-      <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
-      <div
-        v-if="isOpen"
-        class="overlay-backdrop"
-        role="dialog"
-        aria-modal="true"
+  <DialogRoot v-model:open="isOpen">
+    <DialogPortal>
+      <DialogOverlay class="overlay-backdrop" />
+      <DialogContent
+        class="overlay"
         :aria-label="t('shell.shortcuts.ariaLabel')"
-        @click.self="close"
+        :aria-describedby="undefined"
       >
-        <div class="overlay">
-          <div class="overlay__header">
-            <h2 class="overlay__title">
-              {{ t('shell.shortcuts.title') }}
-            </h2>
-            <button
-              class="overlay__close"
-              :aria-label="t('shell.shortcuts.closeAriaLabel')"
-              @click="close"
-            >
-              <X
-                :size="18"
-                :stroke-width="1.75"
-              />
-            </button>
-          </div>
-
-          <div class="overlay__body">
-            <section
-              v-for="group in GROUPS"
-              :key="group.id"
-              class="shortcut-group"
-            >
-              <h3 class="shortcut-group__title">
-                {{ group.title }}
-              </h3>
-              <div class="overlay__grid">
-                <div
-                  v-for="row in group.rows"
-                  :key="row.keys"
-                  class="shortcut-row"
-                >
-                  <kbd class="shortcut-row__keys">{{ row.keys }}</kbd>
-                  <span class="shortcut-row__desc">{{ row.description }}</span>
-                </div>
-              </div>
-            </section>
-          </div>
+        <div class="overlay__header">
+          <DialogTitle class="overlay__title">
+            {{ t('shell.shortcuts.title') }}
+          </DialogTitle>
+          <DialogClose
+            class="overlay__close"
+            :aria-label="t('shell.shortcuts.closeAriaLabel')"
+          >
+            <X
+              :size="18"
+              :stroke-width="1.75"
+            />
+          </DialogClose>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+
+        <div class="overlay__body">
+          <section
+            v-for="group in GROUPS"
+            :key="group.id"
+            class="shortcut-group"
+          >
+            <h3 class="shortcut-group__title">
+              {{ group.title }}
+            </h3>
+            <div class="overlay__grid">
+              <div
+                v-for="row in group.rows"
+                :key="row.keys"
+                class="shortcut-row"
+              >
+                <kbd class="shortcut-row__keys">{{ row.keys }}</kbd>
+                <span class="shortcut-row__desc">{{ row.description }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
@@ -218,17 +212,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   inset: 0;
   background: var(--scrim);
   z-index: 85;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
 }
 
+/* The panel is the backdrop's sibling in the dialog layer, so it centres itself, keeping the
+   backdrop's old padding as its margin from the viewport. */
 .overlay {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 85;
+  width: calc(100% - 2 * var(--space-4));
   background: var(--surface-1);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
-  width: 100%;
   max-width: 480px;
   box-shadow: var(--shadow-pop);
   overflow: hidden;
@@ -311,8 +308,4 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   color: var(--fg-muted);
 }
 
-.overlay-enter-active,
-.overlay-leave-active { transition: opacity var(--dur-base) var(--ease-out); }
-.overlay-enter-from,
-.overlay-leave-to { opacity: 0; }
 </style>
