@@ -112,6 +112,9 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
 ```
 
 - Back button, H1 with node name + agent pill + optional leader pill + optional disk pressure badge.
+  The meta line's heartbeat age, like the Agent tile's "last seen", reads the agent's last
+  heartbeat, which lands every 30 s; the node's own last sighting moves only on the 5-minute resync
+  and stands in only until the agent answers (QA-163).
 - Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. Actions are
   disabled with explanatory tooltips when the agent is unreachable, and the admin-only ones — Prune
   preview and Run prune — when the viewer is not an admin (see [Operational
@@ -146,7 +149,8 @@ and its title says why. Collapses to 2 columns at ≤ 1024 px.
   as the Maintenance recent-runs rows. A row naming a resource that has a detail page must be able
   to reach it; the alternative is a dead end on the one screen an operator lands on while diagnosing
   that node. A Compose service's name carries its project, `media / web`, as on the Workloads card
-  and in the row's accessible name, since a service name is only unique within its project.
+  and in the row's accessible name, since a service name is only unique within its project. Rows
+  sort by that qualified name, so a project's services sit together (QA-185).
 - "Prune preview" — the **result surface** for the action-bar dry run: five category tiles in a
   5-column grid (containers, images, networks, volumes, build cache) showing item counts and sizes,
   with the time the dry run was taken. Volumes are opt-in (unchecked by default) and excluded from
@@ -251,7 +255,8 @@ and its label. See the visual contract in
 
 The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to
 single column at ≤ 1024 px. The action bar, `Run prune` included, remains accessible behind a
-bottom-sheet action menu. Prune preview opens as a full-screen sheet. See
+bottom-sheet action menu, the detail action bar every detail page uses, with Inspect kept beside its
+More actions because it changes nothing (QA-184). Prune preview opens as a full-screen sheet. See
 [Viewports](viewports.md#dense-surface-notes).
 
 ## Related

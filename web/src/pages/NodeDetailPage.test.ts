@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { toValue } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import NodeDetailPage from './NodeDetailPage.vue'
@@ -75,6 +75,13 @@ const nodeFixture = await vi.hoisted(async () => {
 vi.mock('@/api/nodes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/nodes')>()),
   getNode: vi.fn().mockResolvedValue(nodeFixture),
+}))
+
+const agentsFixture = vi.hoisted(() => ({ items: [] as Record<string, unknown>[] }))
+
+vi.mock('@/api/agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/agents')>()),
+  listAgents: vi.fn(() => Promise.resolve(agentsFixture.items)),
 }))
 
 vi.mock('@/api/workloads', async (importOriginal) => ({
@@ -703,12 +710,32 @@ describe('NodeDetailPage navigation and capacity', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const [compose, swarm] = wrapper.findAll('tr.rowlink')
+    const [swarm, compose] = wrapper.findAll('tr.rowlink')
     expect(compose!.get('td[data-label="Workload"]').text()).toBe('media/web')
     expect(compose!.find('.proj').exists()).toBe(true)
     expect(compose!.attributes('aria-label')).toBe('Open workload media/web')
     expect(swarm!.get('td[data-label="Workload"]').text()).toBe('core_api')
     expect(swarm!.attributes('aria-label')).toBe('Open workload core_api')
+  })
+
+  // QA-185: the server sorts by the bare service name, which scattered a Compose project's
+  // services; the rows read by the qualified name the cell shows, as the prototype sorts by full ID.
+  it('orders the workloads by their qualified name', async () => {
+    const { listWorkloads } = await import('@/api/workloads')
+    vi.mocked(listWorkloads).mockResolvedValue({
+      items: [
+        makeWorkload({ id: 'c-api', type: 'compose', name: 'api', project: 'shop' }),
+        makeWorkload({ id: 's-core', type: 'swarm', name: 'core_x', project: 'core' }),
+        makeWorkload({ id: 'c-db', type: 'compose', name: 'db', project: 'media' }),
+        makeWorkload({ id: 'c-web', type: 'compose', name: 'web', project: 'media' }),
+      ],
+      total: 4,
+    } as never)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('tr.rowlink').map((row) => row.get('td[data-label="Workload"]').text()))
+      .toEqual(['core_x', 'media/db', 'media/web', 'shop/api'])
   })
 
   // Every kind of workload runs on a node, and only the server knows which ones without fetching
@@ -745,7 +772,8 @@ describe('NodeDetailPage navigation and capacity', () => {
     await flushPromises()
 
     const states = wrapper.findAll('tr.rowlink').map((row) => row.get('[role="status"]').text())
-    expect(states).toEqual(['Updating', 'Update paused', 'Complete', 'Failed'])
+    // api, backup, bad, pay: the rows read in name order.
+    expect(states).toEqual(['Updating', 'Complete', 'Failed', 'Update paused'])
     expect(wrapper.find('.stale').exists()).toBe(false)
   })
 
@@ -757,6 +785,17 @@ describe('NodeDetailPage navigation and capacity', () => {
     await flushPromises()
 
     expect(wrapper.get('tr.rowlink').find('.stale').exists()).toBe(true)
+  })
+
+  // QA-184: the five actions were a plain row, which wrapped into a block of buttons on a phone. They
+  // are the detail action bar every detail page uses, which moves them into its bottom sheet there.
+  it('puts its actions in the detail action bar', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const bar = wrapper.get(`[role="toolbar"][aria-label="Actions for ${nodeFixture.hostname}"]`)
+    expect(bar.findAll('button.act-btn').map((button) => button.text()))
+      .toEqual(['Inspect', 'Prune preview', 'Run prune', 'View containers', 'View agent logs'])
   })
 
   it('opens the containers list filtered to this node', async () => {
@@ -927,6 +966,55 @@ describe('NodeDetailPage recent node events', () => {
 describe('NodeDetailPage relative times', () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  // QA-163: the header read the node's lastSeenAt, which moves only on the 5-minute resync; the
+  // agent's moves with every 30-second heartbeat.
+  it('reads every heartbeat age from the agent, not the node', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-01-01T00:05:00Z'))
+    vi.mocked(getNode).mockResolvedValueOnce(makeNode({
+      hostname: 'castor',
+      agentId: 'agent-castor',
+      agentStatus: 'offline',
+      lastSeenAt: '2026-01-01T00:00:00Z',
+    }))
+    agentsFixture.items = [{ agentId: 'agent-castor', nodeId: 'node-1', lastSeenAt: '2026-01-01T00:04:50Z' }]
+    onTestFinished(() => {
+      agentsFixture.items = []
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('.nd-head .meta .mono').at(-1)?.text()).toBe('10s ago')
+    expect(wrapper.get('.banner.warn .body').text()).toContain('Last contact 10s ago.')
+    expect(wrapper.get('.nd-grid .sumcard .sub').text()).toBe('last seen 10s ago')
+    expect(wrapper.get('.card-note').text()).toContain('went offline 10s ago')
+  })
+
+  // The agent list is re-read on the heartbeat cadence: no stream event announces a heartbeat, so
+  // read once, the age would count up from the page's first load for an agent checking in every 30 s.
+  it('takes each new heartbeat as it lands', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-01-01T00:05:00Z'))
+    vi.mocked(getNode).mockResolvedValueOnce(makeNode({ agentId: 'agent-1', lastSeenAt: '2026-01-01T00:00:00Z' }))
+    agentsFixture.items = [{ agentId: 'agent-1', nodeId: 'node-1', lastSeenAt: '2026-01-01T00:04:50Z' }]
+    onTestFinished(() => {
+      agentsFixture.items = []
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.findAll('.nd-head .meta .mono').at(-1)?.text()).toBe('10s ago')
+
+    agentsFixture.items = [{ agentId: 'agent-1', nodeId: 'node-1', lastSeenAt: '2026-01-01T00:05:28Z' }]
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+
+    expect(wrapper.findAll('.nd-head .meta .mono').at(-1)?.text()).toBe('2s ago')
   })
 
   it('moves every heartbeat age with the clock, without a refetch', async () => {

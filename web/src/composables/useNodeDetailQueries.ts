@@ -21,11 +21,17 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { getNode, nodeKeys } from '@/api/nodes'
+import { agentKeys, listAgents } from '@/api/agents'
 import { agentServesOwnLogs, isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useNodeDiskPressure } from '@/composables/useProblems'
 import { isNotFoundError } from '@/api/errors'
 
 const PERCENT = 100
+
+// The agent's heartbeat cadence: the list behind the heartbeat age is re-read as often as a new
+// heartbeat can land. No stream event announces a heartbeat (only an agent's status change
+// invalidates the agent list), so without this the age would count up from the page's first read.
+const AGENT_HEARTBEAT_MS = 30_000
 
 /**
  * What this node *is*: the projection, the reachability every gated action reads, and the host
@@ -42,6 +48,20 @@ export function useNodeDetailQueries(nodeId: MaybeRefOrGetter<string>) {
   const { data: node, isPending, isError: nodeErrored, error: nodeError } = useQuery({
     queryKey: computed(() => nodeKeys.detail(id.value)),
     queryFn: ({ signal }) => getNode(id.value, signal),
+  })
+
+  // The heartbeat is the agent's: it lands every 30 s, where the node's own lastSeenAt moves only on
+  // the 5-minute resync (QA-163). The node's stands in until the agent list answers, or when no
+  // agent is bound.
+  const { data: agents } = useQuery({
+    queryKey: agentKeys.list(),
+    queryFn: ({ signal }) => listAgents(signal),
+    refetchInterval: AGENT_HEARTBEAT_MS,
+  })
+  const heartbeatAt = computed(() => {
+    const agentId = node.value?.agentId
+    const agent = agentId ? agents.value?.find((candidate) => candidate.agentId === agentId) : undefined
+    return agent?.lastSeenAt ?? node.value?.lastSeenAt ?? null
   })
 
   const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
@@ -92,6 +112,7 @@ export function useNodeDetailQueries(nodeId: MaybeRefOrGetter<string>) {
     nodeNotFound: computed(() => isNotFoundError(nodeError.value)),
     isOffline,
     isLeader,
+    heartbeatAt,
     agentLogsUnavailable,
     agentLogsReason,
     readingStale,

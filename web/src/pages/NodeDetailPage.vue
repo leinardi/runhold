@@ -48,6 +48,7 @@ const {
   nodeNotFound,
   isOffline,
   isLeader,
+  heartbeatAt,
   agentLogsUnavailable,
   agentLogsReason,
   readingStale,
@@ -124,6 +125,7 @@ function openRuntime(tab: RuntimeTab) {
         :node="node"
         :is-offline="isOffline"
         :is-leader="isLeader"
+        :heartbeat-at="heartbeatAt"
         :pressure="pressure"
         :agent-logs-unavailable="agentLogsUnavailable"
         :agent-logs-reason="agentLogsReason"
@@ -140,6 +142,7 @@ function openRuntime(tab: RuntimeTab) {
       <NodeSummaryTiles
         :node="node"
         :reading-stale="readingStale"
+        :heartbeat-at="heartbeatAt"
         :disk-used-bytes="diskUsedBytes"
         :disk-total-bytes="diskTotalBytes"
         :reclaimable-bytes="reclaimableBytes"
@@ -151,7 +154,7 @@ function openRuntime(tab: RuntimeTab) {
             :node-id="nodeId"
             :container-count="node.containerCount"
             :is-offline="isOffline"
-            :last-seen-at="node.lastSeenAt"
+            :last-seen-at="heartbeatAt"
             @open-workload="openWorkload"
           />
 
@@ -173,7 +176,7 @@ function openRuntime(tab: RuntimeTab) {
         <NodeEventsCard
           :node-id="nodeId"
           :is-offline="isOffline"
-          :last-seen-at="node.lastSeenAt"
+          :last-seen-at="heartbeatAt"
         />
       </div>
     </template>

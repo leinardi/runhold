@@ -26,11 +26,14 @@ import { useRelativeTime } from '@/composables/useTimeFormat'
 import { NO_VALUE } from '@/lib/statsFormat'
 import AgentPill from '@/components/AgentPill.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
+import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 
 const props = defineProps<{
   node: Node
   isOffline: boolean
   isLeader: boolean
+  /** The agent's last heartbeat, or the node's last sighting when no agent answers for it. */
+  heartbeatAt: string | null
   /** The disk-pressure verdict the problems projection reported, if it reported one. */
   pressure: Problem['severity'] | undefined
   agentLogsUnavailable: boolean
@@ -58,7 +61,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 }
 
 // Counted in seconds on a clock of its own: the node is refetched far less often than this moves.
-const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: true })
+const heartbeatAgo = useRelativeTime(() => props.heartbeatAt, { seconds: true })
 </script>
 
 <template>
@@ -116,15 +119,26 @@ const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: tru
     </div>
   </div>
 
-  <!-- Action bar -->
-  <div class="actions">
-    <!-- Inspect -->
-    <ActionBtn
-      :icon="FileJson"
-      :label="t('nodes.detail.action.inspect')"
-      :title="t('nodes.detail.action.inspectTitle')"
-      @click="emit('inspect')"
-    />
+  <!-- Action bar: on a phone, the bottom-sheet action menu every detail page uses (nodes.md, Mobile
+       and Responsive), with Inspect kept above the thumb because it changes nothing. -->
+  <DetailActionBar :label="t('nodes.detail.actionsAriaLabel', { name: node.hostname })">
+    <template #primary>
+      <ActionBtn
+        :icon="FileJson"
+        :label="t('nodes.detail.action.inspect')"
+        :title="t('nodes.detail.action.inspectTitle')"
+        @click="emit('inspect')"
+      />
+    </template>
+
+    <span class="detail-actionbar__wide-copy">
+      <ActionBtn
+        :icon="FileJson"
+        :label="t('nodes.detail.action.inspect')"
+        :title="t('nodes.detail.action.inspectTitle')"
+        @click="emit('inspect')"
+      />
+    </span>
 
     <!-- Prune preview -->
     <ActionBtn
@@ -161,7 +175,7 @@ const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: tru
       :reason="agentLogsReason"
       @click="emit('agentLogs')"
     />
-  </div>
+  </DetailActionBar>
 </template>
 
 <style scoped>
@@ -238,13 +252,6 @@ const heartbeatAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: tru
 .banner .x {
   flex: none;
   margin-top: 1px;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex-wrap: wrap;
 }
 
 .disktag {

@@ -62,6 +62,7 @@
       }
     },
     "detail": {
+      "actionsAriaLabel": "Azioni per {name}",
       "back": "Nodi",
       "role": {
         "manager": "Manager Swarm",

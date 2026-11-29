@@ -30,6 +30,8 @@ const props = defineProps<{
   node: Node
   /** True once the agent is offline: its last host reading stopped being true with its heartbeat. */
   readingStale: boolean
+  /** The agent's last heartbeat, or the node's last sighting when no agent answers for it. */
+  heartbeatAt: string | null
   diskUsedBytes: number | null
   diskTotalBytes: number | null
   reclaimableBytes: number | null
@@ -45,7 +47,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 }
 
 // Counted in seconds on a clock of its own: the node is refetched far less often than this moves.
-const lastSeenAgo = useRelativeTime(() => props.node.lastSeenAt, { seconds: true })
+const lastSeenAgo = useRelativeTime(() => props.heartbeatAt, { seconds: true })
 </script>
 
 <template>

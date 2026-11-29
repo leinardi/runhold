@@ -78,7 +78,11 @@ function platformOf(imageRef: string): string | undefined {
   return platformByImageRef.value.get(baseRef(imageRef))
 }
 
-const nodeWorkloads = computed(() => workloadsData.value?.items ?? [])
+// Sorted by the qualified name the cell shows, as the prototype sorts by full ID: the server's
+// name sort reads the bare service name, which scatters a Compose project's services (QA-185).
+const nodeWorkloads = computed(() =>
+  [...(workloadsData.value?.items ?? [])].sort((left, right) => qualifiedName(left).localeCompare(qualifiedName(right))),
+)
 
 // Mixed images have no single reference to show, so the cell says so, as the workload card does.
 function imageLabel(workload: Workload): string {
