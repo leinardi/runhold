@@ -3982,14 +3982,18 @@ links the finding or the checklist that holds its detail.
 - **A TTY container's log framing** (finding 59): done 2026-11-29. `stream_container_logs` reads
   the container's `Config.Tty` and picks the framing (difference 42).
 - **The cutover QA round** ([`2026-11-27-cutover.md`](engineering/qa/2026-11-27-cutover.md)):
-  QA-166 to QA-199 are open, with its three open questions (Q-1 blocks QA-172), and its
-  "Suggested plan split" proposes three fix plans.
+  **done** in code on 2026-11-30. QA-166 to QA-199 and the earlier rounds' findings it re-checked
+  are fixed, and its three open questions are decided. Intended differences 42 to 48 record seven
+  of the server-side changes; the others (QA-133's health route, QA-169's `failing_since`, QA-172's
+  `unknown` state, QA-187's capitalized reasons, QA-191's `runningDigests`) are recorded in their
+  commits and the specs, not as differences. Each fix still awaits its lab re-check, which no part
+  of the plan ran.
 - **The Dependabot pull requests opened before the cutover:** #55, #56 and #57 closed on
   2026-11-29 (the moved Dockerfiles, the one compose-bin move, Go gone); #58, #60, #61 and #63
   applied on `main` the same day, with the web-dev bump's jsdom 31 needing an attached view in
   `useLogScrollPin.test.ts`.
-- **QA-178's wording** (finding 248): the agent row labels a controller-written reason "Last error
-  reported by" the agent's host.
+- **QA-178's wording** (finding 248): **done** on 2026-11-29. The agent row's heading reads "Last
+  error", naming no reporter.
 - **A make target for the mandatory cgroup-less stats run** (finding 252), if one is wanted.
 - **The `rust-port-go` skill and the memories.** **Done** on 2026-11-29: the skill is the
   maintainer's user skill again, the repository copy is removed, and the memories are updated for
