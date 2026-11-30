@@ -265,8 +265,9 @@ function restartLogs() {
   void startLogs()
 }
 
+// An ended stream follows nothing, so Live tail reads off; pressing it then follows again (QA-203).
 function toggleLive() {
-  logsLive.value = !logsLive.value
+  logsLive.value = logsEnded.value || !logsLive.value
   restartLogs()
 }
 
@@ -502,7 +503,7 @@ onUnmounted(() => {
       v-model:logs-search="logsSearch"
       v-model:logs-source="logsSource"
       v-model:logs-order="logsOrder"
-      :logs-live="logsLive"
+      :logs-live="logsLive && !logsEnded"
       :logs-loading="logsLoading"
       :logs-error="logsError"
       :logs-ended="logsEnded"

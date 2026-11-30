@@ -629,6 +629,22 @@ describe('RuntimePanel display options', () => {
     expect(live.get('.logs-led').classes()).not.toContain('pulse')
   })
 
+  // QA-203: a stream that ended follows nothing, so Live tail reads off; pressing it follows again.
+  it('reads Live tail as off once the stream ends, and follows again when pressed', async () => {
+    const wrapper = await mountWithLines([])
+    const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+    endHandler({ reason: 'eof' })
+    await flushPromises()
+
+    const live = wrapper.get('.logs-live')
+    expect(live.attributes('aria-pressed')).toBe('false')
+    expect(live.get('.logs-led').classes()).not.toContain('pulse')
+
+    await live.trigger('click')
+    await flushPromises()
+    expect(live.attributes('aria-pressed')).toBe('true')
+  })
+
   it('toggles timestamps and keeps the menu open', async () => {
     const wrapper = await mountWithLines([{ line: 'ready', stream: 'stdout', ts: '2026-01-01T00:00:00Z' }])
     expect(wrapper.get('.logs-view').text()).toContain('2026-01-01T00:00:00Z [stdout] ready')
