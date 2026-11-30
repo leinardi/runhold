@@ -47,6 +47,7 @@
       },
       "actionReason": {
         "notRunning": "Il Container non è in esecuzione",
+        "paused": "Il Container è in pausa",
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili",
         "actionPending": "Azione in sospeso"
@@ -151,6 +152,7 @@
       },
       "actionReason": {
         "notRunning": "Il Container non è in esecuzione",
+        "paused": "Il Container è in pausa",
         "alreadyStopped": "Già fermato",
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili"

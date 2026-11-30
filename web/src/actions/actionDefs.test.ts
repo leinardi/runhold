@@ -130,37 +130,43 @@ describe('containerActions', () => {
     const restart = findDef(containerActions, 'restart')
     const stop = findDef(containerActions, 'stop')
     const remove = findDef(containerActions, 'remove')
-    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false })).toBe('adminOnly')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false })).toBe('adminOnly')
-    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false })).toBe('adminOnly')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('adminOnly')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('adminOnly')
+    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('adminOnly')
   })
 
   it('blocks stop in priority order: offline, admin, already stopped', () => {
     const stop = findDef(containerActions, 'stop')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false })).toBeUndefined()
-    expect(stop.blockedReason(target, { isBlocked: true, isAdmin: true, isRunning: true, isLive: true, hasEnded: false })).toBe('agentOffline')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false })).toBe('adminOnly')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: true })).toBe('alreadyStopped')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBeUndefined()
+    expect(stop.blockedReason(target, { isBlocked: true, isAdmin: true, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('agentOffline')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('adminOnly')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: true, isPaused: false })).toBe('alreadyStopped')
   })
 
   // A container that never started is not running, not already stopped.
   it('says a never-started container is not running', () => {
     const stop = findDef(containerActions, 'stop')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: false })).toBe('notRunning')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: false, isPaused: false })).toBe('notRunning')
   })
 
   // QA-197: docker stop stops a paused container, so only an ended one is already stopped.
   it('offers stop on a paused container', () => {
     const stop = findDef(containerActions, 'stop')
-    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: true, hasEnded: false })).toBeUndefined()
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: true, hasEnded: false, isPaused: true })).toBeUndefined()
   })
 
   it('blocks terminal in priority order: offline, admin, running', () => {
     const terminal = findDef(containerActions, 'terminal')
-    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: false, isRunning: false, isLive: false, hasEnded: true })).toBe('agentOffline')
-    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false })).toBe('adminOnly')
-    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: true })).toBe('notRunning')
-    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false })).toBeUndefined()
+    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: false, isRunning: false, isLive: false, hasEnded: true, isPaused: false })).toBe('agentOffline')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBe('adminOnly')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: false, hasEnded: true, isPaused: false })).toBe('notRunning')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false, isPaused: false })).toBeUndefined()
+  })
+
+  // QA-201: a paused container is live, so its Terminal says it is paused, not that it is not running.
+  it('blocks terminal on a paused container as paused', () => {
+    const terminal = findDef(containerActions, 'terminal')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false, isLive: true, hasEnded: false, isPaused: true })).toBe('paused')
   })
 })
 
@@ -197,7 +203,7 @@ describe('actions while the controller is unreachable', () => {
 
   it.each(workloadIds)('blocks the workload %s action', (id) => {
     const def = findDef(workloadActions, id)
-    const ctx = { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false }
+    const ctx = { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false, isPaused: false }
 
     expect(def.blockedReason({ serviceId: 'svc-1', name: 'api' } as never, ctx as never))
       .toBeUndefined()
@@ -210,7 +216,7 @@ describe('actions while the controller is unreachable', () => {
 
   it.each(containerIds)('blocks the container %s action', (id) => {
     const def = findDef(containerActions, id)
-    const ctx = { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false }
+    const ctx = { isBlocked: false, isAdmin: true, isRunning: true, isLive: true, hasEnded: false, isPaused: false }
 
     recordProbeFailure('network error')
 

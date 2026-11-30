@@ -92,7 +92,7 @@ export function useContainerDetailActions(
   }
 
   function actionCtx(): ContainerActionCtx {
-    return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLive.value, hasEnded: hasEnded.value }
+    return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLive.value, hasEnded: hasEnded.value, isPaused: container.value?.status.toLowerCase() === 'paused' }
   }
 
   function actionTarget(): ContainerActionTarget {
@@ -108,6 +108,7 @@ export function useContainerDetailActions(
     }
     if (code === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
     if (code === 'adminOnly') return t('common.adminRequired')
+    if (code === 'paused') return t('containers.detail.actionReason.paused')
 
     return t('containers.detail.actionReason.notRunning')
   })

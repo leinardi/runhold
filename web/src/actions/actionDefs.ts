@@ -28,6 +28,7 @@ export type ActionReasonCode =
   | 'agentOffline'
   | 'adminOnly'
   | 'notRunning'
+  | 'paused'
   | 'alreadyStopped'
   | 'controllerUnreachable'
   | 'updateInFlight'
@@ -198,6 +199,8 @@ export interface ContainerActionCtx {
   isLive: boolean
   /** Ran and ended (lib/containerStatus.ts hasContainerEnded): Stop reads already stopped. */
   hasEnded: boolean
+  /** Paused: live, but a shell cannot attach until it is unpaused. */
+  isPaused: boolean
 }
 
 export const containerActions: ActionDef<ContainerActionTarget, ContainerActionCtx>[] = [
@@ -264,7 +267,8 @@ export const containerActions: ActionDef<ContainerActionTarget, ContainerActionC
       if (unreachable) return unreachable
       if (ctx.isBlocked) return 'agentOffline'
       if (!ctx.isAdmin) return 'adminOnly'
-      if (!ctx.isRunning) return 'notRunning'
+      // A paused container is live (QA-201), so "not running" would misstate it: say what it is.
+      if (!ctx.isRunning) return ctx.isPaused ? 'paused' : 'notRunning'
       return undefined
     },
   },

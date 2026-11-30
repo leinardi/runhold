@@ -378,7 +378,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     const containerItems = itemsOrEmpty(containersData.value).flatMap((c: Container) => {
       const ctx: ContainerActionCtx = {
         isBlocked: isAgentUnreachable(c.nodeId ? agentStatusByNodeId.value.get(c.nodeId) : undefined),
-        isAdmin: isAdmin.value, isRunning: c.status === 'running', isLive: isLiveContainer(containerStatus(c)), hasEnded: hasContainerEnded(containerStatus(c)),
+        isAdmin: isAdmin.value, isRunning: c.status === 'running', isLive: isLiveContainer(containerStatus(c)), hasEnded: hasContainerEnded(containerStatus(c)), isPaused: containerStatus(c) === 'paused',
       }
       return containerActionCandidates({ containerId: c.containerId, name: c.name }, ctx, t)
     })

@@ -179,7 +179,7 @@ export function useContainerRowActions(
 
       return {
         target: { containerId: container.containerId, name: container.name },
-        ctx: { isBlocked: isStale(container), isAdmin: isAdmin.value, isRunning: containerStatus(container) === 'running', isLive: isLiveContainer(containerStatus(container)), hasEnded: hasContainerEnded(containerStatus(container)) },
+        ctx: { isBlocked: isStale(container), isAdmin: isAdmin.value, isRunning: containerStatus(container) === 'running', isLive: isLiveContainer(containerStatus(container)), hasEnded: hasContainerEnded(containerStatus(container)), isPaused: containerStatus(container) === 'paused' },
         path: `/containers/${container.containerId}`,
       }
     },

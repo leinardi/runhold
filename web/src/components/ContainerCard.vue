@@ -139,7 +139,7 @@ const logsIcon = containerActions.find((def) => def.id === 'logs')!.icon
 const inspectIcon = containerActions.find((def) => def.id === 'inspect')!.icon
 
 function actionCtx(): ContainerActionCtx {
-  return { isBlocked: actionsDisabled.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLiveContainer(containerStatus.value), hasEnded: hasContainerEnded(containerStatus.value) }
+  return { isBlocked: actionsDisabled.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLiveContainer(containerStatus.value), hasEnded: hasContainerEnded(containerStatus.value), isPaused: containerStatus.value === 'paused' }
 }
 
 function actionTarget(): ContainerActionTarget {
@@ -174,6 +174,7 @@ const {
   }
   if (code === 'agentOffline') return actionDisabledTooltip.value
   if (code === 'adminOnly') return t('common.adminRequired')
+  if (code === 'paused') return t('containers.card.actionReason.paused')
   return t('containers.card.actionReason.notRunning')
 })
 </script>
