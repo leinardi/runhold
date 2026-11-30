@@ -1022,7 +1022,8 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   .sib,
   .allbtn,
   .mo-btn,
-  .agent-banner__link {
+  .agent-banner__link,
+  .loadmore__btn {
     min-height: 44px;
   }
 
@@ -1036,20 +1037,28 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   }
 
   /* A node chip clips its name, so it cannot carry a hit box wider than itself; it grows instead. */
-  .node-chip--clickable {
+  .node-chip--clickable,
+  .nodechip.clickable {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 44px;
     min-height: 44px;
   }
 
   /* Controls set in a line of text keep their look and the line its height: an invisible box of at
-     least 44 px, centred on each, takes the taps, as the Reduce motion switch does. */
+     least 44 px, centred on each, takes the taps, as the Reduce motion switch does. The badges and
+     chips that open a tooltip on a tap are such controls too (QA-207). */
   .dash-link,
   .idline,
   .link-btn,
   .agent-err,
   .act-jump,
-  .expand-btn {
+  .expand-btn,
+  button.rowlink,
+  .update-badge,
+  .safe.no,
+  .label-chip {
     position: relative;
   }
 
@@ -1064,7 +1073,11 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
   .link-btn::after,
   .agent-err::after,
   .act-jump::after,
-  .expand-btn::after {
+  .expand-btn::after,
+  button.rowlink::after,
+  .update-badge::after,
+  .safe.no::after,
+  .label-chip::after {
     content: '';
     position: absolute;
     left: 50%;

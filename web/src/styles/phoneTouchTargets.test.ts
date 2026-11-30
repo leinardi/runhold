@@ -89,6 +89,8 @@ describe('phone touch targets', () => {
     it.each([
       '.dl-btn', '[role="menuitem"]', '.sort-chip', '.facet-chip', '.filter-chip', '.seg', '.search-input', '.set-item',
       '.tab', '.th-sort', '.sib', '.allbtn', '.mo-btn', '.agent-banner__link', '.node-chip--clickable',
+      // Found by the lab re-check of QA-179: Workloads Load more and the job scope's node chips.
+      '.loadmore__btn', '.nodechip.clickable',
     ])('grows %s to 44px', (selector) => {
       expect(rule(selector)).toMatch(/min-height: 44px;/)
     })
@@ -97,11 +99,20 @@ describe('phone touch targets', () => {
       expect(rule('.dl-btn-icon')).toMatch(/min-width: 44px;/)
     })
 
+    // A node chip with a short name was 35 px wide (the lab re-check of QA-179).
+    it('widens a clickable node chip to 44px', () => {
+      expect(rule('.node-chip--clickable')).toMatch(/min-width: 44px;/)
+    })
+
     it('grows a control in a clipping value cell, where a hit box would be cut off', () => {
       expect(css).toMatch(/\.v :is\(\.idline, \.link-btn\) \{\s*min-height: 44px;/)
     })
 
-    it.each(['.dash-link', '.idline', '.link-btn', '.agent-err', '.act-jump', '.expand-btn'])(
+    it.each([
+      '.dash-link', '.idline', '.link-btn', '.agent-err', '.act-jump', '.expand-btn',
+      // QA-207: instance-name links, update badges, Not removable and label chips.
+      'button.rowlink', '.update-badge', '.safe.no', '.label-chip',
+    ])(
       'gives %s a 44px hit box centred on it',
       (selector) => {
         expect(rule(selector + '::after')).toMatch(/width: max\(100%, 44px\);\s*height: max\(100%, 44px\);/)
