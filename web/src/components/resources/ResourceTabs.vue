@@ -19,15 +19,17 @@
 
 <!--
   ResourceTabs — the Resources page's tab strip: one tab per kind with its count, the active one
-  selected (QA-183). It scrolls sideways on a narrow screen rather than wrapping.
+  selected (QA-183). It scrolls sideways on a narrow screen rather than wrapping. The strip is one
+  Tab stop, and the arrow keys, Home and End move between the tabs, opening each (QA-208).
 -->
 
 <script setup lang="ts">
+import { nextTick, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RES_TAB_IDS, type ResTab } from '@/pages/resources/kinds'
 import { RES_TAB_ICONS } from '@/pages/resources/tabIcons'
 
-defineProps<{
+const props = defineProps<{
   active: ResTab
   counts: Record<ResTab, number>
 }>()
@@ -37,6 +39,25 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const tabButtons = useTemplateRef<HTMLButtonElement[]>('tabButtons')
+
+const KEY_STEPS: Record<string, (at: number, last: number) => number> = {
+  ArrowRight: (at, last) => (at === last ? 0 : at + 1),
+  ArrowLeft: (at, last) => (at === 0 ? last : at - 1),
+  Home: () => 0,
+  End: (_at, last) => last,
+}
+
+// The tablist pattern with automatic activation: the key opens the tab it moves to.
+async function onKeydown(event: KeyboardEvent) {
+  const step = KEY_STEPS[event.key]
+  if (!step) return
+  event.preventDefault()
+  const next = step(RES_TAB_IDS.indexOf(props.active), RES_TAB_IDS.length - 1)
+  emit('change', RES_TAB_IDS[next]!)
+  await nextTick()
+  tabButtons.value?.[next]?.focus()
+}
 </script>
 
 <template>
@@ -49,12 +70,15 @@ const { t } = useI18n()
       <button
         v-for="tab in RES_TAB_IDS"
         :key="tab"
+        ref="tabButtons"
         class="tab"
         :class="{ active: active === tab }"
         type="button"
         role="tab"
         :aria-selected="active === tab"
+        :tabindex="active === tab ? 0 : -1"
         @click="emit('change', tab)"
+        @keydown="onKeydown"
       >
         <component
           :is="RES_TAB_ICONS[tab]"
