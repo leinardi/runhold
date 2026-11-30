@@ -1922,6 +1922,8 @@ describe('WorkloadDetailPage failed banner', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('0 / 1 (1/1 completed)')
+    // The header's substatus reads them too, not a bare COMPLETE · 0/1 (the lab re-check).
+    expect(wrapper.find('.wl-substatus').text()).toContain('0/1 (1/1 completed)')
   })
 
   // QA-59: a paused rollout is not failed and is not in progress: it waits on an operator. The

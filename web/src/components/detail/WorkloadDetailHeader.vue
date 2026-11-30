@@ -50,6 +50,7 @@ import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSep
 import { workloadBadgeStatus } from '@/lib/workloadStatus'
 import HealthPill from '@/components/HealthPill.vue'
 import { workloadImageLabel } from '@/lib/mixedImages'
+import { cardReplicasLabel } from '@/lib/workloadReplicas'
 
 const props = defineProps<{
   /** The projection, which answers for all three workload kinds. Null until it arrives. */
@@ -84,9 +85,12 @@ const headerFlags = computed(() =>
   (props.workload?.flags ?? []).filter((flag) => !(flag === 'agent-offline' && props.blocked)),
 )
 
-const replicaText = computed(
-  () => `${props.workload?.replicasRunning ?? 0}/${props.workload?.replicasDesired ?? 0}`,
-)
+// A Swarm job's completions read here too, as on its card and in Placement (QA-160).
+const replicaText = computed(() => {
+  const workload = props.workload
+  if (workload?.jobProgress) return cardReplicasLabel(workload, t)
+  return `${workload?.replicasRunning ?? 0}/${workload?.replicasDesired ?? 0}`
+})
 
 const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.workload, t) : ''))
 </script>
