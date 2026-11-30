@@ -1263,6 +1263,23 @@ describe('ResourcesPage image check evidence', () => {
     expect(cell.classes()).toContain('diff')
   })
 
+  // QA-172 (Q-1): with no running digest nothing was compared, so the remote digest is not a
+  // differing one a refresh would move to.
+  it('does not warn when the running digest is unknown', async () => {
+    queryItems.images = [{
+      ...imageRows[1]!,
+      updateState: 'unknown',
+      runningDigest: undefined,
+      remoteDigest: 'sha256:dddddddddddd',
+    }]
+
+    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+
+    expect(cell.text()).toBe('sha256:dddddddddddd')
+    expect(cell.classes()).not.toContain('diff')
+    expect(cell.attributes('title')).toContain('nothing was compared')
+  })
+
   // The short form every digest surface uses, head and tail, so a hash reads the same everywhere.
   it('abbreviates a full digest as head…tail in both digest columns', async () => {
     const running = `sha256:${'1'.repeat(60)}abcd`

@@ -85,6 +85,12 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
     }
   }
 
+  // No running digest: nothing was compared (Q-1), so the remote digest is shown without the
+  // differs tone, and never as a refresh target.
+  if (!img.runningDigest) {
+    return { text: formatDigest(img.remoteDigest), cls: 'dg', title: t('resources.images.remoteUncomparedTitle') }
+  }
+
   const differs = !runningIsCurrent(img.runningDigest, img.remoteDigest, img.indexDigest)
 
   return {

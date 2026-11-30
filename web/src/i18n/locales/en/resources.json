@@ -123,6 +123,7 @@
       "remoteSame": "same",
       "remoteSameTitle": "Registry resolves to the digest already running.",
       "remoteDiffTitle": "Registry resolves this reference to a different digest — a refresh would move to it.",
+      "remoteUncomparedTitle": "Registry resolves this reference to this digest. The running digest could not be read, so nothing was compared.",
       "remoteNoneTitle": "No answer — {reason}",
       "remoteNotResolved": "Not resolved",
       "checkFailedChip": "Check failed"

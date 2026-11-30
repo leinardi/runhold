@@ -123,6 +123,7 @@
       "remoteSame": "uguale",
       "remoteSameTitle": "Il registry risolve al digest già in esecuzione.",
       "remoteDiffTitle": "Il registry risolve questo riferimento a un digest diverso — un aggiornamento passerebbe a quel digest.",
+      "remoteUncomparedTitle": "Il registry risolve questo riferimento a questo digest. Il digest in esecuzione non è leggibile, quindi non è stato confrontato nulla.",
       "remoteNoneTitle": "Nessuna risposta — {reason}",
       "remoteNotResolved": "Non risolto",
       "checkFailedChip": "Controllo non riuscito"
