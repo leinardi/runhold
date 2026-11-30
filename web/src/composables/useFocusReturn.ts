@@ -82,12 +82,21 @@ export function focusFirst(...candidates: FocusCandidate[]): HTMLElement | null 
   for (const candidate of [...candidates, pageLandmark]) {
     const el = resolve(candidate)
     if (el) {
+      // No jump when the target is already in view; scrolled the least way when it is not, since a
+      // keyboard user cannot see focus off screen (QA-206).
       el.focus({ preventScroll: true })
+      revealIfHidden(el)
       return el
     }
   }
 
   return null
+}
+
+function revealIfHidden(el: HTMLElement): void {
+  const rect = el.getBoundingClientRect()
+  const outside = rect.bottom > window.innerHeight || rect.top < 0
+  if (outside && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
 }
 
 /** Whether focus has been lost: on `body`, or on an element that can no longer hold it. */

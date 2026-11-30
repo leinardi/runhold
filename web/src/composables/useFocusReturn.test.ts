@@ -18,7 +18,7 @@
  */
 
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { focusFirst, isFocusable, keepFocusAfter, useFocusReturn } from './useFocusReturn'
 
 function html(markup: string): void {
@@ -156,6 +156,36 @@ describe('focusFirst', () => {
     html('<main id="main"><p>no heading</p></main>')
     expect(focusFirst(null)).toBe(byId('main'))
     expect(document.activeElement).toBe(byId('main'))
+  })
+})
+
+describe('focusFirst, off screen', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  // QA-206: after the last Load older the last row sat below the viewport, focused but unseen.
+  it('scrolls a target below the viewport into view, the least way', () => {
+    html('<main><h1>Activity</h1><a href="#r" id="last">row</a></main>')
+    const last = byId('last')
+    vi.spyOn(last, 'getBoundingClientRect').mockReturnValue({ top: 1300, bottom: 1320 } as DOMRect)
+    const scroll = vi.fn()
+    last.scrollIntoView = scroll
+
+    focusFirst(last)
+
+    expect(document.activeElement).toBe(last)
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
+  it('leaves a target already in view where it is', () => {
+    html('<main><h1>Activity</h1><a href="#r" id="row">row</a></main>')
+    const row = byId('row')
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 120 } as DOMRect)
+    const scroll = vi.fn()
+    row.scrollIntoView = scroll
+
+    focusFirst(row)
+
+    expect(scroll).not.toHaveBeenCalled()
   })
 })
 
