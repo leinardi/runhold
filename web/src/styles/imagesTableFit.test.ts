@@ -42,6 +42,12 @@ describe('the Images table fits its wrapper', () => {
     expect(rule?.[1]).not.toContain('nowrap')
   })
 
+  // The lab re-check: with live data the narrowest table was still 28 px wider than the wrapper.
+  it('gives its body cells the tighter gutter', () => {
+    expect(css('src/styles/tables.css'))
+      .toMatch(/\.tbl\.imgtbl > tbody > tr > td \{\s*padding-left: var\(--space-2\);\s*padding-right: var\(--space-2\);/)
+  })
+
   it('breaks a registry with no space in it', () => {
     expect(css('src/components/resources/ImagesTable.vue'))
       .toMatch(/\.imgtbl \.reg \{[^}]*overflow-wrap: anywhere;/)
