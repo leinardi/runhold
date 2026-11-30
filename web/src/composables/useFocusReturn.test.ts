@@ -179,4 +179,16 @@ describe('keepFocusAfter, Load more', () => {
 
     expect(document.activeElement).toBe(byId('more'))
   })
+
+  // QA-180, found on the lab: a dialog's restore lands on the heading because the work disabled its
+  // opener meanwhile. Focus there is not a place the operator chose.
+  it('moves focus off the page heading a restore fell back to', async () => {
+    html(page)
+    const heading = document.querySelector('h1') as HTMLElement
+    heading.setAttribute('tabindex', '-1')
+    heading.focus()
+    await keepFocusAfter(Promise.resolve(), () => document.querySelector('.cardgrid')?.lastElementChild)
+
+    expect(document.activeElement).toBe(byId('c2'))
+  })
 })

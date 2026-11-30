@@ -98,12 +98,21 @@ export function isFocusLost(): boolean {
 
 /**
  * Runs `work`, then gives focus to the first candidate that can take it if the work lost it: the
- * control the operator pressed was disabled while it ran, or removed or replaced by its result.
+ * control the operator pressed was disabled while it ran, or removed or replaced by its result. Focus
+ * left on the page's heading or landmark counts as lost.
  */
 export async function keepFocusAfter(work: Promise<unknown>, ...candidates: FocusCandidate[]): Promise<void> {
   await work
   await nextTick()
-  if (isFocusLost()) focusFirst(...candidates)
+  if (isFocusLost() || onPageLandmark()) focusFirst(...candidates)
+}
+
+// Focus on the page's heading or landmark is where a restore lands when nothing named was left: a
+// dialog closed over an opener the work disabled meanwhile (QA-180's End session). A named
+// candidate is the better place once the work is done.
+function onPageLandmark(): boolean {
+  const active = document.activeElement
+  return active !== null && active === pageLandmark()
 }
 
 /**
