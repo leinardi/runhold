@@ -66,6 +66,8 @@ pub struct DiskUsageOptions {
 pub(crate) struct DiskUsage {
     /// Every layer on disk: `LayersSize` before API 1.52, the image category's `TotalSize` from it.
     pub(crate) images_total_size: i64,
+    /// The daemon's own image figure, `ImageUsage.Reclaimable`, from API 1.52; none before it.
+    pub(crate) images_reclaimable: Option<i64>,
     pub(crate) images: Vec<ImageSummary>,
     pub(crate) containers: Vec<ContainerSummary>,
     pub(crate) volumes: Vec<Volume>,
@@ -142,6 +144,7 @@ struct CategoryAnswer {
 #[serde(default, rename_all = "PascalCase")]
 struct Category<T> {
     total_size: i64,
+    reclaimable: Option<i64>,
     items: Option<Vec<T>>,
 }
 
@@ -149,6 +152,7 @@ impl<T> Default for Category<T> {
     fn default() -> Self {
         Self {
             total_size: 0,
+            reclaimable: None,
             items: None,
         }
     }
@@ -214,6 +218,7 @@ impl Client {
             let answer: LegacyAnswer = crate::client::first_value(&body).map_err(decode)?;
             return Ok(DiskUsage {
                 images_total_size: answer.layers_size,
+                images_reclaimable: None,
                 images: answer.images.unwrap_or_default(),
                 containers: answer.containers.unwrap_or_default(),
                 volumes: answer.volumes.unwrap_or_default(),
@@ -224,6 +229,7 @@ impl Client {
         let images = answer.images.unwrap_or_default();
         Ok(DiskUsage {
             images_total_size: images.total_size,
+            images_reclaimable: images.reclaimable,
             images: images.items.unwrap_or_default(),
             containers: items(answer.containers),
             volumes: items(answer.volumes),
@@ -260,9 +266,15 @@ fn reclaimable_build_cache_bytes(usage: &DiskUsage) -> i64 {
         .sum()
 }
 
-/// `docker system df`'s image figure: every layer on disk, less what the images in use occupy on
-/// their own, clamped at zero (`reclaimableImageBytes`). A size of -1, never computed, is skipped.
+/// `docker system df`'s image figure. From API 1.52 the daemon computes it and `docker system df`
+/// prints the daemon's (QA-200): summed from the listed images, the in-use images' shared layers
+/// read as reclaimable, 20 GB too many on a busy engine. Before it, the CLI's own sum: every layer
+/// on disk, less what the images in use occupy on their own, clamped at zero
+/// (`reclaimableImageBytes`). A size of -1, never computed, is skipped.
 fn reclaimable_image_bytes(usage: &DiskUsage) -> i64 {
+    if let Some(reclaimable) = usage.images_reclaimable {
+        return reclaimable.max(0);
+    }
     let in_use: i64 = usage
         .images
         .iter()
@@ -287,7 +299,8 @@ mod tests {
     /// Go's `pinDiskUsage`: an API 1.47 answer.
     const LEGACY: &str = include_str!("../testdata/disk-usage-1.47.json");
     /// Go's `modernDiskUsage`: the same state in the API 1.52+ shape, its daemon totals set to
-    /// figures nothing should agree with.
+    /// figures nothing should agree with. Only the image category's `Reclaimable` is read
+    /// (QA-200).
     const CATEGORIES: &str = include_str!("../testdata/disk-usage-1.52.json");
 
     fn image(size: i64, shared_size: i64, containers: i64) -> ImageSummary {
@@ -450,7 +463,9 @@ mod tests {
         build_cache: 380,
     };
 
-    /// Go: `TestDiskUsage_SameFiguresInBothResponseShapes`
+    /// Go: `TestDiskUsage_SameFiguresInBothResponseShapes`, but for images: from API 1.52 the
+    /// image figure is the daemon's `ImageUsage.Reclaimable`, the one `docker system df` prints
+    /// (QA-200). Every other category is still summed from the listed objects.
     #[tokio::test]
     async fn disk_usage_same_figures_in_both_response_shapes() {
         for version in ["1.52", "1.56"] {
@@ -463,7 +478,11 @@ mod tests {
                 .disk_usage(&engine.cx(), DiskUsageOptions { volumes: true })
                 .await
                 .unwrap();
-            assert_eq!(got, PIN_WANT, "API {version}");
+            let want = ReclaimableUsage {
+                images: 987_654_321,
+                ..PIN_WANT
+            };
+            assert_eq!(got, want, "API {version}");
         }
     }
 
