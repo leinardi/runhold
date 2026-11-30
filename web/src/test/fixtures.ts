@@ -154,6 +154,7 @@ export function makeJob(overrides: Partial<Schemas['Job']> = {}): Schemas['Job']
     configKey: 'maintenance.digest_refresh',
     enabled: true,
     schedule: '0 4 * * *',
+    timezone: null,
     notifyOnFailure: false,
     scope: { swarmServices: { includeLabels: {}, excludeLabels: {} } },
     targetNodes: [],

@@ -4895,6 +4895,11 @@ export interface components {
             /** @description 5-field standard cron expression. */
             schedule: string;
             /**
+             * @description The zone the schedule fires in, as maintenance.timezone names it (UTC by default). Null when it is the controller host's own zone (Local) and the host names no zone.
+             * @example Europe/Berlin
+             */
+            timezone: string | null;
+            /**
              * Format: date-time
              * @description Null when the job is disabled or has no scheduled entry.
              */

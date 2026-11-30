@@ -96,12 +96,14 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
       policy keys in mono with a plain-language gloss (`until=168h`, `volumes=false`,
       `all_images=false`) and a "Never touched" line.
     - **Schedule** (col-4) — cadence, next run (absolute, mono), overlap rule, on-failure behaviour,
-      and **config source**: either *"Created in Runhold by \<actor\>"* (UI-managed) or the job's
-      config key (`maintenance.digest_refresh`) with *"UI editing disabled — this file is the source
-      of truth."* — never the config file's path, which would tell every signed-in user, viewers
-      included, where the controller keeps its configuration. File-managed jobs
-      disable Enable/Disable, Edit schedule, and Delete with that reason; Run now and Dry run remain
-      available.
+      and **config source**. A cadence's time of day is the schedule's zone's
+      (`maintenance.timezone`), so wherever a cadence is shown it names that zone (`Daily · 08:30
+      UTC`), while run times read in the viewer's zone. The config source is either *"Created in
+      Runhold by \<actor\>"* (UI-managed) or the job's config key (`maintenance.digest_refresh`)
+      with *"UI editing disabled — this file is the source of truth."* — never the config file's
+      path, which would tell every signed-in user, viewers included, where the controller keeps its
+      configuration. File-managed jobs disable Enable/Disable, Edit schedule, and Delete with that
+      reason; Run now and Dry run remain available.
     - **Last run outcome** (col-12) — outcome + timestamp + trigger + duration in the header; the
       run's summary count line and a **per-target results table in monospace** (Target · Node ·
       Result · Detail), with a trailing "N more targets · no change" line and a "View audit entries

@@ -2507,7 +2507,7 @@ components:
 
     Job:
       type: object
-      required: [name, type, source, configKey, enabled, schedule, notifyOnFailure, scope, targetNodes]
+      required: [name, type, source, configKey, enabled, schedule, timezone, notifyOnFailure, scope, targetNodes]
       properties:
         name:
           type: string
@@ -2533,6 +2533,12 @@ components:
         schedule:
           type: string
           description: 5-field standard cron expression.
+        timezone:
+          type: [string, "null"]
+          example: Europe/Berlin
+          description: >
+            The zone the schedule fires in, as maintenance.timezone names it (UTC by default). Null
+            when it is the controller host's own zone (Local) and the host names no zone.
         nextRun:
           type: [string, "null"]
           format: date-time

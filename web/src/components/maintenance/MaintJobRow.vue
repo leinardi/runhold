@@ -50,7 +50,7 @@ const showRunConfirm = ref(false)
 type RunPhase = 'idle' | 'running' | 'done'
 const runPhase = ref<RunPhase>('idle')
 
-const scheduleLine = computed(() => describeCron(props.job.schedule))
+const scheduleLine = computed(() => describeCron(props.job.schedule, props.job.timezone))
 
 const nextRunLabel = computed(() => {
   if (!props.job.enabled) return t('maintenance.row.paused')

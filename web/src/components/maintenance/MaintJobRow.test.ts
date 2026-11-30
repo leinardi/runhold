@@ -267,6 +267,14 @@ describe('MaintJobRow', () => {
     expect(wrapper.find('.sc .mono').text()).toBe('0 2 * * * ·')
   })
 
+  // QA-205: the cron's time is the schedule's zone's, while run times are the viewer's, so it is
+  // marked with the zone the job names.
+  it('marks the schedule\'s time with the zone it fires in', () => {
+    const wrapper = mountRow(digestJob({ schedule: '30 8 * * *', timezone: 'Europe/Berlin' }))
+
+    expect(wrapper.find('.sc').text()).toBe('30 8 * * * · Daily · 08:30 Europe/Berlin')
+  })
+
   it('dates the last run in the viewer\'s timezone beside its outcome and counts', () => {
     const tz = process.env.TZ
     process.env.TZ = 'Asia/Tokyo'

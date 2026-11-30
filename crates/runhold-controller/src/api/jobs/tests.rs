@@ -392,6 +392,41 @@ async fn the_list_carries_scope_config_key_and_workload_count() {
     );
 }
 
+/// Each job names the zone its schedule fires in, so a console in another zone can mark the
+/// cadence's times (QA-205): UTC by default, else the zone `maintenance.timezone` names.
+#[tokio::test]
+async fn the_list_names_each_schedule_s_zone() {
+    let db = memory().await;
+    let default_body = read(
+        handler(
+            &db,
+            FakeJobs {
+                jobs: default_jobs(),
+                ..FakeJobs::default()
+            },
+            FakeNextRuns::default(),
+        )
+        .list()
+        .await,
+    )
+    .await
+    .json();
+    assert_eq!(items(&default_body)[JOB_NAME_PRUNE]["timezone"], "UTC");
+
+    let mut config = Maintenance::default();
+    "Europe/Berlin".clone_into(&mut config.timezone);
+    let jobs = FakeJobs {
+        jobs: jobs_from_config(&config).expect("the jobs"),
+        ..FakeJobs::default()
+    };
+    let body = read(handler(&db, jobs, FakeNextRuns::default()).list().await)
+        .await
+        .json();
+    for name in [JOB_NAME_DIGEST_REFRESH, JOB_NAME_IMAGE_SCAN, JOB_NAME_PRUNE] {
+        assert_eq!(items(&body)[name]["timezone"], "Europe/Berlin", "{name}");
+    }
+}
+
 /// Go: `TestList_ReturnsPrunePolicyOnlyForThePruneJob`
 #[tokio::test]
 async fn only_the_prune_job_carries_a_prune_policy() {

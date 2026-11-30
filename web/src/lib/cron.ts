@@ -18,10 +18,11 @@
  */
 
 // Best-effort human description of a 5-field standard cron expression. Falls back to the raw
-// expression for anything beyond the common daily/hourly/interval shapes — the server's
-// maintenance.timezone (not exposed per-job via the API) is intentionally omitted here.
+// expression for anything beyond the common daily/hourly/interval shapes. A time of day is the
+// schedule's zone's (maintenance.timezone), and is marked with it when the job names one, so it
+// never reads as the viewer's local time beside run times that are (QA-205).
 // fallow-ignore-next-line complexity
-export function describeCron(expr: string): string {
+export function describeCron(expr: string, zone?: string | null): string {
   const fields = expr.trim().split(/\s+/)
   if (fields.length !== 5) return expr
 
@@ -29,7 +30,7 @@ export function describeCron(expr: string): string {
 
   if (dom === '*' && month === '*' && dow === '*') {
     if (/^\d+$/.test(minute) && /^\d+$/.test(hour)) {
-      return `Daily · ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+      return `Daily · ${clock(hour, minute, zone)}`
     }
     if (minute.startsWith('*/') && hour === '*') {
       return `Every ${minute.slice(2)} minutes`
@@ -42,8 +43,13 @@ export function describeCron(expr: string): string {
   if (/^\d+$/.test(minute) && /^\d+$/.test(hour) && dom === '*' && month === '*' && /^\d+$/.test(dow)) {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const dayName = days[Number(dow)] ?? dow
-    return `Weekly · ${dayName} ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+    return `Weekly · ${dayName} ${clock(hour, minute, zone)}`
   }
 
   return expr
+}
+
+function clock(hour: string, minute: string, zone?: string | null): string {
+  const time = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+  return zone ? `${time} ${zone}` : time
 }

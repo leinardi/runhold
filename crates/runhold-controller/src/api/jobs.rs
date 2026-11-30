@@ -132,6 +132,8 @@ struct JobJson<'job> {
     config_key: &'static str,
     enabled: bool,
     schedule: &'job str,
+    /// The schedule's zone, so a console in another zone can mark the cadence's times.
+    timezone: Option<&'job str>,
     notify_on_failure: bool,
     scope: ScopeJson<'job>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -294,6 +296,7 @@ impl Handler {
                 config_key: definition.config_key,
                 enabled: definition.enabled,
                 schedule: &definition.schedule,
+                timezone: definition.location.iana_name(),
                 notify_on_failure: definition.notify.on_failure,
                 scope: scope(definition),
                 workload_count: job_targets.workload_count,

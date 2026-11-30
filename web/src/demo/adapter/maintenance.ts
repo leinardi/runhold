@@ -244,6 +244,7 @@ function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
     configKey: CONFIG_KEY_BY_TYPE[type],
     enabled: fx.enabled,
     schedule: fx.cron,
+    timezone: 'UTC',
     notifyOnFailure: true,
     scope: jobScope(type),
     workloadCount: jobWorkloadCount(type),
