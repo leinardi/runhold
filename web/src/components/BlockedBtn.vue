@@ -37,9 +37,12 @@ const props = withDefaults(defineProps<{
   reason?: string
   /** Open the tip leftward from the control's right edge, for controls near a right boundary. */
   tipEnd?: boolean
+  /** Open the tip rightward from the control's left edge, for controls that can sit at a left boundary. */
+  tipStart?: boolean
 }>(), {
   reason: undefined,
   tipEnd: false,
+  tipStart: false,
 })
 
 const tipId = useId()
@@ -48,7 +51,7 @@ const tipId = useId()
 <template>
   <span
     class="has-tip"
-    :class="{ 'tip-end': props.tipEnd }"
+    :class="{ 'tip-end': props.tipEnd, 'tip-start': props.tipStart }"
   >
     <slot :described-by="props.reason ? tipId : undefined" />
     <span

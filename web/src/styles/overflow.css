@@ -189,6 +189,13 @@
   transform: none;
 }
 
+/* Start-anchored: opens rightward from the control's left edge. */
+.has-tip.tip-start .tip {
+  left: 0;
+  right: auto;
+  transform: none;
+}
+
 /* Top bar popovers (the health pill's diagnostics, the account chip's details) — mirror console.css
    .hm-menu. The shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it
    wins. */

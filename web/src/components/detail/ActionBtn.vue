@@ -42,6 +42,8 @@ withDefaults(defineProps<{
   title?: string
   /** Open the refusal's tip leftward from the right edge, for a button near the page's right side. */
   tipEnd?: boolean
+  /** Open it rightward from the left edge, for a button the row can wrap to the page's left side. */
+  tipStart?: boolean
 }>(), {
   icon: undefined,
   reason: undefined,
@@ -60,6 +62,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
     v-slot="{ describedBy }"
     :reason="reason"
     :tip-end="tipEnd"
+    :tip-start="tipStart"
   >
     <Button
       :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"

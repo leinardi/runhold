@@ -169,12 +169,15 @@ const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.wor
           />
         </template>
 
+        <!-- Logs and Terminal open their refusals rightward: at 1024 px the row wraps to the page's
+             left edge, where a centred tip ran under the sidebar (QA-204). -->
         <span class="detail-actionbar__wide-copy">
           <ActionBtn
             :icon="ScrollText"
             :label="t('workloads.detail.action.logs')"
             :disabled="actions.logs.disabled"
             :reason="actions.logs.reason"
+            tip-start
             @click="emit('logs')"
           />
         </span>
@@ -183,6 +186,7 @@ const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.wor
           :label="t('workloads.detail.action.terminal')"
           :disabled="actions.terminal.disabled"
           :reason="actions.terminal.reason"
+          tip-start
           @click="emit('terminal')"
         />
         <ActionBtn

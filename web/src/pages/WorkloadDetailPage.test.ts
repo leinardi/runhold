@@ -1132,6 +1132,18 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(actionButton(wrapper, 'Inspect').find('.has-tip').classes()).toContain('tip-end')
   })
 
+  // At 1024 px the bar wraps to the page's left edge, where Terminal's centred refusal ran under the
+  // sidebar (QA-204): it opens rightward from its left edge instead.
+  it('opens the Terminal refusal rightward from its left edge', async () => {
+    sessionMocks.isAdmin.value = true
+    await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(actionButton(wrapper, 'Terminal').find('.has-tip').classes()).toContain('tip-start')
+  })
+
   // The list and the projection are separate queries. Until both have answered there is no target
   // and no stale flag, and reporting either as settled would offer an action on a workload nothing
   // has vouched for yet.
