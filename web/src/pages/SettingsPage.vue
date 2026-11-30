@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -47,6 +47,7 @@ import PageHead from '@/components/PageHead.vue'
 import { serverKeys, getServerInfo } from '@/api/server'
 import { agentKeys, listAgents } from '@/api/agents'
 import { useSession } from '@/composables/useSession'
+import { useReducedMotion } from '@/composables/useReducedMotion'
 // The shell's own poll result, read rather than polled again: AppShell owns the probe, and a second
 // poller here would give a second, disagreeing answer.
 import { controllerStatus } from '@/composables/useControllerProbe'
@@ -123,35 +124,8 @@ const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSectio
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const currentSectionLabel = computed(() => currentSection.value ? t(`settings.page.sections.${currentSection.value.id}`) : activeSection.value)
 
-const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-const reducedMotion = ref(mq.matches)
-
-function applyReducedMotion(value: boolean) {
-  if (value) {
-    document.documentElement.setAttribute('data-reduce-motion', 'true')
-  } else {
-    document.documentElement.removeAttribute('data-reduce-motion')
-  }
-}
-
-function onMqChange(e: MediaQueryListEvent) {
-  reducedMotion.value = e.matches
-  applyReducedMotion(e.matches)
-}
-
-onMounted(() => {
-  applyReducedMotion(reducedMotion.value)
-  mq.addEventListener('change', onMqChange)
-})
-
-onBeforeUnmount(() => {
-  mq.removeEventListener('change', onMqChange)
-})
-
-function toggleReducedMotion() {
-  reducedMotion.value = !reducedMotion.value
-  applyReducedMotion(reducedMotion.value)
-}
+// The stored choice, applied at start-up (App.vue); the page only shows and changes it.
+const { reducedMotion, toggleReducedMotion } = useReducedMotion()
 </script>
 
 <template>

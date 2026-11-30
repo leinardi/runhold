@@ -76,7 +76,10 @@ The user's choice is persisted per browser/user in `localStorage` alongside the 
 
 ### Reduced motion
 
-Independent of theme, the frontend honours `prefers-reduced-motion`. See
+Independent of theme, the frontend honours `prefers-reduced-motion`. Settings → Appearance's
+Reduce motion switch overrides it: the choice is a browser-local preference, like theme and
+density, stored and applied at start-up, so it survives leaving Settings and a reload. With no
+choice stored the operating system's preference applies and is followed as it changes. See
 [Accessibility](accessibility.md#motion-and-reduced-motion).
 
 ---

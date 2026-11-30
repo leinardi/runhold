@@ -298,8 +298,10 @@ control on the right:
 
 - **Theme** — segmented button group: System / Light / Dark. See [Theming and
   i18n](theming-and-i18n.md#dark-mode).
-- **Reduce motion** — toggle switch. See [Accessibility — Motion and Reduced
-  Motion](accessibility.md#motion-and-reduced-motion).
+- **Reduce motion** — toggle switch, starting from the operating system's preference. A choice
+  made here is stored in the browser and read back, so it holds when Settings is opened again
+  (see [Theming and i18n — Reduced motion](theming-and-i18n.md#reduced-motion) and [Accessibility
+  — Motion and Reduced Motion](accessibility.md#motion-and-reduced-motion)).
 - **Density** — segmented button group: Comfortable / Compact. See [Theming and i18n —
   Density](theming-and-i18n.md#density).
 

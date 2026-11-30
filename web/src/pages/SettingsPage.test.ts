@@ -130,8 +130,7 @@ describe('SettingsPage — terminal sessions', () => {
       total: sessionsFixture.length,
     }))
 
-    // jsdom has no matchMedia, and the Appearance section reads the reduced-motion preference on
-    // setup, so the page cannot mount without one.
+    // jsdom has no matchMedia, which the page's components and the reduced-motion store read.
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
       addEventListener: vi.fn(),
@@ -147,6 +146,29 @@ describe('SettingsPage — terminal sessions', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  // QA-137: the page read the system preference afresh on every mount, so returning to Settings
+  // cleared a Reduce motion choice made there. The choice is stored and read back.
+  it('keeps Reduce motion when Settings is opened again', async () => {
+    localStorage.removeItem('runhold.reduceMotion')
+    const { useReducedMotion } = await import('@/composables/useReducedMotion')
+    useReducedMotion().initReducedMotion()
+    const toggle = (w: ReturnType<typeof mountPage>) => w.find('[aria-label="Reduce motion"]')
+
+    const first = mountPage()
+    await flushPromises()
+    expect(toggle(first).attributes('aria-checked')).toBe('false')
+    await toggle(first).trigger('click')
+    first.unmount()
+
+    const again = mountPage()
+    await flushPromises()
+    expect(toggle(again).attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.getAttribute('data-reduce-motion')).toBe('true')
+    again.unmount()
+    localStorage.removeItem('runhold.reduceMotion')
+    useReducedMotion().initReducedMotion()
   })
 
   it('lists every live session with its container, owner, shell and state', async () => {

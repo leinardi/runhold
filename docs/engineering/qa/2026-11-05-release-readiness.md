@@ -127,7 +127,8 @@ and audit recording passed their exercised paths.
   Enabled and away values are `true`; returning yields no attribute and `aria-checked=false`.
 - **Release assessment:** nonblocking broken accessibility preference. OS-level motion reduction
   was not observed to be bypassed; the bug affects Runhold's explicit override.
-- **Status:** Open.
+- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+  [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-138: a disabled Inspect tooltip clips its explanation and widens workload detail on desktop
 

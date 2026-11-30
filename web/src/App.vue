@@ -23,11 +23,13 @@ import AppShell from '@/layouts/AppShell.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
+import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
 import { useSession } from '@/composables/useSession'
 
 const { initTheme } = useTheme()
 const { initDensity } = useDensity()
+const { initReducedMotion } = useReducedMotion()
 const { initLocale } = useLocale()
 const { loadSession } = useSession()
 
@@ -37,6 +39,7 @@ initLocale()
 onMounted(() => {
   initTheme()
   initDensity()
+  initReducedMotion()
   void loadSession()
 })
 </script>
