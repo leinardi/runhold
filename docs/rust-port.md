@@ -3986,8 +3986,9 @@ links the finding or the checklist that holds its detail.
   are fixed, and its three open questions are decided. Intended differences 42 to 48 record seven
   of the server-side changes; the others (QA-133's health route, QA-169's `failing_since`, QA-172's
   `unknown` state, QA-187's capitalized reasons, QA-191's `runningDigests`) are recorded in their
-  commits and the specs, not as differences. Each fix still awaits its lab re-check, which no part
-  of the plan ran.
+  commits and the specs, not as differences. The lab re-check on 2026-11-30 found 52 fixes
+  holding and five partly fixed, and filed QA-200 to QA-209 for one follow-up plan. Finding 59's
+  fix held there too.
 - **The Dependabot pull requests opened before the cutover:** #55, #56 and #57 closed on
   2026-11-29 (the moved Dockerfiles, the one compose-bin move, Go gone); #58, #60, #61 and #63
   applied on `main` the same day, with the web-dev bump's jsdom 31 needing an attached view in
