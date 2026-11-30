@@ -63,4 +63,19 @@ describe('NodeEventsCard', () => {
       'network.remove net-a',
     ])
   })
+
+  // QA-209: a terminal start's phrase named the node it was accepted on, this page's own node.
+  it('does not name the node a terminal session was accepted on', async () => {
+    mocks.events = [
+      event({
+        action: 'terminal.start',
+        targetName: 'rhlab-sh',
+        outcome: { kind: 'terminal', terminal: { event: 'start', node: 'castor' } },
+      } as Partial<AuditEvent>),
+    ]
+    const wrapper = mountWithQuery(NodeEventsCard, { props: { nodeId: 'n-1', isOffline: false, lastSeenAt: null } })
+    await flushPromises()
+
+    expect(wrapper.get('.tl-row .tx').text()).toBe('terminal.start rhlab-sh · session accepted')
+  })
 })

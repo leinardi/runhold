@@ -46,10 +46,19 @@ const summary = useAuditEventSummary()
 // Each event as its action and what it acted on, then the phrase Activity shows for it (QA-171):
 // "container.stop media-web-1 · stopped running container". The node itself goes unnamed on its own
 // page, and a phrase that is only the action name again is not repeated.
+// A terminal start's phrase names the node it was accepted on, which on this node's own page is
+// the page itself (QA-209): the phrase is read without it.
+function withoutNode(event: AuditEvent): AuditEvent {
+  const terminal = event.outcome?.terminal
+  if (!event.outcome || !terminal?.node) return event
+
+  return { ...event, outcome: { ...event.outcome, terminal: { ...terminal, node: undefined } } }
+}
+
 function eventLine(event: AuditEvent): string {
   const target = event.targetType === 'node' ? null : (event.targetName ?? event.targetId)
   const head = target ? `${event.action} ${target}` : event.action
-  const phrase = summary(event)
+  const phrase = summary(withoutNode(event))
 
   return phrase === event.action ? head : `${head} · ${phrase}`
 }
