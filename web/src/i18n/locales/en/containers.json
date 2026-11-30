@@ -75,8 +75,8 @@
       },
       "ownership": {
         "swarm": {
-          "title": "Managed by Swarm",
-          "body": "This container is a task instance of a Swarm service. Restart/stop here affects only this instance — use the parent workload for service-level changes."
+          "title": "Swarm-managed container.",
+          "body": "Restart / stop / remove on a single task is usually not the right action. A restart happens in place and the service is not reconciled; Swarm recreates a stopped or removed task. Prefer the service-level action on the parent workload."
         },
         "compose": {
           "title": "Compose-managed container.",
@@ -151,6 +151,7 @@
       },
       "actionReason": {
         "notRunning": "Container is not running",
+        "alreadyStopped": "Already stopped",
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable"
       },
@@ -271,6 +272,7 @@
       "usedBy": "{workload} · node {node}",
       "usedByNode": "node {node}",
       "lastSeenRunning": "running now",
+      "lastSeenPaused": "paused now",
       "lastSeenStarted": "last started {relative}"
     }
   }

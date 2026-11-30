@@ -51,4 +51,18 @@ describe('ContainerTimingSection', () => {
     expect(text).toContain('7:00:07 PM')
     expect(text).not.toContain('09:14:03')
   })
+
+  // QA-196: a paused container is live, so it reads its uptime, as its card does, not "Finished —".
+  it.each(['paused', 'restarting'])('shows a %s container its uptime', (status) => {
+    const wrapper = mountWithI18n(ContainerTimingSection, {
+      props: {
+        container: makeContainer({ status, startedAt: new Date(Date.now() - 3_600_000).toISOString() }),
+        finishedAt: null,
+      },
+    })
+
+    const text = wrapper.text()
+    expect(text).toContain('Uptime')
+    expect(text).not.toContain('Finished')
+  })
 })

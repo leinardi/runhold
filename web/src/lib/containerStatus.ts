@@ -47,6 +47,23 @@ const DELIBERATE_STOP_CODES = new Set([137, 143])
 // replace it replaced, and a SIGTERM or SIGKILL with nothing else to explain it stopped. Any other
 // code, or none, is failed: unknown is not success. A created container is pending unless its start
 // failed.
+// A live container: one with an uptime, and one Stop applies to. docker stop stops a paused or a
+// restarting container as it does a running one, so only a container that has ended is already
+// stopped (QA-196, QA-197).
+const LIVE: ReadonlySet<ContainerStatus> = new Set(['running', 'restarting', 'paused'])
+
+export function isLiveContainer(status: ContainerStatus): boolean {
+  return LIVE.has(status)
+}
+
+// A container that ran and ended. A pending one (created, or a task still starting) is neither live
+// nor ended: it never ran, so it is not running rather than already stopped.
+const ENDED: ReadonlySet<ContainerStatus> = new Set(['failed', 'complete', 'stopped', 'replaced'])
+
+export function hasContainerEnded(status: ContainerStatus): boolean {
+  return ENDED.has(status)
+}
+
 export function containerStatus(container: ContainerFacts): ContainerStatus {
   const s = container.status.toLowerCase()
   if (s === 'running') return 'running'

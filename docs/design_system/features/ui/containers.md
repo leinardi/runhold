@@ -190,7 +190,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Logs | Agent-gated | Disabled-with-reason when the agent is offline or degraded. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
 | Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`) or degraded (`Docker daemon unreachable`), or not running (`Container is not running`). A shell-less image is not a reason to disable it: the panel probes the terminal policy's shell candidates and, when none exists, says "No shell could be attached" and offers a custom command (see [Error, empty, and loading states](error-empty-loading-states.md#no-shell-in-the-image)). Not a milestone stub. |
 | Restart | Agent-gated | Dangerous-action confirmation. Disabled when offline or degraded. |
-| Stop | Agent-gated + running-gated | Disabled when offline, degraded, or already stopped. |
+| Stop | Agent-gated + live-gated | Disabled when offline, degraded, or not live. A container that ran and ended (failed, complete, stopped or replaced) says `Already stopped`; one that never started (created, or a task still starting) says `Container is not running`. A paused or restarting container is not stopped: `docker stop` stops it, so Stop stays enabled, and its confirmation reads it as paused now rather than when it started. |
 | Inspect | Enabled | Opens `RuntimePanel` scoped to this container. |
 | ⋯ Copy container ID | Enabled | Copies full container ID. |
 | ⋯ Open parent workload | Visible when a parent workload can be derived | Routes to the owning Workload Detail. |
@@ -234,8 +234,8 @@ healthcheck:
 | Identity | col-4 | Container name, short ID (copyable), full ID (copyable) | — |
 | Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent workload link for every owner (the standalone container's own workload; none for a one-off); task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
-| Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
-| Timing | col-6 | Created, started, finished times, local and to the second; uptime / finished age | — |
+| Runtime status | col-6 | State badge (the list's reading), health badge, restart count, exit code, desired vs current state (Swarm task). No exit code while the container runs or is paused: the engine reports a placeholder 0 then; a restarting container's is the exit that set it restarting | — (live CPU% / Mem landed in v0.5) |
+| Timing | col-6 | Created, started, finished times, local and to the second; uptime / finished age. A live container (running, restarting or paused) shows its uptime, as its card does; any other shows when it finished | — |
 | Health checks | col-6 | Only for a container with a healthcheck: a disclosure that, once opened, reads the last five probes from the node (`GET /api/containers/{id}/health`), newest first, each with its exit code, end time and output. Docker keeps the first 4 KiB of an output; the output has its credentials redacted, and a note says when its end was dropped | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from the container inventory row: `platform`, `repoDigests`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |

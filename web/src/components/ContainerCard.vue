@@ -41,7 +41,7 @@ import UpdateBadge, { type UpdateBadgeProps } from './UpdateBadge.vue'
 import ContainerActionDialog from './confirm/ContainerActionDialog.vue'
 import { formatUptime } from '@/composables/useTimeFormat'
 import { NO_VALUE } from '@/lib/statsFormat'
-import { containerStatus as statusOf } from '@/lib/containerStatus'
+import { containerStatus as statusOf, hasContainerEnded, isLiveContainer } from '@/lib/containerStatus'
 import { readableTaskName } from '@/lib/taskName'
 import { useNodeNames } from '@/composables/useNodeNames'
 
@@ -92,7 +92,7 @@ function openRuntime(tab: RuntimeTab, event: Event) {
 // A task's name as an operator reads it: the task ID cut short, a global task's node read as its host.
 const { nameOf } = useNodeNames()
 const displayName = computed(() => readableTaskName(props.container.name, nameOf.value, 6))
-const uptime = computed(() => (['running', 'restarting', 'paused'].includes(containerStatus.value) ? formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }) : NO_VALUE))
+const uptime = computed(() => (isLiveContainer(containerStatus.value) ? formatUptime(props.container.startedAt, { seconds: true, future: 'minutes' }) : NO_VALUE))
 
 function openContainer() {
   void router.push(`/containers/${props.container.containerId}`)
@@ -139,7 +139,7 @@ const logsIcon = containerActions.find((def) => def.id === 'logs')!.icon
 const inspectIcon = containerActions.find((def) => def.id === 'inspect')!.icon
 
 function actionCtx(): ContainerActionCtx {
-  return { isBlocked: actionsDisabled.value, isAdmin: isAdmin.value, isRunning: isRunning.value }
+  return { isBlocked: actionsDisabled.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLiveContainer(containerStatus.value), hasEnded: hasContainerEnded(containerStatus.value) }
 }
 
 function actionTarget(): ContainerActionTarget {

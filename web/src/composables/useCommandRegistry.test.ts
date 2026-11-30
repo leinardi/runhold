@@ -454,14 +454,25 @@ describe('useCommandRegistry', () => {
       expect(restart).toMatchObject({ danger: true, route: '/containers/c-1?confirm=restart' })
     })
 
-    it('blocks the container stop candidate for an admin when the container is not running', () => {
+    it('blocks the container stop candidate for an admin when the container is already stopped', () => {
       sessionMocks.isAdmin.value = true
       dataByKey.containers = { items: [{ ...containerFixture, status: 'exited' }] }
       dataByKey.nodes = [nodeFixture]
       const { candidates } = mountRegistry(ref(true))
       const stop = candidates.find((c) => c.id === 'action-container-stop-c-1')
 
-      expect(stop!.blockedReason).toBe('Container is not running')
+      expect(stop!.blockedReason).toBe('Already stopped')
+    })
+
+    // QA-197: docker stop stops a paused container.
+    it('offers the container stop candidate for a paused container', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.containers = { items: [{ ...containerFixture, status: 'paused' }] }
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const stop = candidates.find((c) => c.id === 'action-container-stop-c-1')
+
+      expect(stop!.blockedReason).toBeUndefined()
     })
 
     it('emits a node prune-preview candidate for an admin that deep-links to the node detail page', () => {

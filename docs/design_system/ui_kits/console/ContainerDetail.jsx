@@ -135,8 +135,8 @@ function ContainerDetail({
         v: "warn",
         icon: "git-branch",
         title: "Swarm-managed container.",
-        body: <React.Fragment>Restart / stop / remove on a single task is usually <b>not</b> the right action — Swarm will recreate it to reconcile
-          the service. Prefer the service-level action on the parent workload.</React.Fragment>,
+        body: <React.Fragment>Restart / stop / remove on a single task is usually <b>not</b> the right action. A restart happens in place and the
+          service is not reconciled; Swarm recreates a stopped or removed task. Prefer the service-level action on the parent workload.</React.Fragment>,
         action: parent && <ActionBtn icon="boxes" label={"Open " + c.workload} onClick={() => onOpenWorkload(c.workload)} />
       }
       : owner === "Compose"

@@ -440,6 +440,41 @@ describe('ContainerDetailPage restart/stop/remove admin gating', () => {
     expectActionEnabled(wrapper, 'Stop')
   })
 
+  // QA-197: docker stop stops a paused container. QA-161: a stopped one's Stop says why, as Terminal
+  // beside it does.
+  it.each([
+    ['paused', { status: 'paused' }, null],
+    ['stopped', { status: 'exited', exitCode: 143 }, 'Already stopped'],
+    ['created', { status: 'created', exitCode: null, error: null }, 'Container is not running'],
+  ] as const)('gates Stop on a %s container', async (_label, overrides, reason) => {
+    sessionMocks.isAdmin.value = true
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue({ ...containerFixture, ...overrides } as Container)
+
+    const wrapper = mountPage()
+    await flushPromises()
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+
+    if (reason) expectActionDisabled(wrapper, 'Stop', reason)
+    else expectActionEnabled(wrapper, 'Stop')
+  })
+
+  // QA-199: a running or paused container's exit code is the engine's placeholder 0.
+  it.each([
+    ['running', { status: 'running', exitCode: 0 }, false],
+    ['paused', { status: 'paused', exitCode: 0 }, false],
+    ['stopped', { status: 'exited', exitCode: 143 }, true],
+  ] as const)('reads the exit code row of a %s container', async (_label, overrides, shown) => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue({ ...containerFixture, ...overrides } as Container)
+
+    const wrapper = mountPage()
+    await flushPromises()
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+
+    expect(wrapper.findAll('.kv .k').some(k => k.text() === 'Exit code')).toBe(shown)
+  })
+
   // QA-88: Remove says why, as Restart and Stop do, and inline, since the disabled item's
   // pointer-events-none would hide a title.
   it('disables the Remove menu item for a viewer, saying why inline', async () => {

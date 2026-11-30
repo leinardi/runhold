@@ -149,6 +149,8 @@ const usedBy = computed(() => {
 
 const lastSeen = computed(() => {
   if (props.container?.status === 'running') return t('containers.dialog.lastSeenRunning')
+  // Stop is offered on a paused container too (QA-197): it is live, not last seen when it started.
+  if (props.container?.status === 'paused') return t('containers.dialog.lastSeenPaused')
   const started = props.container?.startedAt
 
   return started ? t('containers.dialog.lastSeenStarted', { relative: formatRelative(started) }) : undefined

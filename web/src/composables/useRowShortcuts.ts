@@ -33,7 +33,7 @@ import {
 } from '@/actions/actionDefs'
 import type { Container } from '@/api/containers'
 import type { Workload } from '@/api/workloads'
-import { containerStatus } from '@/lib/containerStatus'
+import { containerStatus, hasContainerEnded, isLiveContainer } from '@/lib/containerStatus'
 import { useSession } from './useSession'
 import {
   SHORTCUT_ACTION_IDS,
@@ -179,7 +179,7 @@ export function useContainerRowActions(
 
       return {
         target: { containerId: container.containerId, name: container.name },
-        ctx: { isBlocked: isStale(container), isAdmin: isAdmin.value, isRunning: containerStatus(container) === 'running' },
+        ctx: { isBlocked: isStale(container), isAdmin: isAdmin.value, isRunning: containerStatus(container) === 'running', isLive: isLiveContainer(containerStatus(container)), hasEnded: hasContainerEnded(containerStatus(container)) },
         path: `/containers/${container.containerId}`,
       }
     },

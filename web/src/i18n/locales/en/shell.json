@@ -194,6 +194,7 @@
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable",
         "notRunning": "Container is not running",
+        "alreadyStopped": "Already stopped",
         "updateInFlight": "Update in progress — wait for completion",
         "updatePaused": "Update paused — resume or roll back the service before restarting",
         "rollbackPaused": "Rollback paused — resolve it before restarting",

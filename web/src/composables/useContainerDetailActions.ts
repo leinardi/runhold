@@ -61,7 +61,7 @@ export function useContainerDetailActions(
   queries: ReturnType<typeof useContainerDetailQueries>,
   containerId: MaybeRefOrGetter<string>,
 ) {
-  const { container, isOffline, isRunning } = queries
+  const { container, isOffline, isRunning, isLive, hasEnded } = queries
 
   const id = computed(() => toValue(containerId))
   const router = useRouter()
@@ -92,7 +92,7 @@ export function useContainerDetailActions(
   }
 
   function actionCtx(): ContainerActionCtx {
-    return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value }
+    return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value, isLive: isLive.value, hasEnded: hasEnded.value }
   }
 
   function actionTarget(): ContainerActionTarget {
@@ -128,7 +128,14 @@ export function useContainerDetailActions(
   const { blocked: restartGateBlocked, reason: restartReason } = actionGate('restart', mutationReason)
   const restartBlocked = computed(() => restartGateBlocked.value || actionPending.value)
 
-  const { blocked: stopGateBlocked, reason: stopReason } = actionGate('stop', mutationReason)
+  // A stopped container's Stop says why it is unavailable, as Terminal beside it does (QA-161); one
+  // that never started is not running rather than already stopped.
+  const { blocked: stopGateBlocked, reason: stopReason } = actionGate('stop', (code) => {
+    if (code === 'alreadyStopped') return t('containers.detail.actionReason.alreadyStopped')
+    if (code === 'notRunning') return t('containers.detail.actionReason.notRunning')
+
+    return mutationReason(code)
+  })
   const stopBlocked = computed(() => stopGateBlocked.value || actionPending.value)
 
   // The protect label is deliberately not part of this. Since v0.6 an admin may override it, with an
@@ -201,7 +208,7 @@ export function useContainerDetailActions(
   // confirmation a viewer's Confirm click would just 403 on.
   watchConfirmAction(['restart', 'stop', 'remove'], () => !!container.value && isAdmin.value, (action) => {
     if (action === 'restart' && !isOffline.value) showRestartConfirm.value = true
-    if (action === 'stop' && !isOffline.value && isRunning.value) showStopConfirm.value = true
+    if (action === 'stop' && !isOffline.value && isLive.value) showStopConfirm.value = true
     if (action === 'remove') showRemoveConfirm.value = true
   })
 

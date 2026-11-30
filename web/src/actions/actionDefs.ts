@@ -28,6 +28,7 @@ export type ActionReasonCode =
   | 'agentOffline'
   | 'adminOnly'
   | 'notRunning'
+  | 'alreadyStopped'
   | 'controllerUnreachable'
   | 'updateInFlight'
   | 'updatePaused'
@@ -193,6 +194,10 @@ export interface ContainerActionCtx {
   isBlocked: boolean
   isAdmin: boolean
   isRunning: boolean
+  /** Running, restarting or paused: Stop applies to it (lib/containerStatus.ts isLiveContainer). */
+  isLive: boolean
+  /** Ran and ended (lib/containerStatus.ts hasContainerEnded): Stop reads already stopped. */
+  hasEnded: boolean
 }
 
 export const containerActions: ActionDef<ContainerActionTarget, ContainerActionCtx>[] = [
@@ -217,7 +222,7 @@ export const containerActions: ActionDef<ContainerActionTarget, ContainerActionC
     blockedReason: (_target, ctx) => {
       const reason = adminGatedOfflineReason(ctx)
       if (reason) return reason
-      if (!ctx.isRunning) return 'notRunning'
+      if (!ctx.isLive) return ctx.hasEnded ? 'alreadyStopped' : 'notRunning'
       return undefined
     },
   },

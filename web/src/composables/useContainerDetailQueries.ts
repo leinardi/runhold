@@ -27,6 +27,7 @@ import { ownerType } from '@/components/detail/ownerType'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { isNotFoundError } from '@/api/errors'
 import { isComposeOneOff } from '@/lib/composeOneOff'
+import { containerStatus, hasContainerEnded, isLiveContainer } from '@/lib/containerStatus'
 
 /**
  * What the container detail page reads before it decides anything: the container itself, the agent
@@ -83,6 +84,9 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
   // rendered readings alike: disabling a query does not evict its cache, so a container that stopped
   // mid-visit would otherwise keep showing the last live sample as if it were still burning CPU.
   const isRunning = computed(() => container.value?.status === 'running')
+  // Stop applies to a paused or restarting container too: only an ended one is already stopped.
+  const isLive = computed(() => !!container.value && isLiveContainer(containerStatus(container.value)))
+  const hasEnded = computed(() => !!container.value && hasContainerEnded(containerStatus(container.value)))
 
   // runhold.prune.protect is the label the backend enforces (internal/labels). Reading
   // `runhold.protect` instead matches nothing, so a protected container looked unprotected here and
@@ -139,6 +143,8 @@ export function useContainerDetailQueries(containerId: MaybeRefOrGetter<string>)
     nodeName,
     isOffline,
     isRunning,
+    isLive,
+    hasEnded,
     isProtected,
   }
 }

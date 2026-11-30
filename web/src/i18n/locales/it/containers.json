@@ -75,8 +75,8 @@
       },
       "ownership": {
         "swarm": {
-          "title": "Gestito da Swarm",
-          "body": "Questo container è l'istanza di un task di un servizio Swarm. Riavviarlo o fermarlo qui riguarda solo questa istanza: per le modifiche a livello di servizio usa il workload padre."
+          "title": "Container gestito da Swarm.",
+          "body": "Riavviare, fermare o rimuovere un singolo task di solito non è l'azione giusta. Un riavvio avviene sul posto e il servizio non viene riconciliato; Swarm ricrea un task fermato o rimosso. Preferisci l'azione a livello di servizio sul workload padre."
         },
         "compose": {
           "title": "Container gestito da Compose.",
@@ -151,6 +151,7 @@
       },
       "actionReason": {
         "notRunning": "Il Container non è in esecuzione",
+        "alreadyStopped": "Già fermato",
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili"
       },
@@ -271,6 +272,7 @@
       "usedBy": "{workload} · nodo {node}",
       "usedByNode": "nodo {node}",
       "lastSeenRunning": "in esecuzione ora",
+      "lastSeenPaused": "in pausa ora",
       "lastSeenStarted": "ultimo avvio {relative}"
     }
   }

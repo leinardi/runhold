@@ -48,6 +48,7 @@ import { navigationCandidates } from './commandNavigation'
 import { swarmWorkloadCandidate, useCommandWorkloads } from './commandWorkloads'
 import { checkAllImagesCandidate, refreshOpportunityCandidates } from './commandImages'
 import { isAgentUnreachable } from './useAgentReachability'
+import { containerStatus, hasContainerEnded, isLiveContainer } from '@/lib/containerStatus'
 import {
   actionReasonText,
   actionRoute,
@@ -377,8 +378,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     const containerItems = itemsOrEmpty(containersData.value).flatMap((c: Container) => {
       const ctx: ContainerActionCtx = {
         isBlocked: isAgentUnreachable(c.nodeId ? agentStatusByNodeId.value.get(c.nodeId) : undefined),
-        isAdmin: isAdmin.value,
-        isRunning: c.status === 'running',
+        isAdmin: isAdmin.value, isRunning: c.status === 'running', isLive: isLiveContainer(containerStatus(c)), hasEnded: hasContainerEnded(containerStatus(c)),
       }
       return containerActionCandidates({ containerId: c.containerId, name: c.name }, ctx, t)
     })

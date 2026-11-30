@@ -96,7 +96,9 @@ const rows = computed(() => {
     { k: t('containers.detail.fields.restartCount'), v: String(cont.restartCount), mono: true },
   ]
   if (ownerType(cont) === 'Swarm' && task) result.push({ k: t('containers.detail.fields.desiredState'), v: task.desiredState, mono: true })
-  const exitCode = cont.exitCode ?? task?.exitCode
+  // A running or paused container's exit code is the engine's placeholder 0, not an exit (QA-199);
+  // a restarting one's is the exit that set it restarting.
+  const exitCode = ['running', 'paused'].includes(containerStatus(cont)) ? null : (cont.exitCode ?? task?.exitCode)
   if (exitCode != null) result.push({ k: t('containers.detail.fields.exitCode'), v: String(exitCode), mono: true })
   if (cont.oomKilled) result.push({ k: t('containers.detail.fields.oomKilled'), v: t('containers.detail.fields.oomKilledYes') })
   if (cont.error) result.push({ k: t('containers.detail.fields.error'), v: cont.error })

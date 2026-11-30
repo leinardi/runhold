@@ -60,6 +60,16 @@ function confirmButton(): HTMLButtonElement {
 }
 
 describe('ContainerActionDialog', () => {
+  // QA-197: Stop is offered on a paused container, which is live: its preflight says it is paused
+  // now rather than when it last started.
+  it('reads a paused container as paused now in the stop preflight', async () => {
+    const wrapper = await mountDialog('stop', makeContainer({ containerId: 'c-4', name: 'held', status: 'paused', startedAt: '2026-01-01T00:00:00Z' }))
+
+    expect(modal().textContent).toContain('paused now')
+    expect(modal().textContent).not.toContain('ago')
+    wrapper.unmount()
+  })
+
   it('restarts as a primary confirm with no preflight', async () => {
     await mountDialog('restart', standalone)
 

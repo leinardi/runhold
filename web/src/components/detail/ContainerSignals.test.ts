@@ -66,6 +66,28 @@ function bodies(container: Partial<Container>, swarmTask?: Partial<Task>): strin
 // QA-62: the banner follows the container's reading, and the desired-state mismatch compares the
 // task's own states.
 describe('ContainerSignals', () => {
+  // QA-198: the Swarm ownership signal reads as the spec words it, and says Swarm recreates a
+  // stopped or removed task, where it said a restart or stop here affects only this instance.
+  it('words the Swarm ownership signal as the spec does', () => {
+    const wrapper = mountWithI18n(ContainerSignals, {
+      props: {
+        container: makeContainer({ serviceId: 'svc-1' }),
+        agentStatus: 'online',
+        swarmTask: undefined,
+        logDriver: 'json-file',
+        nodeLabel: 'node-1',
+        parentWorkloadId: null,
+        parentWorkloadName: null,
+      },
+      stubs: { ActionBtn: true },
+    })
+
+    const ownership = wrapper.findAllComponents(Signal)[0]!
+    expect(ownership.props('title')).toBe('Swarm-managed container.')
+    expect(ownership.text()).toContain('Swarm recreates a stopped or removed task.')
+    expect(ownership.text()).not.toContain('affects only this instance')
+  })
+
   it('raises a danger banner for a failed container', () => {
     expect(signals({ status: 'exited', exitCode: 3 })).toEqual([{ variant: 'danger', title: 'Container failed' }])
   })
