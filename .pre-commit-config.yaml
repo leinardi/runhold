@@ -179,14 +179,15 @@ repos:
         require_serial: true
         files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|(^|/)clippy\.toml$|^rust-toolchain\.toml$|^\.cargo/config\.toml$)'
       # The documentation of every crate and feature, warnings as errors, as make rust-doc (a broken
-      # or private intra-doc link fails it). Incremental, so a warm run takes seconds.
+      # or private intra-doc link fails it). Incremental, so a warm run takes seconds; the script
+      # rebuilds the documentation when rustdoc's search index has grown.
       - id: cargo-doc
         name: cargo doc
-        entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --all-features --no-deps --locked
+        entry: scripts/cargo-doc.sh
         language: system
         pass_filenames: false
         require_serial: true
-        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.cargo/config\.toml$)'
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.cargo/config\.toml$|^scripts/cargo-doc\.sh$)'
       # The Rust tests, the meta crate included. The meta-tests read the manifests, the lockfile,
       # the deny files and the clippy configuration, so those trigger it too.
       - id: cargo-test

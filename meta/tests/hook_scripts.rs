@@ -19,7 +19,8 @@
  */
 //! What the hooks' scripts leave behind, run in a scratch repository with a probe for cargo:
 //! `scripts/sqlx-prepare.sh --check` gives the sources the times `cargo sqlx prepare` changed back,
-//! so the next clippy, test or doc run does not rebuild the controller.
+//! so the next clippy, test or doc run does not rebuild the controller, and
+//! `scripts/cargo-doc.sh` rebuilds the documentation once rustdoc's search index has grown.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -182,4 +183,50 @@ fn a_prepare_leaves_the_sources_to_be_compiled() {
     assert_ne!(modified(&scratch, SOURCE), old());
     let log = scratch.read("probe.log");
     assert!(log.contains("CARGO_TARGET_DIR=unset"), "{log}");
+}
+
+const DOC: &str = "scripts/cargo-doc.sh";
+
+/// The cargo calls of a documentation run over a search index of `kibibytes`.
+fn doc_calls(kibibytes: usize, variables: &[&str], target: &str) -> (bool, Vec<String>) {
+    let scratch = scratch(DOC);
+    scratch.write(
+        &format!("{target}/doc/search.index/data.js"),
+        &"x".repeat(kibibytes * 1024),
+    );
+    let (passed, _) = run(&scratch, DOC, variables, &[]);
+    let log = fs::read_to_string(scratch.path().join("probe.log")).unwrap_or_default();
+    (passed, log.lines().map(str::to_owned).collect())
+}
+
+#[test]
+fn a_grown_search_index_is_rebuilt() {
+    let (passed, calls) = doc_calls(21 * 1024, &[], "target");
+    assert!(passed, "{calls:?}");
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(calls[0].starts_with("clean --doc "), "{calls:?}");
+    assert!(
+        calls[1].starts_with("doc --workspace --all-features --no-deps --locked ")
+            && calls[1].ends_with("RUSTDOCFLAGS=-Dwarnings"),
+        "{calls:?}"
+    );
+    let (_, calls) = doc_calls(21 * 1024, &["PROBE_TARGET=elsewhere"], "elsewhere");
+    assert_eq!(calls.len(), 2, "another target directory: {calls:?}");
+    let (_, calls) = doc_calls(21 * 1024, &["PROBE_TARGET=elsewhere"], "target");
+    assert_eq!(calls.len(), 1, "not cargo's target directory: {calls:?}");
+}
+
+#[test]
+fn a_small_search_index_is_kept() {
+    let (passed, calls) = doc_calls(5 * 1024, &[], "target");
+    assert!(passed, "{calls:?}");
+    assert_eq!(calls.len(), 1, "{calls:?}");
+}
+
+#[test]
+fn a_failing_documentation_run_fails() {
+    let (passed, calls) = doc_calls(1, &["PROBE_STATUS=1"], "target");
+    assert!(!passed, "{calls:?}");
+    let (passed, calls) = doc_calls(1, &["PROBE_TARGET="], "target");
+    assert!(!passed, "no target directory: {calls:?}");
 }
