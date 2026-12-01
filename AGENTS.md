@@ -22,10 +22,6 @@ The spec lives in [`docs/features/`](docs/features/README.md), and the locked de
 [`decisions.md`](docs/features/technical-stack/decisions.md), which wins over any summary. Check the
 code before assuming that a feature exists.
 
-`docs/features/{principles.md,product.md,ui/,observability/}` are **symlinks** into
-`docs/design_system/features/`, the export of the Claude Design project. Either path edits the same
-file.
-
 ## Never hand-edit
 
 - `.sqlx/`, sqlx's offline query cache. Run `make sqlx-prepare` after changing a query or a

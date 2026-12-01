@@ -7,11 +7,10 @@ What renders the Container Detail page, and how that lines up with the canonical
 map came first when the page was split, so the split would follow the design's seams rather than
 the file's, and it is kept so the next reader can tell a deliberate divergence from a drift.
 
-The behaviour contract is [`features/ui/containers.md`](../design_system/features/ui/containers.md)
-— linked through the design-system tree rather than the `docs/features/ui` symlink, which a checkout
-without `core.symlinks` does not resolve. This file is only about which file holds which part. Its
-sibling is [`workload-detail-component-map.md`](workload-detail-component-map.md), which the same
-split produced for Workload Detail.
+The behaviour contract is [`features/ui/containers.md`](../features/ui/containers.md). This file is
+only about which file holds which part. Its sibling is
+[`workload-detail-component-map.md`](workload-detail-component-map.md), which the same split produced
+for Workload Detail.
 
 ## The prototype's parts, and what implements each
 

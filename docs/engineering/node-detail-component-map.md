@@ -7,10 +7,9 @@ What renders the Node Detail page, and how that lines up with the canonical prot
 first when the page was split, so the split would follow the design's seams rather than the file's,
 and it is kept so the next reader can tell a deliberate divergence from a drift.
 
-The behaviour contract is [`features/ui/nodes.md`](../design_system/features/ui/nodes.md) — linked
-through the design-system tree rather than the `docs/features/ui` symlink, which a checkout without
-`core.symlinks` does not resolve. This file is only about which file holds which part. Its siblings
-are [`workload-detail-component-map.md`](workload-detail-component-map.md) and
+The behaviour contract is [`features/ui/nodes.md`](../features/ui/nodes.md). This file is only about
+which file holds which part. Its siblings are
+[`workload-detail-component-map.md`](workload-detail-component-map.md) and
 [`container-detail-component-map.md`](container-detail-component-map.md), which the same split
 produced for the other two detail pages.
 

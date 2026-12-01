@@ -22,12 +22,10 @@ This file is the **repo authority** for these rules. `docs/design_system/SKILL.m
 overlaps on precedence/token rules; when a re-export changes those, update this skill
 in the same PR so the two never drift.
 
-Two names used throughout:
+One name used throughout:
 
 - **console UI kit** — `docs/design_system/ui_kits/console/`, a high-fidelity React JSX
   prototype and the canonical visual and flow authority.
-- **`docs/features/ui/`** — a symlink into `docs/design_system/features/ui/`; either
-  path edits the same file.
 
 ---
 

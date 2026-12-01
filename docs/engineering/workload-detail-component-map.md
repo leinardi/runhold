@@ -7,7 +7,7 @@ What renders the Workload Detail page, and how that lines up with the canonical 
 map came first when the page was split, so the split would follow the design's seams rather than
 the file's, and it is kept so the next reader can tell a deliberate divergence from a drift.
 
-The behaviour contract is [`features/ui/workloads.md`](../design_system/features/ui/workloads.md);
+The behaviour contract is [`features/ui/workloads.md`](../features/ui/workloads.md);
 this file is only about which file holds which part.
 
 ## The prototype's parts, and what implements each

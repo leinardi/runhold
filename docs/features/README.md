@@ -6,10 +6,6 @@ deployments are managed outside the UI.
 This feature specification is split by topic so each area can evolve independently while still
 linking back to the same product constraints.
 
-> **Note:** `principles.md`, `product.md`, `ui/`, and `observability/` are symlinks into
-> `../design_system/features/` (the design-system tree mirrors the Claude Design uploads).
-> Editing via either path edits the same file. See [`../README.md`](../README.md).
-
 ## Start Here
 
 - [Product identity](product.md)

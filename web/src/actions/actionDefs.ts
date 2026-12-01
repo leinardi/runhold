@@ -37,7 +37,7 @@ export type ActionReasonCode =
   | 'noRunningTask'
 
 // Shared catalog backing row/card action bars, detail-page action bars, and the command
-// palette's Actions group (docs/design_system/features/ui/command-search.md). Each surface
+// palette's Actions group (docs/features/ui/command-search.md). Each surface
 // renders/gates itself from the same def instead of duplicating icon/label/blocking literals.
 export interface ActionDef<TTarget, TCtx> {
   id: string

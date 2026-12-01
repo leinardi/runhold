@@ -38,27 +38,12 @@ repos:
   # its inputs from args rather than from the file list. --hidden reaches .github, .agents and
   # .claude, which the glob skips otherwise; .gitignore still applies. lychee.toml holds the
   # exclusions the top-level `exclude:` above cannot express to a hook that is passed no files.
-  # The pages docs/features reaches through symlinks are listed one by one: the walk of "." does not
-  # follow symlinks, and they are checked under the docs/features path their links are written for.
   - repo: https://github.com/lycheeverse/lychee
     rev: lychee-v0.24.2
     hooks:
       - id: lychee
         name: lychee
-        args:
-          [
-            "--offline",
-            "--include-fragments",
-            "--no-progress",
-            "--hidden",
-            "--extensions",
-            "md",
-            ".",
-            "docs/features/principles.md",
-            "docs/features/product.md",
-            "docs/features/observability/*.md",
-            "docs/features/ui/*.md",
-          ]
+        args: ["--offline", "--include-fragments", "--no-progress", "--hidden", "--extensions", "md", "."]
         types: [markdown]
         pass_filenames: false
         always_run: true

@@ -278,7 +278,7 @@ function nodeActionCandidates(n: { nodeId: string; hostname: string }, ctx: Node
   )
 }
 
-// Candidate registry backing the command palette (docs/design_system/features/ui/command-search.md).
+// Candidate registry backing the command palette (docs/features/ui/command-search.md).
 // Queries are gated on `active` (palette open) so idle pages never pay these list fetches.
 export function useCommandRegistry(active: Ref<boolean>): { candidates: ComputedRef<CommandCandidate[]> } {
   const { t } = useI18n()

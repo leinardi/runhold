@@ -103,9 +103,8 @@ is *absent* must cite the specification line that retired it. Which tree that li
 on the surface, and all three count:
 
 - `docs/features/**` for backend, protocol and product behavior;
-- `docs/design_system/features/ui/**` and `docs/design_system/components/**` for UI surfaces —
-  banners, states, empty and error copy. (`docs/features/ui/` is a symlink into the first of those,
-  so either spelling reaches the same file; `docs/design_system/components/` has no such alias.)
+- `docs/features/ui/**` and `docs/design_system/components/**` for UI surfaces — banners, states,
+  empty and error copy;
 - `api/openapi.yaml` for a route, a response field or an error code.
 
 A commit message is none of them.
