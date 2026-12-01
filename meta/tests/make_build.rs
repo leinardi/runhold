@@ -22,7 +22,8 @@
 //! `WEB_BUILD_NEXT`, which the Makefile sets to run.mk's `rust-dist-bins`, and that runs
 //! make-common's `rust-dist` once for each of `RUST_DIST_BINS`, `controller` and `agent`.
 //! Without the setting, web.mk falls through to `rust-dist`, which builds `BIN_NAME` alone, and
-//! `make run` would start a stale or missing `dist/agent`.
+//! `dist/agent` would be stale or missing. `make run` builds the same two into `dist/run` in a local
+//! profile of its own, and `web-build` syncs only what changed into the dist the controller embeds.
 //!
 //! The facts come from make: its database (`make -pn`) for the two settings, and a real run of
 //! `make build` with the SPA build left alone (`-o web-build`), cargo replaced by a probe that
@@ -33,6 +34,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::time::{Duration, SystemTime};
 
 /// The binaries `make build` makes, in order.
 const BINARIES: [&str; 2] = ["controller", "agent"];
@@ -66,6 +68,8 @@ fn make(arguments: &[&str], environment: &[(&str, &Path)]) -> Output {
         .env_remove("MAKELEVEL")
         .env_remove("MAKEOVERRIDES")
         .env_remove("RUNHOLD_VERSION")
+        .env_remove("RUST_DIST_PROFILE")
+        .env_remove("RUN_DIST_PROFILE")
         .envs(environment.iter().copied())
         .output()
         .unwrap_or_else(|error| panic!("run make {arguments:?}: {error}"))
@@ -171,6 +175,317 @@ fn build(extra: &[&str]) -> (String, tempfile::TempDir) {
 fn database() -> String {
     let arguments = ["-pn", "help"];
     stdout_of(&arguments, &make(&arguments, &[]))
+}
+
+/// A dry run of the goals, with nothing read from cargo and fixed output paths. It still runs the
+/// makes its recipes start, so it prints each cargo build and each copy into a dist directory.
+fn dry_run(arguments: &[&str]) -> String {
+    dry_run_with(arguments, &[])
+}
+
+/// [`dry_run`] with `environment` added to make's.
+fn dry_run_with(arguments: &[&str], environment: &[(&str, &Path)]) -> String {
+    let mut all = vec![
+        "-n",
+        "CARGO=cargo",
+        "RUST_TARGET_DIR=/scratch/target",
+        "DIST_DIR=/scratch/dist",
+    ];
+    all.extend_from_slice(arguments);
+    stdout_of(&all, &make(&all, environment))
+}
+
+/// The builds of a dry run, sorted: each cargo build as <profile flag> <binary>, and each copy of a
+/// binary as printed.
+fn builds_in(recipe: &str) -> Vec<String> {
+    let mut found: Vec<String> = recipe
+        .lines()
+        .filter_map(|line| {
+            if line.starts_with("cp ") {
+                return Some(line.to_owned());
+            }
+            let (_, build) = line.split_once(" cargo build ")?;
+            Some(build.replace(" --locked --bin", ""))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// What building both binaries in a profile into a directory prints, as [`builds_in`] reads it.
+fn builds_of(flag: &str, profile: &str, directory: &str) -> Vec<String> {
+    let mut wanted: Vec<String> = BINARIES
+        .iter()
+        .flat_map(|binary| {
+            [
+                format!("{flag} \"{binary}\""),
+                format!("cp \"/scratch/target/{profile}/{binary}\" \"{directory}/{binary}\""),
+            ]
+        })
+        .collect();
+    wanted.sort();
+    wanted
+}
+
+fn local_builds() -> Vec<String> {
+    builds_of(
+        "--profile \"dist-local\"",
+        "dist-local",
+        "/scratch/dist/run",
+    )
+}
+
+fn release_builds() -> Vec<String> {
+    builds_of("--release", "release", "/scratch/dist")
+}
+
+/// `make run` builds the quick local profile into a directory of its own, `make build` the release
+/// profile into dist, and `RUN_DIST_PROFILE` chooses run's.
+#[test]
+fn run_builds_dist_local_and_build_builds_release() {
+    assert_eq!(builds_in(&dry_run(&["run"])), local_builds());
+    assert_eq!(builds_in(&dry_run(&["build"])), release_builds());
+    assert_eq!(
+        builds_in(&dry_run(&["run", "RUN_DIST_PROFILE=release"])),
+        builds_of("--release", "release", "/scratch/dist/run")
+    );
+}
+
+/// run's profile and directory reach no other goal of the same make, and the SPA they share is
+/// built once.
+#[test]
+fn run_leaves_the_other_goals_their_profile() {
+    let mut both = local_builds();
+    both.extend(release_builds());
+    both.sort();
+    let recipe = dry_run(&["build", "run"]);
+    assert_eq!(builds_in(&recipe), both);
+    assert_eq!(recipe.matches(" run build -- ").count(), 1, "{recipe}");
+
+    let mut dist: Vec<String> = local_builds();
+    dist.extend(
+        release_builds()
+            .into_iter()
+            .filter(|line| line.contains("controller")),
+    );
+    dist.sort();
+    assert_eq!(builds_in(&dry_run(&["rust-dist", "run"])), dist);
+}
+
+/// A `RUST_DIST_PROFILE` the caller gives, on the command line or in the environment, is run's
+/// profile too, and `RUN_DIST_PROFILE` wins over it, for run alone.
+#[test]
+fn run_takes_the_callers_profile() {
+    let dev = builds_of("--profile \"dev\"", "debug", "/scratch/dist/run");
+    assert_eq!(builds_in(&dry_run(&["run", "RUST_DIST_PROFILE=dev"])), dev);
+    assert_eq!(
+        builds_in(&dry_run(&[
+            "run",
+            "RUST_DIST_PROFILE=release",
+            "RUN_DIST_PROFILE=dev"
+        ])),
+        dev
+    );
+    let environment = [("RUST_DIST_PROFILE", Path::new("dev"))];
+    assert_eq!(builds_in(&dry_run_with(&["run"], &environment)), dev);
+}
+
+/// Control: a profile that does reach every goal, as one exported for run would, is seen.
+#[test]
+fn a_profile_that_reaches_every_goal_is_seen() {
+    let recipe = dry_run(&["build", "run", "RUST_DIST_PROFILE=dist-local"]);
+    let mut both = local_builds();
+    both.extend(release_builds());
+    both.sort();
+    assert_ne!(builds_in(&recipe), both);
+}
+
+/// The probe npm: `npm --prefix <dir> run build [-- --outDir <out> --emptyOutDir]` empties the
+/// output directory and writes the SPA in `PROBE_SPA` there, every file new, as vite build does.
+const NPM_PROBE: &str = r#"#!/bin/sh
+set -eu
+web=$2
+out=dist
+shift 2
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = --outDir ]; then out=$2; fi
+  shift
+done
+rm -rf "$web/$out"
+mkdir -p "$web/$out"
+cp -r "$PROBE_SPA/." "$web/$out/"
+"#;
+
+fn write(path: &Path, content: &str) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .unwrap_or_else(|error| panic!("create {}: {error}", parent.display()));
+    }
+    fs::write(path, content).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+}
+
+fn write_script(path: &Path, body: &str) {
+    write(path, body);
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+        .unwrap_or_else(|error| panic!("chmod {}: {error}", path.display()));
+}
+
+/// The system's rsync, which a wrapper under test runs.
+fn real_rsync() -> String {
+    let output = Command::new("sh")
+        .args(["-c", "command -v rsync"])
+        .output()
+        .unwrap_or_else(|error| panic!("look for rsync: {error}"));
+    assert!(
+        output.status.success(),
+        "rsync is not on PATH: make web-build and this test need it (CONTRIBUTING.md)"
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// Runs the real `make web-build` on a scratch app: a new SPA (one file unchanged, one changed, one
+/// added) over an embedded dist that also holds a stale file, all of it an hour old. `rsync` replaces
+/// the rsync make finds, and `extra` is added to make's arguments. Returns what is wrong with the
+/// dist it leaves.
+fn sync_problems(rsync: Option<&str>, extra: &[&str]) -> Vec<String> {
+    real_rsync();
+    let scratch = tempfile::tempdir().unwrap_or_else(|error| panic!("scratch dir: {error}"));
+    let (web, spa, bin) = (
+        scratch.path().join("web"),
+        scratch.path().join("spa"),
+        scratch.path().join("bin"),
+    );
+    for name in [
+        "package.json",
+        "package-lock.json",
+        "node_modules/.package-lock.json",
+    ] {
+        write(&web.join(name), "{}");
+    }
+    write_script(&bin.join("npm"), NPM_PROBE);
+    if let Some(body) = rsync {
+        write_script(&bin.join("rsync"), body);
+    }
+    for (name, content) in [
+        ("same.js", "same"),
+        ("index.html", "new"),
+        ("added.js", "added"),
+    ] {
+        write(&spa.join(name), content);
+    }
+    let dist = web.join("dist");
+    let hour_ago = SystemTime::now() - Duration::from_hours(1);
+    for (name, content) in [
+        ("same.js", "same"),
+        ("index.html", "old"),
+        ("stale.js", "stale"),
+    ] {
+        write(&dist.join(name), content);
+        fs::File::options()
+            .write(true)
+            .open(dist.join(name))
+            .and_then(|file| file.set_modified(hour_ago))
+            .unwrap_or_else(|error| panic!("age {name}: {error}"));
+    }
+
+    let directory = format!("WEB_DIR={}", web.display());
+    let mut arguments = vec![directory.as_str()];
+    arguments.extend_from_slice(extra);
+    arguments.push("web-build");
+    // Checked before anything runs: a sync that named the checkout's dist would replace it.
+    let dry = dry_run(&arguments);
+    let checkout = meta::repo().path("web/dist");
+    assert!(
+        !dry.contains(&checkout.display().to_string()),
+        "web-build of another WEB_DIR names this checkout's dist:\n{dry}"
+    );
+    let path = std::env::var("PATH").unwrap_or_else(|error| panic!("PATH: {error}"));
+    let path = format!("{}:{path}", bin.display());
+    let output = make(
+        &arguments,
+        &[("PATH", Path::new(&path)), ("PROBE_SPA", &spa)],
+    );
+    stdout_of(&arguments, &output);
+
+    let mut problems = Vec::new();
+    for (name, content) in [
+        ("same.js", "same"),
+        ("index.html", "new"),
+        ("added.js", "added"),
+    ] {
+        let found = fs::read_to_string(dist.join(name)).unwrap_or_default();
+        if found != content {
+            problems.push(format!("{name} holds {found:?}, want {content:?}"));
+        }
+    }
+    if dist.join("stale.js").exists() {
+        problems.push("stale.js is still there".to_owned());
+    }
+    let modified = fs::metadata(dist.join("same.js")).and_then(|found| found.modified());
+    if modified.is_ok_and(|modified| modified != hour_ago) {
+        problems.push("same.js, unchanged, was written again".to_owned());
+    }
+    problems
+}
+
+/// web-build leaves the dist of its own `WEB_DIR` holding exactly the new SPA, and the unchanged
+/// file's modification time alone, so cargo rebuilds the controller only for a changed SPA.
+#[test]
+fn web_build_syncs_only_what_changed_into_its_own_dist() {
+    assert_eq!(sync_problems(None, &[]), Vec::<String>::new());
+}
+
+/// The controls: a sync with its operands reversed, without --delete, without --checksum, and no
+/// sync at all are each found.
+#[test]
+fn the_sync_controls_fail() {
+    let rsync = real_rsync();
+    let without = |flag: &str| {
+        format!(
+            "#!/bin/sh\nfor a in \"$@\"; do shift; [ \"$a\" = {flag} ] || set -- \"$@\" \"$a\"; done\n\
+             exec '{rsync}' \"$@\"\n"
+        )
+    };
+    let reversed = format!("#!/bin/sh\nexec '{rsync}' \"$1\" \"$2\" \"$3\" \"$5\" \"$4\"\n");
+    for (name, script, extra, wanted) in [
+        (
+            "reversed",
+            Some(reversed),
+            &[][..],
+            "index.html holds \"old\"",
+        ),
+        (
+            "no --delete",
+            Some(without("--delete")),
+            &[][..],
+            "stale.js",
+        ),
+        (
+            "no --checksum",
+            Some(without("--checksum")),
+            &[][..],
+            "same.js",
+        ),
+        ("no sync", None, &["WEB_DIST_SYNC_DIR="][..], "same.js"),
+    ] {
+        let problems = sync_problems(script.as_deref(), extra);
+        assert!(
+            problems.iter().any(|problem| problem.starts_with(wanted)),
+            "{name}: {problems:?}"
+        );
+    }
+}
+
+/// Control: a sync directory fixed on the checkout, as a `WEB_DIR` override would meet it, is refused
+/// before anything runs.
+#[test]
+#[should_panic(expected = "names this checkout's dist")]
+fn a_sync_into_the_checkout_is_refused() {
+    let fixed = format!(
+        "WEB_DIST_SYNC_DIR={}",
+        meta::repo().path("web/dist").display()
+    );
+    sync_problems(None, &[&fixed]);
 }
 
 #[test]

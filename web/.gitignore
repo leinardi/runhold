@@ -3,6 +3,7 @@ node_modules/
 dist/*
 !dist/.gitkeep
 dist-demo/
+.dist-staging/
 *.local
 .env
 test-results/

@@ -99,6 +99,16 @@ RUST_RUN_UNSTAMPED   := 1
 RUST_DIST_BINS := controller agent
 WEB_BUILD_NEXT := rust-dist-bins
 
+# web-build syncs only the changed files into web/dist, which the controller's build.rs watches
+# (rerun-if-changed): a rebuild of an unchanged SPA does not rebuild the controller that embeds it.
+# Under WEB_DIR (web.mk, hence recursive), so another WEB_DIR never syncs over this one's dist.
+WEB_DIST_SYNC_DIR = $(WEB_DIR)/dist
+
+# rust-build unstamped, as rust-test and the hooks build: both binaries reach the stamp through
+# runhold-protocol, so a stamped rust-build and the tests would recompile every product crate after
+# each other. rust-dist, rust-run and the release builds stay stamped.
+RUST_BUILD_ENV :=
+
 # The binary each prebuilt image carries (image.mk); the two agent images carry the same one.
 IMAGE_BIN_controller    := controller
 IMAGE_BIN_agent         := agent

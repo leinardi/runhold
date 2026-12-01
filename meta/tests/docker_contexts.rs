@@ -48,11 +48,12 @@ const AGENTS: [&str; 2] = [
 /// The rules the controller's context adds to the agents': the web sources its web stage builds
 /// the SPA from, the sqlx offline data its queries are checked against, and the host's web builds
 /// and `node_modules` kept out of it.
-const CONTROLLER_EXTRAS: [&str; 6] = [
+const CONTROLLER_EXTRAS: [&str; 7] = [
     "!.sqlx/**",
     "!web/**",
     "web/dist",
     "web/dist-demo",
+    "web/.dist-staging",
     "web/.cache",
     "**/node_modules",
 ];

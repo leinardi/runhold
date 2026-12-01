@@ -7,6 +7,8 @@
   pre-commit also builds the Dockerfile linter,
   [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
 - Node.js 24 (for the `web/` frontend)
+- `rsync`, for the Rust checks too: `make web-build` syncs the built SPA with it, and the meta-tests
+  (`make rust-test`, `make rust-meta-tests`, `make verify-rust` and the hooks) run that sync
 - Docker (for building container images and running integration tests)
 - [`pre-commit`](https://pre-commit.com/) — install hooks once with `make pre-commit-install`
 - [ShellCheck](https://www.shellcheck.net/) on PATH, at the release the shellcheck-py hook in
@@ -16,7 +18,7 @@
 ## Building
 
 ```bash
-make rust-build      # builds the Rust workspace, every target, with the version stamps
+make rust-build      # builds the Rust workspace, every target (unstamped, as the tests build it)
 make build           # production build: the SPA, then dist/controller (SPA embedded) and dist/agent
 make docker-build    # builds the container images
 ```
@@ -25,7 +27,7 @@ make docker-build    # builds the container images
 
 ```bash
 make web-install        # once: npm ci in web/ (the other web targets also install when the lockfile changes)
-make run                # controller + agent dev stack on http://localhost:8080
+make run                # controller + agent dev stack on http://localhost:8080 (dist-local profile)
 make web-dev            # Vite dev server only (http://localhost:5173)
 make web-demo           # Vite dev server with fixture data (VITE_DEMO=1)
 ```

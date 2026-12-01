@@ -37,5 +37,6 @@ __pycache__
 web/dist/*
 !web/dist/.gitkeep
 web/dist-demo
+web/.dist-staging
 web/.cache
 .fallow

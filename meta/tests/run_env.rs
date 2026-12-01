@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! `make run` starts `make build`'s binaries (`dist/controller` and `dist/agent`, whose stamped
+//! `make run` starts binaries of its own (`dist/run/controller` and `dist/run/agent`, whose stamped
 //! build `make_build.rs` checks) and never hands them a stamp (`.mk/run.mk`): both binaries refuse
 //! an unknown `RUNHOLD_*` variable (difference 13), and the stamps are such variables, so a stamp in
 //! the caller's environment would stop the controller at its config load. `make lab-run` hands the
@@ -91,7 +91,7 @@ fn started_environments(extra: &[&str]) -> Vec<Vec<String>> {
     script(&probe, r#"env | grep '^RUNHOLD_' > "$PROBE_OUT.$$""#);
     let controller = format!("RUN_CONTROLLER_BINARY={}", probe.display());
     let agent = format!("RUN_AGENT_BINARY={}", probe.display());
-    let mut arguments = vec![controller.as_str(), agent.as_str(), "-o", "build"];
+    let mut arguments = vec![controller.as_str(), agent.as_str(), "-o", "run-build"];
     arguments.extend_from_slice(extra);
     arguments.push("run");
     make(scratch.path(), &arguments, &CALLER_STAMPS);
@@ -180,7 +180,7 @@ fn run_without_its_strip_passes_every_stamp_to_the_binaries() {
 fn lab_config_problems(recipe: &str) -> Vec<String> {
     let started: Vec<&str> = recipe
         .lines()
-        .filter(|line| line.contains("/dist/agent\""))
+        .filter(|line| !line.starts_with("cp ") && line.contains("/dist/run/agent\""))
         .collect();
     let [line] = started.as_slice() else {
         return vec![format!(
@@ -188,7 +188,7 @@ fn lab_config_problems(recipe: &str) -> Vec<String> {
             started.len()
         )];
     };
-    let Some((_, arguments)) = line.split_once("/dist/agent\"") else {
+    let Some((_, arguments)) = line.split_once("/dist/run/agent\"") else {
         return vec![format!("no agent arguments in {line:?}")];
     };
     if arguments.trim_start().starts_with("--config '") && arguments.contains("agent.yaml'") {

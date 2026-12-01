@@ -40,6 +40,7 @@
 # input.
 web/dist
 web/dist-demo
+web/.dist-staging
 web/.cache
 **/node_modules
 

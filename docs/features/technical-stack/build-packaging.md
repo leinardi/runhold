@@ -8,7 +8,8 @@ Current Make targets (see `AGENTS.md` for authoritative list):
 
 ```text
 make build                 # the SPA, then dist/controller (SPA embedded) and dist/agent
-make rust-build            # build the Rust workspace, every target, with the version stamps
+make run                   # the dev stack, on binaries built in the dist-local profile
+make rust-build            # build the Rust workspace, every target, unstamped
 make rust-test             # the Rust tests
 make rust-clippy           # clippy, warnings as errors
 make verify                # verify-rust, rust-test-testenv and verify-web
@@ -64,6 +65,13 @@ web/dist
 
 The controller compiles `web/dist` in (`include_dir!`, `crates/runhold-controller/src/http/spa.rs`)
 and serves it as static content, so `make build` builds the SPA before the controller.
+
+`make web-build` builds into `web/.dist-staging` and syncs only the files whose content changed into
+`web/dist` (`WEB_DIST_SYNC_DIR`, with `rsync`), since cargo rebuilds the controller whenever a file
+there is newer than its last build. `make run` builds both binaries in the `dist-local` profile,
+which is incremental and skips the release's fat LTO, into `dist/run`, apart from `make build`'s
+release binaries; `make run RUST_DIST_PROFILE=release` runs the release profile instead.
+`RUN_DIST_PROFILE` sets `make run`'s profile alone, and wins over `RUST_DIST_PROFILE`.
 
 ## Container Images
 

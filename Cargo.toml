@@ -93,7 +93,7 @@ lto = true
 codegen-units = 1
 strip = true
 
-# A local optimized build, without the release's fat LTO and single codegen unit, and
+# make run's binaries (.mk/run.mk): a local optimized build, without the release's fat LTO and single codegen unit, and
 # incremental, so a rebuild after an edit takes seconds. Never shipped.
 [profile.dist-local]
 inherits = "release"
