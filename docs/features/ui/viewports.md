@@ -48,9 +48,9 @@ mobile (≤ 768 px):
 ```text
 desktop / tablet (workspace ≥ 440px tall):
 ┌──────────────────────────────────────┐
-│ top bar + banners (pinned)           │
+│ top bar (sticky, under detail band)  │
 ├──────────────────────────────────────┤
-│ detail body (scrolls, full width)    │
+│ banners + detail body (scroll)       │
 ├──────────────────────────────────────┤
 │ logs / terminal panel (bottom dock)  │
 └──────────────────────────────────────┘

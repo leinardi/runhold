@@ -99,6 +99,22 @@ function revealIfHidden(el: HTMLElement): void {
   if (outside && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
 }
 
+// What sticks to the top of the page, over the content that scrolls beneath it.
+const STICKY = '.topbar, .detail-band'
+
+/**
+ * Brings a focused control of the page into view when it is off screen or under the sticky bars.
+ * Centred rather than nearest: the nearest edge is the one the bars cover.
+ */
+export function revealInPage(el: HTMLElement): void {
+  if (el.closest(STICKY)) return
+
+  const rect = el.getBoundingClientRect()
+  const covered = [...document.querySelectorAll(STICKY)].map((bar) => bar.getBoundingClientRect().bottom)
+  const outside = rect.bottom > window.innerHeight || rect.top < Math.max(0, ...covered)
+  if (outside && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' })
+}
+
 /** Whether focus has been lost: on `body`, or on an element that can no longer hold it. */
 export function isFocusLost(): boolean {
   const active = document.activeElement

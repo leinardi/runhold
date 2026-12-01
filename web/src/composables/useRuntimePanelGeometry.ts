@@ -61,8 +61,8 @@ type ForcedFullReason = 'phone' | 'short'
 
 /**
  * The panel's height and its full-screen constraint, measured against the workspace it shares with
- * the page. The workspace is observed rather than read once: a window resize, a banner appearing or
- * the sidebar reflowing re-clamps the panel immediately.
+ * the page. The workspace is observed rather than read once: a window resize re-clamps the panel
+ * immediately.
  */
 export function useRuntimePanelGeometry(workspace: MaybeRefOrGetter<HTMLElement | null>) {
   const isCompact = useIsCompact()

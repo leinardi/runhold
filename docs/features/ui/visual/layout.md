@@ -55,15 +55,16 @@ Page content scrolls inside `.content` with **24px padding** on all sides (→
 ## Runtime panel (`.rpanel`)
 
 The logs / terminal / inspect / consumers surface is a **bottom dock inside the
-content column**, not a side drawer: `.ws-body` wraps `.content` + `.rpanel`,
-and with a panel open `.main` stops scrolling so the top bar and banners stay
-pinned while the page scrolls above the panel.
+content column**, not a side drawer: `.shell__body` wraps `.shell__page` (top
+bar, banners and content) + `.rpanel`, and with a panel open `.shell__page`
+scrolls instead of the document. It has no padding of its own, so the top bar and
+the detail band stick to its top edge as they stick to the window's.
 
 ```text
 ┌─────────────────┬────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar + banners (pinned)                     │
+│ 236px sidebar   │ Top bar (sticky; the detail band covers it)    │
 │                 ├────────────────────────────────────────────────┤
-│                 │ .content — page, full width, scrolls, live     │
+│                 │ Banners + content — full width, scrolls, live  │
 │                 ├═══════ drag handle (row-resize) ═══════════════┤
 │                 │ .rpanel — header (tabs right) + tab body       │
 └─────────────────┴────────────────────────────────────────────────┘

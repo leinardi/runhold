@@ -63,6 +63,25 @@ describe('phone content padding', () => {
   })
 })
 
+// Padding on a scroll container holds its sticky children off its edge, which left a gap above the
+// detail band while the runtime panel was open.
+describe('the page scroller beside the runtime panel', () => {
+  it('scrolls in the box without padding, not in the padded content', () => {
+    const rules = [...appShell.matchAll(/^\s*\.([^{}\n]*)\{([^}]*)\}/gm)]
+    const bodies = (selector: string) =>
+      rules.filter(([, name]) => name.trim().endsWith(selector)).map(([, , body]) => body).join('')
+
+    expect(bodies('shell__page')).toContain('overflow: auto;')
+    expect(bodies('shell__page')).not.toContain('padding')
+    expect(bodies('shell__content')).not.toContain('overflow')
+  })
+
+  it('lifts the top bar over the detail band while it has keyboard focus', () => {
+    expect(read('src/layouts/Topbar.vue'))
+      .toMatch(/\.topbar:has\(:focus-visible\)[^{]*\{\s*z-index: calc\(var\(--z-sticky\) \+ 1\);/)
+  })
+})
+
 // QA-101: on a phone the runtime panel header stays one row; nothing wraps Close onto a row of its
 // own, and the narrowest container drops the forced full-screen note so the identity keeps room.
 describe('runtime panel header on a phone', () => {

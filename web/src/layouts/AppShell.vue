@@ -33,6 +33,7 @@ import { useControllerProbe } from '@/composables/useControllerProbe'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useAgentBanner } from '@/composables/useAgentBanner'
 import { useCommandPalette } from '@/composables/useCommandPalette'
+import { revealInPage } from '@/composables/useFocusReturn'
 import { forgetUser, useSessionRecovery } from '@/composables/useSession'
 import AuthRequiredState from '@/components/AuthRequiredState.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
@@ -66,8 +67,10 @@ const { close: closePalette } = useCommandPalette()
 
 const agentBanner = useAgentBanner()
 
-// The page's main region, and the box it shares with the runtime panel docked below it.
+// The page's main region, the box that scrolls it while the runtime panel is open, and the box the
+// panel's height is clamped against.
 const mainEl = ref<HTMLElement | null>(null)
+const pageEl = ref<HTMLElement | null>(null)
 const workspaceEl = ref<HTMLElement | null>(null)
 
 // Where focus goes when the panel closes and the control that opened it is gone.
@@ -83,6 +86,30 @@ function skipToContent() {
 // away closes it rather than leaving it docked under a page about something else.
 const route = useRoute()
 watch(() => route.path, () => closeRuntimePanel())
+
+// The document scrolls the page while the panel is closed, the page's own box while it is open. Read
+// before the DOM switches from one to the other and written after, so the page stays where it was.
+let pageScroll = 0
+let atBottom = false
+watch(isRuntimePanelOpen, (open) => {
+  const scroller = open ? document.documentElement : pageEl.value
+  pageScroll = scroller?.scrollTop ?? 0
+  // A page scrolled to its end stays there: the panel takes its room from the bottom, which would hide
+  // the rows the operator was reading. A page at its top stays at its top, even one that fits whole.
+  // The pixel allows for a fractional scroll position, which the rounded heights do not have.
+  atBottom = scroller !== null && pageScroll > 0
+    && scroller.scrollHeight - scroller.clientHeight - pageScroll <= 1
+}, { flush: 'pre' })
+watch(isRuntimePanelOpen, (open) => {
+  const scroller = open ? pageEl.value : document.documentElement
+  if (scroller) scroller.scrollTop = atBottom ? scroller.scrollHeight : pageScroll
+  // The close gave focus back to the opener, which the page may have scrolled away from meanwhile. The
+  // main region itself is the fallback, not a control to look for.
+  const focused = document.activeElement
+  if (!open && focused instanceof HTMLElement && focused !== mainEl.value && mainEl.value?.contains(focused)) {
+    revealInPage(focused)
+  }
+}, { flush: 'post' })
 
 // Losing the sign-in tears down everything that runs as the old identity, before the auth state
 // renders and whichever request noticed: an ordinary 401, the probe's, the stream ticket's, a
@@ -126,48 +153,49 @@ useControllerProbe()
       class="shell__body"
       :class="{ 'shell__body--ws': isRuntimePanelOpen }"
     >
-      <Topbar />
-
-      <!-- Two banners, two facts. The controller being unreachable stops everything and is stated
-           in danger tokens; a paused stream only means the page will not update itself, which is a
-           warning, and saying "connection lost" there would send an operator looking for an outage
-           that is not happening. This is the only connection-lost banner, directly under the top bar
-           as in the console kit. -->
-      <Transition name="banner">
-        <ErrorBanner
-          v-if="isUnreachable"
-          :message="t('shell.banner.connectionLost')"
-          :detail="t('shell.banner.connectionLostDetail')"
-        >
-          <RetryCountdown
-            v-if="isReconnecting && retryAt !== null"
-            :retry-at="retryAt"
-            :attempt="retryAttempt"
-          />
-        </ErrorBanner>
-        <ErrorBanner
-          v-else-if="streamDegraded"
-          variant="warn"
-          :message="t('connection.degraded')"
-        />
-      </Transition>
-
-      <!-- Agent state is the controller's report; while the controller is unreachable that report is
-           frozen, and the connection-lost banner above already says why actions are unavailable. -->
-      <Transition name="banner">
-        <AgentBanner
-          v-if="agentBanner && !isUnreachable"
-          :banner="agentBanner"
-        />
-      </Transition>
-
-      <!-- The workspace: the page and the runtime panel docked below it. With the panel open the
-           shell stops growing past the viewport, the top bar and banners stay put, and the page
-           scrolls inside its own region above the panel — push, not overlay. -->
+      <!-- The page: everything the panel docks below. With the panel open the shell stops growing past
+           the viewport and this box scrolls instead of the document, so the sticky top bar and detail
+           band stick to its top edge just as they stick to the window's. It carries no padding of its
+           own: padding on the scroll container would hold a sticky element off that edge. -->
       <div
-        ref="workspaceEl"
-        class="shell__workspace"
+        ref="pageEl"
+        class="shell__page"
       >
+        <Topbar />
+
+        <!-- Two banners, two facts. The controller being unreachable stops everything and is stated
+             in danger tokens; a paused stream only means the page will not update itself, which is a
+             warning, and saying "connection lost" there would send an operator looking for an outage
+             that is not happening. This is the only connection-lost banner, directly under the top bar
+             as in the console kit. -->
+        <Transition name="banner">
+          <ErrorBanner
+            v-if="isUnreachable"
+            :message="t('shell.banner.connectionLost')"
+            :detail="t('shell.banner.connectionLostDetail')"
+          >
+            <RetryCountdown
+              v-if="isReconnecting && retryAt !== null"
+              :retry-at="retryAt"
+              :attempt="retryAttempt"
+            />
+          </ErrorBanner>
+          <ErrorBanner
+            v-else-if="streamDegraded"
+            variant="warn"
+            :message="t('connection.degraded')"
+          />
+        </Transition>
+
+        <!-- Agent state is the controller's report; while the controller is unreachable that report is
+             frozen, and the connection-lost banner above already says why actions are unavailable. -->
+        <Transition name="banner">
+          <AgentBanner
+            v-if="agentBanner && !isUnreachable"
+            :banner="agentBanner"
+          />
+        </Transition>
+
         <main
           id="main-content"
           ref="mainEl"
@@ -177,8 +205,16 @@ useControllerProbe()
           <AuthRequiredState v-if="isAuthRequired" />
           <slot v-else />
         </main>
-        <RuntimePanelHost :workspace="workspaceEl" />
       </div>
+
+      <!-- Draws nothing: the height below the top bar, which the page and the panel share. Neither of
+           their own boxes measures it, since the top bar scrolls with the page. -->
+      <div
+        ref="workspaceEl"
+        class="shell__workspace"
+        aria-hidden="true"
+      />
+      <RuntimePanelHost :workspace="workspaceEl" />
     </div>
   </div>
 
@@ -206,12 +242,20 @@ useControllerProbe()
   background: var(--bg-base);
 }
 
-.shell__workspace {
+.shell__page {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
+}
+
+.shell__workspace {
+  position: fixed;
+  top: var(--topbar-h);
+  bottom: 0;
+  width: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .shell__content {
@@ -231,15 +275,15 @@ useControllerProbe()
   overflow: hidden;
 }
 
-.shell__body--ws .shell__workspace {
-  flex: 1 1 0;
-  overflow: hidden;
-}
-
-.shell__body--ws .shell__content {
+.shell__body--ws .shell__page {
   flex: 1 1 0;
   min-height: 0;
   overflow: auto;
+}
+
+/* Never squeezed to fit the box: a page longer than it scrolls. */
+.shell__body--ws .shell__page > * {
+  flex-shrink: 0;
 }
 
 /* Out of sight until it takes focus, and out of the grid flow at all times. */

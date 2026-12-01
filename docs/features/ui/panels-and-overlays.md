@@ -61,9 +61,14 @@ context shown in the header.
 - Therefore **no scrim and no blur**, and the panel is not `aria-modal`. It is a non-modal
   `complementary` region (see [Accessibility](accessibility.md#aria-roles)); the page keeps its own
   scroll position.
-- While the panel is open the page scrolls inside the content column, so the top bar and banners
-  stay pinned. The top bar's **Refresh** button is hidden while a panel is open — logs, terminal and
-  inspect own their own streaming refresh (see [Navigation](navigation.md#top-bar)).
+- The page scrolls above the panel just as it does with the panel closed: the top bar sticks to the
+  top, a detail page's sticky band covers it, and banners scroll away with the page. Opening or
+  closing the panel keeps the page where it was scrolled, and a page scrolled to its end stays at its
+  end. When closing returns focus to a control that is off screen or under a sticky bar, the page
+  scrolls to it. While a top bar control has
+  keyboard focus, or its popover open, the top bar shows above the band. The top bar's **Refresh**
+  button is hidden while a panel is open — logs, terminal and inspect own their own streaming refresh
+  (see [Navigation](navigation.md#top-bar)).
 
 ### Resize
 
@@ -79,8 +84,8 @@ context shown in the header.
 - The top edge is a drag handle (`row-resize`), and a focusable `separator`: `↑` / `↓` resize in 24
   px steps, `Home` resets. The height is never printed in the header — the drag is direct
   manipulation and the panel itself is the read-out.
-- Clamping is continuous: window resize, a banner appearing, or the sidebar reflowing re-clamps the
-  panel immediately.
+- The workspace height is the window's height below the top bar. Clamping is continuous: a window
+  resize re-clamps the panel immediately.
 
 ### Automatic full screen
 

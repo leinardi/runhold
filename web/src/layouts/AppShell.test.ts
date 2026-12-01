@@ -275,18 +275,31 @@ describe('AppShell / runtime panel', () => {
     __resetRuntimePanel()
   })
 
+  afterEach(() => {
+    const root = document.documentElement
+    root.scrollTop = 0
+    Reflect.deleteProperty(root, 'scrollHeight')
+    Reflect.deleteProperty(root, 'clientHeight')
+  })
+
+  // jsdom has no layout: every box is 0 px tall until a test says otherwise.
+  function size(el: Element, scrollHeight: number, clientHeight: number) {
+    Object.defineProperty(el, 'scrollHeight', { value: scrollHeight, configurable: true })
+    Object.defineProperty(el, 'clientHeight', { value: clientHeight, configurable: true })
+  }
+
   function openPanel() {
     openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId: 'ctr-1', title: 'api', tab: 'logs' })
   }
 
-  it('mounts the panel host in the workspace, after the page', async () => {
+  it('mounts the panel host after the page, measured against the workspace', async () => {
     const wrapper = mountShell()
     // The workspace element reaches the host once the shell has rendered and its ref is set.
     await nextTick()
     const workspace = wrapper.get('.shell__workspace')
-    const children = [...workspace.element.children].map((el) => el.className)
+    const children = [...wrapper.get('.shell__body').element.children].map((el) => el.className)
 
-    expect(children).toEqual(['shell__content', 'panel-host-stub'])
+    expect(children).toEqual(['shell__page', 'shell__workspace', 'panel-host-stub'])
     expect(wrapper.getComponent({ name: 'RuntimePanelHost' }).props('workspace')).toBe(workspace.element)
   })
 
@@ -301,6 +314,96 @@ describe('AppShell / runtime panel', () => {
     closeRuntimePanel()
     await nextTick()
     expect(wrapper.get('.shell__body').classes()).not.toContain('shell__body--ws')
+  })
+
+  // A detail band covers the top bar only while both stick inside the one scroller.
+  it('scrolls the top bar and the page in one box', () => {
+    const page = mountShell().get('.shell__page')
+
+    expect(page.element.firstElementChild?.tagName.toLowerCase()).toBe('topbar-stub')
+    expect(page.find('main.shell__content').exists()).toBe(true)
+  })
+
+  it('keeps the page where it was scrolled when the panel opens and closes', async () => {
+    const wrapper = mountShell()
+    const page = wrapper.get('.shell__page').element
+    const root = document.documentElement
+    size(root, 2000, 600)
+    size(page, 2000, 300)
+
+    root.scrollTop = 400
+    openPanel()
+    await nextTick()
+    expect(page.scrollTop).toBe(400)
+
+    page.scrollTop = 700
+    closeRuntimePanel()
+    await nextTick()
+    expect(root.scrollTop).toBe(700)
+  })
+
+  // A 600 px window, and 300 px of it left for the page's box beside the panel.
+  it.each([
+    ['scrolled to its end', 1400, 2000, 2000],
+    ['a fraction of a pixel short of its end', 1399.5, 2000, 2000],
+    ['short of its end', 1300, 2000, 1300],
+    ['at the top of a page that fits whole', 0, 600, 0],
+  ])('opens on a page %s', async (_where, from, height, to) => {
+    const wrapper = mountShell()
+    const page = wrapper.get('.shell__page').element
+    const root = document.documentElement
+    size(root, height, 600)
+    size(page, height, 300)
+
+    root.scrollTop = from
+    openPanel()
+    await nextTick()
+    // The browser clamps the box's full height to its last scroll position; jsdom stores it.
+    expect(page.scrollTop).toBe(to)
+  })
+
+  describe('focus given back on close', () => {
+    // Opens the panel from a control of the page and closes it, with the control drawn at top.
+    async function closeWithOpenerAt(top: number, inMain = true) {
+      const wrapper = mountShell()
+      document.body.appendChild(wrapper.element)
+      const opener = document.createElement('button')
+      opener.getBoundingClientRect = () => new DOMRect(0, top, 80, 32)
+      const reveal = vi.fn()
+      opener.scrollIntoView = reveal
+      const main = wrapper.get('main').element as HTMLElement
+      main.scrollIntoView = reveal
+      main.getBoundingClientRect = () => new DOMRect(0, -1200, 800, 3000)
+      if (inMain) main.appendChild(opener)
+      const topbar = document.createElement('header')
+      topbar.className = 'topbar'
+      topbar.getBoundingClientRect = () => new DOMRect(0, 0, 800, 54)
+      document.body.appendChild(topbar)
+
+      openRuntimePanel({ kind: 'runtime', targetType: 'container', targetId: 'ctr-1', title: 'api', tab: 'inspect' }, opener)
+      await nextTick()
+      closeRuntimePanel()
+      await nextTick()
+
+      expect(document.activeElement).toBe(inMain ? opener : main)
+      topbar.remove()
+      wrapper.element.remove()
+      return reveal
+    }
+
+    it.each([['above the page', -1200], ['under the top bar', 20], ['below the page', 5000]])(
+      'reveals the opener %s', async (_where, top) => {
+        expect(await closeWithOpenerAt(top)).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
+      },
+    )
+
+    it('leaves the page alone when the opener is in view', async () => {
+      expect(await closeWithOpenerAt(300)).not.toHaveBeenCalled()
+    })
+
+    it('leaves the page alone when the opener has gone', async () => {
+      expect(await closeWithOpenerAt(-1200, false)).not.toHaveBeenCalled()
+    })
   })
 
   it('closes the panel when the route changes', async () => {

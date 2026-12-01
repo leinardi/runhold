@@ -236,6 +236,13 @@ function cycleTheme() {
   z-index: var(--z-sticky);
 }
 
+/* A detail page's band covers the top bar once the page scrolls, and Tab still reaches the controls
+   under it: above the band while one of them has keyboard focus, or has its popover open. */
+.topbar:has(:focus-visible),
+.topbar:has([aria-expanded="true"]) {
+  z-index: calc(var(--z-sticky) + 1);
+}
+
 .topbar__hamburger {
   display: none;
   align-items: center;
