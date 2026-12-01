@@ -198,6 +198,36 @@ fn a_provenance_line_has_the_required_shape() {
     assert_passes(&[("Cargo.toml", &toml)], "a good line in a # comment");
 }
 
+/// The files are read many to a process: each is judged on its own lines, whatever its name, and a
+/// header that starts past the window, or in part, is missing.
+#[test]
+fn each_file_is_judged_on_its_own_header() {
+    let good = rust_source(&[]);
+    let late = format!("{}{good}", "//\n".repeat(30));
+    let partial = good.replace("(at your option) any later version", "");
+    for (name, content, why) in [
+        ("src/b.rs", "", "an empty file"),
+        ("src/b.rs", late.as_str(), "a header past the window"),
+        ("src/b.rs", partial.as_str(), "a header without its grant"),
+        (
+            "src/b=c.rs",
+            "//! A module.\n",
+            "a name awk reads as an assignment",
+        ),
+        ("src/b c.rs", "//! A module.\n", "a name with a space"),
+    ] {
+        assert_fails(
+            &[("src/a.rs", &good), (name, content), ("src/z.rs", &good)],
+            name,
+            why,
+        );
+    }
+    assert_passes(
+        &[("src/a=b.rs", &good), ("src/b c.rs", &good)],
+        "headers in files with such names",
+    );
+}
+
 /// The make-common files are exempt, and the Makefile's `MK_COMMON_FILES` names them over its
 /// continuation lines too (the release files are on the second line); a fragment it does not name,
 /// or one named only by another variable, needs the header.

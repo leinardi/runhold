@@ -66,6 +66,9 @@ HEADER_WINDOW=30
 # The provenance line, once its comment marker (#, //, //!, /* or *) is stripped.
 PROVENANCE_RE='^Adapted from [^[:space:]]+/[^[:space:]]+ at [0-9a-f]{7,40}, originally (GPL-3\.0-or-later|Apache-2\.0|MIT), Copyright \(c\) [0-9]{4} Roberto Leinardi\.$'
 
+# The separator of read_headers' fields (ASCII unit separator).
+FIELD=$'\x1f'
+
 REQUIRED_LINES=(
 	"This file is part of Runhold."
 	"Copyright (c) "
@@ -153,41 +156,43 @@ is_exempt() {
 	return 1
 }
 
-has_header() {
-	local path="$1" head line
-	head="$(head -n "${HEADER_WINDOW}" -- "${path}")"
-
-	for line in "${REQUIRED_LINES[@]}"; do
-		if [[ ${head} != *"${line}"* ]]; then
-			return 1
-		fi
-	done
-
-	return 0
-}
-
-# Prints each line of the header window that starts a provenance line ("Adapted from") without
-# the shape PROVENANCE_RE describes.
-bad_provenance() {
-	local path="$1" line text
-	while IFS= read -r line; do
-		text="${line#"${line%%[![:space:]]*}"}"
-		text="${text#/\*}"
-		text="${text#//!}"
-		text="${text#//}"
-		text="${text#\*}"
-		text="${text#\#}"
-		text="${text#"${text%%[![:space:]]*}"}"
-		if [[ ${text} == "Adapted from"* ]] && ! [[ ${text} =~ ${PROVENANCE_RE} ]]; then
-			printf '%s\n' "${text}"
-		fi
-	done < <(head -n "${HEADER_WINDOW}" -- "${path}")
+# Reads the header window of every file named on stdin, NUL-separated, in one awk process: one per
+# file made this the slowest of the hooks that run on every commit. Prints "header path" for a
+# file holding every required line and "provenance path text" for each line that starts a provenance
+# line ("Adapted from") once its comment marker is stripped, the fields separated by FIELD, since a
+# path may hold a space or a tab. A file awk cannot read, or an
+# empty one, prints nothing, so it counts as missing its header. The leading ./ of each path keeps awk
+# from reading one with an = in it as an assignment.
+read_headers() {
+	# shellcheck disable=SC2016 # the $ are awk's; ShellCheck knows awk's program only without xargs
+	LC_ALL=C xargs -0 -r awk -v OFS="${FIELD}" -v window="${HEADER_WINDOW}" -v required="$(printf '%s\t' "${REQUIRED_LINES[@]}")" '
+		BEGIN { wanted = split(required, lines, "\t") - 1 }
+		FNR == 1 { path = substr(FILENAME, 3); found = 0; for (i = 1; i <= wanted; i++) seen[i] = 0 }
+		FNR > window { nextfile }
+		{
+			for (i = 1; i <= wanted; i++)
+				if (!seen[i] && index($0, lines[i])) {
+					seen[i] = 1
+					if (++found == wanted) print "header", path
+				}
+			text = $0
+			sub(/^[[:space:]]+/, "", text)
+			sub(/^\/\*/, "", text)
+			sub(/^\/\/!/, "", text)
+			sub(/^\/\//, "", text)
+			sub(/^\*/, "", text)
+			sub(/^#/, "", text)
+			sub(/^[[:space:]]+/, "", text)
+			if (index(text, "Adapted from") == 1) print "provenance", path, text
+		}
+	'
 }
 
 COMMON_FILES="$(mk_common_files)"
+governed=()
 missing=()
 malformed=()
-checked=0
+declare -A headed=()
 
 while IFS= read -r -d '' path; do
 	if ! is_governed "${path}" || is_exempt "${path}"; then
@@ -195,21 +200,24 @@ while IFS= read -r -d '' path; do
 	fi
 
 	# A tracked file deleted in the working tree is not this check's concern.
-	if [[ ! -f ${path} ]]; then
-		continue
-	fi
-
-	checked=$((checked + 1))
-
-	if ! has_header "${path}"; then
-		missing+=("${path}")
-	fi
-
-	bad="$(bad_provenance "${path}")"
-	if [[ -n ${bad} ]]; then
-		malformed+=("${path}: ${bad}")
+	if [[ -f ${path} ]]; then
+		governed+=("${path}")
 	fi
 done < <(git ls-files -z)
+
+while IFS="${FIELD}" read -r kind path text; do
+	if [[ ${kind} == header ]]; then
+		headed["${path}"]=1
+	elif ! [[ ${text} =~ ${PROVENANCE_RE} ]]; then
+		malformed+=("${path}: ${text}")
+	fi
+done < <(printf './%s\0' "${governed[@]}" | read_headers)
+
+for path in "${governed[@]}"; do
+	if [[ -z ${headed["${path}"]:-} ]]; then
+		missing+=("${path}")
+	fi
+done
 
 if [[ ${#malformed[@]} -gt 0 ]]; then
 	echo "These files carry a provenance line without the required shape:" >&2
@@ -227,4 +235,4 @@ if [[ ${#missing[@]} -gt 0 || ${#malformed[@]} -gt 0 ]]; then
 	exit 1
 fi
 
-echo "License headers: ${checked} files checked, all carry the GPL-3.0-or-later header."
+echo "License headers: ${#governed[@]} files checked, all carry the GPL-3.0-or-later header."
