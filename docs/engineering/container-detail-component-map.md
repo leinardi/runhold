@@ -2,15 +2,17 @@
 
 [Engineering notes](README.md) / Container Detail component map
 
-What renders the Container Detail page, and how that lines up with the canonical prototype at
-[`ui_kits/console/ContainerDetail.jsx`](../design_system/ui_kits/console/ContainerDetail.jsx). The
-map came first when the page was split, so the split would follow the design's seams rather than
-the file's, and it is kept so the next reader can tell a deliberate divergence from a drift.
+What renders the Container Detail page, and how that lines up with the console prototype the page
+was drawn from, `ui_kits/console/ContainerDetail.jsx`. The prototype is archived ([Design
+export](../README.md#design-export)): its names and line numbers are those at `90085d42`, and where
+the two diverge the implementation is the reference. The map came first when the page was split, so
+the split would follow the design's seams rather than the file's, and it is kept so the next reader
+can tell a deliberate divergence from a drift.
 
 The behaviour contract is [`features/ui/containers.md`](../features/ui/containers.md). This file is
 only about which file holds which part. Its sibling is
-[`workload-detail-component-map.md`](workload-detail-component-map.md), which the same split produced
-for Workload Detail.
+[`workload-detail-component-map.md`](workload-detail-component-map.md), which the same split
+produced for Workload Detail.
 
 ## The prototype's parts, and what implements each
 

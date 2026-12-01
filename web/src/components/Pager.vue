@@ -29,7 +29,7 @@
     so the button and the end marker name the way the log actually extends)
     Emits: loadMore
 
-  Spec: docs/design_system/preview/pagination.html.
+  Spec: docs/features/ui/visual/layout.md § Pagination.
 -->
 
 <script setup lang="ts">

@@ -2,9 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Viewports
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) —
-> resize the browser window to see sidebar collapse and card reflow.
->
 > **Visual contracts:** layout grids, breakpoints, card/table anatomy →
 > [`docs/features/ui/visual/layout.md`](visual/layout.md).
 

@@ -21,7 +21,7 @@ import type { Job, JobTargetNode, MaintenanceRun, TargetResult } from '@/api/mai
 import { elapsedClock } from '@/lib/duration'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
-// icon+label always, never color alone (design_system/ui_kits/console/Maintenance.jsx).
+// icon+label always, never color alone (docs/features/ui/maintenance.md).
 export type Outcome = 'ok' | 'warn' | 'skip' | 'fail' | 'would'
 
 /**
@@ -57,7 +57,7 @@ export function targetResultToOutcome(result: TargetResult['result']): Outcome {
 
 // "Would refresh" vs "Would delete" — the dry-run prediction kind is a per-target property
 // (result), not a per-job one, since offline/skipped targets sit alongside "would" targets in
-// the same table (design_system/ui_kits/console/Maintenance.jsx `wouldLabel`).
+// the same table (docs/features/ui/maintenance.md § Dry run).
 export function wouldLabelKey(result: TargetResult['result']): string | undefined {
   if (result === 'would_prune') return 'maintenance.outcome.wouldPrune'
   return undefined

@@ -2,9 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Navigation and Layout
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) —
-> open the prototype, navigate the sidebar.
->
 > **Visual contracts:** app shell →
 > [`visual/layout.md`](visual/layout.md), badges →
 > [`visual/badges.md`](visual/badges.md).
@@ -74,9 +71,6 @@ Implemented in `web/src/layouts/Sidebar.vue`. Where each count comes from:
 The shell is a two-column CSS grid: a **236px fixed sidebar** and the main content column. Layout
 and responsive reflow:
 [`docs/features/ui/visual/layout.md`](visual/layout.md).
-
-Prototype implementation:
-[`ui_kits/console/Shell.jsx`](../../design_system/ui_kits/console/Shell.jsx).
 
 Sidebar contents (top to bottom):
 

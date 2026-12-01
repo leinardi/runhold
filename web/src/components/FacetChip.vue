@@ -19,7 +19,7 @@
 
 <!--
   FacetChip — role 3 of the filter bar: a single-select menu for an axis with many values
-  (Type, Project, Node, Role, Time range). See docs/design_system/preview/filter-bar.html.
+  (Type, Project, Node, Role, Time range). See visual/badges.md § Filter-bar controls.
 
   Distinct from FilterChip.vue, which is role 4: an independent boolean toggle. This one is one
   value out of many, AND-ed with the page's quick filter.

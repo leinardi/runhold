@@ -29,7 +29,7 @@ function mountSearch(props: Record<string, unknown> = {}) {
 }
 
 describe('SearchInput', () => {
-  // What the box filters is what a screen reader should hear; the prototype labels it the same way.
+  // What the box filters is what a screen reader should hear.
   it('announces itself by what it filters', () => {
     const input = mountSearch().get('input')
 

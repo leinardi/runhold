@@ -30,8 +30,7 @@
 # reason: the make-common files the bootstrap fetches (upstream, named in the Makefile's
 # MK_COMMON_FILES) and the bootstrap script itself (make-common's own header), generated code
 # (the OpenAPI types), the shadcn-vue components (generated from
-# upstream templates), the vendored skills pinned in skills-lock.json and the design-system export
-# under docs/design_system. Runhold's own skills are governed like any source.
+# upstream templates) and the vendored skills pinned in skills-lock.json. Runhold's own skills are governed like any source.
 #
 # A file adapted from a sibling project says so below the notice, in one line of a fixed shape
 # (docs/rust-port.md, Licence and provenance):
@@ -81,7 +80,6 @@ EXEMPT_PREFIXES=(
 	".agents/skills/vue-best-practices/"
 	".agents/skills/vue-router-best-practices/"
 	".agents/skills/vue-testing-best-practices/"
-	"docs/design_system/"
 	"web/src/components/ui/"
 )
 EXEMPT_PATHS=(

@@ -2,17 +2,10 @@
 
 [Feature index](../README.md) / [UI](README.md) / Nodes
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Nodes. Implemented in
-> [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) — `<Nodes>`
-> and [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) —
-> `<NodeDetail>`.
->
 > **Visual contracts:** agent status pill →
 > [`visual/badges.md`](visual/badges.md#agent-status-pill), states →
 > [`visual/states.md`](visual/states.md), layout →
-> [`visual/layout.md`](visual/layout.md). Preview:
-> [`preview/agent-status.html`](../../design_system/preview/agent-status.html).
+> [`visual/layout.md`](visual/layout.md).
 
 ---
 

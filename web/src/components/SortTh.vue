@@ -23,7 +23,7 @@
   The sort glyph stays faint when unsorted, strengthens on hover/focus, and is
   solid --primary when active.
   Cycle: null → asc → desc → null.
-  Spec: docs/design_system/preview/sortable-header.html.
+  Spec: docs/features/ui/visual/layout.md § Sortable header.
 -->
 
 <script setup lang="ts">

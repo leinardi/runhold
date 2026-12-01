@@ -21,7 +21,7 @@
   RetryCountdown — "retry in 4s · attempt 3" mono/tabular display.
   Reads retryAt (epoch ms) and attempt number as props (dumb component).
   Doubling-backoff cap logic lives in useConnectionState.scheduleRetry().
-  Spec: docs/design_system/preview/reconnect-countdown.html.
+  Spec: docs/features/ui/visual/states.md § Connection lost.
 -->
 
 <script setup lang="ts">

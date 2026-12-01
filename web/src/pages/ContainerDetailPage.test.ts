@@ -179,8 +179,8 @@ describe('ContainerDetailPage status badge', () => {
   })
 })
 
-// The Identity and Node context cards carry controls where the design system does
-// (ContainerDetail.jsx): the IDs copy themselves, and the node is a way to its page, from the card
+// The Identity and Node context cards carry controls where the spec does
+// (containers.md § Section Grid): the IDs copy themselves, and the node is a way to its page, from the card
 // and from the header chip alike.
 describe('ContainerDetailPage context cards', () => {
   beforeEach(() => {

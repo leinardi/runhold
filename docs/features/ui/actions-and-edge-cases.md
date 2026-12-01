@@ -2,11 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Actions and Edge Cases
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> open any workload → action bar; overflow `⋯` → dangerous actions → preflight. Preflight
-> implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx)
-> — `<ConfirmModal>`.
->
 > **Visual contracts:** preflight modal →
 > [`visual/layout.md`](visual/layout.md#alert-dialogs), states →
 > [`visual/states.md`](visual/states.md).
@@ -151,9 +146,8 @@ No Swarm or Compose ownership metadata — actions apply directly to this contai
 ### Container Action Matrix
 
 The action bar must vary availability, confirmation copy, and post-action expectation by owner. This
-is the canonical matrix; Container Detail
-([`ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx)) drives its
-ownership signal and confirmation wording from it.
+is the canonical matrix; [Container Detail](containers.md#container-detail) drives its ownership
+signal and confirmation wording from it.
 
 | Owner | Restart | Stop | Remove | Post-action expectation |
 | --- | --- | --- | --- | --- |

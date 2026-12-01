@@ -24,15 +24,13 @@ import { Search, X } from '@lucide/vue'
 withDefaults(defineProps<{
   modelValue: string
   /**
-   * What this box filters, in the caller's words. It is the aria-label too, as it is in the
-   * prototype: a search box announced as "Search" says less than the placeholder already shows.
-   * Required, so no surface can fall back to an untranslated default.
+   * What this box filters, in the caller's words. It is the aria-label too: a search box
+   * announced as "Search" says less than the placeholder already shows. Required, so no surface can fall back to an untranslated default.
    */
   placeholder: string
   /**
-   * How much room the box asks for. A name rather than a pixel count: the widths are the
-   * prototype's, they belong to the component that draws the box, and a caller that wants a new
-   * one is describing a new size rather than nudging its own.
+   * How much room the box asks for. A name rather than a pixel count: the widths belong to
+   * the component that draws the box, and a caller that wants a new one is describing a new size rather than nudging its own.
    */
   size?: 'default' | 'wide' | 'fill'
   variant?: 'default' | 'filter'
@@ -101,8 +99,7 @@ function onEscape(event: KeyboardEvent) {
 
 <style scoped>
 /* The three sizes, declared once here so no call site carries a pixel count. `default` and `wide`
-   are the prototype's own widths (common.jsx SearchInput, 240; MiscViews.jsx Activity, 260).
-   `fill` is the prototype's runtime-panel logs box (console.css .logs-search): `flex: 1;
+   are the list pages' and Activity's widths. `fill` is the runtime panel's logs box: `flex: 1;
    min-width: 150px` and no maximum, so it takes whatever the toolbar row leaves. */
 .search-input {
   --search-input-width: 240px;

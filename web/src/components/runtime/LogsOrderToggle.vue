@@ -19,7 +19,7 @@
 
 <!--
   LogsOrderToggle — flips the Logs tab between oldest first and newest first. Its icon and label name
-  the order shown and the one a click switches to (ui_kits/console/Overlays.jsx, LogsView).
+  the order shown and the one a click switches to (panels-and-overlays.md § Logs Tab).
 -->
 <script setup lang="ts">
 import { computed } from 'vue'

@@ -14,7 +14,7 @@ linking back to the same product constraints.
 - [Architecture](architecture.md)
 - [Security model](security.md)
 - [Roadmap](roadmap.md)
-- [Design system](../design_system/README.md)
+- [Visual rules](ui/visual/foundations.md)
 
 ## Feature Areas
 

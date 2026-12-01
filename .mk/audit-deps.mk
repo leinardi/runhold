@@ -42,23 +42,10 @@ NPM_AUDIT_LEVEL ?= high
 NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
 
 .PHONY: audit-deps
-audit-deps: audit-deps-web audit-deps-scripts rust-deny ## Scan web and Rust dependencies for known vulnerabilities (network required)
+audit-deps: audit-deps-web rust-deny ## Scan web and Rust dependencies for known vulnerabilities (network required)
 
 .PHONY: audit-deps-web
 audit-deps-web: ## Run npm audit for the web workspace, with the accepted advisories applied
 	node "$(REPO_ROOT)/scripts/npm-audit.mjs" "$(REPO_ROOT)/web" $(NPM_AUDIT_LEVEL) "$(NPM_AUDIT_EXCEPTIONS)"
-
-# Kept out of the commit hooks on purpose. scripts/ is a gitignored npm root that exists only once
-# the Playwright screenshot tooling has been installed locally, so its advisories are machine-local
-# state: gating a commit on them would refuse a change no committed file can fix, and would refuse
-# it on one developer's machine and not another's. Skipping it is normal, failing on it is not.
-.PHONY: audit-deps-scripts
-audit-deps-scripts: ## Run npm audit for the gitignored local scripts root, when it is installed
-	@if [ -f "$(REPO_ROOT)/scripts/package-lock.json" ]; then \
-	  echo "[audit-deps] scripts/"; \
-	  npm --prefix "$(REPO_ROOT)/scripts" audit --audit-level=$(NPM_AUDIT_LEVEL); \
-	else \
-	  echo "[audit-deps] scripts/ has no lockfile installed, skipping"; \
-	fi
 
 endif  # MK_LOCAL_AUDIT_DEPS_INCLUDED

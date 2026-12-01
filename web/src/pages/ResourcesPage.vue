@@ -262,8 +262,8 @@ function bySafety<T extends { safeToRemove: SafeToRemove; removalEligible: boole
   return safeOnly.value ? rows.filter(isSafe) : rows
 }
 
-// Live count on the chip reflects what turning it on would show, before the search filter — the
-// prototype counts the whole tab, so the number does not move as the user types.
+// Live count on the chip reflects what turning it on would show, before the search filter:
+// it counts the whole tab, so the number does not move as the user types.
 const safeCounts = computed(() => ({
   networks: networks.value.filter(isSafe).length,
   volumes: volumes.value.filter(isSafe).length,

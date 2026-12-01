@@ -37,7 +37,7 @@ function sortRows<T>(rows: T[], key: keyof T, dir: SortDir): T[] {
 
 // "Used by" is a count, and sortRows compares stringified values — String([]) and
 // String([{…}]) are both useless for ordering. Sort that one column on the array length instead,
-// so the canonical numeric SortTh behaves as the prototype specifies.
+// so the column sorts by how many consumers a row has.
 export function sortResourceRows<T extends { usedBy: unknown[] }>(
   rows: T[],
   key: string | null,

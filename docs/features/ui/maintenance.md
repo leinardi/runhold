@@ -2,15 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Maintenance
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Maintenance. Implemented in
-> [`ui_kits/console/Maintenance.jsx`](../../design_system/ui_kits/console/Maintenance.jsx) (list),
-> [`ui_kits/console/MaintenanceDetail.jsx`](../../design_system/ui_kits/console/MaintenanceDetail.jsx)
-> (job detail), and
-> [`ui_kits/console/MaintenanceOverlays.jsx`](../../design_system/ui_kits/console/MaintenanceOverlays.jsx)
-> (dry run + job creation). Spec card:
-> [`preview/maintenance-job.html`](../../design_system/preview/maintenance-job.html).
->
 > **Visual contracts:**
 > layout → [`visual/layout.md`](visual/layout.md),
 > states → [`visual/states.md`](visual/states.md).

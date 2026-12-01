@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Presentation order for the card grids (ui_kits/console/common.jsx sortCards).
+// Presentation order for the card grids (workloads.md § Sort).
 //
 // Sort is not a filter: it never changes which cards are shown, so it sits outside the filter bar's
 // dirty/clear contract — Clear filters must not silently reorder the grid. Every grid defaults to

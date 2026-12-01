@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Facet option lists for the filter bar's role-3 menus (docs/design_system/preview/filter-bar.html).
+// Facet option lists for the filter bar's role-3 menus (visual/badges.md § Filter-bar controls).
 //
 // Counts are computed against the rows the OTHER active filters already left, so a menu never
 // offers a value that would return an empty list from where the operator is standing — and a value

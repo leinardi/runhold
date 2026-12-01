@@ -14,10 +14,9 @@ Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Reso
 ## Visual Source of Truth
 
 Components must consume tokens from [`docs/features/ui/visual/tokens.md`](../ui/visual/tokens.md)
-and visually match the prototype at
-[`ui_kits/console/`](../../design_system/ui_kits/console/index.html). Visual contracts (badge
-anatomy, skeleton, layout grids, iconography) live in
-[`docs/features/ui/visual/`](../ui/visual/foundations.md).
+and match the pages under [`docs/features/ui/`](../ui/README.md); where those are silent, the
+shipped console is the reference. Visual contracts (badge anatomy, skeleton, layout grids,
+iconography) live in [`docs/features/ui/visual/`](../ui/visual/foundations.md).
 
 Production UI components use shadcn-vue with Reka UI primitives and Tailwind utility classes.
 Generated shadcn-vue components live under `web/src/components/ui/`; product-specific components

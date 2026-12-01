@@ -2,11 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Keyboard Shortcuts
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> press `?` anywhere for the contextual overlay. Implemented in
-> [`ui_kits/console/App.jsx`](../../design_system/ui_kits/console/App.jsx) — global keyboard
-> handler.
-
 ---
 
 Runhold is an operations console for power users. Common navigation and contextual actions must be
@@ -69,7 +64,7 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 | Key | Action |
 | --- | --- |
 | `Ctrl+K` | Open the command palette (also `Cmd+K` on macOS). See [Command palette and search](command-search.md). |
-| `/` | Focus the search input of the surface in view. On a page with no search field it opens the command palette instead — the console has no separate always-present search box (`ui_kits/console/App.jsx` binds `/` straight to the palette), and the palette is the other place an operator types to find something. Either way the key lands the cursor somewhere. |
+| `/` | Focus the search input of the surface in view. On a page with no search field it opens the command palette instead — the console has no separate always-present search box, and the palette is the other place an operator types to find something. Either way the key lands the cursor somewhere. |
 | `?` | Open the contextual shortcut overlay. |
 
 ## List Navigation

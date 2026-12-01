@@ -1378,7 +1378,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(refreshDigest).not.toHaveBeenCalled()
   })
 
-  // QA-193: the overflow copied the opaque workload ID; the spec and the prototype offer the name,
+  // QA-193: the overflow copied the opaque workload ID; the spec offers the name,
   // the service's or a standalone container's.
   it('copies the service name, or a standalone container\'s', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)

@@ -21,7 +21,7 @@
   FilterBar — the one bar shape every list view uses.
 
   Holds the caller's controls in the four fixed roles (search, quick filters, facet menus,
-  independent toggles — see docs/design_system/preview/filter-bar.html) and owns only the tail:
+  independent toggles — see visual/badges.md § Filter-bar controls) and owns only the tail:
   Clear filters, which appears the moment any control leaves its default, and the "X of Y" tally.
   Both are pinned right and kept together when the bar wraps, so a filtered list always says how
   much it is hiding and always offers the way back.

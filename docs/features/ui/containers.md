@@ -2,12 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Containers
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Containers. List implemented in
-> [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) —
-> `<Containers>` / `<ContainerCard>`. Detail implemented in
-> [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
->
 > **Visual contracts:**
 > badges → [`visual/badges.md`](visual/badges.md),
 > states → [`visual/states.md`](visual/states.md),

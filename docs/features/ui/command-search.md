@@ -2,11 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Command Palette and Search
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> press `Ctrl+K` or `⌘K`. Implemented in
-> [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) —
-> `<CommandPalette>`.
->
 > **Visual contracts:**
 > layout → [`visual/layout.md`](visual/layout.md),
 > states → [`visual/states.md`](visual/states.md).

@@ -2,10 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Dashboard
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Dashboard (first screen). Implemented in
-> [`ui_kits/console/Dashboard.jsx`](../../design_system/ui_kits/console/Dashboard.jsx).
->
 > **Visual contracts:**
 > badges → [`visual/badges.md`](visual/badges.md),
 > states → [`visual/states.md`](visual/states.md),

@@ -23,11 +23,15 @@
 // that a failure instead of a silent gap: it reads the pages, tabs and sections both consoles
 // declare, and the fixtures every scenario names, straight from their sources. Dialogs and states
 // cannot be enumerated this way; the checklist in docs/engineering/demo-parity.md covers them.
+//
+// The prototype is archived (archive.ts), so the cases that read its sources skip and say so; what the
+// Vue console declares is still held against the scenarios.
 
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import { ARCHIVED_MESSAGE, PROTOTYPE_ARCHIVED } from './archive.ts'
 import { SCENARIOS } from './scenarios.ts'
 import { filterScenarios } from './selection.ts'
 
@@ -81,7 +85,21 @@ const VUE_ONLY_ROUTES: Record<string, string> = {
 }
 
 const vueRoutes = captures(source('../src/router/routes.ts'), /name: '([^']+)'/g, 'the Vue route names')
-const kitViews = captures(source(`${KIT}App.jsx`), /view === "([a-z-]+)"/g, 'the prototype views')
+
+function kitViews(): string[] {
+  return captures(source(`${KIT}App.jsx`), /view === "([a-z-]+)"/g, 'the prototype views')
+}
+
+const vueSections = captures(
+  block(source('../src/pages/SettingsPage.vue'), /const SECTIONS: [^=]+= \[/, 'SECTIONS in SettingsPage.vue'),
+  /id: '([^']+)'/g,
+  'the Vue Settings sections',
+)
+const vueTabs = captures(
+  /export const RES_TAB_IDS = ([^\n]+)/.exec(source('../src/pages/resources/kinds.ts'))?.[1] ?? '',
+  /'([^']+)'/g,
+  'RES_TAB_IDS in pages/resources/kinds.ts',
+)
 
 describe('pages', () => {
   it('gives every Vue route a row, or a reason it has no prototype counterpart', () => {
@@ -92,20 +110,25 @@ describe('pages', () => {
     ).toEqual([])
   })
 
-  it('gives every prototype view a row', () => {
+  it('gives every prototype view a row', ({ skip }) => {
+    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
     const known = new Set(PAGES.map((p) => p.kit))
     expect(
-      sorted(kitViews).filter((view) => !known.has(view)),
+      sorted(kitViews()).filter((view) => !known.has(view)),
       'new prototype view: add a scenario to scenarios.ts and a PAGES row here',
     ).toEqual([])
   })
 
-  it('names no route or view that is gone', () => {
+  it('names no route that is gone', () => {
     const routes = new Set(vueRoutes)
-    const views = new Set(kitViews)
     expect(PAGES.filter((p) => !routes.has(p.route)).map((p) => p.route)).toEqual([])
-    expect(PAGES.filter((p) => !views.has(p.kit)).map((p) => p.kit)).toEqual([])
     expect(Object.keys(VUE_ONLY_ROUTES).filter((route) => !routes.has(route))).toEqual([])
+  })
+
+  it('names no prototype view that is gone', ({ skip }) => {
+    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
+    const views = new Set(kitViews())
+    expect(PAGES.filter((p) => !views.has(p.kit)).map((p) => p.kit)).toEqual([])
   })
 
   it.each(PAGES)('compares $route in at least one scenario', ({ scenarios }) => {
@@ -114,31 +137,32 @@ describe('pages', () => {
 })
 
 describe('sections and tabs', () => {
-  it('has a scenario for every Settings section, and both consoles list the same ones', () => {
+  it('has a scenario for every Settings section', () => {
+    expect(sorted(scenarioIds('settings/')), 'SETTINGS_SECTIONS in scenarios.ts is out of date').toEqual(sorted(vueSections))
+  })
+
+  it('lists the same Settings sections in both consoles', ({ skip }) => {
+    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
     const kit = captures(
       block(source(`${KIT}Settings.jsx`), /const SETTINGS_SECTIONS = \[/, 'SETTINGS_SECTIONS in Settings.jsx'),
       /id: "([^"]+)"/g,
       'the prototype Settings sections',
     )
-    const vue = captures(
-      block(source('../src/pages/SettingsPage.vue'), /const SECTIONS: [^=]+= \[/, 'SECTIONS in SettingsPage.vue'),
-      /id: '([^']+)'/g,
-      'the Vue Settings sections',
-    )
-    expect(sorted(vue), 'the consoles list different Settings sections').toEqual(sorted(kit))
-    expect(sorted(scenarioIds('settings/')), 'SETTINGS_SECTIONS in scenarios.ts is out of date').toEqual(sorted(kit))
+    expect(sorted(vueSections), 'the consoles list different Settings sections').toEqual(sorted(kit))
   })
 
-  it('has a scenario for every Resources tab, and both consoles list the same ones', () => {
+  it('has a scenario for every Resources tab', () => {
+    expect(sorted(scenarioIds('resources/')), 'RESOURCE_TABS in scenarios.ts is out of date').toEqual(sorted(vueTabs))
+  })
+
+  it('lists the same Resources tabs in both consoles', ({ skip }) => {
+    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
     const kit = captures(
       block(source(`${KIT}Resources.jsx`), /const RES_TABS = \[/, 'RES_TABS in Resources.jsx'),
       /id: "([^"]+)"/g,
       'the prototype Resources tabs',
     )
-    const ids = /export const RES_TAB_IDS = ([^\n]+)/.exec(source('../src/pages/resources/kinds.ts'))?.[1] ?? ''
-    const vue = captures(ids, /'([^']+)'/g, 'RES_TAB_IDS in pages/resources/kinds.ts')
-    expect(sorted(vue), 'the consoles list different Resources tabs').toEqual(sorted(kit))
-    expect(sorted(scenarioIds('resources/')), 'RESOURCE_TABS in scenarios.ts is out of date').toEqual(sorted(kit))
+    expect(sorted(vueTabs), 'the consoles list different Resources tabs').toEqual(sorted(kit))
   })
 })
 

@@ -18,9 +18,8 @@
   -->
 
 <!--
-  The one alert dialog (visual/layout.md § Alert dialogs; the kit's ConfirmModal in
-  ui_kits/console/Overlays.jsx). Slot order is fixed: header → preflight → steps → note → scope →
-  footer, and the variant follows from what the caller passes, never from where the button sits.
+  The one alert dialog (visual/layout.md § Alert dialogs). Slot order is fixed: header → preflight →
+  steps → note → scope → footer, and the variant follows from what the caller passes, never from where the button sits.
 
   Built on reka's Dialog rather than AlertDialog: AlertDialog forces role="alertdialog" and moves
   focus to Cancel itself, and a primary confirm needs role="dialog" with focus on its confirm.

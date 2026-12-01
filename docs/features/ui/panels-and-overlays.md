@@ -2,12 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Panels and Overlays
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> open Logs or Terminal from any workload (the panel docks at the bottom and pushes the page); press
-> `Ctrl+K` for the command palette. Implemented in
-> [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) —
-> `<RuntimePanel>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
->
 > **Visual contracts:** preflight modal →
 > [`visual/layout.md`](visual/layout.md#alert-dialogs), states →
 > [`visual/states.md`](visual/states.md), layout →

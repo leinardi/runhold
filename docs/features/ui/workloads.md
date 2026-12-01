@@ -2,16 +2,10 @@
 
 [Feature index](../README.md) / [UI](README.md) / Workloads
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Workloads. Implemented in
-> [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) (list) and
-> [`ui_kits/console/WorkloadDetail.jsx`](../../design_system/ui_kits/console/WorkloadDetail.jsx)
-> (detail).
->
 > **Visual contracts:** badges → [`visual/badges.md`](visual/badges.md),
 > states → [`visual/states.md`](visual/states.md), layout →
 > [`visual/layout.md`](visual/layout.md), workload card anatomy →
-> [`preview/workload-card.html`](../../design_system/preview/workload-card.html).
+> [`visual/layout.md`](visual/layout.md#workload-card-wcard-anatomy).
 
 ---
 

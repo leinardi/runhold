@@ -1,9 +1,12 @@
 # Design system changes to send upstream
 
-`docs/design_system/` mirrors the Claude Design export. A re-export overwrites it, so a change made
-on the repository side survives only once the design project carries it too. This is the list of
-those changes, kept outside the export tree so a re-export cannot overwrite it along with
-everything else. Remove an entry once an export arrives that carries it.
+The Claude Design export is set aside ([Design export](../README.md#design-export)). While
+`docs/design_system/` mirrored it, a re-export overwrote it, so a change made on the repository side
+survived only once the design project carried it too. This is the list of those changes, for an
+export that comes back. Remove an entry once an export arrives that carries it.
+
+Paths are those at `90085d42`, the last commit with the complete export, relative to
+`docs/design_system/` unless they start elsewhere.
 
 Two repository-side changes apply to the mirror as a whole rather than to one entry below, so a
 re-export has to carry them or have them reapplied before `make check` passes:

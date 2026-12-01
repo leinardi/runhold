@@ -23,7 +23,7 @@
   description names the container, when the caller knows it.
 
   A consequences dialog on the Runhold side: the session is Runhold's own, and the container it ran
-  in keeps running exactly as declared (ui_kits/console/Overlays.jsx, the kit's End session).
+  in keeps running exactly as declared (panels-and-overlays.md § Terminal Tab).
 -->
 <script setup lang="ts">
 import { computed } from 'vue'

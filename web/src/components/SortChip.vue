@@ -18,7 +18,7 @@
   -->
 
 <!--
-  SortChip — presentation ORDER for a card grid, not narrowing (ui_kits/console/common.jsx SortChip).
+  SortChip — presentation ORDER for a card grid, not narrowing (visual/badges.md § Filter-bar controls).
 
   A sort is always set — there is no "unsorted" state — so unlike FacetChip it never takes the
   selected treatment that marks an active filter, and it is quieter at rest (no fill, no border).

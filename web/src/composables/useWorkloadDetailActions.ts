@@ -257,7 +257,7 @@ export function useWorkloadDetailActions(
     await handleRefreshDigest(false)
   }
 
-  // The name, as the spec and the prototype offer it: the service's, or a standalone container's.
+  // The name, as the spec offers it: the service's, or a standalone container's.
   // The workload ID is opaque, and the card's overflow already copies it (QA-193).
   async function handleCopyName() {
     const current = workload.value

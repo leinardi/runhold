@@ -79,7 +79,7 @@ function platformOf(imageRef: string): string | undefined {
   return platformByImageRef.value.get(baseRef(imageRef))
 }
 
-// Sorted by the qualified name the cell shows, as the prototype sorts by full ID: the server's
+// Sorted by the qualified name the cell shows, not by the bare one: the server's
 // name sort reads the bare service name, which scatters a Compose project's services (QA-185).
 const nodeWorkloads = computed(() =>
   [...(workloadsData.value?.items ?? [])].sort((left, right) => qualifiedName(left).localeCompare(qualifiedName(right))),

@@ -25,8 +25,8 @@
   The chips are the caller's own — this holds them, it does not define them, so a page's filters
   read the same in both places and nothing here has to know what any of them mean. Pass them flat,
   with no wrapper: inline they become the filter bar's own flex items, so each one wraps to the next
-  row by itself instead of dragging the whole group down with it (ui_kits/console/Workloads.jsx). The count in the
-  button is how many are active, because a collapsed filter set that says nothing about itself is
+  row by itself instead of dragging the whole group down with it. The count in the button is how many
+  are active, because a collapsed filter set that says nothing about itself is
   how an operator ends up staring at a filtered list wondering where the rest went.
 -->
 

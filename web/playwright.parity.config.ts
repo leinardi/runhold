@@ -18,12 +18,16 @@
  */
 
 // The demo parity harness (web/parity/): the console prototype and the Vue demo, driven through the
-// same scenarios and compared. Run it through make demo-parity; docs/engineering/demo-parity.md.
+// same scenarios and compared; docs/engineering/demo-parity.md. It refuses to run while the prototype
+// is archived, before any server, build or worker starts.
 
 import { defineConfig } from '@playwright/test'
 
+import { ARCHIVED_MESSAGE, PROTOTYPE_ARCHIVED } from './parity/archive.ts'
 import { PROTO_ORIGIN, PROTO_PORT, VUE_ORIGIN, VUE_PORT } from './parity/drivers.ts'
 import { assertNoPlaywrightFilters, selectionFromEnv, type ParityProject } from './parity/selection.ts'
+
+if (PROTOTYPE_ARCHIVED) throw new Error(ARCHIVED_MESSAGE)
 
 assertNoPlaywrightFilters(process.argv)
 const selection = selectionFromEnv(process.env)

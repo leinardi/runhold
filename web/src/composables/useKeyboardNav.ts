@@ -83,7 +83,7 @@ export function useKeyboardNav() {
   }
 
   // `/` focuses the search field of the surface in view; with none registered it opens the command
-  // palette, which is the console's other search surface (ui_kits/console/App.jsx does exactly this).
+  // palette, which is the console's other search surface (keyboard-shortcuts.md).
   // Either way the key opens something to type in, rather than being inert on pages without a filter.
   //
   // The palette fallback stops at an open dialog. "No search here" and "inert because something owns

@@ -11,7 +11,7 @@ Runhold is **deliberately not a deployment platform**. It does not create servic
 Compose files, or replace IaC workflows. The core invariant: **Runhold may change runtime
 state, but it must not change declared deployment intent.**
 
-![Runhold dashboard](docs/design_system/screenshots/console/dashboard.png)
+![Runhold dashboard](docs/images/dashboard.png)
 
 ## Components
 
@@ -41,7 +41,7 @@ what a killed run left behind.
 
 - [Documentation index](docs/README.md) — how the doc trees fit together.
 - [Feature specification](docs/features/README.md) — product spec and architecture.
-- [Design system](docs/design_system/README.md) — tokens, components, canonical UI kit.
+- [UI specification](docs/features/ui/README.md) — surfaces, visual rules, tokens, copy.
 - [Contributing](CONTRIBUTING.md) — build, test, lint, PR conventions.
 
 ## License

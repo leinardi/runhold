@@ -346,7 +346,7 @@ function canAttemptRemoval(row: RemovableRow): boolean {
   overflow: hidden;
 }
 
-/* The pinned Actions column keeps the console's fixed width (Resources.jsx), so a long resource
+/* The pinned Actions column keeps a fixed width, so a long resource
    name widens the data columns rather than the three icon buttons beside them. */
 .actions-h {
   width: 132px;

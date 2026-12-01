@@ -2,10 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Resources
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Resources. Implemented in
-> [`ui_kits/console/Resources.jsx`](../../design_system/ui_kits/console/Resources.jsx).
->
 > **Visual contracts:**
 > layout → [`visual/layout.md`](visual/layout.md),
 > states → [`visual/states.md`](visual/states.md).

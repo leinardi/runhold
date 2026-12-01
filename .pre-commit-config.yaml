@@ -101,7 +101,8 @@ repos:
         entry: npm --prefix web run test
         language: system
         pass_filenames: false
-        # Not parity/: its unit tests run with the harness (npm run test:parity, make demo-parity).
+        # Not parity/: its unit tests run by hand (npm run test:parity), and the harness is disabled
+        # (docs/README.md, Design export).
         files: ^web/src/(.*\.(vue|ts|tsx)|demo/data\.js)$
       # The binary is the exact version pinned in web/package.json, resolved by npm from
       # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
@@ -137,9 +138,7 @@ repos:
       # runs, but only when the dependency files themselves change, which is what limits it: it
       # catches a bad upgrade at the moment it is made, and nothing else. It does not catch a CVE
       # disclosed against a dependency nobody touched since. `make audit-deps` is the deliberate
-      # run, and the milestone health audit and the go-public checklist require it. It also covers
-      # the gitignored local scripts npm root, which this hook deliberately does not: those
-      # advisories are machine-local state no commit can fix.
+      # run, and the milestone health audit and the go-public checklist require it.
       - id: audit-deps-web
         name: web dependency audit
         entry: make audit-deps-web

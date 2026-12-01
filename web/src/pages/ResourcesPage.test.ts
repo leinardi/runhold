@@ -300,7 +300,7 @@ describe('ResourcesPage tables', () => {
     expect(wrapper.get('tbody [role="toolbar"]').attributes('aria-label')).toBe(`Actions for ${name}`)
   })
 
-  // The canonical prototype marks Used by sortable (numeric) on every non-image tab.
+  // Used by sorts numerically on every non-image tab.
   it.each([
     ['volumes', ['Name', 'Used by']],
     ['configs', ['Name', 'Used by services']],
@@ -576,7 +576,7 @@ describe('ResourcesPage consumer safety', () => {
     const headers = wrapper.findAll('thead th').map((header) => header.text())
 
     // Volumes carry their own safety surface — Protected? and Reclaim candidate? — so the generic
-    // "Safe to remove?" column is deliberately absent here (Resources.jsx, resources.md). So is
+    // "Safe to remove?" column is deliberately absent here (resources.md). So is
     // Scope: a volume is node-scoped by identity, (name, agent), which no column needs to repeat.
     expect(headers).toEqual([
       'Name', 'Driver', 'Mountpoint', 'Used by',
@@ -642,7 +642,7 @@ describe('ResourcesPage consumer safety', () => {
     expect(imagesTab.text()).toContain('2')
   })
 
-  it('puts Used by before Labels on configs and secrets, as the prototype specifies', async () => {
+  it('puts Used by before Labels on configs and secrets', async () => {
     for (const tab of ['configs', 'secrets'] as const) {
       startTab = tab
       queryItems[tab] = resourceFixtures[tab]

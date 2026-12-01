@@ -19,7 +19,7 @@
 
 <!--
   The three cards that say what a container is and where it runs: Identity, Ownership / source and
-  Node context. Their values are controls where the design system makes them so (ContainerDetail.jsx):
+  Node context. Their values are controls where the spec makes them so (containers.md § Section Grid):
   copyable IDs, links to the parent workload and the node, the agent's pill.
 -->
 

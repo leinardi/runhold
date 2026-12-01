@@ -2,12 +2,6 @@
 
 [Feature index](../README.md) / [UI](README.md) / Activity and Settings
 
-> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) →
-> Activity / Settings. Activity implemented in
-> [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) —
-> `<Activity>`. Settings implemented in
-> [`ui_kits/console/Settings.jsx`](../../design_system/ui_kits/console/Settings.jsx).
->
 > **Visual contracts:**
 > layout → [`visual/layout.md`](visual/layout.md),
 > states → [`visual/states.md`](visual/states.md).

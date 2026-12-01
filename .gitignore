@@ -18,11 +18,9 @@
 Thumbs.db
 desktop.ini
 
-# Node — any node_modules/ anywhere in the repo (e.g. scripts/node_modules auto-installed by
-# make docs-screenshots, or a stray one from running an npm/vitest command from the wrong cwd)
+# Node — any node_modules/ anywhere in the repo (e.g. a stray one from running an npm/vitest command
+# from the wrong cwd)
 node_modules/
-scripts/package.json
-scripts/package-lock.json
 
 # SQLite runtime artifacts
 runhold.db

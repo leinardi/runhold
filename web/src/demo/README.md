@@ -1,7 +1,6 @@
 # Demo Mode
 
-Runs the real Vue SPA against the prototype's static dataset so the implemented
-UI can be compared side-by-side with the design-system reference.
+Runs the real Vue SPA against a static dataset, with no controller or agent.
 
 ## Start
 
@@ -12,9 +11,8 @@ make web-demo
 Opens the Vite dev server at `http://localhost:5173` with demo data. A **DEMO
 MODE** badge appears in the sidebar footer.
 
-To find where the demo and the prototype differ, run the parity harness, `make demo-parity`. It
-drives both through the same scenarios and holds the known differences in a ratcheted baseline; see
-[`docs/engineering/demo-parity.md`](../../../docs/engineering/demo-parity.md).
+The parity harness that compared the demo with the console prototype is disabled
+([Design export](../../../docs/README.md#design-export)).
 
 ## How it works
 
@@ -25,7 +23,6 @@ drives both through the same scenarios and holds the known differences in a ratc
   `virtual:demo-data` at build time, and the demo module adapts its shape to the real OpenAPI
   schema types.
 - The adapter only translates canonical fixture fields. Demo-only scenarios belong in `data.js`.
-  Keep the console prototype's own copy of it identical, so both exercise the same state.
 - The WebSocket event stream is short-circuited (demo data is static).
 - `/api/me` returns an admin identity so confirmation and mutation flows can be exercised.
 - Mutating actions (restart, stop, delete) return an accepted stub and fire the

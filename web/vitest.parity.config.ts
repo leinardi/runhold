@@ -21,7 +21,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import viteConfig from './vite.config'
 
 // The parity harness's unit tests, kept off the default run (vite.config.ts excludes parity/**)
-// and run by `npm run test:parity`, which `npm run parity` and so make demo-parity run first. The
+// and run by `npm run test:parity`, which works while the harness itself is disabled. The
 // test block is replaced rather than merged: mergeConfig concatenates arrays, and the default
 // run's exclude would win.
 export default defineConfig({

@@ -101,8 +101,8 @@ function downloadLogs() {
     role="tabpanel"
     :aria-label="t('drawer.logs.sectionAriaLabel')"
   >
-    <!-- The UI kit's order (Overlays.jsx LogsView): task, search, live tail, sort order, range, UTC, line cap,
-         then the display options menu. -->
+    <!-- The toolbar's order: task, search, live tail, sort order, range, UTC, line cap, then the display
+         options menu. -->
     <div class="runtime-toolbar logs-toolbar">
       <LogsSourceSelect
         v-model="logsSource"

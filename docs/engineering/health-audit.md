@@ -39,7 +39,7 @@ make audit-deps
 
 That is cargo-deny over the Rust workspace (`make rust-deny`: the RustSec advisories, licences, bans
 and sources of `deny.toml`), plus `npm audit --audit-level=high` for `web/` (with the exceptions of
-`.npm-audit-exceptions` applied) and for the gitignored local `scripts/` root when it is installed.
+`.npm-audit-exceptions` applied).
 The commit hooks run the same targets, but only when a dependency file changes, so they say nothing
 about a CVE disclosed against a dependency nobody has touched. This run is the one that does.
 
@@ -150,11 +150,6 @@ git diff "$PREVIOUS"..HEAD -U0 | grep -E '^\+.*(#\[expect\(|eslint-disable|fallo
 # Fix-per-file hotspots: which files keep needing repair.
 git log "$PREVIOUS"..HEAD --format='%H' --grep='^fix' --name-only \
   | grep -vE '^([0-9a-f]{40})?$' | sort | uniq -c | sort -rn | head -20
-
-# Demo parity: the full matrix, then the triage summary (differences and entries in the baseline,
-# pending, clusters by status, flags).
-make demo-parity-full
-make demo-parity-triage
 ```
 
 The frontend filter is the ceiling's own scope (`max-lines` in `web/eslint.config.ts`):
@@ -171,10 +166,8 @@ What each one is for:
   A milestone in which none did is one where no long file got shorter.
 - **Fix-per-file hotspots** — a file that takes several `fix` commits per milestone is not
   unlucky. It is the file whose design is wrong, and it is worth more than its line count says.
-- **Demo parity** — an ordinary page edit runs only the default project, so drift in the other
-  seven, and in pages nobody ran it after, collects here. The baseline should shrink milestone over
-  milestone. Pending differences, a regression or a harness error go under Actions; record them,
-  never accept them to make the numbers clean.
+- **Demo parity** — disabled: the prototype it compares with is set aside ([Design
+  export](../README.md#design-export)). There is no reading to take; say so in the table.
 
 ---
 
