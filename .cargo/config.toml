@@ -21,5 +21,12 @@
 # a build needs no DATABASE_URL. scripts/sqlx-prepare.sh (make sqlx-prepare, the sqlx-prepare-check
 # hook) regenerates and checks the cache with SQLX_OFFLINE=false in its own environment, which
 # cargo's [env] does not override.
+#
+# SQLite keeps allocation statistics under one global mutex, taken by every allocation of every
+# connection in the process: the controller's tests, 32 connections at once, spent most of their time
+# waiting for it. Nothing reads the statistics (sqlite3_status, the soft heap limit), and SQLite's
+# own documentation recommends compiling them off.
+# Forced, so no build takes a LIBSQLITE3_FLAGS from its environment instead.
 [env]
 SQLX_OFFLINE = "true"
+LIBSQLITE3_FLAGS = { value = "-DSQLITE_DEFAULT_MEMSTATUS=0", force = true }

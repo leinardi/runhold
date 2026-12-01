@@ -281,6 +281,20 @@ async fn open_keeps_connection_pragmas() {
     pool.close().await;
 }
 
+/// SQLite is compiled without allocation statistics (`.cargo/config.toml`): their global mutex is
+/// taken by every allocation of every connection in the process.
+#[tokio::test]
+async fn sqlite_keeps_no_allocation_statistics() {
+    let options: Vec<String> = sqlx::query_scalar("PRAGMA compile_options")
+        .fetch_all(&memory().await)
+        .await
+        .expect("compile_options");
+    assert!(
+        options.contains(&"DEFAULT_MEMSTATUS=0".to_owned()),
+        "{options:?}"
+    );
+}
+
 /// Go: `TestOpen_EnforcesForeignKeys`
 #[tokio::test]
 async fn open_enforces_foreign_keys() {
