@@ -9,9 +9,9 @@
 > `<NodeDetail>`.
 >
 > **Visual contracts:** agent status pill →
-> [`components/badges.md`](../../design_system/components/badges.md#agent-status-pill), states →
-> [`components/states.md`](../../design_system/components/states.md), layout →
-> [`components/layout.md`](../../design_system/components/layout.md). Preview:
+> [`visual/badges.md`](visual/badges.md#agent-status-pill), states →
+> [`visual/states.md`](visual/states.md), layout →
+> [`visual/layout.md`](visual/layout.md). Preview:
 > [`preview/agent-status.html`](../../design_system/preview/agent-status.html).
 
 ---
@@ -21,7 +21,7 @@ Docker-relevant state and the actions an operator can take on it, not generic ho
 
 ## Node List
 
-The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px, 1fr))`) of
+The list is a `.cardgrid` auto-fill grid (`repeat(auto-fill, minmax(min(340px, 100%), 1fr))`) of
 `.ncard` cards.
 
 `.ncard` anatomy (top to bottom):
@@ -40,7 +40,7 @@ The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px
   heartbeat did, and the offline agent is reported instead.
 - **Stats row:** a 2×2 grid — top row services count + containers count (*what is running here*),
   bottom row CPU count (`8 vCPU`) + total memory (`32 GiB RAM`) (*what the host has*). Fixed
-  two-column tracks, not a wrapping row: four stats never fit on one line at this grid's 300px
+  two-column tracks, not a wrapping row: four stats never fit on one line at this grid's 340px
   track, so a flex row always orphaned the last item. The split follows the semantic grouping rather
   than cosmetic balance, and the arrangement is deterministic at every width.
 
@@ -61,7 +61,8 @@ Cards](viewports.md#tables--cards).
 ### Filter Bar
 
 A shared filter bar sits above the grid — the same bar every list view uses, with the four control
-roles in their fixed order (see the **Filter bar** spec card). The bar's search, filters and sort
+roles in their fixed order (see [Filter-bar
+  controls](visual/badges.md#filter-bar-controls)). The bar's search, filters and sort
 live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
 
 ```text
@@ -81,7 +82,8 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
   longer offers is shown as itself, and the chip stays selected.
 - **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Disk used high–low / Reclaimable
   high–low / Containers high–low. Presentation order, not narrowing: it renders in the tail, takes
-  no active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
+  no active highlight, and **Clear filters does not reset it** (see [Filter-bar
+  controls](visual/badges.md#filter-bar-controls)).
   Attention tiers, coarse buckets with name as the tiebreak: offline agent → degraded agent →
   disk pressure → healthy. The pressure tier reads the **same verdict the card's pressure tag
   renders** (see the Disk section above) — position must agree with the badge, and a sort must not
@@ -123,9 +125,8 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
   cannot perform is never silently removed from the bar, because a missing button reads as "this
   node has no such action" rather than "you may not do this".
 
-  > **Kit caveat:** the console UI kit has **no role model** — it renders every screen as an admin,
-  > and only the agent-reachability gate is exercised in it (see `helios`). The admin-only gates
-  > above are the contract; the kit's always-enabled buttons are not evidence they are ungated.
+  > **Two gates.** The admin-only gates above hold together with the agent-reachability gate: an
+  > action needs both a role that allows it and an agent that can carry it out.
 
 **Top of body:** a five-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role /
 Capacity / Disk reclaimable · engine-wide. The Capacity tile carries the core count with total
@@ -231,7 +232,7 @@ At ≤ 1024 px the grid collapses to single column.
 
 The agent status pill in the card header and the node detail page surface one of three states.
 Visual contract:
-[`docs/design_system/components/badges.md`](../../design_system/components/badges.md#agent-status-pill).
+[`docs/features/ui/visual/badges.md`](visual/badges.md#agent-status-pill).
 
 | Status | Meaning | Blocks |
 | --- | --- | --- |
@@ -249,7 +250,7 @@ states](error-empty-loading-states.md#stale-data-indicator)).
 
 **Offline is amber, not red.** Offline is distinguished from Degraded solely by a hollow ring dot
 and its label. See the visual contract in
-[`components/badges.md`](../../design_system/components/badges.md#agent-status-pill).
+[`visual/badges.md`](visual/badges.md#agent-status-pill).
 
 ## Mobile and Responsive
 
@@ -267,4 +268,4 @@ More actions because it changes nothing (QA-184). Prune preview opens as a full-
 - [Actions and edge cases](actions-and-edge-cases.md)
 - [Panels and overlays](panels-and-overlays.md)
 - [Viewports](viewports.md)
-- [Agent status pill visual contract](../../design_system/components/badges.md#agent-status-pill)
+- [Agent status pill visual contract](visual/badges.md#agent-status-pill)

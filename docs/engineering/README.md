@@ -13,6 +13,7 @@ contract, and nothing here constrains the product.
 | [`workload-detail-component-map.md`](workload-detail-component-map.md) | Which file renders which part of the Workload Detail page, reconciled against the console prototype, and the divergences that are deliberate |
 | [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |
 | [`node-detail-component-map.md`](node-detail-component-map.md) | The same map for the Node Detail page |
+| [`design-export-audit.md`](design-export-audit.md) | Where each rule of the Claude Design export went: the page that states it now, or the decision that retired it |
 | [`demo-parity.md`](demo-parity.md) | The harness that drives the console prototype and the Vue demo through the same scenarios and compares them: running it, reading a run, the ratcheted baseline, and triage with `playwright-cli` |
 | [`design-system-upstream.md`](design-system-upstream.md) | The repository-side changes to `docs/design_system/` that the next Claude Design export must carry, or a re-sync drops them |
 | [`rust-port-conventions.md`](rust-port-conventions.md) | What the coming Rust port must match so runhold ends up like the other leinardi Rust projects: the workspace and shared crates, make targets, Dockerfiles and image tests, CI, the lean release, Dependabot, repository files and provenance, with the reference repository for each |

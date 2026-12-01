@@ -5,7 +5,7 @@
 This page covers the **behavioral** rules for theme switching, density, and internationalisation.
 Token definitions and CSS variable names live in the canonical token reference:
 
-> **Token table:** [`docs/design_system/tokens.md`](../../design_system/tokens.md)
+> **Token table:** [`docs/features/ui/visual/tokens.md`](visual/tokens.md)
 
 ---
 
@@ -38,7 +38,7 @@ focus.ring
 ```
 
 Each group resolves to a different value per theme. Full mapping (dot-notation → CSS variable):
-[`docs/design_system/tokens.md`](../../design_system/tokens.md).
+[`docs/features/ui/visual/tokens.md`](visual/tokens.md).
 
 ### Status tokens
 
@@ -49,7 +49,7 @@ uses the same token group across surfaces so a `Failed` badge, a failed-action t
 connection-lost banner read as the same colour family.
 
 Visual contract for each badge family:
-[`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
+[`docs/features/ui/visual/badges.md`](visual/badges.md).
 
 ### Density
 
@@ -118,7 +118,7 @@ Frontend code must still wrap every user-visible string in the project's i18n he
 
 ## Related
 
-- [Token reference](../../design_system/tokens.md)
+- [Token reference](visual/tokens.md)
 - [Accessibility](accessibility.md)
 - [Notifications and toasts](notifications-and-toasts.md)
 - [Activity and settings](activity-settings.md)

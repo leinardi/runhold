@@ -8,9 +8,9 @@
 > [`ui_kits/console/WorkloadDetail.jsx`](../../design_system/ui_kits/console/WorkloadDetail.jsx)
 > (detail).
 >
-> **Visual contracts:** badges → [`components/badges.md`](../../design_system/components/badges.md),
-> states → [`components/states.md`](../../design_system/components/states.md), layout →
-> [`components/layout.md`](../../design_system/components/layout.md), workload card anatomy →
+> **Visual contracts:** badges → [`visual/badges.md`](visual/badges.md),
+> states → [`visual/states.md`](visual/states.md), layout →
+> [`visual/layout.md`](visual/layout.md), workload card anatomy →
 > [`preview/workload-card.html`](../../design_system/preview/workload-card.html).
 
 ---
@@ -35,7 +35,7 @@ raw Docker objects; this page documents the unified surface.
 ## Workload List
 
 The list is a card grid, not a table. Cards are arranged in a
-`repeat(auto-fill, minmax(340px, 1fr))` CSS grid; each `.wcard` is interactive and
+`repeat(auto-fill, minmax(min(340px, 100%), 1fr))` CSS grid; each `.wcard` is interactive and
 keyboard-navigable. This grid is breakpoint-free — it gives 3–4 columns on a wide desktop, 2 on
 tablet, and 1 on phone without any media query on the grid itself. See [Viewports — Tables →
 Cards](viewports.md#tables--cards).
@@ -115,8 +115,9 @@ the underlying signals, the following placeholders are used:
 ### Filter Bar
 
 A shared filter bar sits above the grid. Every list view in the console uses the same bar, with four
-control roles in a fixed order — see the **Filter bar** spec card. The bar's search, filters and
-sort live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
+control roles in a fixed order — see [Filter-bar controls](visual/badges.md#filter-bar-controls).
+The bar's search, filters and sort live in the URL ([List state in the
+URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ⇅ Attention first ▾   ✕ Clear filters   7 of 14
@@ -695,4 +696,4 @@ The explanation for why an image can or cannot update should be first-class.
 - [Nodes — Agent status](nodes.md#agent-status)
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Viewports](viewports.md)
-- [Badge visual contracts](../../design_system/components/badges.md)
+- [Badge visual contracts](visual/badges.md)

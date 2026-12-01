@@ -12,8 +12,8 @@
 > [`preview/maintenance-job.html`](../../design_system/preview/maintenance-job.html).
 >
 > **Visual contracts:**
-> layout → [`components/layout.md`](../../design_system/components/layout.md),
-> states → [`components/states.md`](../../design_system/components/states.md).
+> layout → [`visual/layout.md`](visual/layout.md),
+> states → [`visual/states.md`](visual/states.md).
 
 ---
 
@@ -25,8 +25,8 @@ service definitions, or image tags.
 
 ## Page layout (list)
 
-There are no filters on the Maintenance page. The page header includes a secondary **"New job"**
-button.
+There are no filters on the Maintenance page. The page header includes a **"New job"** button,
+always disabled with its reason: jobs are file-defined ([Job source](#job-source)).
 
 Jobs are grouped into three separate `.card` blocks, each with a card header (icon + title + count):
 
@@ -34,9 +34,8 @@ Jobs are grouped into three separate `.card` blocks, each with a card header (ic
 - **Image scan / monitor-only jobs**
 - **Prune jobs**
 
-All three group cards always render. An **empty group** shows an invitation row (icon tile +
-one-sentence explanation + a "New … job" button that opens the creation flow with the type
-preselected). Empty-group copy invites creating a job and never implies Runhold edits IaC.
+All three group cards always render. An **empty group** shows an icon and a one-sentence
+explanation, which invites adding a job to the configuration and never implies Runhold edits IaC.
 
 Within each card, jobs render as `.maint-row` horizontal rows. **The whole row opens the job's
 detail page** (click / Enter / Space, with a trailing chevron affordance). A row contains:
@@ -48,10 +47,12 @@ detail page** (click / Enter / Space, with a trailing chevron affordance). A row
 - An **offline-target marker** when any targeted node's agent is offline: an amber pill (`wifi-off`
   icon + "N targets offline") with a tooltip naming the nodes. Offline targets are skipped and
   reported — never silently hidden. If **all** targeted agents are offline, Run now and Dry run
-  disable with that reason; otherwise they stay enabled.
+  disable with that reason; otherwise they stay enabled. A scan job targets no node — it checks
+  registries from the controller — so it carries no marker and no agent disables it.
 - A last-run outcome line (monospace): outcome glyph + label (`OK / Partial / Skipped / Failed`,
-  icon + text, never colour alone), the run timestamp, and its one-line detail. A job with no runs
-  yet reads *"No runs yet — first run \<next\>."*
+  icon + text, never colour alone), the run timestamp, and its detail. The line wraps on a narrow
+  row: neither the outcome nor the detail is cut. A job with no runs yet reads
+  *"No runs yet — first run \<next\>."*
 - A next-run label (`next in 12h`, or `paused` when disabled).
 - A quick-action toolbar: **Run now** (primary, inline progress) + **Dry run** (secondary). Scan
   jobs render Dry run disabled-with-reason ("Monitor-only — every scan run is already
@@ -79,7 +80,8 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
 1. **Sticky identity + canonical action band** — back link, job name + type chip (`Digest refresh` /
    `Image scan` / `Prune`), substatus (schedule pill · cadence · next run · last-run outcome, all
    mono where machine-truthful), and the canonical actions: **Run now** (primary, inline progress) ·
-   **Dry run** · **Enable/Disable** · **Edit schedule** · **⋯ → Delete job** (danger).
+   **Dry run** · **Enable/Disable** · **Edit schedule** · **⋯ → Delete job**. The last three are
+   disabled with a reason: the job is file-defined.
 2. **State signals**, most-urgent first — each icon + title + body, never colour alone:
     - *Last run failed* (danger, `circle-x`) — names the failing run and points at the per-target
       results below.
@@ -98,12 +100,12 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
     - **Schedule** (col-4) — cadence, next run (absolute, mono), overlap rule, on-failure behaviour,
       and **config source**. A cadence's time of day is the schedule's zone's
       (`maintenance.timezone`), so wherever a cadence is shown it names that zone (`Daily · 08:30
-      UTC`), while run times read in the viewer's zone. The config source is either *"Created in
-      Runhold by \<actor\>"* (UI-managed) or the job's config key (`maintenance.digest_refresh`)
-      with *"UI editing disabled — this file is the source of truth."* — never the config file's
-      path, which would tell every signed-in user, viewers included, where the controller keeps its
-      configuration. File-managed jobs disable Enable/Disable, Edit schedule, and Delete with that
-      reason; Run now and Dry run remain available.
+      UTC`), while run times read in the viewer's zone. The config source is the job's config key
+      (`maintenance.digest_refresh`) with *"UI editing disabled — this file is the source of
+      truth."* — never the config file's path, which would tell every signed-in user, viewers
+      included, where the controller keeps its configuration. Enable/Disable, Edit schedule and
+      Delete are disabled with *"Configured by file — UI editing disabled"*; Run now and Dry run
+      remain available.
     - **Last run outcome** (col-12) — outcome + timestamp + trigger + duration in the header; the
       run's summary count line and a **per-target results table in monospace** (Target · Node ·
       Result · Detail), with a trailing "N more targets · no change" line and a "View audit entries
@@ -131,6 +133,7 @@ the blast radius precisely before anything runs**:
   own, so its Node cell lists the nodes the service runs on.
 - Policy notes, always ending with the IaC reassurance. Prune dry-run lists exactly what would be
   deleted and states **"IaC will not be affected."**
+- The sheet scrolls as a whole; its parts keep their height rather than shrink to fit.
 - Footer: the runtime-only scope line + **Close** and **Run now…** — Run now routes through the same
   confirmation as the action-bar button. A dry run itself never mutates anything and requires no
   confirmation.
@@ -139,24 +142,17 @@ Scan jobs have no dry run (the button is disabled with the reason) — a scan is
 Node detail's "Prune preview" is the node-scoped sibling of the prune job's dry run; both share the
 "running resources are never touched / volumes opt-in" framing.
 
-## New job flow
+## Job source
 
-"New job" (page header, or an empty group's invite) opens a creation overlay:
+Jobs are file-defined, in the controller's config file ([Configuration § Config File
+First](../configuration.md#131-config-file-first)): the API reports `source: file` and nothing else.
+There is no in-console job editor, so **New job**, **Enable/Disable**, **Edit schedule** and
+**Delete job** are shown disabled, with *"Configured by file — UI editing disabled"*. [Settings →
+Maintenance config source](activity-settings.md#maintenance-config-source) says the same.
 
-1. **Job type** — three cards: *Image digest refresh* ("…Same reference only — never a version
-   upgrade."), *Image scan* ("Monitor-only — a scan never changes anything."), *Prune* ("…Running
-   resources are never touched.").
-2. **Configure** — name, scope (all / selected), cadence + time (UTC), and per-type options: prune
-   exposes the age filter and a volumes opt-in (off by default, flagged as permanently deleting
-   data); digest refresh states — not asks — that update policies always apply and majors stay
-   informational.
-
-The footer always carries: *"Runtime only — this never edits Compose files, service definitions, or
-image tags."* Creating, enabling/disabling, rescheduling, and deleting a job are all auditable;
-their toasts say so. Deleting confirms with count + irreversibility (*"…This cannot be undone. Past
-runs and their audit entries are kept. IaC will not be affected."*). UI-created jobs are
-`source: ui` (fully editable); file-declared jobs are `source: file` (read-only in the UI, as
-above).
+The creation overlay this section used to describe, and the UI-created jobs (`source: ui`) it made,
+are retired (2026-12-01): neither was ever built, and both contradicted the file-defined
+configuration.
 
 Run reports use the loading, empty, and error patterns defined in [Error, empty, and loading
 states](error-empty-loading-states.md). Result toasts for `Run now` and `Dry run` follow

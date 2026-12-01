@@ -100,11 +100,10 @@ applies there too.
 A diff that removes a user-visible surface — a banner, a state, a route, an endpoint, a column, an
 i18n key, a documented behavior — and in the same breath rewrites that surface's test to assert it
 is *absent* must cite the specification line that retired it. Which tree that line lives in depends
-on the surface, and all three count:
+on the surface, and both count:
 
-- `docs/features/**` for backend, protocol and product behavior;
-- `docs/features/ui/**` and `docs/design_system/components/**` for UI surfaces — banners, states,
-  empty and error copy;
+- `docs/features/**` for backend, protocol, product behavior and UI surfaces — banners, states, empty
+  and error copy;
 - `api/openapi.yaml` for a route, a response field or an error code.
 
 A commit message is none of them.

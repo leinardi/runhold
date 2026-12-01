@@ -6,7 +6,7 @@
 > resize the browser window to see sidebar collapse and card reflow.
 >
 > **Visual contracts:** layout grids, breakpoints, card/table anatomy →
-> [`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
+> [`docs/features/ui/visual/layout.md`](visual/layout.md).
 
 ---
 
@@ -22,7 +22,7 @@ Desktop is the implicit default (no media query). Two override breakpoints drive
 | Viewport | Trigger | Reflow rule |
 | --- | --- | --- |
 | Desktop | default (no query) | Full shell: 236px sidebar, multi-column grids, dense tables. |
-| Tablet | `≤ 1024 px` | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; the runtime panel stays a bottom dock, clamped so 240px of page remains. |
+| Tablet | `≤ 1024 px` | Sidebar collapses to 60px icon rail; `wd-grid`, `detail-grid` and `settings-grid` go single-column; `nd-grid` 5→2 columns; the runtime panel stays a bottom dock, clamped so 240px of page remains. |
 | Mobile | `≤ 768 px` | Sidebar becomes off-canvas drawer (hamburger in topbar); `.tbl.flip` activates; activity rows 7-col→2-col; modals become bottom sheets. |
 
 ## Layout Reflow
@@ -80,7 +80,7 @@ runs, and detail-view instance/task tables — but **not** to card-grid views (W
 Nodes), which reflow naturally.
 
 Visual contract for `.tbl.flip`:
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#tables--cards-tblflip).
+[`docs/features/ui/visual/layout.md`](visual/layout.md#tables--cards-tblflip).
 
 Every `<td>` in a flipping table carries a `data-label`, which is what the reflowed card renders in
 place of the column header the pattern hides — see `layout.md` for the two exemptions and for how an
@@ -88,16 +88,18 @@ action column is marked.
 
 ## Detail and Settings Grids
 
-Named layout grids used throughout the kit:
+Named layout grids used throughout the console:
 
 | Grid | Desktop columns | At ≤ 1024 px |
 | --- | --- | --- |
+| `.wd-grid` | 12 columns | Single column. |
 | `.detail-grid` | `1fr 320px` | Single column (`!important` override of any inline width). |
 | `.settings-grid` | `232px 1fr` | Single column; the settings left rail becomes a horizontally wrapping row of buttons. |
-| `.nd-grid` (Node Detail summary tiles) | 4 columns | 2 columns. |
+| `.nd-grid` (Node Detail summary tiles) | 5 columns | 2 columns. |
 
-`.detail-grid` is used by Workload Detail and Node Detail. See [UX Philosophy — Resource Detail
-Pattern](philosophy.md#resource-detail-pattern) for the canonical layout description.
+`.wd-grid` is used by Workload, Container and Job Detail, `.detail-grid` by Node Detail. See [UX
+Philosophy — Resource Detail Pattern](philosophy.md#resource-detail-pattern) for the canonical
+layout description.
 
 ## Dense-Surface Notes
 
@@ -171,7 +173,7 @@ bottom with full-width buttons, so the confirm label is never cut and the reason
 gives stays visible above the buttons.
 
 Visual contract for the preflight modal:
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).
+[`docs/features/ui/visual/layout.md`](visual/layout.md#alert-dialogs).
 
 ## Degradation Rule
 
@@ -187,4 +189,4 @@ takes one extra tap.
   defined here)
 - [Panels and overlays](panels-and-overlays.md)
 - [Accessibility](accessibility.md)
-- [Layout visual contracts](../../design_system/components/layout.md)
+- [Layout visual contracts](visual/layout.md)

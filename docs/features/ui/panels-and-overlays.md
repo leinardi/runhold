@@ -9,9 +9,9 @@
 > `<RuntimePanel>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
 >
 > **Visual contracts:** preflight modal →
-> [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs), states →
-> [`components/states.md`](../../design_system/components/states.md), layout →
-> [`components/layout.md`](../../design_system/components/layout.md).
+> [`visual/layout.md`](visual/layout.md#alert-dialogs), states →
+> [`visual/states.md`](visual/states.md), layout →
+> [`visual/layout.md`](visual/layout.md).
 
 ---
 
@@ -230,8 +230,10 @@ Toolbar contents:
   `<service>.<slot> on <host>`, and a global service's task, which has no slot, `<service> on
   <host>`. The host falls back to the short node ID only while the node is not yet known, and a task
   with no node at all to `<service>.<slot>`, or the short task ID in place of a missing slot.
-- **Shell / command selector** — preferred shell candidates such as `/bin/sh`, `/bin/bash`,
-  `/busybox/sh`, plus a custom command entry point.
+- **Attached shell** — a read-out, not a picker: the agent probes the terminal policy's candidates
+  in order and attaches the first one that exists, and the bar says which and how. A custom command
+  is an explicit override that starts a **new** session; it never swaps the command under a live
+  one.
 - **Session status** — a pill in the session bar reading live, reconnecting, detached or closed,
   beside the idle-timeout line ("idle timeout 30m · resumable", or "no idle timeout") and the audit
   disclosure. The timeout is remembered with the session, so a resumed one states it before the
@@ -305,4 +307,4 @@ state to return to and `Esc` closes the panel in one press.
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Viewports](viewports.md)
 - [Accessibility](accessibility.md)
-- [Layout visual contracts](../../design_system/components/layout.md)
+- [Layout visual contracts](visual/layout.md)

@@ -13,11 +13,11 @@ Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Reso
 
 ## Visual Source of Truth
 
-Components must consume tokens from [`docs/design_system/tokens.md`](../../design_system/tokens.md)
+Components must consume tokens from [`docs/features/ui/visual/tokens.md`](../ui/visual/tokens.md)
 and visually match the prototype at
 [`ui_kits/console/`](../../design_system/ui_kits/console/index.html). Visual contracts (badge
 anatomy, skeleton, layout grids, iconography) live in
-[`docs/design_system/components/`](../../design_system/components/).
+[`docs/features/ui/visual/`](../ui/visual/foundations.md).
 
 Production UI components use shadcn-vue with Reka UI primitives and Tailwind utility classes.
 Generated shadcn-vue components live under `web/src/components/ui/`; product-specific components
@@ -25,9 +25,9 @@ compose those primitives rather than forking generated component internals. Runh
 remain the source of truth, and `web/src/styles/tokens.css` maps them to the CSS variables expected
 by shadcn-vue.
 
-Use `lucide-vue-next` for icons, with the stroke and sizing rules in
-[`docs/design_system/components/iconography.md`](../../design_system/components/iconography.md). Use
-`vue-sonner` for toast notifications.
+Use `@lucide/vue` for icons, with the stroke and sizing rules in
+[`docs/features/ui/visual/iconography.md`](../ui/visual/iconography.md). Use `vue-sonner` for toast
+notifications.
 
 ## Component Strategy
 
@@ -141,8 +141,8 @@ Features:
 
 - Configurable idle timeout.
 - Reconnect support if feasible.
-- Explicit end-session action (Runhold stops managing the session; it does not terminate the
-  process).
+- Explicit end-session action, which ends the session's shell ([Terminal
+  Tab](../ui/panels-and-overlays.md#terminal-tab)).
 - Shell fallback from `/bin/bash` to `/bin/sh`.
 - Clear message for distroless images.
 - Audit metadata for terminal open/close.

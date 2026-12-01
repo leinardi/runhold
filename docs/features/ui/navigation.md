@@ -6,8 +6,8 @@
 > open the prototype, navigate the sidebar.
 >
 > **Visual contracts:** app shell →
-> [`components/layout.md`](../../design_system/components/layout.md), badges →
-> [`components/badges.md`](../../design_system/components/badges.md).
+> [`visual/layout.md`](visual/layout.md), badges →
+> [`visual/badges.md`](visual/badges.md).
 
 ---
 
@@ -25,6 +25,8 @@ Maintenance
 Activity
 Settings
 ```
+
+Documentation is never a navigation item; an empty state's link may lead to it.
 
 The most important page should be **Workloads**, not Containers, because users normally think in
 terms of applications like `traefik`, `prometheus`, `qbittorrent`, `jellyfin`, and `grafana`, not
@@ -71,7 +73,7 @@ Implemented in `web/src/layouts/Sidebar.vue`. Where each count comes from:
 
 The shell is a two-column CSS grid: a **236px fixed sidebar** and the main content column. Layout
 and responsive reflow:
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
+[`docs/features/ui/visual/layout.md`](visual/layout.md).
 
 Prototype implementation:
 [`ui_kits/console/Shell.jsx`](../../design_system/ui_kits/console/Shell.jsx).
@@ -235,6 +237,9 @@ they happen, but configs and secrets created outside Runhold produce no engine e
 on the agent's next resync, within about 5 minutes, and a refresh before then shows the list the
 controller already held. The button's tooltip says so in short.
 
+The button is not shown on Settings, which has nothing to re-read, nor while the runtime panel is
+open, whose tabs stream their own data.
+
 The button is disabled (and shows a tooltip) in two situations:
 
 - **Controller unreachable** — there is nothing to pull.
@@ -253,7 +258,7 @@ Agent connectivity state is **not** surfaced inside the topbar. When one or more
 a full-width informational banner renders **below** the topbar — spanning the content column — until
 all agents are back online. See [Notifications and toasts](notifications-and-toasts.md#banners) for
 the banner spec and
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#agent-offline)
+[`docs/features/ui/visual/states.md`](visual/states.md#agent-offline)
 for the visual contract.
 
 > A cluster selector slot is reserved for future multi-cluster support; see
@@ -266,4 +271,4 @@ for the visual contract.
 - [Viewports and responsive design](viewports.md)
 - [Dashboard](dashboard.md)
 - [Workloads](workloads.md)
-- [Layout visual contracts](../../design_system/components/layout.md)
+- [Layout visual contracts](visual/layout.md)

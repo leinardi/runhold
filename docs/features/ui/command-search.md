@@ -8,8 +8,8 @@
 > `<CommandPalette>`.
 >
 > **Visual contracts:**
-> layout → [`components/layout.md`](../../design_system/components/layout.md),
-> states → [`components/states.md`](../../design_system/components/states.md).
+> layout → [`visual/layout.md`](visual/layout.md),
+> states → [`visual/states.md`](visual/states.md).
 
 ---
 

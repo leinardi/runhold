@@ -8,8 +8,8 @@
 > — `<ConfirmModal>`.
 >
 > **Visual contracts:** preflight modal →
-> [`components/layout.md`](../../design_system/components/layout.md#alert-dialogs), states →
-> [`components/states.md`](../../design_system/components/states.md).
+> [`visual/layout.md`](visual/layout.md#alert-dialogs), states →
+> [`visual/states.md`](visual/states.md).
 
 ---
 
@@ -116,10 +116,10 @@ On mobile the preflight is rendered as a bottom sheet — see
 [Viewports](viewports.md#dangerous-action-preflight).
 
 Anatomy, variants, copy rules and dismissal:
-[`components/layout.md` — Alert dialogs](../../design_system/components/layout.md#alert-dialogs).
+[`visual/layout.md` — Alert dialogs](visual/layout.md#alert-dialogs).
 
 Visual contract (modal anatomy, IaC-safety reassurance line):
-[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#alert-dialogs).
+[`docs/features/ui/visual/layout.md`](visual/layout.md#alert-dialogs).
 
 ## Ownership-Aware Actions
 
@@ -247,4 +247,4 @@ surface unambiguous.
 - [Image update decision explanations](../images.md#96-update-decision-explanation)
 - [Swarm reconciliation](../edge-cases.md#1511-swarm-reconciliation)
 - [Security model](../security.md)
-- [Preflight visual contract](../../design_system/components/layout.md#alert-dialogs)
+- [Preflight visual contract](visual/layout.md#alert-dialogs)

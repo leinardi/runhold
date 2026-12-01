@@ -116,7 +116,7 @@ mapped to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
 Supporting frontend decisions:
 
 - Toasts use `vue-sonner` and are mounted once at the app root.
-- Icons use `lucide-vue-next`.
+- Icons use `@lucide/vue`.
 - Generated primitives stay generic; Runhold components own product behavior, copy, API wiring,
   disabled reasons, and audit-sensitive flows.
 

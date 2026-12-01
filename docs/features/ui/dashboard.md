@@ -7,9 +7,9 @@
 > [`ui_kits/console/Dashboard.jsx`](../../design_system/ui_kits/console/Dashboard.jsx).
 >
 > **Visual contracts:**
-> badges → [`components/badges.md`](../../design_system/components/badges.md),
-> states → [`components/states.md`](../../design_system/components/states.md),
-> layout → [`components/layout.md`](../../design_system/components/layout.md).
+> badges → [`visual/badges.md`](visual/badges.md),
+> states → [`visual/states.md`](visual/states.md),
+> layout → [`visual/layout.md`](visual/layout.md).
 
 ---
 

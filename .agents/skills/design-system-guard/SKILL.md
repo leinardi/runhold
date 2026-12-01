@@ -36,8 +36,8 @@ Read the relevant files from this list before writing any code or docs change.
 | Source | Path | What it owns |
 | --- | --- | --- |
 | Token foundation (runtime) | `docs/design_system/colors_and_type.css` | All CSS custom properties — color, type, spacing, radii, motion |
-| Token spec (names + tables) | `docs/design_system/tokens.md` | Semantic token vocabulary, grouped tables |
-| Component visual contracts | `docs/design_system/components/` | `badges.md`, `iconography.md`, `layout.md`, `states.md` |
+| Token spec (names + tables) | `docs/features/ui/visual/tokens.md` | Semantic token vocabulary, grouped tables |
+| Component visual contracts | `docs/features/ui/visual/` | `foundations.md`, `badges.md`, `iconography.md`, `layout.md`, `states.md` |
 | Token preview cards | `docs/design_system/preview/*.html` | Concrete per-concept spec cards (colors, type, spacing, each component) |
 | Visual + interaction contract | console UI kit | Visual appearance and interaction flow |
 | Durable product contract | `docs/features/ui/*.md` | States, edge cases, copy, blast-radius UX, keyboard shortcuts |
@@ -158,7 +158,7 @@ Design-system change:
 
 1. **Classify the change.** Is the surface specified in `docs/features/ui/`? Does the
    console UI kit have a matching JSX component? Is there a
-   `docs/design_system/components/*.md` contract?
+   `docs/features/ui/visual/*.md` contract?
 2. **Read the relevant sources** from the table in §1.
 3. **Search for existing implementations** in `web/src/components/`,
    `web/src/components/ui/`, `web/src/pages/`, `web/src/composables/`, and

@@ -51,7 +51,7 @@ canonical discoverability surface for keyboard users.
   reads Open navigation or Close navigation.
 
 Focus ring visual spec (2px teal outline, ~55% alpha):
-[`docs/design_system/tokens.md`](../../design_system/tokens.md#focus-token).
+[`docs/features/ui/visual/tokens.md`](visual/tokens.md#focus-token).
 
 ## ARIA Roles
 
@@ -66,7 +66,7 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 | Command palette | `combobox` + listbox pattern (W3C combobox practice) |
 | Tab bars (Resources, the panels' tabs) | `tablist` with an `aria-label`; each tab is a `tab`, the active one `aria-selected` |
 | Disclosures (the multi-arch image expander) | `button` with `aria-expanded` |
-| Alert dialog, danger tone | `alertdialog`, `aria-modal`, labelled by its title and described by its body — see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs) |
+| Alert dialog, danger tone | `alertdialog`, `aria-modal`, labelled by its title and described by its body — see [Alert dialogs](visual/layout.md#alert-dialogs) |
 | Alert dialog, primary tone | `dialog`, `aria-modal`, labelled by its title and described by its body |
 | Toasts / banners | `status` (polite) or `alert` (assertive) per severity |
 
@@ -74,7 +74,7 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 
 Status must never rely on colour alone. Every status badge pairs an icon with text. Visual contracts
 for all badge types are defined in
-[`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
+[`docs/features/ui/visual/badges.md`](visual/badges.md).
 
 Example pairings:
 
@@ -87,7 +87,7 @@ Example pairings:
 ```
 
 Colour-blind-safe palette: the badge component owns colour tokens from
-[`docs/design_system/tokens.md`](../../design_system/tokens.md). Contrast against the badge
+[`docs/features/ui/visual/tokens.md`](visual/tokens.md). Contrast against the badge
 background must meet AA (≥ 4.5:1 for text, ≥ 3:1 for icons and UI components).
 
 ## Live Regions
@@ -97,10 +97,11 @@ background must meet AA (≥ 4.5:1 for text, ≥ 3:1 for icons and UI components
   the panel header lets users opt into announcements.
 - Action results that surface as toasts use `status` (polite) for success and `alert` (assertive)
   for failure.
-- Connection-lost and agent-offline banners use `alert`.
+- Connection-lost and agent-offline banners use `alert`; the strip that says live updates are paused
+  uses `status`.
 
 Live-region visual implementation:
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
+[`docs/features/ui/visual/states.md`](visual/states.md#toasts).
 
 ## Motion and Reduced Motion
 
@@ -135,5 +136,5 @@ Each new surface added to the UI is reviewed against:
 - [Notifications and toasts](notifications-and-toasts.md)
 - [Error, empty, and loading states](error-empty-loading-states.md)
 - [Viewports](viewports.md)
-- [Badge visual contracts](../../design_system/components/badges.md)
-- [Token reference](../../design_system/tokens.md)
+- [Badge visual contracts](visual/badges.md)
+- [Token reference](visual/tokens.md)

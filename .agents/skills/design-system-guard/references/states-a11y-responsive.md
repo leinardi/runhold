@@ -6,7 +6,7 @@ or data-bearing surface.
 ## Interaction states
 
 Every interactive or data-bearing surface accounts for the relevant states. Reference
-`docs/design_system/components/states.md` and `docs/features/ui/error-empty-loading-states.md`.
+`docs/features/ui/visual/states.md` and `docs/features/ui/error-empty-loading-states.md`.
 
 Plus `default`, `hover`, `active`, `disabled` and `selected`, these have runhold-specific rules:
 
@@ -39,5 +39,5 @@ out update badges for all workloads owned by that agent.
 - **Density** — the `[data-density="compact"]` / `[data-density="comfortable"]` cascades are defined
   in section 4 of `web/src/styles/tokens.css`. Honor them; do not hardcode compact-only spacing in
   component styles.
-- **Layout patterns** — read `docs/design_system/components/layout.md` and
+- **Layout patterns** — read `docs/features/ui/visual/layout.md` and
   `docs/design_system/ui_kits/console/Shell.jsx` before writing new layout CSS.

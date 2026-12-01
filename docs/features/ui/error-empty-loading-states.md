@@ -7,7 +7,7 @@ loading, empty, and error. Leaving these undefined forces frontend developers to
 patterns and produces UIs that flicker, lie about content, or hide failures.
 
 Visual contracts (skeleton anatomy, stale marker, toast/banner token usage):
-[`docs/design_system/components/states.md`](../../design_system/components/states.md).
+[`docs/features/ui/visual/states.md`](visual/states.md).
 
 ## Loading
 
@@ -18,7 +18,7 @@ Subsequent refreshes keep existing rows and show a non-blocking activity indicat
 bar near the top bar — never a full-page spinner).
 
 For skeleton and shimmer visual contract, see
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#loading--skeleton).
+[`docs/features/ui/visual/states.md`](visual/states.md#loading--skeleton).
 
 ### Action progress
 
@@ -38,7 +38,7 @@ heartbeat window, mark the affected rows with a stale badge and a tooltip explai
 silently hide rows — operators must know data is stale.
 
 Stale marker visual contract:
-[`docs/design_system/components/badges.md`](../../design_system/components/badges.md#stale-marker).
+[`docs/features/ui/visual/badges.md`](visual/badges.md#stale-marker).
 
 ## Empty
 
@@ -85,7 +85,7 @@ Empty CTAs must never imply Runhold can author IaC. CTAs link to docs, filters, 
 actions.
 
 Empty state visual contract (icon + copy + ghost CTA):
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#empty-states).
+[`docs/features/ui/visual/states.md`](visual/states.md#empty-states).
 
 ## Error
 
@@ -214,5 +214,5 @@ at a non-standard path, or a debug entrypoint, can still be reached; the attempt
 - [Actions and edge cases](actions-and-edge-cases.md)
 - [Viewports](viewports.md)
 - [Accessibility](accessibility.md)
-- [States visual contracts](../../design_system/components/states.md)
-- [Badges visual contracts](../../design_system/components/badges.md)
+- [States visual contracts](visual/states.md)
+- [Badges visual contracts](visual/badges.md)

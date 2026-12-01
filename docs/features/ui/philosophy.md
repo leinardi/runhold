@@ -55,16 +55,18 @@ Related resources
 
 ### Reference grid
 
-The canonical two-column layout for detail views is `.detail-grid` (`1fr 320px`):
-
-- **Left column (main):** primary body — tabbed cards, task/instance tables, timeline.
-- **Right column (sidebar, 320px):** summary cards — image & update status, runtime & placement.
+The canonical layout for detail views is a single scrollable page: a sticky identity and action
+band, the state signals that apply, then titled sections on `.wd-grid`, a 12-column grid in which
+each section spans some columns, activity and timeline last. The cards of one row share the height
+of the tallest.
 
 At ≤ 1024 px the grid collapses to a single column. See [Viewports — Detail and Settings
 Grids](viewports.md#detail-and-settings-grids).
 
-Currently used by [Workload Detail](workloads.md#workload-detail) and [Node
-Detail](nodes.md#node-detail). All future detail views should adopt the same grid.
+Used by [Workload Detail](workloads.md#workload-detail), [Container
+Detail](containers.md#container-detail) and the [job detail](maintenance.md#job-detail). [Node
+Detail](nodes.md#node-detail) keeps `.detail-grid` (`1fr 320px`): a main column and a 320px
+sidebar.
 
 This consistency makes the UI easy to learn.
 

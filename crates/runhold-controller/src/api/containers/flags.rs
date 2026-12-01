@@ -19,7 +19,7 @@
  */
 
 //! The condition flags of a container (`containerFlags`) and the lookups they read
-//! (`containerLookups`): the badges of `docs/design_system/components/badges.md` that apply to
+//! (`containerLookups`): the badges of `docs/features/ui/visual/badges.md` that apply to
 //! a container record. Image drift and rollback belong to the owning Swarm service.
 
 use std::collections::{BTreeMap, HashMap};

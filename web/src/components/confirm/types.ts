@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// The vocabulary of the one alert dialog (docs/design_system/components/layout.md § Alert dialogs).
+// The vocabulary of the one alert dialog (docs/features/ui/visual/layout.md § Alert dialogs).
 // A caller describes the action's consequence; the variant follows from that description and is
 // never chosen by where the button sits.
 

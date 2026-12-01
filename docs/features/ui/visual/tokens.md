@@ -2,12 +2,14 @@
 
 This file is the **single source of truth** for semantic token names. Frontend
 code must reference tokens only — never hard-coded hex values. Both naming
-conventions resolve to the same `colors_and_type.css` value via the aliases in
-§2d of that file.
+conventions resolve to the same value via the aliases in
+`web/src/styles/tokens.css`, the one file that defines the tokens. The rules for
+using a token, and for adding one, are in
+[foundations.md](foundations.md#token-rules).
 
 > **Theme switching:** apply `data-theme="light"` on the root element for the
 > paper theme. Dark is the default (`:root`). See
-> [theming-and-i18n.md](../features/ui/theming-and-i18n.md) for the theme
+> [theming-and-i18n.md](../theming-and-i18n.md) for the theme
 > selector behavior and user-preference persistence contract.
 
 ---
@@ -65,7 +67,7 @@ Aliased by convention for frontend code:
 | --- | --- | --- |
 | `action.primary` | `--primary` | Primary buttons, focus ring, live dots |
 | `action.danger` | `--danger` | Destructive action buttons |
-| `action.disabled` | `--fg-faint` + 0.45 opacity | Disabled controls |
+| `action.disabled` | `--fg-faint` + 0.45 opacity (0.4 on `.iconact` / `.cardact`) | Disabled controls |
 
 Primary family tokens: `--primary` / `--primary-hover` / `--primary-active` /
 `--primary-fg` / `--primary-bg` / `--primary-border`.
@@ -89,9 +91,8 @@ colour at ~55% alpha against any surface.
 
 ## Operational tokens
 
-Defined in `colors_and_type.css` §2c. Used by
-[components/badges.md](components/badges.md) and
-[components/states.md](components/states.md).
+Defined in `web/src/styles/tokens.css`. Used by [badges.md](badges.md) and
+[states.md](states.md).
 
 | Token | Resolves to | Meaning |
 | --- | --- | --- |
@@ -116,7 +117,7 @@ Defined in `colors_and_type.css` §2c. Used by
 
 Density is user-selectable (Settings → Appearance) and applied with
 `data-density="compact"` on the root element. Defined in
-`colors_and_type.css` §2f; comfortable is the default.
+`web/src/styles/tokens.css`; comfortable is the default.
 
 | Token | CSS variable | Comfortable | Compact | Usage |
 | --- | --- | --- | --- | --- |
@@ -126,12 +127,12 @@ Density is user-selectable (Settings → Appearance) and applied with
 
 All list tables, card grids, and timeline feeds consume density tokens. Drawers,
 modals, and the top bar are not density-sensitive (fixed sizing). See
-[theming-and-i18n.md](../features/ui/theming-and-i18n.md#density) for the
+[theming-and-i18n.md](../theming-and-i18n.md#density) for the
 Settings → Appearance selector behavior.
 
 ## Overlay & utility tokens
 
-Defined in `colors_and_type.css` §2e. One value per overlay concept — never
+Defined in `web/src/styles/tokens.css`. One value per overlay concept — never
 re-derive these locally.
 
 | Token | Usage |
@@ -141,12 +142,12 @@ re-derive these locally.
 | `--edge-shadow` | Horizontal fade under a pinned (sticky) table column |
 | `--fg-on-solid` | Foreground on a saturated solid fill (danger-solid, switch) |
 | `--danger-solid-hover` | Hover for the solid destructive button |
-| `--card-highlight` | 1px inset top light on dark cards (transparent in light theme) |
-| `--card-highlight-hover` | Hover step of the card highlight |
+| `--card-highlight` | 1px inset top light on dark cards (transparent in light theme); no component draws it today |
+| `--card-highlight-hover` | Hover step of the card highlight; no component draws it today |
 
 ## Z-scale tokens
 
-Layer order for floating chrome, defined in `colors_and_type.css` §3. Paired
+Layer order for floating chrome, defined in `web/src/styles/tokens.css`. Paired
 elements offset with `calc()` (a drawer sits at `--z-overlay - 1` so a confirm
 modal at `--z-overlay` opens above it; its scrim one step lower again).
 Single-digit intra-component stacking (sticky table headers, pinned columns)
@@ -164,7 +165,7 @@ stays raw — those are local orderings, not app layers.
 
 ## Typography tokens
 
-Defined in `colors_and_type.css` §3.
+Defined in `web/src/styles/tokens.css`.
 
 | Variable | Value | Usage |
 | --- | --- | --- |
@@ -196,7 +197,7 @@ Defined in `colors_and_type.css` §3.
 ## Runtime panel tokens
 
 The bottom-docked runtime panel's resize edge
-([panels-and-overlays.md § Resize](../features/ui/panels-and-overlays.md#resize)).
+([panels-and-overlays.md § Resize](../panels-and-overlays.md#resize)).
 Off the 4px grid on purpose: the hit area straddles the panel's top border
 evenly, and the grip is a fixed affordance width. The grip's 3px thickness is
 derived (`--panel-handle-hit` − `--space-2`), not a token of its own.
@@ -217,7 +218,7 @@ CSS cite the same numbers.
 | `panel-note` | 680px | `@container rpanel (max-width)` on the panel | The forced full-screen note drops its reason, keeping its icon and label |
 | `panel-sub` | 560px | `@container rpanel (max-width)` on the panel | The sub-line (image ref, resource kind) hides |
 | `panel-lead` | 440px | `@container rpanel (max-width)` on the panel | The header's lead icon hides and its padding tightens |
-| `mobile` | 768px | `@media (max-width)` | The panel is always full screen; its tabs take a row of their own ([viewports.md](../features/ui/viewports.md)) |
+| `mobile` | 768px | `@media (max-width)` | The panel is always full screen; its tabs take a row of their own ([viewports.md](../viewports.md)) |
 
 The panel's geometry — 380px default, 200px minimum, 240px of page, 24px
 keyboard step, and the 440px split minimum — is behaviour, not styling. It
@@ -226,9 +227,9 @@ lives as named constants in `web/src/composables/useRuntimePanelGeometry.ts`.
 ### Log colour tokens
 
 The 16 colours a log line's ANSI SGR escapes select in the Logs tab
-([logs.md](../features/observability/logs.md)). 256-colour and truecolour
+([logs.md](../../observability/logs.md)). 256-colour and truecolour
 escapes resolve to the nearest of these 16, so no other colour ever reaches the
-log view. Defined in `colors_and_type.css` §2c.
+log view. Defined in `web/src/styles/tokens.css`.
 
 The tokens are **theme-independent**: each is defined once, in the block shared
 by both themes, because they are only ever drawn on `--term-bg`, which is dark
@@ -259,13 +260,8 @@ The confirmation modal's widths and its header icon tile.
 | Token | Value | Usage |
 | --- | --- | --- |
 | `--modal-w` | 452px | The default confirmation width (`.modal`) |
-| `--modal-w-wide` | 540px | A confirmation whose body is an account — a steps list and a note — rather than a sentence (`.modal.wide` in the kit, `.confirm--wide` in the console) |
+| `--modal-w-wide` | 540px | A confirmation whose body is an account — a steps list and a note — rather than a sentence (`.confirm--wide`) |
 | `--modal-icon` | 36px | The verb icon tile in a confirmation's header (`.mi`), and the job icon tile of a maintenance row, which mirrors it |
-
-`--modal-w` and `--modal-icon` were added on the repository side, where the kit still writes 452px
-and 36px. They are listed in
-[`docs/engineering/design-system-upstream.md`](../engineering/design-system-upstream.md), so the
-next Claude Design export carries them rather than dropping them.
 
 ## Motion tokens
 
@@ -279,14 +275,15 @@ Calm and quick — no bounce, no spring:
 | `--dur-slow` | 280ms | Large panel transitions |
 
 Honour `prefers-reduced-motion` — see
-[theming-and-i18n.md](../features/ui/theming-and-i18n.md#reduced-motion) for
+[theming-and-i18n.md](../theming-and-i18n.md#reduced-motion) for
 the degradation rules.
 
 ---
 
 ## Related
 
-- [`colors_and_type.css`](colors_and_type.css) — all tokens defined here.
-- [Badges](components/badges.md) — how operational tokens render as components.
-- [States](components/states.md) — skeleton, empty, error visual patterns.
-- [Theming and i18n](../features/ui/theming-and-i18n.md) — theme selector behavior, i18n.
+- `web/src/styles/tokens.css` — all tokens defined here.
+- [Foundations](foundations.md) — how the tokens are used, and how one is added.
+- [Badges](badges.md) — how operational tokens render as components.
+- [States](states.md) — skeleton, empty, error visual patterns.
+- [Theming and i18n](../theming-and-i18n.md) — theme selector behavior, i18n.

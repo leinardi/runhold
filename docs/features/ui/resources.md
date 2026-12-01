@@ -7,8 +7,8 @@
 > [`ui_kits/console/Resources.jsx`](../../design_system/ui_kits/console/Resources.jsx).
 >
 > **Visual contracts:**
-> layout → [`components/layout.md`](../../design_system/components/layout.md),
-> states → [`components/states.md`](../../design_system/components/states.md).
+> layout → [`visual/layout.md`](visual/layout.md),
+> states → [`visual/states.md`](visual/states.md).
 
 ---
 
@@ -35,7 +35,7 @@ tooltip when the resource is still in use.
 > A decided "in use" disables Remove, and the tooltip names the consumers. Otherwise Remove opens
 > the dangerous-action preflight: when the consumers are unknown, or the driver or scope is one
 > Runhold does not support removing, its Blocked? verdict states the reason and no override is
-> offered (see [Alert dialogs](../../design_system/components/layout.md#alert-dialogs)).
+> offered (see [Alert dialogs](visual/layout.md#alert-dialogs)).
 
 A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks
 *inside* the preflight, where an admin can read what they would be overriding and turn on an
@@ -49,7 +49,8 @@ removed on one node — and another node may hold a different resource of the sa
 ## Filter Bar
 
 Each resource tab has its own filter bar, built from the same four control roles every list view
-uses (see the **Filter bar** spec card). Resources needs only two of them — a search and
+uses (see [Filter-bar controls](visual/badges.md#filter-bar-controls)). Resources needs only two of
+them — a search and
 independent boolean toggles — because its tabs already carry the axis a quick-filter group would.
 The search, the toggles and the column sort live in the URL, the tab in its path
 ([List state in the URL](navigation.md#list-state-in-the-url)); a toggle the tab never shows is

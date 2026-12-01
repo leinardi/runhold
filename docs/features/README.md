@@ -58,12 +58,16 @@ is in the [roadmap](roadmap.md) (§16.8, §16.9).
 - **Per-browser log stream routing.** `logs.chunk` and `logs.end` go out on the shared event bus,
   so every connected browser receives every stream's frames and discards the ones it has no
   handler for. Nothing leaks across roles, but the fan-out costs every browser.
-- **Workload card Restart.** It dispatches on click; the prototype confirms first, as Workload
-  Detail does.
-- **Scan Run now.** It still opens a confirm; the prototype runs a scan immediately.
 - **Job detail policy-exclusion count.** Scope & targets does not count the pinned and
   monitor-only workloads it skips, and Last run cannot collapse up-to-date targets until the run
   report marks them structurally.
+- **Update badge colours.** [Badges](ui/visual/badges.md#update-badge) make `Current` a quiet
+  neutral and `Update available` info blue; the console draws them green and amber.
+- **Failure toasts.** [Toast results](ui/notifications-and-toasts.md#toast-results) keep a failure
+  toast until it is dismissed, with `Retry` and, in [Action
+  failed](ui/error-empty-loading-states.md#action-failed), `Report`; the console dismisses it by
+  itself and offers neither. [Live regions](ui/accessibility.md#live-regions) announce a failure
+  toast assertively; the console announces every toast politely.
 
 ## Core Invariant
 

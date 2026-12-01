@@ -21,7 +21,7 @@
   QuickFilters — role 2 of the filter bar: a page's ONE exclusive axis.
 
   Segmented into a single track because that is what says "pick exactly one of these", which loose
-  chips could not once facet menus joined the same bar (docs/design_system/components/badges.md).
+  chips could not once facet menus joined the same bar (docs/features/ui/visual/badges.md).
   A radiogroup rather than a set of toggle buttons, so the axis is one tab stop and the arrow keys
   move between its values the way a radio group is expected to.
 

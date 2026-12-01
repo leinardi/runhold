@@ -8,8 +8,8 @@ current visual appearance and interaction flows. The prototype defines the curre
 behavior; these markdown specs define the durable product contract. When they disagree, reconcile
 the mismatch before implementation rather than letting either source drift silently.
 
-**Visual foundations:** [`docs/design_system/`](../../design_system/README.md) — tokens, component
-contracts, brand assets, preview cards.
+**Visual rules:** [`visual/`](visual/foundations.md) — foundations, tokens and component contracts.
+**Copy:** [Content](content.md).
 
 **Screenshots:** the committed screenshots under `docs/design_system/screenshots/` are not kept in
 sync with every change to tokens, component contracts, preview cards, UI-kit screens or copy before
@@ -19,7 +19,7 @@ the first public release. Regenerate them with `make docs-screenshots` only when
 Each `ui/<entity>.md` page ends with a "Data fields" reference that points to the corresponding
 `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers
 live here, not in `observability/`. Visual rules (colours, tokens, badge anatomy, skeleton patterns)
-live in `docs/design_system/`.
+live in `visual/`.
 
 Runhold should use an object-centric, context-preserving UI. It should not separate monitoring from
 operations into unrelated feature pages.
@@ -35,6 +35,16 @@ Foundations:
 - [UX philosophy](philosophy.md)
 - [Navigation and layout](navigation.md)
 - [Viewports and responsive design](viewports.md)
+- [Content](content.md)
+
+Visual rules:
+
+- [Foundations](visual/foundations.md)
+- [Tokens](visual/tokens.md)
+- [Badges](visual/badges.md)
+- [Iconography](visual/iconography.md)
+- [Layout](visual/layout.md)
+- [States](visual/states.md)
 
 Surfaces:
 
@@ -119,6 +129,4 @@ Settings
 - [Image intelligence](../images.md)
 - [Maintenance](../maintenance.md)
 - [Technical stack frontend design](../technical-stack/frontend.md)
-- [Design system](../../design_system/README.md)
-- [Token reference](../../design_system/tokens.md)
-- [Component visual contracts](../../design_system/components/)
+- [Design export audit](../../engineering/design-export-audit.md)

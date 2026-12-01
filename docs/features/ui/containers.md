@@ -9,9 +9,9 @@
 > [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
 >
 > **Visual contracts:**
-> badges → [`components/badges.md`](../../design_system/components/badges.md),
-> states → [`components/states.md`](../../design_system/components/states.md),
-> layout → [`components/layout.md`](../../design_system/components/layout.md).
+> badges → [`visual/badges.md`](visual/badges.md),
+> states → [`visual/states.md`](visual/states.md),
+> layout → [`visual/layout.md`](visual/layout.md).
 
 ---
 
@@ -43,8 +43,8 @@ Container cards are instance-scoped, not application-scoped. The page subtitle i
 Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces
 ```
 
-The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(340px, 1fr))`) as
-Workloads, with `.ccard` cards.
+The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(min(340px, 100%),
+1fr))`) as Workloads, with `.ccard` cards.
 
 `.ccard` anatomy (top to bottom):
 
@@ -98,8 +98,9 @@ Action behavior:
 ### Filter Bar
 
 A shared filter bar sits above the grid — the same bar every list view uses, with the four control
-roles in their fixed order (see the **Filter bar** spec card). The bar's search, filters and sort
-live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
+roles in their fixed order (see [Filter-bar controls](visual/badges.md#filter-bar-controls)). The
+bar's search, filters and sort live in the URL ([List state in the
+URL](navigation.md#list-state-in-the-url)).
 
 ```text
 [ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ⇅ Attention first ▾   ✕ Clear filters   71 of 83
@@ -118,7 +119,8 @@ live in the URL ([List state in the URL](navigation.md#list-state-in-the-url)).
   the chip stays selected.
 - **Sort** (tail, v0.8) — `Attention first` (default) / Name A–Z / Workload / Node / Restarts
   high–low / Newest first. Presentation order, not narrowing: it renders in the tail, takes no
-  active highlight, and **Clear filters does not reset it** (see the **Filter bar** spec card).
+  active highlight, and **Clear filters does not reset it** (see [Filter-bar
+  controls](visual/badges.md#filter-bar-controls)).
   Attention tiers, coarse buckets with name as the tiebreak: `failed` → a restart count above
   zero, an unhealthy probe, or a stale reading → `pending` or `restarting` → everything else. The
   tier follows the card's badge, which reads the container (D-6) in a fixed order where a failure
@@ -383,4 +385,4 @@ intentionally left to the design pass.
 - [Container observability](../observability/containers.md)
 - [Swarm reconciliation](../edge-cases.md#1511-swarm-reconciliation)
 - [Viewports](viewports.md)
-- [Badge visual contracts](../../design_system/components/badges.md)
+- [Badge visual contracts](visual/badges.md)

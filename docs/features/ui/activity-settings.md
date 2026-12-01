@@ -9,8 +9,8 @@
 > [`ui_kits/console/Settings.jsx`](../../design_system/ui_kits/console/Settings.jsx).
 >
 > **Visual contracts:**
-> layout → [`components/layout.md`](../../design_system/components/layout.md),
-> states → [`components/states.md`](../../design_system/components/states.md).
+> layout → [`visual/layout.md`](visual/layout.md),
+> states → [`visual/states.md`](visual/states.md).
 
 ---
 
@@ -23,10 +23,11 @@ every event the current filters and search match, through `GET /api/audit/export
 filtered log, not the pages loaded so far. CSV is one row per event with the structured outcome as
 a JSON cell; NDJSON is one audit event object per line, the shape `GET /api/audit` returns.
 
-A filter bar sits above the results — the same bar every list view uses (see the **Filter bar**
-spec card). The audit log has no single exclusive axis, so it uses the search and six facet menus
-rather than a quick-filter group. The search, the facets, the run scope and the order live in the
-URL ([List state in the URL](navigation.md#list-state-in-the-url)):
+A filter bar sits above the results — the same bar every list view uses (see [Filter-bar
+controls](visual/badges.md#filter-bar-controls)). The audit log has no single exclusive axis, so it
+uses the search and six facet menus rather than a quick-filter group. The search, the facets, the
+run scope and the order live in the URL ([List state in the
+URL](navigation.md#list-state-in-the-url)):
 
 ```text
 [ 🔍 Search… ✕ ]  │  [All resources ▾] [All nodes ▾] [All action types ▾] [All results ▾] [All triggers ▾] [Any time ▾]     ✕ Clear filters   40 of 312 events
@@ -103,6 +104,9 @@ The names the controller records — historical ones included — are the API's 
 equal to the controller's `audit::ACTIONS` by a parity test, and the console's icon map is typed by
 that enum: an action without an icon fails the build rather than rendering as a dot. Only an action
 newer than the console falls back to the neutral dot.
+
+The icon takes its result's colour, and the result's name is its accessible name. An `indeterminate`
+result is neutral, never amber: it is an absence of knowledge, not a degraded outcome.
 
 | Action(s) | Icon | Notes |
 | --- | --- | --- |
@@ -257,9 +261,8 @@ unreachable for a value an operator wants to paste into a terminal, and a hover-
 would hide the diagnostic from keyboard users. Messages are reported **verbatim, never rewritten** —
 the exact text is the diagnostic.
 
-The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold
-this section configures is the one Nodes renders — the same single-source rule that applies to the
-disk-pressure verdict.
+The section has no control for the heartbeat threshold that turns an agent Offline. The controller
+decides the status, so this section and Nodes render the same verdict.
 
 **Revoke** is the one action this section carries, admin-only and behind the [dangerous-action
 preflight](actions-and-edge-cases.md#dangerous-action-preflight). The confirmation names the host,
@@ -285,7 +288,7 @@ has no node, so Nodes is unaffected — which is again why this surface exists s
 ships the section offers no enrolment affordance rather than carrying a button that does nothing;
 revoke, which needs no new flow, is live.
 
-Every section renders its real content in both the kit and the product; none is a placeholder.
+Every section renders its real content; none is a placeholder.
 Empty states follow [Error, empty, and loading states](error-empty-loading-states.md).
 
 At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a

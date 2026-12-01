@@ -9,7 +9,7 @@ and the value will recur across surfaces. For a one-off surface, compose existin
 
 1. Add the CSS custom property to `docs/design_system/colors_and_type.css` with dark (`:root`) and
    light (`[data-theme="light"]`) values.
-2. Add a row to the matching table in `docs/design_system/tokens.md`.
+2. Add a row to the matching table in `docs/features/ui/visual/tokens.md`.
 3. Mirror the token in `web/src/styles/tokens.css` (sections 2a/2b for theme tokens; section 7 if it
    maps to a shadcn-vue slot like `--background`, `--border`, etc.).
 4. Use a semantic name (`--surface-glass`, `--agent-degraded-fg`), never a visual one

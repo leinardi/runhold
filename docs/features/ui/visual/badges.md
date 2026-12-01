@@ -4,15 +4,15 @@ This file owns the **visual specification** for all badge and pill components.
 Behavior (when they appear, what actions they block) lives in the linked
 `docs/features/ui/` pages.
 
-Prototype implementation: [`ui_kits/console/common.jsx`](../ui_kits/console/common.jsx) —
-`<Pill>`, `<StatusBadge>`, `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`.
-Canonical CSS: [`ui_kits/console/badges.css`](../ui_kits/console/badges.css) — one
-definition shared by the console kit and every preview spec card.
+Implementation: `web/src/styles/badges.css` and the components `StatusBadge`, `UpdateBadge`,
+`ReleaseBadge`, `AgentPill`, `ConditionBadge`, `TypeChip` and `StaleMarker` in
+`web/src/components/`. A glyph's size (11–15px) is part of a badge's anatomy, not a step of the
+spacing scale.
 
 > **Colour is never the only signal.** Every badge pairs a colour token with
 > a text label and, where space allows, an icon glyph. This is mandatory for
 > WCAG AA accessibility. See
-> [accessibility.md](../../features/ui/accessibility.md).
+> [accessibility.md](../accessibility.md).
 
 ---
 
@@ -46,8 +46,8 @@ never colour alone.
 
 The compact form — a coloured dot + short text label — is the **status pill**
 for glanceable contexts (node cards, sidebar badge). The running dot pulses
-softly at `--dur-slow` using a fade-in/out keyframe at 50% opacity minimum;
-honour `prefers-reduced-motion` by removing the animation.
+softly: a ring in the badge's own status colour (`currentColor`) grows and
+fades every 1.9s; honour `prefers-reduced-motion` by removing the animation.
 
 Anatomy (`.sbadge` in badges.css): `border-radius: --radius-full`, height 22px,
 inline-flex, icon 13px at `currentColor`, label in `--font-cond --text-micro 600`
@@ -74,16 +74,15 @@ Each label carries a tooltip stating exactly what Runhold will or won't do.
 > the violet `--release` family is for release-awareness pills/banners; in the
 > update column the outcome is "Runhold will not act", which reads neutral.
 
-When the owning agent is offline, the badge is greyed **as an effect**
-(`opacity 0.5 + grayscale(0.5)` — `.is-stale`, not a palette token) with a
-tooltip: *"Agent offline — this is registry data and may be stale."*
+When the owning agent is offline, the badge is greyed (no fill, `--border-default` border,
+`--fg-faint` text) with a tooltip: *"Agent offline — this is registry data and may be stale."*
 
 ## Condition badges
 
 A fixed vocabulary of **operational tags** describing a current runtime
 condition. They are lower-key than the headline status pill — a rounded pill in
 condensed caps with an icon — and use the badge tokens defined in
-[`tokens.md`](../tokens.md#operational-tokens). They appear alongside (never
+[`tokens.md`](tokens.md#operational-tokens). They appear alongside (never
 instead of) the status badge.
 
 > **Retired:** `manual-runtime-action`. A past operator action (restart /
@@ -129,10 +128,10 @@ card header, node detail header, and node-scoped summary tiles.
 
 **Offline stays in the amber/attention family — not red.** Offline is
 distinguished from Degraded solely by the **hollow ring dot** and its label;
-hue is identical. See [nodes.md — Agent Status](../../features/ui/nodes.md#agent-status)
+hue is identical. See [nodes.md — Agent Status](../nodes.md#agent-status)
 for the behavioral matrix.
 
-The Online dot pulses identically to the Running status dot. Honour
+The Online dot pulses by fading to 0.4 opacity over 2s. Honour
 `prefers-reduced-motion`.
 
 ## Release badge
@@ -161,8 +160,7 @@ colour means "there is something newer", never "something is wrong".
 ## Filter-bar controls
 
 The filter bar has **four control roles in a fixed order**, and a page uses only
-the ones it needs — never a fifth. See the [Filter bar](../preview/filter-bar.html)
-spec card.
+the ones it needs — never a fifth.
 
 1. **Search** — free text over the row's identifying fields. Always leftmost.
 2. **Quick filters** (`.fb-seg` + `.seg[role=radio]`) — the page's **one
@@ -182,8 +180,11 @@ spec card.
    "Check failed"). Stays a loose chip precisely because it is *not* part of an
    axis.
 
-**Tail** — `Clear filters` appears the moment any control leaves its default,
-then the `X of Y` tally. Both pinned right and kept together when the bar wraps.
+**Tail** — the sort chip, then `Clear filters` the moment any control leaves its
+default, then the `X of Y` tally. All pinned right and kept together when the bar
+wraps. The sort chip is presentation order, not a fifth role: it carries no selected
+treatment, since a sort is always set, and `Clear filters` does not reset it
+([workloads.md § Sort](../workloads.md#sort-v08)).
 
 ## Type chip
 
@@ -200,8 +201,8 @@ When the controller hasn't heard from an agent within its heartbeat window,
 affected rows get a small `stale` marker.
 
 Token: `--stale` fg / `--stale-bg` / `--stale-border`. Same amber family as warn.
-Anatomy: small pill (same condensed caps style as condition badges), with a tooltip
-naming the last-contact time.
+Anatomy: small pill (same condensed caps style as condition badges, 18px high), with a
+`clock-alert` icon (11px, stroke 2) and a tooltip naming how long ago the last contact was.
 
 **Never silently hide stale rows.** Operators must know when data is lagging.
 See [states.md — Stale data](states.md#stale-data) for the rendering context.
@@ -210,13 +211,7 @@ See [states.md — Stale data](states.md#stale-data) for the rendering context.
 
 ## Related
 
-- [Token reference](../tokens.md)
-- [Prototype: `common.jsx`](../ui_kits/console/common.jsx)
-- [Preview: `status-badges.html`](../preview/status-badges.html)
-- [Preview: `update-badges.html`](../preview/update-badges.html)
-- [Preview: `filter-bar.html`](../preview/filter-bar.html)
-- [Preview: `drift-badges.html`](../preview/drift-badges.html)
-- [Preview: `agent-status.html`](../preview/agent-status.html)
-- [Preview: `status-pills.html`](../preview/status-pills.html)
-- [Nodes — Agent status](../../features/ui/nodes.md#agent-status)
-- [Accessibility](../../features/ui/accessibility.md#status-colours-and-badges)
+- [Token reference](tokens.md)
+- [Foundations](foundations.md)
+- [Nodes — Agent status](../nodes.md#agent-status)
+- [Accessibility](../accessibility.md#status-colours-and-badges)

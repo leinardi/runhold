@@ -51,7 +51,7 @@ describe('ActionBtn blocked state', () => {
   })
 
   // aria-disabled rather than disabled, so the control keeps its place in the tab order and
-  // the reason tooltip stays reachable by keyboard (components/states.md).
+  // the reason tooltip stays reachable by keyboard (visual/states.md).
   it('leaves a blocked action focusable', () => {
     expect(mountBtn({ disabled: true }).find('button').attributes('disabled')).toBeUndefined()
   })

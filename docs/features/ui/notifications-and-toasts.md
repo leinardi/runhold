@@ -7,7 +7,7 @@ conditions), and inline indicators (in-context action progress). They are distin
 conditions stay visible while routine confirmations stay out of the way.
 
 Visual contracts (colours, tokens, anatomy):
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
+[`docs/features/ui/visual/states.md`](visual/states.md#toasts).
 
 ## Toast Results
 
@@ -63,7 +63,8 @@ condition resolves:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-Banners use the assertive live region.
+The connection-lost and agent-offline banners use the assertive live region. The strip that says
+live updates are paused is a warning and uses the polite one.
 
 ## Inline Indicators
 
@@ -75,16 +76,17 @@ the Image panel and the user navigates away mid-run).
 
 ## Severity, Colour, and Icons
 
-The same severity vocabulary applies across toasts, banners, and status badges. Visual contract and
+The same severity vocabulary applies across toasts, inline indicators and status badges; a banner's
+live region is the one [Banners](#banners) gives it. Visual contract and
 token table:
-[`docs/design_system/components/states.md`](../../design_system/components/states.md#banners).
+[`docs/features/ui/visual/states.md`](visual/states.md#banners).
 
 | Severity | Icon | Live region |
 | --- | --- | --- |
 | Info | `info` | polite |
 | Success | `circle-check` | polite |
 | Warning | `triangle-alert` | polite |
-| Error | `circle-x` | assertive |
+| Error | `octagon-x` on a toast, `circle-x` elsewhere | assertive |
 
 Colour must never be the only carrier of severity — icon + text are always present (see
 [Accessibility](accessibility.md#status-colours-and-badges)).
@@ -102,4 +104,4 @@ only; webhook content and routing live with the notifications backend documentat
 - [Accessibility](accessibility.md)
 - [Theming and i18n](theming-and-i18n.md)
 - [Notifications backend](../notifications.md)
-- [States visual contracts](../../design_system/components/states.md)
+- [States visual contracts](visual/states.md)

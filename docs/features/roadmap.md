@@ -42,7 +42,7 @@
   [UI — Dashboard](ui/dashboard.md).
 - Workloads abstraction page (Swarm service + standalone container grouping; Compose grouping
   deferred to v0.6). See [UI — Workloads](ui/workloads.md). The Workloads card renders
-  prototype-faithful placeholders for cpu, node chips (task-join), drift badges, and update-policy
+  placeholders for cpu, node chips (task-join), drift badges, and update-policy
   pills that become live in later milestones. The "Updates available" filter chip is wired now and
   reports 0 until v0.2.
 - Containers page.
@@ -214,7 +214,7 @@ Features:
   notifications).
 - Runtime drift badges: `image-digest-drift`, `rollback-detected`, `unmanaged-resource`,
   `orphaned-compose-container`, `agent-offline`. `manual-runtime-action` is retired per
-  [Badges](../design_system/components/badges.md) — never implemented. See
+  [Badges](ui/visual/badges.md) — never implemented. See
   [Observability — Services](observability/services.md).
 - Live Docker event stream (`/api/stream/events` WebSocket).
 - Prometheus metrics endpoint.

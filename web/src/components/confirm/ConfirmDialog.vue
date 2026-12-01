@@ -18,7 +18,7 @@
   -->
 
 <!--
-  The one alert dialog (components/layout.md § Alert dialogs; the kit's ConfirmModal in
+  The one alert dialog (visual/layout.md § Alert dialogs; the kit's ConfirmModal in
   ui_kits/console/Overlays.jsx). Slot order is fixed: header → preflight → steps → note → scope →
   footer, and the variant follows from what the caller passes, never from where the button sits.
 

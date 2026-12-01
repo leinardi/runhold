@@ -23,7 +23,7 @@
   Informational in its entirety (principles.md § 2.4): adopting a release means editing a declared
   image reference, which is the deployment's change to make, so this badge offers nothing to click.
   It wears the violet --release family and NEVER amber — a newly published tag is awareness, not a
-  warning (docs/design_system/components/badges.md).
+  warning (docs/features/ui/visual/badges.md).
 
   It sits BESIDE the update badge rather than replacing it: `updateState` is what Runhold may do to
   the declared reference, `release` is only what upstream published. The one exception is a

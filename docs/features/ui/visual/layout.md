@@ -2,17 +2,14 @@
 
 Visual specification for the app shell, named layout grids, breakpoints, and
 reflow rules. Behavioral rules (navigation items, attention counts, topbar
-contract) live in [navigation.md](../../features/ui/navigation.md) and
-[viewports.md](../../features/ui/viewports.md).
+contract) live in [navigation.md](../navigation.md) and
+[viewports.md](../viewports.md).
 
-Prototype implementation:
+Implementation:
 
-- [`ui_kits/console/Shell.jsx`](../ui_kits/console/Shell.jsx) — `<Sidebar>`, `<Topbar>`
-- [`ui_kits/console/App.jsx`](../ui_kits/console/App.jsx) — global shell, banners, routing
-- [`ui_kits/console/console.css`](../ui_kits/console/console.css) — `.shell`, `.sidebar`,
-  `.content`, `.detail-grid`, `.tbl.flip`, `.cardgrid`, and all grid helpers
-- [`ui_kits/console/tables.css`](../ui_kits/console/tables.css) — the canonical `.tbl`
-  data-table contract (density-aware cells, sortable headers, pager footer)
+- `web/src/layouts/` — `AppShell.vue`, `Sidebar.vue`, `Topbar.vue`, the banners
+- `web/src/styles/tables.css` — the `.tbl` data-table contract (density-aware cells, sortable
+  headers, pager footer); `web/src/styles/dialog.css` — the alert dialog
 
 ---
 
@@ -23,7 +20,7 @@ content column.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar: health | search/palette | theme | user│
+│ 236px sidebar   │ health | search/palette | refresh | theme | user│
 ├─────────────────┼──────────────────────────────────────────────── │
 │  [logo]         │ Agent-offline banner (when applicable)         │
 │                 ├────────────────────────────────────────────────┤
@@ -46,8 +43,8 @@ Sidebar contents (top → bottom):
 2. Vertical nav list — 8 items, `role="navigation"`, labelled `Main`.
 3. Keyboard shortcut hint pinned at bottom.
 
-Topbar holds four elements: controller health indicator, search/palette trigger, quick theme cycle,
-user chip. See [navigation.md — Top Bar](../../features/ui/navigation.md#top-bar).
+Topbar holds five elements: controller health indicator, search/palette trigger, refresh, quick
+theme cycle, user chip. See [navigation.md — Top Bar](../navigation.md#top-bar).
 
 The agent-offline banner renders **below** the topbar, full-width over the
 content column. See [states.md — Agent offline](states.md#agent-offline).
@@ -86,22 +83,22 @@ hover/drag, a 36px `--border-strong` grip at rest. `.drawer-h` is a
 `container-type: inline-size` header — title/sub-line ellipsize, and the reason
 chip, sub-line and lead icon drop out in that order as the panel narrows, so the
 controls cluster never leaves the edge. Behavioral spec:
-[panels-and-overlays.md](../../features/ui/panels-and-overlays.md#runtime-panel-bottom-dock).
+[panels-and-overlays.md](../panels-and-overlays.md#runtime-panel-bottom-dock).
 
 ## Named layout grids
 
 | Grid | Desktop columns | At ≤ 1024 px |
 | --- | --- | --- |
-| `.detail-grid` | `1fr 320px` | Single column |
+| `.wd-grid` (Workload, Container and Job Detail) | 12 columns; each section spans some | Single column |
+| `.detail-grid` (Node Detail) | `1fr 320px` | Single column |
 | `.settings-grid` | `232px 1fr` | Single column; left rail becomes a horizontally-wrapping row of buttons |
-| `.nd-grid` (Node Detail summary tiles) | 4 columns | 2 columns |
-| `.cardgrid` (Workloads, Containers) | `repeat(auto-fill, minmax(340px, 1fr))` | Breakpoint-free reflow |
-| `.cardgrid.narrow` (Nodes) | `repeat(auto-fill, minmax(300px, 1fr))` | Breakpoint-free reflow |
+| `.nd-grid` (Node Detail summary tiles) | 5 columns | 2 columns |
+| `.cardgrid` (Workloads, Containers, Nodes) | `repeat(auto-fill, minmax(min(340px, 100%), 1fr))` | Breakpoint-free reflow |
 
-`.detail-grid` is the canonical resource detail layout: left column (main) +
-320px right sidebar. Used by Workload Detail, Node Detail, Container Detail,
-and all future detail views. See
-[philosophy.md — Resource Detail Pattern](../../features/ui/philosophy.md#resource-detail-pattern).
+`.wd-grid` is the canonical resource detail layout: a 12-column grid of titled
+sections. Node Detail keeps `.detail-grid`, a main column and a 320px right
+sidebar. See
+[philosophy.md — Resource Detail Pattern](../philosophy.md#resource-detail-pattern).
 
 ## Workload card (`.wcard`) anatomy
 
@@ -123,18 +120,18 @@ Card grid items replace table rows on the primary lists. `.wcard` layout:
 ```
 
 Token details: `--surface-2` background, `1px --border-subtle`, `--radius-lg`,
-`--shadow-sm` at most. Hover: `--surface-3` background, cursor `pointer`, 1px
-`--border-default`. No coloured left-border accent. No glow.
+no shadow at rest. Hover: `--surface-1` background, cursor `pointer`, 1px
+`--border-default`, `--shadow-sm`. No coloured left-border accent. No glow.
 
-See [`preview/workload-card.html`](../preview/workload-card.html) for the spec
-card and [`ui_kits/console/Workloads.jsx`](../ui_kits/console/Workloads.jsx) for the
-prototype implementation.
+The workload name is the primary identifier: the project before it is recessive, and
+is cut before the name is. A card's position in the grid agrees with the badges it
+shows ([workloads.md § Attention tiers](../workloads.md#attention-tiers)).
 
 ## Tables (`.tbl`)
 
 Hairline row separators (`1px --border-subtle`), tabular-num columns, sticky
 `<thead>`, no zebra striping (calm), right-aligned numeric columns. The
-canonical contract lives in `ui_kits/console/tables.css`; cell padding
+implementation is `web/src/styles/tables.css`; cell padding
 consumes `--density-cell-padding-y`, and row hover/pointer is **opt-in** via
 `.rowlink` so the affordance always matches behaviour.
 
@@ -151,7 +148,7 @@ groups the buttons to the right and suppresses the printed label.
 The whole `th` content is one button; `aria-sort` lives on the `th`. Unsorted
 columns keep a faint `arrow-up-down` glyph visible and strengthen it on
 hover/focus; the active sort glyph is the only `--primary` element in the header. Cycle: unsorted →
-ascending → descending → unsorted. Spec card: `preview/sortable-header.html`.
+ascending → descending → unsorted.
 
 ### Pagination (`.pager`)
 
@@ -159,14 +156,21 @@ Bounded result sets page with a mono tabular range label (`1–50 of 1,204`) +
 prev/next `.iconact` controls. Log-style streams use `.pager.stream`: a
 centered *Load older* ghost button grows the list (rows are never replaced),
 loading shows the slim `.progress-top` bar — never a spinner — and the end of
-the stream is an explicit `.pg-end` “Beginning of log” marker. Spec card:
-`preview/pagination.html`.
+the stream is an explicit `.pg-end` “Beginning of log” marker.
 
 ### Timestamps (`.reltime` / `.tz-badge`)
 
-`<RelTime>` (common.jsx) renders the relative form in mono with the absolute
-form in `title=` and a machine-readable `<time datetime>`. A `.tz-badge`
-(“UTC”) sits beside timestamp-dense toolbars. Spec card: `preview/reltime.html`.
+`RelTime` renders the relative form in mono with the absolute form, in the
+viewer's zone, in `title=` and a machine-readable `<time datetime>`. It is the one
+implementation of that pair. A `.tz-badge` (“UTC”) sits beside timestamps that are UTC
+at their source: the log toolbar. See
+[Timestamp precision rules](../activity-settings.md#timestamp-precision-rules).
+
+### Disabled action tooltips in a table
+
+In a right-hand Actions column the reason tooltip anchors to the control's right edge
+and opens leftward (`.tip-end`). Centred, it would overshoot the table's scroll
+container and add an empty horizontal scroll.
 
 ## Tables → Cards (`.tbl.flip`)
 
@@ -188,7 +192,7 @@ Desktop is the implicit default (no media query). Two override breakpoints:
 | Viewport | Trigger | Key changes |
 | --- | --- | --- |
 | Desktop | default | 236px sidebar, multi-column grids, dense tables |
-| Tablet | ≤ 1024 px | Sidebar → 60px icon rail; `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 4→2 cols |
+| Tablet | ≤ 1024 px | Sidebar → 60px icon rail; `.wd-grid` / `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 5→2 cols |
 | Mobile | ≤ 768 px | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 14px |
 
 Sidebar reflow:
@@ -201,16 +205,15 @@ Sidebar reflow:
 
 ## Alert dialogs
 
-Every confirmation is ONE component — `<ConfirmModal>` in
-[`ui_kits/console/Overlays.jsx`](../ui_kits/console/Overlays.jsx), styled by
-[`ui_kits/console/dialog.css`](../ui_kits/console/dialog.css). Pick the variant by consequence,
-never by where the button sits. Spec cards: Design System → **Alert dialogs**.
+Every confirmation is ONE component — `ConfirmDialog` in `web/src/components/confirm/`, styled by
+`web/src/styles/dialog.css`. Pick the variant by consequence, never by where the button sits. Ask
+in order: does it touch running state? is anything lost? is the effect one line or several facts?
 
-| Variant | Config | Use when | Kit actions |
+| Variant | Config | Use when | Actions |
 | --- | --- | --- | --- |
 | 1 · Confirm | `kind:"primary"` | Recreates runtime state; nothing lost | Restart (workload, container), Run job now |
 | 2 · Review preflight | `kind:"primary", preflight` (+ `diff`) | Replaces running bits on the recommended path | Refresh digest |
-| 3 · Destructive confirm | `kind:"danger"` | Irreversible Runhold-side deletion, nothing running touched | Delete maintenance job |
+| 3 · Destructive confirm | `kind:"danger"` | Irreversible Runhold-side deletion, nothing running touched | None today: a job is file-defined, so nothing deletes it |
 | 4 · Destructive preflight | `kind:"danger", preflight` | Removes, replaces or halts runtime state | Remove (workload, container, network, volume, config, secret), Stop, Run prune, Force refresh |
 | 5 · Consequence list | `kind:"danger", steps, note, wide` | Withdraws trust / ends a session — effect is several facts | Revoke agent credential, End terminal session (Settings, runtime panel) |
 | 4b · Blocked | + `blocked:{reason, remedy}` [+ `override:{label, detail}`] | Preflight verdict is Yes | Remove an unused protected volume (`pg_backup_2025`) |
@@ -243,8 +246,7 @@ Copy rules:
 - Title is a question — `Verb object?`. Never "Are you sure?".
 - Header icon is the verb glyph and the confirm button repeats it (Remove = `trash-2`, never a
   generic alert triangle). Confirm label repeats the title's verb — never OK / Yes / Confirm.
-- Scope strip is always present and uses the canonical line for its target (`SCOPE_RUNTIME` /
-  `SCOPE_SWARM` / `SCOPE_RUNHOLD` in Overlays.jsx):
+- Scope strip is always present and uses the canonical line for its target:
   *"Runtime action — Runhold won't change your Compose files or IaC."* ·
   a Swarm service's *"Runtime action — Runhold won't change your service definitions, stack files
   or IaC."* · *"Runhold-side change — your Compose files, IaC and running workloads are not
@@ -254,7 +256,7 @@ Copy rules:
 - A "discouraged" steer lives in the warn note, not the body; the body stays factual.
 
 See
-[actions-and-edge-cases.md](../../features/ui/actions-and-edge-cases.md#dangerous-action-preflight)
+[actions-and-edge-cases.md](../actions-and-edge-cases.md#dangerous-action-preflight)
 for the behavioral requirements.
 
 ## Corner radii
@@ -264,7 +266,8 @@ for the behavioral requirements.
 | Buttons, inputs | `--radius-md` | 7 |
 | Cards, panels | `--radius-lg` | 10 |
 | Large containers, modals | `--radius-xl` | 14 |
-| Pills, type chips, badges | `--radius-full` | 9999 |
+| Type chips, release badges | `--radius-xs` | 3 |
+| Pills and every other badge | `--radius-full` | 9999 |
 
 ## Shadows / elevation
 
@@ -273,9 +276,9 @@ shadows. Shadows accent elevated surfaces:
 
 | Context | Token |
 | --- | --- |
-| Cards (dark mode) | `--shadow-sm` |
-| Modals, menus | `--shadow-lg` |
-| Popovers, command palette | `--shadow-pop` |
+| Cards, on hover | `--shadow-sm` |
+| Toasts, reason tooltips | `--shadow-md` |
+| Modals, menus, popovers, command palette | `--shadow-pop` |
 
 Light mode uses soft, low-alpha cool shadows; borders remain present.
 
@@ -283,8 +286,8 @@ Light mode uses soft, low-alpha cool shadows; borders remain present.
 
 Used sparingly:
 
-- Modal scrim: dark, ~55% black (defined in `colors_and_type.css`).
-- Topbar: subtle `backdrop-filter: blur(12px)` on the sticky bar.
+- Modal scrim: dark, ~55% black (`--scrim`).
+- Topbar and sticky detail band: subtle `backdrop-filter: blur(8px)`.
 - Modal scrim also gets a subtle backdrop blur.
 - Low-alpha tints for status backgrounds (badge soft-bg tokens).
 - No frosted glass for decoration.
@@ -293,12 +296,8 @@ Used sparingly:
 
 ## Related
 
-- [Token reference](../tokens.md)
-- [Preview: `spacing-scale.html`](../preview/spacing-scale.html)
-- [Preview: `radii.html`](../preview/radii.html)
-- [Preview: `elevation.html`](../preview/elevation.html)
-- [Preview: `card.css`](../preview/card.css)
-- [Prototype: `console.css`](../ui_kits/console/console.css)
-- [Navigation and layout](../../features/ui/navigation.md)
-- [Viewports](../../features/ui/viewports.md)
-- [Philosophy — Resource Detail Pattern](../../features/ui/philosophy.md#resource-detail-pattern)
+- [Token reference](tokens.md)
+- [Foundations](foundations.md)
+- [Navigation and layout](../navigation.md)
+- [Viewports](../viewports.md)
+- [Philosophy — Resource Detail Pattern](../philosophy.md#resource-detail-pattern)
