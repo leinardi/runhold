@@ -147,12 +147,12 @@ RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=lo
 # single static binary at /docker-compose. Both are pulled per-platform by BuildKit from the pinned
 # multi-arch index, so the amd64 and arm64 images each get their own architecture's build.
 ########################
-FROM docker.io/library/docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS docker-cli
+FROM docker.io/library/docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d AS docker-cli
 
 # Moving this pin is not a routine dependency bump: the Compose CLI contract this agent depends on
 # (config --hash stability and the fields it covers) is classified against this exact plugin build,
 # so a version change has to be re-validated against that harness before it ships.
-FROM docker.io/docker/compose-bin:v5.6.1@sha256:2aeaeedd4f2d8e2dcb399b2b9723bfaeb6714140cb0657897f5865960f1624ae AS compose-bin
+FROM docker.io/docker/compose-bin:v5.8.0@sha256:c9f99a4efa43ca83e5acc056da938c38504010c10a2dd804569032be5d3b0dd5 AS compose-bin
 
 ########################
 # verify: prove the pinned images contain what this image says they do
@@ -171,7 +171,7 @@ FROM docker.io/docker/compose-bin:v5.6.1@sha256:2aeaeedd4f2d8e2dcb399b2b9723bfae
 # automated dependency updates, so these are the checks standing between such an update and a
 # broken image.
 ########################
-FROM --platform=$BUILDPLATFORM docker.io/library/docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS verify
+FROM --platform=$BUILDPLATFORM docker.io/library/docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d AS verify
 
 ARG TARGETARCH
 
