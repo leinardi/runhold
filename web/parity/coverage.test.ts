@@ -155,7 +155,7 @@ interface Dataset {
 }
 
 // data.js is a browser script assigning window.DL; evaluated the same way src/demo/dataset.ts does.
-const DL = new Function(source(`${KIT}data.js`).replace('window.DL =', 'return '))() as Dataset
+const DL = new Function(source('../src/demo/data.js').replace('window.DL =', 'return '))() as Dataset
 
 describe('fixtures', () => {
   // The name a step looks a fixture up by, and the data.js records it is looked up in.

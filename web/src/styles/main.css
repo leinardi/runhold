@@ -30,6 +30,9 @@
 @import "./dialog.css";
 @import "./runtime-panel.css";
 
+/* The demo's fixtures: words in their text would otherwise generate utilities nothing uses. */
+@source not "../demo/data.js";
+
 /*
  * Expose the shadcn-vue bridge (tokens.css §7) to Tailwind v4. Without this, the color
  * utilities the vendored primitives rely on (bg-popover, bg-accent, text-muted-foreground,

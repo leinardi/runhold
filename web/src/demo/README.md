@@ -21,11 +21,11 @@ drives both through the same scenarios and holds the known differences in a ratc
 - `VITE_DEMO=1` is set by the `web-demo` Makefile target.
 - `apiFetch` in `web/src/api/client.ts` detects the flag and routes every call
   through `web/src/demo/index.ts` instead of hitting the real API.
-- The demo module reads `docs/design_system/ui_kits/console/data.js` at
-  build time via Vite's `?raw` import and adapts its shape to the real OpenAPI
+- `demoDataPlugin` (`web/vite.config.ts`) serves the dataset, `web/src/demo/data.js`, as
+  `virtual:demo-data` at build time, and the demo module adapts its shape to the real OpenAPI
   schema types.
-- The adapter only translates canonical fixture fields. Demo-only scenarios belong in
-  `data.js` so the console prototype and Vue implementation exercise the same state.
+- The adapter only translates canonical fixture fields. Demo-only scenarios belong in `data.js`.
+  Keep the console prototype's own copy of it identical, so both exercise the same state.
 - The WebSocket event stream is short-circuited (demo data is static).
 - `/api/me` returns an admin identity so confirmation and mutation flows can be exercised.
 - Mutating actions (restart, stop, delete) return an accepted stub and fire the
@@ -50,7 +50,8 @@ web/src/demo/
   adapter.ts    Public surface of the adapter (re-exports ./adapter/)
   adapter/      data.js shape → components['schemas']['X'] types, one module per resource
   problems.ts   Stand-in for the controller's problems module over the fixture dataset
-  dataset.ts    ?raw import + Function-eval of data.js
+  data.js       The fixture dataset
+  dataset.ts    Function-eval of data.js, with its types
   ids.ts        Deterministic slug → UUID-shaped IDs (FNV-32)
   time.ts       Frozen "now" + relative string → ISO-8601 converter
   README.md     This file
@@ -81,9 +82,8 @@ rather than inventing its own answer:
 
 ## Updating the dataset
 
-The dataset comes directly from `docs/design_system/ui_kits/console/data.js`.
-Edit that file, then restart the dev server — the change is picked up
-automatically (hot module reload triggers a page refresh).
+The dataset is `web/src/demo/data.js`. Edit that file, then restart the dev server — the change is
+picked up automatically (hot module reload triggers a page refresh).
 
 ## Production builds
 

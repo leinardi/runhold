@@ -17,9 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Ingests docs/design_system/ui_kits/console/data.js as a typed ES module.
-// The source file is a browser IIFE; we eval it in isolation via new Function
-// so data.js remains the single source of truth with no duplication.
+// Ingests data.js, the demo's fixture dataset, as a typed ES module.
+// The source file is a browser IIFE; we eval it in isolation via new Function.
 // `virtual:demo-data` is provided by the demoDataPlugin in vite.config.ts.
 
 import rawDataJs from 'virtual:demo-data'
@@ -31,8 +30,8 @@ import type { components } from '@/api/types.gen'
 // second shape here would be a second thing to keep true.
 export type DLRelease = components['schemas']['ReleaseInfo']
 
-// [count, human-readable size] — the design-system prototype's compact tuple form for a single
-// prune category (docs/design_system/ui_kits/console/data.js).
+// [count, human-readable size] — the dataset's compact tuple form for a single prune category
+// (data.js).
 export type DLPruneCategory = [count: number, size: string]
 
 export interface DLNodePrune {

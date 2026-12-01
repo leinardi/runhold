@@ -89,7 +89,7 @@ repos:
         entry: npm --prefix web run lint
         language: system
         pass_filenames: false
-        files: ^web/(src/.*\.(vue|ts|tsx)|parity/.*\.ts|[^/]*\.config\.ts|package(-lock)?\.json)$
+        files: ^web/(src/.*\.(vue|ts|tsx)|src/demo/data\.js|parity/.*\.ts|[^/]*\.config\.ts|package(-lock)?\.json)$
       - id: web-typecheck
         name: web typecheck
         entry: npm --prefix web run typecheck
@@ -102,7 +102,7 @@ repos:
         language: system
         pass_filenames: false
         # Not parity/: its unit tests run with the harness (npm run test:parity, make demo-parity).
-        files: ^web/src/.*\.(vue|ts|tsx)$
+        files: ^web/src/(.*\.(vue|ts|tsx)|demo/data\.js)$
       # The binary is the exact version pinned in web/package.json, resolved by npm from
       # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
       # machine-local binary would gate against findings it never reported. --no keeps npm from
