@@ -58,6 +58,10 @@ const props = withDefaults(defineProps<{
   downloadName: string
   // A stream with no time window (an agent's own logs) shows no range picker.
   showRange?: boolean
+  // The bounded window the stream covers, named by an empty view; null for none or all time.
+  logsRangeLabel?: string | null
+  // The stream follows with no end, so an empty view may promise new lines.
+  logsFollowsOpen?: boolean
   // A service's tasks, for the source selector; a target with none never shows it.
   sources?: LogSource[]
   sourcesLoading?: boolean
@@ -65,6 +69,8 @@ const props = withDefaults(defineProps<{
   showSourceSelector?: boolean
 }>(), {
   showRange: true,
+  logsRangeLabel: null,
+  logsFollowsOpen: false,
   sources: () => [],
   sourcesLoading: false,
   sourcesError: null,
@@ -203,6 +209,8 @@ function downloadLogs() {
       :end-message="logsEndMessage"
       :end-reason="logsEndReason"
       :format-log-line-prefix="formatLogLinePrefix"
+      :range-label="logsRangeLabel"
+      :follows-open="logsFollowsOpen"
     />
   </section>
 </template>

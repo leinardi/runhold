@@ -52,11 +52,30 @@ const props = defineProps<{
   endReason: string | null
   // Task prefix, timestamp and stream: what a line shows before its own coloured text.
   formatLogLinePrefix: (line: LogLine) => string
+  // The time window the stream was asked for, when it has one: an empty view names it, since a
+  // quiet container is the usual reason, rather than reading as a stream still starting.
+  rangeLabel?: string | null
+  // The stream follows with no end, so new lines can still arrive. A bounded window or Live tail
+  // off only delivers what it holds.
+  followsOpen?: boolean
 }>()
 
 const { t } = useI18n()
 
 const view = ref<HTMLElement | null>(null)
+
+// What an empty view says before the stream ends. Nothing reports when the history has all
+// arrived, so it claims only that no line has come yet, and promises new ones only when the stream
+// follows without an end.
+const emptyText = computed(() => {
+  if (props.rangeLabel) {
+    return props.followsOpen
+      ? t('drawer.logs.noneYetInRangeFollowing', { range: props.rangeLabel })
+      : t('drawer.logs.noneYetInRange', { range: props.rangeLabel })
+  }
+
+  return props.followsOpen ? t('drawer.logs.waiting') : t('drawer.logs.noneYet')
+})
 
 // The stream's end lands at the live edge like a line does. A restart is the moment it starts
 // loading again.
@@ -190,7 +209,7 @@ function unsupportedText(): string {
       v-else
       class="runtime-state logs-empty"
     >
-      {{ t('drawer.logs.waiting') }}
+      {{ emptyText }}
     </div>
   </div>
 </template>

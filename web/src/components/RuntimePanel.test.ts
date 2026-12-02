@@ -294,6 +294,26 @@ describe('RuntimePanel logs', () => {
     })
   })
 
+  // Only a stream that follows with no end can bring new lines, so only it may promise them.
+  it('tells the logs view which streams follow with no end', async () => {
+    const wrapper = await mountLogsDrawer()
+    const followsOpen = () => wrapper.findComponent({ name: 'LogsTab' }).props('logsFollowsOpen')
+    expect(followsOpen()).toBe(true)
+
+    const from = new Date('2026-01-01T00:00:00Z')
+    const to = new Date('2026-01-01T01:00:00Z')
+    wrapper.findComponent({ name: 'RangePicker' }).vm.$emit('change', { from, to }, null)
+    await flushPromises()
+    expect(followsOpen()).toBe(false)
+
+    wrapper.findComponent({ name: 'RangePicker' }).vm.$emit('change', null, null)
+    await flushPromises()
+    expect(followsOpen()).toBe(true)
+
+    await toggleLiveTail(wrapper)
+    expect(followsOpen()).toBe(false)
+  })
+
   it('sends neither since nor until for all time', async () => {
     const wrapper = await mountLogsDrawer()
 

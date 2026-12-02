@@ -43,6 +43,7 @@ function mountBody(highlight = '', prefix = '') {
       endMessage: null,
       endReason: null,
       formatLogLinePrefix: () => prefix,
+      followsOpen: true,
     },
   })
   const view = wrapper.get('.logs-view').element as HTMLElement
@@ -79,6 +80,21 @@ describe('LogsBody', () => {
     // A search that matches nothing still says so: the lines may be there, only filtered out.
     await wrapper.setProps({ searching: true })
     expect(wrapper.text()).toContain('No log lines match your search.')
+  })
+
+  // Nothing reports when the history has all arrived, so an empty view claims only that no line has
+  // come yet. It names the window, since a quiet container is the usual reason, and promises new
+  // lines only when the stream follows without an end.
+  it.each([
+    ['Last 15 minutes', true, 'No log lines received yet for “Last 15 minutes”. New lines appear here as they are written.'],
+    ['Last 15 minutes', false, 'No log lines received yet for “Last 15 minutes”.'],
+    [null, true, 'Waiting for log lines…'],
+    [null, false, 'No log lines received yet.'],
+  ])('says an empty view for range %s, following %s, without claiming more', async (rangeLabel, followsOpen, text) => {
+    const { wrapper } = mountBody()
+    await wrapper.setProps({ lines: [], rangeLabel, followsOpen })
+
+    expect(wrapper.get('.logs-empty').text()).toBe(text)
   })
 
   it('marks the search where it matches each line', () => {
