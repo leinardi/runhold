@@ -79,15 +79,22 @@ export function useLogSources(input: {
   const { nameOf } = useNodeNames()
   const selected = ref<string>(ALL_LOG_SOURCES)
 
+  const active = computed(() => toValue(input.enabled) && !!toValue(input.serviceId))
+
   const query = useQuery({
     queryKey: computed(() => containerKeys.inventory({ serviceId: toValue(input.serviceId) ?? undefined })),
     // The filter is read from the key it was handed, so a list always lands in the entry it is for.
     queryFn: ({ signal, queryKey }) => listAllContainers(queryKey[2], signal),
-    enabled: computed(() => toValue(input.enabled) && !!toValue(input.serviceId)),
+    enabled: active,
   })
 
+  // A disabled query still hands back whatever its key holds, and with no service the key is the
+  // unfiltered inventory the Containers page caches: a container target would offer every
+  // container on the cluster as one of its tasks.
+  const data = computed(() => (active.value ? query.data.value : undefined))
+
   const sources = computed<LogSource[]>(() => (
-    [...(query.data.value?.items ?? [])]
+    [...(data.value?.items ?? [])]
       .sort(compareSources)
       .map((container) => ({ value: container.containerId, label: sourceLabel(container, nameOf.value) }))
   ))
@@ -99,7 +106,7 @@ export function useLogSources(input: {
   // Only a failure with no list to fall back on is reported: a failed refetch leaves the last good
   // list standing, and saying the list is unavailable beside it would be wrong.
   const sourcesError = computed(() => (
-    query.error.value && !query.data.value ? errorMessage(query.error.value, t('drawer.logs.sourcesError')) : null
+    active.value && query.error.value && !data.value ? errorMessage(query.error.value, t('drawer.logs.sourcesError')) : null
   ))
 
   // One instance has nothing to choose between, and the spec omits the selector for it.
@@ -110,7 +117,7 @@ export function useLogSources(input: {
   }
 
   watch(sources, (list) => {
-    if (!query.data.value || selected.value === ALL_LOG_SOURCES) return
+    if (!data.value || selected.value === ALL_LOG_SOURCES) return
     if (!list.some((source) => source.value === selected.value)) selected.value = ALL_LOG_SOURCES
   })
 
@@ -123,7 +130,9 @@ export function useLogSources(input: {
     sources,
     selected,
     selectedLabel,
-    sourcesLoading: query.isLoading,
+    // The key is shared with the Containers page while there is no service, and so is its loading
+    // state: only this target's own fetch is a reason to show the selector as loading.
+    sourcesLoading: computed(() => active.value && query.isLoading.value),
     sourcesError,
     retrySources,
     showSelector,

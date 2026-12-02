@@ -56,8 +56,12 @@ function listing(...items: Container[]) {
   return { items, total: items.length }
 }
 
-function mountSources(options: { enabled?: Ref<boolean> | boolean; serviceId?: Ref<string | null> | string } = {}) {
-  const queryClient = makeQueryClient()
+function mountSources(options: {
+  enabled?: Ref<boolean> | boolean
+  serviceId?: Ref<string | null> | string
+  queryClient?: ReturnType<typeof makeQueryClient>
+} = {}) {
+  const queryClient = options.queryClient ?? makeQueryClient()
   let result!: ReturnType<typeof useLogSources>
   mountWithQuery(
     defineComponent({
@@ -153,6 +157,42 @@ describe('useLogSources', () => {
     await flushPromises()
 
     expect(api.listAllContainers).not.toHaveBeenCalled()
+  })
+
+  // A container target has no service, and its key is the unfiltered inventory the Containers page
+  // caches: that list is not this target's tasks.
+  it.each([
+    ['with no service', { serviceId: ref(null) }],
+    ['while disabled', { enabled: false, serviceId: ref(null) }],
+  ])('offers no cached inventory as tasks %s', async (_, options) => {
+    const queryClient = makeQueryClient()
+    queryClient.setQueryData(containerKeys.inventory({}), listing(
+      task({ containerId: 'a', name: '/other.1.a' }),
+      task({ containerId: 'b', name: '/web.1.b' }),
+    ))
+    const { result } = mountSources({ ...options, queryClient })
+    await flushPromises()
+
+    expect(result.sources.value).toEqual([])
+    expect(result.showSelector.value).toBe(false)
+  })
+
+  // The same key's loading state is the Containers page's fetch, not this target's: inheriting it
+  // would show a disabled "All tasks" selector on a container's Logs tab.
+  it.each([
+    ['with no service', { serviceId: ref(null) }],
+    ['while disabled', { enabled: false, serviceId: ref(null) }],
+  ])('is not loading while another view fetches the inventory %s', async (_, options) => {
+    const queryClient = makeQueryClient()
+    void queryClient.prefetchQuery({
+      queryKey: containerKeys.inventory({}),
+      queryFn: () => new Promise<never>(() => {}),
+    })
+    const { result } = mountSources({ ...options, queryClient })
+    await flushPromises()
+
+    expect(queryClient.getQueryState(containerKeys.inventory({}))?.fetchStatus).toBe('fetching')
+    expect(result.sourcesLoading.value).toBe(false)
   })
 
   it('falls back to all tasks when a refetch no longer lists the picked container', async () => {
