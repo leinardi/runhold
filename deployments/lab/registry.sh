@@ -77,7 +77,7 @@ registry_up() {
 	ensure_image "$IMG_REGISTRY"
 	ensure_image "$IMG_ALPINE"
 	if [ "$(ownership volume "$REGISTRY_VOLUME")" = absent ]; then
-		docker volume create --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" "$REGISTRY_VOLUME" >/dev/null
+		docker volume create --label "$LAB_LABEL=$LAB_ID" "$REGISTRY_VOLUME" >/dev/null
 	fi
 	if ! registry_running_here; then
 		if [ "$(ownership container "$REGISTRY_NAME")" = mine ]; then
@@ -85,7 +85,7 @@ registry_up() {
 		fi
 		log "starting registry on 127.0.0.1:$LAB_REGISTRY_PORT"
 		docker run -d --name "$REGISTRY_NAME" \
-			--label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" "${LOG_ARGS[@]}" \
+			--label "$LAB_LABEL=$LAB_ID" "${LOG_ARGS[@]}" \
 			-p "127.0.0.1:$LAB_REGISTRY_PORT:5000" -v "$REGISTRY_VOLUME:/var/lib/registry" \
 			"$IMG_REGISTRY" >/dev/null
 	fi

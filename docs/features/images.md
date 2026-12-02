@@ -70,7 +70,6 @@ values, and policy rules.
 
 Key labels for image policy:
 
-- `runhold.managed: "true"` — opt the resource into Runhold tracking.
 - `runhold.update: "digest-refresh"` — enable same-reference image digest refresh.
 - `runhold.update: "monitor-only"` — show status but never update.
 - `runhold.scope: "<name>"` — assign to a named maintenance scope.

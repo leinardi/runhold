@@ -26,7 +26,7 @@ rhlab-exit-error rhlab-oom rhlab-start-failed rhlab-restart-exhausted rhlab-crea
 rhlab-healthy rhlab-unhealthy rhlab-health-starting rhlab-logs-chatty rhlab-logs-none rhlab-exec
 rhlab-cpu rhlab-nonroot rhlab-readonly rhlab-outdated rhlab-digest-pinned rhlab-latest
 rhlab-stale-digest rhlab-update-digest-refresh rhlab-update-monitor-only rhlab-update-disabled
-rhlab-release-check-off rhlab-labeled rhlab-protected rhlab-unmanaged"
+rhlab-release-check-off rhlab-labeled rhlab-protected"
 ORPHAN_VOLUME="rhlab-orphan-vol"
 ORPHAN_NETWORK="rhlab-orphan-net"
 
@@ -70,12 +70,12 @@ std_replace() {
 	fi
 }
 
-# std_run NAME DOCKER-RUN-ARGS...: a managed fixture with the standard labels and log caps.
+# std_run NAME DOCKER-RUN-ARGS...: a fixture with the standard labels and log caps.
 std_run() {
 	local name=$1
 	shift
 	std_replace "$name"
-	docker run -d --name "$name" --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \
+	docker run -d --name "$name" --label "$LAB_LABEL=$LAB_ID" \
 		"${LOG_ARGS[@]}" "$@" >/dev/null
 }
 
@@ -113,6 +113,9 @@ up_standalone() {
 
 	log "creating standalone fixtures"
 
+	# A fixture an earlier lab created and this one no longer does.
+	std_replace rhlab-unmanaged
+
 	# Started first so its OOM kill has happened by the time everything else is up.
 	std_run rhlab-oom --memory 16m --memory-swap 16m "$IMG_ALPINE" sh -c "$OOM_SCRIPT"
 
@@ -134,11 +137,11 @@ up_standalone() {
 		sh -c 'echo "crashing" >&2; exit 1'
 
 	std_replace rhlab-created
-	docker create --name rhlab-created --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \
+	docker create --name rhlab-created --label "$LAB_LABEL=$LAB_ID" \
 		"${LOG_ARGS[@]}" "$IMG_ALPINE" sh -c "$IDLE_SCRIPT" >/dev/null
 
 	std_replace rhlab-start-failed
-	docker create --name rhlab-start-failed --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \
+	docker create --name rhlab-start-failed --label "$LAB_LABEL=$LAB_ID" \
 		"${LOG_ARGS[@]}" --entrypoint /nonexistent "$IMG_DISTROLESS" >/dev/null
 	# The start is meant to fail — a container that cannot start is the fixture. The observed state is
 	# echoed because a runtime other than runc may land on exited 127 rather than created.
@@ -160,7 +163,7 @@ up_standalone() {
 	# Logs.
 	std_run rhlab-logs-chatty "$IMG_ALPINE" sh -c "$CHATTY_SCRIPT"
 	std_replace rhlab-logs-none
-	docker run -d --name rhlab-logs-none --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" \
+	docker run -d --name rhlab-logs-none --label "$LAB_LABEL=$LAB_ID" \
 		--log-driver none "$IMG_ALPINE" sh -c 'while :; do echo "nobody sees this"; sleep 5; done' >/dev/null
 
 	# A live exec session and a CPU consumer.
@@ -189,17 +192,12 @@ up_standalone() {
 		"$IMG_BUSYBOX" sh -c "$IDLE_SCRIPT"
 	std_run rhlab-protected --label runhold.prune.protect=true "$IMG_ALPINE" sh -c 'exit 0'
 
-	# The one standalone fixture that is deliberately not opted in.
-	std_replace rhlab-unmanaged
-	docker run -d --name rhlab-unmanaged --label "$LAB_LABEL=$LAB_ID" "${LOG_ARGS[@]}" \
-		"$IMG_ALPINE" sh -c "$IDLE_SCRIPT" >/dev/null
-
 	# Prune targets. The third one, an untagged image, appears after 'lab.sh bump'.
 	if [ "$(ownership volume "$ORPHAN_VOLUME")" = absent ]; then
-		docker volume create --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" "$ORPHAN_VOLUME" >/dev/null
+		docker volume create --label "$LAB_LABEL=$LAB_ID" "$ORPHAN_VOLUME" >/dev/null
 	fi
 	if [ "$(ownership network "$ORPHAN_NETWORK")" = absent ]; then
-		docker network create --label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" "$ORPHAN_NETWORK" >/dev/null
+		docker network create --label "$LAB_LABEL=$LAB_ID" "$ORPHAN_NETWORK" >/dev/null
 	fi
 
 	check_oom

@@ -167,7 +167,6 @@ struct Group {
     running: i64,
     total: i64,
     failed: bool,
-    unmanaged: bool,
     /// The instances that ended the way a deliberate stop ends one.
     stopped: i64,
     /// The first instance's labels: the declaration's, identical across replicas.
@@ -190,7 +189,6 @@ impl Group {
             running: 0,
             total: 0,
             failed: false,
-            unmanaged: false,
             stopped: 0,
             labels: String::new(),
             compose_agent_id,
@@ -234,9 +232,6 @@ impl Group {
             | Reading::Replaced => {}
         }
         let stored = labels::decode_null_json(container.labels.as_deref()).unwrap_or_default();
-        if !labels::read(&stored, &Defaults::default()).managed {
-            self.unmanaged = true;
-        }
         if labels::is_protected(&stored) {
             self.workload.protected = true;
         }
@@ -293,9 +288,6 @@ impl Group {
             last = last.max(lookups.latest_action("compose_service", [self.workload.id.as_str()]));
         }
         last.clone_into(&mut self.workload.last_action_at);
-        if self.unmanaged {
-            add_flag(&mut self.workload.flags, "unmanaged-resource");
-        }
         if self.workload.stale {
             add_flag(&mut self.workload.flags, "agent-offline");
         }

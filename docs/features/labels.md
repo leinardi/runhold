@@ -9,7 +9,6 @@ here.
 
 ```yaml
 labels:
-  runhold.managed: "true"
   runhold.update: "digest-refresh"
 ```
 

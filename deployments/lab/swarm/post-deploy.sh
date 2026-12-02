@@ -68,7 +68,7 @@ standalone_svc_up() {
 		;;
 	esac
 	docker service create --detach --name "$STANDALONE_SVC" \
-		--label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" --container-label "$LAB_LABEL=$LAB_ID" \
+		--label "$LAB_LABEL=$LAB_ID" --container-label "$LAB_LABEL=$LAB_ID" \
 		"${LOG_ARGS[@]}" --init "$IMG_BUSYBOX" sleep infinity >/dev/null
 }
 

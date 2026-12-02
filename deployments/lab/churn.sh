@@ -55,7 +55,7 @@ churn_svc_up() {
 		;;
 	esac
 	docker service create --detach --name "$CHURN_SVC" \
-		--label "$LAB_LABEL=$LAB_ID" --label "$MANAGED_LABEL" --container-label "$LAB_LABEL=$LAB_ID" \
+		--label "$LAB_LABEL=$LAB_ID" --container-label "$LAB_LABEL=$LAB_ID" \
 		--restart-condition any --restart-delay "$CHURN_RESTART_DELAY" \
 		"${LOG_ARGS[@]}" "$IMG_ALPINE" sh -c 'echo "crashing" >&2; exit 1' >/dev/null
 }

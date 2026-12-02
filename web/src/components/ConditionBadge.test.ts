@@ -49,15 +49,6 @@ describe('ConditionBadge', () => {
     expect(badgeClasses('rollback')).toContain('rollback')
   })
 
-  it('unmanaged-resource → unmanaged class', () => {
-    expect(badgeClasses('unmanaged-resource')).toContain('unmanaged')
-    expect(badgeText('unmanaged-resource')).toBe('Unmanaged')
-  })
-
-  it('unmanaged → same as unmanaged-resource', () => {
-    expect(badgeClasses('unmanaged')).toContain('unmanaged')
-  })
-
   it('agent-offline → agent class', () => {
     expect(badgeClasses('agent-offline')).toContain('agent')
     expect(badgeText('agent-offline')).toBe('Agent offline')
@@ -72,8 +63,8 @@ describe('ConditionBadge', () => {
     expect(badgeClasses('orphaned')).toContain('orphaned')
   })
 
-  it('unknown type → unmanaged class and label is the type string', () => {
-    expect(badgeClasses('some-unknown-condition')).toContain('unmanaged')
+  it('unknown type → unknown class and label is the type string', () => {
+    expect(badgeClasses('some-unknown-condition')).toContain('unknown')
     expect(badgeText('some-unknown-condition')).toBe('some-unknown-condition')
   })
 })

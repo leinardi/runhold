@@ -33,10 +33,6 @@
         "label": "Rilevato rollback",
         "title": "Un aggiornamento è stato annullato con un rollback alla spec precedente."
       },
-      "unmanaged": {
-        "label": "Non gestito",
-        "title": "Non dichiarato nell'IaC. Runhold lo osserva ma non lo gestisce."
-      },
       "agentOffline": {
         "label": "Agent offline",
         "title": "L'agent del nodo non è raggiungibile; lo stato potrebbe non essere aggiornato."

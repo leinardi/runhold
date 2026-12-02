@@ -20,8 +20,6 @@
 //! A Swarm service's condition badges (Go's `api/serviceview`), decided once for every surface
 //! that shows them; each gathers the facts from its own lookups.
 
-use runhold_protocol::labels::{self, Defaults};
-
 use crate::image::checkmodel::STATE_UPDATE_AVAILABLE;
 
 #[cfg(test)]
@@ -34,8 +32,6 @@ pub struct Conditions<'facts> {
     pub update_state: &'facts str,
     /// Docker's own rollout state is rolling an update back.
     pub rollback: bool,
-    /// The stored label blob; a service not opted in is an unmanaged resource.
-    pub labels: Option<&'facts str>,
     /// An agent running one of the service's tasks is offline.
     pub agent_offline: bool,
 }
@@ -56,10 +52,6 @@ pub fn flags(base: Vec<&'static str>, conditions: &Conditions<'_>) -> Vec<&'stat
     }
     if conditions.rollback {
         add("rollback-detected");
-    }
-    let stored = labels::decode_null_json(conditions.labels).unwrap_or_default();
-    if !labels::read(&stored, &Defaults::default()).managed {
-        add("unmanaged-resource");
     }
     if conditions.agent_offline {
         add("agent-offline");

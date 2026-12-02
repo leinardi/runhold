@@ -206,7 +206,7 @@ cards badged only `Running`.
 | 0 | `status = failed` | The most severe value in the status vocabulary |
 | 1 | A rollback is in progress (`rollback_started` / `rollback_paused`) | In-flight failure recovery |
 | 2 | `status = update-paused`, `updateState = registry-auth` | Runhold cannot clear these by itself — they wait on a human |
-| 3 | Any `flags` entry — digest drift, finished rollback, unmanaged, orphaned — an offline agent, or `health = unhealthy` | Standing conditions: they persist until someone looks |
+| 3 | Any `flags` entry — digest drift, finished rollback, orphaned — an offline agent, or `health = unhealthy` | Standing conditions: they persist until someone looks |
 | 4 | `status = updating` | Transient and self-resolving |
 | 5 | Everything else | Steady |
 

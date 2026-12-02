@@ -71,14 +71,13 @@ maintenance:
       swarm_services:
         enabled: true
         include_labels:
-          runhold.managed: "true"
           runhold.update: "digest-refresh"
         exclude_labels:
           runhold.update: "disabled"
       compose_containers:
         enabled: true
         include_labels:
-          runhold.managed: "true"
+          runhold.update: "digest-refresh"
     concurrency: 1
     dry_run: false
     notify:
@@ -370,8 +369,8 @@ maintenance:
         runhold.scope: "edge"
 ```
 
-See [Labels](labels.md) for the canonical label catalog including `runhold.managed`,
-`runhold.scope`, `runhold.update`, and `runhold.prune.protect`.
+See [Labels](labels.md) for the canonical label catalog including `runhold.scope`,
+`runhold.update`, and `runhold.prune.protect`.
 
 Scopes should only filter configured maintenance behavior. They must not imply that Runhold owns
 deployment intent.

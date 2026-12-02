@@ -92,8 +92,7 @@ update. Use `make lab-run` to exercise that refresh end to end.
 
 ## Scenario catalog
 
-All fixtures carry `runhold.managed=true` except exactly one per scope, named `*-unmanaged`. Every
-lab container logs through `json-file` capped at `max-size=1m`, `max-file=2`, whatever the daemon's
+Every lab container logs through `json-file` capped at `max-size=1m`, `max-file=2`, whatever the daemon's
 default driver is; the one exception is `rhlab-logs-none`.
 
 The expected observed states below were recorded on Linux with Docker Engine 29.8.1 (runc).
@@ -132,7 +131,6 @@ The expected observed states below were recorded on Linux with Docker Engine 29.
 | `rhlab-release-check-off` | `alpine:3.18.0` | `runhold.release-check=off`: no release flag despite the old tag |
 | `rhlab-labeled` | `busybox:1.36` | `runhold.scope`, `runhold.group` and `runhold.description` |
 | `rhlab-protected` | `alpine:3.20` | exited 0, `runhold.prune.protect=true` |
-| `rhlab-unmanaged` | `alpine:3.20` | running, not opted in |
 | `rhlab-registry` | `registry:2` | the lab's registry on `127.0.0.1:5055` |
 
 Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, and after
@@ -157,7 +155,6 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 - `stale`: `localhost:5055/rhlab/app:stable`; stale after `make lab-bump`, and the fixture to run a
   Compose refresh on (`make lab-run`).
 - `pinned`: `busybox@sha256:…` (1.36), resolved at `up`.
-- `unmanaged`: running, not opted in.
 
 ### Swarm stack `rhlab`
 
@@ -177,7 +174,6 @@ Prune targets: the volume `rhlab-orphan-vol`, the network `rhlab-orphan-net`, an
 | `rhlab_outdated` | `alpine:3.18.0` |
 | `rhlab_bash` | `bash:5.2`; mounts the stack's volume, secret and config |
 | `rhlab_no-shell` | `traefik/whoami`, host-mode port 5057 |
-| `rhlab_unmanaged` | not opted in |
 | `rhlab_rollback` | a failing update (`--args "sh -c 'exit 1'"`, `failure_action: rollback`, `monitor: 5s`) ends at `UpdateStatus.State=rollback_completed` |
 | `rhlab_update-paused` | the same update with `failure_action: pause` ends at `paused`, 0/1, the failed task left in place (`condition: none`, so the paused slot is not respawned forever) |
 | `rhlab_standalone-svc` | created with `docker service create`, so it has no stack namespace |
@@ -210,11 +206,11 @@ lab's ID.
 1. `make lab-up`, then `make lab-status`: `rhlab_rollback` is `rollback_completed`,
    `rhlab_update-paused` is `paused`, `rhlab-oom` shows `OOMKilled=true`, `rhlab_pending` is
    pending, and the jobs are complete or failed.
-2. `make lab-run` and open <http://localhost:8080>: Swarm, Compose and standalone grouping; the
-   unmanaged flag only on the `*-unmanaged` fixtures; a terminal in `bash` and `sh`, and in the
-   distroless containers "No shell could be attached" with a custom-command fallback; no logs for
-   `rhlab-logs-none`; the release check flagging `3.18.0`; `rhlab-logs-chatty` and
-   `rhlab_logs-levels` showing their log lines in colour, with no escape codes.
+2. `make lab-run` and open <http://localhost:8080>: Swarm, Compose and standalone grouping; a
+   terminal in `bash` and `sh`, and in the distroless containers "No shell could be attached" with a
+   custom-command fallback; no logs for `rhlab-logs-none`; the release check flagging `3.18.0`;
+   `rhlab-logs-chatty` and `rhlab_logs-levels` showing their log lines in colour, with no escape
+   codes.
 3. `make lab-bump`, then trigger an image check: the standalone, Compose and Swarm stale fixtures
    show an update. A Compose refresh on `rhlab-jobs/stale` succeeds.
 4. A minute after `lab-up` returns, `docker events` reports no container `create`, `start`, `die` or

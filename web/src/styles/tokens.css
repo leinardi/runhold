@@ -302,7 +302,6 @@
 
   --badge-drift: var(--warn);
   --badge-rollback: var(--danger);
-  --badge-unmanaged: var(--fg-subtle);
   --badge-orphaned: var(--fg-subtle);
   --badge-agent: var(--warn);
 

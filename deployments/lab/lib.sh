@@ -31,7 +31,6 @@ LAB_STATE_FILE="$LAB_STATE_DIR/lab.env"
 # Ownership label. Every object the lab creates carries LAB_LABEL=<LAB_ID>; teardown filters on the
 # exact key=value pair and never on the bare key.
 LAB_LABEL="runhold.lab.id"
-MANAGED_LABEL="runhold.managed=true"
 
 LAB_REGISTRY_PORT="${LAB_REGISTRY_PORT:-5055}"
 LAB_PURGE_IMAGES="${LAB_PURGE_IMAGES:-0}"

@@ -267,7 +267,6 @@ impl Handler {
             &Conditions {
                 update_state: derived.state,
                 rollback: forensics.rollback,
-                labels: row.labels.as_deref(),
                 agent_offline: lookups.agent_offline(&row.service_id),
             },
         );

@@ -157,7 +157,6 @@ pub(super) fn workload(service: &Service, lookups: &Lookups<'_>) -> Workload {
         &Conditions {
             update_state: workload.update_state,
             rollback: rollout::is_rollback(service),
-            labels: service.labels.as_deref(),
             agent_offline: workload.stale,
         },
     );

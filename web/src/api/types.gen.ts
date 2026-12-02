@@ -3861,7 +3861,7 @@ export interface components {
                 [key: string]: string;
             } | null;
             /** @description Runtime drift condition badges (v0.5). Services never carry orphaned-compose-container. */
-            flags?: ("image-digest-drift" | "rollback-detected" | "unmanaged-resource" | "agent-offline")[];
+            flags?: ("image-digest-drift" | "rollback-detected" | "agent-offline")[];
             /** Format: date-time */
             collectedAt: string;
             /**
@@ -3939,7 +3939,7 @@ export interface components {
             /** @description os/arch of the image this container runs; null when the agent could not establish it. */
             platform?: string | null;
             /** @description Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns). */
-            flags?: ("unmanaged-resource" | "orphaned-compose-container" | "agent-offline")[];
+            flags?: ("orphaned-compose-container" | "agent-offline")[];
         };
         /** @description One thing using a resource, by identity only. Heterogeneous by design: a container is observed use, a service is declared use (a service scaled to zero still holds its configs and secrets), and a `compose-project` is a configured Compose project's declared use. A project is listed only for a resource none of its own containers lists — a stopped project's network or volume — so one workload is never counted twice. Its `id` is `<agentId>/<project>`, and its `name` the project name. */
         ResourceConsumer: {

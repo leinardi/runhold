@@ -23,9 +23,8 @@
 use serde_json::Value;
 use sqlx::SqlitePool;
 
-use super::{handler, ids, list, now, seed_agent, seed_container, seed_service};
+use super::{handler, ids, list, now, seed_agent, seed_container};
 use crate::db::repo::containers::UpsertContainer;
-use crate::db::repo::services::UpsertService;
 use crate::db::testing::memory;
 use crate::inventory::consumers::Projector;
 
@@ -138,107 +137,6 @@ async fn container_flags_same_project_name_on_two_agents_stays_separate() {
             !flags.iter().any(|flag| flag == ORPHAN_FLAG),
             "{id}: {flags:?}"
         );
-    }
-}
-
-/// One case of the managed-label test: the service's labels (none: no service row), the
-/// container's own, its service, and whether it is tagged unmanaged.
-struct ManagedCase {
-    name: &'static str,
-    service_labels: Option<&'static str>,
-    container_labels: Option<&'static str>,
-    service_id: Option<&'static str>,
-    want: bool,
-}
-
-/// A task container is managed when its service is; one whose service row is gone, and a
-/// container with no service, read their own labels.
-/// Go: `TestContainerFlags_TaskContainerReadsItsServiceManagedLabel`
-#[tokio::test]
-async fn container_flags_task_container_reads_its_service_managed_label() {
-    const MANAGED: &str = r#"{"runhold.managed":"true"}"#;
-    const UNMANAGED: &str = r#"{"runhold.managed":"false"}"#;
-    let case = |name, service_labels, container_labels, service_id, want| ManagedCase {
-        name,
-        service_labels,
-        container_labels,
-        service_id,
-        want,
-    };
-    let cases = [
-        case(
-            "task container of a managed service",
-            Some(MANAGED),
-            None,
-            Some("svc-1"),
-            false,
-        ),
-        case(
-            "task container of an unmanaged service, even with its own label",
-            Some(UNMANAGED),
-            Some(MANAGED),
-            Some("svc-1"),
-            true,
-        ),
-        case(
-            "task container whose service row is gone reads its own labels",
-            None,
-            Some(MANAGED),
-            Some("svc-gone"),
-            false,
-        ),
-        case(
-            "task container whose service row is gone, without its own label",
-            None,
-            None,
-            Some("svc-gone"),
-            true,
-        ),
-        case(
-            "standalone container reads its own labels",
-            Some(UNMANAGED),
-            Some(MANAGED),
-            None,
-            false,
-        ),
-    ];
-    for ManagedCase {
-        name,
-        service_labels,
-        container_labels,
-        service_id,
-        want,
-    } in cases
-    {
-        let db = memory().await;
-        if let Some(labels) = service_labels {
-            seed_service(
-                &db,
-                UpsertService {
-                    service_id: "svc-1".to_owned(),
-                    image_ref: "nginx:1".to_owned(),
-                    labels: Some(labels.to_owned()),
-                    ..UpsertService::default()
-                },
-            )
-            .await;
-        }
-        seed_container(
-            &db,
-            UpsertContainer {
-                container_id: "ctr-1".to_owned(),
-                image_ref: "nginx:1".to_owned(),
-                status: "running".to_owned(),
-                labels: container_labels.map(str::to_owned),
-                swarm_service_id: service_id.map(str::to_owned),
-                collected_at: now(),
-                ..UpsertContainer::default()
-            },
-        )
-        .await;
-        let flags = container_flags_for(&db, None, "ctr-1").await;
-        let tagged = flags.iter().any(|flag| flag == "unmanaged-resource");
-        assert_eq!(tagged, want, "{name}: {flags:?}");
     }
 }
 

@@ -212,14 +212,14 @@ Features:
   intermediate assigned/preparing/ready/shutdown states are not shown), Docker events, Swarm
   rollout milestones (full sequence, backed by `service_update_transitions`), and dispatched
   notifications).
-- Runtime drift badges: `image-digest-drift`, `rollback-detected`, `unmanaged-resource`,
-  `orphaned-compose-container`, `agent-offline`. `manual-runtime-action` is retired per
-  [Badges](ui/visual/badges.md) — never implemented. See
+- Runtime drift badges: `image-digest-drift`, `rollback-detected`,
+  `orphaned-compose-container`, `agent-offline`. `manual-runtime-action` (never implemented) and
+  `unmanaged-resource` are retired per [Badges](ui/visual/badges.md). See
   [Observability — Services](observability/services.md).
 - Live Docker event stream (`/api/stream/events` WebSocket).
 - Prometheus metrics endpoint.
 - External audit sinks (Webhook, Syslog). See [Security](security.md).
-- Workloads card drift badges (image-digest-drift, rollback-detected, unmanaged-resource,
+- Workloads card drift badges (image-digest-drift, rollback-detected,
   orphaned-compose-container, agent-offline) become live as the runtime drift signals arrive. The
   "Needs attention" filter chip reaches its full definition
   (`status === 'failed' || rollback-detected`). The header CPU figure stays `r/d · —` by design —

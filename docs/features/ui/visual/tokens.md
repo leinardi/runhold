@@ -101,7 +101,6 @@ Defined in `web/src/styles/tokens.css`. Used by [badges.md](badges.md) and
 | `--agent-offline` | `--warn` | No heartbeat (amber, not red — see note below) |
 | `--badge-drift` | `--warn` | `image-digest-drift` runtime condition |
 | `--badge-rollback` | `--danger` | `rollback-detected` runtime condition |
-| `--badge-unmanaged` | `--fg-subtle` | `unmanaged-resource` (neutral) |
 | `--badge-orphaned` | `--fg-subtle` | `orphaned-compose-container` (neutral) |
 | `--badge-agent` | `--warn` | `agent-offline` badge on workload/container |
 | `--stale` | `--warn` | Stale-data foreground marker |

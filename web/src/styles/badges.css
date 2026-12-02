@@ -345,7 +345,8 @@
   color: var(--danger-fg);
 }
 
-.badge.unmanaged {
+/* A condition this build has no badge for: neutral, labelled by its key. */
+.badge.unknown {
   background: var(--surface-3);
   border-color: var(--border-default);
   color: var(--fg-muted);

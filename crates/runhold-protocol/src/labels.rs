@@ -30,8 +30,6 @@ use std::sync::Mutex;
 
 use crate::go_enum::go_string_enum;
 
-/// Opts a resource into Runhold tracking.
-pub const KEY_MANAGED: &str = "runhold.managed";
 /// The update policy.
 pub const KEY_UPDATE: &str = "runhold.update";
 /// A named maintenance scope.
@@ -127,8 +125,6 @@ pub struct Defaults {
 /// The resolved label policy of one resource (`labels.Policy`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Policy {
-    /// `runhold.managed` is exactly `true`.
-    pub managed: bool,
     /// The update policy.
     pub update: UpdatePolicy,
     /// Where it came from.
@@ -164,7 +160,6 @@ pub fn read(labels: &BTreeMap<String, String>, defaults: &Defaults) -> Policy {
     };
     let (release_check, release_check_source) = read_release_check(labels, defaults);
     Policy {
-        managed: label(labels, KEY_MANAGED) == LABEL_TRUE,
         update,
         update_source,
         release_check,
@@ -421,7 +416,6 @@ mod tests {
             defaults: Defaults,
             update: UpdatePolicy,
             source: PolicySource,
-            managed: bool,
             protect: bool,
         }
         let case = |name, labels, defaults, update, source| Case {
@@ -430,7 +424,6 @@ mod tests {
             defaults,
             update,
             source,
-            managed: false,
             protect: false,
         };
         let digest_default = Defaults {
@@ -438,16 +431,13 @@ mod tests {
             ..Defaults::default()
         };
         let cases = [
-            Case {
-                managed: true,
-                ..case(
-                    "explicit digest-refresh label",
-                    labels(&[(KEY_MANAGED, "true"), (KEY_UPDATE, "digest-refresh")]),
-                    Defaults::default(),
-                    UpdatePolicy::DigestRefresh,
-                    PolicySource::Label,
-                )
-            },
+            case(
+                "explicit digest-refresh label",
+                labels(&[(KEY_UPDATE, "digest-refresh")]),
+                Defaults::default(),
+                UpdatePolicy::DigestRefresh,
+                PolicySource::Label,
+            ),
             case(
                 "explicit monitor-only label",
                 labels(&[(KEY_UPDATE, "monitor-only")]),
@@ -498,7 +488,6 @@ mod tests {
             let policy = read(&case.labels, &case.defaults);
             assert_eq!(policy.update, case.update, "{}", case.name);
             assert_eq!(policy.update_source, case.source, "{}", case.name);
-            assert_eq!(policy.managed, case.managed, "{}", case.name);
             assert_eq!(policy.prune_protected, case.protect, "{}", case.name);
         }
     }

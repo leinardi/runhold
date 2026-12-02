@@ -88,20 +88,20 @@ instead of) the status badge.
 > **Retired:** `manual-runtime-action`. A past operator action (restart /
 > remove / refresh) is an Activity-log event, not a current runtime condition.
 > The `--badge-manual` token has been removed.
+>
+> **Retired:** `unmanaged-resource` and Runhold's own reading of the `runhold.managed` label.
+> Runhold manages no workload's declaration, so "unmanaged" was true of every one and told none
+> apart. The `--badge-unmanaged` token has been removed. A maintenance job whose
+> `include_labels` or `exclude_labels` names `runhold.managed` keeps matching it like any other
+> label, so remove the label from a resource only after that job's selector stops naming it.
 
 | Key | Readable label | Token | Icon |
 | --- | --- | --- | --- |
 | `image-digest-drift` | Digest drift | `--badge-drift` | `git-compare` |
 | `rollback-detected` | Rollback detected | `--badge-rollback` | `undo-2` |
-| `unmanaged-resource` | Unmanaged | `--badge-unmanaged` | `circle-help` |
 | `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | `unplug` |
 | `agent-offline` | Agent offline | `--badge-agent` | `wifi-off` |
 
-> `unmanaged-resource` reads `runhold.managed` where it is declared. A Swarm task container's
-> answer is its service's labels, since the label sits on the service spec and Swarm does not copy
-> it to the containers it creates; only a task container whose service row is gone, and a
-> standalone or Compose container, read their own labels.
->
 > `orphaned-compose-container` is emitted from the declared Compose project model only: the
 > container's project must be configured on the node it runs on (`compose_projects`), that node's
 > declarations must be current, and the project must no longer declare the container's service.

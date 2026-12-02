@@ -79,7 +79,7 @@ SWARM_INGRESS_PORT=5056
 SWARM_HOST_PORT=5057
 # Every service swarm/stack.yaml declares, without the stack prefix.
 STACK_SERVICES="replicated replicated-shell logs-levels global scaled-zero job-ok job-fail global-job failed pending
-stale-digest outdated bash no-shell unmanaged rollback update-paused"
+stale-digest outdated bash no-shell rollback update-paused"
 
 swarm_info() { docker info --format '{{.Swarm.LocalNodeState}} {{.Swarm.ControlAvailable}} {{if .Swarm.Cluster}}{{.Swarm.Cluster.ID}}{{end}}'; }
 
@@ -159,6 +159,11 @@ up_swarm() {
 	# pins the digest the registry served into the spec, keeping the tag in com.docker.stack.image,
 	# so a later bump leaves the spec behind while the declaration still floats: the shape of every
 	# real stack service, and the one Runhold reads as refreshable.
+
+	# A fixture an earlier lab deployed and this stack no longer declares; stack deploy does not prune.
+	if [ "$(ownership service "${STACK}_unmanaged")" = mine ]; then
+		docker service rm "${STACK}_unmanaged" >/dev/null
+	fi
 
 	# Recreate the two update fixtures so a repeated up restarts their failing updates from scratch.
 	for name in "${STACK}_rollback" "${STACK}_update-paused"; do
@@ -376,6 +381,16 @@ up_compose() {
 	done 3<<EOF
 $(docker ps -a -q --filter "label=com.docker.compose.project=rhlab-web" \
 		--filter "label=com.docker.compose.oneoff=True" --filter "$(lab_filter)")
+EOF
+
+	# The service an earlier lab declared in rhlab-jobs and this file no longer does. Compose's
+	# --remove-orphans would go by project membership alone; this takes only this lab's containers.
+	while IFS= read -r id <&3; do
+		[ -n "$id" ] || continue
+		docker rm -f -v "$id" >/dev/null
+	done 3<<EOF
+$(docker ps -a -q --filter "label=com.docker.compose.project=rhlab-jobs" \
+		--filter "label=com.docker.compose.service=unmanaged" --filter "$(lab_filter)")
 EOF
 
 	compose_cmd web up -d --quiet-pull

@@ -22,17 +22,8 @@ use super::*;
 /// Go: `TestFlags`
 #[test]
 fn flags() {
-    let managed = Some(r#"{"runhold.managed":"true"}"#);
     let cases: [(&str, Vec<&'static str>, Conditions<'_>, Vec<&str>); 3] = [
-        (
-            "managed and quiet",
-            Vec::new(),
-            Conditions {
-                labels: managed,
-                ..Conditions::default()
-            },
-            Vec::new(),
-        ),
+        ("quiet", Vec::new(), Conditions::default(), Vec::new()),
         (
             "every condition, in badge order",
             Vec::new(),
@@ -40,20 +31,13 @@ fn flags() {
                 update_state: STATE_UPDATE_AVAILABLE,
                 rollback: true,
                 agent_offline: true,
-                ..Conditions::default()
             },
-            vec![
-                "image-digest-drift",
-                "rollback-detected",
-                "unmanaged-resource",
-                "agent-offline",
-            ],
+            vec!["image-digest-drift", "rollback-detected", "agent-offline"],
         ),
         (
             "base badges are kept and not repeated",
             vec!["orphaned-compose-container", "agent-offline"],
             Conditions {
-                labels: managed,
                 agent_offline: true,
                 ..Conditions::default()
             },

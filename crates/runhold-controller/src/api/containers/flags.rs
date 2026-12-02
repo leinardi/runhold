@@ -22,14 +22,11 @@
 //! (`containerLookups`): the badges of `docs/features/ui/visual/badges.md` that apply to
 //! a container record. Image drift and rollback belong to the owning Swarm service.
 
-use std::collections::{BTreeMap, HashMap};
-
-use runhold_protocol::labels::{self, Defaults};
+use std::collections::HashMap;
 
 use super::Handler;
 use crate::db::repo::agents::{self, AgentError};
 use crate::db::repo::containers::Container;
-use crate::db::repo::services;
 use crate::db::repo::tasks::{self, TaskState};
 use crate::inventory::consumers::compose_authority::{ComposeAuthority, LoadError};
 
@@ -44,9 +41,6 @@ pub(super) struct Lookups {
     /// What each node's configured Compose projects declare; `None` without a declaration
     /// authority, which suppresses the orphan flag rather than falling back to a guess.
     compose_authority: Option<ComposeAuthority>,
-    /// Each Swarm service's label blob: `runhold.managed` is declared on the service spec, not on
-    /// the task containers Swarm creates from it.
-    service_labels: HashMap<String, Option<String>>,
     /// Each Swarm task's states.
     pub(super) task_states: HashMap<String, TaskState>,
 }
@@ -57,9 +51,6 @@ pub(super) enum LookupError {
     /// The agents could not be read.
     #[error("list agents: {0}")]
     Agents(#[source] AgentError),
-    /// The service labels could not be read.
-    #[error("list service labels: {0}")]
-    ServiceLabels(#[source] sqlx::Error),
     /// The task states could not be read.
     #[error("list task states: {0}")]
     TaskStates(#[source] sqlx::Error),
@@ -77,9 +68,6 @@ impl Handler {
             .into_iter()
             .map(|agent| (agent.agent_id, agent.status))
             .collect();
-        let service_labels = services::service_labels_by_id(&self.db)
-            .await
-            .map_err(LookupError::ServiceLabels)?;
         let task_states = tasks::task_states_by_id(&self.db)
             .await
             .map_err(LookupError::TaskStates)?;
@@ -95,19 +83,9 @@ impl Handler {
         Ok(Lookups {
             agent_status_by_id,
             compose_authority,
-            service_labels,
             task_states,
         })
     }
-}
-
-/// The label blob that decides whether a container is managed (`managedLabels`): its Swarm
-/// service's when the service row is known, its own otherwise.
-fn managed_labels<'row>(row: &'row Container, lookups: &'row Lookups) -> Option<&'row str> {
-    row.swarm_service_id
-        .as_ref()
-        .and_then(|service_id| lookups.service_labels.get(service_id))
-        .map_or(row.labels.as_deref(), Option::as_deref)
 }
 
 /// Whether a container is a leftover of a Compose project (`isOrphanedComposeContainer`): the
@@ -126,11 +104,6 @@ fn is_orphaned_compose_container(row: &Container, lookups: &Lookups) -> bool {
 /// The container's condition badges, in Go's order (`containerFlags`).
 pub(super) fn container_flags(row: &Container, lookups: &Lookups) -> Vec<&'static str> {
     let mut flags = Vec::new();
-    let decoded: BTreeMap<String, String> =
-        labels::decode_null_json(managed_labels(row, lookups)).unwrap_or_default();
-    if !labels::read(&decoded, &Defaults::default()).managed {
-        flags.push("unmanaged-resource");
-    }
     if is_orphaned_compose_container(row, lookups) {
         flags.push("orphaned-compose-container");
     }

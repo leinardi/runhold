@@ -18,19 +18,17 @@
   -->
 
 <script setup lang="ts">
-import { CircleHelp, GitCompare, TriangleAlert, Undo2, Unplug, WifiOff } from '@lucide/vue'
+import { GitCompare, TriangleAlert, Undo2, Unplug, WifiOff } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 type ConditionType =
   | 'image-digest-drift'
   | 'rollback-detected'
-  | 'unmanaged-resource'
   | 'orphaned-compose-container'
   | 'agent-offline'
   | 'image-drift'
   | 'rollback'
-  | 'unmanaged'
   | 'orphaned'
 
 const props = defineProps<{
@@ -58,14 +56,6 @@ const config = computed(() => {
         label: t('badges.condition.rollback.label'),
         title: t('badges.condition.rollback.title'),
       }
-    case 'unmanaged-resource':
-    case 'unmanaged':
-      return {
-        cls: 'unmanaged',
-        icon: CircleHelp,
-        label: t('badges.condition.unmanaged.label'),
-        title: t('badges.condition.unmanaged.title'),
-      }
     case 'agent-offline':
       return {
         cls: 'agent',
@@ -83,7 +73,7 @@ const config = computed(() => {
       }
     default:
       return {
-        cls: 'unmanaged',
+        cls: 'unknown',
         icon: TriangleAlert,
         label: null,
         title: null,

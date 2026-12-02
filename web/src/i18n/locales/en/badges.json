@@ -33,10 +33,6 @@
         "label": "Rollback detected",
         "title": "An update was rolled back to the previous spec."
       },
-      "unmanaged": {
-        "label": "Unmanaged",
-        "title": "Not declared in IaC. Runhold observes but does not manage it."
-      },
       "agentOffline": {
         "label": "Agent offline",
         "title": "The node's agent is unreachable; state may be stale."
