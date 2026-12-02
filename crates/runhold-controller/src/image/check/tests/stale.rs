@@ -215,6 +215,79 @@ async fn publish_stale_image_checks_tracked_by_container_not_skipped() {
     assert_eq!(only_stale_payload(&drain(&mut events)).len(), 1);
 }
 
+/// A row only local images resolve to is not tracked: no check writes it again, so it would read
+/// stale forever. Keys resolve as the engine resolves them, `runhold.declared-image` included, and
+/// a pulled container resolving to the key keeps it tracked.
+#[tokio::test]
+async fn publish_stale_image_checks_skips_a_reference_only_local_images_use() {
+    const LOCAL: Option<&str> = Some("[]");
+    const PULLED: Option<&str> = Some(r#"["herdquay@sha256:aaa"]"#);
+    const OVERRIDE: &str = r#"{"runhold.declared-image":"ghcr.io/acme/app:dev"}"#;
+    let cases = [
+        (
+            "local only",
+            vec![("local", LOCAL, None)],
+            "herdquay:local",
+            0,
+        ),
+        (
+            "shared with a pulled container",
+            vec![("local", LOCAL, None), ("pulled", PULLED, None)],
+            "herdquay:local",
+            1,
+        ),
+        (
+            "a local override",
+            vec![("local", LOCAL, Some(OVERRIDE))],
+            "ghcr.io/acme/app:dev",
+            0,
+        ),
+        (
+            "a pulled override",
+            vec![("local", LOCAL, None), ("pulled", PULLED, Some(OVERRIDE))],
+            "ghcr.io/acme/app:dev",
+            1,
+        ),
+        (
+            "the raw tag a pulled override left",
+            vec![("local", LOCAL, None), ("pulled", PULLED, Some(OVERRIDE))],
+            "herdquay:local",
+            0,
+        ),
+    ];
+    for (name, rows, key, want) in cases {
+        let db = memory().await;
+        for (id, digests, labels) in rows {
+            let container = UpsertContainer {
+                container_id: id.to_owned(),
+                name: id.to_owned(),
+                image_ref: "herdquay:local".to_owned(),
+                status: "running".to_owned(),
+                repo_digests_json: digests.map(str::to_owned),
+                labels: labels.map(str::to_owned),
+                collected_at: "2026-11-18T10:00:00Z".to_owned(),
+                ..UpsertContainer::default()
+            };
+            containers::upsert_container(&db, &container)
+                .await
+                .expect("upsert the container");
+        }
+        insert_check(&db, key, "linux/amd64", None).await;
+        let bus = Bus::new();
+        let mut events = bus.subscribe();
+
+        publish_stale_image_checks(&db, Some(&bus), STALE_AFTER, now()).await;
+
+        let stale = drain(&mut events);
+        let got = if stale.is_empty() {
+            0
+        } else {
+            only_stale_payload(&stale).len()
+        };
+        assert_eq!(got, want, "{name}");
+    }
+}
+
 /// Go: `TestPublishStaleImageChecks_TrackedByDeclaredImageOverrideNotSkipped`
 ///
 /// A row keyed by the `runhold.declared-image` reference, not the raw one, is tracked: the same

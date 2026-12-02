@@ -48,7 +48,7 @@ use crate::db::repo::image_update_history;
 use crate::db::repo::services;
 use crate::http::body::{self, json};
 use crate::image::check::{CheckResult, Engine, ReleaseResult, ReleaseSummary, Summary};
-use crate::image::checkmodel::RELEASE_STATUS_CHECK_FAILED;
+use crate::image::checkmodel::{self, RELEASE_STATUS_CHECK_FAILED};
 use crate::projections::image_view;
 use crate::projections::release_view::{self, ReleaseJson, refresh_runs};
 
@@ -340,15 +340,18 @@ impl Handler {
     /// reported inside the release object, and nothing is forced.
     async fn with_releases(&self, results: &[CheckResult]) -> Vec<ResultJson> {
         let mut items: Vec<ResultJson> = results.iter().map(ResultJson::of).collect();
+        // A local image asks for no release: its tag names nothing in the registry, and its
+        // `runhold.declared-image` must not start a pass for workloads this check left out.
         let refs: Vec<String> = results
             .iter()
+            .filter(|result| !is_local(result))
             .map(|result| result.resolved_ref.clone())
             .collect();
         let releases = match self.engine.check_releases_for_refs(&refs, false).await {
             Ok(releases) => releases,
             Err(error) => {
                 common::log_degraded("release check for checked refs failed", &error);
-                return with_failed_releases(items, &error.to_string());
+                return with_failed_releases(items, results, &error.to_string());
             }
         };
         if releases.is_empty() {
@@ -361,6 +364,11 @@ impl Handler {
         let defaults = self.engine.defaults();
         let target_labels = self.target_labels().await;
         for (item, result) in items.iter_mut().zip(results) {
+            // A local image's tag names nothing in the registry: a pulled image sharing the
+            // reference does not lend it its release.
+            if is_local(result) {
+                continue;
+            }
             let blob = target_labels
                 .get(&result.service_id)
                 .map(String::as_str)
@@ -401,8 +409,16 @@ impl Handler {
 }
 
 /// Every result's release reported as `check-failed` with `cause` (`withFailedReleases`).
-fn with_failed_releases(mut items: Vec<ResultJson>, cause: &str) -> Vec<ResultJson> {
-    for item in &mut items {
+fn with_failed_releases(
+    mut items: Vec<ResultJson>,
+    results: &[CheckResult],
+    cause: &str,
+) -> Vec<ResultJson> {
+    for (item, _) in items
+        .iter_mut()
+        .zip(results)
+        .filter(|(_, result)| !is_local(result))
+    {
         item.release = Some(ReleaseJson {
             status: RELEASE_STATUS_CHECK_FAILED.to_owned(),
             running_tag: item.image_ref.clone(),
@@ -413,6 +429,11 @@ fn with_failed_releases(mut items: Vec<ResultJson>, cause: &str) -> Vec<ResultJs
         });
     }
     items
+}
+
+/// Whether a check answered for a local image, which has no release.
+fn is_local(result: &CheckResult) -> bool {
+    result.update_state == checkmodel::STATE_LOCAL_IMAGE
 }
 
 /// The request's `Content-Length`, zero when absent (Go's `ContentLength` is then 0 or -1).

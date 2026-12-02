@@ -167,6 +167,8 @@ struct Group {
     running: i64,
     total: i64,
     failed: bool,
+    /// The instances whose image the agent reported with no repo digest.
+    local: i64,
     /// The instances that ended the way a deliberate stop ends one.
     stopped: i64,
     /// The first instance's labels: the declaration's, identical across replicas.
@@ -189,6 +191,7 @@ impl Group {
             running: 0,
             total: 0,
             failed: false,
+            local: 0,
             stopped: 0,
             labels: String::new(),
             compose_agent_id,
@@ -201,6 +204,9 @@ impl Group {
     /// Folds one container in (`add`).
     fn add(&mut self, container: &Container, lookups: &Lookups<'_>) {
         self.total += 1;
+        if checkmodel::has_no_repo_digests(container) {
+            self.local += 1;
+        }
         self.refs.push(container.image_ref.clone());
         self.container_ids.push(container.container_id.clone());
         if self.labels.is_empty()
@@ -318,6 +324,8 @@ impl Group {
             image_ref: self.workload.image_ref.clone(),
             running_digest: self.workload.image_digest.clone(),
             labels: self.labels.clone(),
+            // As the scan reads it: local only when every instance is.
+            local_image: self.total > 0 && self.local == self.total,
             ..CheckTarget::default()
         }
     }
@@ -329,7 +337,12 @@ impl Group {
         if self.workload.image_state != IMAGE_UNIFORM || self.workload.image_ref.is_empty() {
             return;
         }
-        let resolved = state::resolved_ref_for_target(&self.target(), &lookups.defaults);
+        let target = self.target();
+        // A local image was pulled from no registry; another workload's check names its host.
+        if target.local_image {
+            return;
+        }
+        let resolved = state::resolved_ref_for_target(&target, &lookups.defaults);
         let Some(facts) = compose_plan::registry_facts(
             lookups.checks(&resolved),
             &self.workload.image_ref,
@@ -348,16 +361,27 @@ impl Group {
             return;
         }
         let target = self.target();
-        // One resolution, two lookups: the check and release rows are keyed the same way.
+        // One resolution, two lookups: the check and release rows are keyed the same way. A local
+        // image reads neither: they are a registry's answers about a pulled image of its name.
         let resolved = state::resolved_ref_for_target(&target, &lookups.defaults);
-        let check = state::worst_check(lookups.checks(&resolved));
-        let release = lookups.release(&resolved);
+        let (check, release) = if target.local_image {
+            (None, None)
+        } else {
+            (
+                state::worst_check(lookups.checks(&resolved)),
+                lookups.release(&resolved),
+            )
+        };
         let derived = state::derive_for_target(&target, check, release, &lookups.defaults);
         self.workload.update_state = derived.state;
         self.workload.remote_digest = check
             .and_then(|check| check.remote_digest.clone())
             .unwrap_or_default();
-        self.workload.release = refresh::release_for(release, &target.labels, &lookups.defaults);
+        self.workload.release = if target.local_image {
+            None
+        } else {
+            refresh::release_for(release, &target.labels, &lookups.defaults)
+        };
         if !derived.state.is_empty() {
             self.workload.update_decision =
                 checkmodel::decision_for_state(derived.state, &derived.reason).as_str();

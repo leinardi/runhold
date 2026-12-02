@@ -34,7 +34,8 @@ use crate::db::repo::containers::{self, ListFilter};
 use crate::db::repo::{image_checks, services};
 use crate::db::stamp;
 use crate::eventbus::{Bus, Event, EventType};
-use crate::image::checkmodel;
+use crate::image::checkmodel::{self, CheckTarget};
+use crate::image::state;
 
 /// One stale `image_checks` row (`StaleImage`): its key, and its last success when it had one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -133,7 +134,9 @@ pub async fn publish_stale_image_checks(
 }
 
 /// Every key a check would persist under now (`trackedImageRefs`): each service's resolved
-/// reference, never its raw one, and each container's raw reference.
+/// reference, never its raw one, and each pulled container's resolved reference, never its raw
+/// one either: a `runhold.declared-image` override moves the check's rows off the raw tag. A local
+/// image's container adds nothing: no check writes a row for it.
 async fn tracked_image_refs(db: &SqlitePool) -> Result<HashSet<String>, String> {
     let svcs = services::list_services(db)
         .await
@@ -150,6 +153,13 @@ async fn tracked_image_refs(db: &SqlitePool) -> Result<HashSet<String>, String> 
         let (_, resolved) = checkmodel::determine_resolve_ref(svc, &policy, parsed);
         tracked.insert(resolved);
     }
-    tracked.extend(rows.into_iter().map(|row| row.image_ref));
+    let defaults = Defaults::default();
+    for row in &rows {
+        let target = CheckTarget::from_container(row);
+        if target.local_image {
+            continue;
+        }
+        tracked.insert(state::resolved_ref_for_target(&target, &defaults));
+    }
     Ok(tracked)
 }

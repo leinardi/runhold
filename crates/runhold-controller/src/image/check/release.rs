@@ -291,8 +291,9 @@ impl Engine {
         Ok(results)
     }
 
-    /// The references to answer for, deduplicated across targets (`releaseWork`): a target
-    /// whose release policy is off or whose update policy is disabled asks for nothing, and
+    /// The references to answer for, deduplicated across targets (`releaseWork`): a local
+    /// image, or a target whose release policy is off or whose update policy is disabled, asks
+    /// for nothing, and
     /// `only` keeps the references it names.
     async fn release_work(
         &self,
@@ -310,7 +311,9 @@ impl Engine {
                 continue;
             };
             let policy = policy_of(&target.labels, &self.defaults);
-            if policy.release_check == ReleaseCheckPolicy::Off
+            // A local image's tag names nothing in the registry its reference points at.
+            if target.local_image
+                || policy.release_check == ReleaseCheckPolicy::Off
                 || policy.update == UpdatePolicy::Disabled
             {
                 continue;

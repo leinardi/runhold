@@ -466,3 +466,112 @@ async fn refresh_history_failed_compose_target_omits_service_id() {
     let service = by_id("run-service");
     assert_eq!(service["serviceId"], "svc-1", "{service}");
 }
+
+/// A check by reference answers a local build sharing the reference with a pulled service: the
+/// release pass answers for the service, and the local build's line carries no release object.
+#[tokio::test]
+async fn check_by_ref_lends_no_release_to_a_local_image() {
+    use crate::db::repo::containers::UpsertContainer;
+    use crate::image::check::TagLister;
+    use crate::image::check::testing::{FakeTagLister, upsert_container};
+
+    let db = memory().await;
+    seed_service(&db, "svc-pulled", "nginx:1.2.3").await;
+    upsert_container(
+        &db,
+        &UpsertContainer {
+            container_id: "ctr-local".to_owned(),
+            name: "local".to_owned(),
+            image_ref: "nginx:1.2.3".to_owned(),
+            status: "running".to_owned(),
+            repo_digests_json: Some("[]".to_owned()),
+            ..UpsertContainer::default()
+        },
+    )
+    .await;
+    let lister = Arc::new(FakeTagLister::default());
+    lister.set(
+        &FakeTagLister::key(&runhold_protocol::image::parse("nginx:1.2.3").expect("a reference")),
+        Ok(vec!["1.2.3".to_owned(), "2.0.0".to_owned()]),
+    );
+    let mut checker = Engine::new(
+        db.clone(),
+        FakeRegistry::answering(RemoteDigest::default()),
+        None,
+        runhold_protocol::labels::Defaults::default(),
+        test_clock(),
+        Arc::new(crate::metrics::Noop),
+    );
+    checker.set_tag_lister(lister as Arc<dyn TagLister>);
+    let handler = handler(&db, Arc::new(checker), None, &[], Duration::from_secs(5));
+
+    let body = r#"{"ref":"nginx:1.2.3"}"#;
+    let mut headers = HeaderMap::new();
+    headers.insert(http::header::CONTENT_LENGTH, body.len().into());
+    let read = read(handler.check_all(&headers, Body::from(body)).await).await;
+    assert_eq!(read.status, 200, "{}", read.body);
+    let items = read.json();
+    let items = items.as_array().expect("a list of results");
+    let local = items
+        .iter()
+        .find(|item| item["updateState"] == "local-image")
+        .unwrap_or_else(|| panic!("no local line: {items:?}"));
+    assert_eq!(local.get("release"), None, "{local}");
+    let pulled = items
+        .iter()
+        .find(|item| item["serviceId"] == "svc-pulled")
+        .unwrap_or_else(|| panic!("no service line: {items:?}"));
+    assert_eq!(pulled["release"]["status"], "major-available", "{pulled}");
+}
+
+/// A check of a local image alone starts no release pass, even when its `runhold.declared-image`
+/// names a reference a pulled service the check left out uses.
+#[tokio::test]
+async fn a_local_only_check_starts_no_release_pass() {
+    use crate::db::repo::containers::UpsertContainer;
+    use crate::image::check::TagLister;
+    use crate::image::check::testing::{FakeTagLister, upsert_container};
+
+    let db = memory().await;
+    seed_service(&db, "svc-pulled", "nginx:1.2.3").await;
+    upsert_container(
+        &db,
+        &UpsertContainer {
+            container_id: "ctr-local".to_owned(),
+            name: "local".to_owned(),
+            image_ref: "herdquay:local".to_owned(),
+            status: "running".to_owned(),
+            repo_digests_json: Some("[]".to_owned()),
+            labels: Some(r#"{"runhold.declared-image":"nginx:1.2.3"}"#.to_owned()),
+            ..UpsertContainer::default()
+        },
+    )
+    .await;
+    let lister = Arc::new(FakeTagLister::default());
+    lister.set(
+        &FakeTagLister::key(&runhold_protocol::image::parse("nginx:1.2.3").expect("a reference")),
+        Ok(vec!["1.2.3".to_owned(), "2.0.0".to_owned()]),
+    );
+    let mut checker = Engine::new(
+        db.clone(),
+        FakeRegistry::answering(RemoteDigest::default()),
+        None,
+        runhold_protocol::labels::Defaults::default(),
+        test_clock(),
+        Arc::new(crate::metrics::Noop),
+    );
+    checker.set_tag_lister(Arc::clone(&lister) as Arc<dyn TagLister>);
+    let handler = handler(&db, Arc::new(checker), None, &[], Duration::from_secs(5));
+
+    let body = r#"{"ref":"herdquay:local"}"#;
+    let mut headers = HeaderMap::new();
+    headers.insert(http::header::CONTENT_LENGTH, body.len().into());
+    let read = read(handler.check_all(&headers, Body::from(body)).await).await;
+    assert_eq!(read.status, 200, "{}", read.body);
+    let items = read.json();
+    let items = items.as_array().expect("a list of results");
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0]["updateState"], "local-image", "{items:?}");
+    assert_eq!(items[0].get("release"), None, "{items:?}");
+    assert_eq!(lister.total_calls(), 0, "the release pass ran");
+}

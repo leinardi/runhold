@@ -3835,10 +3835,10 @@ export interface components {
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /**
-             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override. `local-image` when the image was built or loaded locally (no repo digest): no registry is asked, and no digest refresh is eligible.
              * @enum {string|null}
              */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | null;
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | "local-image" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -4360,10 +4360,10 @@ export interface components {
             imageRef: string;
             platform?: string;
             /**
-             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override. `local-image` when the image was built or loaded locally (no repo digest): no registry is asked, and no digest refresh is eligible.
              * @enum {string}
              */
-            updateState: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown";
+            updateState: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | "local-image";
             /** @enum {string} */
             policySource: "label" | "inferred" | "config" | "default";
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -4459,10 +4459,10 @@ export interface components {
                 sizeBytes?: number | null;
             }[];
             /**
-             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override.
+             * @description `unknown` when the running digest could not be read, so nothing was compared: no update is claimed and no digest refresh is eligible, with or without an override. `local-image` when the image was built or loaded locally (no repo digest): no registry is asked, and no digest refresh is eligible.
              * @enum {string|null}
              */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | null;
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | "unknown" | "local-image" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /**

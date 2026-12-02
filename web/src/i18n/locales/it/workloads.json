@@ -326,6 +326,7 @@
         "availableBlocked": "Stesso riferimento, nuovo digest pubblicato.",
         "majorAvailable": "Solo informativo: gli upgrade major automatici sono disabilitati. Aggiorna il tuo IaC per adottarlo.",
         "semverPinned": "Tag con semver fissato; aggiornamento automatico disabilitato dalla policy.",
+        "localImage": "Creata o caricata localmente e mai scaricata da un registry, quindi non c'è nulla con cui confrontarla né a cui aggiornarla.",
         "pinned": "Immagine fissata a un digest immutabile: non esiste un digest con lo stesso riferimento a cui aggiornare. Modifica il digest fissato nel tuo IaC per cambiarlo.",
         "monitor": "Runhold osserva questo workload ma non interviene.",
         "checkFailed": "Impossibile autenticarsi al registry per verificare gli aggiornamenti."

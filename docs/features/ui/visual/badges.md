@@ -66,6 +66,7 @@ Each label carries a tooltip stating exactly what Runhold will or won't do.
 | `Pinned` | neutral (`--surface-3` + `--fg-muted`) | Semver-pinned tag; automatic refresh disabled by policy. |
 | `Monitor only` | neutral (`--surface-3` + `--fg-muted`) | Policy: observe but never refresh. |
 | `Unknown` | neutral (`--surface-3` + `--fg-muted`) | Running digest could not be read, so nothing was compared; no refresh is offered. |
+| `Local image` | neutral (`--surface-3` + `--fg-muted`) | Built or loaded locally; no registry holds it, so nothing is checked or refreshed. |
 | `Registry auth failed` | `--danger` | Cannot authenticate to registry; digest check skipped. |
 
 > `Update available` is **info blue, not warn amber** — an applicable digest

@@ -23,7 +23,7 @@
 
 use runhold_protocol::wire::ContainerRecord;
 
-use super::{Store, StoreError, labels, non_empty_list, ref_list, text};
+use super::{Store, StoreError, labels, marshal, non_empty_list, ref_list, text};
 use crate::db::repo::containers::{self, UpsertContainer};
 
 /// What [`Store::upsert_container`] changed, for the caller to publish (`ContainerResult`).
@@ -79,8 +79,13 @@ impl Store {
         let collected_at = self.collected_at(&record.collected_at);
         let networks = ref_list(record.networks.as_deref(), "container networks")?;
         let mounts = ref_list(record.mounts.as_deref(), "container mounts")?;
-        let repo_digests =
-            non_empty_list(record.repo_digests.as_deref(), "container repo digests")?;
+        // An empty list is kept, not folded into NULL: the agent sends one only for an image it
+        // inspected and found never pulled from a registry, a local build the image check skips.
+        let repo_digests = record
+            .repo_digests
+            .as_deref()
+            .map(|digests| marshal(digests, "container repo digests"))
+            .transpose()?;
         // Keyed on whether the agent reports the evidence block at all, not on the value: a
         // reported empty platform must clear a stale one, which a NULL (kept by COALESCE) would not.
         let reports_evidence = record.reports_consumer_evidence();

@@ -81,6 +81,7 @@ fn platform_outcomes(outcomes: &[(String, String)]) -> String {
                 checkmodel::STATE_UPDATE_AVAILABLE => "update available",
                 checkmodel::STATE_CURRENT => "current",
                 checkmodel::STATE_MONITOR => "monitor-only",
+                checkmodel::STATE_LOCAL_IMAGE => "local image, nothing compared",
                 other => other,
             };
             format!("{platform}: {said}")
@@ -106,7 +107,10 @@ pub(super) fn state_priority(state: &str) -> i32 {
         checkmodel::STATE_MAJOR_AVAILABLE => 3,
         checkmodel::STATE_CURRENT => 2,
         checkmodel::STATE_MONITOR => 1,
-        checkmodel::STATE_PINNED | checkmodel::STATE_SEMVER_PINNED => 0,
+        // Nothing to act on: no registry copy to refresh to.
+        checkmodel::STATE_PINNED
+        | checkmodel::STATE_SEMVER_PINNED
+        | checkmodel::STATE_LOCAL_IMAGE => 0,
         _ => -1,
     }
 }
@@ -362,6 +366,10 @@ impl Engine {
         let mut complete = true;
         for container in containers.iter().filter(|row| checkable_container(row)) {
             let target = CheckTarget::from_container(container);
+            // A local image is checked against no registry, so it keeps no platform's row alive.
+            if target.local_image {
+                continue;
+            }
             let Ok(parsed) = image::parse(&target.image_ref) else {
                 if target.image_ref == resolved_ref {
                     complete = false;

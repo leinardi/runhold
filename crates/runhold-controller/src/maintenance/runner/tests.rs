@@ -564,6 +564,82 @@ async fn a_scan_checks_every_workload() {
     assert!(compose.platforms_complete);
 }
 
+/// A scheduled scan asks no registry about locally built images, neither a Compose service whose
+/// containers all run one nor a standalone container: each reads skipped with the local reason.
+#[tokio::test]
+async fn a_scan_skips_local_images_without_asking_the_registry() {
+    use crate::image::check::testing::{FakeRegistry, StepClock, new_engine};
+    use crate::image::registry::Kind;
+    use crate::maintenance::testing::seed_agent;
+
+    let db = memory().await;
+    seed_agent(&db, "agent-1", "online").await;
+    let local = Seeded {
+        project: "herd",
+        service: "quay",
+        image: "herdquay:local",
+        image_id: BARE_ID,
+        ..Seeded::default()
+    };
+    seed_container(&db, "herd-quay-1", local).await;
+    seed_container(&db, "herd-quay-2", local).await;
+    let solo = Seeded {
+        image: "herdquay:local",
+        image_id: BARE_ID,
+        ..Seeded::default()
+    };
+    seed_container(&db, "solo-local", solo).await;
+    sqlx::query("UPDATE containers SET repo_digests_json = '[]'")
+        .execute(&db)
+        .await
+        .expect("mark the images local");
+
+    let registry = FakeRegistry::failing(Kind::NoCredential, "no credential");
+    let engine = new_engine(&db, registry.clone(), &StepClock::new());
+    let runner = Runner::new(runner_parts(
+        &db,
+        Arc::new(engine),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    ));
+    let report = runner
+        .run(
+            JOB_NAME_IMAGE_SCAN,
+            RunOptions {
+                trigger: Trigger::Schedule,
+                actor: "scheduler".to_owned(),
+                dry_run: false,
+                persist: false,
+                override_protect: false,
+                caller: Caller::from_identity(None, ""),
+                cancel: CancellationToken::new(),
+            },
+        )
+        .await
+        .expect("the run");
+
+    assert_eq!(registry.calls(), 0, "the registry was asked");
+    let detail = format!("skipped: {}", crate::image::checkmodel::REASON_LOCAL_IMAGE);
+    let lines: Vec<(&str, &str, &str)> = report
+        .targets
+        .iter()
+        .map(|line| {
+            (
+                line.target_name.as_str(),
+                line.result.as_str(),
+                line.detail.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("herd/quay", "skipped", detail.as_str()),
+            ("solo-local", "skipped", detail.as_str()),
+        ]
+    );
+}
+
 const SCAN_SKIP_MIXED_TEXT: &str =
     "skipped: the instances run different images; there is no single digest to compare";
 const SCAN_SKIP_NO_REPOSITORY_TEXT: &str =

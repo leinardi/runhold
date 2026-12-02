@@ -95,6 +95,13 @@ pub const STATE_NO_CREDENTIAL: &str = "no-credential";
 /// The running digest could not be read (an image with no `RepoDigests`), so nothing was
 /// compared: neither current nor update-available can be claimed (Q-1, QA-172).
 pub const STATE_UNKNOWN: &str = "unknown";
+/// Built or loaded locally: the agent inspected the image and it has no repo digest, so it never
+/// came from a registry and no registry is asked about it.
+pub const STATE_LOCAL_IMAGE: &str = "local-image";
+
+/// The reason a local image gives.
+pub const REASON_LOCAL_IMAGE: &str =
+    "built or loaded locally and never pulled from a registry, so there is nothing to compare";
 
 /// The reason an unknown running digest gives.
 pub const REASON_RUNNING_DIGEST_UNKNOWN: &str =
@@ -144,7 +151,9 @@ impl DecisionClass {
 pub fn decision_for_state(state: &str, reason: &str) -> DecisionClass {
     match state {
         STATE_MONITOR if reason == REASON_UPDATE_DISABLED => DecisionClass::Skipped,
-        STATE_CURRENT | STATE_MAJOR_AVAILABLE | STATE_MONITOR => DecisionClass::Informational,
+        STATE_CURRENT | STATE_MAJOR_AVAILABLE | STATE_MONITOR | STATE_LOCAL_IMAGE => {
+            DecisionClass::Informational
+        }
         STATE_UPDATE_AVAILABLE => DecisionClass::Allowed,
         STATE_PINNED => DecisionClass::Unsafe,
         STATE_SEMVER_PINNED => DecisionClass::Blocked,
@@ -276,6 +285,9 @@ pub struct CheckTarget {
     pub platforms: Vec<TargetPlatform>,
     /// Whether `platforms` covers everything the target runs, which gates reconciliation.
     pub platforms_complete: bool,
+    /// The agent inspected the image and found no repo digest: a local build or load, which no
+    /// registry is asked about. False when the digests are unknown.
+    pub local_image: bool,
 }
 
 impl CheckTarget {
@@ -305,6 +317,7 @@ impl CheckTarget {
             image_ref: container.image_ref.clone(),
             running_digest: running.to_owned(),
             labels: container.labels.clone().unwrap_or_default(),
+            local_image: has_no_repo_digests(container),
             ..Self::default()
         };
         let os = container.platform_os.as_deref().unwrap_or_default();
@@ -322,6 +335,29 @@ impl CheckTarget {
         }
         target
     }
+}
+
+/// Whether the agent reported the container's image with an empty repo digest list (an image
+/// never pulled from a registry). NULL is "not known", and so is a value that does not parse.
+#[must_use]
+pub fn has_no_repo_digests(container: &Container) -> bool {
+    container
+        .repo_digests_json
+        .as_deref()
+        .and_then(|stored| serde_json::from_str::<Vec<String>>(stored).ok())
+        .is_some_and(|digests| digests.is_empty())
+}
+
+/// Whether a workload backed by `containers` runs a local image: it has instances, and every one
+/// is local. One pulled instance is enough for the registry to hold the image.
+#[must_use]
+pub fn all_local<'row>(mut containers: impl Iterator<Item = &'row Container>) -> bool {
+    let mut any = false;
+    let all = containers.all(|container| {
+        any = true;
+        has_no_repo_digests(container)
+    });
+    any && all
 }
 
 /// The reference a service declares (`serviceDeclaredRef`): `docker stack deploy` pins the digest

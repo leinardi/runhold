@@ -122,6 +122,19 @@ describe('UpdateBadge unknown', () => {
   })
 })
 
+// A locally built image is not a registry failure: no registry holds it, so it reads Local image,
+// neutral, never "No credential".
+describe('UpdateBadge local-image', () => {
+  it('renders Local image, neutral, never as a registry failure', () => {
+    const wrapper = mountBadge({ updateStatus: 'local-image' })
+
+    const badge = wrapper.find('.update-badge')
+    expect(badge.text()).toBe('Local image')
+    expect(badge.classes()).toContain('update--muted')
+    expect(badge.classes()).not.toContain('update--danger')
+  })
+})
+
 describe('UpdateBadge event propagation inside a clickable card', () => {
   it('does not trigger card navigation on click', async () => {
     const { wrapper, navigate } = mountBadgeInsideCard()

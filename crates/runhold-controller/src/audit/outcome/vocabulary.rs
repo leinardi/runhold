@@ -301,6 +301,8 @@ closed_enum! {
         UnknownImageState => "unknown-image-state",
         /// The running digest could not be read, so nothing was compared.
         RunningDigestUnknown => "running-digest-unknown",
+        /// The image was built or loaded locally; no registry holds it.
+        LocalImage => "local-image",
         /// The registry refused authentication.
         RegistryAuthFailure => "registry-auth-failed",
     }

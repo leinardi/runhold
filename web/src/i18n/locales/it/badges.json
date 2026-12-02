@@ -84,6 +84,10 @@
         "label": "Sconosciuto",
         "title": "Impossibile leggere il digest in esecuzione, quindi non è stato confrontato nulla; Runhold non lo aggiorna."
       },
+      "localImage": {
+        "label": "Immagine locale",
+        "title": "Creata o caricata localmente; nessun registry la contiene, quindi non viene verificata né aggiornata."
+      },
       "registryError": {
         "label": "Errore del registry",
         "title": "Il registry ha restituito un errore; impossibile completare il controllo del digest."

@@ -23,10 +23,11 @@
 use serde_json::Value;
 use sqlx::SqlitePool;
 
-use super::imageview::{list_images, seed_labeled_service};
+use super::imageview::{list_images, seed_container, seed_labeled_service};
+use crate::db::repo::containers::UpsertContainer;
 use crate::db::repo::image_release_checks::{UpsertImageReleaseCheck, upsert_image_release_check};
 use crate::db::testing::memory;
-use crate::image::checkmodel::STATE_MAJOR_AVAILABLE;
+use crate::image::checkmodel::{STATE_LOCAL_IMAGE, STATE_MAJOR_AVAILABLE};
 
 /// The one reference every service in these tests runs.
 const RELEASE_TEST_REF: &str = "nginx:1.2.3";
@@ -138,4 +139,53 @@ async fn images_list_release_absent_without_a_row() {
     seed_release_service(&db, "svc-unchecked", None).await;
     let row = only_row(&db).await;
     assert_eq!(row.get("release"), None, "{row}");
+}
+
+/// A container on [`RELEASE_TEST_REF`] built locally: the inspect answered no repo digest.
+async fn seed_local_container(db: &SqlitePool) {
+    seed_container(
+        db,
+        UpsertContainer {
+            container_id: "ctr-local".to_owned(),
+            name: "local".to_owned(),
+            image_ref: RELEASE_TEST_REF.to_owned(),
+            status: "running".to_owned(),
+            repo_digests_json: Some("[]".to_owned()),
+            ..UpsertContainer::default()
+        },
+    )
+    .await;
+}
+
+/// A release row written for another user of the reference says nothing about a local build:
+/// a row only a local image uses carries no release and is not raised to major-available.
+#[tokio::test]
+async fn images_list_local_image_takes_no_release() {
+    let db = memory().await;
+    seed_local_container(&db).await;
+    seed_release_row(&db).await;
+    let row = only_row(&db).await;
+    assert_eq!(row.get("release"), None, "{row}");
+    assert_eq!(row["updateState"], STATE_LOCAL_IMAGE, "{row}");
+}
+
+/// A local build sharing the reference with a service neither hides the service's release nor
+/// casts a vote of its own in the fold.
+#[tokio::test]
+async fn images_list_local_image_leaves_the_release_to_the_other_users() {
+    let db = memory().await;
+    seed_local_container(&db).await;
+    seed_release_service(&db, "svc-default", None).await;
+    seed_release_row(&db).await;
+    let rows = list_images(&db).await;
+    let released: Vec<&Value> = rows
+        .iter()
+        .filter(|row| row.get("release").is_some())
+        .collect();
+    assert_eq!(released.len(), 1, "{rows:?}");
+    assert_eq!(released[0]["release"]["status"], "major-available");
+    assert_eq!(
+        released[0]["release"]["policySource"], "default",
+        "{rows:?}"
+    );
 }

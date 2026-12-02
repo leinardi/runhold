@@ -315,12 +315,23 @@ fn contributors_by_row<'rows>(
     let mut by_row: HashMap<String, Vec<Contributor<'rows>>> = HashMap::new();
     let mut add = |target: CheckTarget, stateless: bool| {
         let resolved_ref = state::resolved_ref_for_target(&target, defaults);
+        // A local image reads none of its reference's rows: they are a registry's answers, and a
+        // pulled image of the same name may own them.
+        let local = target.local_image;
         let entry = Contributor {
-            checks: checks
-                .get(resolved_ref.as_str())
-                .cloned()
-                .unwrap_or_default(),
-            release: releases.get(&resolved_ref),
+            checks: if local {
+                Vec::new()
+            } else {
+                checks
+                    .get(resolved_ref.as_str())
+                    .cloned()
+                    .unwrap_or_default()
+            },
+            release: if local {
+                None
+            } else {
+                releases.get(&resolved_ref)
+            },
             resolved_ref,
             target,
             stateless,
@@ -359,7 +370,9 @@ fn image_state_priority(state: &str) -> i32 {
         checkmodel::STATE_MAJOR_AVAILABLE => 3,
         checkmodel::STATE_CURRENT => 2,
         checkmodel::STATE_MONITOR => 1,
-        checkmodel::STATE_PINNED | checkmodel::STATE_SEMVER_PINNED => 0,
+        checkmodel::STATE_PINNED
+        | checkmodel::STATE_SEMVER_PINNED
+        | checkmodel::STATE_LOCAL_IMAGE => 0,
         _ => -1,
     }
 }
@@ -431,7 +444,11 @@ fn apply_release(
 ) {
     let mut chosen: Option<&str> = None;
     let mut policies: Vec<Policy> = Vec::with_capacity(contributors.len());
-    for entry in contributors {
+    // A local contributor has no release: its tag names nothing in the registry.
+    for entry in contributors
+        .iter()
+        .filter(|entry| !entry.target.local_image)
+    {
         policies.push(labels::read(
             &labels::decode_json(&entry.target.labels).unwrap_or_default(),
             defaults,

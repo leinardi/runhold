@@ -132,6 +132,139 @@ async fn groups_compose_services_and_excludes_instances() {
     assert!(all.contains_key("solo"));
 }
 
+/// A Compose service and a standalone container on locally built images read local-image from
+/// the inventory rows alone, with the reason a refresh cannot help; a Compose service with one
+/// pulled instance is no local image.
+#[tokio::test]
+async fn local_images_read_local_image() {
+    let db = memory().await;
+    seed_agent(&db, "online").await;
+    for (id, name, service) in [
+        ("ctr-a", "herd-quay-1", "quay"),
+        ("ctr-b", "herd-quay-2", "quay"),
+        ("ctr-c", "herd-mixed-1", "mixed"),
+        ("ctr-d", "herd-mixed-2", "mixed"),
+    ] {
+        seed_container(
+            &db,
+            &ContainerSeed {
+                project: "herd",
+                service,
+                ..solo(id, name, "herdquay:local")
+            },
+        )
+        .await;
+    }
+    seed_container(&db, &solo("ctr-solo", "solo-local", "herdquay:local")).await;
+    sqlx::query(
+        "UPDATE containers SET repo_digests_json = CASE container_id \
+         WHEN 'ctr-d' THEN '[\"herdquay@sha256:aaa\"]' ELSE '[]' END",
+    )
+    .execute(&db)
+    .await
+    .expect("record the repo digests");
+
+    let all = by_name(&list(&db, "").await);
+    for name in ["quay", "solo-local"] {
+        let item = &all[name];
+        assert_eq!(item["updateState"], "local-image", "{name}: {item}");
+        assert_eq!(item["updateDecision"], "informational", "{name}: {item}");
+    }
+    // A standalone container is blocked for its own reason first; a Compose service by its image.
+    assert!(
+        all["quay"]["refreshBlockedReason"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("built or loaded locally"),
+        "{}",
+        all["quay"]
+    );
+    assert_ne!(
+        all["mixed"]["updateState"], "local-image",
+        "{}",
+        all["mixed"]
+    );
+}
+
+/// A local workload sharing its tag with a pulled one reads none of the cache the pulled one's
+/// checks filled: no remote digest and no release, only local-image.
+#[tokio::test]
+async fn a_local_image_reads_no_cached_registry_answer() {
+    use crate::db::repo::image_checks::{UpsertImageCheck, upsert_image_check};
+    use crate::db::repo::image_release_checks::{
+        UpsertImageReleaseCheck, upsert_image_release_check,
+    };
+
+    let db = memory().await;
+    seed_agent(&db, "online").await;
+    for (id, name, service) in [
+        ("ctr-local", "herd-local-1", "local"),
+        ("ctr-pulled", "herd-pulled-1", "pulled"),
+    ] {
+        seed_container(
+            &db,
+            &ContainerSeed {
+                project: "herd",
+                service,
+                platform: Some(("linux", "amd64")),
+                ..solo(id, name, "nginx:1.2.3")
+            },
+        )
+        .await;
+    }
+    seed_container(&db, &solo("ctr-solo", "solo-local", "nginx:1.2.3")).await;
+    sqlx::query(
+        "UPDATE containers SET repo_digests_json = CASE container_id \
+         WHEN 'ctr-pulled' THEN '[\"nginx@sha256:aaa\"]' ELSE '[]' END",
+    )
+    .execute(&db)
+    .await
+    .expect("record the repo digests");
+    upsert_image_check(
+        &db,
+        &UpsertImageCheck {
+            image_ref: "nginx:1.2.3".to_owned(),
+            platform: "linux/amd64".to_owned(),
+            remote_digest: Some("sha256:remote".to_owned()),
+            last_check_at: 1,
+            last_success_at: Some(1),
+            ..UpsertImageCheck::default()
+        },
+    )
+    .await
+    .expect("seed the check");
+    upsert_image_release_check(
+        &db,
+        &UpsertImageReleaseCheck {
+            image_ref: "nginx:1.2.3".to_owned(),
+            repository: "index.docker.io/library/nginx".to_owned(),
+            running_tag: "1.2.3".to_owned(),
+            status: "major-available".to_owned(),
+            latest_major: Some("2.0.0".to_owned()),
+            candidates_json: r#"[{"tag":"2.0.0","kind":"major"}]"#.to_owned(),
+            checked_at: 1,
+            last_success_at: Some(1),
+            ..UpsertImageReleaseCheck::default()
+        },
+    )
+    .await
+    .expect("seed the release");
+
+    let all = by_name(&list(&db, "").await);
+    for name in ["local", "solo-local"] {
+        let item = &all[name];
+        assert_eq!(item["updateState"], "local-image", "{name}: {item}");
+        assert!(item["remoteDigest"].is_null(), "{name}: {item}");
+        assert!(
+            item.get("release").is_none_or(Value::is_null),
+            "{name}: {item}"
+        );
+    }
+    let pulled = &all["pulled"];
+    assert_eq!(pulled["remoteDigest"], "sha256:remote", "{pulled}");
+    assert_eq!(pulled["release"]["status"], "major-available", "{pulled}");
+}
+
 /// Go: `TestWorkloads_MixedImagesBlockRefresh`
 #[tokio::test]
 async fn mixed_images_block_refresh() {

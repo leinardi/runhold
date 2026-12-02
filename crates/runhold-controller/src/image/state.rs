@@ -28,8 +28,9 @@ use runhold_protocol::labels::{
 };
 
 use super::checkmodel::{
-    self, CheckTarget, REASON_UPDATE_DISABLED, RELEASE_STATUS_MAJOR_AVAILABLE, STATE_CURRENT,
-    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED, STATE_UNKNOWN,
+    self, CheckTarget, REASON_LOCAL_IMAGE, REASON_UPDATE_DISABLED, RELEASE_STATUS_MAJOR_AVAILABLE,
+    STATE_CURRENT, STATE_LOCAL_IMAGE, STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED,
+    STATE_SEMVER_PINNED, STATE_UNKNOWN,
 };
 use crate::db::repo::image_checks::ImageCheck;
 use crate::db::repo::image_release_checks::ImageReleaseCheck;
@@ -160,7 +161,8 @@ pub fn major_available_overlay(
     ))
 }
 
-/// The digest-side derivation (`deriveUpdateState`), in the label precedence: a digest pin, then
+/// The digest-side derivation (`deriveUpdateState`), in the label precedence: a local image, a
+/// digest pin, then
 /// `runhold.update=disabled`, then a semver pin, then a recorded failure, then monitor-only, then
 /// the digest comparison. Pins classify the effective resolved reference, not the base one.
 fn derive_update_state(
@@ -176,6 +178,9 @@ fn derive_update_state(
         policy_source,
         reason: reason.to_owned(),
     };
+    if target.local_image {
+        return derived(STATE_LOCAL_IMAGE, source, REASON_LOCAL_IMAGE);
+    }
     let resolve_ref = parsed.as_ref().ok().map(|parsed| {
         checkmodel::determine_resolve_ref_for_target(target, &policy, parsed.clone()).0
     });

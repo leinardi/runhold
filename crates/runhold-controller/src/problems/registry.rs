@@ -19,12 +19,14 @@
 
 //! Image references whose last registry check failed (`registry.go`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+use runhold_protocol::labels::Defaults;
 
 use super::refresh::Accounted;
 use super::{Kind, Problem, Severity, Snapshot, TARGET_TYPE_IMAGE};
 use crate::db::repo::image_checks::ImageCheck;
-use crate::image::checkmodel::{self, STATE_AUTH_FAILED, STATE_NO_CREDENTIAL};
+use crate::image::checkmodel::{self, CheckTarget, STATE_AUTH_FAILED, STATE_NO_CREDENTIAL};
 use crate::image::state;
 
 /// The registry rows (`registryProblems`), one per reference in the order the checks first name
@@ -32,9 +34,13 @@ use crate::image::state;
 /// same problem seen from the image side and is dropped; one failing differently is kept, since a
 /// reference can be failing now for a reason no refresh attempt hit.
 pub(super) fn problems(snapshot: &Snapshot, accounted: &Accounted) -> Vec<Problem> {
+    let skipped = local_only_refs(snapshot);
     let mut by_ref: HashMap<&str, Vec<ImageCheck>> = HashMap::new();
     let mut order = Vec::with_capacity(snapshot.image_checks.len());
     for check in &snapshot.image_checks {
+        if skipped.contains(&check.image_ref) {
+            continue;
+        }
         let checks = by_ref.entry(check.image_ref.as_str()).or_insert_with(|| {
             order.push(check.image_ref.as_str());
             Vec::new()
@@ -73,6 +79,31 @@ pub(super) fn problems(snapshot: &Snapshot, accounted: &Accounted) -> Vec<Proble
         found.push(problem(image_ref, worst, state, since));
     }
     found
+}
+
+/// The keys only local images resolve to, which no check asks a registry about: a failure row
+/// under one predates the agent reporting the image as local, and is not a problem now. Each key
+/// is resolved as the engine resolves it, `runhold.declared-image` included, and a service or a
+/// pulled container resolving to it keeps its rows.
+fn local_only_refs(snapshot: &Snapshot) -> HashSet<String> {
+    let defaults = Defaults::default();
+    let mut local = HashSet::new();
+    let mut checked: HashSet<String> = snapshot
+        .services
+        .iter()
+        .map(|service| state::resolved_image_ref(service, &defaults))
+        .collect();
+    for container in &snapshot.containers {
+        let target = CheckTarget::from_container(container);
+        let resolved = state::resolved_ref_for_target(&target, &defaults);
+        if target.local_image {
+            local.insert(resolved);
+        } else {
+            checked.insert(resolved);
+        }
+    }
+    local.retain(|key| !checked.contains(key));
+    local
 }
 
 /// When the reference's registry failure began: the earliest `failing_since` among its platforms

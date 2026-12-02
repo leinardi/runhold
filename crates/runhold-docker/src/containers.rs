@@ -253,7 +253,9 @@ impl Client {
                     facts_for.insert(
                         image_id.to_owned(),
                         ImageFacts {
-                            repo_digests: inspected.repo_digests,
+                            // An answered inspect knows the list, so an image with none (built or
+                            // loaded locally) reports an empty one; a failed inspect reports none.
+                            repo_digests: Some(inspected.repo_digests.unwrap_or_default()),
                             os: inspected.os,
                             arch: inspected.architecture,
                         },
@@ -391,15 +393,14 @@ fn inspect_time(raw: &str) -> String {
 
 /// Folds the image inspect's answer into the container's record (`applyImageFacts`): the
 /// digests, and the platform as a fallback for the list's descriptor, discarded whole when half
-/// answered.
+/// answered. An empty digest list is kept as one: it says the image never came from a registry,
+/// which no list at all (no inspect) does not.
 fn apply_image_facts(info: &mut ContainerInfo, facts: &ImageFacts) {
-    if let Some(digests) = facts
-        .repo_digests
-        .as_ref()
-        .filter(|digests| !digests.is_empty())
-    {
+    if let Some(digests) = &facts.repo_digests {
         info.repo_digests = Some(digests.clone());
-        info.image_digest = pick_matching_digest(&info.image_ref, digests);
+        if !digests.is_empty() {
+            info.image_digest = pick_matching_digest(&info.image_ref, digests);
+        }
     }
     if !info.platform_os.is_empty() && !info.platform_arch.is_empty() {
         return;
@@ -764,6 +765,20 @@ mod tests {
             },
         );
         assert_eq!(info.image_digest, "registry.example/app@sha256:abc");
+        // An inspect that answered with no digests is a local image, kept apart from no inspect.
+        let mut info = ContainerInfo::default();
+        apply_image_facts(
+            &mut info,
+            &ImageFacts {
+                repo_digests: Some(Vec::new()),
+                ..facts("linux", "amd64")
+            },
+        );
+        assert_eq!(info.repo_digests, Some(Vec::new()), "local image");
+        assert_eq!(info.image_digest, "", "local image has no digest");
+        let mut info = ContainerInfo::default();
+        apply_image_facts(&mut info, &ImageFacts::default());
+        assert_eq!(info.repo_digests, None, "no inspect");
     }
 
     /// Go: `TestRealExtractionPathsNeverReturnNilForEmpty` (the container half)

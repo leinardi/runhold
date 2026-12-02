@@ -28,7 +28,7 @@ use crate::audit::{
 use crate::db::repo::audit_events::get_last_audit_event_for_target;
 use crate::dispatcher::DispatchError;
 use crate::image::checkmodel::{
-    STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_MAJOR_AVAILABLE,
+    STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_LOCAL_IMAGE, STATE_MAJOR_AVAILABLE,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED,
     STATE_REGISTRY_ERROR, STATE_SEMVER_PINNED, STATE_UNKNOWN, STATE_UPDATE_AVAILABLE,
 };
@@ -189,6 +189,7 @@ pub(crate) fn reason_for_image_state(state: &str) -> ReasonSlug {
         STATE_MAJOR_AVAILABLE => ReasonSlug::MajorAvailable,
         STATE_NO_CREDENTIAL => ReasonSlug::NoCredentialSet,
         STATE_UNKNOWN => ReasonSlug::RunningDigestUnknown,
+        STATE_LOCAL_IMAGE => ReasonSlug::LocalImage,
         // No check has resolved this image yet.
         "" => ReasonSlug::NoImageCheck,
         // A state this build has no name for: saying so is honest, "no check yet" would not be.

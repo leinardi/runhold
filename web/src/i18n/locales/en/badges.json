@@ -84,6 +84,10 @@
         "label": "Unknown",
         "title": "Running digest could not be read, so nothing was compared; Runhold will not refresh it."
       },
+      "localImage": {
+        "label": "Local image",
+        "title": "Built or loaded locally; no registry holds it, so nothing is checked or refreshed."
+      },
       "registryError": {
         "label": "Registry error",
         "title": "Registry returned an error; digest check could not complete."

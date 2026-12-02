@@ -316,6 +316,8 @@ pub fn classify_update_state(state: &str, override_policy: bool) -> EligibilityC
         | STATE_REGISTRY_ERROR
         | STATE_MANIFEST_MISMATCH
         | STATE_NO_CREDENTIAL => EligibilityClass::RegistryFailure,
+        // Current, a local image (no registry holds a copy, so no override reaches it), or a state
+        // this build has no name for.
         _ => EligibilityClass::NotEligible,
     }
 }

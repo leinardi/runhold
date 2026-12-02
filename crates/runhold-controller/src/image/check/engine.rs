@@ -55,6 +55,18 @@ pub(super) struct CheckOptions {
 }
 
 /// The reason of a semver-pinned target.
+/// A local image's answer. Nothing is persisted: the `image_checks` row under its reference
+/// belongs to the registry, and a pulled image of the same name may own it.
+fn local_image_result(mut result: CheckResult) -> CheckResult {
+    checkmodel::STATE_LOCAL_IMAGE.clone_into(&mut result.update_state);
+    checkmodel::REASON_LOCAL_IMAGE.clone_into(&mut result.reason);
+    result.decision = Some(checkmodel::decision_for_state(
+        &result.update_state,
+        &result.reason,
+    ));
+    result
+}
+
 fn semver_reason(tag: &str) -> String {
     format!(
         "{} is a semver-pinned tag; same-reference digest refresh not applicable",
@@ -236,6 +248,13 @@ impl Engine {
         result.resolved_ref = resolved;
         let not_label = policy.update_source != PolicySource::Label;
         let inferred = PolicySource::Inferred.as_str();
+        // Forcing changes nothing for a local image: there is no registry copy to resolve.
+        if target.local_image {
+            return TargetCheck {
+                result: local_image_result(result),
+                error: None,
+            };
+        }
         let gate_state = if image::is_digest_pinned(&resolve_ref) && !resolve_ref.has_tag {
             if not_label {
                 inferred.clone_into(&mut result.policy_source);
@@ -387,6 +406,12 @@ impl Engine {
             checkmodel::determine_resolve_ref_for_target(target, &policy, reference);
         result.resolved_ref = resolved;
         let not_label = policy.update_source != PolicySource::Label;
+        // A local image is answered before any pin or policy, and writes no row: no registry has
+        // it, and the row under its reference may be a pulled image's real result.
+        if target.local_image {
+            let checked = local_image_result(result);
+            return (checked, CheckOutcome::default(), None);
+        }
         let gate = if image::is_digest_pinned(&resolve_ref) {
             if not_label {
                 PolicySource::Inferred

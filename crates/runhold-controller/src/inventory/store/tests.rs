@@ -186,9 +186,10 @@ async fn upsert_container_repo_digests_round_trip() {
     );
     assert_eq!(upsert(None).await, None, "a nil list after a populated one");
     upsert(Some(vec!["nginx@sha256:aaa"])).await;
+    // An inspected image with no repo digests is a local build: kept as an empty list, not NULL.
     assert_eq!(
-        upsert(Some(vec![])).await,
-        None,
+        upsert(Some(vec![])).await.as_deref(),
+        Some("[]"),
         "an empty list after a populated one"
     );
 }

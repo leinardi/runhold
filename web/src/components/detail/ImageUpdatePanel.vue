@@ -84,6 +84,7 @@ const notes = computed<Record<string, string>>(() => ({
   'semver-pinned': t('workloads.detail.updateNote.semverPinned'),
   'pinned': t('workloads.detail.updateNote.pinned'),
   'monitor': t('workloads.detail.updateNote.monitor'),
+  'local-image': t('workloads.detail.updateNote.localImage'),
 }))
 
 const note = computed(() => {

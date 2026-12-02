@@ -123,6 +123,7 @@
         "mixedImages": "le istanze eseguono immagini diverse",
         "noImageCheck": "nessun controllo ha ancora risolto questa immagine",
         "runningDigestUnknown": "impossibile leggere il digest in esecuzione, quindi non è stato confrontato nulla",
+        "localImage": "l'immagine è stata creata o caricata localmente, quindi nessun registry ne ha una copia da confrontare",
         "registryHost": "registry {host}",
         "dryRun": "solo anteprima, nulla è stato modificato",
         "protected": "protetto da runhold.prune.protect",

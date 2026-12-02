@@ -32,6 +32,7 @@ use runhold_protocol::labels::Defaults;
 use sqlx::SqlitePool;
 use tokio::sync::{Notify, Semaphore};
 
+use crate::db::repo::containers::UpsertContainer;
 use crate::db::repo::image_checks;
 use crate::db::repo::image_release_checks::{self, ImageReleaseCheck, UpsertImageReleaseCheck};
 use crate::db::repo::image_tag_lists::{self, ImageTagList};
@@ -40,7 +41,7 @@ use crate::db::testing::memory;
 use crate::eventbus::{Bus, EventType, Subscription};
 use crate::hub::testing::test_clock;
 use crate::image::check::release::{RELEASE_KIND_MAJOR, RELEASE_KIND_MINOR_PATCH};
-use crate::image::check::testing::{FakeRegistry, FakeTagLister};
+use crate::image::check::testing::{FakeRegistry, FakeTagLister, upsert_container};
 use crate::image::check::{Engine, ReleaseEvent, TagLister};
 use crate::image::checkmodel;
 use crate::image::registry::{self, Kind, RemoteDigest};
@@ -512,6 +513,35 @@ async fn check_releases_skips_disabled_targets() {
         assert_eq!(summary.checked, 0, "{name}");
         assert_eq!(lister.total_calls(), 0, "{name}: tag-list fetches");
     }
+}
+
+/// A local image's tag names nothing in the registry its reference points at, so its releases are
+/// never listed.
+#[tokio::test]
+async fn check_releases_skips_local_images() {
+    let lister = nginx_lister(&["1.2.3", "2.0.0"]);
+    let fixture = release_engine(Some(Arc::clone(&lister) as Arc<dyn TagLister>)).await;
+    upsert_container(
+        &fixture.db,
+        &UpsertContainer {
+            container_id: "local".to_owned(),
+            name: "local".to_owned(),
+            image_ref: "nginx:1.2.3".to_owned(),
+            status: "running".to_owned(),
+            repo_digests_json: Some("[]".to_owned()),
+            ..UpsertContainer::default()
+        },
+    )
+    .await;
+
+    let summary = fixture
+        .engine
+        .check_releases()
+        .await
+        .expect("check releases");
+
+    assert_eq!(summary.checked, 0);
+    assert_eq!(lister.total_calls(), 0, "tag-list fetches");
 }
 
 /// Go: `TestCheckReleases_PublishesUntilTheWatermarkMoves`

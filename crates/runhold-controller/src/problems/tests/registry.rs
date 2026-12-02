@@ -23,6 +23,7 @@ use super::{
     TEST_IMAGE_REF, TEST_SERVICE_ID, ago, declared_image_service, failed_check, failed_refresh,
     find, has, kinds, options, resolved_ref,
 };
+use crate::db::repo::containers::Container;
 use crate::db::repo::image_checks::ImageCheck;
 use crate::db::stamp;
 use crate::problems::{Kind, Snapshot, project};
@@ -106,6 +107,71 @@ fn no_credential_is_an_auth_failure() {
     };
     let problem = find(&project(&snapshot, &options()), Kind::RegistryAuthFailed);
     assert_eq!(problem.detail, "no registry credential configured");
+}
+
+/// A failure row under a key only local images resolve to predates the agent reporting the
+/// image as local: no check will write it again, so it is no problem. Keys resolve as the engine
+/// resolves them, `runhold.declared-image` included, and a pulled container resolving to the key
+/// keeps it one.
+#[test]
+fn a_reference_only_local_images_use_is_no_registry_problem() {
+    const LOCAL: &str = "[]";
+    const PULLED: &str = r#"["herdquay@sha256:aaa"]"#;
+    const OVERRIDE: &str = r#"{"runhold.declared-image":"ghcr.io/acme/app:dev"}"#;
+    let container = |id: &str, digests: &str, labels: Option<&str>| Container {
+        container_id: id.to_owned(),
+        image_ref: "herdquay:local".to_owned(),
+        repo_digests_json: Some(digests.to_owned()),
+        labels: labels.map(str::to_owned),
+        ..Container::default()
+    };
+    for (name, containers, key, want) in [
+        (
+            "local only",
+            vec![container("local", LOCAL, None)],
+            "herdquay:local",
+            false,
+        ),
+        (
+            "shared with a pulled image",
+            vec![
+                container("local", LOCAL, None),
+                container("pulled", PULLED, None),
+            ],
+            "herdquay:local",
+            true,
+        ),
+        (
+            "a local override",
+            vec![container("local", LOCAL, Some(OVERRIDE))],
+            "ghcr.io/acme/app:dev",
+            false,
+        ),
+        (
+            "a pulled image overridden onto the local key",
+            vec![
+                container("local", LOCAL, None),
+                container(
+                    "pulled",
+                    PULLED,
+                    Some(r#"{"runhold.declared-image":"herdquay:local"}"#),
+                ),
+            ],
+            "herdquay:local",
+            true,
+        ),
+    ] {
+        let snapshot = Snapshot {
+            containers,
+            image_checks: vec![failed_check(key, "no_credential", "")],
+            ..Snapshot::default()
+        };
+        assert_eq!(
+            has(&project(&snapshot, &options()), Kind::RegistryAuthFailed),
+            want,
+            "{name}"
+        );
+    }
 }
 
 /// Non-auth failures land on the generic kind, dated from when the failing run began, never

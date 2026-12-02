@@ -22,14 +22,17 @@
 use runhold_protocol::labels::compose;
 
 use crate::db::repo::containers::{Container, UpsertContainer};
+use crate::db::repo::image_checks::{ImageCheck, UpsertImageCheck};
 use crate::db::testing::memory;
 use crate::image::check::target::container_targets;
 use crate::image::check::testing::{
     AMD64, ARM64, FakeRegistry, StepClock, check_rows, insert_compose_container, new_engine,
-    seed_check, upsert_container,
+    seed_check, upsert_check, upsert_container,
 };
 use crate::image::checkmodel::{self, CheckTarget, DecisionClass, TargetPlatform};
-use crate::image::registry::RemoteDigest;
+use crate::image::registry::{Kind, RemoteDigest};
+use crate::image::state::derive_for_target;
+use runhold_protocol::labels::Defaults;
 
 /// A label set as the inventory stores it, a JSON object.
 fn labels(pairs: &[(&str, &str)]) -> String {
@@ -446,4 +449,211 @@ async fn an_unknown_platform_reads_unknown_and_is_never_masked() {
             "{name}"
         );
     }
+}
+
+/// A container of `herdquay:local` as the agent reports it: `repo_digests` is what the image
+/// inspect answered, `None` when no inspect answered.
+fn local_build(container_id: &str, repo_digests: Option<&str>) -> UpsertContainer {
+    UpsertContainer {
+        container_id: container_id.to_owned(),
+        name: container_id.to_owned(),
+        image_ref: "herdquay:local".to_owned(),
+        status: "running".to_owned(),
+        platform_os: Some("linux".to_owned()),
+        platform_arch: Some("amd64".to_owned()),
+        repo_digests_json: repo_digests.map(str::to_owned),
+        ..UpsertContainer::default()
+    }
+}
+
+/// An image the agent inspected and found with no repo digest was built or loaded locally: no
+/// registry is asked about it, so a registry that would refuse the request is never reached and
+/// no failure is recorded.
+#[tokio::test]
+async fn a_local_image_never_asks_the_registry() {
+    let db = memory().await;
+    upsert_container(&db, &local_build("local", Some("[]"))).await;
+    let registry = FakeRegistry::failing(Kind::NoCredential, "no credential");
+    let engine = new_engine(&db, registry.clone(), &StepClock::new());
+
+    let targets = container_targets(&db, engine.defaults()).await;
+    assert!(targets[0].local_image, "{targets:?}");
+    let checked = engine.check_targets(&targets).await;
+
+    assert_eq!(registry.calls(), 0, "the registry was asked");
+    let result = &checked[0].result;
+    assert_eq!(result.update_state, checkmodel::STATE_LOCAL_IMAGE);
+    assert_eq!(result.reason, checkmodel::REASON_LOCAL_IMAGE);
+    assert_eq!(result.failure_class, "");
+    assert_eq!(result.decision, Some(DecisionClass::Informational));
+}
+
+/// Digests nobody reported are not "no digests": a container whose image inspect did not answer
+/// is checked as before, and the registry's refusal is its answer.
+#[tokio::test]
+async fn an_image_with_unknown_digests_is_still_checked() {
+    let db = memory().await;
+    upsert_container(&db, &local_build("unknown", None)).await;
+    let registry = FakeRegistry::failing(Kind::NoCredential, "no credential");
+    let engine = new_engine(&db, registry.clone(), &StepClock::new());
+
+    let targets = container_targets(&db, engine.defaults()).await;
+    assert!(!targets[0].local_image, "{targets:?}");
+    let checked = engine.check_targets(&targets).await;
+
+    assert!(registry.calls() > 0, "the registry was not asked");
+    assert_eq!(
+        checked[0].result.update_state,
+        checkmodel::STATE_NO_CREDENTIAL
+    );
+}
+
+/// A local build and a pulled image of one name are two questions: folding them would either
+/// skip the pulled one's check or send the local one to the registry.
+#[tokio::test]
+async fn a_local_build_and_a_pulled_image_of_one_name_are_two_targets() {
+    let db = memory().await;
+    upsert_container(&db, &local_build("local", Some("[]"))).await;
+    upsert_container(
+        &db,
+        &local_build("pulled", Some(r#"["herdquay@sha256:aaa"]"#)),
+    )
+    .await;
+    let engine = new_engine(
+        &db,
+        FakeRegistry::answering(RemoteDigest::default()),
+        &StepClock::new(),
+    );
+
+    let targets = container_targets(&db, engine.defaults()).await;
+
+    assert_eq!(
+        targets
+            .iter()
+            .map(|target| (target.id.as_str(), target.local_image))
+            .collect::<Vec<_>>(),
+        [("local", true), ("pulled", false)]
+    );
+}
+
+/// The read side derives the same state: a local image reads local-image even over a failure a
+/// check recorded before the agent reported its digests.
+#[test]
+fn a_local_image_derives_local_image_over_a_recorded_failure() {
+    let target = CheckTarget {
+        image_ref: "herdquay:local".to_owned(),
+        local_image: true,
+        ..CheckTarget::default()
+    };
+    let failed = ImageCheck {
+        failure_class: Some(checkmodel::FAILURE_CLASS_NO_CREDENTIAL.to_owned()),
+        ..ImageCheck::default()
+    };
+
+    let derived = derive_for_target(&target, Some(&failed), None, &Defaults::default());
+
+    assert_eq!(derived.state, checkmodel::STATE_LOCAL_IMAGE);
+    assert_eq!(derived.reason, checkmodel::REASON_LOCAL_IMAGE);
+}
+
+/// A local check writes nothing: the row under its reference is a registry's answer, here a pulled
+/// image's failure, and a local check landing after it must not clear it or its onset.
+#[tokio::test]
+async fn a_local_check_leaves_the_reference_row_alone() {
+    let db = memory().await;
+    upsert_container(&db, &local_build("local", Some("[]"))).await;
+    upsert_check(
+        &db,
+        &UpsertImageCheck {
+            image_ref: "herdquay:local".to_owned(),
+            platform: AMD64.to_owned(),
+            failure_class: Some(checkmodel::FAILURE_CLASS_NO_CREDENTIAL.to_owned()),
+            remote_digest: Some("sha256:old".to_owned()),
+            last_check_at: 1_700_000_000,
+            ..UpsertImageCheck::default()
+        },
+    )
+    .await;
+    let before = check_rows(&db, "herdquay:local").await;
+    let engine = new_engine(
+        &db,
+        FakeRegistry::answering(RemoteDigest::default()),
+        &StepClock::new(),
+    );
+
+    let targets = container_targets(&db, engine.defaults()).await;
+    engine.check_targets(&targets).await;
+
+    assert_eq!(check_rows(&db, "herdquay:local").await, before);
+}
+
+/// A local container is checked against no registry, so its platform keeps no row of the
+/// reference alive: the union a pulled sibling's recheck reconciles against leaves it out.
+#[tokio::test]
+async fn reconciliation_leaves_out_a_local_containers_platform() {
+    let db = memory().await;
+    upsert_container(
+        &db,
+        &local_build("pulled", Some(r#"["herdquay@sha256:aaa"]"#)),
+    )
+    .await;
+    upsert_container(
+        &db,
+        &UpsertContainer {
+            platform_arch: Some("arm64".to_owned()),
+            ..local_build("local", Some("[]"))
+        },
+    )
+    .await;
+    let engine = new_engine(
+        &db,
+        FakeRegistry::answering(RemoteDigest::default()),
+        &StepClock::new(),
+    );
+
+    let (shared, complete) = engine
+        .shared_resolved_ref_platforms("", "herdquay:local")
+        .await;
+
+    assert!(complete, "{shared:?}");
+    assert!(shared.contains(AMD64), "{shared:?}");
+    assert!(
+        !shared.contains(ARM64),
+        "the local arm64 platform counted: {shared:?}"
+    );
+}
+
+/// `local-image` is scoped to Compose services and standalone containers: a Swarm service is
+/// checked as its spec declares it, even when its task container reports a local image.
+#[tokio::test]
+async fn a_swarm_service_is_checked_whatever_its_task_container_reports() {
+    use crate::db::repo::services;
+    use crate::image::check::testing::insert_service;
+
+    let db = memory().await;
+    insert_service(&db, "svc-local", "herdquay:local", "", "").await;
+    upsert_container(
+        &db,
+        &UpsertContainer {
+            swarm_service_id: Some("svc-local".to_owned()),
+            swarm_task_id: Some("task-1".to_owned()),
+            ..local_build("task-ctr", Some("[]"))
+        },
+    )
+    .await;
+    let registry = FakeRegistry::failing(Kind::NoCredential, "no credential");
+    let engine = new_engine(&db, registry.clone(), &StepClock::new());
+
+    assert!(
+        container_targets(&db, engine.defaults()).await.is_empty(),
+        "a task container is no target of its own"
+    );
+    let service = services::get_service_by_id(&db, "svc-local")
+        .await
+        .expect("read the service")
+        .expect("the service");
+    let checked = engine.check(&service).await;
+
+    assert!(registry.calls() > 0, "the registry was not asked");
+    assert_eq!(checked.result.update_state, checkmodel::STATE_NO_CREDENTIAL);
 }

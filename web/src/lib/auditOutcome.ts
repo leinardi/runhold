@@ -153,6 +153,8 @@ export function reasonLabel(t: Translate, reason: string): string {
       return t('activity.outcome.reason.noImageCheck')
     case 'running-digest-unknown':
       return t('activity.outcome.reason.runningDigestUnknown')
+    case 'local-image':
+      return t('activity.outcome.reason.localImage')
     case 'dry-run':
       return t('activity.outcome.reason.dryRun')
     case 'protected':

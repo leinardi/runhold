@@ -35,7 +35,7 @@ use super::report::{RESULT_FAILED, RESULT_SKIPPED, TargetResult};
 use crate::audit::TargetType;
 use crate::db::repo::containers::Container;
 use crate::image::check::{is_backing, names_no_repository};
-use crate::image::checkmodel::{CheckTarget, TargetPlatform};
+use crate::image::checkmodel::{self, CheckTarget, TargetPlatform};
 use crate::inventory::workload_id;
 
 /// A scanned workload whose instances disagree (`scanSkipMixed`).
@@ -211,6 +211,9 @@ impl ComposeTarget<'_> {
             image_ref: self.image_ref.clone(),
             running_digest: digest_of(&self.image_digest).to_owned(),
             labels: self.labels.clone(),
+            // Every backing container, stopped ones too: one pulled instance is enough for the
+            // registry to hold the image.
+            local_image: checkmodel::all_local(self.backing.iter().copied()),
             ..CheckTarget::default()
         }
     }

@@ -326,6 +326,7 @@
         "availableBlocked": "Same reference, new digest published.",
         "majorAvailable": "Informational only: automatic major upgrades are disabled. Update your IaC to adopt.",
         "semverPinned": "Semver-pinned tag; automatic refresh disabled by policy.",
+        "localImage": "Built or loaded locally and never pulled from a registry, so there is nothing to compare it with or refresh it to.",
         "pinned": "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it.",
         "monitor": "Runhold observes this workload but will not act on it.",
         "checkFailed": "Couldn't authenticate to the registry to check for updates."

@@ -103,7 +103,9 @@ pub(crate) fn is_backing(container: &Container) -> bool {
 }
 
 /// What makes two targets the same question (`targetKey`): the resolved reference, the platform
-/// set and the update policy; a reference that does not parse keys on itself.
+/// set, the update policy and whether the image is local; a reference that does not parse keys on
+/// itself. A local build and a pulled image of one name are two questions: only the second goes
+/// to the registry.
 fn target_key(target: &CheckTarget, defaults: &Defaults) -> String {
     let Ok(parsed) = image::parse(&target.image_ref) else {
         return format!("{}\0{}", target.image_ref, platform_key(target));
@@ -111,9 +113,10 @@ fn target_key(target: &CheckTarget, defaults: &Defaults) -> String {
     let policy = policy_of(&target.labels, defaults);
     let (_, resolved) = checkmodel::determine_resolve_ref_for_target(target, &policy, parsed);
     format!(
-        "{resolved}\0{}\0{}",
+        "{resolved}\0{}\0{}\0{}",
         platform_key(target),
-        policy_key(&policy)
+        policy_key(&policy),
+        target.local_image
     )
 }
 

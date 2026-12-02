@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, CircleHelp, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, CircleHelp, Eye, HardDrive, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLongPress } from '@/composables/useLongPress'
 import type { ReleaseInfo } from '@/lib/releaseStatus'
@@ -40,6 +40,7 @@ type UpdateStatus =
   | 'manifest-mismatch'
   | 'no-credential'
   | 'unknown'
+  | 'local-image'
 
 export interface UpdateBadgeProps {
   updateStatus?: string
@@ -88,6 +89,9 @@ const config = computed(() => {
     // compared and Runhold will not act (Q-1).
     case 'unknown':
       return { icon: CircleHelp, cls: 'update--muted', label: t('badges.update.unknown.label'), title: t('badges.update.unknown.title') }
+    // Neutral: nothing failed; no registry holds a locally built image, so there is nothing to check.
+    case 'local-image':
+      return { icon: HardDrive, cls: 'update--muted', label: t('badges.update.localImage.label'), title: t('badges.update.localImage.title') }
     case 'registry-error':
     case 'manifest-mismatch':
       return { icon: AlertCircle, cls: 'update--danger', label: t('badges.update.registryError.label'), title: t('badges.update.registryError.title') }

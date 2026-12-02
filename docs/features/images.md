@@ -121,11 +121,23 @@ Examples:
 | Informational only | New major release `v2` exists, but service uses `v1` |
 | Unknown | Registry auth failed |
 | Unknown | The running digest could not be read (no `RepoDigests`), so nothing was compared; no update is claimed and no refresh, forced or not, is eligible |
+| Informational only | Built or loaded locally: the agent inspected the image and it has no repo digest, so it never came from a registry; no registry is asked, the release check skips it, and no refresh, forced or not, is eligible |
 | Skipped | Label disabled update checks, even on a semver-pinned tag |
 | Unsafe | Image is digest-pinned with an immutable reference |
 
 The explanation should include the policy source where possible: inferred, label, config, or
 default.
+
+A local image (`local-image`) is read before every other gate: its reference names a registry by
+Docker's defaults (`herdquay:local` reads as `docker.io/library/herdquay:local`), but no registry
+holds it, so asking one would only report a missing credential or repository. The agent marks it by
+reporting the image's repo digests as an empty list; a container whose image it could not inspect
+reports none, and is checked as before.
+
+Only Compose services and standalone containers read `local-image`. A Swarm service is checked as
+the service spec declares it, whatever its task containers report: Swarm resolves the image against
+a registry at deploy time unless `--no-resolve-image` is given, and a service's check target
+carries no container evidence.
 
 The policy gates are read before any comparison: a digest-pinned, semver-pinned or disabled image
 reads as its gate (Unsafe, Auto-refresh blocked, Skipped) whatever its running digest, as an

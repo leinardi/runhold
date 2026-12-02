@@ -123,6 +123,7 @@
         "mixedImages": "the instances run different images",
         "noImageCheck": "no image check has resolved this image yet",
         "runningDigestUnknown": "the running digest could not be read, so nothing was compared",
+        "localImage": "the image was built or loaded locally, so no registry holds a copy to compare",
         "registryHost": "registry {host}",
         "dryRun": "preview only, nothing was changed",
         "protected": "protected by runhold.prune.protect",

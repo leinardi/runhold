@@ -162,6 +162,8 @@ are those workloads and the nodes they run on. A line says what the check found,
 
 - A pinned image reads `skipped: pinned`, and a semver-pinned one `skipped: semver-pinned`. Only a
   current image reads `up to date`.
+- A local image, built or loaded on the node and never pulled from a registry, is skipped because
+  no registry holds a copy to compare it with.
 - A Compose service whose containers run different images is skipped with that reason, because
   there is no single digest to compare.
 - An image that names no registry repository is skipped too, because no check could succeed. A

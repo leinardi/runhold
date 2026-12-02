@@ -29,7 +29,8 @@ use super::{IMAGE_MIXED, TYPE_COMPOSE, TYPE_SWARM, Workload};
 use crate::compose_plan::{self, cap};
 use crate::db::repo::image_release_checks::ImageReleaseCheck;
 use crate::image::checkmodel::{
-    STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED, STATE_UNKNOWN,
+    STATE_LOCAL_IMAGE, STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED,
+    STATE_UNKNOWN,
 };
 use crate::projections::release_view::{self, ReleaseJson};
 
@@ -64,6 +65,8 @@ fn blocked_cause(workload: &Workload, lookups: &Lookups<'_>) -> String {
         "the backing instances run different images; there is no single current digest to refresh"
     } else if workload.stale {
         "an agent backing this workload is offline"
+    } else if workload.update_state == STATE_LOCAL_IMAGE {
+        "the image was built or loaded locally; no registry holds a newer copy to refresh to"
     } else if workload.update_state == STATE_PINNED {
         "the image is digest-pinned; there is no mutable tag to re-resolve"
     } else if workload.update_state == STATE_SEMVER_PINNED {

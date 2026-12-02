@@ -25,8 +25,8 @@ use runhold_protocol::labels::Defaults;
 use super::{blocked_reason, sentence_case};
 use crate::compose_plan::cap;
 use crate::image::checkmodel::{
-    STATE_CURRENT, STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED, STATE_SEMVER_PINNED,
-    STATE_UPDATE_AVAILABLE,
+    STATE_CURRENT, STATE_LOCAL_IMAGE, STATE_MAJOR_AVAILABLE, STATE_MONITOR, STATE_PINNED,
+    STATE_SEMVER_PINNED, STATE_UPDATE_AVAILABLE,
 };
 use crate::projections::workloads::snapshot::{Lookups, Snapshot};
 use crate::projections::workloads::{
@@ -176,6 +176,15 @@ fn plain_cases() -> Vec<(&'static str, Workload, &'static str)> {
             "newer major",
             swarm(STATE_MAJOR_AVAILABLE),
             "Already current on its reference",
+        ),
+        (
+            // Answered before the node's Compose capability: no capability gives it a registry.
+            "local image",
+            Workload {
+                update_state: STATE_LOCAL_IMAGE,
+                ..compose()
+            },
+            "The image was built or loaded locally",
         ),
         (
             "standalone",

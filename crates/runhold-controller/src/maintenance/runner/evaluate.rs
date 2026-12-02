@@ -33,8 +33,8 @@ use crate::db::repo::containers::{ListFilter, list_containers};
 use crate::db::repo::services::{Service, list_services};
 use crate::dispatcher::DispatchError;
 use crate::image::checkmodel::{
-    STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_MANIFEST_MISMATCH, STATE_MONITOR,
-    STATE_NO_CREDENTIAL, STATE_PINNED, STATE_SEMVER_PINNED,
+    REASON_LOCAL_IMAGE, STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_LOCAL_IMAGE,
+    STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED, STATE_SEMVER_PINNED,
 };
 use crate::maintenance::model::{
     EligibilityClass, JobType, OUTCOME_PARTIAL, OUTCOME_SKIPPED, OUTCOME_TIMEOUT, TargetRef,
@@ -396,6 +396,9 @@ fn policy_blocked_detail(state: &str) -> &'static str {
 fn not_eligible_detail(state: &str) -> String {
     if state == STATE_CURRENT {
         return "up to date".to_owned();
+    }
+    if state == STATE_LOCAL_IMAGE {
+        return format!("skipped: {REASON_LOCAL_IMAGE}");
     }
     format!("skipped: {}", skip_reason(state, ""))
 }
