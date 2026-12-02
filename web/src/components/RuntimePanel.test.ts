@@ -294,6 +294,27 @@ describe('RuntimePanel logs', () => {
     })
   })
 
+  // The picker reads its range only when it mounts, and the Logs tab remounts it on every return:
+  // it must come back showing the range the stream still uses, not its default.
+  it('gives a remounted range picker the panel range, not its default', async () => {
+    const wrapper = await mountLogsDrawer()
+    const from = new Date('2026-01-01T00:00:00Z')
+    const to = new Date('2026-01-01T01:00:00Z')
+    wrapper.findComponent({ name: 'RangePicker' }).vm.$emit('change', { from, to }, '1h')
+    await flushPromises()
+
+    await showTab(wrapper, 'Inspect')
+    await flushPromises()
+    await showTab(wrapper, 'Logs')
+    await flushPromises()
+
+    const picker = wrapper.findComponent({ name: 'RangePicker' })
+    expect(picker.props('defaultPreset')).toBe('1h')
+    // The stream's restart re-resolved the preset to the hour ending then.
+    const kept = picker.props('modelValue') as { from: Date; to: Date }
+    expect(kept.to.getTime() - kept.from.getTime()).toBe(60 * 60_000)
+  })
+
   // Only a stream that follows with no end can bring new lines, so only it may promise them.
   it('tells the logs view which streams follow with no end', async () => {
     const wrapper = await mountLogsDrawer()

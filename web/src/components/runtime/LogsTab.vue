@@ -60,6 +60,11 @@ const props = withDefaults(defineProps<{
   showRange?: boolean
   // The bounded window the stream covers, named by an empty view; null for none or all time.
   logsRangeLabel?: string | null
+  // The panel's committed range and preset. The picker reads them only when it mounts, which is
+  // every return to this tab: without them it would show its default while the stream kept
+  // another range. Null and null is all time.
+  logsRange?: DateRangeValue | null
+  logsRangePreset?: string | null
   // The stream follows with no end, so an empty view may promise new lines.
   logsFollowsOpen?: boolean
   // A service's tasks, for the source selector; a target with none never shows it.
@@ -70,6 +75,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   showRange: true,
   logsRangeLabel: null,
+  logsRange: null,
+  logsRangePreset: '15m',
   logsFollowsOpen: false,
   sources: () => [],
   sourcesLoading: false,
@@ -148,10 +155,11 @@ function downloadLogs() {
       <template v-if="showRange">
         <div class="logs-range">
           <RangePicker
-            default-preset="15m"
+            :model-value="logsRange"
+            :default-preset="logsRangePreset ?? undefined"
             trigger-class="logs-rangepick"
             :presets="['15m', '1h', '6h', '24h', '7d']"
-            :max="new Date()"
+            not-after-now
             :minute-step="1"
             @change="(value, presetKey) => emit('rangeChange', value, presetKey)"
           />

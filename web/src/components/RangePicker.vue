@@ -19,8 +19,8 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
-import { computed, nextTick, ref, useId } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, CalendarRange, Check, ChevronDown } from '@lucide/vue'
 import DatePicker from '@/components/DatePicker.vue'
@@ -45,6 +45,9 @@ const props = withDefaults(defineProps<{
   defaultPreset?: string
   min?: Date | string | number | null
   max?: Date | string | number | null
+  // The end may not be later than the moment it is checked. A `max` of `new Date()` is frozen at
+  // render, so a relative preset picked later ends after it and is refused.
+  notAfterNow?: boolean
   minDurationMs?: number
   maxDurationMs?: number
   placeholder?: string
@@ -66,6 +69,7 @@ const props = withDefaults(defineProps<{
   min: undefined,
   minDurationMs: undefined,
   mode: 'datetime',
+  notAfterNow: false,
   modelValue: null,
   placeholder: undefined,
   presets: () => ['15m', '1h', '6h', '24h', '7d'],
@@ -95,6 +99,23 @@ const popoverStyle = ref<CSSProperties>({ visibility: 'hidden' })
 
 const minDate = computed(() => toDate(props.min))
 const maxDate = computed(() => toDate(props.max))
+// "Now" moves on while the picker stays open, so an end that was too late can become valid with no
+// edit. The tick only makes the cached validation and the calendars re-read the clock; each read
+// still takes the current time, so a commit checks against the moment it happens.
+const clockTick = ref(0)
+const clock = useIntervalFn(() => { clockTick.value += 1 }, 1000, { immediate: false })
+watch(
+  () => open.value && props.notAfterNow,
+  (ticking) => (ticking ? clock.resume() : clock.pause()),
+  { immediate: true },
+)
+
+function latestDate(): Date | null {
+  if (!props.notAfterNow) return maxDate.value
+  void clockTick.value
+
+  return new Date()
+}
 const validation = computed(() => validateRange(draft.value))
 // fallow-ignore-next-line complexity
 const triggerLabel = computed(() => {
@@ -122,7 +143,8 @@ function validateRange(value: DateRangeValue): { ok: boolean; message: string | 
   if (!value.from || !value.to) return { ok: false, message: value.from || value.to ? t('pickers.range.validation.bothRequired') : null }
   if (value.from > value.to) return { ok: false, message: t('pickers.range.validation.startBeforeEnd') }
   if (minDate.value && value.from < minDate.value) return { ok: false, message: t('pickers.range.validation.startTooEarly') }
-  if (maxDate.value && value.to > maxDate.value) return { ok: false, message: t('pickers.range.validation.endTooLate') }
+  const latest = latestDate()
+  if (latest && value.to > latest) return { ok: false, message: t('pickers.range.validation.endTooLate') }
   const duration = value.to.getTime() - value.from.getTime()
   if (props.minDurationMs && duration < props.minDurationMs) return { ok: false, message: t('pickers.range.validation.tooShort') }
   if (props.maxDurationMs && duration > props.maxDurationMs) return { ok: false, message: t('pickers.range.validation.tooLong') }
@@ -309,7 +331,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                   <DatePicker
                     :model-value="draft.from"
                     :min="min"
-                    :max="draft.to || maxDate"
+                    :max="draft.to || latestDate()"
                     :clearable="false"
                     :placeholder="t('pickers.range.startDate')"
                     @update:model-value="setFromDate"
@@ -331,7 +353,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                   <DatePicker
                     :model-value="draft.to"
                     :min="draft.from || minDate"
-                    :max="max"
+                    :max="latestDate()"
                     :clearable="false"
                     :placeholder="t('pickers.range.endDate')"
                     @update:model-value="setToDate"
