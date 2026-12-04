@@ -23,43 +23,45 @@ intended differences from Go, the reuse ledger and the milestone status.
 
 ## Design export
 
-The console's look was first drawn in a Claude Design project, and `docs/design_system/` was a
-mirror of its export. The project is no longer in use, so the export is set aside. Nothing in the
-console changed with it.
+The console's design lives in two private claude.ai artifacts that only the maintainer can open:
 
-**What was kept, and where.** The rules and contracts are in [`features/ui/`](features/ui/README.md)
-and [`features/ui/visual/`](features/ui/visual/foundations.md), the tokens in
-`web/src/styles/tokens.css`, and the fixture in `web/src/demo/data.js`.
-[`engineering/design-export-audit.md`](engineering/design-export-audit.md) says where each rule
-went. The repository-side changes a re-export would have to carry stay listed in
-[`engineering/design-system-upstream.md`](engineering/design-system-upstream.md).
+- **Runhold prototype**: one `.dc.html` board per screen, rendering the design system's components
+  over a demo fixture, and a copy of the design system they load (`ds/`).
+- **Runhold Design System**: the tokens (`tokens.json`, from which its page generates
+  `tokens.css`), the type and colour foundations, each component's contract, sources and styles,
+  the component docs, the fonts and the brand assets.
 
-**What is disabled.** Nothing has a prototype to compare with until an export is back:
+**The snapshot.** `docs/design_system/` is a pinned, unedited copy of both, written by
+`scripts/design-import.mjs`: the design system at the top, the boards and the assets they load
+under `prototype/`. The files the app ships as the design system has them (the fonts, the favicon
+and the logomark) stay at their app paths. `docs/design_system/SOURCE.json` records both artifact
+URLs, the retrieval date, the hash of the canvas runtime the boards run on, the `ds/` folder, and
+each file's artifact, path, destination and sha256. The `design snapshot` hook
+(`node scripts/design-import.mjs --check`, offline) fails on a changed, missing or unexpected
+snapshot file, on a shipped file that differs, and on a design token that
+`web/src/styles/tokens.css` does not define with the same value in each theme and density.
 
-- the demo-parity harness: its make targets and Playwright run. `web/parity/`, `.parity-baseline`
-  and `.parity-triage.json` are kept, and `npm --prefix web run test:parity` still passes;
-- the `design-system-guard`, `demo-parity` and `parity-triage` skills, unchanged in
-  `.agents/skills-disabled/`.
+**Never hand-edited.** A fault in the design is fixed in its artifact, then synced: the
+[`design-sync`](../.agents/skills/design-sync/SKILL.md) skill downloads both artifacts with the
+claude-artifacts tools, imports them, and commits the diff; it also holds the publish procedure for
+a batch of fixes, which the maintainer approves batch by batch. Until a fix is published, it is a
+note in [`engineering/design-system-upstream.md`](engineering/design-system-upstream.md).
 
-**Precedence.** [`decisions.md`](features/technical-stack/decisions.md), then the other pages under
-`features/`; where those are silent, the shipped console. An export that comes back is a proposal
-until its differences are settled, and never overrides them by itself.
+**Tokens.** `web/src/styles/tokens.css` stays the app's stylesheet. It defines every design token
+with the design's value, and the tokens only the app has, which `scripts/design-import.mjs` names
+(the agent and badge palettes, the shadcn-vue bridge, the modal sizes, the layout constants). A new
+design token is added upstream first (`design-system-guard`).
 
-**Bringing an export back.** The last commit with the complete export is `90085d42`. Commit
-`bf8fcf16` moved the fixture's ownership to the demo, so the two `data.js` copies must be identical
-again before a comparison means anything.
+**Precedence.** [`decisions.md`](features/technical-stack/decisions.md) wins over both the design
+and the spec. On how the console looks, the design wins; on behavior and copy, and on the
+accessibility requirements, [`features/`](features/README.md) wins. The console is the
+implementation and loses every conflict.
 
-1. Restore the old export with `git checkout 90085d42 -- docs/design_system`, or put a new one in
-   its place. Delete its `features/`, `tokens.md` and the Markdown in `components/`:
-   `docs/features/` holds those. Leave out `_ds_bundle.js`, which no page loads and
-   `check-added-large-files` refuses.
-2. Reapply [`design-system-upstream.md`](engineering/design-system-upstream.md) to a new export, and
-   exempt `docs/design_system/` in `scripts/check-license-headers.sh` again.
-3. Copy `web/src/demo/data.js` over `docs/design_system/ui_kits/console/data.js`.
-4. Move the three skills back with `git mv`, and list them again where `AGENTS.md` and the
-   `adversarial-review` and `qa-round` skills dropped them. Any path they name under
-   `docs/design_system/` is one at `90085d42`.
-5. Add `parity.mk` to `MK_COMMON_FILES` in the `Makefile`, with
-   `PARITY_PROTOTYPE_PAGE := ui_kits/console/index.html`; the next `make` fetches the file.
-6. Restore the `parity` and `parity:serve:prototype` scripts of `web/package.json` from
-   `90085d42`, and set `PROTOTYPE_ARCHIVED` in `web/parity/archive.ts` to false.
+**What is still disabled.** The demo-parity harness, with its make targets and Playwright run, and
+the `demo-parity` and `parity-triage` skills in `.agents/skills-disabled/`: the harness does not
+drive the new prototype yet.
+
+**History.** Until 2026-12-01 `docs/design_system/` mirrored a Claude Design export, set aside
+then; the last commit with the complete export is `90085d42`.
+[`engineering/design-export-audit.md`](engineering/design-export-audit.md) says where each of its
+rules went.

@@ -62,9 +62,12 @@ surface is looked at in this matrix, and layout is swept at all of it:
 - **Accessibility:** Tab order, visible focus, Esc, focus moving into and back out of dialogs and
   drawers, `aria-expanded` on toggles, accessible names, 44 px touch targets on phones.
 
-Compare everything against two sources, never against what the console shows elsewhere:
+Compare everything against three sources, never against what the console shows elsewhere:
 
-- the spec in `docs/features/` (cite the file and line in each finding),
+- the spec in `docs/features/` (cite the file and line in each finding), which wins on behavior
+  and copy,
+- the prototype's boards in `docs/design_system/prototype/`, which win on look (read a board's
+  markup and the design system's component contracts it uses),
 - the real state: the API (`curl`, contract in `api/openapi.yaml`) and the `docker` CLI.
 
 playwright-cli has traps that produce false findings:
@@ -139,7 +142,7 @@ under **Suggested plan split**. No planning yet: only which findings go together
   More findings than that make another plan.
 - Split by the kind of work and the skills it needs: server, agent, API and security work
   (`rust-style-guide`, `api-contract`, `trust-boundary`, integration tests) apart from console
-  presentation (`vue-page-patterns`, the pages in `docs/features/ui/visual/`).
+  presentation (`vue-page-patterns`, `design-system-guard`).
 - Keep one model in one plan: findings that share a cause or a reading (a status model, a consumer
   count) land together, so the console never disagrees with itself between plans.
 - Order the plans: highs and the work other findings depend on go first, and say which findings

@@ -19,7 +19,7 @@
 
 /* ============================================================================
    Runhold — Status & indicator vocabulary (canonical)
-   Ported from docs/design_system/ui_kits/console/badges.css.
+   Ported from docs/design_system/components/styles/badges.css.
    Single source of truth for every status-carrying chip:
 
      .pill      status pill (dot + condensed-caps label; .offline = hollow dot)

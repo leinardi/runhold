@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Canonical tabs — ported from docs/design_system/ui_kits/console/console.css. */
+/* Canonical tabs — ported from ui_kits/console/console.css of the design export at 90085d42. */
 .tabs {
   box-sizing: border-box;
   display: flex;

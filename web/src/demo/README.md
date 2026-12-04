@@ -11,8 +11,8 @@ make web-demo
 Opens the Vite dev server at `http://localhost:5173` with demo data. A **DEMO
 MODE** badge appears in the sidebar footer.
 
-The parity harness that compared the demo with the console prototype is disabled
-([Design export](../../../docs/README.md#design-export)).
+The parity harness that compares the demo with the console prototype is disabled until it
+drives the restored prototype ([Design export](../../../docs/README.md#design-export)).
 
 ## How it works
 

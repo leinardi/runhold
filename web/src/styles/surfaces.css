@@ -19,7 +19,7 @@
 
 /* ============================================================================
    Runhold — Shared surfaces (canonical)
-   Ported from docs/design_system/ui_kits/console/surfaces.css.
+   Ported from docs/design_system/components/styles/surfaces.css.
    Single source of truth for: card/panel shell, loading skeleton, empty
    state, banner family, agent-unreachable block, connection-lost strip, toast.
    ============================================================================ */

@@ -166,7 +166,7 @@ What each one is for:
   A milestone in which none did is one where no long file got shorter.
 - **Fix-per-file hotspots** — a file that takes several `fix` commits per milestone is not
   unlucky. It is the file whose design is wrong, and it is worth more than its line count says.
-- **Demo parity** — disabled: the prototype it compares with is set aside ([Design
+- **Demo parity** — disabled until it drives the restored prototype ([Design
   export](../README.md#design-export)). There is no reading to take; say so in the table.
 
 ---

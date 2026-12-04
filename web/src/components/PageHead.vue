@@ -23,8 +23,8 @@
   -
   - Eight pages carried their own copy of this markup and its CSS, and the copies had drifted: four
   - laid it out as a block, two as a space-between flex row aligned to the top. The rule here is
-  - ported from ui_kits/console/console.css (`.page-head`) — a flex row aligned to the baseline
-  - of the text, with the actions pushed to the end by `margin-left: auto`.
+  - ported from ui_kits/console/console.css at 90085d42 (`.page-head`) — a flex row aligned to the
+  - baseline of the text, with the actions pushed to the end by `margin-left: auto`.
   -->
 
 <script setup lang="ts">

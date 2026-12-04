@@ -39,5 +39,6 @@ out update badges for all workloads owned by that agent.
 - **Density** — the `[data-density="compact"]` / `[data-density="comfortable"]` cascades are defined
   in section 4 of `web/src/styles/tokens.css`. Honor them; do not hardcode compact-only spacing in
   component styles.
-- **Layout patterns** — read `docs/features/ui/visual/layout.md` and
-  `docs/design_system/ui_kits/console/Shell.jsx` before writing new layout CSS.
+- **Layout patterns** — read `docs/features/ui/visual/layout.md`, the design system's
+  `docs/design_system/components/styles/shell.css` and the prototype's `Main.dc.html` before
+  writing new layout CSS.

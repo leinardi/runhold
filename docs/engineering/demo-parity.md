@@ -1,9 +1,9 @@
 # Demo parity harness
 
-> **Disabled.** The console prototype is set aside
-> ([Design export](../README.md#design-export)), so the make targets below are gone and the Playwright
-> run refuses to start. This page describes the harness as it was, and as it is again once an export
-> is back; `npm --prefix web run test:parity` still passes.
+> **Disabled.** The harness does not drive the restored prototype yet
+> ([Design export](../README.md#design-export)), so the make targets below are gone and the
+> Playwright run refuses to start. This page describes the harness as it was, against the Claude
+> Design export at `90085d42`; `npm --prefix web run test:parity` still passes.
 
 The console prototype (`docs/design_system/ui_kits/console/`) and the Vue console in demo mode
 render the same fixture, `data.js`. The harness drives both through the same scenarios, compares

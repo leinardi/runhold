@@ -35,8 +35,8 @@ signature or behavior change is only safe if every call site agrees.
 ## Authority (domain skills for the changed paths)
 
 Each project skill names the paths it owns in its description (`rust-style-guide`,
-`mutating-action`, `api-contract`, `db-and-migrations`, `vue-page-patterns`, `trust-boundary`, and
-the vendored Vue skills); for Rust, also
+`mutating-action`, `api-contract`, `db-and-migrations`, `design-system-guard`, `design-sync`,
+`vue-page-patterns`, `trust-boundary`, and the vendored Vue skills); for Rust, also
 `beautiful-rust:rust-best-practices`. Load the ones the diff touches
 **before** judging those files: the skill is the source of truth for its rules, and a violation
 there is a finding even when lint is green. For JS/TS at scale, `fallow` can surface structural

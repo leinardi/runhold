@@ -13,10 +13,18 @@ Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Reso
 
 ## Visual Source of Truth
 
-Components must consume tokens from [`docs/features/ui/visual/tokens.md`](../ui/visual/tokens.md)
-and match the pages under [`docs/features/ui/`](../ui/README.md); where those are silent, the
-shipped console is the reference. Visual contracts (badge anatomy, skeleton, layout grids,
-iconography) live in [`docs/features/ui/visual/`](../ui/visual/foundations.md).
+The design comes from two claude.ai artifacts, the Runhold prototype and the Runhold Design System,
+pinned unedited in `docs/design_system/` ([Design export](../../README.md#design-export)). The
+design wins on how the console looks: the prototype's boards under `docs/design_system/prototype/`
+and the design system's component contracts. The pages under [`docs/features/ui/`](../ui/README.md)
+win on behavior and copy, and [`decisions.md`](decisions.md) over both. Visual contracts (badge
+anatomy, skeleton, layout grids, iconography) live in
+[`docs/features/ui/visual/`](../ui/visual/foundations.md).
+
+Components must consume tokens from [`docs/features/ui/visual/tokens.md`](../ui/visual/tokens.md).
+`web/src/styles/tokens.css` defines every design token with the design system's value; the
+`design snapshot` hook (`scripts/design-import.mjs --check`) compares the two per theme and
+density, and allows only the app-only tokens the script names.
 
 Production UI components use shadcn-vue with Reka UI primitives and Tailwind utility classes.
 Generated shadcn-vue components live under `web/src/components/ui/`; product-specific components

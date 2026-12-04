@@ -18,7 +18,7 @@
  */
 
 /* Overflow (⋯) menu — portaled by reka-ui, unreachable by scoped styles.
-   Visual contract mirrors console.css .ovf-menu / .ovf-item family. */
+   Visual contract mirrors the .ovf-menu / .ovf-item family of console.css at 90085d42. */
 
 @keyframes ovf-pop {
   from {
@@ -196,8 +196,8 @@
   transform: none;
 }
 
-/* Top bar popovers (the health pill's diagnostics, the account chip's details) — mirror console.css
-   .hm-menu. The shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it
+/* Top bar popovers (the health pill's diagnostics, the account chip's details) — mirror
+   .hm-menu of console.css at 90085d42. The shadcn PopoverContent sizes itself with utilities; this file is unlayered, so it
    wins. */
 .topbar__status-pop {
   width: 298px;
@@ -209,8 +209,8 @@
   box-shadow: var(--shadow-pop);
 }
 
-/* Demo-build Demo state menu (demo/DemoStateSwitch.vue) — mirrors console.css .demo-menu. Opens
-   upward from the sidebar foot. */
+/* Demo-build Demo state menu (demo/DemoStateSwitch.vue) — mirrors .demo-menu of console.css
+   at 90085d42. Opens upward from the sidebar foot. */
 .demo-menu {
   width: 236px;
   transform-origin: bottom left;

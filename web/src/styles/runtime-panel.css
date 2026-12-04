@@ -18,9 +18,9 @@
  */
 
 /* Runtime panel chrome — the docked section, its resize edge, its header, tab strip and icon
-   buttons — ported from docs/design_system/ui_kits/console/console.css (.rpanel, .rp-handle,
-   .drawer-h). The panel docks at the bottom of the shell's workspace and pushes the page rather than
-   covering it, so there is no scrim and no blur here.
+   buttons — ported from ui_kits/console/console.css of the design export at 90085d42 (.rpanel,
+   .rp-handle, .drawer-h). The panel docks at the bottom of the shell's workspace and pushes the
+   page rather than covering it, so there is no scrim and no blur here.
 
    Shared rather than scoped to one component because the console shows two different bodies in the
    same frame: the runtime panel (logs, terminal, inspect) and the resource panel (consumers,

@@ -1,22 +1,13 @@
 # Design system changes to send upstream
 
-The Claude Design export is set aside ([Design export](../README.md#design-export)). While
-`docs/design_system/` mirrored it, a re-export overwrote it, so a change made on the repository side
-survived only once the design project carried it too. This is the list of those changes, for an
-export that comes back. Remove an entry once an export arrives that carries it.
+The design lives in two claude.ai artifacts, pinned unedited in `docs/design_system/`
+([Design export](../README.md#design-export)). A change the repository needs from the design is
+never made in the snapshot: it is listed here, then worked off by publishing it to the artifacts and
+syncing (`design-sync`). Remove an entry in the sync commit that brings it.
 
-Paths are those at `90085d42`, the last commit with the complete export, relative to
-`docs/design_system/` unless they start elsewhere.
-
-Two repository-side changes apply to the mirror as a whole rather than to one entry below, so a
-re-export has to carry them or have them reapplied before `make check` passes:
-
-- Its Markdown prose is wrapped at 100 columns, as markdownlint's `line-length` requires of every
-  hand-maintained page; the export wraps at about 150.
-- Relative links that pointed at headings or files that no longer exist were repaired (the
-  `security.md`, `roadmap.md` and `accessibility.md` anchors from `features/ui/`, and the deleted
-  `ui_kits/console/REDESIGN-NOTES.md`), which the `lychee` hook checks; and a bold label in
-  `features/ui/resources.md` that a stray line break kept from rendering now renders.
+Paths are those at `90085d42`, the last commit with the Claude Design export, relative to
+`docs/design_system/` unless they start elsewhere, until each note is triaged against the
+snapshot.
 
 | Change | Where in the repository | What the export does today |
 | --- | --- | --- |

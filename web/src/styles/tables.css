@@ -19,7 +19,7 @@
 
 /* ============================================================================
    Runhold — Data table & list furniture (canonical)
-   Ported from docs/design_system/ui_kits/console/tables.css.
+   Ported from docs/design_system/components/styles/tables.css.
 
      .tbl        data table — sticky header, density-aware cells, opt-in .rowlink
      .rowhead    a11y row header (th scope="row" as body text)

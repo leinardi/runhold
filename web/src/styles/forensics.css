@@ -19,7 +19,7 @@
 
 /* ============================================================================
    Runhold — Digest & diff forensics vocabulary (canonical)
-   Ported from docs/design_system/ui_kits/console/forensics.css.
+   Ported from docs/design_system/components/styles/forensics.css.
 
      .digest / .digline    digest comparison rows (.tag + .hash + .arrow)
      .hash                 chip — .declared / .same / .diff

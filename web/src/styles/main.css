@@ -232,7 +232,8 @@ body.has-fixed-actionbar [data-sonner-toaster].toaster[data-y-position="bottom"]
 }
 
 /* =========================================================================
-   Detail page primitives — ported from docs/design_system/ui_kits/console/console.css
+   Detail page primitives — ported from ui_kits/console/console.css of the design export at
+   90085d42
    ========================================================================= */
 
 .detail-page {

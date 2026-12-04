@@ -18,7 +18,8 @@
  */
 
 /*
- * Runhold design tokens — adapted from docs/design_system/colors_and_type.css
+ * Runhold design tokens — every token of docs/design_system/tokens.css and colors_and_type.css,
+ * with the design system's value (the design snapshot hook checks it), and the app's own.
  * Single source of truth for the Vue app. Reference CSS vars only; no hex values
  * in component files.
  */

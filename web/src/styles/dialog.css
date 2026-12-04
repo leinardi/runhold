@@ -20,7 +20,7 @@
 /* ============================================================================
    Runhold — the alert dialog and its dangerous-action preflight
    ----------------------------------------------------------------------------
-   Port of docs/design_system/ui_kits/console/dialog.css, on tokens only. One
+   Port of docs/design_system/components/styles/dialog.css, on tokens only. One
    shell (components/confirm/ConfirmDialog.vue) with a fixed slot order:
 
      .mh        header — .mi verb icon · .mt question title · .md body

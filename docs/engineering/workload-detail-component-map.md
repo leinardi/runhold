@@ -3,9 +3,10 @@
 [Engineering notes](README.md) / Workload Detail component map
 
 What renders the Workload Detail page, and how that lines up with the console prototype the page was
-drawn from, `ui_kits/console/WorkloadDetail.jsx`. The prototype is archived ([Design
-export](../README.md#design-export)): its names and line numbers are those at `90085d42`, and where
-the two diverge the implementation is the reference. The
+drawn from, `ui_kits/console/WorkloadDetail.jsx` in the Claude Design export at `90085d42`
+([Design export](../README.md#design-export)); its names and line numbers are those at that
+commit. The design now comes from the restored prototype, whose board for this page is
+`docs/design_system/prototype/WorkloadDetail.dc.html`. The
 map came first when the page was split, so the split would follow the design's seams rather than
 the file's, and it is kept so the next reader can tell a deliberate divergence from a drift.
 

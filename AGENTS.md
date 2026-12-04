@@ -32,6 +32,9 @@ code before assuming that a feature exists.
   `.mk/.mk-common-version` and `scripts/bootstrap-mk-common.sh`. These come from
   `leinardi/make-common@v1`: refresh them with `make mk-common-update`, and port a change upstream.
 - The vendored skills in `skills-lock.json`. They are byte-exact upstream copies.
+- `docs/design_system/`, the design snapshot, and the fonts, favicon and logomark the app ships
+  from it. Fix the design in its claude.ai artifacts, then sync (`design-sync` skill); the
+  `design-snapshot` hook checks every file against `docs/design_system/SOURCE.json`.
 
 ## Commands
 
@@ -52,13 +55,14 @@ make image-build-test      # build the prebuilt images from dist/ and test them 
 make image-test-controls   # the image tiers' negative controls, after image-build-test (Docker)
 make image-source-check    # the controller's runtime image against its build stage (Docker)
 make audit-deps            # cargo-deny + npm audit (network)
+node scripts/design-import.mjs --check  # the design snapshot and the app's tokens (offline)
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
 make lab-run               # the dev stack on the lab
 make lab-docker-run        # the same in containers; DOCKER_RUN_{CONTROLLER,AGENT}_IMAGE
 make build                 # production: web-build, then dist/controller and dist/agent
 ```
 
-The demo-parity harness is disabled: the console prototype is archived
+The demo-parity harness is disabled: it does not drive the restored prototype yet
 ([Design export](docs/README.md#design-export)).
 
 ## Commit messages
@@ -118,11 +122,12 @@ See [`docs/release.md`](docs/release.md).
   checked macros in the controller's `db::repo`, with no inline SQL in business logic
   (`db-and-migrations`).
 - **Frontend:** a pure SPA, with no Nuxt, no SSR and no GraphQL. Composition API and
-  `<script setup>` only. Tokens only. [`docs/features/ui/`](docs/features/ui/README.md), with its
-  `visual/` pages, is the reference: read
-  [`visual/foundations.md`](docs/features/ui/visual/foundations.md) before a UI change. A production
-  file stays under ESLint's 400-line `max-lines`. Tests never re-declare a query-key factory in a
-  mock.
+  `<script setup>` only. Tokens only (`design-system-guard` skill). The design snapshot in
+  `docs/design_system/` wins on how the console looks, [`docs/features/`](docs/features/README.md)
+  on behavior and copy, and `decisions.md` over both: read
+  [`visual/foundations.md`](docs/features/ui/visual/foundations.md) and the prototype's board before
+  a UI change. A production file stays under ESLint's 400-line `max-lines`. Tests never re-declare
+  a query-key factory in a mock.
 - **The port's record.** [`docs/rust-port.md`](docs/rust-port.md) records the Go-to-Rust port
   (done 2026-11-27): the intended differences from Go, the findings and the decisions. A change
   that touches one of those differences says so, and cites its number.
