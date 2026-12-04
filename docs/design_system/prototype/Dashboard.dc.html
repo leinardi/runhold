@@ -24,7 +24,7 @@ body{margin:0}
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DashSection" icon="calendar-clock" title="Available maintenance"><sc-if value="{{showMaintenanceCount}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="calendar-clock" title="No maintenance opportunities right now." body="Digest refreshes and enabled prune previews will appear here."></x-import></sc-if><sc-if value="{{!showMaintenanceCount}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}">
 				<sc-for list="{{digestRefreshesItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="arrow-down-circle" tone="info" detail="Same reference, new digest — Runhold can apply this."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{item.id2}} · Digest refresh available</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="primary" size="sm" icon="refresh-cw" on-click="{{item.onClickOnRefresh}}">Refresh digest</x-import></x-import></x-import></sc-for>
 				<sc-for list="{{pruneJobsItems}}" as="job" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="trash-2" tone="neutral" detail="Review configured targets and protected resources before running prune."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{job.id2}} · Prune preview available</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon-after="chevron-right" on-click="{{job.onClickOnNav}}">Preview &amp; run prune</x-import></x-import></x-import></sc-for>
-				<sc-for list="{{majorsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="arrow-up-circle" tone="neutral" detail="Future informational signal: Runhold will not upgrade. Update your IaC to adopt."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{item.id2}} · New major available — {{item.major2}} → {{item.major3}}</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon-after="arrow-up-circle" on-click="{{item.onClickOnReleaseInfoOnOpenWorkload}}">How to adopt</x-import></x-import></x-import></sc-for>
+				<sc-for list="{{majorsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="arrow-up-circle" tone="neutral" detail="Informational: Runhold will not upgrade. Update your IaC to adopt."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{item.id2}} · New major available — {{item.major2}} → {{item.major3}}</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon-after="arrow-up-circle" on-click="{{item.onClickOnReleaseInfoOnOpenWorkload}}">How to adopt</x-import></x-import></x-import></sc-for>
 			</x-import></sc-if></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DashSection" icon="history" title="Recent activity" on-more="{{onMoreOnNav}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActivityRows" rows="{{v.recent}}" compact="{{compactTrue}}" on-nav="{{onNav}}"></x-import></x-import></x-import>
 </div>
@@ -39,6 +39,17 @@ function __css(f, unitless) { try { var x = f(); return x == null || x === false
 // a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
 function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
 function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+/* The tag names the kind in sentence case, as the console labels it. */
+const PROBLEM_TAG = {
+  "replica-deficit": "Replica deficit",
+  "rollback-started": "Rollback",
+  "rollback-paused": "Rollback",
+  "task-failed": "Failed tasks",
+  "agent-offline": "Agent offline",
+  "agent-degraded": "Docker unreachable",
+  "registry-auth-failed": "Registry auth",
+  "prune-failure": "Prune failure"
+};
 function computeProblems(data) {
   const out = [];
   data.workloads.forEach(w => {
@@ -178,7 +189,7 @@ class Component extends DCLogic {
       paddedFalse: __a(() => false),
       problemsItems: __L(() => v.problems, (p, i) => {
         return __I(p, {
-          tagKind: __a(() => p.tag || p.kind.replace(/-/g, " ")),
+          tagKind: __a(() => PROBLEM_TAG[p.kind] || p.tag || p.kind.replace(/-/g, " ")),
           onClickGo: __a(() => () => go(p))
         });
       }),

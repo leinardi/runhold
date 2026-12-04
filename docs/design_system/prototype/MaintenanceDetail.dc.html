@@ -130,7 +130,8 @@ function RunHistoryTable({
       label: "Trigger",
       cellProps: () => ({
         className: "subtle"
-      })
+      }),
+      render: run => triggerLabel(run.trigger)
     }, {
       key: "outcome",
       label: "Result",
@@ -203,6 +204,10 @@ function RunHistoryTable({
     }))) : null
   });
 }
+/* The API carries the cron and nothing about the server's maintenance.timezone, so the cadence
+   names no zone; the trigger reads in sentence case, as the console labels it. */
+const cadenceOf = m => (m.schedule || "").replace(/ UTC$/, "");
+const triggerLabel = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 class Component extends DCLogic {
   renderVals() {
     const vals = this.__screenVals();
@@ -251,7 +256,7 @@ class Component extends DCLogic {
       name: __x(() => m.name),
       lgTrue: __a(() => true),
       JOB_TYPE_LABELCategory: __x(() => JOB_TYPE_LABEL[m.category] || "Job"),
-      schedule: __x(() => m.schedule),
+      schedule: __x(() => cadenceOf(m)),
       enabled: __x(() => m.enabled ? "next " + m.next : "schedule paused"),
       lastAt: __x(() => last.at),
       name2: __a(() => "Actions for " + m.name),
@@ -284,7 +289,7 @@ class Component extends DCLogic {
           body2: __x(() => s.body)
         });
       }),
-      lastTrigger: __x(() => last.trigger),
+      lastTrigger: __x(() => triggerLabel(last.trigger)),
       lastDuration: __x(() => last.duration),
       lastSummary: __x(() => last.summary),
       onClickOnNav: __a(() => () => onNav("activity")),
@@ -486,7 +491,7 @@ class Component extends DCLogic {
         className: "mono"
       }, m.cron), /*#__PURE__*/React.createElement("span", {
         className: "subtle"
-      }, " \u2014 ", m.schedule)) : m.schedule,
+      }, " \u2014 ", cadenceOf(m))) : cadenceOf(m),
       mono: !m.cron
     }, {
       k: "Next run",

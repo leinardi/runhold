@@ -102,8 +102,8 @@ function ResActions({
     "aria-label": "Actions for " + label
   }, /*#__PURE__*/React.createElement("button", {
     className: "iconact",
-    title: "Inspect JSON",
-    "aria-label": "Inspect JSON",
+    title: "Inspect",
+    "aria-label": "Inspect",
     onClick: () => onOpen("inspect")
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "file-json",
@@ -269,7 +269,7 @@ class Component extends DCLogic {
         sort: sortOf("usedBy"),
         render: n => n.usedBy == null ? /*#__PURE__*/React.createElement("span", {
           className: "subtle"
-        }, "?") : n.usedBy
+        }, "—") : n.usedBy
       }, {
         key: "safety",
         label: "Safe to remove?",
@@ -428,7 +428,7 @@ class Component extends DCLogic {
         sort: sortOf("usedBy"),
         render: x => x.usedBy == null ? /*#__PURE__*/React.createElement("span", {
           className: "subtle"
-        }, "?") : x.usedBy
+        }, "—") : x.usedBy
       }, {
         key: "labels",
         label: "Labels",
@@ -561,8 +561,8 @@ class Component extends DCLogic {
         title: im.update === "pinned" ? "Re-check for updates — policy skips this tag; a check still reports what it resolves to" : "Re-check for updates"
       }), /*#__PURE__*/React.createElement("button", {
         className: "iconact",
-        title: "Inspect JSON",
-        "aria-label": "Inspect JSON",
+        title: "Inspect",
+        "aria-label": "Inspect",
         onClick: () => open("image", im)("inspect")
       }, /*#__PURE__*/React.createElement(Icon, {
         name: "file-json",

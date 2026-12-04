@@ -59,11 +59,11 @@ body{margin:0}
 			<div class="topbar-user">
 				<sc-if value="{{v.showRefresh}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" class-name="refresh-btn" icon="refresh-cw" size="{{size15}}" icon-class-name="{{refreshing}}" on-click="{{v.refreshData}}" disabled="{{connLostRefreshing}}" aria-busy="{{v.refreshing}}" title="{{connLostRefreshing2}}" label="{{refreshingFreshness}}"></x-import></sc-if>
 				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" class-name="theme-toggle" icon="{{themeIcon}}" on-click="{{v.cycleTheme}}" title="{{themeLabel}}" label="{{themeLabel2}}"></x-import>
-				<button class="user-chip" aria-label="Account: roberto, Operator" title="roberto · Operator">
-					<span class="avatar">ro</span>
+				<button class="user-chip" aria-label="Account: roberto, admin" title="roberto · admin">
+					<span class="avatar" aria-hidden="true">ro</span>
 					<span class="who">
 						<span class="nm">roberto</span>
-						<span class="ro">Operator</span>
+						<span class="ro">admin</span>
 					</span>
 					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="chevron-down" size="{{size14}}" class-name="faint"></x-import>
 				</button>

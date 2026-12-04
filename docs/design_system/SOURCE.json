@@ -2082,13 +2082,13 @@
       "artifact": "prototype",
       "path": "project/Dashboard.dc.html",
       "dest": "docs/design_system/prototype/Dashboard.dc.html",
-      "sha256": "f3a163321efc349f372c5d929bc25ad8a231a02425476a1ffbb918d24a67f98c"
+      "sha256": "7a3dfbc277aff37dce86ea2e5b186056e8753238c5060be8a45fbf464529f7f0"
     },
     {
       "artifact": "prototype",
       "path": "project/Main.dc.html",
       "dest": "docs/design_system/prototype/Main.dc.html",
-      "sha256": "9b3269c0f024444073a95c58dec166592b1c62a6a6e4ef6c689799d7e21b86f0"
+      "sha256": "395eba6ae3e40abb49393287234b6bf716a851136139d3a68c4c51aeb665dcdf"
     },
     {
       "artifact": "prototype",
@@ -2100,13 +2100,13 @@
       "artifact": "prototype",
       "path": "project/MaintenanceDetail.dc.html",
       "dest": "docs/design_system/prototype/MaintenanceDetail.dc.html",
-      "sha256": "e3eff906534d1b216202dc275b2a4e2aa390f137a56455777527da6aad8a7ed3"
+      "sha256": "a72c4a8abc6fde30e5ceee437147e7c065bd7bcef5dfc1093f17e57510dbf62b"
     },
     {
       "artifact": "prototype",
       "path": "project/NodeDetail.dc.html",
       "dest": "docs/design_system/prototype/NodeDetail.dc.html",
-      "sha256": "c45fd2f90c1c78787f43f6bb454c896e30923047cf3b3b897dff3f8223a85871"
+      "sha256": "8f37762a66e03ef37026d785c93067615d6ca828cad8fb5d21a428d3e2851a2e"
     },
     {
       "artifact": "prototype",
@@ -2124,7 +2124,7 @@
       "artifact": "prototype",
       "path": "project/Resources.dc.html",
       "dest": "docs/design_system/prototype/Resources.dc.html",
-      "sha256": "783216d9c659116f14b4be50e98e202979a6f5fc784a4e71ec4e5e96d605aad5"
+      "sha256": "f7dce632713e3685e06f9bf5995a8f6ad35f9a9b06fc54912fd69525c685d522"
     },
     {
       "artifact": "prototype",
@@ -2136,7 +2136,7 @@
       "artifact": "prototype",
       "path": "project/Settings.dc.html",
       "dest": "docs/design_system/prototype/Settings.dc.html",
-      "sha256": "d8d0d262da5a5c775f577c3442fad02c2283e00357bb9e9da3be0df23bb3bd54"
+      "sha256": "27caccb38d90556c5d07b5369fdcf90d648ea600485843745569f636f0dd609f"
     },
     {
       "artifact": "prototype",

@@ -132,7 +132,7 @@ const REGISTRIES = [{
 function RegistriesSection() {
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
     title: "Registries",
-    desc: "Registries Runhold pulls from to check for digest updates, configured via the controller's config file \u2014 there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret."
+    desc: "Private registries Runhold authenticates to when it checks for digest updates, configured in the controller's config file \u2014 there is no in-console editor. A registry not listed here is checked anonymously."
   }), /*#__PURE__*/React.createElement(Table, {
     wrap: true,
     wrapStyle: {
@@ -183,7 +183,7 @@ function RegistriesSection() {
     style: {
       marginTop: "var(--space-3-5)"
     }
-  }, "Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images."));
+  }, "Credentials are read from secret files or environment variables and never displayed. A failing registry only blocks update checks for its own images."));
 }
 const TERMINAL_SESSIONS = [{
   id: "4f1c0a2e",
@@ -358,6 +358,7 @@ function AgentsSection({
   const revokedAt = a => revoked[a.id] || a.revoked || null;
   const unbound = agents.filter(a => !a.node).length;
   const skewed = agents.filter(a => a.version !== AGENT_TARGET_VERSION).length;
+  const revokedN = agents.filter(a => revokedAt(a)).length;
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
     title: "Agents",
     desc: "Enrolment and lifecycle for the node agents. " + agents.length + " enrolled · target build " + AGENT_TARGET_VERSION + "."
@@ -366,11 +367,11 @@ function AgentsSection({
     style: {
       marginTop: "var(--space-2)"
     }
-  }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node. The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this page configures is the one Nodes renders."), (unbound > 0 || skewed > 0) && /*#__PURE__*/React.createElement(CardNote, {
+  }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node."), (unbound > 0 || skewed > 0 || revokedN > 0) && /*#__PURE__*/React.createElement(CardNote, {
     style: {
       marginTop: "var(--space-3)"
     }
-  }, unbound > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, unbound, " enrolled agent", unbound > 1 ? "s" : "", " bound to no node."), " An agent can be enrolled before it joins the Swarm, or outlive the node it ran on \u2014 either way it still holds a credential, so it is counted and listed here rather than hidden. "), skewed > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, skewed, " on an older build than the controller."), " Version skew is not an error; it is an upgrade Runhold has not been told to make.")), /*#__PURE__*/React.createElement(Table, {
+  }, unbound > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, unbound, " enrolled agent", unbound > 1 ? "s" : "", " bound to no node."), " An agent can be enrolled before it joins the Swarm, or outlive the node it ran on \u2014 either way it still holds a credential, so it is counted and listed here rather than hidden. "), skewed > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, skewed, skewed === 1 ? " agent" : " agents", " on a different build than the controller."), " A different build is not an error. Runhold does not upgrade agents; upgrading one is a deployment change made outside it. "), revokedN > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, revokedN, revokedN === 1 ? " agent whose credential was revoked." : " agents whose credentials were revoked."), " A revoked agent is kept so the history attached to it stays readable. It cannot connect, and enrolling its hostname again reuses the same agent and issues a fresh token.")), /*#__PURE__*/React.createElement(Table, {
     wrap: true,
     wrapStyle: {
       marginTop: "var(--space-3)"
@@ -427,8 +428,8 @@ function AgentsSection({
         }
       }, a.version), a.version !== AGENT_TARGET_VERSION && /*#__PURE__*/React.createElement("span", {
         className: "agent-skew",
-        title: "Controller build is " + AGENT_TARGET_VERSION
-      }, "outdated"))
+        title: "The controller build is " + AGENT_TARGET_VERSION
+      }, "differs"))
     }, {
       key: "enrolled",
       head: "Enrolled",
@@ -699,12 +700,15 @@ class Component extends DCLogic {
         case "audit":
           return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
             title: "Audit sinks",
-            desc: "Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks."
+            desc: "Every mutating action is written to the audit log."
           }), /*#__PURE__*/React.createElement(SetEmpty, {
             icon: "archive",
-            title: "No audit sinks configured",
-            body: "Every privileged action is still recorded in the console audit log. Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint.",
-            cta: "Add sink"
+            title: "Audit log",
+            body: /*#__PURE__*/React.createElement(React.Fragment, null, "All mutating actions are written to the audit log. View the full history on the Activity page.", /*#__PURE__*/React.createElement("div", {
+              style: {
+                marginTop: "var(--space-2)"
+              }
+            }, /*#__PURE__*/React.createElement(DS.LinkButton, null, "Go to Activity")))
           }));
         default:
           return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
