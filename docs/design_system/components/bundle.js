@@ -918,11 +918,15 @@ function ConditionBadge({
 /* Overflow (⋯) menu — the canonical home for rare/destructive actions
    (workloads.md § Quick Actions). A real dropdown so ⋯ is never one hidden
    action; destructive items open the preflight, never run inline. */
+/* `text` (with `icon`) makes a labelled trigger, such as Activity's Export menu;
+   without it the trigger is the bare ⋯. */
 function OverflowMenu({
   items,
   label,
   size = 15,
-  btnClass = "iconact"
+  btnClass = "iconact",
+  text,
+  icon
 }) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState(null);
@@ -965,18 +969,18 @@ function OverflowMenu({
   }, /*#__PURE__*/React.createElement("button", {
     ref: btnRef,
     className: btnClass,
-    "aria-label": label || "More actions",
+    "aria-label": label || text || "More actions",
     "aria-haspopup": "menu",
     "aria-expanded": open,
-    title: "More actions",
+    title: text ? undefined : "More actions",
     onClick: e => {
       e.stopPropagation();
       setOpen(o => !o);
     }
   }, /*#__PURE__*/React.createElement(Icon, {
-    name: "more-horizontal",
+    name: icon || "more-horizontal",
     size: size
-  })), open && pos && ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
+  }), text), open && pos && ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
     ref: menuRef,
     className: "ovf-menu",
     role: "menu",

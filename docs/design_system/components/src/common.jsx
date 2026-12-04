@@ -306,7 +306,9 @@ function ConditionBadge({ kind, title }) {
 /* Overflow (⋯) menu — the canonical home for rare/destructive actions
    (workloads.md § Quick Actions). A real dropdown so ⋯ is never one hidden
    action; destructive items open the preflight, never run inline. */
-function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
+/* `text` (with `icon`) makes a labelled trigger, such as Activity's Export menu;
+   without it the trigger is the bare ⋯. */
+function OverflowMenu({ items, label, size = 15, btnClass = "iconact", text, icon }) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState(null);
   const menuRef = React.useRef(null);
@@ -341,12 +343,12 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
   const visible = (items || []).filter(Boolean);
   return (
       <span className="ovf" onClick={(e) => e.stopPropagation()}>
-      <button ref={btnRef} className={btnClass} aria-label={label || "More actions"} aria-haspopup="menu" aria-expanded={open}
-              title="More actions" onClick={(e) => {
+      <button ref={btnRef} className={btnClass} aria-label={label || text || "More actions"} aria-haspopup="menu" aria-expanded={open}
+              title={text ? undefined : "More actions"} onClick={(e) => {
         e.stopPropagation();
         setOpen((o) => !o);
       }}>
-        <Icon name="more-horizontal" size={size} />
+        <Icon name={icon || "more-horizontal"} size={size} />{text}
       </button>
         {open && pos && ReactDOM.createPortal(
             <div ref={menuRef} className="ovf-menu" role="menu" style={{ position: "fixed", top: pos.top, right: pos.right }}>

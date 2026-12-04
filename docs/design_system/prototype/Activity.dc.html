@@ -18,7 +18,7 @@ body{margin:0}
 </helmet>
 <div class="{{frameClass}}" style="{{frameStyle}}">
 	<div>
-	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Activity" sub="The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="download">Export</x-import></x-import></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Activity" sub="The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.OverflowMenu" text="Export" icon="download" label="Export activity" btn-class="btn secondary" items="{{exportMenu}}"></x-import></x-import></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterBar" label="Filter activity" shown="{{v.rows.length}}" total="{{v.all.length}}" unit="events" dirty="{{v.dirty}}" on-clear="{{v.clearAll}}">
 		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SearchInput" value="{{v.q}}" on-change="{{v.setQuery}}" placeholder="Filter by actor, action, target…" width="{{width260}}"></x-import>
 		<span class="fb-sep" aria-hidden="true"></span>
@@ -113,6 +113,7 @@ class Component extends DCLogic {
       range,
       matched,
       all,
+      exportItems,
       oldestFirst,
       dirty,
       setFacet,
@@ -134,6 +135,7 @@ class Component extends DCLogic {
     } = v;
     return {
       v,
+      exportMenu: __a(() => exportItems),
       onChangeSetDirSetShown: __a(() => v => {
         setDir(v);
         setShown(ACT_PAGE);
@@ -295,6 +297,30 @@ class Component extends DCLogic {
     const range = ACT_RANGES.find(r => r.value === f.range);
     const matched = data.activity.filter(a => (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase())) && (f.target === "all" || a.target === f.target) && (f.node === "all" || a.node === f.node) && (f.action === "all" || a.action === f.action) && (f.result === "all" || a.result === f.result) && (f.trigger === "all" || a.trigger === f.trigger) && (!range || relMinutes(a.rel) <= range.max));
     const all = dir === "oldest" ? [...matched].reverse() : matched;
+    /* Export downloads every event the filters match, not only the loaded page. */
+    const EXPORT_COLS = ["t", "actor", "action", "target", "targetType", "node", "trigger", "result", "detail"];
+    const csvCell = x => {
+      const s = x == null ? "" : String(x);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const download = (name, type, text) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], {
+        type
+      }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 0);
+    };
+    const exportItems = [{
+      icon: "download",
+      label: "Export as CSV",
+      onClick: () => download("runhold-activity.csv", "text/csv", [EXPORT_COLS.join(","), ...all.map(a => EXPORT_COLS.map(k => csvCell(a[k])).join(","))].join("\n") + "\n")
+    }, {
+      icon: "file-json",
+      label: "Export as NDJSON",
+      onClick: () => download("runhold-activity.ndjson", "application/x-ndjson", all.map(a => JSON.stringify(a)).join("\n") + "\n")
+    }];
     const oldestFirst = dir === "oldest";
     const dirty = q !== "" || Object.keys(f).some(k => f[k] !== "all");
     const setFacet = k => v => {
@@ -339,6 +365,7 @@ class Component extends DCLogic {
       range,
       matched,
       all,
+      exportItems,
       oldestFirst,
       dirty,
       setFacet,

@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:22:00+01:00",
+    "at": "2026-12-04T22:26:00+01:00",
     "by": "Roberto",
-    "note": "Disk pressure is the used share reaching 85% (nodePressure, diskUsedPct), the node card reads \"% used\"; the registry-auth signal names no platform; ImagePanel ends with the server's reason a digest refresh is unavailable (refreshUnavailableOf)",
+    "note": "OverflowMenu takes text and icon for a labelled trigger; Activity's Export is a menu (CSV, NDJSON) over every event the filters match",
     "via": "Claude"
   },
   "layout": "files",
