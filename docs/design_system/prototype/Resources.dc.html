@@ -493,9 +493,9 @@ class Component extends DCLogic {
             fontSize: "var(--text-sm)"
           }
         }),
-        render: im => /*#__PURE__*/React.createElement(React.Fragment, null, im.ref, im.platform && /*#__PURE__*/React.createElement("span", {
-          className: "im-plat mono"
-        }, im.platform))
+        /* The reference alone: platform surfaces through the multi-arch row
+           expansion (resources.md § Images), not under every reference. */
+        render: im => im.ref
       }, {
         key: "registry",
         label: "Registry",

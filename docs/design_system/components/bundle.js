@@ -2497,21 +2497,22 @@ function PortsTable({
     className: "mono"
   }, p.proto)))));
 }
+
+/* The IP column is always there: "—" says the address is unknown (a Swarm
+   service's spec names its networks but not its tasks' addresses), which an
+   absent column would hide. */
 function NetworksTable({
   networks
 }) {
   if (!networks || networks.length === 0) return /*#__PURE__*/React.createElement("div", {
     className: "spec-empty"
   }, "No attached networks.");
-  const hasIp = networks.some(n => n.ip);
   return /*#__PURE__*/React.createElement("table", {
     className: "spectbl"
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Network"), hasIp && /*#__PURE__*/React.createElement("th", null, "IP"))), /*#__PURE__*/React.createElement("tbody", null, networks.map((n, i) => /*#__PURE__*/React.createElement("tr", {
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Network"), /*#__PURE__*/React.createElement("th", null, "IP"))), /*#__PURE__*/React.createElement("tbody", null, networks.map((n, i) => /*#__PURE__*/React.createElement("tr", {
     key: i
-  }, /*#__PURE__*/React.createElement("td", {
-    className: "mono"
-  }, n.name || n), hasIp && /*#__PURE__*/React.createElement("td", {
-    className: "mono"
+  }, /*#__PURE__*/React.createElement("td", null, n.name || n), /*#__PURE__*/React.createElement("td", {
+    className: "mono ip"
   }, n.ip || "—")))));
 }
 function MountsTable({

@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T21:58:00+01:00",
+    "at": "2026-12-04T22:10:00+01:00",
     "by": "Roberto",
-    "note": "RelTime dates a bare age back from the dataset clock for its absolute title and datetime, and takes mono={false} for sans cells",
+    "note": "NetworksTable always shows its IP column (plain name, caption-size mono address); .wl-description for runhold.description; the Images row header is the reference alone (.im-plat removed)",
     "via": "Claude"
   },
   "layout": "files",

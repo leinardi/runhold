@@ -137,15 +137,17 @@ function PortsTable({ ports }) {
   );
 }
 
+/* The IP column is always there: "—" says the address is unknown (a Swarm
+   service's spec names its networks but not its tasks' addresses), which an
+   absent column would hide. */
 function NetworksTable({ networks }) {
   if (!networks || networks.length === 0) return <div className="spec-empty">No attached networks.</div>;
-  const hasIp = networks.some((n) => n.ip);
   return (
     <table className="spectbl">
-      <thead><tr><th>Network</th>{hasIp && <th>IP</th>}</tr></thead>
+      <thead><tr><th>Network</th><th>IP</th></tr></thead>
       <tbody>
         {networks.map((n, i) => (
-          <tr key={i}><td className="mono">{n.name || n}</td>{hasIp && <td className="mono">{n.ip || "—"}</td>}</tr>
+          <tr key={i}><td>{n.name || n}</td><td className="mono ip">{n.ip || "—"}</td></tr>
         ))}
       </tbody>
     </table>
