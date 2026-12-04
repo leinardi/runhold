@@ -1,0 +1,31 @@
+<!-- @dsCard group="Feedback & states" height=220 subtitle="Centred overlay on a scrim; the rest of the page is inert while it is open" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  * + .pv-lbl { margin-top: var(--space-5); }
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const noop = () => {};
+  function Demo() { const [open, setOpen] = React.useState(false);
+    return h('div', null, h(NS.Button, { onClick: () => setOpen(true) }, 'Open a modal'),
+      open && h(NS.Modal, { onOutside: () => setOpen(false) },
+        h('div', { className: 'modal', role: 'dialog', 'aria-label': 'Example', style: { padding: 'var(--space-5)' } },
+          h('p', { style: { margin: '0 0 var(--space-3)' } }, 'Click the scrim or Close.'), h(NS.Button, { onClick: () => setOpen(false) }, 'Close')))); }
+  render(h(Demo));
+</script>
+</body>
+</html>

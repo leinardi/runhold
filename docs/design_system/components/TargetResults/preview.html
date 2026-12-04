@@ -1,0 +1,24 @@
+<!-- @dsCard group="Detail layout" height=260 subtitle="Per-target run results" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h(NS.TargetResults,{rows:[{"target":"traefik","node":"castor","result":"ok","detail":"refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8"},{"target":"payments","node":"pollux","result":"ok","detail":"refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01"},{"target":"qbittorrent","node":"castor","result":"skip","detail":"skipped: pinned tag (5.1.4)"},{"target":"speedtest","node":"castor","result":"skip","detail":"skipped: monitor-only"},{"target":"internal-api","node":"castor","result":"fail","detail":"401 Unauthorized · registry token expired"},{"target":"redis-cache","node":"helios","result":"warn","detail":"skipped: agent offline at run time"}],more:"36 more targets · digest current · no change"}));
+</script>
+</body>
+</html>

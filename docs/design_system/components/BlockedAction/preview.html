@@ -1,0 +1,44 @@
+<!-- @dsCard group="Patterns" height=393 subtitle="Disabled action with a reason · tooltip on hover AND keyboard focus" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+  /* Spec card only: pin the reason tooltips open (hover / focus can't show in a still card). */
+  .show .tip { opacity: 1; }
+  .spec { display: flex; align-items: center; gap: var(--space-16); padding-top: var(--space-12); }
+  .spec.first { padding-left: var(--space-20); padding-top: var(--space-10); }
+  .card-row { max-width: 380px; padding-top: var(--space-6); }
+</style>
+</head>
+<body>
+<!-- Live: every specimen below is a design-system component rendered from the bundle with the console's sample data — nothing is copied markup. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+const w = {"serviceId":"r3d1s5c9a2ch","stack":"core","mode":"replicated","constraints":[],"ports":[],"networks":["core_default"],"mounts":[{"type":"volume","src":"redis_data","dest":"/data","ro":false}],"envNames":["REDIS_MAXMEMORY"],"labels":{"com.docker.stack.namespace":"core"},"configs":[],"secrets":[],"imageId":"sha256:c4e881…","platform":"linux/amd64","created":"2026-01-04","logDriver":"json-file","logsAvailable":true,"flags":["agent-offline"],"cpu":0,"mem":"—","lastAction":"task failed 2m ago","id":"redis-cache","release":{"status":"major-available","runningTag":"7.2","latestMajor":"7.4","candidates":[{"tag":"7.4","kind":"major"}],"policySource":"default"},"type":"Swarm","status":"failed","update":"major","major":["7.2","7.4"],"image":"redis:7.2","replicas":[0,1],"nodes":["helios"],"declared":"sha256:c4e8810ff…2a31","running":"—","stale":true,"lastSeen":"6m ago","health":"task exited · OOMKilled","forensics":{"declaredRef":"redis:7.2","resolvedDigest":"—","previousImage":"—","updateState":"failed","updateMsg":"Task exited before reaching running state","lastStart":"2026-06-03 13:58:11 UTC","lastEnd":"2026-06-03 13:58:13 UTC","rollback":false,"rollbackPhase":null,"failures":[{"task":"redis-cache.1","node":"helios","reason":"task exited · OOMKilled"}]}};
+  render(h('div', null,
+    lbl('Disabled action with a reason · tooltip on hover AND keyboard focus'),
+    h('div', { className: 'spec first show' },
+      h(NS.BlockedBtn, { icon: 'terminal-square', label: 'Terminal', reason: 'Agent offline — terminal unavailable' })),
+    h('div', { className: 'spec' },
+      h(NS.ActionBtn, { icon: 'refresh-cw', label: 'Refresh digest', primary: true, disabled: true, reason: 'Already current' }),
+      h('span', { className: 'show' }, h(NS.BlockedBtn, { className: 'btn secondary icon', icon: 'trash-2', ariaLabel: 'Remove', reason: 'In use — removal blocked', tipEnd: true }))),
+    h('div', { className: 'card-row' }, h(NS.CardActions, { w, onOpen: noop, onLogs: noop, onTerminal: noop, onInspect: noop, onRestart: noop, onRefresh: noop, onMore: noop, onForceRefresh: noop, onStop: noop, onCopy: noop })),
+    desc('Blocked controls stay <b>focusable</b>: <span class="mono">aria-disabled="true"</span>, never <span class="mono">disabled</span>, so keyboard and screen-reader users reach the <b>reason</b>. The tip shows on hover and <span class="mono">:focus-within</span> and is mirrored via <span class="mono">aria-describedby</span> + <span class="mono">role="tooltip"</span>. <span class="mono">tipEnd</span> anchors it to the control\'s right edge. Every disabled-with-reason control routes through <span class="mono">&lt;BlockedBtn&gt;</span> — <b>Refresh digest</b> and the card row (a workload on an offline agent) show the resting state.')));
+</script>
+</body>
+</html>

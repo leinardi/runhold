@@ -1,0 +1,27 @@
+<!-- @dsCard group="Feedback & states" height=300 subtitle="Troubleshooting signal — danger, warn, info, ok" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{className:'pv-col'},h(NS.Signal,{variant:'danger',icon:'circle-x',title:'Task exited · OOMKilled'},'The container exceeded its 256 MiB memory limit.'),
+  h(NS.Signal,{variant:'warn',icon:'wifi-off',title:'Agent offline',action:h(NS.ActionBtn,{icon:'server',label:'Open node',onClick:()=>{}})},'Data from helios may be stale; actions on this node are disabled.'),
+  h(NS.Signal,{variant:'info',icon:'info',title:'Compose-managed'},'Owned by the Compose project core.'),
+  h(NS.Signal,{variant:'ok',icon:'circle-check',title:'Healthy'},'All replicas running.')));
+</script>
+</body>
+</html>

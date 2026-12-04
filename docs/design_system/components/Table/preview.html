@@ -1,0 +1,48 @@
+<!-- @dsCard group="Layout" width=1000 height=537 subtitle="Data table · sortable heads, row links, and the instances and refresh-history tables built on it" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
+</style>
+</head>
+<body>
+<!-- Live: every specimen below is a design-system component rendered from the bundle with the console's sample data — nothing is copied markup. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+const w = {"serviceId":"p2y8m4e1n7ts","stack":"core","mode":"replicated","constraints":[],"ports":[{"published":9100,"target":9100,"proto":"tcp"}],"networks":["core_default"],"mounts":[],"envNames":["PAY_PROVIDER","PAY_WEBHOOK_SECRET"],"labels":{"com.docker.stack.namespace":"core"},"configs":[],"secrets":["pay_webhook_secret"],"imageId":"sha256:c2218b…","platform":"linux/amd64","created":"2026-03-11","logDriver":"json-file","logsAvailable":true,"flags":["rollback-detected"],"cpu":0.064,"mem":"190 MiB","lastAction":"rollback paused 5m ago","id":"payments","type":"Swarm","status":"update-paused","update":"available","image":"ghcr.io/acme/payments:4","replicas":[1,2],"nodes":["castor","pollux"],"declared":"sha256:b7790aa12…3f4d","running":"sha256:c2218bd55…8a01","remote":"sha256:e90fa1c77…22bd","forensics":{"declaredRef":"ghcr.io/acme/payments:4","resolvedDigest":"sha256:c2218bd55…8a01","previousImage":"sha256:b7790aa12…3f4d","updateState":"rollback paused","updateMsg":"Rollback paused — max failure ratio exceeded before all tasks reverted. 1 task still on the failed spec.","lastStart":"2026-06-03 13:55:10 UTC","lastEnd":"—","rollback":true,"rollbackPhase":"paused","failures":[{"task":"payments.2","node":"pollux","reason":"task failed · exit 1 · migrations error"}]}};
+  const data = { tasks: {"payments":[{"slot":"payments.1","taskId":"p1d2e3","node":"castor","desired":"running","state":"running","since":"5m","digest":"sha256:c2218bd55…8a01","containerId":"payments.1.p1d2e3"},{"slot":"payments.2","taskId":"p2f4a6","node":"pollux","desired":"shutdown","state":"failed","since":"5m","digest":"sha256:b7790aa12…3f4d","containerId":"payments.2.p2f4a6","err":"exit 1 · migrations error","exitCode":1}]}, containers: [{"health":"healthy","restartCount":0,"exitCode":null,"desiredState":"running","taskErr":null,"taskId":"p1d2e3","slot":"payments.1","created":"2026-06-03 13:55:10","started":"2026-06-03 13:55:13","finished":null,"imageId":"sha256:c2218b…","repoDigests":["ghcr.io/acme/payments@sha256:c2218bd55…8a01"],"platform":"linux/amd64","networks":[{"name":"core_default","ip":"10.0.7.20"}],"exposedPorts":["9100/tcp"],"publishedPorts":[{"published":9100,"target":9100,"proto":"tcp"}],"mounts":[],"entrypoint":"/payments","command":"serve","workdir":"/","cpuLimit":"1.0","memLimit":"256 MiB","cpuReservation":"—","memReservation":"—","labels":{"com.docker.stack.namespace":"core","com.docker.swarm.service.name":"payments"},"envNames":["PAY_PROVIDER","PAY_WEBHOOK_SECRET"],"logDriver":"json-file","logsAvailable":true,"noShell":false,"composeProject":null,"composeService":null,"engine":"27.3","id":"payments.1.p1d2e3","name":"payments.1.p1d2e3","shortId":"c2218bd558a0","fullId":"c2218bd558a01e90fa1c7722bd3f4db7790aa123f4dc2218bd558a01e90fa1c7722bd","workload":"payments","owner":"Swarm service","node":"castor","state":"running","image":"ghcr.io/acme/payments:4","since":"5m"},{"health":null,"restartCount":2,"exitCode":1,"desiredState":"shutdown","taskErr":"task: non-zero exit (1) · migrations error","taskId":"p2f4a6","slot":"payments.2","created":"2026-06-03 13:55:10","started":"2026-06-03 13:55:14","finished":"2026-06-03 13:56:02","imageId":"sha256:b7790a…","repoDigests":["ghcr.io/acme/payments@sha256:b7790aa12…3f4d"],"platform":"linux/amd64","networks":[{"name":"core_default","ip":"10.0.7.21"}],"exposedPorts":["9100/tcp"],"publishedPorts":[],"mounts":[],"entrypoint":"/payments","command":"serve","workdir":"/","cpuLimit":"1.0","memLimit":"256 MiB","cpuReservation":"—","memReservation":"—","labels":{"com.docker.stack.namespace":"core","com.docker.swarm.service.name":"payments"},"envNames":["PAY_PROVIDER","PAY_WEBHOOK_SECRET"],"logDriver":"json-file","logsAvailable":true,"noShell":false,"composeProject":null,"composeService":null,"engine":"27.3","id":"payments.2.p2f4a6","name":"payments.2.p2f4a6","shortId":"b7790aa123f4","fullId":"b7790aa123f4dc2218bd558a01e90fa1c7722bdb7790aa123f4dc2218bd558a01e90fa","workload":"payments","owner":"Swarm service","node":"pollux","state":"failed","image":"ghcr.io/acme/payments:4","since":"—"}] };
+  const instances = NS.instancesOf(w, data);
+  const history = NS.refreshHistoryOf(w);
+  function Sorted() { const [sort, setSort] = React.useState({ key: 'usedBy', dir: -1 });
+    const sortOf = (k) => sort.key === k ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+    const rows = [{ name: 'edge_proxy', driver: 'overlay', usedBy: 3 }, { name: 'core_default', driver: 'overlay', usedBy: 7 }, { name: 'bridge', driver: 'bridge', usedBy: 0 }]
+      .slice().sort((a, b) => (sort.key === 'name' ? a.name.localeCompare(b.name) : a.usedBy - b.usedBy) * sort.dir);
+    return h(NS.Card, { padded: false }, h(NS.Table, { flip: true, wrap: true, rows, rowProps: (r) => ({ key: r.name }),
+      onSort: (c) => setSort((s) => s.key === c.key ? { key: c.key, dir: -s.dir } : { key: c.key, dir: 1 }), columns: [
+        { key: 'name', label: 'Name', sort: sortOf('name'), rowHeader: true, cellProps: () => ({ className: 'rowhead' }) },
+        { key: 'driver', label: 'Driver', cellProps: () => ({ className: 'subtle' }) },
+        { key: 'usedBy', label: 'Used by', num: true, sort: sortOf('usedBy') }] })); }
+  render(h('div', { className: 'stack' },
+    h(Sorted),
+    h(NS.Section, { icon: 'boxes', title: 'Instances', count: instances.length, pad: false }, h(NS.InstancesTable, { instances, onOpen: noop })),
+    h(NS.Section, { icon: 'refresh-cw', title: 'Refresh history', count: history.length, pad: false }, h(NS.RefreshHistoryTable, { rows: history })),
+    desc('Hairline rows, tabular numerals, sticky caps header, no zebra. Runtime state is the icon+text <b>status badge</b>, never colour alone. Row hover/pointer is opt-in via <span class="mono">.rowlink</span>; every cell carries <span class="mono">data-label</span> so <span class="mono">.tbl.flip</span> stacks rows into cards on phones.')));
+</script>
+</body>
+</html>

@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runtime panel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<section tabIndex="{{tabIndex}}" role="complementary" aria-label="{{title}}" class="{{rpanelClass}}" style="{{isFullApplied}}"><sc-if value="{{showNoIsFull}}" hint-placeholder-val="{{true}}"><div class="rp-handle" role="separator" aria-orientation="horizontal" tabIndex="{{tabIndex0}}" aria-label="Resize panel" aria-valuenow="{{v.applied}}" aria-valuemin="{{PANEL_H_MIN}}" aria-valuemax="{{v.maxH}}" onPointerDown="{{v.startDrag}}" onKeyDown="{{v.handleKeys}}" onDoubleClick="{{onDoubleClickSetHeightClamp}}" title="Drag to resize · double-click to reset"><span class="rp-grip"></span></div></sc-if><div class="drawer-h">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{v.leadIcon}}" size="{{size17}}" class-name="subtle dh-lead"></x-import>
+		<div class="dh-id">
+			<div class="t" title="{{v.title}}">{{title2}}</div>
+			<div class="sub" title="{{v.sub}}">{{sub}}</div>
+		</div>
+		<div class="dh-ctl">
+			<sc-for list="{{tabsItems}}" as="item" hint-placeholder-count="3"><button class="{{item.tabClass}}" onClick="{{item.onClickSetTabId}}" style="height: 32px">{{item.label2}}</button></sc-for>
+			<sc-if value="{{v.forcedFull}}" hint-placeholder-val="{{true}}"><span class="dh-note" title="{{v.fullWhy}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="maximize-2" size="{{size12}}"></x-import>full screen<span class="why"> · {{fullWhyShort}}</span></span></sc-if>
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" icon="{{isFull}}" size="{{size15}}" on-click="{{onClickSetFull}}" disabled="{{v.forcedFull}}" title="{{forcedFullFullWhy}}" label="{{isFull2}}" aria-pressed="{{v.isFull}}" dc-props="{{props}}"></x-import>
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" icon="x" on-click="{{v.onClose}}" label="Close panel"></x-import>
+		</div>
+	</div>{{body}}</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { Button, ConfirmModal, Empty, Icon, OverflowMenu, RangePicker, SearchInput, Seg, endOwnSessionDialog, typeLabel } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+const SIZE_UNIT = {
+  k: 1 / 1024,
+  m: 1,
+  g: 1024,
+  t: 1048576
+};
+function sizeMiB(s) {
+  const m = /(\d+(?:\.\d+)?)\s*([kmgt])/i.exec(String(s == null ? "" : s));
+  return m ? parseFloat(m[1]) * SIZE_UNIT[m[2].toLowerCase()] : -1;
+}
+const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+function ansiSgrPattern() {
+  return /\u001b\[([\d;]*)m/g;
+}
+function stripAnsi(msg) {
+  return msg.replace(ansiSgrPattern(), "");
+}
+function ansiSegments(msg) {
+  const segments = [];
+  let fg = null,
+    bg = null,
+    bold = false,
+    dim = false,
+    last = 0,
+    match;
+  const push = text => {
+    if (!text) return;
+    const cls = ["ansi"];
+    if (fg) cls.push("ansi-fg-" + fg);
+    if (bg) cls.push("ansi-bg-" + bg);
+    if (bold) cls.push("ansi-bold");
+    if (dim) cls.push("ansi-dim");
+    segments.push({
+      text,
+      cls: cls.join(" ")
+    });
+  };
+  const re = ansiSgrPattern();
+  while (match = re.exec(msg)) {
+    push(msg.slice(last, match.index));
+    last = re.lastIndex;
+    match[1].split(";").forEach(param => {
+      const n = Number(param || 0);
+      if (n === 0) {
+        fg = null;
+        bg = null;
+        bold = false;
+        dim = false;
+      } else if (n === 1) bold = true;else if (n === 2) dim = true;else if (n === 22) {
+        bold = false;
+        dim = false;
+      } else if (n >= 30 && n <= 37) fg = ANSI_NAMES[n - 30];else if (n === 39) fg = null;else if (n >= 40 && n <= 47) bg = ANSI_NAMES[n - 40];else if (n === 49) bg = null;else if (n >= 90 && n <= 97) fg = "bright-" + ANSI_NAMES[n - 90];else if (n >= 100 && n <= 107) bg = "bright-" + ANSI_NAMES[n - 100];
+    });
+  }
+  push(msg.slice(last));
+  return segments;
+}
+function highlight(text, q) {
+  if (!q) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return text;
+  return /*#__PURE__*/React.createElement(React.Fragment, null, text.slice(0, idx), /*#__PURE__*/React.createElement("span", {
+    className: "hl"
+  }, text.slice(idx, idx + q.length)), text.slice(idx + q.length));
+}
+function resolveTasks(w, data) {
+  return data.tasks && data.tasks[w.id] || Array.from({
+    length: w.replicas[1]
+  }, (_, i) => ({
+    slot: w.id + "." + (i + 1),
+    node: w.nodes[i % w.nodes.length],
+    state: i < w.replicas[0] ? "running" : "failed",
+    since: "—",
+    digest: w.running || "—"
+  }));
+}
+function LogsView({
+  service,
+  data
+}, st) {
+  const [q, setQ] = st.use("q", "");
+  // Single "Live tail" control: streams new lines and sticks the view to the
+  // bottom. Replaces the ambiguous Follow + Tail pair (review 4.3).
+  const [live, setLive] = st.use("live", true);
+  const [limit, setLimit] = st.use("limit", "1000"); // line cap retrieved
+  const [showTs, setShowTs] = st.use("showTs", true); // display timestamps
+  const [wrap, setWrap] = st.use("wrap", false); // wrap long lines
+  // Sort order: "asc" = oldest first (terminal-style, live lines append at the
+  // bottom); "desc" = newest first (live lines arrive at the top).
+  const [order, setOrder] = st.use("order", "asc");
+  // Time window retrieved — driven by the composed <RangePicker> DS component.
+  // It owns its own draft/commit/validation; LogsView only stores the committed
+  // result + a label for the stream header. Default = Last 15 minutes.
+  const _shortDT = d => d ? new Date(d).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }) : "—";
+  const [rangeLabel, setRangeLabel] = st.use("rangeLabel", "Last 15 minutes");
+  const onRangeChange = (val, presetKey) => {
+    if (!val || !val.from || !val.to) {
+      setRangeLabel("All time");
+      return;
+    }
+    const presetLabels = {
+      "15m": "Last 15 minutes",
+      "1h": "Last 1 hour",
+      "6h": "Last 6 hours",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days"
+    };
+    setRangeLabel(presetKey && presetLabels[presetKey] ? presetLabels[presetKey] : `${_shortDT(val.from)} → ${_shortDT(val.to)}`);
+  };
+  // "All tasks" (the default) is the service's aggregated stream, each line prefixed
+  // with the task that wrote it; picking a task streams that task's container alone,
+  // so an operator can read one specific replica (review note).
+  const tasks = resolveTasks(service, data);
+  const [task, setTask] = st.use("task", "all");
+  if (service.logsAvailable === false) {
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "logs-bar"
+    }, /*#__PURE__*/React.createElement(SearchInput, {
+      width: "fill",
+      disabled: true,
+      placeholder: "Search disabled"
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "term",
+      style: {
+        alignItems: "center",
+        justifyContent: "center",
+        display: "flex"
+      }
+    }, /*#__PURE__*/React.createElement(Empty, {
+      plain: true,
+      tone: "warn",
+      icon: "file-x",
+      title: "Logs unavailable for this workload",
+      body: /*#__PURE__*/React.createElement(React.Fragment, null, "The Docker logging driver is ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, service.logDriver || "non-default"), ", which doesn\u2019t expose container logs to the API. Historical logs may have been rotated or discarded. Switch the driver in your IaC to capture logs here.")
+    })));
+  }
+  const lines = data.logLines.filter(l => !q || stripAnsi(l.msg).toLowerCase().includes(q.toLowerCase()));
+  const desc = order === "desc";
+  const shown = lines.slice().sort((a, b) => (desc ? -1 : 1) * String(a.t).localeCompare(String(b.t)));
+  const liveCaret = live && lines.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, showTs && /*#__PURE__*/React.createElement("span", {
+    className: "ts"
+  }, " "), /*#__PURE__*/React.createElement("span", {
+    className: "lv"
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "mg"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "caret",
+    style: {
+      display: "inline-block"
+    }
+  })));
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "logs-bar"
+  }, tasks.length > 1 && /*#__PURE__*/React.createElement("label", {
+    className: "logs-task"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "faint"
+  }, "task"), /*#__PURE__*/React.createElement("select", {
+    value: task,
+    onChange: e => setTask(e.target.value),
+    "aria-label": "Log source task"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "all"
+  }, "All tasks"), tasks.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t.slot,
+    value: t.slot
+  }, t.slot)))), /*#__PURE__*/React.createElement(SearchInput, {
+    width: "fill",
+    placeholder: "Filter log lines\u2026",
+    value: q,
+    onChange: setQ,
+    meta: q && /*#__PURE__*/React.createElement("span", {
+      className: "faint mono",
+      style: {
+        fontSize: "var(--text-micro)"
+      }
+    }, lines.length, " match")
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "toggle" + (live ? " on" : ""),
+    onClick: () => setLive(v => !v),
+    title: "Stream new lines and stick to the bottom"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "led"
+  }), "Live tail"), /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    className: "logs-ovf",
+    icon: desc ? "arrow-down-wide-narrow" : "arrow-down-narrow-wide",
+    iconSize: 16,
+    onClick: () => setOrder(o => o === "asc" ? "desc" : "asc"),
+    "aria-label": desc ? "Sorted newest first — switch to oldest first" : "Sorted oldest first — switch to newest first",
+    title: desc ? "Newest first — click for oldest first" : "Oldest first — click for newest first"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "logs-range"
+  }, /*#__PURE__*/React.createElement(RangePicker, {
+    mode: "datetime",
+    align: "end",
+    defaultPreset: "15m",
+    presets: ["15m", "1h", "6h", "24h", "7d"],
+    max: new Date(),
+    minuteStep: 1,
+    triggerClassName: "logs-rangepick",
+    onChange: onRangeChange
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "tz-badge",
+    title: "Log timestamps are shown in UTC"
+  }, "UTC"), /*#__PURE__*/React.createElement("label", {
+    className: "logs-task",
+    title: "Line limit \u2014 how many entries to retrieve"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "list",
+    size: 13,
+    className: "faint"
+  }), /*#__PURE__*/React.createElement("select", {
+    value: limit,
+    onChange: e => setLimit(e.target.value),
+    "aria-label": "Line limit"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "100"
+  }, "100 lines"), /*#__PURE__*/React.createElement("option", {
+    value: "500"
+  }, "500 lines"), /*#__PURE__*/React.createElement("option", {
+    value: "1000"
+  }, "1000 lines"), /*#__PURE__*/React.createElement("option", {
+    value: "5000"
+  }, "5000 lines"), /*#__PURE__*/React.createElement("option", {
+    value: "all"
+  }, "All available"))), /*#__PURE__*/React.createElement(OverflowMenu, {
+    label: "Log display options",
+    btnClass: "btn ghost sm logs-ovf",
+    size: 16,
+    items: [{
+      icon: "clock",
+      label: "Show timestamps",
+      checked: showTs,
+      keepOpen: true,
+      onClick: () => setShowTs(v => !v)
+    }, {
+      icon: "wrap-text",
+      label: "Wrap lines",
+      checked: wrap,
+      keepOpen: true,
+      onClick: () => setWrap(v => !v)
+    }, {
+      divider: true
+    }, {
+      icon: "download",
+      label: "Download logs",
+      onClick: () => {}
+    }]
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "term" + (wrap ? " wrap" : "")
+  }, lines.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "No lines match \u201C", q, "\u201D.")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "# streaming ", task, " on ", (tasks.find(t => t.slot === task) || {}).node || service.nodes[0], " \xB7 ", rangeLabel, " \xB7 ", limit === "all" ? "all lines" : limit + " line cap", " \xB7 ", desc ? "newest first" : "oldest first")), desc && liveCaret, shown.map((l, i) => /*#__PURE__*/React.createElement("div", {
+    className: "ln",
+    key: i
+  }, showTs && /*#__PURE__*/React.createElement("span", {
+    className: "ts"
+  }, l.t), /*#__PURE__*/React.createElement("span", {
+    className: "lv " + l.lvl
+  }, l.lvl), /*#__PURE__*/React.createElement("span", {
+    className: "mg"
+  }, ansiSegments(l.msg).map((seg, j) => /*#__PURE__*/React.createElement("span", {
+    key: j,
+    className: seg.cls
+  }, highlight(seg.text, q))))))), !desc && liveCaret));
+}
+function probeShell(candidates, mode) {
+  const list = (candidates && candidates.length ? candidates : ["/bin/bash", "/bin/sh"]).slice(0, 3);
+  if (mode === "none") return {
+    found: null,
+    tried: list.map(p => ({
+      path: p,
+      ok: false
+    }))
+  };
+  const hit = mode === "fallback" ? Math.min(1, list.length - 1) : 0;
+  return {
+    found: list[hit],
+    tried: list.slice(0, hit + 1).map((p, i) => ({
+      path: p,
+      ok: i === hit
+    }))
+  };
+}
+function TerminalView({
+  service,
+  data,
+  probeMode
+}, st) {
+  const replicas = service.replicas[1];
+  const [task, setTask] = st.use("task", service.id + ".1");
+  const [ended, setEnded] = st.use("ended", false);
+  /* End session goes through the SAME consequence-list confirm as Settings → Terminal
+     (activity-settings.md) — never a one-click end. */
+  const [confirmEnd, setConfirmEnd] = st.use("confirmEnd", false);
+  const taskOpts = Array.from({
+    length: replicas
+  }, (_, i) => service.id + "." + (i + 1));
+  /* A distroless image can never resolve a shell, whatever the demo knob says. */
+  const mode = service.noShell ? "none" : probeMode || "auto";
+  const probe = probeShell(data.shells, mode);
+  /* Custom command: set from the override row (shell found) or from the recovery
+     input (nothing found). Null = run whatever the probe attached. */
+  const [custom, setCustom] = st.use("custom", null);
+  const [editing, setEditing] = st.use("editing", false);
+  const [draft, setDraft] = st.use("draft", "");
+  const attached = custom || probe.found;
+  const openOverride = () => {
+    setDraft(custom || probe.found || "");
+    setEditing(true);
+  };
+  const commit = e => {
+    e && e.preventDefault();
+    const v = draft.trim();
+    if (!v) return;
+    setCustom(v);
+    setEditing(false);
+    setEnded(false);
+  };
+  const triedLabel = probe.tried.map(t => t.path + (t.ok ? " (found)" : " (shell not found)")).join(", ");
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "sess-bar"
+  }, replicas > 1 && /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "var(--space-1-5)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "faint"
+  }, "task"), /*#__PURE__*/React.createElement("select", {
+    value: task,
+    onChange: e => setTask(e.target.value)
+  }, taskOpts.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t,
+    value: t
+  }, t)))), attached ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+    className: "sess-shell",
+    title: "Probed in policy order — " + triedLabel
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "faint"
+  }, "shell"), /*#__PURE__*/React.createElement("span", {
+    className: "path"
+  }, attached), /*#__PURE__*/React.createElement("span", {
+    className: "how" + (custom ? " custom" : "")
+  }, custom ? "custom" : "auto-detected")), /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    icon: "terminal",
+    iconSize: 13,
+    onClick: openOverride,
+    disabled: editing
+  }, custom ? "Change command" : "Override…"), custom && probe.found && /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    onClick: () => setCustom(null)
+  }, "Use auto-detected")) : /*#__PURE__*/React.createElement("span", {
+    className: "sess-shell bad"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "circle-x",
+    size: 13
+  }), "no shell attached"), attached && /*#__PURE__*/React.createElement("span", {
+    className: "faint",
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "var(--space-1-5)"
+    }
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "clock",
+    size: 13
+  }), "idle timeout 30m \xB7 resumable"), /*#__PURE__*/React.createElement("span", {
+    className: "faint",
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "var(--space-1-5)"
+    },
+    title: "Start, attach, detach and end are written to the Activity audit log"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "circle-dot",
+    size: 13
+  }), "session recorded to the audit log"), !attached ? null : !ended ? /*#__PURE__*/React.createElement("span", {
+    className: "live"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "led"
+  }), "session live") : /*#__PURE__*/React.createElement("span", {
+    className: "warn-fg",
+    style: {
+      color: "var(--warn-fg)"
+    }
+  }, "session closed"), /*#__PURE__*/React.createElement(Button, {
+    variant: "danger",
+    size: "sm",
+    className: "end-session",
+    icon: "log-out",
+    iconSize: 13,
+    onClick: () => setConfirmEnd(true),
+    disabled: ended || !attached
+  }, "End session")), editing && attached && /*#__PURE__*/React.createElement("form", {
+    className: "sess-override",
+    onSubmit: commit
+  }, /*#__PURE__*/React.createElement("label", {
+    htmlFor: "sess-cmd",
+    className: "faint"
+  }, "custom command"), /*#__PURE__*/React.createElement("input", {
+    id: "sess-cmd",
+    autoFocus: true,
+    value: draft,
+    onChange: e => setDraft(e.target.value),
+    placeholder: "/bin/zsh",
+    spellCheck: false,
+    autoComplete: "off"
+  }), /*#__PURE__*/React.createElement(Button, {
+    variant: "primary",
+    size: "sm",
+    type: "submit",
+    disabled: !draft.trim()
+  }, "Attach"), /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    onClick: () => setEditing(false)
+  }, "Cancel"), /*#__PURE__*/React.createElement("span", {
+    className: "hint"
+  }, "Starts a new session with this command instead of ", probe.found, ". A non-interactive command exits immediately.")), confirmEnd && /*#__PURE__*/React.createElement(ConfirmModal, {
+    onCancel: () => setConfirmEnd(false),
+    onConfirm: () => {
+      setConfirmEnd(false);
+      setEnded(true);
+    },
+    config: endOwnSessionDialog(task, service.nodes[0])
+  }), !attached ? /*#__PURE__*/React.createElement("div", {
+    className: "term",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement(Empty, {
+    plain: true,
+    tone: "danger",
+    icon: "circle-x",
+    title: "No shell could be attached",
+    body: /*#__PURE__*/React.createElement(React.Fragment, null, "Runhold probed ", task, " for the shell candidates in Terminal policy, in order. None of them exist in this image", service.noShell ? " — it is distroless" : "", ". This is an image property, not a Runhold or agent failure.")
+  }, /*#__PURE__*/React.createElement("ul", {
+    className: "probe-list"
+  }, probe.tried.map(t => /*#__PURE__*/React.createElement("li", {
+    key: t.path
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "p"
+  }, t.path), /*#__PURE__*/React.createElement("span", {
+    className: "r"
+  }, "shell not found")))), /*#__PURE__*/React.createElement("form", {
+    className: "sess-recover",
+    onSubmit: commit
+  }, /*#__PURE__*/React.createElement("label", {
+    htmlFor: "sess-cmd-recover",
+    className: "faint"
+  }, "custom command"), /*#__PURE__*/React.createElement("div", {
+    className: "row"
+  }, /*#__PURE__*/React.createElement("input", {
+    id: "sess-cmd-recover",
+    value: draft,
+    onChange: e => setDraft(e.target.value),
+    placeholder: "/app/bin/debug",
+    spellCheck: false,
+    autoComplete: "off"
+  }), /*#__PURE__*/React.createElement(Button, {
+    variant: "primary",
+    size: "sm",
+    type: "submit",
+    disabled: !draft.trim()
+  }, "Attach")), /*#__PURE__*/React.createElement("span", {
+    className: "hint"
+  }, "Run any binary this image does ship \u2014 a static shell at a non-standard path, a debug entrypoint, or a one-off command. Exec still runs as the container user, and the attempt is audited.")))) : ended ? /*#__PURE__*/React.createElement("div", {
+    className: "term",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement(Empty, {
+    plain: true,
+    icon: "power-off",
+    title: "Session closed",
+    body: /*#__PURE__*/React.createElement(React.Fragment, null, "Runhold stopped managing this session and asked the node agent to detach; start, attach, detach and end are in the audit log. A shell exits on end-of-input, but a program still running in the foreground may keep running \u2014 Docker does not terminate an exec on detach. Reopen the terminal to start a new session."),
+    cta: "New session",
+    ctaIcon: "terminal-square",
+    onCta: () => setEnded(false)
+  })) : /*#__PURE__*/React.createElement("div", {
+    className: "term"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "# attached to ", task, " on ", service.nodes[0], " \xB7 ", attached, custom ? " (custom command)" : " (auto-detected)")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg"
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--ok)"
+    }
+  }, "operator@", task), ":/app$ ps aux")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "PID  USER   %CPU  COMMAND")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "1    root   0.4   /sbin/tini -- node server.js")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, "14   node   12.1  node server.js")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg"
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--ok)"
+    }
+  }, "operator@", task), ":/app$ cat /etc/hostname")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg subtle"
+  }, task.replace(".", "-"), "-9f2a1c")), /*#__PURE__*/React.createElement("div", {
+    className: "ln"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mg"
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--ok)"
+    }
+  }, "operator@", task), ":/app$ ", /*#__PURE__*/React.createElement("span", {
+    className: "caret",
+    style: {
+      display: "inline-block",
+      verticalAlign: "text-bottom"
+    }
+  })))));
+}
+function _fnv(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+function _hex(seed, len) {
+  let h = _fnv(seed),
+    out = "";
+  while (out.length < len) {
+    out += h.toString(16).padStart(8, "0");
+    h = _fnv(out);
+  }
+  return out.slice(0, len);
+}
+function _uuid(seed) {
+  const h = _hex(seed, 32);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+function buildServiceInspect(w) {
+  const standalone = w.type === "Standalone";
+  const digest = w.running && w.running !== "—" ? w.running : w.declared;
+  const labels = w.compose ? {
+    "com.docker.compose.project": w.compose,
+    "com.docker.stack.namespace": w.compose
+  } : w.type === "Swarm" ? {
+    "com.docker.stack.namespace": w.id
+  } : {};
+  const obj = {
+    ID: _uuid(w.id),
+    Version: {
+      Index: 1200 + _fnv(w.id) % 800
+    },
+    CreatedAt: "2026-05-31T13:46:02.118934201Z",
+    UpdatedAt: w.lastAction && w.lastAction !== "—" ? "2026-06-03T14:01:11.402188340Z" : "2026-05-31T13:46:02.118934201Z",
+    Spec: {
+      Name: w.id,
+      Labels: labels,
+      TaskTemplate: {
+        ContainerSpec: {
+          Image: w.image + "@" + digest,
+          Isolation: "default"
+        },
+        RestartPolicy: {
+          Condition: "on-failure",
+          Delay: 5000000000,
+          MaxAttempts: 0
+        },
+        Placement: {
+          Constraints: w.nodes.map(n => "node.hostname==" + n)
+        },
+        Runtime: "container",
+        ForceUpdate: 0
+      },
+      Mode: standalone ? {
+        Standalone: {}
+      } : {
+        Replicated: {
+          Replicas: w.replicas[1]
+        }
+      },
+      UpdateConfig: {
+        Parallelism: 1,
+        FailureAction: "rollback",
+        Order: "stop-first"
+      }
+    },
+    Endpoint: {
+      Spec: {
+        Mode: "vip"
+      }
+    },
+    UpdateStatus: {
+      State: w.forensics ? "rollback_completed" : w.status === "failed" ? "paused" : "completed",
+      Message: w.forensics ? "rolled back to previous spec after task failures" : w.status === "failed" ? "update paused due to failure" : "update completed"
+    }
+  };
+  return obj;
+}
+function buildContainerInspect(c) {
+  const running = c.state === "running";
+  const netObj = {};
+  (c.networks || []).forEach(n => {
+    netObj[n.name || n] = {
+      IPAddress: n.ip || "",
+      NetworkID: _hex((n.name || n) + c.id, 64)
+    };
+  });
+  const portObj = {};
+  (c.exposedPorts || []).forEach(p => {
+    const binding = (c.publishedPorts || []).find(b => b.target + "/" + b.proto === p);
+    portObj[p] = binding ? [{
+      HostIp: "0.0.0.0",
+      HostPort: String(binding.published)
+    }] : null;
+  });
+  return {
+    Id: c.fullId,
+    Created: (c.created || "").replace(" ", "T") + (c.created ? "Z" : ""),
+    Name: "/" + (c.name || c.id),
+    Image: c.imageId,
+    State: {
+      Status: c.state,
+      Running: running,
+      Paused: false,
+      Restarting: c.state === "restarting",
+      OOMKilled: /OOMKilled/i.test(c.taskErr || ""),
+      Dead: false,
+      Pid: running ? 14 : 0,
+      ExitCode: c.exitCode == null ? 0 : c.exitCode,
+      Error: c.taskErr || "",
+      StartedAt: (c.started || "").replace(" ", "T") + (c.started ? "Z" : ""),
+      FinishedAt: c.finished ? c.finished.replace(" ", "T") + "Z" : "0001-01-01T00:00:00Z",
+      Health: c.health ? {
+        Status: c.health
+      } : undefined
+    },
+    RestartCount: c.restartCount || 0,
+    Platform: c.platform,
+    Config: {
+      Image: c.image,
+      Entrypoint: c.entrypoint === "—" ? null : [c.entrypoint],
+      Cmd: c.command === "—" ? null : c.command.split(" "),
+      WorkingDir: c.workdir,
+      Env: (c.envNames || []).map(n => n + "=********"),
+      Labels: c.labels || {},
+      ExposedPorts: (c.exposedPorts || []).reduce((o, p) => (o[p] = {}, o), {})
+    },
+    Image_RepoDigests: c.repoDigests || [],
+    HostConfig: {
+      LogConfig: {
+        Type: c.logDriver || "json-file"
+      },
+      NanoCpus: c.cpuLimit && c.cpuLimit !== "—" ? Math.round(parseFloat(c.cpuLimit) * 1e9) : 0,
+      Memory: c.memLimit || "—",
+      RestartPolicy: {
+        Name: "on-failure",
+        MaximumRetryCount: 0
+      }
+    },
+    Mounts: (c.mounts || []).map(m => ({
+      Type: m.type,
+      Source: m.src,
+      Destination: m.dest,
+      RW: !m.ro,
+      Mode: m.ro ? "ro" : "rw"
+    })),
+    NetworkSettings: {
+      Ports: portObj,
+      Networks: netObj
+    }
+  };
+}
+function buildTaskInspect(w, t, idx) {
+  const failed = t.state === "failed";
+  return {
+    ID: _uuid(t.slot),
+    Version: {
+      Index: 1300 + idx
+    },
+    CreatedAt: "2026-05-31T13:46:02.200431900Z",
+    UpdatedAt: failed ? "2026-06-03T14:00:11.880210400Z" : "2026-05-31T13:46:05.640771200Z",
+    Slot: idx + 1,
+    ServiceID: _uuid(w.id),
+    NodeID: _uuid(t.node),
+    Spec: {
+      ContainerSpec: {
+        Image: w.image + "@" + (t.digest && t.digest !== "—" ? t.digest : w.running)
+      },
+      RestartPolicy: {
+        Condition: "on-failure",
+        MaxAttempts: 0
+      }
+    },
+    Status: {
+      Timestamp: failed ? "2026-06-03T14:00:11.870002100Z" : "2026-05-31T13:46:05.610884300Z",
+      State: failed ? "failed" : "running",
+      Message: failed ? "started" : "started",
+      Err: failed ? t.err || "task: non-zero exit (137)" : undefined,
+      ContainerStatus: {
+        ContainerID: _hex(t.slot, 64),
+        PID: failed ? 0 : 14,
+        ExitCode: failed ? 137 : 0
+      },
+      PortStatus: {}
+    },
+    DesiredState: failed ? "shutdown" : "running",
+    NodeHostname: t.node
+  };
+}
+function highlightJSON(text) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc.replace(/("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g, m => {
+    let cls = "j-num";
+    if (/^"/.test(m)) cls = /:\s*$/.test(m) ? "j-key" : "j-str";else if (/true|false/.test(m)) cls = "j-bool";else if (/null/.test(m)) cls = "j-null";
+    return "<span class=\"" + cls + "\">" + m + "</span>";
+  });
+}
+function buildNodeInspect(n) {
+  const bytes = s => Math.round((typeof sizeMiB === "function" ? sizeMiB(s) : 0) * 1048576);
+  return {
+    ID: _uuid(n.id),
+    Name: n.id,
+    ServerVersion: n.engine,
+    OSType: "linux",
+    Architecture: "x86_64",
+    NCPU: n.cpus,
+    MemTotal: bytes(n.memTotal),
+    Driver: "overlay2",
+    DockerRootDir: "/var/lib/docker",
+    Containers: n.containers,
+    Labels: [],
+    Swarm: {
+      LocalNodeState: "active",
+      ControlAvailable: n.role === "manager",
+      NodeAvailability: "active",
+      NodeStatus: n.swarm,
+      NodeAddr: n.addr,
+      Managers: n.role === "manager" ? 1 : undefined
+    },
+    /* Runhold's own view of the host, kept in a namespaced block so it is never
+       mistaken for something the Docker API returned. */
+    Runhold: {
+      agent: n.agent,
+      lastSeen: n.lastSeen,
+      leader: !!n.leader,
+      note: n.agent === "offline" ? "Agent unreachable — these values are the last reported reading, not current." : undefined
+    }
+  };
+}
+function InspectView({
+  service,
+  data
+}, st) {
+  const w = service;
+  const standalone = w.type === "Standalone";
+  const tasks = w._node ? [] : resolveTasks(w, data);
+  const targets = w._node ? [{
+    key: "node",
+    label: "Node",
+    obj: buildNodeInspect(w._node)
+  }] : w._container ? [{
+    key: "container",
+    label: "Container",
+    obj: buildContainerInspect(w._container)
+  }] : standalone ? [{
+    key: "service",
+    label: "Container",
+    obj: buildServiceInspect(w)
+  }] : [{
+    key: "service",
+    label: "Service",
+    obj: buildServiceInspect(w)
+  }, ...tasks.map((t, i) => ({
+    key: t.slot,
+    label: t.slot,
+    obj: buildTaskInspect(w, t, i)
+  }))];
+  const [target, setTarget] = st.use("target", targets[0].key);
+  const [pretty, setPretty] = st.use("pretty", true);
+  const [copied, setCopied] = st.use("copied", false);
+  const cur = targets.find(x => x.key === target) || targets[0];
+  const text = pretty ? JSON.stringify(cur.obj, null, 2) : JSON.stringify(cur.obj);
+  const copy = () => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(text);
+    } catch (e) {}
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "logs-bar inspect-bar"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "logs-task"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "faint"
+  }, "inspect"), /*#__PURE__*/React.createElement("select", {
+    value: target,
+    onChange: e => setTarget(e.target.value),
+    "aria-label": "Inspect target"
+  }, targets.map(t => /*#__PURE__*/React.createElement("option", {
+    key: t.key,
+    value: t.key
+  }, t.label)))), /*#__PURE__*/React.createElement(Seg, {
+    size: "sm",
+    ariaLabel: "JSON format",
+    options: [["pretty", "Pretty"], ["raw", "Raw"]],
+    value: pretty ? "pretty" : "raw",
+    onChange: v => setPretty(v === "pretty")
+  }), /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    icon: copied ? "check" : "copy",
+    onClick: copy,
+    style: {
+      marginLeft: "auto"
+    }
+  }, copied ? "Copied" : "Copy JSON")), /*#__PURE__*/React.createElement("div", {
+    className: "json-view" + (pretty ? "" : " raw")
+  }, /*#__PURE__*/React.createElement("pre", {
+    dangerouslySetInnerHTML: {
+      __html: highlightJSON(text)
+    }
+  })));
+}
+const RES_KIND = {
+  network: {
+    icon: "network",
+    label: "Network",
+    cmd: "docker network inspect"
+  },
+  volume: {
+    icon: "hard-drive",
+    label: "Volume",
+    cmd: "docker volume inspect"
+  },
+  config: {
+    icon: "file-cog",
+    label: "Config",
+    cmd: "docker config inspect"
+  },
+  secret: {
+    icon: "key-round",
+    label: "Secret",
+    cmd: "docker secret inspect"
+  },
+  image: {
+    icon: "layers",
+    label: "Image",
+    cmd: "docker image inspect"
+  }
+};
+function resolveConsumers(kind, obj, data) {
+  return data.consumersOf ? data.consumersOf(kind, obj.name || obj.ref) : [];
+}
+function buildResourceInspect(kind, obj, data) {
+  const name = obj.name || obj.ref;
+  const cons = resolveConsumers(kind, obj, data);
+  if (kind === "network") return {
+    Name: name,
+    Id: _hex(name, 64),
+    Created: "2026-01-04T09:12:44.221084300Z",
+    Scope: obj.scope,
+    Driver: obj.driver,
+    EnableIPv6: false,
+    IPAM: {
+      Driver: "default",
+      Options: null,
+      Config: [{
+        Subnet: "10.0.9.0/24",
+        Gateway: "10.0.9.1"
+      }]
+    },
+    Internal: !!obj.internal,
+    Attachable: !!obj.attachable,
+    Ingress: name === "ingress",
+    Endpoints: obj.usedBy,
+    Options: obj.driver === "overlay" ? {
+      "com.docker.network.driver.overlay.vxlanid_list": "4097"
+    } : {},
+    Labels: {}
+  };
+  if (kind === "volume") return {
+    Name: name,
+    Driver: obj.driver,
+    Mountpoint: obj.mountpoint,
+    CreatedAt: "2026-01-04T09:13:02Z",
+    Scope: "local",
+    Status: null,
+    Options: {},
+    Labels: obj.protected ? {
+      "runhold.protected": "true"
+    } : {},
+    UsageData: {
+      Size: -1,
+      RefCount: obj.usedBy
+    }
+  };
+  if (kind === "config") return {
+    ID: _hex(name, 25),
+    Version: {
+      Index: 431
+    },
+    CreatedAt: "2026-02-11T18:04:11.512200Z",
+    UpdatedAt: "2026-02-11T18:04:11.512200Z",
+    Spec: {
+      Name: name,
+      Labels: (obj.labels || []).reduce((a, l) => {
+        a[l] = "";
+        return a;
+      }, {}),
+      Data: "<base64 payload>"
+    },
+    UsedBy: cons.map(c => c.w.id)
+  };
+  if (kind === "secret") return {
+    ID: _hex(name, 25),
+    Version: {
+      Index: 512
+    },
+    CreatedAt: "2026-05-04T07:41:55.901000Z",
+    UpdatedAt: "2026-05-04T07:41:55.901000Z",
+    Spec: {
+      Name: name,
+      Labels: {}
+    },
+    UsedBy: cons.map(c => c.w.id)
+  };
+  return {
+    Id: obj.running || "—",
+    RepoTags: [name],
+    RepoDigests: obj.running && obj.running !== "—" ? [name + "@" + obj.running] : [],
+    Created: "2026-05-29T02:14:36.104Z",
+    Size: obj.size,
+    Architecture: (obj.platform || "/").split("/")[1] || "—",
+    Os: (obj.platform || "").split("/")[0] || "—",
+    Config: {
+      Entrypoint: ["/entrypoint.sh"],
+      Cmd: null,
+      Labels: {
+        "org.opencontainers.image.source": obj.registry || "—"
+      }
+    },
+    Runhold: {
+      Policy: obj.policy,
+      LastChecked: obj.lastChecked,
+      RemoteDigest: obj.remote || null,
+      CheckError: obj.checkError || null
+    }
+  };
+}
+function ResourceConsumers({
+  res,
+  data,
+  onOpenWorkload
+}) {
+  const cons = resolveConsumers(res.kind, res.obj, data);
+  const name = res.obj.name || res.obj.ref;
+  if (!cons.length) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "rescon-empty"
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "check",
+      size: 16
+    }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      className: "t"
+    }, "No consumers."), /*#__PURE__*/React.createElement("div", {
+      className: "m"
+    }, "No workload declares ", /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, name), ". Removing it affects nothing that is running.")));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    className: "rescon"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "rescon-h"
+  }, cons.length, " workload", cons.length === 1 ? "" : "s", " declare this ", RES_KIND[res.kind].label.toLowerCase()), cons.map(({
+    w,
+    how
+  }) => /*#__PURE__*/React.createElement("button", {
+    key: w.id,
+    className: "rescon-row",
+    onClick: () => onOpenWorkload && onOpenWorkload(w)
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "box",
+    size: 15,
+    className: "subtle"
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "nm"
+  }, w.id), /*#__PURE__*/React.createElement("span", {
+    className: "ty"
+  }, typeLabel(w.type)), /*#__PURE__*/React.createElement("span", {
+    className: "how"
+  }, how), /*#__PURE__*/React.createElement("span", {
+    className: "nd mono"
+  }, (w.nodes || []).join(", ") || "—"), /*#__PURE__*/React.createElement(Icon, {
+    name: "arrow-up-right",
+    size: 14,
+    className: "faint"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "rescon-f"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "info",
+    size: 13
+  }), "Derived from the declared workload specs \u2014 removal stays blocked while any consumer exists."));
+}
+function ResourceInspectView({
+  res,
+  data
+}, st) {
+  const obj = buildResourceInspect(res.kind, res.obj, data);
+  const name = res.obj.name || res.obj.ref;
+  const [pretty, setPretty] = st.use("pretty", true);
+  const [copied, setCopied] = st.use("copied", false);
+  const text = pretty ? JSON.stringify(obj, null, 2) : JSON.stringify(obj);
+  const copy = () => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(text);
+    } catch (e) {}
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "logs-bar inspect-bar"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mono faint",
+    style: {
+      fontSize: "var(--text-caption)"
+    }
+  }, RES_KIND[res.kind].cmd, " ", name), /*#__PURE__*/React.createElement(Seg, {
+    size: "sm",
+    ariaLabel: "JSON format",
+    style: {
+      marginLeft: "var(--space-3)"
+    },
+    options: [["pretty", "Pretty"], ["raw", "Raw"]],
+    value: pretty ? "pretty" : "raw",
+    onChange: v => setPretty(v === "pretty")
+  }), /*#__PURE__*/React.createElement(Button, {
+    variant: "ghost",
+    size: "sm",
+    icon: copied ? "check" : "copy",
+    onClick: copy,
+    style: {
+      marginLeft: "auto"
+    }
+  }, copied ? "Copied" : "Copy JSON")), res.kind === "secret" && /*#__PURE__*/React.createElement("div", {
+    className: "res-note"
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "eye-off",
+    size: 14
+  }), "Metadata only \u2014 Docker never returns a secret\u2019s value, so there is nothing here to leak."), /*#__PURE__*/React.createElement("div", {
+    className: "json-view" + (pretty ? "" : " raw")
+  }, /*#__PURE__*/React.createElement("pre", {
+    dangerouslySetInnerHTML: {
+      __html: highlightJSON(text)
+    }
+  })));
+}
+const PANEL_H_DEFAULT = 380;
+const PANEL_H_MIN = 200;
+const PANEL_PAGE_MIN = 240;
+let _panelHeightMemo = PANEL_H_DEFAULT;
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.__vals();
+    const {
+      tab,
+      full,
+      dragging,
+      setTab,
+      setFull,
+      setHeight,
+      forcedFull,
+      isFull,
+      maxH,
+      applied,
+      fullWhy,
+      fullWhyShort,
+      clamp,
+      startDrag,
+      handleKeys,
+      title,
+      sub,
+      leadIcon,
+      tabs,
+      body,
+      onClose
+    } = v;
+    return {
+      v,
+      tabIndex: __a(() => -1),
+      title: __a(() => title + " runtime panel"),
+      rpanelClass: __a(() => "rpanel" + (isFull ? " full" : "") + (dragging ? " dragging" : "")),
+      isFullApplied: __a(() => isFull ? undefined : {
+        height: applied
+      }),
+      showNoIsFull: __c(() => !isFull),
+      tabIndex0: __a(() => 0),
+      PANEL_H_MIN: __a(() => PANEL_H_MIN),
+      onDoubleClickSetHeightClamp: __a(() => () => setHeight(clamp(PANEL_H_DEFAULT))),
+      size17: __a(() => 17),
+      title2: __x(() => title),
+      sub: __x(() => sub),
+      tabsItems: __L(() => tabs, t => {
+        return __I(t, {
+          tabClass: __a(() => "tab" + (tab === t.id ? " active" : "")),
+          onClickSetTabId: __a(() => () => setTab(t.id)),
+          label2: __x(() => t.label)
+        });
+      }),
+      size12: __a(() => 12),
+      fullWhyShort: __x(() => fullWhyShort),
+      isFull: __a(() => isFull ? "minimize-2" : "maximize-2"),
+      size15: __a(() => 15),
+      onClickSetFull: __a(() => () => setFull(f => !f)),
+      forcedFullFullWhy: __a(() => forcedFull ? fullWhy : full ? "Exit full screen" : "Full screen"),
+      isFull2: __a(() => isFull ? "Exit full screen" : "Full screen"),
+      props: __a(() => ({
+        style: {
+          marginLeft: "var(--space-1)"
+        }
+      })),
+      body: __x(() => body)
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    this.state = {
+      tab: Component.initialTab(props.panel),
+      full: false,
+      height: _panelHeightMemo,
+      dragging: false,
+      room: {
+        h: window.innerHeight,
+        w: window.innerWidth
+      },
+      phone: window.matchMedia("(max-width: 768px)").matches,
+      slots: {} // sub-view state, one slice per tab (see st.use)
+    };
+  }
+  static initialTab(panel) {
+    return panel.mode || (panel.resource ? "consumers" : "logs");
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }), k === "height" ? () => {
+      _panelHeightMemo = this.state.height;
+    } : undefined);
+  }
+  setTab(id) {
+    this.setState({
+      tab: id,
+      slots: {}
+    });
+  }
+
+  /* The state accessor a sub-view reads through (see the note at the top of this file). */
+  slotFor(name) {
+    const slice = this.state.slots[name] || {};
+    return {
+      use: (key, init) => [Object.prototype.hasOwnProperty.call(slice, key) ? slice[key] : typeof init === "function" ? init() : init, x => this.setState(s => {
+        const cur = s.slots[name] || {};
+        const prev = Object.prototype.hasOwnProperty.call(cur, key) ? cur[key] : typeof init === "function" ? init() : init;
+        return {
+          slots: {
+            ...s.slots,
+            [name]: {
+              ...cur,
+              [key]: typeof x === "function" ? x(prev) : x
+            }
+          }
+        };
+      })]
+    };
+  }
+  componentDidMount() {
+    /* Measure the live workspace box the page and the panel share, so the clamp
+       reacts to window resize, sidebar reflow and banners appearing. */
+    const el = document.querySelector(".ws-body");
+    if (el) {
+      const upd = () => {
+        const r = el.getBoundingClientRect();
+        this.setState({
+          room: {
+            h: r.height,
+            w: r.width
+          }
+        });
+      };
+      upd();
+      this.ro = new ResizeObserver(upd);
+      this.ro.observe(el);
+    }
+    this.mq = window.matchMedia("(max-width: 768px)");
+    this.onMq = () => this.setState({
+      phone: this.mq.matches
+    });
+    this.mq.addEventListener("change", this.onMq);
+    /* Focus moves to the panel on open (accessibility.md § Focus management). */
+    const self = document.querySelector("section.rpanel");
+    self && self.focus({
+      preventScroll: true
+    });
+    /* Esc exits full screen first, then closes — but an AUTOMATIC full screen is
+       not a state the operator can exit, so there Esc closes straight away.
+       `F` toggles full screen (keyboard-shortcuts.md § Pane control). */
+    this.onKey = e => {
+      const inField = t => !t || /^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable;
+      const forcedFull = this.state.phone || this.state.room.h < PANEL_H_MIN + PANEL_PAGE_MIN;
+      if (e.key === "Escape") {
+        if (this.state.full && !forcedFull) this.setState({
+          full: false
+        });else this.__p(this.props).onClose();
+        return;
+      }
+      if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !e.altKey && !forcedFull && !inField(e.target)) {
+        e.preventDefault();
+        this.setState(s => ({
+          full: !s.full
+        }));
+      }
+    };
+    // On the canvas Esc / F listen on the console (or this panel's own board), not the window.
+    this.keyRoot = document.querySelector(".app") || self;
+    this.keyRoot && this.keyRoot.addEventListener("keydown", this.onKey);
+  }
+  componentDidUpdate(prevProps) {
+    prevProps = this.__p(prevProps || {});
+    // A new target (another workload, resource or node) lands on its requested tab; a different
+    // tab starts its sub-view fresh, the same tab keeps it (as the sub-view component did).
+    if (prevProps.panel !== this.__p(this.props).panel) {
+      const tab = Component.initialTab(this.__p(this.props).panel);
+      if (tab !== this.state.tab) this.setTab(tab);
+    }
+  }
+  componentWillUnmount() {
+    this.ro && this.ro.disconnect();
+    this.mq && this.mq.removeEventListener("change", this.onMq);
+    this.keyRoot && this.keyRoot.removeEventListener("keydown", this.onKey);
+  }
+  __vals() {
+    const {
+      panel,
+      data,
+      onClose,
+      onOpenWorkload,
+      probeMode
+    } = this.__p(this.props);
+    const {
+      tab,
+      full,
+      height,
+      dragging,
+      room,
+      phone
+    } = this.state;
+    const setTab = id => this.setTab(id);
+    const setFull = this.__set("full");
+    const setHeight = this.__set("height");
+    const setDragging = this.__set("dragging");
+    const slot = this.slotFor(tab);
+    const isRes = !!panel.resource;
+    /* A node panel has no container to attach to, so it offers Agent logs +
+       Inspect only — a Terminal tab here would be a dead affordance. */
+    const isNode = !isRes && !!panel.service._node;
+    const forcedFull = phone || room.h < PANEL_H_MIN + PANEL_PAGE_MIN;
+    const isFull = full || forcedFull;
+    const maxH = Math.max(PANEL_H_MIN, Math.round(room.h - PANEL_PAGE_MIN));
+    const applied = Math.round(Math.min(Math.max(PANEL_H_MIN, height), maxH));
+    const fullWhy = phone ? "Small screen — the panel always fills the viewport here" : "Not enough height to show the page and the panel together — a split needs " + (PANEL_H_MIN + PANEL_PAGE_MIN) + "px";
+    const fullWhyShort = phone ? "small screen" : "window too short to split";
+    const clamp = v => Math.round(Math.min(maxH, Math.max(PANEL_H_MIN, v)));
+    const startDrag = e => {
+      e.preventDefault();
+      const startY = e.clientY,
+        startH = applied,
+        max = maxH;
+      setDragging(true);
+      const move = ev => setHeight(Math.round(Math.min(max, Math.max(PANEL_H_MIN, startH + (startY - ev.clientY)))));
+      const up = () => {
+        setDragging(false);
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
+    const handleKeys = e => {
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHeight(clamp(applied + 24));
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHeight(clamp(applied - 24));
+      } else if (e.key === "Home" || e.key === "Enter") {
+        e.preventDefault();
+        setHeight(clamp(PANEL_H_DEFAULT));
+      }
+    };
+    const res = isRes ? panel.resource : null;
+    const k = res ? RES_KIND[res.kind] : null;
+    const title = res ? res.obj.name || res.obj.ref : panel.service.id;
+    const sub = res ? k.label + (res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : "") : panel.service.image;
+    const leadIcon = res ? k.icon : tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json";
+    const tabs = res ? [{
+      id: "consumers",
+      label: "Consumers"
+    }, {
+      id: "inspect",
+      label: "Inspect"
+    }] : isNode ? [{
+      id: "logs",
+      label: "Agent logs"
+    }, {
+      id: "inspect",
+      label: "Inspect"
+    }] : [{
+      id: "logs",
+      label: "Logs"
+    }, {
+      id: "terminal",
+      label: "Terminal"
+    }, {
+      id: "inspect",
+      label: "Inspect"
+    }];
+    const body = res ? tab === "consumers" ? ResourceConsumers({
+      res,
+      data,
+      onOpenWorkload: w => {
+        onClose();
+        onOpenWorkload && onOpenWorkload(w);
+      }
+    }) : ResourceInspectView({
+      res,
+      data
+    }, slot) : tab === "logs" ? LogsView({
+      service: panel.service,
+      data
+    }, slot) : tab === "terminal" ? TerminalView({
+      service: panel.service,
+      data,
+      probeMode
+    }, slot) : InspectView({
+      service: panel.service,
+      data
+    }, slot);
+    return {
+      panel,
+      data,
+      onClose,
+      onOpenWorkload,
+      probeMode,
+      tab,
+      full,
+      height,
+      dragging,
+      room,
+      phone,
+      setTab,
+      setFull,
+      setHeight,
+      setDragging,
+      slot,
+      isRes,
+      isNode,
+      forcedFull,
+      isFull,
+      maxH,
+      applied,
+      fullWhy,
+      fullWhyShort,
+      clamp,
+      startDrag,
+      handleKeys,
+      res,
+      k,
+      title,
+      sub,
+      leadIcon,
+      tabs,
+      body
+    };
+  }
+}
+</script>
+</body>
+</html>

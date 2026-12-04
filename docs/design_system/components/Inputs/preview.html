@@ -1,0 +1,46 @@
+<!-- @dsCard group="CSS components" width=1180 height=885 subtitle="Form inputs · the console’s real inputs — search, and the job editor’s fields with inline validation" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+  /* Spec card only: render the dialog in the page flow instead of over a fixed scrim. */
+  .modal-wrap { position: relative; inset: auto; display: block; z-index: auto; }
+  .modal-wrap .scrim { display: none; }
+  .modal { position: relative; max-height: none; opacity: 1; transform: none; animation: none; }
+  .modal .dr-body, .modal .je-body { max-height: none; }
+</style>
+</head>
+<body>
+<!-- Live: SearchInput and the console’s own JobEditor (prune job, so every field type shows). The unused-for field is set to 12 after mount to show the invalid state. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+function Search() { const [v, setV] = React.useState(''); return h(NS.SearchInput, { value: v, onChange: setV, placeholder: 'Filter workloads by name, image or node…', width: 320 }); }
+  render(h('div', null,
+    lbl('Search · list filter bars and the logs toolbar'),
+    h(Search),
+    lbl('Job editor · text, select, time, number, checkbox — and the .fmsg validation row'),
+    h(NS.JobEditor, { mode: 'new', category: 'prune', onClose: noop, onCreate: noop, onSave: noop })));
+  /* Type an out-of-range value the way a user would, so the invalid state renders. */
+  setTimeout(() => {
+    const el = document.querySelector('.je-num'); if (!el) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '12');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, 50);
+</script>
+</body>
+</html>

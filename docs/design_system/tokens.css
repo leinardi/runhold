@@ -1,0 +1,433 @@
+/* Runhold Design System — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --slate-12: oklch(0.145 0.012 255); /* Primitive. Near-black app void; aliased by `bg-void` (dark), `fg-on-accent` and `primary-fg` (dark). Never reference directly in UI — use the semantic tokens. */
+  --slate-11: oklch(0.185 0.013 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-10: oklch(0.225 0.014 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-9: oklch(0.268 0.015 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-8: oklch(0.318 0.015 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-7: oklch(0.375 0.015 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-6: oklch(0.452 0.014 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-5: oklch(0.545 0.013 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-4: oklch(0.655 0.012 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-3: oklch(0.775 0.010 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-2: oklch(0.895 0.006 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-1: oklch(0.962 0.004 255); /* Primitive. Slate-ink neutral ramp (cool, slightly blue). Never reference directly in UI — the semantic tokens alias it. */
+  --slate-0: oklch(0.992 0.002 255); /* Primitive. Near-white; aliased by `surface-1`, `fg-on-accent` and `primary-fg` in the light theme and by `ansi-bright-white`. */
+  --teal-7: oklch(0.62 0.115 205); /* Primitive. Deep teal; aliased by `primary` in the light theme. */
+  --teal-6: oklch(0.70 0.125 200); /* Primitive. Primary cyan-teal scale (sync / lock / live). Never reference directly in UI — the semantic tokens alias it. */
+  --teal-5: oklch(0.78 0.120 197); /* Primitive. The primary cyan-teal; aliased by `primary` (dark) and `ansi-cyan`. */
+  --teal-4: oklch(0.85 0.095 195); /* Primitive. Primary cyan-teal scale (sync / lock / live). Never reference directly in UI — the semantic tokens alias it. */
+  --teal-3: oklch(0.92 0.055 195); /* Primitive. Primary cyan-teal scale (sync / lock / live). Never reference directly in UI — the semantic tokens alias it. */
+  --green-6: oklch(0.66 0.150 152); /* Primitive. Status scale — synced / healthy. Never reference directly in UI — the semantic tokens alias it. */
+  --green-5: oklch(0.76 0.155 151); /* Primitive. Status scale — synced / healthy. Never reference directly in UI — the semantic tokens alias it. */
+  --green-4: oklch(0.86 0.110 150); /* Primitive. Status scale — synced / healthy. Never reference directly in UI — the semantic tokens alias it. */
+  --amber-6: oklch(0.72 0.140 72); /* Primitive. Status scale — drift / attention. Never reference directly in UI — the semantic tokens alias it. */
+  --amber-5: oklch(0.81 0.140 78); /* Primitive. Status scale — drift / attention. Never reference directly in UI — the semantic tokens alias it. */
+  --amber-4: oklch(0.90 0.090 82); /* Primitive. Status scale — drift / attention. Never reference directly in UI — the semantic tokens alias it. */
+  --red-6: oklch(0.60 0.205 24); /* Primitive. Status scale — danger / destructive. Never reference directly in UI — the semantic tokens alias it. */
+  --red-5: oklch(0.68 0.205 25); /* Primitive. Status scale — danger / destructive. Never reference directly in UI — the semantic tokens alias it. */
+  --red-4: oklch(0.80 0.120 25); /* Primitive. Status scale — danger / destructive. Never reference directly in UI — the semantic tokens alias it. */
+  --blue-6: oklch(0.64 0.150 250); /* Primitive. Status scale — info. Never reference directly in UI — the semantic tokens alias it. */
+  --blue-5: oklch(0.73 0.135 248); /* Primitive. Status scale — info. Never reference directly in UI — the semantic tokens alias it. */
+  --blue-4: oklch(0.85 0.080 248); /* Primitive. Status scale — info. Never reference directly in UI — the semantic tokens alias it. */
+  --violet-6: oklch(0.66 0.150 300); /* Primitive. Awareness scale — new release available (informational only). Never reference directly in UI — the semantic tokens alias it. */
+  --violet-5: oklch(0.74 0.140 300); /* Primitive. Awareness scale — new release available (informational only). Never reference directly in UI — the semantic tokens alias it. */
+  --violet-4: oklch(0.86 0.080 300); /* Primitive. Awareness scale — new release available (informational only). Never reference directly in UI — the semantic tokens alias it. */
+  --bg-void: var(--slate-12); /* Outermost shell, behind all surfaces (the app void). */
+  --bg-base: oklch(0.165 0.013 255); /* Page background and main content area (`surface.background`). */
+  --surface-1: oklch(0.205 0.014 255); /* Panels, sidebar and subtle inset areas (`surface.muted`). */
+  --surface-2: oklch(0.235 0.014 255); /* Cards, modals and dropdowns (`surface.elevated`). Cards = `surface-2` + 1px `border-subtle` + `radius-lg`. */
+  --surface-3: oklch(0.278 0.015 255); /* Input backgrounds and row/surface hover (one step up from `surface-2`). */
+  --surface-4: oklch(0.320 0.015 255); /* Active / pressed step — a tactile "depress", no scale-shrink. */
+  --border-subtle: oklch(0.285 0.013 255); /* Very light structural dividers and card hairlines. */
+  --border-default: oklch(0.345 0.014 255); /* Default hairline borders on cards and rows (`border.default`). */
+  --border-strong: oklch(0.430 0.015 255); /* Prominent separators and active cell borders (`border.strong`). About 2:1 on `surface-2` in both themes, so it separates but does not by itself mark a control. */
+  --fg: var(--slate-1); /* All primary body text (`text.primary`), on `bg-base` and `surface-1`…`surface-4`: 13:1 or more in both themes. */
+  --fg-muted: var(--slate-3); /* Secondary labels and sub-lines (`text.secondary`), on `bg-base` and `surface-1`…`surface-4`: 6.6:1 or more in both themes. */
+  --fg-subtle: var(--slate-5); /* Timestamps, help text, less-critical text (`text.muted`), on `bg-base` and `surface-1`/`surface-2`. Contrast misses 4.5:1 in dark (3.4–3.9:1; 3.0:1 on `surface-3`) and on `bg-base`/`surface-3` in light (4.4:1): kept as the source defines it; use `fg-muted` for small text that must be read. */
+  --fg-faint: var(--slate-6); /* Placeholder and disabled label text (`text.faint`). Below 3.2:1 on every surface in both themes — fine for disabled text, too faint for anything an operator must read. */
+  --fg-on-accent: var(--slate-12); /* Text on a solid accent / primary fill (`text.inverse`). On `primary`: 10.4:1 dark, 3.4:1 light (misses 4.5:1 for small text in the light theme; kept as the source defines it). */
+  --primary: var(--teal-5); /* The one brand accent: primary buttons, focus ring, selected state and live indicators — never decorative (`action.primary`). As text on surfaces: 7.7:1+ dark, 3.1–3.4:1 light (use it for large text, icons and fills in light). */
+  --primary-hover: var(--teal-4); /* Hover step of `primary` (lightens slightly). */
+  --primary-active: var(--teal-6); /* Pressed step of `primary`. */
+  --primary-fg: var(--slate-12); /* Label on a solid `primary` fill (primary buttons). 10.4:1 dark; 3.4:1 light — misses 4.5:1 for small text in the light theme (kept as the source defines it). */
+  --primary-bg: oklch(0.78 0.120 197 / 0.12); /* Soft tint for selected state (`primary-bg` fill + `primary` text/marker). */
+  --primary-border: oklch(0.78 0.120 197 / 0.35); /* Border for selected / primary-tinted elements. */
+  --ring: oklch(0.78 0.120 197 / 0.55); /* 2px focus outline on every focused interactive element (`focus.ring`), always visible. Teal at ~55% alpha in dark (3.6:1 on `surface-2`) and ~40% in light (1.6:1 on `surface-2` — misses the 3:1 focus-ring floor in the light theme; kept as the source defines it). */
+  --ok: var(--green-5); /* Synced / healthy / running — the status hue: dots, icons, borders and badge marks. As small text it reads 4.6:1+ in dark but under 4.5:1 in light: set badge text in `ok-fg`. */
+  --ok-fg: var(--green-4); /* Text in ok badges and pills, on `ok-bg` and on `bg-base`/`surface-1`…`surface-3`: 4.8:1 or more in both themes. */
+  --ok-bg: oklch(0.76 0.155 151 / 0.13); /* Soft tinted background of ok badges, pills and banners (low-alpha, over `surface-2`). */
+  --ok-border: oklch(0.76 0.155 151 / 0.32); /* 1px border of ok badges, pills and banners. */
+  --warn: var(--amber-5); /* Drift / attention / degraded — the status hue: dots, icons, borders and badge marks. As small text it reads 4.6:1+ in dark but under 4.5:1 in light: set badge text in `warn-fg`. */
+  --warn-fg: var(--amber-4); /* Text in warn badges and pills, on `warn-bg` and on `bg-base`/`surface-1`…`surface-3`: 4.8:1 or more in both themes. */
+  --warn-bg: oklch(0.81 0.140 78 / 0.13); /* Soft tinted background of warn badges, pills and banners (low-alpha, over `surface-2`). */
+  --warn-border: oklch(0.81 0.140 78 / 0.34); /* 1px border of warn badges, pills and banners. */
+  --danger: var(--red-5); /* Danger / destructive / failed — the status hue: dots, icons, borders and badge marks. As small text it reads 4.6:1+ in dark but under 4.5:1 in light: set badge text in `danger-fg`. */
+  --danger-fg: var(--red-4); /* Text in danger badges and pills, on `danger-bg` and on `bg-base`/`surface-1`…`surface-3`: 4.8:1 or more in both themes. */
+  --danger-bg: oklch(0.68 0.205 25 / 0.14); /* Soft tinted background of danger badges, pills and banners (low-alpha, over `surface-2`). */
+  --danger-border: oklch(0.68 0.205 25 / 0.38); /* 1px border of danger badges, pills and banners. */
+  --danger-solid: var(--red-6); /* Solid destructive fill (danger-solid button). `fg-on-solid` on it is 4.4:1 in both themes — just under 4.5:1 for small text; kept as the source defines it. */
+  --info: var(--blue-5); /* Neutral information / in progress — the status hue: dots, icons, borders and badge marks. As small text it reads 4.6:1+ in dark but under 4.5:1 in light: set badge text in `info-fg`. */
+  --info-fg: var(--blue-4); /* Text in info badges and pills, on `info-bg` and on `bg-base`/`surface-1`…`surface-3`: 4.8:1 or more in both themes. */
+  --info-bg: oklch(0.73 0.135 248 / 0.13); /* Soft tinted background of info badges, pills and banners (low-alpha, over `surface-2`). */
+  --info-border: oklch(0.73 0.135 248 / 0.34); /* 1px border of info badges, pills and banners. */
+  --release: var(--violet-5); /* New release available — informational only, never an action Runhold performs — the status hue: dots, icons, borders and badge marks. As small text it reads 4.6:1+ in dark but under 4.5:1 in light: set badge text in `release-fg`. */
+  --release-fg: var(--violet-4); /* Text in release badges and pills, on `release-bg` and on `bg-base`/`surface-1`…`surface-3`: 4.8:1 or more in both themes. */
+  --release-bg: oklch(0.74 0.140 300 / 0.14); /* Soft tinted background of release badges, pills and banners (low-alpha, over `surface-2`). */
+  --release-border: oklch(0.74 0.140 300 / 0.34); /* 1px border of release badges, pills and banners. */
+  --term-bg: oklch(0.135 0.012 255); /* Terminal / log surface — always the darkest surface, dark in both themes. */
+  --term-fg: var(--slate-2); /* Text on `term-bg`: 14:1 in both themes. */
+  --card-highlight: oklch(1 0 0 / 0.05); /* 1px inset top light so dark cards read as lit surfaces. Transparent in the light theme (written `oklch(1 0 0 / 0)`, the same as `transparent`). */
+  --card-highlight-hover: oklch(1 0 0 / 0.07); /* Hover step of `card-highlight`. Transparent in the light theme. */
+  --stale-bg: var(--warn-bg); /* Stale-data marker tinted background; the marker text is `warn-fg`. */
+  --stale-border: var(--warn-border); /* Stale-data marker border. */
+  --ansi-black: var(--slate-7); /* ANSI log colour (black) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-red: var(--red-5); /* ANSI log colour (red) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-green: var(--green-5); /* ANSI log colour (green) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-yellow: var(--amber-5); /* ANSI log colour (yellow) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-blue: var(--blue-5); /* ANSI log colour (blue) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-magenta: var(--violet-5); /* ANSI log colour (magenta) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-cyan: var(--teal-5); /* ANSI log colour (cyan) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-white: var(--slate-3); /* ANSI log colour (white) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-black: var(--slate-5); /* ANSI log colour (bright black) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-red: var(--red-4); /* ANSI log colour (bright red) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-green: var(--green-4); /* ANSI log colour (bright green) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-yellow: var(--amber-4); /* ANSI log colour (bright yellow) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-blue: var(--blue-4); /* ANSI log colour (bright blue) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-magenta: var(--violet-4); /* ANSI log colour (bright magenta) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-cyan: var(--teal-4); /* ANSI log colour (bright cyan) — drawn only on `term-bg`, so defined once for both themes. */
+  --ansi-bright-white: var(--slate-0); /* ANSI log colour (bright white) — drawn only on `term-bg`, so defined once for both themes. */
+  --surface-background: var(--bg-base); /* Convention alias of `bg-base` (`surface.background`). */
+  --surface-elevated: var(--surface-2); /* Convention alias of `surface-2` (`surface.elevated`). */
+  --surface-muted: var(--surface-1); /* Convention alias of `surface-1` (`surface.muted`). */
+  --text-primary: var(--fg); /* Convention alias of `fg` (`text.primary`). */
+  --text-secondary: var(--fg-muted); /* Convention alias of `fg-muted` (`text.secondary`). */
+  --text-muted: var(--fg-subtle); /* Convention alias of `fg-subtle` (`text.muted`). */
+  --text-inverse: var(--fg-on-accent); /* Convention alias of `fg-on-accent` (`text.inverse`). */
+  --status-info: var(--info); /* Convention alias of `info` (`status.info`). */
+  --status-success: var(--ok); /* Convention alias of `ok` (`status.success`). */
+  --status-warning: var(--warn); /* Convention alias of `warn` (`status.warning`). */
+  --status-error: var(--danger); /* Convention alias of `danger` (`status.error`). */
+  --action-primary: var(--primary); /* Convention alias of `primary` (`action.primary`). */
+  --action-danger: var(--danger); /* Convention alias of `danger` (`action.danger`). */
+  --action-disabled: var(--fg-faint); /* Convention alias of `fg-faint` (`action.disabled`); apply with ~0.45 opacity. */
+  --focus-ring: var(--ring); /* Convention alias of `ring` (`focus.ring`). */
+  --scrim: oklch(0 0 0 / 0.55); /* Single backdrop for every overlay — modal, drawer, mobile nav. */
+  --fg-on-solid: oklch(1 0 0); /* Foreground on a saturated solid fill (danger-solid button, switch knob), where `primary-fg` would fail. 4.4:1 on `danger-solid`. */
+  --danger-solid-hover: var(--red-5); /* Hover for the solid destructive button — one step lighter, not a filter. */
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.40); /* Cards — at most this in dark mode (elevation is mostly surface lightness). */
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.40); /* Raised panels and hover lift. */
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.55), 0 2px 6px oklch(0 0 0 / 0.40); /* Popovers, menus and modals, with a border. */
+  --shadow-pop: 0 16px 48px oklch(0 0 0 / 0.60); /* Top-most pop-overs and modals, with a border. */
+}
+[data-theme="light"] {
+  --bg-void: var(--slate-2);
+  --bg-base: var(--slate-1);
+  --surface-1: var(--slate-0);
+  --surface-2: oklch(1 0 0);
+  --surface-3: var(--slate-1);
+  --surface-4: var(--slate-2);
+  --border-subtle: oklch(0.905 0.006 255);
+  --border-default: oklch(0.855 0.008 255);
+  --border-strong: oklch(0.760 0.010 255);
+  --fg: oklch(0.235 0.014 255);
+  --fg-muted: var(--slate-6);
+  --fg-subtle: var(--slate-5);
+  --fg-faint: var(--slate-4);
+  --fg-on-accent: var(--slate-0);
+  --primary: var(--teal-7);
+  --primary-hover: var(--teal-6);
+  --primary-active: oklch(0.55 0.105 207);
+  --primary-fg: var(--slate-0);
+  --primary-bg: oklch(0.62 0.115 205 / 0.10);
+  --primary-border: oklch(0.62 0.115 205 / 0.30);
+  --ring: oklch(0.62 0.115 205 / 0.40);
+  --ok: var(--green-6);
+  --ok-fg: oklch(0.50 0.130 152);
+  --ok-bg: oklch(0.66 0.150 152 / 0.12);
+  --ok-border: oklch(0.66 0.150 152 / 0.30);
+  --warn: oklch(0.62 0.130 65);
+  --warn-fg: oklch(0.52 0.120 60);
+  --warn-bg: oklch(0.72 0.140 72 / 0.14);
+  --warn-border: oklch(0.72 0.140 72 / 0.32);
+  --danger: var(--red-6);
+  --danger-fg: oklch(0.52 0.190 25);
+  --danger-bg: oklch(0.60 0.205 24 / 0.10);
+  --danger-border: oklch(0.60 0.205 24 / 0.30);
+  --danger-solid: var(--red-6);
+  --info: var(--blue-6);
+  --info-fg: oklch(0.52 0.140 250);
+  --info-bg: oklch(0.64 0.150 250 / 0.10);
+  --info-border: oklch(0.64 0.150 250 / 0.30);
+  --release: var(--violet-6);
+  --release-fg: oklch(0.54 0.140 300);
+  --release-bg: oklch(0.66 0.150 300 / 0.10);
+  --release-border: oklch(0.66 0.150 300 / 0.30);
+  --term-bg: oklch(0.165 0.013 255);
+  --term-fg: var(--slate-2);
+  --card-highlight: oklch(1 0 0 / 0);
+  --card-highlight-hover: oklch(1 0 0 / 0);
+  --stale-bg: var(--warn-bg);
+  --stale-border: var(--warn-border);
+  --ansi-black: var(--slate-7);
+  --ansi-red: var(--red-5);
+  --ansi-green: var(--green-5);
+  --ansi-yellow: var(--amber-5);
+  --ansi-blue: var(--blue-5);
+  --ansi-magenta: var(--violet-5);
+  --ansi-cyan: var(--teal-5);
+  --ansi-white: var(--slate-3);
+  --ansi-bright-black: var(--slate-5);
+  --ansi-bright-red: var(--red-4);
+  --ansi-bright-green: var(--green-4);
+  --ansi-bright-yellow: var(--amber-4);
+  --ansi-bright-blue: var(--blue-4);
+  --ansi-bright-magenta: var(--violet-4);
+  --ansi-bright-cyan: var(--teal-4);
+  --ansi-bright-white: var(--slate-0);
+  --surface-background: var(--bg-base);
+  --surface-elevated: var(--surface-2);
+  --surface-muted: var(--surface-1);
+  --text-primary: var(--fg);
+  --text-secondary: var(--fg-muted);
+  --text-muted: var(--fg-subtle);
+  --text-inverse: var(--fg-on-accent);
+  --status-info: var(--info);
+  --status-success: var(--ok);
+  --status-warning: var(--warn);
+  --status-error: var(--danger);
+  --action-primary: var(--primary);
+  --action-danger: var(--danger);
+  --action-disabled: var(--fg-faint);
+  --focus-ring: var(--ring);
+  --danger-solid-hover: var(--red-5);
+  --shadow-sm: 0 1px 2px oklch(0.4 0.02 255 / 0.08);
+  --shadow-md: 0 4px 12px oklch(0.4 0.02 255 / 0.10), 0 1px 2px oklch(0.4 0.02 255 / 0.06);
+  --shadow-lg: 0 12px 32px oklch(0.4 0.02 255 / 0.14), 0 2px 6px oklch(0.4 0.02 255 / 0.08);
+  --shadow-pop: 0 16px 48px oklch(0.4 0.02 255 / 0.18);
+}
+:root {
+  --space-0: 0; /* Zero. */
+  --space-0-5: 2px; /* Dense sub-grid — tightest gap and pill padding. */
+  --space-1: 4px; /* Micro gaps. */
+  --space-1-5: 6px; /* Dense sub-grid — chip / button inner padding and gaps. */
+  --space-2: 8px; /* Icon padding, tight row gaps. */
+  --space-2-5: 10px; /* Dense sub-grid — the most-used dense gap and row padding. */
+  --space-3: 12px; /* Dense cell padding. */
+  --space-3-5: 14px; /* Dense sub-grid — card / panel inner padding. */
+  --space-4: 16px; /* Standard padding. */
+  --space-4-5: 18px; /* Dense sub-grid — comfortable panel padding. */
+  --space-5: 20px; /* Layout zone (4px steps from here up). */
+  --space-6: 24px; /* Page padding and section gaps. */
+  --space-8: 32px; /* Comfortable section spacing. */
+  --space-10: 40px; /* Large layout spacing. */
+  --space-12: 48px; /* Large layout spacing. */
+  --space-16: 64px; /* Hero / page-level spacing. */
+  --space-20: 80px; /* Hero / page-level spacing. */
+  --radius-xs: 3px; /* Type chips, node chips and inline code. */
+  --radius-sm: 5px; /* Small controls and swatches. */
+  --radius-md: 7px; /* Buttons and inputs. */
+  --radius-lg: 10px; /* Cards and panels. */
+  --radius-xl: 14px; /* Large containers. */
+  --radius-2xl: 20px; /* Largest containers (rare). */
+  --radius-full: 9999px; /* Pills, badges, dots — full-radius elements. */
+  --panel-handle-hit: 11px; /* Height of the runtime panel's draggable top edge — off the 4px grid on purpose so it straddles the border evenly. */
+  --panel-grip-w: 36px; /* Width of the grip drawn on the runtime panel's resize edge. */
+  --modal-w-wide: 540px; /* Wide confirmation modal — a confirm whose body is an account (a steps list and a note) rather than a sentence. */
+  --text-nano: 10px; /* Dense caps labels, kbd, terminal level tags. */
+  --text-micro: 11px; /* Badge and pill labels, tokens, captions in dense UI. */
+  --text-caption: 12px; /* Captions, eyebrows, mono sub-lines. */
+  --text-sm: 13px; /* Dense table text and status labels. */
+  --text-base: 14px; /* Default body. */
+  --text-md: 15px; /* Card titles and emphasised body. */
+  --text-lg: 16px; /* Comfortable body and sub-headings. */
+  --text-xl: 18px; /* H3. */
+  --text-2xl: 20px; /* Section titles. */
+  --text-3xl: 24px; /* H2. */
+  --text-4xl: 30px; /* H1. */
+  --text-5xl: 38px; /* Marketing headings. */
+  --text-6xl: 48px; /* Display. */
+  --lh-tight: 1.15; /* Display and H1–H2 headings. */
+  --lh-snug: 1.3; /* H2–H4 and captions. */
+  --lh-normal: 1.5; /* Body and mono text. */
+  --lh-relaxed: 1.65; /* Comfortable long-form body. */
+  --weight-regular: 400; /* Body text. */
+  --weight-medium: 500; /* Nav, tabs, controls, secondary emphasis. */
+  --weight-semibold: 600; /* Default UI emphasis — titles, buttons, labels. */
+  --weight-bold: 700; /* Avatars, compact stat labels, dense heads. */
+  --tracking-tight: -0.01em; /* Headings and mono-sm (slightly negative). */
+  --tracking-normal: 0; /* Default. */
+  --tracking-wide: 0.02em; /* Slightly open text. */
+  --tracking-caps-tight: 0.05em; /* Dense inline caps — table th, kv keys, pills, badges. */
+  --tracking-caps: 0.08em; /* Eyebrows and prominent section labels. */
+  --tracking-redacted: 0.12em; /* Dot-mask redaction texture (••••) so a masked value never reads as a real one. */
+  --z-sticky: 20; /* Sticky bands / bars over scrolling content. */
+  --z-tooltip: 30; /* Hover tooltips. */
+  --z-popover: 40; /* Dropdown / overflow menus, picker popovers. */
+  --z-overlay: 50; /* Scrims, drawers, modals, command palette (a drawer sits at `z-overlay` − 1). */
+  --z-toast: 60; /* Toast stack. */
+  --z-nav: 80; /* Mobile off-canvas navigation. */
+  --z-skip-link: 100; /* Skip-to-content link. */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-ds-display: 600 48px/1.15 var(--font-sans); /* Display — marketing / hero only. Color `fg`. */
+  --text-ds-h1: 600 30px/1.15 var(--font-sans); /* Page titles. Sentence case. Color `fg`. */
+  --text-ds-h2: 600 24px/1.3 var(--font-sans); /* Section titles. Color `fg`. */
+  --text-ds-h3: 600 18px/1.3 var(--font-sans); /* Panel and card-group titles. Color `fg`. */
+  --text-ds-h4: 600 16px/1.3 var(--font-sans); /* Sub-section titles. Color `fg`. */
+  --text-ds-body: 400 14px/1.5 var(--font-sans); /* Default body copy in `fg`. */
+  --text-ds-body-lg: 400 16px/1.65 var(--font-sans); /* Comfortable long-form body, in `fg-muted`. */
+  --text-ds-body-sm: 400 13px/1.5 var(--font-sans); /* Dense body and table text, in `fg-muted`. */
+  --text-ds-caption: 400 12px/1.3 var(--font-sans); /* Captions, timestamps and help text, in `fg-subtle`. */
+  --text-ds-eyebrow: 600 12px/1.4 var(--font-cond); /* Tracked UPPERCASE eyebrow / section label (apply `text-transform: uppercase`), in `fg-subtle`. */
+  --text-ds-mono: 400 13px/1.5 var(--font-mono); /* Digests, IDs, image refs, metrics, terminals — anything machine-truthful. Ligatures off; color `fg`. */
+  --text-ds-mono-sm: 400 12px/1.4 var(--font-mono); /* Mono sub-lines and small identifiers, in `fg-muted`. */
+}
+.ds-display {
+  font-family: var(--font-sans);
+  font-size: 48px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ds-h1 {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ds-h2 {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ds-h3 {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ds-h4 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ds-body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ds-body-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ds-body-sm {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ds-caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ds-eyebrow {
+  font-family: var(--font-cond);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.ds-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.ds-mono-sm {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed";
+  src: url("fonts/ibm-plex-sans-condensed-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed";
+  src: url("fonts/ibm-plex-sans-condensed-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}

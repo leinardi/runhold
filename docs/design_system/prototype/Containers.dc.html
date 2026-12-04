@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Containers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Containers" sub="Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces"></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterBar" label="Filter containers" shown="{{v.shown.length}}" total="{{v.data.containers.length}}" dirty="{{v.dirty}}" on-clear="{{v.clearAll}}">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SearchInput" value="{{v.q}}" on-change="{{v.setQ}}" placeholder="Filter by container, workload, node, image…"></x-import>
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.QuickFilters" label="Container state" value="{{v.status}}" on-change="{{v.setStatus}}" options="{{v.statusOptions}}"></x-import>
+		<span class="fb-sep" aria-hidden="true"></span>
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterChip" label="Node" all-label="All nodes" value="{{v.node}}" on-change="{{v.setNode}}" options="{{facetOptionsData}}"></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="sort"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SortChip" label="Sort containers" value="{{v.sort}}" on-change="{{v.setSort}}" options="{{sortOptionsC_SORT}}"></x-import></x-import></x-import>
+	<sc-if value="{{showShownLength}}" hint-placeholder-val="{{true}}"><sc-if value="{{v.dirty}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="filter-x" title="No containers match these filters." cta="Clear filters" on-cta="{{v.clearAll}}"></x-import></sc-if><sc-if value="{{!v.dirty}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="container" title="No containers yet." body="Containers appear here once an agent reports them from its node."></x-import></sc-if></sc-if><sc-if value="{{!showShownLength}}" hint-placeholder-val="{{false}}"><div class="cardgrid" role="list" aria-label="Containers"><sc-for list="{{shownItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ContainerCard" c="{{item.c}}" wl="{{item.wlOfWorkload}}" stale="{{item.offlineNodesHas}}" on-open-container="{{v.onOpenContainer}}" on-logs="{{v.onLogs}}" on-terminal="{{v.onTerminal}}" on-restart="{{v.onRestart}}"></x-import></sc-for></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+function facetOptions(rows, get, label) {
+  const seen = [];
+  const n = {};
+  (rows || []).forEach(r => {
+    const v = get(r);
+    if (v == null || v === "") return;
+    if (!(v in n)) {
+      n[v] = 0;
+      seen.push(v);
+    }
+    n[v]++;
+  });
+  return seen.sort().map(v => ({
+    value: v,
+    label: label ? label(v) : v,
+    n: n[v]
+  }));
+}
+function cmpName(a, b) {
+  return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), undefined, {
+    numeric: true,
+    sensitivity: "base"
+  });
+}
+const AGO_UNIT = {
+  s: 1 / 60,
+  m: 1,
+  h: 60,
+  d: 1440,
+  w: 10080
+};
+function agoMinutes(s) {
+  const m = /(\d+(?:\.\d+)?)\s*([smhdw])/.exec(String(s == null ? "" : s));
+  return m ? parseFloat(m[1]) * AGO_UNIT[m[2]] : Infinity;
+}
+function sortCards(rows, spec, name) {
+  if (!spec) return rows;
+  return [...rows].sort((a, b) => {
+    if (spec.tier) {
+      const t = spec.tier(a) - spec.tier(b);
+      if (t) return t;
+    }
+    if (spec.key) {
+      const va = spec.key(a),
+        vb = spec.key(b);
+      const c = typeof va === "number" && typeof vb === "number" ? va - vb : cmpName(va, vb);
+      if (c) return (spec.dir || 1) * c;
+    }
+    return cmpName(name(a), name(b));
+  });
+}
+function sortOptions(map) {
+  return Object.keys(map).map(k => ({
+    value: k,
+    label: map[k].label
+  }));
+}
+const C_TIER = c => {
+  if (c.state === "failed" || c.state === "rejected") return 0;
+  if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
+  if (c.state === "starting") return 2;
+  return 3;
+};
+const C_SORT = {
+  attention: {
+    label: "Attention first",
+    tier: C_TIER
+  },
+  name: {
+    label: "Name A\u2013Z"
+  },
+  workload: {
+    label: "Workload",
+    key: c => c.workload || "\uffff"
+  },
+  node: {
+    label: "Node",
+    key: c => c.node || "\uffff"
+  },
+  restarts: {
+    label: "Restarts high\u2013low",
+    key: c => c.restartCount || 0,
+    dir: -1
+  },
+  newest: {
+    label: "Newest first",
+    key: c => agoMinutes(c.since)
+  }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      data,
+      onOpenContainer,
+      onOpenWorkload,
+      onLogs,
+      onTerminal,
+      onRestart,
+      offlineNodes,
+      wlOf,
+      ql,
+      byQuery,
+      byStatus,
+      byNode,
+      forState,
+      statusOptions,
+      shown,
+      dirty,
+      clearAll,
+      status,
+      setStatus,
+      q,
+      setQ,
+      sort,
+      setSort,
+      node,
+      setNode
+    } = v;
+    return {
+      v,
+      sortOptionsC_SORT: __a(() => sortOptions(C_SORT)),
+      facetOptionsData: __a(() => facetOptions(data.containers.filter(c => byStatus(c) && byQuery(c)), c => c.node)),
+      showShownLength: __c(() => shown.length === 0),
+      shownItems: __L(() => shown, c => {
+        return __I(c, {
+          c: __a(() => c),
+          wlOfWorkload: __a(() => wlOf(c.workload)),
+          offlineNodesHas: __a(() => offlineNodes.has(c.node))
+        });
+      })
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      data,
+      onOpenContainer,
+      onOpenWorkload,
+      onLogs,
+      onTerminal,
+      onRestart
+    } = props;
+    this.state = {
+      status: "all",
+      q: "",
+      sort: "attention",
+      node: "all"
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+  __vals() {
+    const {
+      data,
+      onOpenContainer,
+      onOpenWorkload,
+      onLogs,
+      onTerminal,
+      onRestart
+    } = this.__p(this.props);
+    const {
+      status,
+      q,
+      sort,
+      node
+    } = this.state;
+    const setStatus = this.__set("status");
+    const setQ = this.__set("q");
+    const setSort = this.__set("sort");
+    const setNode = this.__set("node");
+    const offlineNodes = new Set(data.nodes.filter(n => n.agent === "offline").map(n => n.id));
+    const wlOf = id => data.workloads.find(w => w.id === id);
+    const ql = q.trim().toLowerCase();
+    const byQuery = c => !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
+    const byStatus = c => status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
+    const byNode = c => node === "all" || c.node === node;
+    const forState = data.containers.filter(c => byNode(c) && byQuery(c));
+    const statusOptions = [{
+      value: "all",
+      label: "All",
+      n: forState.length
+    }, {
+      value: "running",
+      label: "Running",
+      n: forState.filter(c => c.state === "running").length
+    }, {
+      value: "failed",
+      label: "Not running",
+      n: forState.filter(c => c.state !== "running").length
+    }];
+    const shown = sortCards(data.containers.filter(c => byStatus(c) && byNode(c) && byQuery(c)), C_SORT[sort], c => c.name || c.id);
+    const dirty = status !== "all" || node !== "all" || q !== "";
+    const clearAll = () => {
+      setStatus("all");
+      setNode("all");
+      setQ("");
+    };
+    return {
+      data,
+      onOpenContainer,
+      onOpenWorkload,
+      onLogs,
+      onTerminal,
+      onRestart,
+      offlineNodes,
+      wlOf,
+      ql,
+      byQuery,
+      byStatus,
+      byNode,
+      forState,
+      statusOptions,
+      shown,
+      dirty,
+      clearAll,
+      status,
+      setStatus,
+      q,
+      setQ,
+      sort,
+      setSort,
+      node,
+      setNode
+    };
+  }
+}
+</script>
+</body>
+</html>

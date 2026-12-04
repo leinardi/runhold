@@ -1,0 +1,61 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runhold Design System</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg-base); color: var(--fg); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  .band { position: absolute; top: 0; left: 0; width: 960px; height: 120px; }
+  .band svg { display: block; width: 960px; height: 120px; }
+  .ink { fill: var(--term-bg); }
+  .brand { fill: var(--primary); }
+  .tint { fill: var(--border-strong); }
+  .signal { fill: var(--warn); }
+  .aware { fill: var(--release); }
+  .r-lg { rx: var(--radius-lg); }
+  .r-md { rx: var(--radius-md); }
+  .rail { fill: none; stroke: var(--fg-subtle); stroke-width: var(--space-1-5); stroke-linecap: round; stroke-linejoin: round; }
+  .line { fill: none; stroke: var(--fg-subtle); stroke-width: var(--space-1); stroke-linecap: round; stroke-opacity: .6; }
+  .held { fill: var(--primary); rx: var(--radius-md); }
+  .words { position: absolute; left: var(--space-10); right: var(--space-10); bottom: var(--space-8); }
+  .name { margin: 0; font-size: 64px; line-height: .95; font-weight: 600; letter-spacing: var(--tracking-tight); color: var(--fg); white-space: nowrap; }
+  .tag { margin: var(--space-2) 0 0 2px; font-size: 14px; line-height: 20px; color: var(--fg-muted); max-width: 440px; }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="band" aria-hidden="true">
+<svg viewBox="0 0 960 120" width="960" height="120">
+<!--
+  blocks      term-bg slab 400×132 (deep ink, the terminal's ground) · primary 240×132 · border-strong tint 160×92 · warn 48×92 · release 64×92, bleeding off the top and right; slabs radius-lg, satellites radius-md
+  arrangement a strip of unequal bands across the top (the name is too wide for its 440px zone at 64px), the dark slab first like the console's runtime panel
+  pattern     literal motif: the logomark three times on the ink slab — a primary runtime object held between fg-subtle rails, one line running through them — because the mark is "Rails: a solid runtime object held in place" (iconography contract)
+  scales      gaps space-2 (8) · unit pitch 5 × space-6 (120) · rails space-6 tall half-height, space-4 / space-6 offsets, stroke space-1-5 (6) · object space-6 square, radius-md 7 · line stroke space-1 (4) · radius-lg 10
+-->
+  <rect class="ink r-lg" x="40" y="-12" width="400" height="132"/>
+  <line class="line" x1="64" y1="60" x2="416" y2="60"/>
+  <path class="rail" d="M 104 36 L 96 36 L 96 84 L 104 84"/>
+  <path class="rail" d="M 136 36 L 144 36 L 144 84 L 136 84"/>
+  <rect class="held" x="108" y="48" width="24" height="24"/>
+  <path class="rail" d="M 224 36 L 216 36 L 216 84 L 224 84"/>
+  <path class="rail" d="M 256 36 L 264 36 L 264 84 L 256 84"/>
+  <rect class="held" x="228" y="48" width="24" height="24"/>
+  <path class="rail" d="M 344 36 L 336 36 L 336 84 L 344 84"/>
+  <path class="rail" d="M 376 36 L 384 36 L 384 84 L 376 84"/>
+  <rect class="held" x="348" y="48" width="24" height="24"/>
+  <rect class="brand r-lg" x="448" y="-12" width="240" height="132"/>
+  <rect class="tint r-md" x="696" y="-12" width="160" height="92"/>
+  <rect class="signal r-md" x="864" y="-12" width="48" height="92"/>
+  <rect class="aware r-md" x="920" y="-12" width="64" height="92"/>
+</svg>
+</div>
+<div class="words">
+  <h1 class="name">Runhold Design System</h1>
+  <p class="tag">A control-room design language for runtime operations on Docker Swarm &amp; Compose.</p>
+</div>
+</div>
+</body>
+</html>

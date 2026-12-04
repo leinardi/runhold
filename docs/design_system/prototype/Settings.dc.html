@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Settings" sub="Cluster-wide configuration · most operators rarely need to be here"></x-import>
+	<div class="settings-grid">
+		<nav class="settings-nav" aria-label="Settings sections"><sc-for list="{{SETTINGS_SECTIONSItems}}" as="item" hint-placeholder-count="3"><button class="{{item.setItemClass}}" aria-current="{{item.sectionId}}" onClick="{{item.onClickSetSectionId}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{item.icon}}" size="{{item.size16}}"></x-import>{{item.label2}}</button></sc-for></nav>
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" class-name="settings-panel" clip="{{clipFalse}}">{{renderSection}}</x-import>
+	</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { AgentPill, Button, CardNote, Copyable, Icon, Pill, SecHead, Seg, SetEmpty, SetRow, Switch, Table } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+const SETTINGS_SECTIONS = [{
+  id: "authentication",
+  label: "Authentication",
+  icon: "shield"
+}, {
+  id: "rbac",
+  label: "RBAC",
+  icon: "users"
+}, {
+  id: "agents",
+  label: "Agents",
+  icon: "radio"
+}, {
+  id: "registries",
+  label: "Registries",
+  icon: "package"
+}, {
+  id: "notifications",
+  label: "Notifications",
+  icon: "bell"
+}, {
+  id: "maintenance",
+  label: "Maintenance config source",
+  icon: "git-branch"
+}, {
+  id: "terminal",
+  label: "Terminal policy",
+  icon: "terminal-square"
+}, {
+  id: "audit",
+  label: "Audit sinks",
+  icon: "archive"
+}, {
+  id: "appearance",
+  label: "Appearance",
+  icon: "palette"
+}];
+function AppearanceSection({
+  theme,
+  onTheme,
+  reducedMotion,
+  onReducedMotion,
+  density,
+  onDensity
+}) {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Appearance",
+    desc: "Personal display preferences, stored per browser \u2014 they never change cluster configuration."
+  }), /*#__PURE__*/React.createElement(SetRow, {
+    label: "Theme",
+    help: "System follows your device appearance; Light and Dark override it."
+  }, /*#__PURE__*/React.createElement(Seg, {
+    ariaLabel: "Theme",
+    value: theme,
+    onChange: onTheme,
+    options: [["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]
+  })), /*#__PURE__*/React.createElement(SetRow, {
+    label: "Reduce motion",
+    help: "Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference."
+  }, /*#__PURE__*/React.createElement(Switch, {
+    label: "Reduce motion",
+    checked: reducedMotion,
+    onChange: onReducedMotion
+  })), /*#__PURE__*/React.createElement(SetRow, {
+    label: "Density",
+    help: "Comfortable spacing suits most operators; compact fits more rows on screen."
+  }, /*#__PURE__*/React.createElement(Seg, {
+    ariaLabel: "Density",
+    value: density,
+    onChange: onDensity,
+    options: [["comfortable", "Comfortable"], ["compact", "Compact"]]
+  })));
+}
+const REGISTRIES = [{
+  host: "docker.io",
+  auth: "Anonymous",
+  scope: "Library + public",
+  images: 3,
+  status: "ok"
+}, {
+  host: "dhi.io",
+  auth: "Token",
+  scope: "Hardened base images",
+  images: 1,
+  status: "ok"
+}, {
+  host: "ghcr.io/acme",
+  auth: "PAT",
+  scope: "acme private",
+  images: 1,
+  status: "danger",
+  note: "401 — token expired"
+}];
+function RegistriesSection() {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Registries",
+    desc: "Registries Runhold pulls from to check for digest updates, configured via the controller's config file \u2014 there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret."
+  }), /*#__PURE__*/React.createElement(Table, {
+    wrap: true,
+    wrapStyle: {
+      marginTop: "var(--space-3)"
+    },
+    rows: REGISTRIES,
+    rowProps: r => ({
+      key: r.host
+    }),
+    columns: [{
+      key: "host",
+      head: "Registry",
+      rowHeader: true,
+      cellProps: () => ({
+        className: "rowhead"
+      }),
+      render: r => /*#__PURE__*/React.createElement("span", {
+        className: "mono",
+        style: {
+          fontFamily: "var(--font-mono)"
+        }
+      }, r.host)
+    }, {
+      key: "auth",
+      head: "Auth"
+    }, {
+      key: "scope",
+      head: "Scope",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "images",
+      head: "Images",
+      num: true
+    }, {
+      key: "status",
+      head: "Status",
+      render: r => r.status === "danger" ? /*#__PURE__*/React.createElement(Pill, {
+        variant: "danger"
+      }, r.note) : /*#__PURE__*/React.createElement(Pill, {
+        variant: "ok"
+      }, "Connected")
+    }]
+  }), /*#__PURE__*/React.createElement(CardNote, {
+    style: {
+      marginTop: "var(--space-3-5)"
+    }
+  }, "Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images."));
+}
+const TERMINAL_SESSIONS = [{
+  id: "4f1c0a2e",
+  container: "jellyfin",
+  node: "castor",
+  owner: "roberto",
+  shell: "/bin/bash",
+  state: "attached",
+  started: "18m ago",
+  lastInput: "40s ago"
+}, {
+  id: "7b2d5e14",
+  container: "qbittorrent",
+  node: "pollux",
+  owner: "roberto",
+  shell: "/bin/sh",
+  state: "detached",
+  started: "2h ago",
+  lastInput: "26m ago"
+}];
+function TerminalSection({
+  onEndSession,
+  ended,
+  setEnded
+}) {
+  const end = t => onEndSession && onEndSession(t, () => setEnded(e => ({
+    ...e,
+    [t.id]: true
+  })));
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Terminal policy",
+    desc: "Governs in-browser shell access to containers. Admin-only."
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "set-help",
+    style: {
+      marginTop: "var(--space-2)"
+    }
+  }, "Session policy \u2014 shell candidates, idle timeout, lifetime and limits \u2014 is file-defined and read at startup. This page lists what is running now."), /*#__PURE__*/React.createElement(Table, {
+    wrap: true,
+    wrapStyle: {
+      marginTop: "var(--space-3)"
+    },
+    rows: TERMINAL_SESSIONS,
+    rowProps: x => ({
+      key: x.id
+    }),
+    columns: [{
+      key: "container",
+      head: "Container",
+      rowHeader: true,
+      cellProps: () => ({
+        className: "rowhead"
+      })
+    }, {
+      key: "node",
+      head: "Node",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "owner",
+      head: "Owner"
+    }, {
+      key: "shell",
+      head: "Shell",
+      render: x => /*#__PURE__*/React.createElement("span", {
+        className: "mono",
+        style: {
+          fontFamily: "var(--font-mono)"
+        }
+      }, x.shell)
+    },
+    /* Detached is neutral: a session nobody is attached to is the resting state of a
+       resumable session, not a fault. */
+    {
+      key: "state",
+      head: "State",
+      render: x => ended[x.id] ? /*#__PURE__*/React.createElement(Pill, {
+        variant: "danger"
+      }, "ended") : x.state === "attached" ? /*#__PURE__*/React.createElement(Pill, {
+        variant: "ok"
+      }, "attached") : /*#__PURE__*/React.createElement(Pill, {
+        variant: "neutral"
+      }, "detached")
+    }, {
+      key: "started",
+      head: "Started",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "lastInput",
+      head: "Last input",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "actions",
+      head: "Actions",
+      headProps: {
+        className: "col-actions"
+      },
+      cellProps: () => ({
+        className: "col-actions"
+      }),
+      render: x => ended[x.id] ? /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: "var(--fg-faint)",
+          fontSize: "var(--text-caption)"
+        }
+      }, "Session ended") : /*#__PURE__*/React.createElement(Button, {
+        variant: "danger",
+        size: "sm",
+        icon: "log-out",
+        iconSize: 13,
+        onClick: () => end(x),
+        "aria-label": "End session on " + x.container
+      }, "End session")
+    }]
+  }), /*#__PURE__*/React.createElement(CardNote, {
+    style: {
+      marginTop: "var(--space-3-5)"
+    }
+  }, "Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing the session and asks the node agent to detach \u2014 it does not terminate the container process. Session contents are never recorded."));
+}
+const AGENT_TARGET_VERSION = "0.9.0";
+function AgentError({
+  agent,
+  open,
+  onToggle
+}) {
+  if (!agent.lastError) return /*#__PURE__*/React.createElement("span", {
+    className: "faint"
+  }, "\u2014");
+  return /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "agent-err",
+    "aria-expanded": open,
+    onClick: onToggle,
+    "aria-label": (open ? "Hide" : "Show") + " last error for " + agent.hostname
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "circle-alert",
+    size: 13
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "agent-err-t"
+  }, agent.lastError), /*#__PURE__*/React.createElement(Icon, {
+    name: open ? "chevron-up" : "chevron-down",
+    size: 13
+  }));
+}
+function AgentsSection({
+  data,
+  onRevokeAgent,
+  open,
+  setOpen,
+  revoked,
+  setRevoked
+}) {
+  const agents = data && data.agents || [];
+  const revoke = a => onRevokeAgent && onRevokeAgent(a, () => setRevoked(r => ({
+    ...r,
+    [a.id]: "just now"
+  })));
+  /* When the credential was withdrawn — the fixture's own `revoked`, or this session's confirm.
+     Revoking ends the session, so a just-revoked agent reads offline like the fixture does. */
+  const revokedAt = a => revoked[a.id] || a.revoked || null;
+  const unbound = agents.filter(a => !a.node).length;
+  const skewed = agents.filter(a => a.version !== AGENT_TARGET_VERSION).length;
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Agents",
+    desc: "Enrolment and lifecycle for the node agents. " + agents.length + " enrolled · target build " + AGENT_TARGET_VERSION + "."
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "set-help",
+    style: {
+      marginTop: "var(--space-2)"
+    }
+  }, "Agent ", /*#__PURE__*/React.createElement("b", null, "health"), " is read on ", /*#__PURE__*/React.createElement("b", null, "Nodes"), " \u2014 this page is the fleet: who is enrolled, on what build, and bound to which node. The heartbeat threshold that turns an agent Offline is defined here and only here, so the threshold this page configures is the one Nodes renders."), (unbound > 0 || skewed > 0) && /*#__PURE__*/React.createElement(CardNote, {
+    style: {
+      marginTop: "var(--space-3)"
+    }
+  }, unbound > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, unbound, " enrolled agent", unbound > 1 ? "s" : "", " bound to no node."), " An agent can be enrolled before it joins the Swarm, or outlive the node it ran on \u2014 either way it still holds a credential, so it is counted and listed here rather than hidden. "), skewed > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, skewed, " on an older build than the controller."), " Version skew is not an error; it is an upgrade Runhold has not been told to make.")), /*#__PURE__*/React.createElement(Table, {
+    wrap: true,
+    wrapStyle: {
+      marginTop: "var(--space-3)"
+    },
+    rows: agents,
+    rowProps: a => ({
+      key: a.id
+    }),
+    columns: [{
+      key: "hostname",
+      head: "Hostname",
+      rowHeader: true,
+      cellProps: () => ({
+        className: "rowhead mono"
+      })
+    }, /* Absent, not blank: an unbound agent is a state to name, not a gap. */
+    {
+      key: "node",
+      head: "Node",
+      render: a => a.node ? /*#__PURE__*/React.createElement("span", {
+        className: "mono",
+        style: {
+          color: "var(--fg-muted)"
+        }
+      }, a.node) : /*#__PURE__*/React.createElement(Pill, {
+        variant: "warn"
+      }, "not bound")
+    },
+    /* Beside the connection status, never instead of it: the pill still answers "is this host
+       talking to the controller", and the marker answers "may it". */
+    {
+      key: "status",
+      head: "Status",
+      render: a => /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: "inline-flex",
+          gap: "var(--space-1-5)",
+          alignItems: "center"
+        }
+      }, /*#__PURE__*/React.createElement(AgentPill, {
+        status: revokedAt(a) ? "offline" : a.status
+      }), revokedAt(a) && /*#__PURE__*/React.createElement("span", {
+        title: "This agent's credential was revoked; it can no longer connect."
+      }, /*#__PURE__*/React.createElement(Pill, {
+        variant: "danger"
+      }, "revoked")))
+    }, {
+      key: "version",
+      head: "Build",
+      render: a => /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+        className: "mono",
+        style: {
+          color: "var(--fg-muted)"
+        }
+      }, a.version), a.version !== AGENT_TARGET_VERSION && /*#__PURE__*/React.createElement("span", {
+        className: "agent-skew",
+        title: "Controller build is " + AGENT_TARGET_VERSION
+      }, "outdated"))
+    }, {
+      key: "enrolled",
+      head: "Enrolled",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "lastSeen",
+      head: "Last seen",
+      cellProps: () => ({
+        style: {
+          color: "var(--fg-muted)"
+        }
+      })
+    }, {
+      key: "lastError",
+      head: "Last error",
+      cellProps: () => ({
+        className: "agent-err-cell"
+      }),
+      render: a => /*#__PURE__*/React.createElement(AgentError, {
+        agent: a,
+        open: open === a.id,
+        onToggle: () => setOpen(o => o === a.id ? null : a.id)
+      })
+    },
+    /* An already-revoked agent has nothing left to withdraw; when it was is the
+       useful answer in its place. */
+    {
+      key: "actions",
+      head: "Actions",
+      headProps: {
+        className: "col-actions"
+      },
+      cellProps: () => ({
+        className: "col-actions"
+      }),
+      render: a => revokedAt(a) ? /*#__PURE__*/React.createElement("span", {
+        style: {
+          color: "var(--fg-faint)",
+          fontSize: "var(--text-caption)"
+        }
+      }, "Revoked ", revokedAt(a)) : /*#__PURE__*/React.createElement(Button, {
+        variant: "danger",
+        size: "sm",
+        icon: "key-round",
+        iconSize: 13,
+        onClick: () => revoke(a),
+        "aria-label": "Revoke credential for " + a.hostname
+      }, "Revoke")
+    }],
+    after: a => open === a.id && a.lastError ? /*#__PURE__*/React.createElement("tr", {
+      className: "agent-err-row"
+    }, /*#__PURE__*/React.createElement("td", {
+      colSpan: 8
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "agent-err-full"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "k"
+    }, "Last error reported by ", /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, a.hostname)), /*#__PURE__*/React.createElement("pre", {
+      className: "agent-err-pre"
+    }, a.lastError), /*#__PURE__*/React.createElement(Copyable, {
+      value: a.lastError,
+      what: "Error message"
+    })))) : null
+  }), /*#__PURE__*/React.createElement(CardNote, {
+    style: {
+      marginTop: "var(--space-3-5)"
+    }
+  }, "Errors are reported verbatim as the agent received them \u2014 Runhold does not rewrite a daemon or transport message, because the exact text is the diagnostic. Revoking an agent's credential is an admin action behind a confirmation; re-enrolling the same hostname issues a new token."));
+}
+function NotificationsSection() {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Notifications",
+    desc: "Where Runhold sends operational alerts. Channels and routing are file-defined configuration \u2014 there is no in-console editor."
+  }), /*#__PURE__*/React.createElement(SetEmpty, {
+    icon: "bell",
+    title: "File-defined configuration",
+    body: "Configured via the controller's notifications: YAML \u2014 Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing."
+  }));
+}
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      data,
+      initialSection,
+      theme,
+      onTheme,
+      reducedMotion,
+      onReducedMotion,
+      density,
+      onDensity,
+      onRevokeAgent,
+      onEndSession,
+      setSection,
+      meta,
+      renderSection,
+      section,
+      setSectionOnly,
+      ended,
+      setEnded,
+      open,
+      setOpen,
+      revoked,
+      setRevoked
+    } = v;
+    return {
+      v,
+      SETTINGS_SECTIONSItems: __L(() => SETTINGS_SECTIONS, s => {
+        return __I(s, {
+          setItemClass: __a(() => "set-item" + (section === s.id ? " active" : "")),
+          sectionId: __a(() => section === s.id ? "true" : undefined),
+          onClickSetSectionId: __a(() => () => setSection(s.id)),
+          size16: __a(() => 16),
+          label2: __x(() => s.label)
+        });
+      }),
+      clipFalse: __a(() => false),
+      renderSection: __x(() => renderSection())
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      data,
+      initialSection,
+      theme,
+      onTheme,
+      reducedMotion,
+      onReducedMotion,
+      density,
+      onDensity,
+      onRevokeAgent,
+      onEndSession
+    } = props;
+    this.state = {
+      section: initialSection || "appearance",
+      ended: {},
+      open: null,
+      revoked: {}
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+
+  // The kit remounts Settings (key) when the requested section changes; a board resets instead.
+  componentDidUpdate(prevProps) {
+    prevProps = this.__p(prevProps || {});
+    if (prevProps.initialSection !== this.__p(this.props).initialSection) this.setState({
+      section: this.__p(this.props).initialSection || "appearance",
+      ended: {},
+      open: null,
+      revoked: {}
+    });
+  }
+  __vals() {
+    const {
+      data,
+      initialSection,
+      theme,
+      onTheme,
+      reducedMotion,
+      onReducedMotion,
+      density,
+      onDensity,
+      onRevokeAgent,
+      onEndSession
+    } = this.__p(this.props);
+    const {
+      section,
+      ended,
+      open,
+      revoked
+    } = this.state;
+    const setSectionOnly = this.__set("section");
+    const setEnded = this.__set("ended");
+    const setOpen = this.__set("open");
+    const setRevoked = this.__set("revoked");
+    const setSection = id => {
+      if (id !== section) {
+        setEnded({});
+        setOpen(null);
+        setRevoked({});
+      }
+      setSectionOnly(id);
+    };
+    const meta = SETTINGS_SECTIONS.find(s => s.id === section);
+    function renderSection() {
+      switch (section) {
+        case "appearance":
+          return AppearanceSection({
+            theme,
+            onTheme,
+            reducedMotion,
+            onReducedMotion,
+            density,
+            onDensity
+          });
+        case "registries":
+          return RegistriesSection();
+        case "agents":
+          return AgentsSection({
+            data,
+            onRevokeAgent,
+            open,
+            setOpen,
+            revoked,
+            setRevoked
+          });
+        case "terminal":
+          return TerminalSection({
+            onEndSession,
+            ended,
+            setEnded
+          });
+        case "notifications":
+          return NotificationsSection();
+        case "audit":
+          return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+            title: "Audit sinks",
+            desc: "Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks."
+          }), /*#__PURE__*/React.createElement(SetEmpty, {
+            icon: "archive",
+            title: "No audit sinks configured",
+            body: "Every privileged action is still recorded in the console audit log. Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint.",
+            cta: "Add sink"
+          }));
+        default:
+          return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+            title: meta.label,
+            desc: "Part of the settings information architecture from the spec."
+          }), /*#__PURE__*/React.createElement(SetEmpty, {
+            icon: meta.icon,
+            title: meta.label,
+            body: "Part of the settings information architecture from the spec \u2014 a placeholder for the real configuration surface."
+          }));
+      }
+    }
+    return {
+      data,
+      initialSection,
+      theme,
+      onTheme,
+      reducedMotion,
+      onReducedMotion,
+      density,
+      onDensity,
+      onRevokeAgent,
+      onEndSession,
+      setSection,
+      meta,
+      renderSection,
+      section,
+      setSectionOnly,
+      ended,
+      setEnded,
+      open,
+      setOpen,
+      revoked,
+      setRevoked
+    };
+  }
+}
+</script>
+</body>
+</html>

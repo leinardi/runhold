@@ -1,0 +1,168 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+@import url("tokens.css");
+
+/* ============================================================================
+   Runhold Design System — Foundations
+   colors_and_type.css
+
+   "Control Room" language: dark-first, cool slate-ink neutrals, one calm
+   cyan-teal primary (sync / lock), and disciplined operational status colors.
+   Fonts: IBM Plex Sans (UI) + IBM Plex Mono (data, digests, terminals).
+
+   The tokens themselves live in tokens.json; tokens.css is generated from it
+   and imported first, so linking this file still brings every token and the
+   @font-face block (IBM Plex, SIL OFL 1.1, self-hosted under fonts/).
+   This file keeps what tokens.json cannot hold: colour-scheme, the glass and
+   edge-shadow utilities, density, motion, and the .ds-* type classes.
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   Theme colour scheme. The colour, shadow, type, spacing, radius, size,
+   z-index and font-face values formerly declared here now live in
+   tokens.json; tokens.css is generated from it (imported above).
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+[data-theme="light"] {
+    color-scheme: light;
+}
+
+/* ----------------------------------------------------------------------------
+   2e. OVERLAY UTILITIES that are not plain colours (kept here, not in tokens.json)
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+    /* Glass — translucent fill for sticky bars that blur content beneath. */
+    --surface-glass: color-mix(in oklch, var(--bg-base) 80%, transparent);
+
+    /* Edge shadow — horizontal fade under a pinned (sticky) table column. */
+    --edge-shadow: linear-gradient(to right, transparent, oklch(0 0 0 / 0.18));
+}
+
+/* ----------------------------------------------------------------------------
+   2f. DENSITY TOKENS — Comfortable (default) / Compact
+   The user-selectable density level from Settings → Appearance (see
+   ui/theming-and-i18n.md § Density and tokens.md § Density tokens). Apply
+   data-density="compact" on the root element. List tables, card grids, and
+   timeline feeds consume these; drawers, modals, and the top bar are NOT
+   density-sensitive (fixed sizing).
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+    --density-row-height: 48px; /* table rows, card list items   */
+    --density-cell-padding-y: var(--space-3); /* table cell vertical padding   */
+    --density-section-gap: var(--space-6); /* space between page sections   */
+}
+
+[data-density="compact"] {
+    --density-row-height: 36px;
+    --density-cell-padding-y: var(--space-2);
+    --density-section-gap: var(--space-4);
+}
+
+/* ----------------------------------------------------------------------------
+   3. MOTION — calm, no bounce
+   ---------------------------------------------------------------------------- */
+:root {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-fast: 120ms;
+    --dur-base: 180ms;
+    --dur-slow: 280ms;
+}
+
+/* ----------------------------------------------------------------------------
+   4. SEMANTIC TYPE CLASSES  (apply directly, or copy the rules)
+   Font family, size, weight, line height and tracking of each .ds-* class come
+   from its type style in tokens.json (tokens.css); colour and the rest stay here.
+   ---------------------------------------------------------------------------- */
+.ds-display {
+    color: var(--fg);
+}
+
+.ds-h1 {
+    color: var(--fg);
+}
+
+.ds-h2 {
+    color: var(--fg);
+}
+
+.ds-h3 {
+    color: var(--fg);
+}
+
+.ds-h4 {
+    color: var(--fg);
+}
+
+.ds-body {
+    color: var(--fg);
+}
+
+.ds-body-lg {
+    color: var(--fg-muted);
+}
+
+.ds-body-sm {
+    color: var(--fg-muted);
+}
+
+.ds-caption {
+    color: var(--fg-subtle);
+}
+
+/* Eyebrow / section label — uppercase, tracked, condensed */
+.ds-eyebrow {
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+}
+
+/* Monospace — digests, IDs, metrics, terminal */
+.ds-mono {
+    color: var(--fg);
+    font-variant-ligatures: none;
+}
+
+.ds-mono-sm {
+    color: var(--fg-muted);
+}
+
+.ds-code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    padding: 0.12em 0.4em;
+    border-radius: var(--radius-xs);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    color: var(--fg);
+}
+
+.ds-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+}

@@ -1,0 +1,24 @@
+<!-- @dsCard group="Detail layout" height=160 subtitle="Other instances of the same workload" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{style:{maxWidth:520}},h(NS.SiblingList,{siblings:[{"id":"traefik.1.x8d4f2","name":"traefik.1.x8d4f2","node":"castor","state":"running","health":"healthy"},{"id":"traefik.2.k1m9c7","name":"traefik.2.k1m9c7","node":"pollux","state":"running","health":"healthy"}],currentId:"traefik.1.x8d4f2",onOpen:()=>{}})));
+</script>
+</body>
+</html>

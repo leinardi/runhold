@@ -1,0 +1,593 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+/* ============================================================================
+   Runhold Design System — components/styles/panels.css
+   Runtime-panel content: node detail, prune preview, forensics, logs, terminal, inspect.
+   ============================================================================ */
+
+/* ---- Node detail -------------------------------------------------------- */
+.nd-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4-5);
+}
+
+.nd-head .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    flex-wrap: wrap;
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+}
+
+.nd-head .meta .mono {
+    color: var(--fg);
+}
+
+.nd-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-3-5);
+    margin-bottom: var(--space-4);
+}
+
+.sumcard {
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3-5) var(--space-4);
+}
+
+.sumcard .k {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--fg-faint);
+}
+
+.sumcard .v {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    margin-top: var(--space-2);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.sumcard .sub {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    font-family: var(--font-mono);
+}
+
+/* ---- Prune preview ------------------------------------------------------ */
+.prune {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-2-5);
+}
+
+.prune .pc {
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-3);
+}
+
+.prune .pc .k {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.prune .pc .n {
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-medium);
+    margin-top: var(--space-1-5);
+}
+
+.prune .pc .b {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-subtle);
+    margin-top: 1px;
+}
+
+.prune-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    margin-top: var(--space-3-5);
+    padding-top: var(--space-3-5);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.prune-foot .total {
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+}
+
+.prune-foot .total b {
+    font-family: var(--font-mono);
+    color: var(--fg);
+}
+
+/* ---- Forensics (update / rollback) ------------------------------------- */
+.forensic {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2-5) var(--space-4);
+    align-items: baseline;
+}
+
+.forensic .k {
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.forensic .v {
+    font-size: var(--text-sm);
+}
+
+.forensic .v.mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+.forensic .v.muted {
+    color: var(--fg-muted);
+}
+
+/* richer timeline: lane markers per source */
+.tl-row .src {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 0 var(--space-1-5);
+    height: 15px;
+    display: inline-flex;
+    align-items: center;
+    margin-left: var(--space-2);
+    flex: none;
+}
+
+.tl-row.danger .dot {
+    background: var(--danger);
+}
+
+.tl-row .tx b {
+    font-weight: var(--weight-semibold);
+}
+
+/* ---- Logs toolbar ------------------------------------------------------- */
+/* All three panel toolbars (Logs / Terminal / Inspect) share one fixed height
+   so switching tabs never shifts the content below. */
+.logs-bar, .sess-bar {
+    min-height: 49px;
+    box-sizing: border-box;
+}
+
+.logs-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3-5);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    flex-wrap: wrap;
+}
+
+.logs-bar .logs-ovf {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    flex: none;
+}
+
+.logs-search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    flex: 1;
+    min-width: 150px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    color: var(--fg-faint);
+    font-size: var(--text-sm);
+}
+
+.logs-search input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    flex: 1;
+    min-width: 0;
+}
+
+/* Honour the .input focus contract on the dense search variants (review 2.x). */
+.logs-search:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.toggle {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+}
+
+.toggle .led {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--fg-faint);
+}
+
+.toggle.on {
+    color: var(--ok-fg);
+    border-color: var(--ok-border);
+    background: var(--ok-bg);
+}
+
+.toggle.on .led {
+    background: var(--ok);
+    animation: dlpulse 1.9s var(--ease-out) infinite;
+}
+
+.term .hl {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+    border-radius: 2px;
+    padding: 0 1px;
+}
+
+.term-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2-5);
+    padding: var(--space-3) var(--space-4);
+    background: var(--warn-bg);
+    border-top: 1px solid var(--warn-border);
+    color: var(--warn-fg);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+}
+
+.term-note .x {
+    flex: none;
+    margin-top: 1px;
+}
+
+/* ---- Terminal session controls ----------------------------------------- */
+.sess-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-3-5);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    flex-wrap: wrap;
+}
+
+.sess-bar .pick {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 28px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.sess-bar select {
+    background: var(--surface-2);
+    color: var(--fg);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    height: 28px;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    padding: 0 var(--space-1-5);
+}
+
+.sess-bar select:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
+}
+
+.sess-bar .live {
+    color: var(--ok-fg);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+}
+
+.sess-bar .live .led {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+    animation: dlpulse 1.9s var(--ease-out) infinite;
+}
+
+.sess-bar .end-session {
+    margin-left: auto;
+}
+
+/* Attached-shell read-out. The shell is resolved automatically by probing the
+   policy candidates in order (see TerminalView) — this states the result, it is
+   not a picker. Overriding is an explicit, separately-labelled action. */
+.sess-shell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+}
+
+.sess-shell .path {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg);
+}
+
+.sess-shell .how {
+    font-size: var(--text-nano);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+    background: var(--surface-3);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-1-5);
+}
+
+.sess-shell .how.custom {
+    color: var(--primary);
+    background: var(--primary-bg);
+}
+
+.sess-shell.bad {
+    color: var(--danger-fg);
+}
+
+/* Override row — a custom command starts a NEW session; it never swaps the
+   command under a live one. */
+.sess-override {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3-5);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.sess-override input, .sess-recover input {
+    flex: 1;
+    min-width: 180px;
+    height: 28px;
+    padding: 0 var(--space-2);
+    background: var(--surface-1);
+    color: var(--fg);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.sess-override input:focus-visible, .sess-recover input:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
+}
+
+.sess-override .hint, .sess-recover .hint {
+    flex-basis: 100%;
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    color: var(--fg-faint);
+}
+
+/* Probe trace in the no-shell recovery state — every candidate that was tried,
+   in order, with its result. Operators need the evidence, not just the verdict. */
+.probe-list {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-1);
+    text-align: left;
+}
+
+.probe-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1-5) var(--space-2-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.probe-list li:first-child {
+    border-top: none;
+}
+
+.probe-list .p {
+    color: var(--fg-muted);
+}
+
+.probe-list .r {
+    color: var(--danger-fg);
+}
+
+.sess-recover {
+    display: block;
+    max-width: 472px;
+    margin-top: var(--space-4);
+    text-align: left;
+}
+
+.sess-recover .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1-5);
+}
+
+.sess-recover .hint {
+    display: block;
+    margin-top: var(--space-2);
+}
+
+/* Log-source / inspect-target picker — shares the dense select contract. */
+.logs-task {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    flex: none;
+}
+
+.logs-task select {
+    background: var(--surface-2);
+    color: var(--fg);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    height: 28px;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    padding: 0 var(--space-1-5);
+}
+
+.logs-task select:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
+}
+
+/* Custom time-range picker — the logs toolbar now mounts the design-system
+   <RangePicker> (see pickers.css · .dl-range-*). `.logs-range` is the inline
+   wrapper that keeps the trigger flush with the other dense toolbar controls. */
+.logs-range {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+}
+
+/* ---- Inspect (JSON) panel ---------------------------------------------- */
+.inspect-bar {
+    gap: var(--space-2-5);
+}
+
+.seg.seg-sm {
+    background: var(--surface-2);
+}
+
+.seg.seg-sm .seg-btn {
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+}
+
+.json-view {
+    flex: 1;
+    overflow: auto;
+    background: var(--term-bg);
+    color: var(--term-fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    padding: var(--space-3-5) var(--space-4);
+}
+
+.json-view pre {
+    margin: 0;
+    white-space: pre;
+    tab-size: 2;
+}
+
+.json-view.raw pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.json-view .j-key {
+    color: var(--info);
+}
+
+.json-view .j-str {
+    color: var(--ok);
+}
+
+.json-view .j-num {
+    color: var(--warn);
+}
+
+.json-view .j-bool {
+    color: var(--release);
+}
+
+.json-view .j-null {
+    color: var(--fg-faint);
+}

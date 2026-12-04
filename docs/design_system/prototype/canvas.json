@@ -1,0 +1,222 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-22T21:35:00Z"
+  },
+  "title": "Runhold prototype",
+  "launch": {
+    "view": "canvas",
+    "page": "prototype"
+  },
+  "pages": [
+    {
+      "id": "prototype",
+      "name": "Prototype"
+    },
+    {
+      "id": "screens",
+      "name": "Screens"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "prototype",
+      "title": "Desktop — interactive prototype",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Phone.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "page": "prototype",
+      "title": "Phone — interactive prototype",
+      "is_interactive": true
+    },
+    "Dashboard.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Dashboard — screen component",
+      "is_interactive": true
+    },
+    "Workloads.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Workloads — screen component",
+      "is_interactive": true
+    },
+    "WorkloadDetail.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Workload detail — screen component",
+      "is_interactive": true
+    },
+    "Containers.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Containers — screen component",
+      "is_interactive": true
+    },
+    "ContainerDetail.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Container detail — screen component",
+      "is_interactive": true
+    },
+    "Resources.dc.html": {
+      "x": 1520,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Resources — screen component",
+      "is_interactive": true
+    },
+    "Nodes.dc.html": {
+      "x": 3040,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Nodes — screen component",
+      "is_interactive": true
+    },
+    "NodeDetail.dc.html": {
+      "x": 4560,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Node detail — screen component",
+      "is_interactive": true
+    },
+    "Maintenance.dc.html": {
+      "x": 0,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Maintenance — screen component",
+      "is_interactive": true
+    },
+    "MaintenanceDetail.dc.html": {
+      "x": 1520,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Maintenance job — screen component",
+      "is_interactive": true
+    },
+    "Activity.dc.html": {
+      "x": 3040,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Activity — screen component",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 4560,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Settings — screen component",
+      "is_interactive": true
+    },
+    "RuntimePanel.dc.html": {
+      "x": 0,
+      "y": 3060,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Runtime panel (logs · terminal · inspect) — screen component",
+      "is_interactive": true
+    },
+    "CommandPalette.dc.html": {
+      "x": 1520,
+      "y": 3060,
+      "w": 1440,
+      "h": 900,
+      "page": "screens",
+      "title": "Command palette — screen component",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Phone.dc.html",
+    "Dashboard.dc.html",
+    "Workloads.dc.html",
+    "WorkloadDetail.dc.html",
+    "Containers.dc.html",
+    "ContainerDetail.dc.html",
+    "Resources.dc.html",
+    "Nodes.dc.html",
+    "NodeDetail.dc.html",
+    "Maintenance.dc.html",
+    "MaintenanceDetail.dc.html",
+    "Activity.dc.html",
+    "Settings.dc.html",
+    "RuntimePanel.dc.html",
+    "CommandPalette.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Runhold prototype",
+      "kind": "title1",
+      "maxW": 1910,
+      "page": "prototype"
+    },
+    "s1": {
+      "x": 1990,
+      "y": 0,
+      "w": 360,
+      "fill": "teal",
+      "page": "prototype",
+      "text": "Both boards are the whole console: press Play, then navigate, open a workload, run an action or the runtime panel. Tweaks set the demo state (controller connection, terminal shell detection) and the start view. Theme switches in the top bar, as in the product. Shortcuts (g then a key, / or Ctrl+K, Esc, F) work while the console has focus."
+    },
+    "t2": {
+      "x": 0,
+      "y": -300,
+      "text": "Screens",
+      "kind": "title1",
+      "maxW": 5920,
+      "page": "screens"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Runhold Design System",
+      "namespace": "runholddesignsystem_2aa18d",
+      "artifact": "https://claude.ai/artifact/YGTtf3pb1p3iLnYzy5fHhu",
+      "version": "1795365756-df52",
+      "copiedAt": "2026-11-22T16:50:00Z"
+    }
+  ]
+}

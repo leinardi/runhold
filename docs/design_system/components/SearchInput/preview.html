@@ -1,0 +1,24 @@
+<!-- @dsCard group="Lists & filtering" height=80 subtitle="Filter-bar search input" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  function D(){const [q,setQ]=React.useState('traefik');return h(NS.SearchInput,{value:q,onChange:setQ,placeholder:'Filter by name, image, node…'});}render(h(D));
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!-- @dsCard group="Alert dialogs" width=390 height=780 subtitle="Phone · bottom sheet — ≤768px — full-width sheet, stacked preflight rows, footer pinned with full-width buttons" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+  html, body { height: 100%; }
+  body { padding: 0; background: var(--bg-base); }
+  .bg { padding: var(--space-4); }
+</style>
+</head>
+<body>
+<!-- Live: the console’s own ConfirmModal and removeContainerDialog() builder at phone width — the ≤768px bottom-sheet rules apply because this frame is 390px wide. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+const c = {"health":"starting","restartCount":0,"exitCode":null,"desiredState":"running","taskErr":null,"taskId":"g2b8f4","slot":"api-gateway.2","created":"2026-06-03 14:00:31","started":"2026-06-03 14:00:33","finished":null,"imageId":"sha256:0a44ee…","repoDigests":["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],"platform":"linux/amd64","networks":[{"name":"ingress","ip":"10.0.9.9"},{"name":"edge_proxy","ip":"172.18.0.9"}],"exposedPorts":["8088/tcp"],"publishedPorts":[{"published":8088,"target":8088,"proto":"tcp"}],"mounts":[{"type":"volume","src":"gw_cache","dest":"/var/cache/gw","ro":false}],"entrypoint":"/gateway","command":"serve --config /etc/gw/config.yml","workdir":"/","cpuLimit":"2.0","memLimit":"512 MiB","cpuReservation":"—","memReservation":"—","labels":{"com.docker.stack.namespace":"edge","com.docker.swarm.service.name":"api-gateway"},"envNames":["GW_UPSTREAMS","GW_LOG_FORMAT"],"logDriver":"json-file","logsAvailable":true,"noShell":false,"composeProject":null,"composeService":null,"engine":"27.3","id":"api-gateway.2.g2b8f4","name":"api-gateway.2.g2b8f4","shortId":"0a44ee19c7b2","fullId":"0a44ee19c7b2ce44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77df0","workload":"api-gateway","owner":"Swarm service","node":"pollux","state":"starting","image":"ghcr.io/acme/gateway:1.8","since":"38s"};
+  render(h('div', null, h('div', { className: 'bg' }, lbl('Phone · ≤ 768px')),
+    h(NS.ConfirmModal, { config: NS.removeContainerDialog(c), onCancel: noop, onConfirm: noop })));
+</script>
+</body>
+</html>

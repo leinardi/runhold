@@ -1,0 +1,509 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+/* ============================================================================
+   Runhold Design System — components/styles/dashboard.css
+   Dashboard and lists: filter bar, inventory strip, dashboard sections, activity rows, cluster banner.
+   ============================================================================ */
+
+/* ============================================================================
+   SPEC-ALIGNMENT ADDITIONS — dashboard (exception-first), workloads, status &
+   update badges, chips, action toolbars, command palette, settings, preflight.
+   ============================================================================ */
+
+/* ---- Status badge — canonical definition lives in badges.css ------------ */
+
+/* ---- Update badge — canonical definition lives in badges.css ------------ */
+
+/* ---- Type chip — canonical definition lives in badges.css --------------- */
+
+/* ---- Table rowheader (a11y) — canonical definition lives in tables.css -- */
+
+/* ---- Filter bar / chips ------------------------------------------------- */
+.filterbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3-5);
+    flex-wrap: wrap;
+}
+
+/* Tail — Clear filters + tally, pinned right and kept together when the bar wraps. */
+.filterbar .fb-tail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+/* .chip (filter chip) — canonical definition lives in badges.css. */
+
+/* Filter-bar search input (shared across list views) */
+.filter-search {
+    height: 30px;
+}
+
+.filter-search input {
+    font-family: var(--font-sans);
+}
+
+.search-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    border-radius: var(--radius-full);
+    border: none;
+    background: none;
+    color: var(--fg-faint);
+}
+
+.search-clear:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+/* Separator + label inside a filter bar */
+.filterbar .fb-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border-subtle);
+    margin: 0 var(--space-0-5);
+}
+
+.filterbar .fb-count {
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+    white-space: nowrap;
+}
+
+/* ---- Quick-action toolbar (.qa / .iconact) — lives in badges.css -------- */
+
+/* ---- Inventory strip (dashboard) --------------------------------------- */
+/* Inventory — discrete metric tiles that mirror the prune-preview boxes. Width
+   is capped so four tiles stay compact on wide screens instead of sprawling;
+   auto-fit keeps them on a single row whenever there's room and only wraps
+   (4-up → 2-up → 1-up) once a tile would get too narrow. */
+.inv-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: var(--space-2-5);
+    margin-bottom: var(--space-6);
+    max-width: 680px;
+}
+
+.inv-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    text-align: left;
+    font: inherit;
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-3-5);
+    transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+
+.inv-item:hover {
+    background: var(--surface-2);
+    border-color: var(--border-default);
+}
+
+.inv-item .inv-go {
+    margin-left: auto;
+    opacity: 0;
+    color: var(--fg-faint);
+    transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+
+.inv-item:hover .inv-go, .inv-item:focus-visible .inv-go {
+    opacity: 1;
+    transform: translateX(2px);
+}
+
+.inv-item .ik {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.inv-item .iv {
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    line-height: 1.1;
+}
+
+/* ---- Dashboard sections ------------------------------------------------- */
+.dash-section {
+    margin-bottom: var(--density-section-gap);
+}
+
+.dash-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    margin-bottom: var(--space-3);
+    color: var(--fg-subtle);
+}
+
+.dash-h .t {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    color: var(--fg);
+    letter-spacing: var(--tracking-normal);
+}
+
+.dash-h .count {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    padding: 0 var(--space-2);
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-full);
+}
+
+.dash-h .dash-link, .dash-link {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
+    color: var(--fg-subtle);
+    background: none;
+    border: none;
+}
+
+.dash-link:hover {
+    color: var(--primary);
+}
+
+/* problem rows — clickable, navigate to the affected resource */
+.prob-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-4);
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+    transition: background var(--dur-fast);
+}
+
+.prob-row:last-child {
+    border-bottom: none;
+}
+
+.prob-row:hover {
+    background: var(--surface-1);
+}
+
+.prob-ic {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.prob-ic.danger {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+    border: 1px solid var(--danger-border);
+}
+
+.prob-ic.warn {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+    border: 1px solid var(--warn-border);
+}
+
+.prob-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+}
+
+.prob-main .nm {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+}
+
+.prob-main .dt {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.prob-tag {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-full);
+    border: 1px solid;
+    white-space: nowrap;
+    flex: none;
+}
+
+.prob-tag.danger {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+}
+
+.prob-tag.warn {
+    color: var(--warn-fg);
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+}
+
+/* available-maintenance opportunity rows */
+.maint-opp {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.maint-opp:last-child {
+    border-bottom: none;
+}
+
+.maint-opp .mo-ic {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.maint-opp .mo-ic.info {
+    background: var(--info-bg);
+    color: var(--info-fg);
+    border: 1px solid var(--info-border);
+}
+
+.maint-opp .mo-ic.neutral {
+    background: var(--surface-3);
+    color: var(--fg-subtle);
+    border: 1px solid var(--border-subtle);
+}
+
+.maint-opp .mo-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+}
+
+.maint-opp .mo-main .nm {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+}
+
+.maint-opp .mo-main .dt {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+/* ---- Activity rows ------------------------------------------------------ */
+.act-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.act-head {
+    display: grid;
+    grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border-default);
+    background: var(--surface-2);
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    font-weight: var(--weight-semibold);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+/* Vertical padding tracks the density token at −1 step (denser than table
+   cells) so Compact applies everywhere (review §6 Tables). */
+.act-row {
+    display: grid;
+    grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: calc(var(--density-cell-padding-y) - var(--space-0-5)) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: var(--text-sm);
+}
+
+.act-row:last-child {
+    border-bottom: none;
+}
+
+.act-t {
+    color: var(--fg-faint);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.act-ic {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.act-ic.ok {
+    color: var(--ok);
+    background: var(--ok-bg);
+}
+
+.act-ic.warn {
+    color: var(--warn);
+    background: var(--warn-bg);
+}
+
+.act-ic.info {
+    color: var(--info);
+    background: var(--info-bg);
+}
+
+.act-ic.muted {
+    color: var(--fg-faint);
+    background: var(--surface-3);
+}
+
+.act-actor {
+    color: var(--fg-muted);
+    font-weight: var(--weight-semibold);
+}
+
+.act-action {
+    color: var(--fg);
+    font-size: var(--text-caption);
+}
+
+.act-target {
+    font-weight: var(--weight-semibold);
+}
+
+.act-detail {
+    color: var(--fg-subtle);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.act-jump {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-faint);
+    background: none;
+    border: 1px solid transparent;
+}
+
+.act-jump:hover {
+    color: var(--primary);
+    background: var(--surface-3);
+    border-color: var(--border-subtle);
+}
+
+/* ---- Agent-offline cluster banner (assertive) -------------------------- */
+.agent-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: var(--space-2-5) var(--space-6);
+    font-size: var(--text-sm);
+    background: var(--warn-bg);
+    border-bottom: 1px solid var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.agent-banner .x {
+    flex: none;
+}
+
+.agent-banner .msg {
+    flex: 1;
+}
+
+.agent-banner .msg .mono {
+    color: var(--fg);
+    font-weight: var(--weight-semibold);
+}
+
+.agent-banner .ba-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+    flex: none;
+    color: var(--warn-fg);
+    background: transparent;
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-1) var(--space-2-5);
+}
+
+.agent-banner .ba-link:hover {
+    background: var(--warn-bg);
+}

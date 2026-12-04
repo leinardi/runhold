@@ -1,0 +1,24 @@
+<!-- @dsCard group="Feedback & states" height=220 subtitle="Empty state — reassuring, invites the next action" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h(NS.Empty,{icon:'shield-check',title:'Nothing needs your attention.',body:'No replica deficits, active rollbacks, offline or degraded agents, image failures, or failed maintenance runs.'}));
+</script>
+</body>
+</html>

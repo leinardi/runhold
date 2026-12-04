@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node detail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="back" on-click="{{v.onBack}}" dc-props="{{props}}">Nodes</x-import>
+	<div class="nd-head"><div style="flex: 1">
+			<h1 style="display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-3xl); font-weight: var(--weight-semibold); flex-wrap: wrap">{{nodeId}}<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.AgentPill" status="{{v.node.agent}}" pulse="{{pulseTrue}}"></x-import><sc-if value="{{v.node.leader}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Pill" variant="neutral">leader</x-import></sc-if><sc-if value="{{v.pressure}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ConditionBadge" kind="disk-pressure" title="{{nodeDisk}}"></x-import></sc-if></h1>
+			<div class="meta">
+				<span>{{nodeRole}}</span>
+				<span class="faint">·</span>
+				<span>Docker <span class="mono">{{nodeEngine}}</span></span>
+				<span class="faint">·</span>
+				<span><span class="mono">{{nodeDisk2}}</span> reclaimable</span>
+				<span class="faint">·</span>
+				<span>heartbeat <span class="mono">{{nodeLastSeen}}</span></span>
+			</div>
+		</div></div>
+	<sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.NodeOfflineBlock" last-seen="{{v.node.lastSeen}}"></x-import></sc-if>
+	<div class="actions" style="display: flex; gap: var(--space-2-5); margin-bottom: var(--space-4-5); flex-wrap: wrap">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="file-json" on-click="{{onClickOnInspectNode}}">Inspect</x-import>
+		<sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DisabledAction" label="Prune preview" icon="search" reason="Agent offline — cannot reach the Docker engine"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DisabledAction" label="Run prune" icon="trash-2" reason="Agent offline — actions are disabled on this node"></x-import>
+			</sc-if><sc-if value="{{!v.offline}}" hint-placeholder-val="{{false}}">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="search" on-click="{{v.runPreview}}">Prune preview</x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="trash-2" on-click="{{onClickOnRunPruneNode}}">Run prune</x-import>
+			</sc-if>
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="box" on-click="{{onClickOnViewContainersNode}}">View containers</x-import>
+		<sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DisabledAction" label="View agent logs" icon="scroll-text" reason="Agent offline — no live log stream"></x-import></sc-if><sc-if value="{{!v.offline}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="scroll-text" on-click="{{onClickOnOpenAgentLogsNode}}">View agent logs</x-import></sc-if>
+	</div>
+	<div class="nd-grid">
+		<div class="sumcard">
+			<div class="k">Agent</div>
+			<div class="v"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.AgentPill" status="{{v.node.agent}}" pulse="{{pulseTrue}}"></x-import></div>
+			<div class="sub">last seen {{nodeLastSeen}}</div>
+		</div>
+		<div class="sumcard">
+			<div class="k">Docker engine</div>
+			<div class="v mono" style="font-size: var(--text-base)">{{nodeEngine}}</div>
+			<div class="sub">{{nodeAddr}}</div>
+		</div>
+		<div class="sumcard">
+			<div class="k">Swarm role</div>
+			<div class="v">{{nodeRole2}}{{nodeLeader}}</div>
+			<div class="sub">availability active</div>
+		</div>
+		<div class="sumcard">
+			<div class="k">Capacity</div>
+			<div class="v mono" style="font-size: var(--text-base)">{{nodeCpus}} vCPU</div>
+			<div class="sub"><span class="mono">{{nodeMemTotal}}</span> RAM</div>
+		</div>
+		<div class="sumcard">
+			<div class="k">Disk reclaimable</div>
+			<div class="v mono" style="font-size: var(--text-base); color: {{offlineColor}}">{{nodeDisk2}}</div>
+			<div class="sub">{{offlineParseFloat}}</div>
+		</div>
+	</div>
+	<div class="detail-grid" style="grid-template-columns: 1fr 320px">
+		<div style="display: flex; flex-direction: column; gap: var(--space-4)">
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Workloads on this node" icon="boxes" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{pulseTrue}}" rows="{{v.locals}}" columns="{{statusOffline}}" row-props="{{idOnOpenWorkload}}"></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="meta">{{localsLength}} workloads · {{nodeContainers}} containers</x-import></x-import>
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Prune preview" icon="search">{{offlinePrunePreview}}</x-import>
+		</div>
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent node events" icon="history" clip="{{paddedFalse}}" compact="{{pulseTrue}}"><sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}"><div class="subtle" style="font-size: var(--text-sm); padding: var(--space-1-5) 0; line-height: 1.5">No events since the agent went offline at <span class="mono">{{nodeLastSeen}}</span>.</div></sc-if><sc-if value="{{!v.offline}}" hint-placeholder-val="{{false}}"><div class="timeline"><sc-for list="{{nodeIdItems}}" as="item" hint-placeholder-count="3"><div class="{{item.tlRowClass}}">
+							<span class="tm">{{item.text2}}</span>
+							<span class="dot"></span>
+							<span class="tx">{{item.text3}}</span>
+						</div></sc-for></div></sc-if></x-import>
+	</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { Button, Icon, Stale, StatusBadge } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+function PrunePreview({
+  node,
+  ranAt
+}) {
+  if (node.agent === "offline" || !node.prune) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "subtle",
+      style: {
+        fontSize: "var(--text-sm)",
+        display: "flex",
+        gap: "var(--space-2)",
+        alignItems: "center"
+      }
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "wifi-off",
+      size: 15
+    }), "Prune preview is unavailable while ", /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, node.id), "\u2019s agent is offline.");
+  }
+  const p = node.prune;
+  // docker system prune excludes volumes by default; the maintenance prune policy
+  // is volumes=false too (review 8.3). Volumes are shown as an opt-in extra and
+  // are NOT counted in the default reclaimable total.
+  const cats = [["Containers", p.containers, "box", false], ["Images", p.images, "layers", false], ["Build cache", p.buildcache, "database", false], ["Networks", p.networks, "network", false], ["Volumes", p.volumes, "hard-drive", true]];
+  const defaultTotal = cats.filter(([,,, optIn]) => !optIn).reduce((a, [, v]) => a + (parseFloat(v[1]) || 0), 0);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "subtle",
+    style: {
+      fontSize: "var(--text-sm)",
+      marginBottom: "var(--space-3)",
+      lineHeight: 1.5
+    }
+  }, "Dry-run of ", /*#__PURE__*/React.createElement("span", {
+    className: "mono"
+  }, "docker system prune"), " on ", /*#__PURE__*/React.createElement("span", {
+    className: "mono"
+  }, node.id), ", ran at ", /*#__PURE__*/React.createElement("span", {
+    className: "mono"
+  }, ranAt), ". Running resources are never touched. Review before you run."), /*#__PURE__*/React.createElement("div", {
+    className: "prune"
+  }, cats.map(([k, v, ic, optIn]) => /*#__PURE__*/React.createElement("div", {
+    key: k,
+    className: "pc" + (optIn ? " optin" : ""),
+    title: optIn ? "Excluded by default — volumes=false. Opt in explicitly to reclaim." : undefined
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "k"
+  }, k, optIn && /*#__PURE__*/React.createElement("span", {
+    className: "pc-opt"
+  }, "opt-in")), /*#__PURE__*/React.createElement("div", {
+    className: "n"
+  }, v[0]), /*#__PURE__*/React.createElement("div", {
+    className: "b"
+  }, v[1])))), /*#__PURE__*/React.createElement("div", {
+    className: "prune-foot"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "total"
+  }, "Reclaimable: ", /*#__PURE__*/React.createElement("b", null, defaultTotal.toFixed(1), " GB")), /*#__PURE__*/React.createElement("span", {
+    className: "subtle",
+    style: {
+      fontSize: "var(--text-caption)"
+    }
+  }, "\xB7 volumes excluded by default \xB7 dry-run estimate")));
+}
+function PruneNotRun({
+  node,
+  onRun
+}) {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "subtle",
+    style: {
+      fontSize: "var(--text-sm)",
+      lineHeight: 1.5,
+      marginBottom: "var(--space-3)"
+    }
+  }, "No preview yet. Runhold asks ", /*#__PURE__*/React.createElement("span", {
+    className: "mono"
+  }, node.id), "\u2019s agent for a dry run of", /*#__PURE__*/React.createElement("span", {
+    className: "mono"
+  }, " docker system prune"), " \u2014 nothing is deleted, and running resources are never touched."), /*#__PURE__*/React.createElement(Button, {
+    icon: "search",
+    onClick: onRun
+  }, "Run prune preview"));
+}
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      node,
+      data,
+      onBack,
+      onRunPrune,
+      onViewContainers,
+      onOpenAgentLogs,
+      onOpenWorkload,
+      onInspect,
+      runPreview,
+      offline,
+      pressure,
+      locals,
+      preview,
+      setPreview
+    } = v;
+    return {
+      v,
+      props: __a(() => ({
+        style: {
+          marginBottom: "var(--space-2-5)"
+        }
+      })),
+      nodeId: __x(() => node.id),
+      pulseTrue: __a(() => true),
+      nodeDisk: __a(() => node.disk.reclaimable + " reclaimable of " + node.disk.total + " — above the disk-pressure threshold"),
+      nodeRole: __x(() => node.role === "manager" ? "Swarm manager" : "Swarm worker"),
+      nodeEngine: __x(() => node.engine),
+      nodeDisk2: __x(() => node.disk.reclaimable),
+      nodeLastSeen: __x(() => node.lastSeen),
+      onClickOnInspectNode: __a(() => () => onInspect(node)),
+      onClickOnRunPruneNode: __a(() => () => onRunPrune(node)),
+      onClickOnViewContainersNode: __a(() => () => onViewContainers(node)),
+      onClickOnOpenAgentLogsNode: __a(() => () => onOpenAgentLogs(node)),
+      nodeAddr: __x(() => node.addr),
+      nodeRole2: __x(() => node.role === "manager" ? "Manager" : "Worker"),
+      nodeLeader: __x(() => node.leader ? " · leader" : ""),
+      nodeCpus: __x(() => node.cpus),
+      nodeMemTotal: __x(() => node.memTotal),
+      offlineColor: __css(() => offline ? "var(--fg-faint)" : "var(--warn-fg)", false),
+      offlineParseFloat: __x(() => offline ? "unknown · stale" : parseFloat(node.disk.used) + " of " + node.disk.total + " used"),
+      paddedFalse: __a(() => false),
+      localsLength: __x(() => locals.length),
+      nodeContainers: __x(() => node.containers),
+      statusOffline: __a(() => [{
+        key: "id",
+        label: "Workload",
+        cellProps: () => ({
+          style: {
+            fontWeight: "var(--weight-semibold)"
+          }
+        })
+      }, {
+        key: "image",
+        label: "Image",
+        cellProps: () => ({
+          className: "img"
+        })
+      }, {
+        key: "status",
+        label: "State",
+        render: s => /*#__PURE__*/React.createElement("span", {
+          style: {
+            display: "inline-flex",
+            gap: "var(--space-2)",
+            alignItems: "center"
+          }
+        }, /*#__PURE__*/React.createElement(StatusBadge, {
+          status: s.status
+        }), offline && /*#__PURE__*/React.createElement(Stale, {
+          since: node.lastSeen
+        }))
+      }, {
+        key: "replicas",
+        label: "Replicas",
+        num: true,
+        render: s => /*#__PURE__*/React.createElement(React.Fragment, null, s.replicas[0], " / ", s.replicas[1])
+      }]),
+      idOnOpenWorkload: __a(() => s => ({
+        key: s.id,
+        className: "rowlink",
+        tabIndex: 0,
+        role: "button",
+        "aria-label": "Open workload " + s.id,
+        onClick: () => onOpenWorkload(s.id),
+        onKeyDown: e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpenWorkload(s.id);
+          }
+        }
+      })),
+      offlinePrunePreview: __x(() => offline ? PrunePreview({
+        node
+      }) : preview ? PrunePreview({
+        node,
+        ranAt: preview.at
+      }) : PruneNotRun({
+        node,
+        onRun: runPreview
+      })),
+      nodeIdItems: __L(() => [{
+        t: "13:58",
+        kind: "ok",
+        text: "Health probe ok · all containers reporting"
+      }, {
+        t: "11:20",
+        kind: "info",
+        text: "Prune completed · reclaimed 1.84 GB"
+      }, {
+        t: "09:02",
+        kind: "info",
+        text: "Image pull " + node.id + " · 2 layers"
+      }], (e, i) => {
+        return __I(e, {
+          tlRowClass: __a(() => "tl-row " + e.kind),
+          text2: __x(() => e.t),
+          text3: __x(() => e.text)
+        });
+      })
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      node,
+      data,
+      onBack,
+      onRunPrune,
+      onViewContainers,
+      onOpenAgentLogs,
+      onOpenWorkload,
+      onInspect
+    } = props;
+    this.state = {
+      preview: null
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+  __vals() {
+    const {
+      node,
+      data,
+      onBack,
+      onRunPrune,
+      onViewContainers,
+      onOpenAgentLogs,
+      onOpenWorkload,
+      onInspect
+    } = this.__p(this.props);
+    const {
+      preview
+    } = this.state;
+    const setPreview = this.__set("preview");
+    const runPreview = () => setPreview({
+      at: new Date().toLocaleTimeString()
+    });
+    const offline = node.agent === "offline";
+    const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
+    const locals = data.workloads.filter(s => s.nodes.includes(node.id));
+    return {
+      node,
+      data,
+      onBack,
+      onRunPrune,
+      onViewContainers,
+      onOpenAgentLogs,
+      onOpenWorkload,
+      onInspect,
+      runPreview,
+      offline,
+      pressure,
+      locals,
+      preview,
+      setPreview
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+/* ============================================================================
+   Runhold Design System — components/styles/responsive.css
+   Responsive shell and reflow: tablet icon rail, mobile off-canvas nav and sheets.
+   ============================================================================ */
+
+/* ============================================================================
+   RESPONSIVE SHELL & REFLOW — desktop workbench → tablet icon rail → mobile
+   off-canvas nav. Dense tables that stay tables (Resources, Maintenance runs,
+   detail instance lists) flip to stacked label:value cards below the phone
+   breakpoint. Full feature parity at every size (viewports.md).
+   ============================================================================ */
+.nav-burger, .nav-close {
+    display: none;
+}
+
+.nav-burger {
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+}
+
+.nav-burger:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.nav-close {
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: none;
+    color: var(--fg-subtle);
+}
+
+.nav-close:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.nav-scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    z-index: calc(var(--z-nav) - 1);
+    opacity: 0;
+    animation: fade var(--dur-base) var(--ease-out) forwards;
+}
+
+.nav-item {
+    position: relative;
+}
+
+/* ---- Tablet (≤1024px): sidebar collapses to an icon rail; panes stack ----- */
+@media (max-width: 1024px) {
+    .app {
+        grid-template-columns: 60px 1fr;
+    }
+
+    .sidebar {
+        padding: var(--space-3-5) var(--space-2);
+    }
+
+    .brand {
+        justify-content: center;
+        padding: var(--space-1-5) 0 var(--space-3-5);
+        gap: 0;
+    }
+
+    .brand .wm {
+        display: none;
+    }
+
+    .nav-item {
+        justify-content: center;
+        padding: 0;
+    }
+
+    .nav-item .lbl {
+        display: none;
+    }
+
+    .nav-item .warn-count {
+        position: absolute;
+        top: 1px;
+        right: 3px;
+        min-width: 0;
+        height: 15px;
+        padding: 0 var(--space-1);
+        font-size: var(--text-nano);
+    }
+
+    .side-hint {
+        display: none;
+    }
+
+    /* Multi-pane bodies stack (overrides inline grid-template on detail-grid) */
+    .detail-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .settings-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--space-1-5);
+    }
+
+    .set-item {
+        width: auto;
+    }
+
+    .nd-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .prune {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+/* ---- Mobile (≤768px): off-canvas nav, single column, cards & sheets ------- */
+@media (max-width: 768px) {
+    .app {
+        grid-template-columns: 1fr;
+    }
+
+    .nav-burger {
+        display: inline-flex;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 264px;
+        z-index: var(--z-nav);
+        padding: var(--space-3-5) var(--space-3);
+        border-right: 1px solid var(--border-default);
+        box-shadow: var(--shadow-pop);
+        transform: translateX(-100%);
+        transition: transform var(--dur-base) var(--ease-out);
+    }
+
+    .sidebar.open {
+        transform: none;
+    }
+
+    .brand {
+        justify-content: flex-start;
+        padding: var(--space-1) var(--space-1) var(--space-3-5);
+        gap: var(--space-2-5);
+    }
+
+    .brand .wm {
+        display: inline;
+    }
+
+    .sidebar .nav-close {
+        display: inline-flex;
+    }
+
+    .nav-item {
+        justify-content: flex-start;
+        padding: 0 var(--space-2-5);
+        height: 44px;
+    }
+
+    .nav-item .lbl {
+        display: inline;
+    }
+
+    .nav-item .warn-count {
+        position: static;
+        height: 18px;
+        min-width: 19px;
+        padding: 0 var(--space-1-5);
+        font-size: var(--text-micro);
+    }
+
+    .side-hint {
+        display: block;
+    }
+
+    .topbar {
+        height: 52px;
+        padding: 0 var(--space-3);
+        gap: var(--space-2-5);
+    }
+
+    .topbar .search {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .topbar .search span:not(.kbd) {
+        display: none;
+    }
+
+    .topbar .search .kbd-group {
+        margin-left: 0;
+    }
+
+    .user-chip .who {
+        display: none;
+    }
+
+    .user-chip {
+        padding: 0 var(--space-1-5);
+    }
+
+    .content {
+        padding: var(--space-4) var(--space-3-5);
+    }
+
+    .page-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-3);
+        margin-bottom: var(--space-4);
+    }
+
+    .page-head h1 {
+        font-size: var(--text-2xl);
+    }
+
+    .page-head .actions {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .conn-lost, .agent-banner {
+        padding-left: var(--space-3-5);
+        padding-right: var(--space-3-5);
+    }
+
+    .agent-banner {
+        flex-wrap: wrap;
+    }
+
+    .nd-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--space-2-5);
+    }
+
+    .stats {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .prune {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .settings-nav {
+        flex-direction: column;
+    }
+
+    .set-item {
+        width: 100%;
+    }
+
+    .set-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2-5);
+    }
+
+    .seg {
+        width: 100%;
+    }
+
+    .seg-btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    /* Maintenance job rows reflow to a stacked block */
+    .maint-row {
+        flex-wrap: wrap;
+        gap: var(--space-2-5) var(--space-3);
+    }
+
+    .maint-row .res {
+        flex-basis: 100%;
+        order: 5;
+    }
+
+    .maint-row .next {
+        width: auto;
+        text-align: left;
+    }
+
+    .maint-row .qa {
+        flex-basis: 100%;
+        order: 6;
+        justify-content: flex-start;
+    }
+
+    /* Activity rows: drop the rigid 7-col grid, stack key facts */
+    .act-head {
+        display: none;
+    }
+
+    .act-row {
+        grid-template-columns: auto 1fr;
+        grid-auto-rows: auto;
+        gap: var(--space-1) var(--space-2-5);
+        padding: var(--space-3) var(--space-3-5);
+    }
+
+    .act-row .act-t {
+        grid-column: 2;
+        font-size: var(--text-caption);
+    }
+
+    .act-row .act-ic {
+        grid-row: 1 / span 2;
+    }
+
+    .act-row .act-actor, .act-row .act-action, .act-row .act-target {
+        grid-column: 2;
+    }
+
+    .act-row .act-detail {
+        grid-column: 2;
+        white-space: normal;
+    }
+
+    .act-row .act-jump {
+        display: none;
+    }
+
+    /* Command palette becomes a full-height sheet. The runtime panel is already
+       full screen at this width — <RuntimePanel> forces it in JS. */
+    .palette {
+        width: 100%;
+        max-width: 100%;
+        margin-top: 0;
+        border-radius: 0;
+        min-height: 100%;
+    }
+
+    /* Dialogs become bottom sheets — canonical rule lives in dialog.css. */
+    /* ---- Dense tables flip to stacked label:value cards (`.tbl.flip`) ------- */
+    .tbl-wrap {
+        overflow-x: visible;
+    }
+
+    .tbl.flip thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        border: 0;
+    }
+
+    .tbl.flip, .tbl.flip tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .tbl.flip tr {
+        display: block;
+        background: var(--surface-1);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        margin-bottom: var(--space-3);
+        padding: var(--space-1) var(--space-0-5) var(--space-1-5);
+    }
+
+    .tbl.flip tr:hover {
+        background: var(--surface-1);
+        cursor: default;
+    }
+
+    .tbl.flip td, .tbl.flip th {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-4);
+        width: auto;
+        border: none;
+        padding: var(--space-2) var(--space-3-5);
+        text-align: right;
+        overflow-wrap: anywhere;
+        font-size: var(--text-sm);
+    }
+
+    .tbl.flip th.rowhead {
+        display: block;
+        text-align: left;
+        font-size: var(--text-base);
+        padding: var(--space-2) var(--space-3-5) var(--space-1-5);
+        margin-bottom: var(--space-1);
+        border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tbl.flip td::before {
+        content: attr(data-label);
+        flex: none;
+        text-align: left;
+        font-family: var(--font-cond);
+        font-size: var(--text-nano);
+        font-weight: var(--weight-semibold);
+        text-transform: uppercase;
+        letter-spacing: var(--tracking-caps-tight);
+        color: var(--fg-faint);
+    }
+
+    .tbl.flip td.num {
+        font-family: var(--font-mono);
+    }
+
+    .tbl.flip td[colspan]:not([data-label]) {
+        display: block;
+        text-align: center;
+    }
+
+    .tbl.flip td[colspan]:not([data-label])::before {
+        display: none;
+    }
+
+    .tbl.flip td.col-actions {
+        position: static;
+        background: none;
+        justify-content: flex-end;
+        padding-top: var(--space-1-5);
+    }
+
+    .tbl.flip td.col-actions::before {
+        display: none;
+    }
+
+    .tbl.flip .qa {
+        justify-content: flex-end;
+    }
+
+    .tbl.flip td.col-actions .iconact {
+        width: 36px;
+        height: 36px;
+    }
+
+    /* Horizontally-scrollable tab strips (Resources) keep all tabs reachable */
+    .tabs.scroll-x {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tabs.scroll-x .tab {
+        flex: none;
+    }
+
+    .toasts {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+    }
+
+    .toast {
+        width: auto;
+    }
+}

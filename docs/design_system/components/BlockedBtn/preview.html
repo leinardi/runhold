@@ -1,0 +1,25 @@
+<!-- @dsCard group="Actions" height=100 subtitle="A disabled button that explains why" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{className:'pv-row'},h(NS.BlockedBtn,{icon:'rotate-cw',label:'Restart',reason:'Agent on helios is offline'}),
+  h(NS.BlockedBtn,{className:'btn primary',icon:'refresh-cw',label:'Refresh digest',reason:'Already current'})));
+</script>
+</body>
+</html>

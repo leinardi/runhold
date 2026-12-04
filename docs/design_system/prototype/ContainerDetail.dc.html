@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Container detail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div class="detail-page">
+	<div class="detail-band">
+		<div class="crumbs">
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="back" on-click="{{onClickOnBack}}">Containers</x-import>
+			<sc-if value="{{v.parent}}" hint-placeholder-val="{{true}}">
+					<span class="crumb-sep">/</span>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon="boxes" class-name="crumb-parent" on-click="{{onClickOnOpenWorkloadWorkload}}">{{workload}}</x-import>
+				</sc-if>
+		</div>
+		<div class="detail-head">
+			<div class="dh-main">
+				<h1 class="mono ctr-title">{{nameId}}<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TypeChip" lg="{{lgTrue}}">{{owner}}{{owner2}}</x-import></h1>
+				<div class="wl-substatus">
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.StatusBadge" status="{{v.c.state}}" pulse="{{v.running}}"></x-import>
+					<sc-if value="{{showCHealthNotCHealthStale}}" hint-placeholder-val="{{true}}"><span class="{{healthPillClass}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{health}}" size="{{size12}}"></x-import>{{health2}}</span></sc-if>
+					<span class="faint">·</span>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.CopyableId" value="{{v.c.fullId}}" short="{{v.c.shortId}}" on-copy="{{v.onCopy}}" what="container ID"></x-import>
+					<span class="faint">·</span>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.NodeChip" node="{{v.c.node}}" on-click="{{onClickOnOpenNodeNode}}"></x-import>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.AgentPill" status="{{v.node.agent}}" pulse="{{nodeAgent}}"></x-import>
+					<sc-if value="{{showOfflineOrCHealthStale}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Stale" since="{{v.node.lastSeen}}"></x-import></sc-if>
+				</div>
+			</div>
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DetailActionBar" label="{{nameId2}}">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="scroll-text" label="Logs" on-click="{{onClickOnLogsDrawerTarget}}" disabled="{{v.blocked}}" reason="{{blockedReason}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="terminal-square" label="Terminal" on-click="{{onClickOnTerminalDrawerTarget}}" disabled="{{blockedRunning}}" reason="{{blockedBlockedReason}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="rotate-cw" label="Restart" on-click="{{onClickOnRestart}}" disabled="{{v.blocked}}" reason="{{blockedReason2}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="square" label="Stop" on-click="{{onClickOnStop}}" disabled="{{blockedRunning2}}" reason="{{blockedBlockedReason2}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="file-json" on-click="{{onClickOnInspectDrawerTarget}}">Inspect</x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.OverflowMenu" label="{{nameId3}}" btn-class="btn secondary icon" items="{{onCopyFullId}}"></x-import>
+			</x-import>
+		</div>
+	</div>
+	<div class="signal-stack">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Signal" variant="{{v.ownNote.v}}" icon="{{v.ownNote.icon}}" title="{{v.ownNote.title}}" action="{{v.ownNote.action}}">{{ownNoteBody}}</x-import>
+		<sc-for list="{{signalsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Signal" variant="{{item.v}}" icon="{{item.icon}}" title="{{item.title}}" action="{{item.action}}">{{item.body2}}</x-import></sc-for>
+	</div>
+	<div class="wd-grid">
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="id-card" title="Identity"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{nameId4}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="git-branch" title="Ownership / source"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{ownerParent}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="server" title="Node context"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{onOpenNodeNode}}"></x-import></x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="activity" title="Runtime status"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{runningHealth}}"></x-import></x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="clock" title="Timing"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{createdStarted}}"></x-import></x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="layers" title="Image">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{imageImageId}}"></x-import>
+				<sc-if value="{{showRepoDigestsLength}}" hint-placeholder-val="{{true}}"><div style="margin-top: var(--space-3)">
+						<div class="section-title">Repo digests</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" mono="{{lgTrue}}" items="{{v.c.repoDigests}}"></x-import>
+					</div></sc-if>
+			</x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="network" title="Network">
+				<div class="section-title">Networks</div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.NetworksTable" networks="{{v.c.networks}}"></x-import>
+				<sc-if value="{{showExposedPortsLength}}" hint-placeholder-val="{{true}}">
+						<div class="section-title" style="margin-top: var(--space-3)">Exposed ports</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" mono="{{lgTrue}}" items="{{v.c.exposedPorts}}"></x-import>
+					</sc-if>
+				<div class="section-title" style="margin-top: var(--space-3)">Published bindings</div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PortsTable" ports="{{v.c.publishedPorts}}"></x-import>
+			</x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="hard-drive" title="Storage"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MountsTable" mounts="{{v.c.mounts}}"></x-import></x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="square-terminal" title="Process"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{entrypointCommand}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="gauge" title="Resource limits"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{cpuLimitMemLimit}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="scroll-text" title="Logs support"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LogsSupport" driver="{{v.c.logDriver}}" available="{{logsAvailable}}" on-open-logs="{{onOpenLogsOnLogsDrawerTarget}}" blocked="{{v.blocked}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="copy" title="Sibling instances" count="{{v.siblings.length}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SiblingList" siblings="{{v.siblings}}" current-id="{{v.c.id}}" on-open="{{v.onOpenContainer}}" on-open-task="{{onOpenTaskParent}}"></x-import></x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="tags" title="Metadata">
+				<div class="section-title">Labels</div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" items="{{v.c.labels}}" kind="label" empty="No labels."></x-import>
+				<div class="section-title" style="margin-top: var(--space-3-5)">Environment variables <span class="faint">· values redacted</span></div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" items="{{v.c.envNames}}" redacted="{{lgTrue}}" empty="No environment variables."></x-import>
+			</x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Recent activity"><sc-if value="{{showActsLength}}" hint-placeholder-val="{{true}}"><div class="act-mini"><sc-for list="{{actsItems}}" as="item" hint-placeholder-count="3"><div class="am-row">
+								<span class="{{item.amDotClass}}"></span>
+								<span class="am-t mono">{{item.text}}</span>
+								<span class="am-action mono">{{item.action2}}</span>
+								<span class="am-detail subtle">{{item.detail2}}</span>
+							</div></sc-for></div></sc-if><sc-if value="{{!showActsLength}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">No container/task events or Runhold actions recorded for this instance yet.</x-import></sc-if></x-import></div>
+	</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { AgentPill, CopyableId, Icon, StatusBadge, TypeChip, containerSignals } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+function ownerType(owner) {
+  if (!owner) return "Standalone";
+  if (owner.indexOf("Swarm") === 0) return "Swarm";
+  if (owner.indexOf("Compose") === 0) return "Compose";
+  return "Standalone";
+}
+function containerDrawerTarget(c) {
+  return {
+    id: c.name || c.id,
+    image: c.image,
+    type: "Standalone",
+    replicas: [1, 1],
+    nodes: [c.node],
+    logsAvailable: c.logsAvailable !== false,
+    logDriver: c.logDriver,
+    _container: c // real container → container-shaped Inspect
+  };
+}
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      c,
+      data,
+      onBack,
+      onOpenWorkload,
+      onOpenNode,
+      onOpenContainer,
+      onOpenTask,
+      onLogs,
+      onTerminal,
+      onInspect,
+      onRestart,
+      onStop,
+      onRemove,
+      onCopy,
+      parent,
+      owner,
+      node,
+      offline,
+      degraded,
+      blocked,
+      blockedReason,
+      running,
+      drawerTarget,
+      siblings,
+      acts,
+      ownNote,
+      signals,
+      backLabel
+    } = v;
+    return {
+      v,
+      onClickOnBack: __a(() => () => onBack()),
+      onClickOnOpenWorkloadWorkload: __a(() => () => onOpenWorkload(c.workload)),
+      workload: __x(() => c.workload),
+      nameId: __x(() => c.name || c.id),
+      lgTrue: __a(() => true),
+      owner: __x(() => owner),
+      owner2: __x(() => owner === "Swarm" ? " task" : " container"),
+      showCHealthNotCHealthStale: __c(() => c.health && c.health !== "stale"),
+      healthPillClass: __a(() => "health-pill " + (c.health === "healthy" ? "ok" : c.health === "starting" ? "info" : "warn")),
+      health: __a(() => c.health === "healthy" ? "heart-pulse" : "loader"),
+      size12: __a(() => 12),
+      health2: __x(() => c.health),
+      onClickOnOpenNodeNode: __a(() => () => onOpenNode(c.node)),
+      nodeAgent: __a(() => node.agent === "online"),
+      showOfflineOrCHealthStale: __c(() => offline || c.health === "stale"),
+      nameId2: __a(() => "Actions for " + (c.name || c.id)),
+      onClickOnLogsDrawerTarget: __a(() => () => onLogs(drawerTarget)),
+      blockedReason: __a(() => blockedReason + " — log stream unavailable"),
+      onClickOnTerminalDrawerTarget: __a(() => () => onTerminal(drawerTarget)),
+      blockedRunning: __a(() => blocked || !running || c.noShell),
+      blockedBlockedReason: __a(() => blocked ? blockedReason + " — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"),
+      onClickOnRestart: __a(() => () => onRestart(c)),
+      blockedReason2: __a(() => blockedReason + " — runtime actions disabled"),
+      onClickOnStop: __a(() => () => onStop(c)),
+      blockedRunning2: __a(() => blocked || !running),
+      blockedBlockedReason2: __a(() => blocked ? blockedReason + " — runtime actions disabled" : "Container is not running"),
+      onClickOnInspectDrawerTarget: __a(() => () => onInspect(drawerTarget)),
+      nameId3: __a(() => "More actions for " + (c.name || c.id)),
+      onCopyFullId: __a(() => [{
+        icon: "copy",
+        label: "Copy container ID",
+        onClick: () => onCopy && onCopy(c.fullId, "container ID")
+      }, parent && {
+        icon: "boxes",
+        label: "Open parent workload",
+        onClick: () => onOpenWorkload(c.workload)
+      }, {
+        icon: "server",
+        label: "Open node",
+        onClick: () => onOpenNode(c.node)
+      }, {
+        divider: true
+      }, {
+        icon: "trash-2",
+        label: "Remove container",
+        danger: true,
+        disabled: blocked,
+        hint: blocked ? blockedReason + " — disabled" : undefined,
+        onClick: () => onRemove(c)
+      }]),
+      ownNoteBody: __x(() => ownNote.body),
+      signalsItems: __L(() => signals, (s, i) => {
+        return __I(s, {
+          body2: __x(() => s.body)
+        });
+      }),
+      nameId4: __a(() => [{
+        k: "Name",
+        v: c.name || c.id,
+        mono: true
+      }, {
+        k: "Short ID",
+        v: /*#__PURE__*/React.createElement(CopyableId, {
+          value: c.fullId,
+          short: c.shortId,
+          onCopy: onCopy,
+          what: "container ID"
+        }),
+        mono: true
+      }, {
+        k: "Full ID",
+        v: /*#__PURE__*/React.createElement(CopyableId, {
+          value: c.fullId,
+          short: c.fullId.slice(0, 24) + "…",
+          onCopy: onCopy,
+          what: "full container ID"
+        }),
+        mono: true
+      }]),
+      ownerParent: __a(() => [{
+        k: "Owner",
+        v: /*#__PURE__*/React.createElement(TypeChip, null, owner)
+      }, parent && {
+        k: "Parent workload",
+        v: /*#__PURE__*/React.createElement("button", {
+          className: "link-btn",
+          onClick: () => onOpenWorkload(c.workload)
+        }, c.workload, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 13
+        }))
+      }, owner === "Swarm" && {
+        k: "Task ID",
+        v: /*#__PURE__*/React.createElement(CopyableId, {
+          value: c.taskId,
+          onCopy: onCopy,
+          what: "task ID"
+        }),
+        mono: true
+      }, owner === "Swarm" && {
+        k: "Slot",
+        v: c.slot,
+        mono: true
+      }, owner === "Compose" && {
+        k: "Compose project",
+        v: c.composeProject,
+        mono: true
+      }, owner === "Compose" && {
+        k: "Compose service",
+        v: c.composeService,
+        mono: true
+      }]),
+      onOpenNodeNode: __a(() => [{
+        k: "Node",
+        v: /*#__PURE__*/React.createElement("button", {
+          className: "link-btn",
+          onClick: () => onOpenNode(c.node)
+        }, c.node, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 13
+        }))
+      }, {
+        k: "Agent",
+        v: /*#__PURE__*/React.createElement(AgentPill, {
+          status: node.agent,
+          pulse: node.agent === "online"
+        })
+      }, {
+        k: "Last contact",
+        v: node.lastSeen,
+        mono: true
+      }, {
+        k: "Docker engine",
+        v: c.engine || node.engine,
+        mono: true
+      }]),
+      runningHealth: __a(() => [{
+        k: "State",
+        v: /*#__PURE__*/React.createElement(StatusBadge, {
+          status: c.state,
+          pulse: running
+        })
+      }, {
+        k: "Health",
+        v: c.health || "—"
+      }, {
+        k: "Restart count",
+        v: String(c.restartCount),
+        mono: true
+      }, owner === "Swarm" && {
+        k: "Desired state",
+        v: c.desiredState,
+        mono: true
+      }, owner === "Swarm" && {
+        k: "Current state",
+        v: c.state,
+        mono: true
+      }, c.exitCode != null && {
+        k: "Exit code",
+        v: String(c.exitCode),
+        mono: true,
+        muted: c.exitCode === 0
+      }, c.taskErr && {
+        k: "Task error",
+        v: /*#__PURE__*/React.createElement("span", {
+          className: "err-text mono"
+        }, c.taskErr)
+      }]),
+      createdStarted: __a(() => [{
+        k: "Created",
+        v: c.created,
+        mono: true
+      }, {
+        k: "Started",
+        v: c.started,
+        mono: true
+      }, {
+        k: c.finished ? "Finished" : "Uptime",
+        v: c.finished || c.since,
+        mono: true
+      }]),
+      imageImageId: __a(() => [{
+        k: "Reference",
+        v: c.image,
+        mono: true
+      }, {
+        k: "Image ID",
+        v: c.imageId,
+        mono: true
+      }, {
+        k: "Platform",
+        v: c.platform,
+        mono: true
+      }]),
+      showRepoDigestsLength: __c(() => c.repoDigests && c.repoDigests.length > 0),
+      showExposedPortsLength: __c(() => c.exposedPorts && c.exposedPorts.length > 0),
+      entrypointCommand: __a(() => [{
+        k: "Entrypoint",
+        v: c.entrypoint,
+        mono: true
+      }, {
+        k: "Command",
+        v: c.command,
+        mono: true
+      }, {
+        k: "Working dir",
+        v: c.workdir,
+        mono: true
+      }]),
+      cpuLimitMemLimit: __a(() => [{
+        k: "CPU limit",
+        v: c.cpuLimit,
+        mono: true
+      }, {
+        k: "Memory limit",
+        v: c.memLimit,
+        mono: true
+      }, {
+        k: "CPU reservation",
+        v: c.cpuReservation,
+        mono: true
+      }, {
+        k: "Mem reservation",
+        v: c.memReservation,
+        mono: true
+      }]),
+      logsAvailable: __a(() => c.logsAvailable !== false),
+      onOpenLogsOnLogsDrawerTarget: __a(() => () => onLogs(drawerTarget)),
+      onOpenTaskParent: __a(() => s => onOpenTask && onOpenTask(parent, s)),
+      showActsLength: __c(() => acts.length > 0),
+      actsItems: __L(() => acts, (a, i) => {
+        return __I(a, {
+          amDotClass: __a(() => "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")),
+          text: __x(() => a.t.slice(11)),
+          action2: __x(() => a.action),
+          detail2: __x(() => a.detail)
+        });
+      })
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  __vals() {
+    const {
+      container: c,
+      data,
+      onBack,
+      onOpenWorkload,
+      onOpenNode,
+      onOpenContainer,
+      onOpenTask,
+      onLogs,
+      onTerminal,
+      onInspect,
+      onRestart,
+      onStop,
+      onRemove,
+      onCopy
+    } = this.__p(this.props);
+    const parent = data.workloads.find(w => w.id === c.workload);
+    const owner = ownerType(c.owner);
+    const node = data.nodes.find(n => n.id === c.node) || {
+      agent: "online",
+      lastSeen: "now",
+      engine: c.engine
+    };
+    const offline = node.agent === "offline";
+    const degraded = node.agent === "degraded";
+    const blocked = offline || degraded;
+    const blockedReason = offline ? "Agent offline" : "Docker daemon unreachable";
+    const running = c.state === "running";
+    const drawerTarget = containerDrawerTarget(c);
+    const siblings = [];
+    data.containers.filter(x => x.workload === c.workload).forEach(x => siblings.push({
+      id: x.id,
+      label: x.name || x.id,
+      state: x.state,
+      node: x.node,
+      kind: "container"
+    }));
+    if (owner === "Swarm" && data.tasks[c.workload]) {
+      data.tasks[c.workload].filter(t => !t.containerId).forEach(t => siblings.push({
+        id: t.slot,
+        label: t.slot,
+        state: t.state,
+        node: t.node,
+        kind: "task",
+        containerId: null
+      }));
+    }
+    const acts = data.activity.filter(a => a.target === c.workload || a.target === c.slot || c.name && a.target === c.name).slice(0, 5);
+    const {
+      ownNote,
+      signals
+    } = containerSignals(c, {
+      owner,
+      node,
+      parent,
+      offline,
+      degraded,
+      onOpenNode,
+      onOpenWorkload
+    });
+    const backLabel = parent ? c.workload : "Containers";
+    return {
+      c,
+      data,
+      onBack,
+      onOpenWorkload,
+      onOpenNode,
+      onOpenContainer,
+      onOpenTask,
+      onLogs,
+      onTerminal,
+      onInspect,
+      onRestart,
+      onStop,
+      onRemove,
+      onCopy,
+      parent,
+      owner,
+      node,
+      offline,
+      degraded,
+      blocked,
+      blockedReason,
+      running,
+      drawerTarget,
+      siblings,
+      acts,
+      ownNote,
+      signals,
+      backLabel
+    };
+  }
+}
+</script>
+</body>
+</html>

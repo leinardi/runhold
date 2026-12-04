@@ -1,0 +1,182 @@
+/* ============================================================================
+   Maintenance pass — list-row refresh, job detail, dry-run sheet, job editor.
+   Token-only styling; extends the patterns in the console layers (shell.css … polish.css).
+   ============================================================================ */
+
+/* The policy line under the blast radius — names the filter that produced the
+   numbers (review §7.1). */
+.dr-policy { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-5) 0;
+  font-size: var(--text-caption); color: var(--fg-subtle); }
+.dr-policy svg { flex: none; color: var(--fg-faint); }
+.dr-policy .mono { color: var(--fg-muted); }
+
+/* ---- List rows ----------------------------------------------------------- */
+.maint-row.rowlink { cursor: pointer; position: relative; }
+.maint-row.rowlink:hover { background: var(--surface-3); }
+.maint-row.rowlink:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.maint-row .m-id { width: 230px; flex: none; min-width: 0; }
+/* .res layout (outcome never truncates; only .res-dt ellipsizes) is owned by
+   workspace.css — keep a single definition. */
+.maint-row .m-chev { color: var(--fg-faint); flex: none; display: inline-flex;
+  transition: transform var(--dur-fast), color var(--dur-fast); }
+.maint-row.rowlink:hover .m-chev { color: var(--fg-subtle); transform: translateX(2px); }
+
+/* Per-row offline-target marker — amber family + icon + label, never hue alone.
+   Hollow-ring language is the agent pill's; this is the compact row echo. */
+.m-off { display: inline-flex; align-items: center; gap: var(--space-1-5); flex: none; white-space: nowrap;
+  height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-full);
+  font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro);
+  text-transform: uppercase; letter-spacing: var(--tracking-caps-tight);
+  color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-border); }
+
+/* Empty job group — invites creating a job (never implies IaC authoring). */
+.maint-empty { display: flex; align-items: center; gap: var(--space-3-5); padding: var(--space-4); }
+.maint-empty .me-ic { width: 34px; height: 34px; flex: none; border-radius: var(--radius-md);
+  background: var(--surface-3); border: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: center; color: var(--fg-subtle); }
+.maint-empty .me-msg { flex: 1; font-size: var(--text-sm); color: var(--fg-muted); }
+.maint-empty .btn { flex: none; }
+
+/* Inline run progress on a button (states.md: Run now → Running… → Done ✓). */
+.m-spin { animation: m-spin 0.9s linear infinite; }
+@keyframes m-spin { to { transform: rotate(360deg); } }
+[data-reduce-motion] .m-spin, html[data-reduce-motion] .m-spin { animation: none; }
+.btn.is-running { opacity: 0.85; }
+.btn.is-done, .btn.primary.is-done { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border); opacity: 1; }
+
+/* ---- Per-target results (mono) ------------------------------------------- */
+.tgt-wrap { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }
+.tgt-tbl { width: 100%; border-collapse: collapse; font-size: var(--text-caption); }
+.tgt-tbl th { text-align: left; font-family: var(--font-cond); font-size: var(--text-micro);
+  font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-subtle); padding: var(--space-2) var(--space-3); background: var(--surface-1);
+  border-bottom: 1px solid var(--border-subtle); }
+.tgt-tbl td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.tgt-tbl .run-outcome { white-space: nowrap; }
+.tgt-tbl tr:last-child td { border-bottom: none; }
+.tgt-tbl td.tg { font-weight: var(--weight-medium); color: var(--fg); white-space: nowrap; }
+.tgt-tbl td.dt { color: var(--fg-muted); overflow-wrap: anywhere; }
+.tgt-more { padding: var(--space-2) var(--space-3); font-size: var(--text-micro); color: var(--fg-faint);
+  background: var(--surface-1); border-top: 1px solid var(--border-subtle); }
+.run-outcome.info { color: var(--info-fg); }
+
+/* ---- Job detail ----------------------------------------------------------- */
+.detail-head .typechip { white-space: nowrap; }
+.wd-grid .card-h .t { white-space: nowrap; }
+.lr-meta { display: inline-flex; align-items: center; gap: var(--space-2-5); }
+.lr-summary { font-size: var(--text-sm); color: var(--fg); margin-bottom: var(--space-3); }
+.lr-foot { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
+.lr-foot .dash-link { margin-left: auto; }
+
+.runhist-tbl .rh-sum { font-size: var(--text-caption); color: var(--fg-muted); overflow-wrap: anywhere; }
+.runhist-tbl .rh-links { display: inline-flex; align-items: center; gap: var(--space-1); }
+.runhist-tbl .rh-chev { color: var(--fg-faint); display: inline-flex; }
+.runhist-tbl tr.rh-expand > td { padding: var(--space-2) var(--space-4) var(--space-4); background: var(--surface-1); }
+.runhist-tbl tr.rh-expand:hover > td { background: var(--surface-1); }
+
+/* ---- Dry-run sheet --------------------------------------------------------
+   The maintenance preflight: blast radius first, per-target mono table, policy
+   notes, IaC reassurance in the footer. */
+.modal.dryrun, .modal.jobedit { max-width: 660px; width: min(660px, calc(100vw - var(--space-8))); }
+.dr-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-3-5);
+  border-bottom: 1px solid var(--border-subtle); }
+.dr-ic { width: 36px; height: 36px; flex: none; border-radius: var(--radius-md);
+  background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info-fg);
+  display: flex; align-items: center; justify-content: center; }
+.jobedit .dr-ic { background: var(--surface-3); border-color: var(--border-default); color: var(--fg-subtle); }
+.dr-sub { font-size: var(--text-caption); color: var(--fg-subtle); margin-top: var(--space-0-5); }
+.dryrun .mf, .jobedit .mf { padding: var(--space-3-5) var(--space-5); border-top: 1px solid var(--border-subtle);
+  display: flex; align-items: center; gap: var(--space-2-5); margin: 0; }
+.dryrun .scope, .jobedit .scope { font-size: var(--text-caption); }
+
+.dr-running { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) var(--space-5); font-size: var(--text-sm); }
+.dr-bar { height: 3px; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
+.dr-bar i { display: block; height: 100%; width: 38%; border-radius: inherit; background: var(--primary);
+  animation: dr-sweep 1.1s var(--ease-standard, ease) infinite; }
+@keyframes dr-sweep { from { transform: translateX(-110%); } to { transform: translateX(290%); } }
+[data-reduce-motion] .dr-bar i, html[data-reduce-motion] .dr-bar i { animation: none; width: 100%; opacity: 0.4; }
+
+.dr-blast { display: flex; align-items: flex-start; gap: var(--space-3); margin: var(--space-4) var(--space-5) 0;
+  padding: var(--space-3) var(--space-3-5); border-radius: var(--radius-md);
+  background: var(--info-bg); border: 1px solid var(--info-border); }
+.dr-blast-ic { color: var(--info-fg); flex: none; margin-top: 1px; }
+.dr-blast-t { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--fg); line-height: 1.45; }
+.dr-body { padding: var(--space-3-5) var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); max-height: 46vh; overflow: auto; }
+/* Children of a column-flex scroller must never flex-shrink: at short viewports
+   they'd silently squish (inputs → hairlines) instead of overflowing into the
+   scrollbar the max-height is there to provide (review 2026-09). */
+.dr-body > *, .je-body > * { flex: none; }
+.dr-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1-5); }
+.dr-notes li { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-caption); color: var(--fg-muted); }
+.dr-notes li > span { flex: none; margin-top: 1px; color: var(--fg-subtle); }
+.dr-notes li:last-child > span { color: var(--ok); }
+
+/* ---- Job editor ----------------------------------------------------------- */
+.je-body { padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); max-height: 56vh; overflow: auto; }
+.je-label { font-family: var(--font-cond); font-size: var(--text-micro); font-weight: var(--weight-semibold);
+  text-transform: uppercase; letter-spacing: var(--tracking-caps-tight); color: var(--fg-subtle); margin-top: var(--space-2-5); }
+.je-label:first-child { margin-top: 0; }
+.je-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2-5); }
+.je-type { display: flex; flex-direction: column; gap: var(--space-1-5); align-items: flex-start; text-align: left;
+  padding: var(--space-3) var(--space-3); border-radius: var(--radius-md); cursor: pointer;
+  background: var(--surface-1); border: 1px solid var(--border-default); color: var(--fg); }
+.je-type:hover { background: var(--surface-3); }
+.je-type.on { background: var(--primary-bg); border-color: var(--primary); }
+.je-type.on .jt-ic { color: var(--primary); }
+.je-type .jt-ic { color: var(--fg-subtle); }
+.je-type .jt-t { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.je-type .jt-b { font-size: var(--text-micro); color: var(--fg-muted); line-height: 1.45; }
+.je-input { height: 32px; padding: 0 var(--space-2-5); border-radius: var(--radius-md);
+  background: var(--surface-1); border: 1px solid var(--border-default); color: var(--fg);
+  font-family: var(--font-sans); font-size: var(--text-sm); }
+.je-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* Invalid state — paired with the .fmsg caption row (inputs.css, review 4.3). */
+.je-input.invalid { border-color: var(--danger-border); }
+.je-input.invalid:focus-visible { outline-color: var(--danger-bg); border-color: var(--danger); }
+.je-num { width: 84px; font-family: var(--font-mono); }
+.je-row { display: flex; align-items: center; gap: var(--space-2-5); flex-wrap: wrap; }
+.je-hint { font-size: var(--text-caption); color: var(--fg-subtle); }
+.je-check { display: flex; align-items: flex-start; gap: var(--space-2-5); font-size: var(--text-sm); color: var(--fg-muted); cursor: pointer; }
+.je-check input { margin-top: 3px; accent-color: var(--primary); }
+.je-warn { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--warn-fg); font-size: var(--text-caption); margin-left: var(--space-1-5); }
+.je-note { display: flex; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2);
+  padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-md);
+  background: var(--surface-1); border: 1px solid var(--border-subtle);
+  font-size: var(--text-caption); color: var(--fg-muted); }
+.je-note > span { flex: none; margin-top: 1px; color: var(--fg-subtle); }
+
+/* ---- Responsive ----------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .je-types { grid-template-columns: 1fr; }
+}
+/* The free-text run detail is the most-truncated content in the app (the
+   outcome badge and full title= are always intact). On mid-width viewports
+   where horizontal room runs out first, let the detail relax to a second
+   line instead of ellipsizing harder — outcome stays top-aligned with it. */
+@media (max-width: 1366px) {
+  .maint-row .res { align-items: flex-start; }
+  .maint-row .res .run-outcome { margin-top: 1px; }
+  .maint-row .res .res-dt {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+@media (max-width: 768px) {
+  .maint-row .m-id { width: auto; flex: 1 1 160px; }
+  .maint-row .res { flex-wrap: wrap; align-items: center; }
+  /* Phone: full wrap, no clamp — release the mid-width 2-line cap. */
+  .maint-row .res .run-outcome { margin-top: 0; }
+  .maint-row .res .res-dt { white-space: normal; overflow: visible; display: block; -webkit-line-clamp: none; line-clamp: none; }
+  .maint-row .m-chev { display: none; }
+  .maint-row .m-off { order: 4; }
+  /* dialog.css already anchors .modal to the bottom as a sheet on phones;
+     just relax the fixed width and keep the body scrollable. */
+  .modal.dryrun, .modal.jobedit { width: 100%; max-width: 100%; max-height: 92vh; }
+  .dr-body, .je-body { max-height: 52vh; }
+  .dryrun .mf, .jobedit .mf { flex-wrap: wrap; }
+  .dryrun .scope, .jobedit .scope { flex-basis: 100%; }
+  .lr-foot .dash-link { margin-left: 0; }
+}

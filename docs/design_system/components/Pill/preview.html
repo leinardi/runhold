@@ -1,0 +1,30 @@
+<!-- @dsCard group="Status & badges" height=90 subtitle="The dot + label pill every status pill is built from" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{className:'pv-row'},h(NS.Pill,{variant:'ok',pulse:true},'ok'),
+  h(NS.Pill,{variant:'warn',pulse:false},'warn'),
+  h(NS.Pill,{variant:'danger',pulse:false},'danger'),
+  h(NS.Pill,{variant:'info',pulse:false},'info'),
+  h(NS.Pill,{variant:'release',pulse:false},'release'),
+  h(NS.Pill,{variant:'neutral',pulse:false},'neutral'),
+  h(NS.Pill,{variant:'offline',pulse:false},'offline')));
+</script>
+</body>
+</html>

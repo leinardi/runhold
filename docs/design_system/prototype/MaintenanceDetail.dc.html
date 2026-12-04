@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maintenance job</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div class="detail-page">
+	<div class="detail-band">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="back" on-click="{{v.onBack}}" dc-props="{{props}}">Maintenance</x-import>
+		<div class="detail-head">
+			<div class="dh-main">
+				<h1>{{name}}<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TypeChip" lg="{{lgTrue}}">{{JOB_TYPE_LABELCategory}}</x-import></h1>
+				<div class="wl-substatus">
+					<sc-if value="{{v.m.enabled}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Pill" variant="ok">Enabled</x-import></sc-if><sc-if value="{{!v.m.enabled}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Pill" variant="neutral">Disabled</x-import></sc-if>
+					<span class="faint">·</span>
+					<span class="mono">{{schedule}}</span>
+					<span class="faint">·</span>
+					<span class="mono">{{enabled}}</span>
+					<sc-if value="{{v.last}}" hint-placeholder-val="{{true}}">
+							<span class="faint">·</span>
+							<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.RunOutcome" outcome="{{v.last.outcome}}"></x-import>
+							<span class="faint mono" style="font-size: var(--text-caption)">last run {{lastAt}}</span>
+						</sc-if>
+				</div>
+			</div>
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DetailActionBar" label="{{name2}}">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ProgressBtn" icon="play" label="Run now" running-label="Running…" done-label="Done" state="{{v.runState}}" on-click="{{onClickOnRun}}" disabled="{{v.allOffline}}" reason="All targeted agents are offline — nothing to run against"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="flask-conical" label="Dry run" on-click="{{onClickOnDryRun}}" disabled="{{isScanAllOffline}}" reason="{{isScan}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="{{enabled2}}" label="{{enabled3}}" on-click="{{onClickOnToggleEnabled}}" disabled="{{v.fileManaged}}" reason="{{v.fileReason}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActionBtn" icon="calendar-cog" label="Edit schedule" on-click="{{onClickOnEditSchedule}}" disabled="{{v.fileManaged}}" reason="{{v.fileReason}}"></x-import>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.OverflowMenu" label="{{name3}}" btn-class="btn secondary icon" items="{{onCopyId}}"></x-import>
+			</x-import>
+		</div>
+	</div>
+	<sc-if value="{{showSignalsLength}}" hint-placeholder-val="{{true}}"><div class="signal-stack"><sc-for list="{{signalsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Signal" variant="{{item.v}}" icon="{{item.icon}}" title="{{item.title}}" action="{{item.action}}">{{item.body2}}</x-import></sc-for></div></sc-if>
+	<div class="wd-grid">
+		<div class="col-8"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="crosshair" title="Scope &amp; targets"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{v.scopeRows}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="calendar-clock" title="Schedule"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{v.schedRows}}"></x-import></x-import></div>
+		<div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="clipboard-check" title="Last run outcome"><sc-if value="{{v.last}}" hint-placeholder-val="{{true}}">
+						<div class="lr-summary mono">{{lastSummary}}</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TargetResults" rows="{{v.last.targets}}" more="{{v.last.more}}"></x-import>
+						<div class="lr-foot">
+							<span class="subtle" style="font-size: var(--text-caption)">Every run writes audit entries with actor, target, and result.</span>
+							<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LinkButton" icon="arrow-up-right" on-click="{{onClickOnNav}}">View audit entries</x-import>
+						</div>
+					</sc-if><sc-if value="{{!v.last}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">This job hasn’t run yet. Run it now, or wait for the schedule ({{text}}).</x-import></sc-if><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><sc-if value="{{v.last}}" hint-placeholder-val="{{true}}"><span class="lr-meta">
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.RunOutcome" outcome="{{v.last.outcome}}"></x-import>
+						<span class="faint mono" style="font-size: var(--text-caption)">{{lastAt}} · {{lastTrigger}} · {{lastDuration}}</span>
+					</span></sc-if></x-import></x-import></div>
+		<div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Run history" count="{{historyLength}}" pad="{{historyLength2}}"><sc-if value="{{showHistoryLength}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">No runs recorded for this job.</x-import></sc-if><sc-if value="{{!showHistoryLength}}" hint-placeholder-val="{{false}}">{{RunHistoryTableHistory}}<sc-if value="{{showHistoryLength2}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Pager" page="{{v.histPage}}" page-size="{{v.HIST_PAGE}}" total="{{v.m.history.length}}" on-page="{{onPageSetHistPageSetOpenRuns}}"></x-import></sc-if></sc-if></x-import></div>
+	</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { ActionBtn, CopyableId, Icon, JOB_TYPE_LABEL, JumpButton, NodeChips, RunOutcome, Table, TargetResults, offlineTargets } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+function PrunePolicyRows({
+  policy
+}) {
+  return [{
+    k: "Age filter",
+    v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, "until=", policy.until), /*#__PURE__*/React.createElement("span", {
+      className: "subtle"
+    }, " \u2014 only objects unused for 7+ days"))
+  }, {
+    k: "Volumes",
+    v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, "volumes=", String(policy.volumes)), /*#__PURE__*/React.createElement("span", {
+      className: "subtle"
+    }, " \u2014 named volumes are never pruned by this job"))
+  }, {
+    k: "Images",
+    v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+      className: "mono"
+    }, "all_images=", String(policy.allImages)), /*#__PURE__*/React.createElement("span", {
+      className: "subtle"
+    }, " \u2014 dangling only; tagged images are kept"))
+  }];
+}
+function runHasTargets(run) {
+  return run.targets && run.targets.length > 0 || run.more;
+}
+function RunHistoryTable({
+  runs,
+  open,
+  onToggle,
+  wouldLabel,
+  onNav
+}) {
+  return /*#__PURE__*/React.createElement(Table, {
+    flip: true,
+    wrap: true,
+    className: "runhist-tbl",
+    rows: runs,
+    columns: [{
+      key: "at",
+      label: "When",
+      cellProps: () => ({
+        className: "mono subtle",
+        style: {
+          fontSize: "var(--text-caption)"
+        }
+      })
+    }, {
+      key: "trigger",
+      label: "Trigger",
+      cellProps: () => ({
+        className: "subtle"
+      })
+    }, {
+      key: "outcome",
+      label: "Result",
+      render: run => /*#__PURE__*/React.createElement(RunOutcome, {
+        outcome: run.outcome
+      })
+    }, {
+      key: "summary",
+      label: "Summary",
+      cellProps: () => ({
+        className: "mono rh-sum"
+      })
+    }, {
+      key: "duration",
+      label: "Duration",
+      num: true,
+      cellProps: () => ({
+        className: "mono"
+      })
+    }, {
+      key: "links",
+      head: null,
+      headProps: {
+        "aria-label": "Links"
+      },
+      cellProps: () => ({
+        "data-label": "",
+        className: "num",
+        onClick: e => e.stopPropagation()
+      }),
+      render: (run, i) => /*#__PURE__*/React.createElement("span", {
+        className: "rh-links"
+      }, /*#__PURE__*/React.createElement(JumpButton, {
+        title: "View audit entries in Activity",
+        label: "View audit entries for the run at " + run.at,
+        onClick: () => onNav("activity")
+      }), runHasTargets(run) && /*#__PURE__*/React.createElement("span", {
+        className: "rh-chev",
+        "aria-hidden": "true"
+      }, /*#__PURE__*/React.createElement(Icon, {
+        name: open[i] ? "chevron-up" : "chevron-down",
+        size: 14
+      })))
+    }],
+    rowProps: (run, i) => {
+      const has = runHasTargets(run);
+      return {
+        className: has ? "rowlink rh-row" : "rh-row",
+        tabIndex: has ? 0 : undefined,
+        role: has ? "button" : undefined,
+        "aria-expanded": has ? !!open[i] : undefined,
+        "aria-label": has ? (open[i] ? "Collapse" : "Expand") + " per-target results for the run at " + run.at : undefined,
+        onClick: has ? () => onToggle(i) : undefined,
+        onKeyDown: has ? e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggle(i);
+          }
+        } : undefined
+      };
+    },
+    after: (run, i) => open[i] && runHasTargets(run) ? /*#__PURE__*/React.createElement("tr", {
+      className: "rh-expand"
+    }, /*#__PURE__*/React.createElement("td", {
+      colSpan: 6
+    }, /*#__PURE__*/React.createElement(TargetResults, {
+      rows: run.targets,
+      more: run.more,
+      wouldLabel: wouldLabel
+    }))) : null
+  });
+}
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      m,
+      data,
+      runState,
+      onBack,
+      onRun,
+      onDryRun,
+      onToggleEnabled,
+      onEditSchedule,
+      onDelete,
+      onCopy,
+      onNav,
+      onOpenNode,
+      HIST_PAGE,
+      last,
+      offline,
+      allOffline,
+      fileManaged,
+      fileReason,
+      isScan,
+      signals,
+      scopeRows,
+      schedRows,
+      histPage,
+      setHistPage,
+      openRuns,
+      setOpenRuns
+    } = v;
+    return {
+      v,
+      props: __a(() => ({
+        style: {
+          marginBottom: "var(--space-2)"
+        }
+      })),
+      name: __x(() => m.name),
+      lgTrue: __a(() => true),
+      JOB_TYPE_LABELCategory: __x(() => JOB_TYPE_LABEL[m.category] || "Job"),
+      schedule: __x(() => m.schedule),
+      enabled: __x(() => m.enabled ? "next " + m.next : "schedule paused"),
+      lastAt: __x(() => last.at),
+      name2: __a(() => "Actions for " + m.name),
+      onClickOnRun: __a(() => () => onRun(m)),
+      onClickOnDryRun: __a(() => () => onDryRun(m)),
+      isScanAllOffline: __a(() => isScan || allOffline),
+      isScan: __a(() => isScan ? "Monitor-only — every scan run is already non-mutating" : "All targeted agents are offline — nothing to preview against"),
+      enabled2: __a(() => m.enabled ? "pause" : "play"),
+      enabled3: __a(() => m.enabled ? "Disable" : "Enable"),
+      onClickOnToggleEnabled: __a(() => () => onToggleEnabled(m)),
+      onClickOnEditSchedule: __a(() => () => onEditSchedule(m)),
+      name3: __a(() => "More actions for " + m.name),
+      onCopyId: __a(() => [{
+        icon: "copy",
+        label: "Copy job ID",
+        onClick: () => onCopy && onCopy(m.id, "job ID")
+      }, {
+        divider: true
+      }, {
+        icon: "trash-2",
+        label: "Delete job",
+        danger: true,
+        disabled: fileManaged,
+        hint: fileManaged ? "Configured by file" : undefined,
+        onClick: () => onDelete(m)
+      }]),
+      showSignalsLength: __c(() => signals.length > 0),
+      signalsItems: __L(() => signals, (s, i) => {
+        return __I(s, {
+          body2: __x(() => s.body)
+        });
+      }),
+      lastTrigger: __x(() => last.trigger),
+      lastDuration: __x(() => last.duration),
+      lastSummary: __x(() => last.summary),
+      onClickOnNav: __a(() => () => onNav("activity")),
+      text: __x(() => m.next),
+      historyLength: __a(() => (m.history || []).length),
+      historyLength2: __a(() => (m.history || []).length === 0),
+      showHistoryLength: __c(() => (m.history || []).length === 0),
+      RunHistoryTableHistory: __x(() => RunHistoryTable({
+        runs: m.history.slice(histPage * HIST_PAGE, histPage * HIST_PAGE + HIST_PAGE),
+        open: openRuns,
+        onToggle: i => setOpenRuns(o => ({
+          ...o,
+          [i]: !o[i]
+        })),
+        onNav,
+        wouldLabel: m.dryRun && m.dryRun.wouldLabel
+      })),
+      showHistoryLength2: __c(() => m.history.length > HIST_PAGE),
+      onPageSetHistPageSetOpenRuns: __a(() => p => {
+        setHistPage(p);
+        setOpenRuns({});
+      })
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      job: m,
+      data,
+      runState,
+      onBack,
+      onRun,
+      onDryRun,
+      onToggleEnabled,
+      onEditSchedule,
+      onDelete,
+      onCopy,
+      onNav,
+      onOpenNode
+    } = props;
+    this.state = {
+      histPage: 0,
+      openRuns: {}
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+  __vals() {
+    const {
+      job: m,
+      data,
+      runState,
+      onBack,
+      onRun,
+      onDryRun,
+      onToggleEnabled,
+      onEditSchedule,
+      onDelete,
+      onCopy,
+      onNav,
+      onOpenNode
+    } = this.__p(this.props);
+    const {
+      histPage,
+      openRuns
+    } = this.state;
+    const setHistPage = this.__set("histPage");
+    const setOpenRuns = this.__set("openRuns");
+    const HIST_PAGE = 3;
+    const last = m.history && m.history[0];
+    const offline = offlineTargets(m, data);
+    const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
+    const fileManaged = m.source === "file";
+    const fileReason = "Configured by file " + (m.configSource || "") + " — UI editing disabled. The file is the source of truth.";
+    const isScan = m.category === "scan";
+    const signals = [];
+    if (last && last.outcome === "fail") signals.push({
+      v: "danger",
+      icon: "circle-x",
+      title: "Last run failed.",
+      body: /*#__PURE__*/React.createElement(React.Fragment, null, "The run at ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, last.at), " finished with failures \u2014 ", last.detail, ". Per-target results are in the last-run outcome below.")
+    });
+    if (m.registryAuth) signals.push({
+      v: "danger",
+      icon: "lock",
+      title: "Registry authentication is failing.",
+      body: /*#__PURE__*/React.createElement(React.Fragment, null, "Runhold can\u2019t authenticate to ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, m.registryAuth.registry), " (", m.registryAuth.error, "), so ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, m.registryAuth.target), " can\u2019t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings \u2192 Registries.")
+    });
+    if (offline.length > 0) signals.push({
+      v: "warn",
+      icon: "wifi-off",
+      title: allOffline ? "All targeted nodes are unreachable." : "A targeted node is unreachable.",
+      body: /*#__PURE__*/React.createElement(React.Fragment, null, offline.map((n, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+        key: n.id
+      }, i > 0 && ", ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, n.id), " \u2014 last contact ", n.lastSeen)), ". ", allOffline ? "The job has nothing to run against until an agent reconnects." : "Offline targets are skipped on the next run and reported in the run result — never silently hidden."),
+      action: /*#__PURE__*/React.createElement(ActionBtn, {
+        icon: "server",
+        label: "View node",
+        onClick: () => onOpenNode && onOpenNode(offline[0].id)
+      })
+    });
+    if (!m.enabled) signals.push({
+      v: "info",
+      icon: "pause",
+      title: "This job is disabled.",
+      body: "Scheduled runs are paused. Run now and Dry run still work; enabling resumes the schedule."
+    });
+    const scopeRows = m.category === "prune" ? [{
+      k: "Targets",
+      v: m.scope
+    }, {
+      k: "Nodes",
+      v: /*#__PURE__*/React.createElement(NodeChips, {
+        nodes: m.nodes || [],
+        offline: offline.map(o => o.id),
+        onOpen: onOpenNode
+      })
+    }, ...PrunePolicyRows({
+      policy: m.policy || {
+        until: "—",
+        volumes: false,
+        allImages: false
+      }
+    }), {
+      k: "Never touched",
+      v: "Running containers, named volumes, tagged images"
+    }] : [{
+      k: "Scope",
+      v: m.scope
+    }, {
+      k: "Workloads",
+      v: /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, "42 across ", (m.nodes || []).length, " nodes")
+    }, {
+      k: "Nodes",
+      v: /*#__PURE__*/React.createElement(NodeChips, {
+        nodes: m.nodes || [],
+        offline: offline.map(o => o.id),
+        onOpen: onOpenNode
+      })
+    }, {
+      k: "Policy exclusions",
+      v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped (2 currently)"
+    }, {
+      k: isScan ? "What a run does" : "What a refresh is",
+      v: isScan ? "Checks each declared reference against its registry and records what it finds. A scan never changes runtime state." : "Pulls the new digest for the same declared reference and rolls affected tasks. Never a version upgrade — majors are informational and adopted via IaC."
+    }];
+    const schedRows = [/* Cron + human form together — cron literacy varies across operators (§7.5). */
+    {
+      k: "Cadence",
+      v: m.cron ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, m.cron), /*#__PURE__*/React.createElement("span", {
+        className: "subtle"
+      }, " \u2014 ", m.schedule)) : m.schedule,
+      mono: !m.cron
+    }, {
+      k: "Next run",
+      v: m.enabled ? m.nextAt || m.next : "paused — job disabled",
+      mono: m.enabled
+    }, {
+      k: "Overlap",
+      v: "Skip if the previous run is still active"
+    }, {
+      k: "On failure",
+      v: "Notify and record in Activity"
+    }, {
+      k: "Config source",
+      v: fileManaged ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(CopyableId, {
+        value: m.configSource,
+        onCopy: onCopy,
+        what: "config path"
+      }), /*#__PURE__*/React.createElement("span", {
+        className: "subtle",
+        style: {
+          display: "block",
+          marginTop: "var(--space-1)"
+        }
+      }, "UI editing disabled \u2014 this file is the source of truth.")) : /*#__PURE__*/React.createElement("span", null, "Created in Runhold", m.createdBy ? /*#__PURE__*/React.createElement("span", null, " by ", /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, m.createdBy)) : null, m.created ? /*#__PURE__*/React.createElement("span", {
+        className: "mono"
+      }, " \xB7 ", m.created) : null)
+    }];
+    return {
+      m,
+      data,
+      runState,
+      onBack,
+      onRun,
+      onDryRun,
+      onToggleEnabled,
+      onEditSchedule,
+      onDelete,
+      onCopy,
+      onNav,
+      onOpenNode,
+      HIST_PAGE,
+      last,
+      offline,
+      allOffline,
+      fileManaged,
+      fileReason,
+      isScan,
+      signals,
+      scopeRows,
+      schedRows,
+      histPage,
+      setHistPage,
+      openRuns,
+      setOpenRuns
+    };
+  }
+}
+</script>
+</body>
+</html>

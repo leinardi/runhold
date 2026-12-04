@@ -1,0 +1,44 @@
+<!-- @dsCard group="Alert dialogs" width=520 height=640 subtitle="4 · Destructive preflight — Danger + preflight — removes, replaces or halts runtime state (Remove, Stop, Prune, Force refresh)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { background: var(--bg-void); padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  /* Render the dialog in the page flow instead of over a fixed scrim. */
+  .modal-wrap { position: relative; inset: auto; display: block; z-index: auto; }
+  .modal-wrap .scrim { display: none; }
+  .modal { max-height: none; }
+  .desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 452px; margin-top: var(--space-5); text-wrap: pretty; }
+  .desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .desc .mono { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<div class="pv-lbl">Variant 4 · Destructive preflight · kind danger + preflight</div>
+<div id="pv"></div>
+<div class="desc">Every action that <b>removes, replaces or halts</b> runtime state: Remove (workload, container, network, volume, config, secret), Stop, Run prune, Force refresh against policy. Rows are fixed and in this order; <span class="mono">Blocked?</span> always closes the block.</div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  /* Config from the same builder the console calls, with the console's sample data. */
+  const config = {
+    "kind": "danger",
+    "icon": "trash-2",
+    "preflight": true,
+    "title": "Remove api-gateway?",
+    "usedBy": "2 node(s) · 3 task(s)",
+    "protectedLabels": "com.docker.stack.namespace",
+    "lastSeen": "rolling update started 40s ago",
+    "willHappen": "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
+    "body": "Removing <b>api-gateway</b> affects running state. Review what depends on it before continuing.",
+    "scope": "Runtime action — Runhold won't change your Compose files or IaC.",
+    "confirmLabel": "Remove",
+    "confirmIcon": "trash-2"
+  };
+  ReactDOM.createRoot(document.getElementById('pv')).render(h(NS.ConfirmModal, { config, onCancel: () => {}, onConfirm: () => {} }));
+</script>
+</body>
+</html>

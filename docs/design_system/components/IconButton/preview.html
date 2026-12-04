@@ -1,0 +1,30 @@
+<!-- @dsCard group="Actions" height=90 subtitle="Borderless top-bar and panel-header controls" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  * + .pv-lbl { margin-top: var(--space-5); }
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const noop = () => {};
+  render(h('div', { className: 'pv-row' },
+    h(NS.IconButton, { icon: 'refresh-cw', size: 15, label: 'Refresh backend data' }),
+    h(NS.IconButton, { icon: 'monitor', label: 'Theme: System. Click to switch theme.' }),
+    h(NS.IconButton, { icon: 'maximize-2', size: 15, label: 'Full screen' }),
+    h(NS.IconButton, { icon: 'x', label: 'Close panel' })));
+</script>
+</body>
+</html>

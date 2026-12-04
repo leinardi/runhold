@@ -1,3 +1,6 @@
 # .gitignore
 *.iml
 .idea/*
+
+# The design snapshot, never hand-edited (docs/README.md, Design export).
+docs/design_system/

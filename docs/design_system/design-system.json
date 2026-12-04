@@ -1,0 +1,50 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Other": {
+      "files": {},
+      "name": "Other",
+      "order": []
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-10-09T09:03:28.875Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": [
+      "project/docs/components/badges.md",
+      "project/docs/components/iconography.md",
+      "project/docs/components/layout.md",
+      "project/docs/components/states.md",
+      "project/tokens.md"
+    ]
+  },
+  "groups": [
+    "Other"
+  ],
+  "lastChange": {
+    "at": "2026-11-22T17:45:00+01:00",
+    "by": "Roberto",
+    "note": "Console UI kit moved to the Runhold prototype Design canvas and removed (ui_kits/console, its ConsoleKit card); archived/ and components/lib/lucide.min.js removed; READMEs, cards, sources, docs and tokens.md repointed; dead .demo-* styles dropped",
+    "via": "Claude"
+  },
+  "layout": "files",
+  "libraries": [
+    {
+      "global": "React",
+      "name": "react",
+      "version": "18"
+    },
+    {
+      "global": "ReactDOM",
+      "name": "react-dom",
+      "version": "18"
+    }
+  ],
+  "namespace": "RunholdDesignSystem_2aa18d",
+  "sections": {},
+  "title": "Runhold Design System"
+}

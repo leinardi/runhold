@@ -3,7 +3,9 @@ default_install_hook_types: [pre-commit, commit-msg]
 # The upstream skills are vendored byte for byte: skills-lock.json records the hash of each folder
 # as upstream ships it, so no hook may rewrite them (whitespace, end of file, markdown fixes). The
 # skills this repository writes itself, beside them under .agents/skills, are linted as usual.
-exclude: '^\.agents/skills/(fallow|vue-best-practices|vue-router-best-practices|vue-testing-best-practices)/'
+# docs/design_system is copied from the design's claude.ai artifacts unedited and checked against
+# the hashes in its SOURCE.json (docs/README.md, Design export): excluded too.
+exclude: '^(\.agents/skills/(fallow|vue-best-practices|vue-router-best-practices|vue-testing-best-practices)/|docs/design_system/)'
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -148,6 +150,19 @@ repos:
         # The accepted advisories and the script applying them decide the verdict as much as the
         # lockfile does, so a change to either is a dependency change too.
         files: ^(web/package(-lock)?\.json|\.npm-audit-exceptions|scripts/npm-audit\.mjs)$
+      # docs/design_system holds exactly what the last import wrote, and the shipped fonts, favicon
+      # and logomark are the design system's own: every file against its hash in
+      # docs/design_system/SOURCE.json, and web/src/styles/tokens.css against the design tokens. Reads
+      # both trees whole, and pre-commit drops deleted paths, so it always runs; pinned to one stage
+      # because always_run makes a hook eligible at every installed stage, and commit-msg is one of
+      # them.
+      - id: design-snapshot
+        name: design snapshot
+        entry: node scripts/design-import.mjs --check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       # Every source file carries the Runhold GPL-3.0-or-later header. Reads the whole tree, so it
       # always runs; pinned to one stage because always_run makes a hook eligible at every
       # installed stage, and commit-msg is one of them.

@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runhold console — desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="height: 100vh" class="{{appClass}}">
+	<a href="#dl-main" class="skip-link">Skip to content</a>
+	<sc-if value="{{v.navOpen}}" hint-placeholder-val="{{true}}"><div class="nav-scrim" onClick="{{onClickSetNavOpen}}"></div></sc-if>
+	<nav class="{{sidebarClass}}" role="navigation" aria-label="Main">
+		<div class="brand">
+			<img src="/_blob/585f590f4b39683b10c0162d6c4bb350" alt="Runhold">
+			<span class="wm">Run<b>hold</b></span>
+			<button class="nav-close" aria-label="Close navigation" onClick="{{onClickSetNavOpen}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="x" size="{{size18}}"></x-import></button>
+		</div>
+		<ul class="nav-list"><sc-for list="{{NAVItems}}" as="item" hint-placeholder-count="3"><li><button class="{{item.navItemClass}}" aria-current="{{item.navParentId}}" title="{{item.label}}" onClick="{{item.onClickNavId}}">
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{item.icon}}" size="{{item.size17}}"></x-import>
+						<span class="lbl">{{item.label2}}</span>
+						<sc-if value="{{item.showIdProblemCount}}" hint-placeholder-val="{{true}}"><span class="warn-count" title="{{item.problemCount}}">{{item.problemCount2}}</span></sc-if>
+					</button></li></sc-for></ul>
+		<div class="spacer"></div>
+		<div class="side-hint">Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate</div>
+	</nav>
+	<div class="{{mainClass}}">
+		<header class="topbar" role="banner">
+			<button class="nav-burger" aria-label="Open navigation" onClick="{{onClickSetNavOpen2}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="menu" size="{{size20}}"></x-import></button>
+			<div class="health-wrap">
+				<button class="{{healthClass}}" onClick="{{onClickSetHealthOpen}}" aria-haspopup="dialog" aria-expanded="{{v.healthOpen}}" title="Controller connectivity — click for diagnostics" aria-label="{{connLost}}"><span class="dot"></span>{{connLost2}}<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="chevron-down" size="{{size13}}" class-name="faint"></x-import></button>
+				<sc-if value="{{v.healthOpen}}" hint-placeholder-val="{{true}}"><div><div class="hm-menu" role="dialog" aria-label="Controller diagnostics"><sc-for list="{{healthSectionsItems}}" as="item" hint-placeholder-count="3"><div class="hm-sec">
+									<sc-if value="{{item.showBranch}}" hint-placeholder-val="{{true}}"><div class="hm-sep" role="separator"></div></sc-if>
+									<div class="hm-hd">{{item.title2}}</div>
+									<sc-if value="{{item.rows}}" hint-placeholder-val="{{true}}"><sc-for list="{{item.rowsItems}}" as="item2" hint-placeholder-count="3"><div class="hm-row">
+												<span class="hm-k">{{item2.text}}</span>
+												<span class="hm-v">{{item2.text2}}</span>
+											</div></sc-for></sc-if><sc-if value="{{!item.rows}}" hint-placeholder-val="{{false}}"><div class="hm-note">{{item.note2}}</div></sc-if>
+								</div></sc-for></div></div></sc-if>
+			</div>
+			<div class="spacer" style="flex: 1"></div>
+			<button class="search" onClick="{{onClickSetPaletteOpen}}" aria-label="Search or run a command">
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="search" size="{{size15}}"></x-import>
+				<span>Search or run a command…</span>
+				<span class="kbd-group">
+					<span class="kbd">/</span>
+					<span class="kbd">{{MOD_LABEL}}</span>
+				</span>
+			</button>
+			<div class="topbar-user">
+				<sc-if value="{{v.showRefresh}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" class-name="refresh-btn" icon="refresh-cw" size="{{size15}}" icon-class-name="{{refreshing}}" on-click="{{v.refreshData}}" disabled="{{connLostRefreshing}}" aria-busy="{{v.refreshing}}" title="{{connLostRefreshing2}}" label="{{refreshingFreshness}}"></x-import></sc-if>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.IconButton" class-name="theme-toggle" icon="{{themeIcon}}" on-click="{{v.cycleTheme}}" title="{{themeLabel}}" label="{{themeLabel2}}"></x-import>
+				<button class="user-chip" aria-label="Account: roberto, Operator" title="roberto · Operator">
+					<span class="avatar">ro</span>
+					<span class="who">
+						<span class="nm">roberto</span>
+						<span class="ro">Operator</span>
+					</span>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="chevron-down" size="{{size14}}" class-name="faint"></x-import>
+				</button>
+			</div>
+		</header>
+		<sc-if value="{{v.connLost}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ConnLostBanner"></x-import></sc-if>
+		<sc-if value="{{showAgentOfflineNoConnLost}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.AgentOfflineBanner" node="{{v.offlineNode}}" on-view="{{onViewOpenNodeOfflineNode}}"></x-import></sc-if>
+		<div class="ws-body">
+			<main class="content" id="dl-main" role="main" tabIndex="{{tabIndex}}"><sc-if value="{{v.loading}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Skeleton" rows="{{view}}"></x-import></sc-if><sc-if value="{{!v.loading}}" hint-placeholder-val="{{false}}">
+						<sc-if value="{{showViewDashboard}}" hint-placeholder-val="{{true}}"><dc-import name="Dashboard" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-refresh="{{v.doRefresh}}" on-nav="{{v.nav}}" on-release-info="{{v.doReleaseInfo}}"></dc-import></sc-if>
+						<sc-if value="{{showViewWorkloads}}" hint-placeholder-val="{{true}}"><dc-import name="Workloads" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-logs="{{v.openLogs}}" on-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-restart="{{v.doRestart}}" on-refresh="{{v.doRefresh}}" on-more="{{v.doMore}}" on-force-refresh="{{v.doForceRefresh}}" on-stop="{{v.doStop}}" on-copy="{{v.doCopy}}"></dc-import></sc-if>
+						<sc-if value="{{showViewWorkloadSelectedWorkload}}" hint-placeholder-val="{{true}}"><dc-import name="WorkloadDetail" hint-size="100%,100%" workload="{{v.selectedWorkload}}" data="{{v.data}}" on-back="{{onBackNav}}" on-refresh="{{v.doRefresh}}" on-restart="{{v.doRestart}}" on-open-logs="{{v.openLogs}}" on-open-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-more="{{v.doMore}}" on-force-refresh="{{v.doForceRefresh}}" on-stop="{{v.doStop}}" on-copy="{{v.doCopy}}" on-open-container="{{v.openContainer}}" on-open-task="{{v.openTaskInspect}}" on-open-node="{{v.openNode}}"></dc-import></sc-if>
+						<sc-if value="{{showViewContainerSelectedContainer}}" hint-placeholder-val="{{true}}"><dc-import name="ContainerDetail" hint-size="100%,100%" container="{{v.selectedContainer}}" data="{{v.data}}" on-back="{{onBackNav2}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-open-container="{{v.openContainer}}" on-open-task="{{v.openTaskInspect}}" on-logs="{{v.openLogs}}" on-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-restart="{{v.doContainerRestart}}" on-stop="{{v.doContainerStop}}" on-remove="{{v.doContainerRemove}}" on-copy="{{v.doCopy}}"></dc-import></sc-if>
+						<sc-if value="{{showViewContainers}}" hint-placeholder-val="{{true}}"><dc-import name="Containers" hint-size="100%,100%" data="{{v.data}}" on-open-container="{{v.openContainer}}" on-open-workload="{{v.openWorkload}}" on-logs="{{v.openLogs}}" on-terminal="{{v.openTerminal}}" on-restart="{{v.doContainerRestart}}"></dc-import></sc-if>
+						<sc-if value="{{showViewResources}}" hint-placeholder-val="{{true}}"><dc-import name="Resources" hint-size="100%,100%" data="{{v.data}}" on-preflight="{{v.doPreflight}}" on-toast="{{v.pushToast}}" on-nav="{{v.nav}}" on-open-resource="{{v.openResource}}"></dc-import></sc-if>
+						<sc-if value="{{showViewNodes}}" hint-placeholder-val="{{true}}"><dc-import name="Nodes" hint-size="100%,100%" data="{{v.data}}" on-open-node="{{v.openNode}}" on-inspect="{{v.openNodeInspect}}"></dc-import></sc-if>
+						<sc-if value="{{showViewNodeSelectedNode}}" hint-placeholder-val="{{true}}"><dc-import name="NodeDetail" hint-size="100%,100%" node="{{v.selectedNode}}" data="{{v.data}}" on-back="{{onBackNav3}}" on-run-prune="{{v.doRunPrune}}" on-view-containers="{{onViewContainersNav}}" on-open-agent-logs="{{v.openAgentLogs}}" on-open-workload="{{v.openWorkload}}" on-inspect="{{v.openNodeInspect}}"></dc-import></sc-if>
+						<sc-if value="{{showViewMaintenance}}" hint-placeholder-val="{{true}}"><dc-import name="Maintenance" hint-size="100%,100%" data="{{v.data}}" run-states="{{v.jobRuns}}" on-open-job="{{v.openJob}}" on-run-job="{{v.doRunJob}}" on-dry-run="{{v.doDryRun}}" on-new-job="{{v.doNewJob}}" on-nav="{{v.nav}}"></dc-import></sc-if>
+						<sc-if value="{{showViewMaintjobSelectedJob}}" hint-placeholder-val="{{true}}"><dc-import name="MaintenanceDetail" hint-size="100%,100%" job="{{v.selectedJob}}" data="{{v.data}}" run-state="{{jobRunsSelectedJob}}" on-back="{{onBackNav4}}" on-run="{{v.doRunJob}}" on-dry-run="{{v.doDryRun}}" on-toggle-enabled="{{v.doToggleJob}}" on-edit-schedule="{{v.doEditSchedule}}" on-delete="{{v.doDeleteJob}}" on-copy="{{v.doCopy}}" on-nav="{{v.nav}}" on-open-node="{{v.openNode}}"></dc-import></sc-if>
+						<sc-if value="{{showViewActivity}}" hint-placeholder-val="{{true}}"><dc-import name="Activity" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-open-container="{{v.openContainer}}"></dc-import></sc-if>
+						<sc-if value="{{showViewSettings}}" hint-placeholder-val="{{true}}"><dc-import name="Settings" hint-size="100%,100%" data="{{v.data}}" initial-section="{{v.settingsSection}}" theme="{{v.theme}}" on-theme="{{v.setTheme}}" reduced-motion="{{v.reducedMotion}}" on-reduced-motion="{{v.setReducedMotion}}" density="{{v.density}}" on-density="{{v.setDensity}}" on-revoke-agent="{{v.doRevokeAgent}}" on-end-session="{{v.doEndSession}}"></dc-import></sc-if>
+					</sc-if></main>
+			<sc-if value="{{v.panel}}" hint-placeholder-val="{{true}}"><dc-import name="RuntimePanel" hint-size="100%,100%" panel="{{v.panel}}" data="{{v.data}}" on-close="{{onCloseSetPanel}}" on-open-workload="{{onOpenWorkloadOpenWorkloadId}}" probe-mode="{{v.shellMode}}"></dc-import></sc-if>
+		</div>
+	</div>
+	<sc-if value="{{v.paletteOpen}}" hint-placeholder-val="{{true}}"><dc-import name="CommandPalette" hint-size="100%,100%" data="{{v.data}}" on-close="{{onCloseSetPaletteOpen}}" on-nav="{{v.nav}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-restart="{{v.doRestart}}" on-refresh="{{v.doRefresh}}" on-recheck="{{v.doRecheck}}" on-run-prune="{{v.doRunPrune}}"></dc-import></sc-if>
+	<sc-if value="{{v.confirm}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ConfirmModal" config="{{v.confirm}}" on-cancel="{{onCancelSetConfirm}}" on-confirm="{{v.confirm.onConfirm}}"></x-import></sc-if>
+	<sc-if value="{{showDryRunJobNoConfirm}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DryRunSheet" job="{{v.dryRunJob}}" data="{{v.data}}" on-close="{{onCloseSetDryRunJob}}" on-run-now="{{onRunNowDryRunJobSetDryRunJob}}"></x-import></sc-if>
+	<sc-if value="{{showJobEditorNoConfirm}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.JobEditor" mode="{{v.jobEditor.mode}}" category="{{v.jobEditor.category}}" job="{{v.jobEditor.job}}" on-close="{{onCloseSetJobEditor}}" on-create="{{v.createJob}}" on-save="{{onSavePatchSaveJobSchedule}}"></x-import></sc-if>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Toasts" toasts="{{v.toasts}}" on-dismiss="{{onDismissIdSetToasts}}"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"controller":{"editor":"enum","default":"connected","options":["connected","unreachable"],"section":"Demo state"},"terminalShell":{"editor":"enum","default":"bash found","options":["bash found","sh fallback","no shell"],"section":"Demo state"},"startView":{"editor":"enum","default":"Dashboard","options":["Dashboard","Workloads","Containers","Resources","Nodes","Maintenance","Activity","Settings"],"section":"View"},"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { deleteJobDialog, endSessionDialog, forceRefreshDialog, nodePruneDialog, recreateLine, refreshDigestDialog, removeContainerDialog, removeResourceDialog, removeWorkloadDialog, restartContainerDialog, restartWorkloadDialog, revokeAgentDialog, runPruneJobDialog, runRefreshJobDialog, stopContainerDialog, stopWorkloadDialog } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iP(hone|ad)/.test(navigator.platform || navigator.userAgent || "");
+const MOD_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
+const NAV = [{
+  id: "dashboard",
+  label: "Dashboard",
+  icon: "layout-dashboard",
+  chord: "d"
+}, {
+  id: "workloads",
+  label: "Workloads",
+  icon: "boxes",
+  chord: "w"
+}, {
+  id: "containers",
+  label: "Containers",
+  icon: "container",
+  chord: "c"
+}, {
+  id: "resources",
+  label: "Resources",
+  icon: "network",
+  chord: "r"
+}, {
+  id: "nodes",
+  label: "Nodes",
+  icon: "server",
+  chord: "n"
+}, {
+  id: "maintenance",
+  label: "Maintenance",
+  icon: "calendar-clock",
+  chord: "m"
+}, {
+  id: "activity",
+  label: "Activity",
+  icon: "history",
+  chord: "a"
+}, {
+  id: "settings",
+  label: "Settings",
+  icon: "settings",
+  chord: "s"
+}];
+const VIEW_PARENT = {
+  workload: "workloads",
+  node: "nodes",
+  container: "containers"
+};
+const THEME_META = {
+  system: ["monitor", "System"],
+  light: ["sun", "Light"],
+  dark: ["moon", "Dark"]
+};
+function computeProblems(data) {
+  const out = [];
+  data.workloads.forEach(w => {
+    const isJob = w.mode === "job" || w.mode === "replicated-job" || w.mode === "global-job";
+    const hasDeficit = !isJob && w.replicas && w.replicas[1] > 0 && w.replicas[0] < w.replicas[1];
+    const rollbackPhase = w.forensics && w.forensics.rollbackPhase;
+    const hasActiveRollback = w.flags && w.flags.includes("rollback-detected") && (rollbackPhase === "started" || rollbackPhase === "paused");
+    if (hasActiveRollback) {
+      out.push({
+        kind: "rollback-" + rollbackPhase,
+        icon: "undo-2",
+        sev: "danger",
+        title: w.id,
+        detail: "rollback " + rollbackPhase + (hasDeficit ? ` · ${w.replicas[0]}/${w.replicas[1]} replicas running` : ""),
+        view: "workload",
+        id: w.id
+      });
+      return;
+    }
+    if (hasDeficit) out.push({
+      kind: "replica-deficit",
+      icon: "circle-x",
+      sev: "danger",
+      title: w.id,
+      detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
+      view: "workload",
+      id: w.id
+    });
+  });
+  data.nodes.forEach(n => {
+    if (n.agent === "offline") out.push({
+      kind: "agent-offline",
+      icon: "wifi-off",
+      sev: "warn",
+      title: n.id,
+      detail: "agent offline · last contact " + n.lastSeen,
+      view: "node",
+      id: n.id
+    });
+  });
+  // Degraded agents are their own row, after offline (offline means no transport at all). Read from
+  // enrolled agents, not nodes: an agent that never bound to a node has no node row but is still a
+  // problem, and it routes to Settings > Agents instead of a node page.
+  (data.agents || []).forEach(a => {
+    if (a.status === "degraded") out.push({
+      kind: "agent-degraded",
+      tag: "docker unreachable",
+      icon: "plug-zap",
+      sev: "warn",
+      title: a.hostname,
+      detail: "docker daemon unreachable" + (a.lastError ? ": " + a.lastError : ""),
+      view: a.node ? "node" : "settings",
+      id: a.node
+    });
+  });
+  (data.resources?.images || []).forEach(image => {
+    if (image.update === "registry-auth") out.push({
+      kind: "registry-auth-failed",
+      icon: "image-off",
+      sev: "warn",
+      title: image.ref,
+      detail: "registry authentication failed",
+      view: "images"
+    });
+  });
+  (data.maintenance || []).forEach(job => {
+    const run = job.history && job.history[0];
+    if (job.category === "prune" && run && (run.outcome === "fail" || run.outcome === "warn")) {
+      const failedTargets = (run.targets || []).filter(target => target.result === "fail").length;
+      out.push({
+        kind: "prune-failure",
+        icon: "trash-2",
+        sev: run.outcome === "fail" ? "danger" : "warn",
+        title: job.id,
+        detail: `prune ${run.outcome === "fail" ? "failed" : "partial"}` + (failedTargets ? ` · ${failedTargets} target${failedTargets === 1 ? "" : "s"} failed` : "") + ` · ${run.age || run.at}`,
+        view: "maintenance"
+      });
+    }
+  });
+  return out;
+}
+const CANVAS_VIEW = {
+  Dashboard: "dashboard",
+  Workloads: "workloads",
+  Containers: "containers",
+  Resources: "resources",
+  Nodes: "nodes",
+  Maintenance: "maintenance",
+  Activity: "activity",
+  Settings: "settings"
+};
+const CANVAS_SHELL = {
+  "bash found": "auto",
+  "sh fallback": "fallback",
+  "no shell": "none"
+};
+class Component extends DCLogic {
+  renderVals() {
+    this.__prev = this.__rs;
+    this.__rs = this.state;
+    const v = this.__vals();
+    const {
+      data,
+      selectedWorkload,
+      selectedNode,
+      selectedContainer,
+      selectedJob,
+      offlineNode,
+      problemCount,
+      pushToast,
+      cycleTheme,
+      refreshData,
+      nav,
+      openWorkload,
+      openNode,
+      openContainer,
+      openJob,
+      doRefresh,
+      doCopy,
+      doForceRefresh,
+      doStop,
+      doRestart,
+      doMore,
+      startJobRun,
+      doRunJob,
+      doDryRun,
+      doToggleJob,
+      doEditSchedule,
+      doNewJob,
+      doDeleteJob,
+      createJob,
+      saveJobSchedule,
+      doRunPrune,
+      doRevokeAgent,
+      doEndSession,
+      doPreflight,
+      doReleaseInfo,
+      doRecheck,
+      openLogs,
+      openTerminal,
+      openInspect,
+      openResource,
+      doContainerRestart,
+      doContainerStop,
+      doContainerRemove,
+      openTaskInspect,
+      nodePanel,
+      openAgentLogs,
+      openNodeInspect,
+      agentOffline,
+      agentSummary,
+      freshness,
+      showRefresh,
+      theme,
+      setTheme,
+      reducedMotion,
+      setReducedMotion,
+      density,
+      setDensity,
+      view,
+      setView,
+      settingsSection,
+      setSettingsSection,
+      selectedId,
+      setSelectedId,
+      selectedNodeId,
+      setSelectedNodeId,
+      selectedContainerId,
+      setSelectedContainerId,
+      workloads,
+      setWorkloads,
+      maintJobs,
+      setMaintJobs,
+      selectedJobId,
+      setSelectedJobId,
+      jobRuns,
+      setJobRuns,
+      dryRunJob,
+      setDryRunJob,
+      jobEditor,
+      setJobEditor,
+      confirm,
+      setConfirm,
+      panel,
+      setPanel,
+      toasts,
+      setToasts,
+      loading,
+      setLoading,
+      connLost,
+      setConnLost,
+      shellMode,
+      setShellMode,
+      paletteOpen,
+      setPaletteOpen,
+      navOpen,
+      setNavOpen,
+      refreshing,
+      setRefreshing,
+      lastRefresh,
+      setLastRefresh,
+      clock,
+      setClock,
+      demoOpen,
+      setDemoOpen,
+      healthOpen,
+      setHealthOpen
+    } = v;
+    const navParent = VIEW_PARENT[view] || view;
+    const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
+    const healthSections = [{
+      title: "Controller readiness",
+      rows: [{
+        k: "Database",
+        v: connLost ? "unreachable" : "answering · 0.8 ms"
+      }, {
+        k: "Version",
+        v: "v0.7.0-demo"
+      }, {
+        k: "Uptime",
+        v: "6h"
+      }, {
+        k: "Audit sinks",
+        v: "1 delivering"
+      }]
+    }, {
+      title: "Event stream",
+      rows: [{
+        k: "State",
+        v: connLost ? "reconnecting" : "connected"
+      }, {
+        k: "Last heartbeat",
+        v: connLost ? "38s ago" : "just now"
+      }]
+    }, {
+      title: "Cached data",
+      note: "Updated " + freshness
+    }, {
+      title: "Agents",
+      note: agentSummary
+    }, {
+      title: "Last scan",
+      note: "partial · 12m ago"
+    }];
+    return {
+      v,
+      appClass: __a(() => "app" + (navOpen ? " nav-open" : "")),
+      onClickSetNavOpen: __a(() => () => setNavOpen(false)),
+      sidebarClass: __a(() => "sidebar" + (navOpen ? " open" : "")),
+      size18: __a(() => 18),
+      NAVItems: __L(() => NAV, n => {
+        return __I(n, {
+          navItemClass: __a(() => "nav-item" + (navParent === n.id ? " active" : "")),
+          navParentId: __a(() => navParent === n.id ? "page" : undefined),
+          onClickNavId: __a(() => () => {
+            nav(n.id);
+            setNavOpen(false);
+          }),
+          size17: __a(() => 17),
+          label2: __x(() => n.label),
+          showIdProblemCount: __c(() => n.id === "dashboard" && problemCount > 0),
+          problemCount: __a(() => problemCount + " items need attention"),
+          problemCount2: __x(() => problemCount)
+        });
+      }),
+      mainClass: __a(() => "main" + (panel ? " ws" : "")),
+      onClickSetNavOpen2: __a(() => () => setNavOpen(true)),
+      size20: __a(() => 20),
+      healthClass: __a(() => "health" + (connLost ? " bad" : "")),
+      onClickSetHealthOpen: __a(() => () => setHealthOpen(o => !o)),
+      connLost: __a(() => connLost ? "Controller unreachable" : "Controller connected"),
+      connLost2: __x(() => connLost ? "Controller unreachable" : "Connected"),
+      size13: __a(() => 13),
+      healthSectionsItems: __L(() => healthSections, (s, i) => {
+        return __I(s, {
+          showBranch: __c(() => i > 0),
+          title2: __x(() => s.title),
+          rowsItems: __L(() => s.rows, r => {
+            return __I(r, {
+              text: __x(() => r.k),
+              text2: __x(() => r.v)
+            });
+          }),
+          note2: __x(() => s.note)
+        });
+      }),
+      onClickSetPaletteOpen: __a(() => () => setPaletteOpen(true)),
+      size15: __a(() => 15),
+      MOD_LABEL: __x(() => MOD_LABEL),
+      refreshing: __a(() => refreshing ? "spin" : ""),
+      connLostRefreshing: __a(() => connLost || refreshing),
+      connLostRefreshing2: __a(() => connLost ? "Controller unreachable — can’t refresh" : refreshing ? "Refreshing…" : "Refresh backend data (updated " + freshness + ")"),
+      refreshingFreshness: __a(() => refreshing ? "Refreshing data" : "Refresh backend data, last updated " + freshness),
+      themeIcon: __a(() => themeIcon),
+      themeLabel: __a(() => "Theme: " + themeLabel + " · click to switch"),
+      themeLabel2: __a(() => "Theme: " + themeLabel + ". Click to switch theme."),
+      size14: __a(() => 14),
+      showAgentOfflineNoConnLost: __c(() => agentOffline && !connLost),
+      onViewOpenNodeOfflineNode: __a(() => () => openNode(offlineNode.id)),
+      tabIndex: __a(() => -1),
+      view: __a(() => view === "nodes" ? 3 : 6),
+      showViewDashboard: __c(() => view === "dashboard"),
+      showViewWorkloads: __c(() => view === "workloads"),
+      showViewWorkloadSelectedWorkload: __c(() => view === "workload" && selectedWorkload),
+      onBackNav: __a(() => () => nav("workloads")),
+      showViewContainerSelectedContainer: __c(() => view === "container" && selectedContainer),
+      onBackNav2: __a(() => () => nav("containers")),
+      showViewContainers: __c(() => view === "containers"),
+      showViewResources: __c(() => view === "resources"),
+      showViewNodes: __c(() => view === "nodes"),
+      showViewNodeSelectedNode: __c(() => view === "node" && selectedNode),
+      onBackNav3: __a(() => () => nav("nodes")),
+      onViewContainersNav: __a(() => () => nav("containers")),
+      showViewMaintenance: __c(() => view === "maintenance"),
+      showViewMaintjobSelectedJob: __c(() => view === "maintjob" && selectedJob),
+      jobRunsSelectedJob: __a(() => jobRuns[selectedJob.id] || "idle"),
+      onBackNav4: __a(() => () => nav("maintenance")),
+      showViewActivity: __c(() => view === "activity"),
+      showViewSettings: __c(() => view === "settings"),
+      onCloseSetPanel: __a(() => () => setPanel(null)),
+      onOpenWorkloadOpenWorkloadId: __a(() => w => openWorkload(w.id)),
+      onCloseSetPaletteOpen: __a(() => () => setPaletteOpen(false)),
+      onCancelSetConfirm: __a(() => () => setConfirm(null)),
+      showDryRunJobNoConfirm: __c(() => dryRunJob && !confirm),
+      onCloseSetDryRunJob: __a(() => () => setDryRunJob(null)),
+      onRunNowDryRunJobSetDryRunJob: __a(() => () => {
+        const j = dryRunJob;
+        setDryRunJob(null);
+        doRunJob(j);
+      }),
+      showJobEditorNoConfirm: __c(() => jobEditor && !confirm),
+      onCloseSetJobEditor: __a(() => () => setJobEditor(null)),
+      onSavePatchSaveJobSchedule: __a(() => patch => saveJobSchedule(jobEditor.job, patch)),
+      onDismissIdSetToasts: __a(() => id => setToasts(ts => ts.filter(x => x.id !== id)))
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      return {
+        "controller": "connected",
+        "terminalShell": "bash found",
+        "startView": "Dashboard"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    this.state = {
+      theme: "system",
+      reducedMotion: false,
+      density: "comfortable",
+      view: CANVAS_VIEW[props.startView] || "dashboard",
+      settingsSection: "appearance",
+      selectedId: null,
+      selectedNodeId: null,
+      selectedContainerId: null,
+      workloads: (() => DL.workloads.map(w => ({
+        ...w
+      })))(),
+      maintJobs: (() => DL.maintenance.map(m => ({
+        ...m
+      })))(),
+      selectedJobId: null,
+      jobRuns: {},
+      dryRunJob: null,
+      jobEditor: null,
+      confirm: null,
+      panel: null,
+      toasts: [],
+      loading: true,
+      connLost: props.controller === "unreachable",
+      shellMode: CANVAS_SHELL[props.terminalShell] || "auto",
+      paletteOpen: false,
+      navOpen: false,
+      refreshing: false,
+      lastRefresh: (() => Date.now())(),
+      clock: (() => Date.now())(),
+      demoOpen: false,
+      healthOpen: false
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+
+  /* ---- Lifecycle: theme, motion, density, loading, clock, keyboard, dropdown dismissal,
+     pinned-column shadows and the sticky detail band. ---- */
+  componentDidMount() {
+    this.applyTheme();
+    this.applyReducedMotion();
+    this.applyDensity();
+    this.loadTimer = setTimeout(() => this.setState({
+      loading: false
+    }), 950);
+    this.clockTimer = setInterval(() => this.setState({
+      clock: Date.now()
+    }), 20000);
+    this.bindKeyboard();
+    this.bindDismiss();
+    this.bindPinShadows();
+    this.bindStickyBand();
+  }
+  componentDidUpdate(prevProps, prevState) {
+prevProps = this.__p(prevProps || {});
+    prevState = this.__prev;
+    const s = this.state;
+    // The board's tweaks stand in for the kit's Demo-state menu.
+    if (prevProps.controller !== this.__p(this.props).controller) this.setState({
+      connLost: this.__p(this.props).controller === "unreachable"
+    });
+    if (prevProps.terminalShell !== this.__p(this.props).terminalShell) this.setState({
+      shellMode: CANVAS_SHELL[this.__p(this.props).terminalShell] || "auto"
+    });
+    if (prevProps.startView !== this.__p(this.props).startView) this.__vals().nav(CANVAS_VIEW[this.__p(this.props).startView] || "dashboard");
+    if (prevState.theme !== s.theme) this.applyTheme();
+    if (prevState.reducedMotion !== s.reducedMotion) this.applyReducedMotion();
+    if (prevState.density !== s.density) this.applyDensity();
+    if (prevState.view !== s.view || prevState.loading !== s.loading) this.bindPinShadows();
+    if (prevState.view !== s.view || prevState.loading !== s.loading || !!prevState.panel !== !!s.panel) this.bindStickyBand();
+  }
+  componentWillUnmount() {
+    clearTimeout(this.loadTimer);
+    clearInterval(this.clockTimer);
+    [this.unTheme, this.unKeyboard, this.unDismiss, this.unPins, this.unSticky].forEach(f => f && f());
+  }
+
+  // System (default) follows prefers-color-scheme live; Light/Dark are explicit
+  // overrides (theming-and-i18n.md · review 11.1).
+  applyTheme() {
+    this.unTheme && this.unTheme();
+    this.unTheme = null;
+    const theme = this.state.theme;
+    const mql = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const resolved = theme === "system" ? mql.matches ? "light" : "dark" : theme;
+      document.documentElement.setAttribute("data-theme", resolved);
+    };
+    apply();
+    if (theme === "system") {
+      mql.addEventListener("change", apply);
+      this.unTheme = () => mql.removeEventListener("change", apply);
+    }
+  }
+  applyReducedMotion() {
+    document.documentElement.toggleAttribute("data-reduce-motion", this.state.reducedMotion);
+  }
+
+  // Density (Comfortable / Compact) — list surfaces consume the --density-*
+  // tokens scoped under [data-density="compact"] (theming-and-i18n.md § Density).
+  applyDensity() {
+    if (this.state.density === "compact") document.documentElement.setAttribute("data-density", "compact");else document.documentElement.removeAttribute("data-density");
+  }
+
+  /* Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md). */
+  bindKeyboard() {
+    let chord = false,
+      timer = null;
+    const inField = el => el && (/(input|textarea|select)/i.test(el.tagName) || el.isContentEditable);
+    const onKey = e => {
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        this.setState({
+          paletteOpen: true
+        });
+        return;
+      }
+      if (inField(e.target)) return;
+      if (e.key === "Escape") {
+        // The runtime panel owns Esc while it is open (full screen → docked →
+        // closed), so the global handler must not close it out from under that
+        // sequence — keyboard-shortcuts.md § Panel control.
+        this.setState({
+          paletteOpen: false,
+          confirm: null,
+          navOpen: false
+        });
+        return;
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        this.setState({
+          paletteOpen: true
+        });
+        return;
+      }
+      if (chord) {
+        const dest = (NAV.find(n => n.chord === e.key.toLowerCase()) || {}).id;
+        if (dest) this.__vals().nav(dest);
+        chord = false;
+        clearTimeout(timer);
+        return;
+      }
+      if (e.key === "g") {
+        chord = true;
+        timer = setTimeout(() => chord = false, 1000);
+      }
+    };
+    // On the canvas the shortcuts listen on the console itself, not the window.
+    const root = document.querySelector(".app");
+    if (!root) return;
+    root.addEventListener("keydown", onKey);
+    this.unKeyboard = () => root.removeEventListener("keydown", onKey);
+  }
+
+  /* The Demo-state and health dropdowns close on an outside click, Escape and resize. */
+  bindDismiss() {
+    const close = () => {
+      if (this.state.demoOpen || this.state.healthOpen) this.setState({
+        demoOpen: false,
+        healthOpen: false
+      });
+    };
+    const onDoc = e => {
+      const t = e.target;
+      if (this.state.demoOpen && !(t.closest && t.closest(".demo-wrap"))) this.setState({
+        demoOpen: false
+      });
+      if (this.state.healthOpen && !(t.closest && t.closest(".health-wrap"))) this.setState({
+        healthOpen: false
+      });
+    };
+    const onKey = e => {
+      if (e.key === "Escape") close();
+    };
+    const root = document.querySelector(".app");
+    document.addEventListener("mousedown", onDoc);
+    root && root.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+    this.unDismiss = () => {
+      document.removeEventListener("mousedown", onDoc);
+      root && root.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", close);
+    };
+  }
+
+  // The pinned Actions column shows an edge gradient ONLY while its table can
+  // still scroll right (hidden when there's no overflow or it's scrolled to the
+  // end). Re-scans whenever the view or loading state changes.
+  bindPinShadows() {
+    this.unPins && this.unPins();
+    this.unPins = null;
+    const root = document.getElementById("dl-main");
+    if (!root) return;
+    const upd = w => {
+      const scrollable = w.scrollWidth - w.clientWidth > 1;
+      const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
+      w.classList.toggle("show-pin-shadow", scrollable && !atRight);
+    };
+    let wraps = [];
+    // Re-queries the wraps each pass, so tables swapped in by an in-view tab
+    // change (Resources) are picked up too, not just view changes.
+    const scan = () => {
+      wraps = [...root.querySelectorAll(".tbl-wrap")];
+      wraps.forEach(w => {
+        if (!w.__upd) {
+          w.__upd = () => upd(w);
+          w.addEventListener("scroll", w.__upd, {
+            passive: true
+          });
+        }
+        upd(w);
+      });
+    };
+    const raf = requestAnimationFrame(scan);
+    window.addEventListener("resize", scan);
+    this.unPins = () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", scan);
+      wraps.forEach(w => {
+        if (w.__upd) {
+          w.removeEventListener("scroll", w.__upd);
+          w.__upd = null;
+        }
+      });
+    };
+  }
+
+  // The sticky detail band carries the page's top padding while at rest; once
+  // pinned that padding reads as dead space, so `.stuck` tightens it. Driven
+  // off the .main scroll port (a sentinel can't be styled from CSS alone).
+  bindStickyBand() {
+    this.unSticky && this.unSticky();
+    this.unSticky = null;
+    // The scroll port moves: .main normally, .content while the bottom runtime
+    // panel is docked. Find whichever ancestor-or-self actually scrolls.
+    const port = (() => {
+      let n = document.getElementById("dl-main");
+      while (n) {
+        const o = getComputedStyle(n).overflowY;
+        if (o === "auto" || o === "scroll") return n;
+        n = n.parentElement;
+      }
+      return null;
+    })();
+    if (!port) return;
+    let band = null;
+    const upd = () => {
+      band = band && band.isConnected ? band : port.querySelector(".detail-band");
+      if (!band) return;
+      band.classList.toggle("stuck", band.getBoundingClientRect().top - port.getBoundingClientRect().top < 2);
+    };
+    const raf = requestAnimationFrame(upd);
+    port.addEventListener("scroll", upd, {
+      passive: true
+    });
+    window.addEventListener("resize", upd);
+    this.unSticky = () => {
+      cancelAnimationFrame(raf);
+      port.removeEventListener("scroll", upd);
+      window.removeEventListener("resize", upd);
+    };
+  }
+  __vals() {
+    const {
+      theme,
+      reducedMotion,
+      density,
+      view,
+      settingsSection,
+      selectedId,
+      selectedNodeId,
+      selectedContainerId,
+      workloads,
+      maintJobs,
+      selectedJobId,
+      jobRuns,
+      dryRunJob,
+      jobEditor,
+      confirm,
+      panel,
+      toasts,
+      loading,
+      connLost,
+      shellMode,
+      paletteOpen,
+      navOpen,
+      refreshing,
+      lastRefresh,
+      clock,
+      demoOpen,
+      healthOpen
+    } = this.state;
+    const setTheme = this.__set("theme");
+    const setReducedMotion = this.__set("reducedMotion");
+    const setDensity = this.__set("density");
+    const setView = this.__set("view");
+    const setSettingsSection = this.__set("settingsSection");
+    const setSelectedId = this.__set("selectedId");
+    const setSelectedNodeId = this.__set("selectedNodeId");
+    const setSelectedContainerId = this.__set("selectedContainerId");
+    const setWorkloads = this.__set("workloads");
+    const setMaintJobs = this.__set("maintJobs");
+    const setSelectedJobId = this.__set("selectedJobId");
+    const setJobRuns = this.__set("jobRuns");
+    const setDryRunJob = this.__set("dryRunJob");
+    const setJobEditor = this.__set("jobEditor");
+    const setConfirm = this.__set("confirm");
+    const setPanel = this.__set("panel");
+    const setToasts = this.__set("toasts");
+    const setLoading = this.__set("loading");
+    const setConnLost = this.__set("connLost");
+    const setShellMode = this.__set("shellMode");
+    const setPaletteOpen = this.__set("paletteOpen");
+    const setNavOpen = this.__set("navOpen");
+    const setRefreshing = this.__set("refreshing");
+    const setLastRefresh = this.__set("lastRefresh");
+    const setClock = this.__set("clock");
+    const setDemoOpen = this.__set("demoOpen");
+    const setHealthOpen = this.__set("healthOpen");
+    const data = {
+      ...DL,
+      workloads,
+      maintenance: maintJobs
+    };
+    const selectedWorkload = workloads.find(w => w.id === selectedId);
+    const selectedNode = DL.nodes.find(n => n.id === selectedNodeId);
+    const selectedContainer = DL.containers.find(c => c.id === selectedContainerId);
+    const selectedJob = maintJobs.find(m => m.id === selectedJobId);
+    const offlineNode = DL.nodes.find(n => n.agent === "offline");
+    const problemCount = computeProblems(data).length;
+    const pushToast = t => {
+      const id = Math.random().toString(36).slice(2);
+      setToasts(ts => [...ts, {
+        ...t,
+        id
+      }]);
+      if (!t.sticky) setTimeout(() => setToasts(ts => ts.filter(x => x.id !== id)), 4000);
+    };
+    const cycleTheme = () => setTheme(t => t === "system" ? "light" : t === "light" ? "dark" : "system");
+    const refreshData = () => {
+      if (connLost || refreshing) return;
+      setRefreshing(true);
+      setTimeout(() => {
+        setRefreshing(false);
+        const t = Date.now();
+        setLastRefresh(t);
+        setClock(t);
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: "Data refreshed",
+          msg: "In sync with the controller."
+        });
+      }, 900);
+    };
+    const nav = (v, section) => {
+      setView(v);
+      if (v === "settings") setSettingsSection(section || "appearance");
+      setSelectedId(null);
+      setSelectedNodeId(null);
+      setSelectedContainerId(null);
+      setSelectedJobId(null);
+    };
+    const openWorkload = id => {
+      setSelectedId(id);
+      setView("workload");
+    };
+    const openNode = id => {
+      setSelectedNodeId(id);
+      setView("node");
+    };
+    const openContainer = id => {
+      setSelectedContainerId(id);
+      setView("container");
+    };
+    const openJob = id => {
+      setSelectedJobId(id);
+      setView("maintjob");
+    };
+    const doRefresh = w => setConfirm({
+      ...refreshDigestDialog(w),
+      onConfirm: () => {
+        setWorkloads(arr => arr.map(x => x.id === w.id ? {
+          ...x,
+          update: "current",
+          running: x.remote || x.declared,
+          lastAction: "digest refreshed just now"
+        } : x));
+        setConfirm(null);
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Refreshed digest for ${w.id}`,
+          msg: `Now runs the declared digest.`,
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      }
+    });
+    const doCopy = (text, what) => {
+      try {
+        navigator.clipboard && navigator.clipboard.writeText(text);
+      } catch (e) {}
+      pushToast({
+        kind: "ok",
+        icon: "copy",
+        title: `Copied ${what || "to clipboard"}`,
+        msg: `<span class="mono">${text}</span>`
+      });
+    };
+    const doForceRefresh = w => setConfirm({
+      ...forceRefreshDialog(w),
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Forced refresh for ${w.id}`,
+          msg: "Policy overridden for this run.",
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      }
+    });
+    const doStop = w => {
+      const compose = w.type === "Compose";
+      setConfirm({
+        ...stopWorkloadDialog(w),
+        onConfirm: () => {
+          setConfirm(null);
+          pushToast({
+            kind: "info",
+            icon: "loader",
+            title: `Stopping ${w.id}…`,
+            msg: compose ? "Compose / IaC may recreate the container(s) on the next apply." : undefined
+          });
+        }
+      });
+    };
+    const doRestart = w => setConfirm({
+      ...restartWorkloadDialog(w),
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Restarted ${w.id}`,
+          msg: `Rolling · ${w.replicas[1]} task(s)`,
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      }
+    });
+    const doMore = w => setConfirm({
+      ...removeWorkloadDialog(w),
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "info",
+          icon: "loader",
+          title: `Removing ${w.id}…`
+        });
+      }
+    });
+    const startJobRun = m => {
+      setJobRuns(r => ({
+        ...r,
+        [m.id]: "running"
+      }));
+      setTimeout(() => {
+        setJobRuns(r => ({
+          ...r,
+          [m.id]: "done"
+        }));
+        const t = m.runToast || {
+          kind: "ok",
+          icon: "circle-check",
+          title: m.name + " finished"
+        };
+        pushToast({
+          ...t,
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+        setTimeout(() => setJobRuns(r => ({
+          ...r,
+          [m.id]: "idle"
+        })), 3000);
+      }, 2400);
+    };
+    const doRunJob = m => {
+      if (m.category === "scan") {
+        startJobRun(m);
+        return;
+      } // monitor-only — nothing mutates
+      if (m.category === "prune") {
+        setConfirm({
+          ...runPruneJobDialog(m),
+          onConfirm: () => {
+            setConfirm(null);
+            startJobRun(m);
+          }
+        });
+        return;
+      }
+      setConfirm({
+        ...runRefreshJobDialog(m),
+        onConfirm: () => {
+          setConfirm(null);
+          startJobRun(m);
+        }
+      });
+    };
+    const doDryRun = m => {
+      if (m.dryRun) setDryRunJob(m);
+    };
+    const doToggleJob = m => {
+      const enabling = !m.enabled;
+      setMaintJobs(arr => arr.map(x => x.id === m.id ? {
+        ...x,
+        enabled: enabling
+      } : x));
+      pushToast(enabling ? {
+        kind: "ok",
+        icon: "circle-check",
+        title: `Enabled “${m.name}”`,
+        msg: `Next run ${m.next}. Recorded in audit log.`
+      } : {
+        kind: "info",
+        icon: "pause",
+        title: `Disabled “${m.name}”`,
+        msg: "Scheduled runs are paused — Run now still works. Recorded in audit log."
+      });
+    };
+    const doEditSchedule = m => setJobEditor({
+      mode: "edit",
+      job: m
+    });
+    const doNewJob = category => setJobEditor({
+      mode: "new",
+      category
+    });
+    const doDeleteJob = m => setConfirm({
+      ...deleteJobDialog(m),
+      onConfirm: () => {
+        setConfirm(null);
+        setMaintJobs(arr => arr.filter(x => x.id !== m.id));
+        nav("maintenance");
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Deleted “${m.name}”`,
+          msg: "Run history remains in the audit log."
+        });
+      }
+    });
+    const createJob = draft => {
+      const id = (draft.name || "job").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+      const job = {
+        id,
+        category: draft.category,
+        name: draft.name,
+        schedule: draft.schedule,
+        scope: draft.scope,
+        nodes: DL.nodes.map(n => n.id),
+        enabled: true,
+        next: "per schedule",
+        nextAt: draft.schedule,
+        source: "ui",
+        createdBy: "you",
+        created: "2026-06-03",
+        policy: draft.policy,
+        history: [],
+        runToast: {
+          kind: "ok",
+          icon: "circle-check",
+          title: draft.name + " finished",
+          msg: "First run complete. Recorded in audit log."
+        }
+      };
+      setMaintJobs(arr => [...arr, job]);
+      setJobEditor(null);
+      openJob(id);
+      pushToast({
+        kind: "ok",
+        icon: "circle-check",
+        title: `Created “${draft.name}”`,
+        msg: `${draft.schedule} · ${draft.scope}. Recorded in audit log.`
+      });
+    };
+    const saveJobSchedule = (m, patch) => {
+      setMaintJobs(arr => arr.map(x => x.id === m.id ? {
+        ...x,
+        ...patch,
+        nextAt: patch.schedule,
+        next: "per schedule"
+      } : x));
+      setJobEditor(null);
+      pushToast({
+        kind: "ok",
+        icon: "circle-check",
+        title: `Schedule updated for “${m.name}”`,
+        msg: `${patch.schedule}. Applies from the next run. Recorded in audit log.`
+      });
+    };
+    const doRunPrune = n => setConfirm({
+      ...nodePruneDialog(n),
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "info",
+          icon: "loader",
+          title: `Prune started on ${n.id}`,
+          msg: `Reclaiming up to <span class="mono">${n.disk.reclaimable}</span>`
+        });
+      }
+    });
+    const doRevokeAgent = (a, onDone) => setConfirm({
+      ...revokeAgentDialog(a),
+      onConfirm: () => {
+        setConfirm(null);
+        onDone && onDone();
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Revoked credential for ${a.hostname}`,
+          msg: "Recorded in audit log.",
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      }
+    });
+    const doEndSession = (t, onDone) => setConfirm({
+      ...endSessionDialog(t),
+      onConfirm: () => {
+        setConfirm(null);
+        onDone && onDone();
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Ended session on ${t.container}`,
+          msg: "Recorded in audit log.",
+          actions: [{
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      }
+    });
+    const doPreflight = r => setConfirm({
+      ...removeResourceDialog(r),
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "ok",
+          icon: "circle-check",
+          title: `Removed ${r.name}`
+        });
+      }
+    });
+    const doReleaseInfo = w => pushToast({
+      kind: "release",
+      icon: "arrow-up-circle",
+      title: "New release available · informational",
+      msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. Runhold won’t upgrade — update your IaC to adopt it.`
+    });
+    const doRecheck = () => {
+      if (offlineNode) {
+        pushToast({
+          kind: "danger",
+          icon: "circle-x",
+          title: "Image check incomplete",
+          sticky: true,
+          msg: `Couldn’t reach <span class="mono">${offlineNode.id}</span> — agent offline. Workloads on that node were skipped.`,
+          actions: [{
+            label: "Retry",
+            icon: "refresh-cw",
+            onClick: () => pushToast({
+              kind: "info",
+              icon: "loader",
+              title: "Retrying image check…"
+            })
+          }, {
+            label: "View in activity",
+            icon: "arrow-up-right",
+            onClick: () => nav("activity")
+          }]
+        });
+      } else {
+        pushToast({
+          kind: "info",
+          icon: "loader",
+          title: "Re-checking images…",
+          msg: "All workloads across the cluster"
+        });
+      }
+    };
+    const openLogs = w => setPanel({
+      service: w,
+      mode: "logs"
+    });
+    const openTerminal = w => setPanel({
+      service: w,
+      mode: "terminal"
+    });
+    const openInspect = w => setPanel({
+      service: w,
+      mode: "inspect"
+    });
+    const openResource = (kind, obj, mode) => setPanel({
+      resource: {
+        kind: kind,
+        obj: obj
+      },
+      mode: mode || "consumers"
+    });
+    const doContainerRestart = c => {
+      setConfirm({
+        ...restartContainerDialog(c),
+        onConfirm: () => {
+          setConfirm(null);
+          pushToast({
+            kind: "ok",
+            icon: "circle-check",
+            title: `Restarted ${c.name || c.id}`,
+            msg: recreateLine(c),
+            actions: [{
+              label: "View in activity",
+              icon: "arrow-up-right",
+              onClick: () => nav("activity")
+            }]
+          });
+        }
+      });
+    };
+    const doContainerStop = c => {
+      setConfirm({
+        ...stopContainerDialog(c),
+        onConfirm: () => {
+          setConfirm(null);
+          pushToast({
+            kind: "info",
+            icon: "loader",
+            title: `Stopping ${c.name || c.id}…`,
+            msg: recreateLine(c)
+          });
+        }
+      });
+    };
+    const doContainerRemove = c => {
+      setConfirm({
+        ...removeContainerDialog(c),
+        onConfirm: () => {
+          setConfirm(null);
+          pushToast({
+            kind: "info",
+            icon: "loader",
+            title: `Removing ${c.name || c.id}…`,
+            msg: recreateLine(c)
+          });
+        }
+      });
+    };
+    const openTaskInspect = (w, t) => {
+      if (!w) return;
+      setPanel({
+        service: w,
+        mode: "inspect"
+      });
+      pushToast({
+        kind: "info",
+        icon: "file-json",
+        title: `No container for ${t.label || t.slot}`,
+        msg: "This task failed before a container existed — opened task inspect."
+      });
+    };
+    const nodePanel = (n, mode) => setPanel({
+      service: {
+        id: n.id + " · agent",
+        image: "runhold-agent",
+        logsAvailable: true,
+        replicas: [1, 1],
+        nodes: [n.id],
+        _node: n
+      },
+      mode
+    });
+    const openAgentLogs = n => nodePanel(n, "logs");
+    const openNodeInspect = n => nodePanel(n, "inspect");
+    const agentOffline = !!offlineNode;
+    const agentSummary = (() => {
+      const a = DL.agents;
+      const by = s => a.filter(x => x.status === s).length;
+      return [by("online") + " online", by("degraded") + " degraded", by("offline") + " offline"].join(" · ") + " of " + a.length;
+    })();
+    const freshness = (() => {
+      const s = Math.max(0, Math.round((clock - lastRefresh) / 1000));
+      if (s < 45) return "just now";
+      const m = Math.round(s / 60);
+      if (m < 60) return m + "m ago";
+      return Math.round(m / 60) + "h ago";
+    })();
+    const showRefresh = view !== "settings" && !panel;
+    return {
+      data,
+      selectedWorkload,
+      selectedNode,
+      selectedContainer,
+      selectedJob,
+      offlineNode,
+      problemCount,
+      pushToast,
+      cycleTheme,
+      refreshData,
+      nav,
+      openWorkload,
+      openNode,
+      openContainer,
+      openJob,
+      doRefresh,
+      doCopy,
+      doForceRefresh,
+      doStop,
+      doRestart,
+      doMore,
+      startJobRun,
+      doRunJob,
+      doDryRun,
+      doToggleJob,
+      doEditSchedule,
+      doNewJob,
+      doDeleteJob,
+      createJob,
+      saveJobSchedule,
+      doRunPrune,
+      doRevokeAgent,
+      doEndSession,
+      doPreflight,
+      doReleaseInfo,
+      doRecheck,
+      openLogs,
+      openTerminal,
+      openInspect,
+      openResource,
+      doContainerRestart,
+      doContainerStop,
+      doContainerRemove,
+      openTaskInspect,
+      nodePanel,
+      openAgentLogs,
+      openNodeInspect,
+      agentOffline,
+      agentSummary,
+      freshness,
+      showRefresh,
+      theme,
+      setTheme,
+      reducedMotion,
+      setReducedMotion,
+      density,
+      setDensity,
+      view,
+      setView,
+      settingsSection,
+      setSettingsSection,
+      selectedId,
+      setSelectedId,
+      selectedNodeId,
+      setSelectedNodeId,
+      selectedContainerId,
+      setSelectedContainerId,
+      workloads,
+      setWorkloads,
+      maintJobs,
+      setMaintJobs,
+      selectedJobId,
+      setSelectedJobId,
+      jobRuns,
+      setJobRuns,
+      dryRunJob,
+      setDryRunJob,
+      jobEditor,
+      setJobEditor,
+      confirm,
+      setConfirm,
+      panel,
+      setPanel,
+      toasts,
+      setToasts,
+      loading,
+      setLoading,
+      connLost,
+      setConnLost,
+      shellMode,
+      setShellMode,
+      paletteOpen,
+      setPaletteOpen,
+      navOpen,
+      setNavOpen,
+      refreshing,
+      setRefreshing,
+      lastRefresh,
+      setLastRefresh,
+      clock,
+      setClock,
+      demoOpen,
+      setDemoOpen,
+      healthOpen,
+      setHealthOpen
+    };
+  }
+}
+</script>
+</body>
+</html>

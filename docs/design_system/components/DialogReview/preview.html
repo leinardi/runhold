@@ -1,0 +1,48 @@
+<!-- @dsCard group="Alert dialogs" width=520 height=620 subtitle="2 · Review preflight — Primary + preflight — replaces runtime state on the recommended path (Refresh digest)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { background: var(--bg-void); padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  /* Render the dialog in the page flow instead of over a fixed scrim. */
+  .modal-wrap { position: relative; inset: auto; display: block; z-index: auto; }
+  .modal-wrap .scrim { display: none; }
+  .modal { max-height: none; }
+  .desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 452px; margin-top: var(--space-5); text-wrap: pretty; }
+  .desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .desc .mono { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<div class="pv-lbl">Variant 2 · Review preflight · kind primary + preflight + diff</div>
+<div id="pv"></div>
+<div class="desc">The one case where a preflight wears the <b>primary</b> tone: it replaces running bits, so the blast radius is named, but it is the action Runhold recommends. The compact <span class="mono">.pf-diff</span> sits between <span class="mono">Last seen used</span> and <span class="mono">What will happen</span>.</div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  /* Config from the same builder the console calls, with the console's sample data. */
+  const config = {
+    "kind": "primary",
+    "icon": "refresh-cw",
+    "preflight": true,
+    "title": "Refresh digest for traefik?",
+    "body": "The reference <b>dhi.io/traefik:3</b> resolves to a newer digest. This is a same-reference digest refresh, <b>not</b> a version upgrade.",
+    "usedBy": "2 task(s) on castor, pollux",
+    "protectedLabels": "com.docker.stack.namespace",
+    "lastSeen": "restarted 14m ago",
+    "diff": {
+      "ref": "dhi.io/traefik:3",
+      "from": "sha256:e21097bb4…44a8",
+      "to": "sha256:7af3320dd…11ac"
+    },
+    "willHappen": "Runhold pulls the new digest and performs a rolling restart of 2/2 task(s).",
+    "scope": "Runtime action — Runhold won't change your Compose files or IaC.",
+    "confirmLabel": "Refresh digest"
+  };
+  ReactDOM.createRoot(document.getElementById('pv')).render(h(NS.ConfirmModal, { config, onCancel: () => {}, onConfirm: () => {} }));
+</script>
+</body>
+</html>

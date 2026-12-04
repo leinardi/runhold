@@ -1,0 +1,30 @@
+<!-- @dsCard group="Feedback & states" height=100 subtitle="An agent is offline — warn strip under the top bar" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<!-- Live: every specimen below is a design-system component rendered from the bundle with the console's sample data — nothing is copied markup. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+render(h(NS.AgentOfflineBanner, { node: {"id":"helios","role":"worker","swarm":"ready","agent":"offline","lastSeen":"6m ago","cpus":4,"memTotal":"16 GiB","services":2,"containers":5,"leader":false,"addr":"10.0.1.13","engine":"27.3","note":"Agent unreachable — inventory below is last-known and may be stale","disk":{"total":"120 GB","used":"—","reclaimable":"—"},"prune":null}, onView: noop }));
+</script>
+</body>
+</html>

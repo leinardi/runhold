@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maintenance</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Maintenance" sub="Scheduled image digest refresh, image scans, and prune · runtime-only, auditable jobs"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="plus" on-click="{{onClickOnNewJob}}">New job</x-import></x-import></x-import>
+	<sc-for list="{{groupsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintGroup" group="{{item.group}}" jobs="{{item.jobs}}" data="{{item.data}}" run-states="{{item.runStates}}" on-open-job="{{item.onOpenJob}}" on-run-job="{{item.onRunJob}}" on-dry-run="{{item.onDryRun}}" on-new-job="{{item.onNewJob}}"></x-import></sc-for>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent runs" icon="history" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" wrap="{{flipTrue}}" rows="{{v.runs}}" columns="{{v.runColumns}}" row-props="{{v.runRowProps}}"></x-import></x-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { JumpButton, MAINT_GROUPS, RunOutcome } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      data,
+      runStates,
+      onOpenJob,
+      onRunJob,
+      onDryRun,
+      onNewJob
+    } = this.__p(this.props);
+    return {
+      v,
+      onClickOnNewJob: __a(() => () => onNewJob()),
+      groupsItems: __L(() => v.groups, g => {
+        return __I(g, {
+          data: __a(() => data),
+          runStates: __a(() => runStates),
+          onOpenJob: __a(() => onOpenJob),
+          onRunJob: __a(() => onRunJob),
+          onDryRun: __a(() => onDryRun),
+          onNewJob: __a(() => onNewJob)
+        });
+      }),
+      paddedFalse: __a(() => false),
+      flipTrue: __a(() => true)
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  __vals() {
+    const {
+      data,
+      onOpenJob,
+      onNav
+    } = this.__p(this.props);
+    const runs = data.maintenanceRuns || [];
+    const groups = MAINT_GROUPS.map(g => ({
+      group: g,
+      jobs: data.maintenance.filter(m => m.category === g.cat)
+    }));
+    const runColumns = [{
+      key: "t",
+      label: "When",
+      cellProps: () => ({
+        className: "mono subtle",
+        style: {
+          fontSize: "var(--text-caption)"
+        }
+      })
+    }, {
+      key: "job",
+      label: "Job",
+      cellProps: () => ({
+        style: {
+          fontWeight: "var(--weight-semibold)"
+        }
+      })
+    }, {
+      key: "outcome",
+      label: "Result",
+      render: rn => /*#__PURE__*/React.createElement(RunOutcome, {
+        outcome: rn.outcome
+      })
+    }, {
+      key: "detail",
+      label: "Detail",
+      cellProps: () => ({
+        className: "subtle"
+      })
+    }, {
+      key: "duration",
+      label: "Duration",
+      num: true,
+      cellProps: () => ({
+        className: "mono"
+      })
+    }, {
+      key: "links",
+      head: null,
+      headProps: {
+        "aria-label": "Links"
+      },
+      cellProps: () => ({
+        "data-label": "",
+        className: "num",
+        onClick: e => e.stopPropagation()
+      }),
+      render: rn => /*#__PURE__*/React.createElement(JumpButton, {
+        title: "View audit entries in Activity",
+        label: "View audit entries for this run of " + rn.job,
+        onClick: () => onNav("activity")
+      })
+    }];
+    const runRowProps = (rn, i) => ({
+      key: i,
+      className: rn.jobId ? "rowlink" : "",
+      tabIndex: rn.jobId ? 0 : undefined,
+      role: rn.jobId ? "button" : undefined,
+      "aria-label": rn.jobId ? "Open job " + rn.job : undefined,
+      onClick: rn.jobId ? () => onOpenJob(rn.jobId) : undefined,
+      onKeyDown: rn.jobId ? e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpenJob(rn.jobId);
+        }
+      } : undefined
+    });
+    return {
+      runs,
+      groups,
+      runColumns,
+      runRowProps
+    };
+  }
+}
+</script>
+</body>
+</html>

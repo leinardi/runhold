@@ -1,0 +1,52 @@
+<!-- @dsCard group="Actions" height=323 subtitle="Buttons · verb-first labels — ActionBtn, ProgressBtn and Button" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  .pv-lbl + .pv-lbl, * + .pv-lbl { margin-top: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 640px; margin-top: var(--space-4); text-wrap: pretty; }
+  .pv-desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .pv-desc .mono { font-family: var(--font-mono); }
+  .pv-row + .pv-row { margin-top: var(--space-3); }
+</style>
+</head>
+<body>
+<!-- Live: every specimen below is a design-system component rendered from the bundle with the console's sample data — nothing is copied markup. -->
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  const lbl = (t) => h('div', { className: 'pv-lbl' }, t);
+  const desc = (html) => h('div', { className: 'pv-desc', dangerouslySetInnerHTML: { __html: html } });
+  const noop = () => {};
+  function Progress() { const [s, setS] = React.useState('idle');
+    return h(NS.ProgressBtn, { icon: 'play', label: 'Run now', sm: true, state: s, onClick: () => { setS('running'); setTimeout(() => setS('done'), 1200); setTimeout(() => setS('idle'), 3200); } }); }
+  render(h('div', null,
+    lbl('<ActionBtn> · action bars'),
+    h('div', { className: 'pv-row' },
+      h(NS.ActionBtn, { icon: 'refresh-cw', label: 'Refresh digest', primary: true, onClick: noop }),
+      h(NS.ActionBtn, { icon: 'scroll-text', label: 'Logs', onClick: noop }),
+      h(NS.ActionBtn, { icon: 'trash-2', label: 'Remove', danger: true, onClick: noop }),
+      h(NS.ActionBtn, { icon: 'rotate-cw', label: 'Restart', disabled: true, reason: 'Agent offline — runtime actions disabled' }),
+      h(NS.OverflowMenu, { label: 'More actions', btnClass: 'btn secondary icon', items: [{ icon: 'copy', label: 'Copy service name', onClick: noop }, { divider: true }, { icon: 'trash-2', label: 'Remove service', danger: true, onClick: noop }] })),
+    lbl('<ProgressBtn> · inline progress, never a modal (click it)'),
+    h('div', { className: 'pv-row' }, h(Progress),
+      h(NS.ProgressBtn, { icon: 'play', label: 'Run now', sm: true, state: 'running' }),
+      h(NS.ProgressBtn, { icon: 'play', label: 'Run now', sm: true, state: 'done' })),
+    lbl('<Button> · back links, toasts, dialog footers'),
+    h('div', { className: 'pv-row' },
+      h(NS.Button, { variant: 'back' }, 'Workloads'),
+      h(NS.Button, { size: 'sm', icon: 'flask-conical' }, 'Dry run'),
+      h(NS.Button, null, 'Cancel'),
+      h(NS.Button, { variant: 'danger-solid', icon: 'trash-2' }, 'Remove'),
+      h(NS.Button, { variant: 'primary', icon: 'plus', disabled: true }, 'Create job')),
+    desc('Hover lightens · press steps down · focus shows the teal ring. Disabled-with-a-reason never uses <span class="mono">disabled</span> — see Blocked action; plain <span class="mono">disabled</span> is only for a form that is not complete yet.')));
+</script>
+</body>
+</html>

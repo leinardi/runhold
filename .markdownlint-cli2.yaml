@@ -39,6 +39,8 @@ gitignore: true
 
 # Ignore third-party skills tracked in skills-lock.json.
 ignores:
+  # The design snapshot is never hand-edited (docs/README.md, Design export).
+  - docs/design_system/**
   - .agents/skills/fallow/**
   - .agents/skills/vue-best-practices/**
   - .agents/skills/vue-router-best-practices/**

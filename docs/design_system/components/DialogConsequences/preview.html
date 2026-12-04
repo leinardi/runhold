@@ -1,0 +1,48 @@
+<!-- @dsCard group="Alert dialogs" width=600 height=700 subtitle="5 · Consequence list — Danger, wide + steps + note — withdraws trust or ends a session (Revoke credential, End session)" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { background: var(--bg-void); padding: var(--space-6); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); margin-bottom: var(--space-3); }
+  /* Render the dialog in the page flow instead of over a fixed scrim. */
+  .modal-wrap { position: relative; inset: auto; display: block; z-index: auto; }
+  .modal-wrap .scrim { display: none; }
+  .modal { max-height: none; }
+  .desc { font-size: var(--text-caption); color: var(--fg-subtle); line-height: 1.55; max-width: 452px; margin-top: var(--space-5); text-wrap: pretty; }
+  .desc b { color: var(--fg); font-weight: var(--weight-medium); }
+  .desc .mono { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<div class="pv-lbl">Variant 5 · Consequence list · kind danger + steps + note · wide</div>
+<div id="pv"></div>
+<div class="desc">For actions whose effect is <b>several facts</b>, not one line — and often what does <em>not</em> change matters most. The list replaces the preflight; the info note states the <b>scope boundary</b> (node-, session-scoped). Uses <span class="mono">.modal.wide</span> (540px).</div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  /* Config from the same builder the console calls, with the console's sample data. */
+  const config = {
+    "kind": "danger",
+    "icon": "key-round",
+    "wide": true,
+    "title": "Revoke this agent's credential?",
+    "body": "<b>rhea</b> will no longer be able to connect to this controller.",
+    "steps": [
+      "The agent's session ends immediately and its token stops working. Logs, terminals and node-local actions on that host become unavailable.",
+      "What the agent last reported stays listed but stops being updated, so it ages like any other agent that has gone away.",
+      "<b>Nothing on the host is changed.</b> Its containers and services keep running exactly as declared; only the controller's trust in what it reports is withdrawn.",
+      "Enrolling the same hostname again reuses this agent and issues a new token, so its history stays attached.",
+      "The revocation is recorded in the audit log."
+    ],
+    "note": "<b>Node-scoped:</b> this revokes the credential held by <span class=\"mono\">rhea</span> only. Other nodes' agents are unaffected.",
+    "scope": "Runhold-side change — your Compose files, IaC and running workloads are not touched.",
+    "confirmLabel": "Revoke credential",
+    "confirmIcon": "key-round"
+  };
+  ReactDOM.createRoot(document.getElementById('pv')).render(h(NS.ConfirmModal, { config, onCancel: () => {}, onConfirm: () => {} }));
+</script>
+</body>
+</html>

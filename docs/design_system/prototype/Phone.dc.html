@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runhold console — phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 844px">
+	<dc-import name="Main" hint-size="390px,844px" dc-props="{{all}}"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"controller":{"editor":"enum","default":"connected","options":["connected","unreachable"],"section":"Demo state"},"terminalShell":{"editor":"enum","default":"bash found","options":["bash found","sh fallback","no shell"],"section":"Demo state"},"startView":{"editor":"enum","default":"Dashboard","options":["Dashboard","Workloads","Containers","Resources","Nodes","Maintenance","Activity","Settings"],"section":"View"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { all: Object.assign({}, this.props) };
+  }
+}
+</script>
+</body>
+</html>

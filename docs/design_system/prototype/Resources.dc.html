@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resources</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="{{frameClass}}" style="{{frameStyle}}">
+	<div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Resources" sub="Networks, volumes, configs, secrets, and images · observation and actions together"></x-import>
+	<div class="tabs scroll-x" style="margin-bottom: var(--space-3-5)"><sc-for list="{{RES_TABSItems}}" as="item" hint-placeholder-count="3"><button class="{{item.tabClass}}" onClick="{{item.onClickChangeTabId}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{item.icon}}" size="{{item.size15}}"></x-import>{{item.label2}}<span class="faint mono" style="margin-left: var(--space-0-5)">{{item.idLength}}</span></button></sc-for></div>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterBar" label="{{tab}}" shown="{{v.rows.length}}" total="{{tabLength}}" dirty="{{v.dirty}}" on-clear="{{v.clearAll}}">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SearchInput" value="{{v.q}}" on-change="{{v.setQ}}" placeholder="{{tab2}}"></x-import>
+		<sc-if value="{{v.supportsSafe}}" hint-placeholder-val="{{true}}"><button class="{{chipClass}}" aria-pressed="{{v.safeOnly}}" onClick="{{onClickSetSafeOnly}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="check" size="{{size13}}"></x-import>Safe to remove<span class="n">{{tabIsRemovable}}</span></button></sc-if>
+		<sc-if value="{{showTabFailedCount}}" hint-placeholder-val="{{true}}"><button class="{{chipClass2}}" aria-pressed="{{v.failedOnly}}" onClick="{{onClickSetFailedOnly}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="lock" size="{{size13}}"></x-import>Check failed<span class="n">{{failedCount}}</span></button></sc-if>
+	</x-import>
+	<sc-if value="{{v.isEmpty}}" hint-placeholder-val="{{true}}"><sc-if value="{{v.dirty}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="filter-x" title="{{tab3}}" cta="Clear filters" on-cta="{{v.clearAll}}"></x-import></sc-if><sc-if value="{{!v.dirty}}" hint-placeholder-val="{{false}}"><sc-if value="{{showTabImages}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="layers" title="No tracked images yet." body="Images appear here once services or containers are discovered and image checks run."></x-import></sc-if><sc-if value="{{!showTabImages}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="{{RES_TABSId}}" title="{{tab4}}"></x-import></sc-if></sc-if></sc-if><sc-if value="{{!v.isEmpty}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TableWrap">
+				<sc-if value="{{showTabNetworks}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" rows="{{v.rows}}" row-props="{{name}}" columns="{{sortOfAttachable}}" on-sort="{{onSort}}"></x-import></sc-if>
+				<sc-if value="{{showTabVolumes}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" rows="{{v.rows}}" row-props="{{name2}}" columns="{{sortOfMountpoint}}" on-sort="{{onSort}}"></x-import></sc-if>
+				<sc-if value="{{showTabConfigs}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" rows="{{v.rows}}" row-props="{{name3}}" columns="{{sortOfLabels}}" on-sort="{{onSort}}"></x-import></sc-if>
+				<sc-if value="{{showTabSecrets}}" hint-placeholder-val="{{true}}">
+						<div class="res-note"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="eye-off" size="{{size14}}"></x-import>Metadata only — secret values are never shown.</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" rows="{{v.rows}}" row-props="{{name4}}" columns="{{sortOfUsedBy}}" on-sort="{{onSort}}"></x-import>
+					</sc-if>
+				<sc-if value="{{showTabImages}}" hint-placeholder-val="{{true}}">
+						<div class="res-note"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="eye" size="{{size14}}"></x-import>Checks are monitor-only — re-checking reads the registry and never changes what is running.</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" class-name="imgtbl" rows="{{v.rows}}" row-props="{{imRef}}" on-sort="{{onSort}}" columns="{{sortOfIm}}"></x-import>
+					</sc-if>
+			</x-import></x-import></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+var { BlockedBtn, Bool, CheckBtn, Icon, ReclaimBadge, ReleasePill, SafeCell, UpdateBadge, fmtDigest } = DS;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+function sortRows(rows, sort) {
+  if (!sort || !sort.key) return rows;
+  return [...rows].sort((a, b) => {
+    const va = a[sort.key],
+      vb = b[sort.key];
+    const na = parseFloat(va),
+      nb = parseFloat(vb);
+    const bothNum = !isNaN(na) && !isNaN(nb);
+    const c = bothNum ? na - nb : String(va == null ? "" : va).localeCompare(String(vb == null ? "" : vb));
+    return sort.dir * c;
+  });
+}
+const RES_TABS = [{
+  id: "networks",
+  label: "Networks",
+  icon: "network"
+}, {
+  id: "volumes",
+  label: "Volumes",
+  icon: "hard-drive"
+}, {
+  id: "configs",
+  label: "Configs",
+  icon: "file-cog"
+}, {
+  id: "secrets",
+  label: "Secrets",
+  icon: "key-round"
+}, {
+  id: "images",
+  label: "Images",
+  icon: "layers"
+}];
+function ResActions({
+  removable,
+  onRemove,
+  onOpen,
+  label,
+  safety
+}) {
+  /* A blocked Remove has to say WHICH refusal it is. "In use" is a decided answer;
+     "unknown" means the evidence never arrived, and telling an operator a resource
+     is in use when Runhold does not know is the falsely-confident answer the
+     consumer model exists to prevent. */
+  const blockedReason = safety === "unknown" ? "Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked" : "In use — removal blocked";
+  return /*#__PURE__*/React.createElement("div", {
+    className: "qa",
+    role: "toolbar",
+    "aria-label": "Actions for " + label
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "iconact",
+    title: "Inspect JSON",
+    "aria-label": "Inspect JSON",
+    onClick: () => onOpen("inspect")
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "file-json",
+    size: 15
+  })), /*#__PURE__*/React.createElement("button", {
+    className: "iconact",
+    title: "Show consumers",
+    "aria-label": "Show consumers",
+    onClick: () => onOpen("consumers")
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "share-2",
+    size: 15
+  })), removable ? /*#__PURE__*/React.createElement("button", {
+    className: "iconact",
+    title: "Remove",
+    "aria-label": "Remove",
+    onClick: onRemove
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "trash-2",
+    size: 15
+  })) : /*#__PURE__*/React.createElement(BlockedBtn, {
+    className: "iconact",
+    icon: "trash-2",
+    iconSize: 15,
+    ariaLabel: "Remove",
+    reason: blockedReason
+  }));
+}
+function RemoteDigest({
+  im
+}) {
+  const none = !im.remote || im.remote === "—";
+  if (none) {
+    return /*#__PURE__*/React.createElement("span", {
+      className: "dg none",
+      title: im.checkError ? "No answer — " + im.checkError : im.checkNote || "Not resolved"
+    }, "\u2014");
+  }
+  const diff = fmtDigest(im.remote) !== fmtDigest(im.running);
+  return /*#__PURE__*/React.createElement("span", {
+    className: "dg" + (diff ? " diff" : ""),
+    title: diff ? "Registry resolves this reference to a different digest — a refresh would move to it." : "Registry resolves to the digest already running."
+  }, diff ? fmtDigest(im.remote) : "same");
+}
+class Component extends DCLogic {
+  renderVals() {
+    const vals = this.__screenVals();
+    const alone = !(this.props && this.props.data);
+    vals.frameClass = alone ? "content" : "";
+    vals.frameStyle = alone ? { minHeight: "100vh", boxSizing: "border-box" } : {};
+    return vals;
+  }
+  __screenVals() {
+    const v = this.__vals();
+    const {
+      data,
+      onPreflight,
+      onToast,
+      onNav,
+      onOpenResource,
+      onSort,
+      r,
+      runCheck,
+      open,
+      ql,
+      nameOf,
+      isRemovable,
+      filterRows,
+      source,
+      rows,
+      isEmpty,
+      supportsSafe,
+      failedCount,
+      changeTab,
+      clearAll,
+      dirty,
+      sortOf,
+      ACTIONS_COL,
+      tab,
+      setTab,
+      q,
+      setQ,
+      safeOnly,
+      setSafeOnly,
+      failedOnly,
+      setFailedOnly,
+      checks,
+      setChecks,
+      rechecked,
+      setRechecked,
+      sort,
+      setSort
+    } = v;
+    return {
+      v,
+      RES_TABSItems: __L(() => RES_TABS, t => {
+        return __I(t, {
+          tabClass: __a(() => "tab" + (tab === t.id ? " active" : "")),
+          onClickChangeTabId: __a(() => () => changeTab(t.id)),
+          size15: __a(() => 15),
+          label2: __x(() => t.label),
+          idLength: __x(() => r[t.id].length)
+        });
+      }),
+      tab: __a(() => "Filter " + tab),
+      tabLength: __a(() => r[tab].length),
+      tab2: __a(() => "Filter " + tab + " by name…"),
+      chipClass: __a(() => "chip" + (safeOnly ? " on" : "")),
+      onClickSetSafeOnly: __a(() => () => setSafeOnly(v => !v)),
+      size13: __a(() => 13),
+      tabIsRemovable: __x(() => r[tab].filter(x => isRemovable(tab, x)).length),
+      showTabFailedCount: __c(() => tab === "images" && failedCount > 0),
+      chipClass2: __a(() => "chip" + (failedOnly ? " on" : "")),
+      onClickSetFailedOnly: __a(() => () => setFailedOnly(v => !v)),
+      failedCount: __x(() => failedCount),
+      tab3: __a(() => "No " + tab + " match this filter."),
+      showTabImages: __c(() => tab === "images"),
+      RES_TABSId: __a(() => (RES_TABS.find(t => t.id === tab) || {}).icon),
+      tab4: __a(() => "No " + tab + " reported."),
+      paddedFalse: __a(() => false),
+      showTabNetworks: __c(() => tab === "networks"),
+      flipTrue: __a(() => true),
+      name: __a(() => n => ({
+        key: n.name
+      })),
+      sortOfAttachable: __a(() => [{
+        key: "name",
+        label: "Name",
+        sort: sortOf("name"),
+        rowHeader: true,
+        cellProps: () => ({
+          className: "rowhead"
+        })
+      }, {
+        key: "driver",
+        label: "Driver",
+        sort: sortOf("driver"),
+        cellProps: () => ({
+          className: "subtle"
+        })
+      }, {
+        key: "scope",
+        label: "Scope",
+        cellProps: () => ({
+          className: "subtle"
+        })
+      }, {
+        key: "attachable",
+        label: "Attachable",
+        render: n => /*#__PURE__*/React.createElement(Bool, {
+          v: n.attachable
+        })
+      }, {
+        key: "internal",
+        label: "Internal",
+        render: n => /*#__PURE__*/React.createElement(Bool, {
+          v: n.internal
+        })
+      }, {
+        key: "usedBy",
+        label: "Used by",
+        num: true,
+        sort: sortOf("usedBy"),
+        render: n => n.usedBy == null ? /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "?") : n.usedBy
+      }, {
+        key: "safety",
+        label: "Safe to remove?",
+        render: n => /*#__PURE__*/React.createElement(SafeCell, {
+          state: n.safety
+        })
+      }, ACTIONS_COL(n => ResActions({
+        label: n.name,
+        safety: n.safety,
+        removable: n.removable,
+        onOpen: open("network", n),
+        onRemove: () => onPreflight({
+          kind: "network",
+          name: n.name
+        })
+      }))]),
+      onSort: __a(() => c => onSort(c.key)),
+      showTabVolumes: __c(() => tab === "volumes"),
+      name2: __a(() => v => ({
+        key: v.name
+      })),
+      sortOfMountpoint: __a(() => [{
+        key: "name",
+        label: "Name",
+        sort: sortOf("name"),
+        rowHeader: true,
+        cellProps: () => ({
+          className: "rowhead"
+        })
+      }, {
+        key: "driver",
+        label: "Driver",
+        cellProps: () => ({
+          className: "subtle"
+        })
+      }, {
+        key: "mountpoint",
+        label: "Mountpoint",
+        cellProps: () => ({
+          className: "subtle mono",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }),
+        render: v => v.mountpoint || "—"
+      }, {
+        key: "usedBy",
+        label: "Used by",
+        num: true,
+        sort: sortOf("usedBy")
+      }, {
+        key: "lastUsed",
+        label: "Last seen used",
+        cellProps: () => ({
+          className: "subtle mono",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        })
+      }, {
+        key: "protected",
+        label: "Protected?",
+        render: v => v.protected ? /*#__PURE__*/React.createElement(SafeCell, {
+          state: "protected"
+        }) : /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")
+      }, {
+        key: "reclaim",
+        label: "Reclaim candidate?",
+        render: v => v.reclaim ? /*#__PURE__*/React.createElement(ReclaimBadge, null) : /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")
+      }, ACTIONS_COL(v => ResActions({
+        label: v.name,
+        safety: v.safety,
+        removable: v.reclaim || v.protectedRemovable,
+        onOpen: open("volume", v),
+        onRemove: () => onPreflight({
+          kind: "volume",
+          name: v.name,
+          protected: v.protected
+        })
+      }))]),
+      showTabConfigs: __c(() => tab === "configs"),
+      name3: __a(() => c => ({
+        key: c.name
+      })),
+      sortOfLabels: __a(() => [{
+        key: "name",
+        label: "Name",
+        sort: sortOf("name"),
+        rowHeader: true,
+        cellProps: () => ({
+          className: "rowhead"
+        })
+      }, {
+        key: "created",
+        label: "Created",
+        cellProps: () => ({
+          className: "subtle"
+        })
+      }, {
+        key: "usedBy",
+        label: "Used by services",
+        num: true,
+        sort: sortOf("usedBy")
+      }, {
+        key: "labels",
+        label: "Labels",
+        render: c => c.labels && c.labels.length ? c.labels.map(l => /*#__PURE__*/React.createElement("span", {
+          key: l,
+          className: "label-chip mono"
+        }, l)) : /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")
+      }, {
+        key: "safety",
+        label: "Safe to remove?",
+        render: c => /*#__PURE__*/React.createElement(SafeCell, {
+          state: c.safety
+        })
+      }, ACTIONS_COL(c => ResActions({
+        label: c.name,
+        safety: c.safety,
+        removable: c.removable,
+        onOpen: open("config", c),
+        onRemove: () => onPreflight({
+          kind: "config",
+          name: c.name
+        })
+      }))]),
+      showTabSecrets: __c(() => tab === "secrets"),
+      size14: __a(() => 14),
+      name4: __a(() => x => ({
+        key: x.name
+      })),
+      sortOfUsedBy: __a(() => [{
+        key: "name",
+        label: "Name",
+        sort: sortOf("name"),
+        rowHeader: true,
+        cellProps: () => ({
+          className: "rowhead"
+        })
+      }, {
+        key: "created",
+        label: "Created",
+        cellProps: () => ({
+          className: "subtle"
+        })
+      }, {
+        key: "usedBy",
+        label: "Used by services",
+        num: true,
+        sort: sortOf("usedBy"),
+        render: x => x.usedBy == null ? /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "?") : x.usedBy
+      }, {
+        key: "labels",
+        label: "Labels",
+        render: () => /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")
+      }, {
+        key: "safety",
+        label: "Safe to remove?",
+        render: x => /*#__PURE__*/React.createElement(SafeCell, {
+          state: x.safety
+        })
+      }, ACTIONS_COL(x => ResActions({
+        label: x.name,
+        safety: x.safety,
+        removable: x.removable,
+        onOpen: open("secret", x),
+        onRemove: () => onPreflight({
+          kind: "secret",
+          name: x.name
+        })
+      }))]),
+      imRef: __a(() => im => ({
+        key: im.ref
+      })),
+      sortOfIm: __a(() => [{
+        key: "ref",
+        label: "Reference",
+        sort: sortOf("ref"),
+        rowHeader: true,
+        cellProps: () => ({
+          className: "rowhead mono",
+          style: {
+            fontSize: "var(--text-sm)"
+          }
+        }),
+        render: im => /*#__PURE__*/React.createElement(React.Fragment, null, im.ref, im.platform && /*#__PURE__*/React.createElement("span", {
+          className: "im-plat mono"
+        }, im.platform))
+      }, {
+        key: "registry",
+        label: "Registry",
+        sort: sortOf("registry"),
+        cellProps: () => ({
+          className: "subtle mono",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }),
+        render: im => im.registry || "—"
+      }, {
+        key: "update",
+        label: "Update state",
+        render: im => /*#__PURE__*/React.createElement(UpdateBadge, {
+          update: im.update,
+          from: im.from,
+          to: im.to
+        })
+      }, {
+        key: "release",
+        label: "Release",
+        render: im => /*#__PURE__*/React.createElement(ReleasePill, {
+          release: im.release
+        })
+      }, {
+        key: "size",
+        label: "Size",
+        num: true,
+        sort: sortOf("size")
+      },
+      /* The failure CLASS, not a second verdict: the Update badge already
+         names the state, this says which kind of registry answer produced
+         it, and the "Check failed" chip is how you find them across a long
+         list. */
+      {
+        key: "failure",
+        label: "Failure",
+        render: im => im.failureClass ? /*#__PURE__*/React.createElement("span", {
+          className: "failure-chip mono",
+          title: im.release && im.release.failureDetail || im.checkError || undefined
+        }, im.failureClass) : /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "\u2014")
+      }, {
+        key: "policySource",
+        label: "Policy source",
+        cellProps: () => ({
+          className: "subtle"
+        }),
+        render: im => im.policySource || "—"
+      }, {
+        key: "running",
+        label: "Running digest",
+        render: im => /*#__PURE__*/React.createElement("span", {
+          className: "dg"
+        }, fmtDigest(im.running))
+      }, {
+        key: "remote",
+        label: "Remote digest",
+        render: im => RemoteDigest({
+          im
+        })
+      }, {
+        key: "checkedAgo",
+        label: "Last checked",
+        sort: sortOf("checkedAgo"),
+        render: im => checks[im.ref] === "running" ? /*#__PURE__*/React.createElement("span", {
+          className: "lc checking",
+          "aria-live": "polite"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "loader",
+          size: 12,
+          className: "m-spin"
+        }), "checking\u2026") : /*#__PURE__*/React.createElement("span", {
+          className: "lc" + (im.checkError ? " fail" : "") + (im.checkedAgo == null ? " none" : ""),
+          title: im.checkError || im.checkNote || undefined
+        }, im.lastChecked || "—")
+      }, {
+        key: "usedBy",
+        label: "Used by",
+        num: true,
+        sort: sortOf("usedBy")
+      }, ACTIONS_COL(im => /*#__PURE__*/React.createElement("div", {
+        className: "qa",
+        role: "toolbar",
+        "aria-label": "Actions for " + im.ref
+      }, /*#__PURE__*/React.createElement(CheckBtn, {
+        state: checks[im.ref],
+        onClick: () => runCheck(im),
+        title: im.update === "pinned" ? "Re-check for updates — policy skips this tag; a check still reports what it resolves to" : "Re-check for updates"
+      }), /*#__PURE__*/React.createElement("button", {
+        className: "iconact",
+        title: "Inspect JSON",
+        "aria-label": "Inspect JSON",
+        onClick: () => open("image", im)("inspect")
+      }, /*#__PURE__*/React.createElement(Icon, {
+        name: "file-json",
+        size: 15
+      })), /*#__PURE__*/React.createElement("button", {
+        className: "iconact",
+        title: "Show consumers",
+        "aria-label": "Show consumers",
+        onClick: () => open("image", im)("consumers")
+      }, /*#__PURE__*/React.createElement(Icon, {
+        name: "share-2",
+        size: 15
+      }))))])
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      data,
+      onPreflight,
+      onToast,
+      onNav,
+      onOpenResource
+    } = props;
+    this.state = {
+      tab: "networks",
+      q: "",
+      safeOnly: false,
+      failedOnly: false,
+      checks: {},
+      rechecked: {},
+      sort: {
+        key: null,
+        dir: 1
+      }
+    };
+  }
+  __set(k, tick) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }), tick ? () => this.resizeTick() : undefined);
+  }
+
+  /* The images table is the first Resources table wide enough to overflow, so the
+     pinned-Actions edge shadow must be re-evaluated when the tab or the filters
+     change (App's scan only re-runs per view). One post-commit resize tick is all
+     the existing handler needs — without it the pinned column clips digits with
+     no affordance. */
+  resizeTick() {
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  }
+  componentDidMount() {
+    this.resizeTick();
+  }
+  componentWillUnmount() {
+    cancelAnimationFrame(this.raf);
+  }
+  __vals() {
+    const {
+      data,
+      onPreflight,
+      onToast,
+      onNav,
+      onOpenResource
+    } = this.__p(this.props);
+    const {
+      tab,
+      q,
+      safeOnly,
+      failedOnly,
+      checks,
+      rechecked,
+      sort
+    } = this.state;
+    const setTab = this.__set("tab", true);
+    const setQ = this.__set("q", true);
+    const setSafeOnly = this.__set("safeOnly", true);
+    const setFailedOnly = this.__set("failedOnly", true);
+    const setChecks = this.__set("checks");
+    const setRechecked = this.__set("rechecked");
+    const setSort = this.__set("sort");
+    const onSort = k => setSort(s => s.key !== k ? {
+      key: k,
+      dir: 1
+    } : s.dir === 1 ? {
+      key: k,
+      dir: -1
+    } : {
+      key: null,
+      dir: 1
+    });
+    const r = data.resources;
+    const runCheck = im => {
+      if (checks[im.ref]) return;
+      setChecks(s => ({
+        ...s,
+        [im.ref]: "running"
+      }));
+      setTimeout(() => {
+        const failed = !!im.failureClass;
+        setRechecked(s => ({
+          ...s,
+          [im.ref]: failed ? {
+            lastChecked: "failed just now",
+            checkedAgo: 0
+          } : {
+            lastChecked: "just now",
+            checkedAgo: 0,
+            checkNote: null,
+            remote: im.remote && im.remote !== "—" ? im.remote : im.running
+          }
+        }));
+        if (failed) {
+          setChecks(s => {
+            const n = {
+              ...s
+            };
+            delete n[im.ref];
+            return n;
+          });
+          onToast && onToast({
+            kind: "danger",
+            icon: "lock",
+            title: "Check failed for " + im.ref,
+            msg: (im.checkError || "Registry authentication failed") + " — Runhold can’t see whether an update exists.",
+            actions: onNav ? [{
+              label: "Registry settings",
+              icon: "arrow-up-right",
+              onClick: () => onNav("settings")
+            }] : undefined
+          });
+        } else {
+          setChecks(s => ({
+            ...s,
+            [im.ref]: "done"
+          }));
+          setTimeout(() => setChecks(s => {
+            const n = {
+              ...s
+            };
+            delete n[im.ref];
+            return n;
+          }), 2600);
+        }
+      }, 1100);
+    };
+    const open = (kind, obj) => mode => onOpenResource && onOpenResource(kind, obj, mode);
+    const ql = q.trim().toLowerCase();
+    const nameOf = x => x.name || x.ref || "";
+    const isRemovable = (t, x) => t === "volumes" ? x.reclaim && !x.protected : t === "images" ? false : !!x.removable;
+    const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)) && (!failedOnly || t !== "images" || !!x.failureClass));
+    const source = tab === "images" ? r.images.map(im => ({
+      ...im,
+      ...(rechecked[im.ref] || {})
+    })) : r[tab];
+    const rows = sortRows(filterRows(tab, source), sort);
+    const isEmpty = rows.length === 0;
+    const supportsSafe = tab !== "images";
+    const failedCount = r.images.filter(im => !!im.failureClass).length;
+    const changeTab = id => {
+      setTab(id);
+      setSafeOnly(false);
+      setFailedOnly(false);
+      setSort({
+        key: null,
+        dir: 1
+      });
+    };
+    const clearAll = () => {
+      setQ("");
+      setSafeOnly(false);
+      setFailedOnly(false);
+    };
+    const dirty = q !== "" || safeOnly || failedOnly;
+    const sortOf = k => sort && sort.key === k ? sort.dir === 1 ? "ascending" : "descending" : "none";
+    const ACTIONS_COL = render => ({
+      key: "actions",
+      head: "Actions",
+      headProps: {
+        className: "col-actions",
+        style: {
+          width: 132
+        }
+      },
+      cellProps: () => ({
+        className: "col-actions"
+      }),
+      render
+    });
+    return {
+      data,
+      onPreflight,
+      onToast,
+      onNav,
+      onOpenResource,
+      onSort,
+      r,
+      runCheck,
+      open,
+      ql,
+      nameOf,
+      isRemovable,
+      filterRows,
+      source,
+      rows,
+      isEmpty,
+      supportsSafe,
+      failedCount,
+      changeTab,
+      clearAll,
+      dirty,
+      sortOf,
+      ACTIONS_COL,
+      tab,
+      setTab,
+      q,
+      setQ,
+      safeOnly,
+      setSafeOnly,
+      failedOnly,
+      setFailedOnly,
+      checks,
+      setChecks,
+      rechecked,
+      setRechecked,
+      sort,
+      setSort
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,882 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+/* ============================================================================
+   Runhold Design System — components/styles/screens.css
+   Screens: workload substatus + image panel, resources, settings, command palette, v2 review additions.
+   ============================================================================ */
+
+/* ---- Workload detail substatus + image panel --------------------------- */
+.wl-substatus {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    flex-wrap: wrap;
+    margin-top: var(--space-2-5);
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+}
+
+.wl-substatus .mono {
+    color: var(--fg);
+}
+
+.updnote {
+    margin-top: var(--space-3-5);
+    padding: var(--space-3) var(--space-3-5);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.updnote .us {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+}
+
+.updnote .um {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    line-height: 1.5;
+}
+
+.rel-list {
+    margin-top: var(--space-2-5);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+    align-items: center;
+}
+
+.rel-chip {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-muted);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-2);
+}
+
+.modal .scope, .scope {
+    line-height: 1.5;
+}
+
+.detail-grid .scope {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+/* ---- Resource panel · consumers list ----------------------------------- */
+/* Answers “what breaks if I remove this” before Remove is reached. Rows are
+   navigational (they open the workload), so they get the .rowlink affordance. */
+.rescon {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.rescon-h {
+    padding: var(--space-3) var(--space-4);
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.rescon-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: var(--space-3) var(--space-4);
+    cursor: pointer;
+    color: var(--fg);
+    font: inherit;
+}
+
+.rescon-row:hover {
+    background: var(--surface-1);
+}
+
+.rescon-row .nm {
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
+}
+
+.rescon-row .ty {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+}
+
+.rescon-row .how {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.rescon-row .nd {
+    margin-left: auto;
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+    white-space: nowrap;
+}
+
+.rescon-f {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+}
+
+.rescon-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-5);
+    color: var(--ok-fg);
+}
+
+.rescon-empty .t {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    color: var(--fg);
+}
+
+.rescon-empty .m {
+    margin-top: var(--space-1-5);
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+}
+
+/* ---- Resources ---------------------------------------------------------- */
+/* Images table: digest evidence + check freshness. Running is always known
+   (read from the node); remote is the registry's answer, absent when policy
+   skipped the check or the check failed. Diff tone comes from the same warn
+   triad as forensics.css .hash.diff, at table density (no chip). */
+.imgtbl .dg {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+    white-space: nowrap;
+}
+
+.imgtbl .dg.diff {
+    color: var(--warn-fg);
+}
+
+.imgtbl .dg.none {
+    color: var(--fg-faint);
+}
+
+/* Platform rides under the reference rather than taking a 13th column — the
+   product table surfaces it through multi-arch row expansion. */
+.imgtbl .im-plat {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-nano);
+    color: var(--fg-faint);
+}
+
+.imgtbl .lc {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    white-space: nowrap;
+}
+
+.imgtbl .lc.fail {
+    color: var(--danger-fg);
+}
+
+.imgtbl .lc.none {
+    color: var(--fg-faint);
+}
+
+/* Failure class — the kind of registry answer, in the registry's own vocabulary
+   (auth, rate_limited, …). A label, not a verdict: the Update badge carries that. */
+.imgtbl .failure-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-micro);
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+    white-space: nowrap;
+}
+
+.imgtbl .iconact.is-running {
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+.imgtbl .iconact.is-done {
+    color: var(--ok-fg);
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    pointer-events: none;
+}
+
+.res-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    background: var(--surface-1);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.safe {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-caption);
+}
+
+.safe.yes {
+    color: var(--ok-fg);
+}
+
+.safe.no {
+    color: var(--fg-subtle);
+}
+
+/* Consumer inventory can fail to establish either answer: stale, incomplete, offline or degraded
+   agent inventory reports unknown, never safe (resources.md, data-model.md). It gets its own
+   colour so it cannot be mistaken for either of the two decided states. */
+.safe.unknown {
+    color: var(--warn-fg);
+}
+
+/* ---- Settings ----------------------------------------------------------- */
+.settings-grid {
+    display: grid;
+    /* minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr) and so cannot
+       shrink below the panel's min-content. Any section holding a wide table
+       then pushed the panel past the grid and leaked horizontal overflow onto
+       the page, which also defeated .tbl-wrap's own overflow-x: auto because
+       the wrap was never the constrained box. */
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: var(--space-4-5);
+    align-items: start;
+}
+
+.settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+}
+
+.set-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    height: 34px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--fg-muted);
+    background: none;
+    border: 1px solid transparent;
+    text-align: left;
+}
+
+.set-item:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+}
+
+.set-item.active {
+    background: var(--surface-2);
+    color: var(--fg);
+    border-color: var(--border-subtle);
+}
+
+/* Panel height is content-driven — it grows and shrinks with the active
+   section. Empty states supply their own vertical rhythm via .empty padding. */
+.settings-panel {
+    align-self: start;
+}
+
+/* Section header — every section body opens with a title + description and an
+   optional right-aligned primary action, so sections read consistently no
+   matter how much (or how little) content follows. */
+.set-sechead {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3-5);
+    margin-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-sechead .h {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+}
+
+.set-sechead .d {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    line-height: 1.5;
+    max-width: 60ch;
+}
+
+.set-sechead .right {
+    margin-left: auto;
+    flex: none;
+}
+
+/* Read-only chip row (e.g. roles allowed to open terminals). */
+.set-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+}
+
+.set-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 26px;
+    padding: 0 var(--space-2-5);
+    border-radius: var(--radius-sm);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+}
+
+.set-chip .mono {
+    font-family: var(--font-mono);
+}
+
+/* In-panel empty state — sits INSIDE the settings card, never a nested card. */
+.set-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-2-5);
+    padding: var(--space-10) var(--space-6);
+}
+
+.set-empty .eg {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-subtle);
+}
+
+.set-empty .et {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    color: var(--fg);
+}
+
+.set-empty .em {
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+    max-width: 420px;
+    line-height: 1.55;
+}
+
+.set-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-row:first-child {
+    padding-top: var(--space-3-5);
+}
+
+.set-row:last-child {
+    border-bottom: none;
+    padding-bottom: var(--space-1);
+}
+
+.set-row > div:first-child {
+    flex: 1;
+}
+
+.set-label {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+}
+
+.set-help {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    line-height: 1.5;
+}
+
+.seg {
+    display: inline-flex;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--surface-1);
+}
+
+.seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 32px;
+    padding: 0 var(--space-3-5);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    background: none;
+    border: none;
+    color: var(--fg-muted);
+    border-right: 1px solid var(--border-subtle);
+}
+
+.seg-btn:last-child {
+    border-right: none;
+}
+
+.seg-btn.on {
+    background: var(--primary-bg);
+    color: var(--primary);
+}
+
+.switch {
+    width: 42px;
+    height: 24px;
+    border-radius: var(--radius-full);
+    background: var(--surface-4);
+    border: 1px solid var(--border-default);
+    position: relative;
+    transition: background var(--dur-fast);
+}
+
+.switch .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--fg-subtle);
+    transition: transform var(--dur-fast), background var(--dur-fast);
+}
+
+.switch.on {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.switch.on .knob {
+    transform: translateX(18px);
+    background: var(--fg-on-solid);
+}
+
+/* ---- Command palette ---------------------------------------------------- */
+.palette {
+    position: relative;
+    z-index: calc(var(--z-overlay) + 1);
+    width: 560px;
+    max-width: 92vw;
+    margin-top: 12vh;
+    align-self: flex-start;
+    background: var(--surface-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-pop);
+    overflow: hidden;
+    transform: translateY(-6px);
+    opacity: 0;
+    animation: pop var(--dur-base) var(--ease-out) forwards;
+}
+
+.pal-input {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    padding: var(--space-3-5) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+    transition: border-color var(--dur-fast);
+}
+
+.pal-input:focus-within {
+    border-bottom-color: var(--primary);
+}
+
+.pal-input input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-size: var(--text-md);
+}
+
+.pal-input .kbd {
+    font-family: var(--font-mono);
+    font-size: var(--text-nano);
+    color: var(--fg-faint);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+}
+
+.pal-list {
+    max-height: 56vh;
+    overflow: auto;
+    padding: var(--space-1-5);
+}
+
+.pal-group {
+    margin-bottom: var(--space-1);
+}
+
+.pal-gh {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    padding: var(--space-2) var(--space-2-5) var(--space-1);
+}
+
+.pal-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    height: 36px;
+    padding: 0 var(--space-2-5);
+    border-radius: var(--radius-md);
+    background: none;
+    border: none;
+    color: var(--fg);
+    font-size: var(--text-sm);
+    text-align: left;
+}
+
+.pal-item .pl {
+    flex: 1;
+}
+
+.pal-item .ph {
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+}
+
+.pal-item .pd {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-micro);
+    color: var(--warn-fg);
+}
+
+.pal-item.active, .pal-item:hover {
+    background: var(--primary-bg);
+    color: var(--primary);
+}
+
+.pal-item.active .ph {
+    color: var(--primary);
+}
+
+.pal-empty {
+    padding: var(--space-6);
+    text-align: center;
+    color: var(--fg-subtle);
+    font-size: var(--text-sm);
+}
+
+.pal-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2-5) var(--space-3-5);
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+/* ---- Dangerous-action preflight block — canonical in dialog.css --------- */
+
+/* ---- Added in v2 review pass ------------------------------------------- */
+/* Horizontal scroll safety so wide tables never clip the Actions column on
+   narrow viewports (review 3.4 / 6.1). The Actions column is pinned right; its
+   left-edge shadow is a single flat gradient strip (same on every row, no
+   per-cell radius gaps) and only appears while the table can still scroll. */
+.tbl-wrap {
+    overflow-x: auto;
+}
+
+.tbl th.col-actions, .tbl td.col-actions {
+    position: sticky;
+    right: 0;
+    background: var(--surface-2);
+}
+
+.tbl tbody tr.rowlink:hover td.col-actions {
+    background: var(--surface-1);
+}
+
+.tbl th.col-actions {
+    z-index: 3;
+}
+
+.tbl td.col-actions, .tbl th.col-actions {
+    position: sticky;
+    right: 0;
+}
+
+/* Flat gradient on the pinned column's left edge; extends 1px past the row
+   border (top/bottom) so adjacent rows form one continuous vertical strip. */
+.tbl-wrap.show-pin-shadow td.col-actions::before,
+.tbl-wrap.show-pin-shadow th.col-actions::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -14px;
+    width: 14px;
+    background: var(--edge-shadow);
+    pointer-events: none;
+}
+
+/* Overflow (⋯) dropdown menu */
+.ovf {
+    position: relative;
+    display: inline-flex;
+}
+
+.ovf-menu {
+    position: absolute;
+    top: calc(100% + var(--space-1-5));
+    right: 0;
+    z-index: var(--z-popover);
+    min-width: 210px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-pop);
+    padding: var(--space-1-5);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    transform-origin: top right;
+    animation: pop var(--dur-fast) var(--ease-out);
+}
+
+.ovf-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    height: 32px;
+    padding: 0 var(--space-2-5);
+    width: 100%;
+    border: none;
+    background: none;
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.ovf-item:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.ovf-item.danger {
+    color: var(--danger-fg);
+}
+
+.ovf-item.danger:hover {
+    background: var(--danger-bg);
+}
+
+.ovf-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.ovf-item:disabled:hover {
+    background: none;
+}
+
+.ovf-item .ovf-hint {
+    margin-left: auto;
+    font-size: var(--text-micro);
+    font-family: var(--font-cond);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.ovf-sep {
+    height: 1px;
+    background: var(--border-subtle);
+    margin: var(--space-1) var(--space-1-5);
+}
+
+.ovf-item .ovf-check {
+    margin-left: auto;
+    display: inline-flex;
+    width: 16px;
+    justify-content: center;
+    color: var(--primary);
+}
+
+/* Filter-chip value menu — anchored under the chip's left edge, scrolls when a
+   facet has many values (nodes, targets). */
+.fc-menu {
+    transform-origin: top left;
+    min-width: 0;
+    width: max-content;
+    max-width: 320px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.fc-menu .ovf-item .fc-n {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-faint);
+}
+
+.fc-menu .ovf-item .fc-n + .ovf-check {
+    margin-left: var(--space-2);
+}
+
+/* Top-bar omni search: two shortcut hints (/ and ⌘K) grouped at the right. */
+.kbd-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+}
+
+.kbd-group .kbd {
+    margin-left: 0;
+}
+
+/* Maintenance run outcome — schedule state and run result stay distinct (9.1). */
+.run-outcome {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-family: var(--font-cond);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+}
+
+.run-outcome.ok {
+    color: var(--ok-fg);
+}
+
+.run-outcome.warn {
+    color: var(--warn-fg);
+}
+
+.run-outcome.danger {
+    color: var(--danger-fg);
+}
+
+.run-outcome.muted {
+    color: var(--fg-subtle);
+}
+
+/* Prune preview — volumes are opt-in (excluded by default, review 8.3). */
+.prune .pc.optin {
+    opacity: 0.6;
+    border-style: dashed;
+}
+
+.pc-opt {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-bold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--warn-fg);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius-xs);
+    padding: 0 var(--space-1);
+    margin-left: var(--space-1-5);
+    vertical-align: middle;
+}
+
+/* Config/secret label chips */
+.label-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 var(--space-1-5);
+    margin: 1px var(--space-1) 1px 0;
+    font-size: var(--text-micro);
+    border-radius: var(--radius-xs);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    color: var(--fg-muted);
+}

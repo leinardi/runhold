@@ -1,0 +1,26 @@
+<!-- @dsCard group="Detail layout" height=150 subtitle="Labels, or env-var names with values redacted" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{className:'pv-col'},h(NS.ChipList,{items:{"com.docker.stack.namespace":"edge","traefik.enable":"true","runhold.group":"edge","runhold.description":"Public entrypoint — TLS termination and routing"},kind:'label'}),
+  h(NS.ChipList,{items:["TRAEFIK_API_DASHBOARD","TRAEFIK_LOG_LEVEL","CF_DNS_API_TOKEN"],redacted:true}),
+  h(NS.ChipList,{items:[],empty:'No labels.'})));
+</script>
+</body>
+</html>

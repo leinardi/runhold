@@ -1,0 +1,24 @@
+<!-- @dsCard group="Cards" height=330 subtitle="The primary workload unit — cards in a grid everywhere" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: auto; }
+  body { padding: var(--space-6); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5); }
+  .pv-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+  .pv-lbl { font-family: var(--font-cond); font-weight: var(--weight-semibold); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--fg-subtle); }
+  
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<script>
+  const NS = window.RunholdDesignSystem_2aa18d;
+  const h = React.createElement;
+  const render = (el) => ReactDOM.createRoot(document.getElementById('pv')).render(el);
+  render(h('div',{className:'wl-grid',style:{display:'grid',gridTemplateColumns:'repeat(2, minmax(300px, 1fr))',gap:'var(--space-3-5)',maxWidth:780}},h(NS.WorkloadCard,{w:{"serviceId":"x7k2p9d4m1qa","stack":"edge","mode":"replicated","constraints":["node.role == worker","node.labels.tier == edge"],"ports":[{"published":80,"target":80,"proto":"tcp"},{"published":443,"target":443,"proto":"tcp"}],"networks":["ingress","edge_proxy"],"mounts":[{"type":"bind","src":"/var/run/docker.sock","dest":"/var/run/docker.sock","ro":true},{"type":"volume","src":"traefik_acme","dest":"/acme","ro":false}],"envNames":["TRAEFIK_API_DASHBOARD","TRAEFIK_LOG_LEVEL","CF_DNS_API_TOKEN"],"labels":{"com.docker.stack.namespace":"edge","traefik.enable":"true","runhold.group":"edge","runhold.description":"Public entrypoint — TLS termination and routing"},"configs":["traefik_static"],"secrets":["cf_dns_token"],"imageId":"sha256:a91e7c…","platform":"linux/amd64","created":"2026-04-02","logDriver":"json-file","logsAvailable":true,"flags":["rollback-detected"],"cpu":0.143,"mem":"98 MiB","lastAction":"restarted 14m ago","id":"traefik","type":"Swarm","status":"running","update":"available","image":"dhi.io/traefik:3","replicas":[2,2],"nodes":["castor","pollux"],"declared":"sha256:8be4471aa…d9c2","running":"sha256:e21097bb4…44a8","remote":"sha256:7af3320dd…11ac","forensics":{"declaredRef":"dhi.io/traefik:3","resolvedDigest":"sha256:e21097bb4…44a8","previousImage":"sha256:8be4471aa…d9c2","updateState":"rollback completed","updateMsg":"Update paused after task failures, then rolled back to the previous spec","lastStart":"2026-05-31 13:46:02 UTC","lastEnd":"2026-05-31 13:47:51 UTC","rollback":true,"rollbackPhase":"completed","failures":[{"task":"traefik.2","node":"pollux","reason":"task rejected · health check failed"}]}},onOpenWorkload:()=>{},onLogs:()=>{},onTerminal:()=>{},onInspect:()=>{},onRestart:()=>{},onRefresh:()=>{},onMore:()=>{},onForceRefresh:()=>{},onStop:()=>{},onCopy:()=>{}}),h(NS.WorkloadCard,{w:{"serviceId":"r3d1s5c9a2ch","stack":"core","mode":"replicated","constraints":[],"ports":[],"networks":["core_default"],"mounts":[{"type":"volume","src":"redis_data","dest":"/data","ro":false}],"envNames":["REDIS_MAXMEMORY"],"labels":{"com.docker.stack.namespace":"core"},"configs":[],"secrets":[],"imageId":"sha256:c4e881…","platform":"linux/amd64","created":"2026-01-04","logDriver":"json-file","logsAvailable":true,"flags":["agent-offline"],"cpu":0,"mem":"—","lastAction":"task failed 2m ago","id":"redis-cache","release":{"status":"major-available","runningTag":"7.2","latestMajor":"7.4","candidates":[{"tag":"7.4","kind":"major"}],"policySource":"default"},"type":"Swarm","status":"failed","update":"major","major":["7.2","7.4"],"image":"redis:7.2","replicas":[0,1],"nodes":["helios"],"declared":"sha256:c4e8810ff…2a31","running":"—","stale":true,"lastSeen":"6m ago","health":"task exited · OOMKilled","forensics":{"declaredRef":"redis:7.2","resolvedDigest":"—","previousImage":"—","updateState":"failed","updateMsg":"Task exited before reaching running state","lastStart":"2026-06-03 13:58:11 UTC","lastEnd":"2026-06-03 13:58:13 UTC","rollback":false,"rollbackPhase":null,"failures":[{"task":"redis-cache.1","node":"helios","reason":"task exited · OOMKilled"}]}},onOpenWorkload:()=>{},onLogs:()=>{},onTerminal:()=>{},onInspect:()=>{},onRestart:()=>{},onRefresh:()=>{},onMore:()=>{},onForceRefresh:()=>{},onStop:()=>{},onCopy:()=>{}})));
+</script>
+</body>
+</html>

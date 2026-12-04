@@ -1,0 +1,284 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+/* ============================================================================
+   Runhold Design System — components/styles/cards.css
+   Fluid card grids: workload, container and node cards.
+   ============================================================================ */
+
+/* ============================================================================
+   FLUID CARD GRIDS — Workloads / Containers / Nodes render as cards, not rows.
+   A workload/container/node carries more than a single scannable row can hold
+   (status + condition badges, full image ref, update policy, placement, an action
+   bar) and the old tables h-scrolled below a laptop. The grid uses auto-fill +
+   minmax so it reflows from a multi-column wall on desktop down to one column on
+   a phone with no breakpoints of its own (viewports.md § Tables → Cards).
+   ============================================================================ */
+.cardgrid {
+    display: grid;
+    gap: var(--space-3-5);
+    grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+}
+
+.cardgrid.narrow {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+/* Shared card shell — same surface/border vocabulary as .card, made interactive. */
+.wcard, .ncard, .ccard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    text-align: left;
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: var(--space-3-5) var(--space-4) var(--space-3);
+    min-width: 0;
+    transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
+}
+
+.wcard:hover, .ncard:hover, .ccard:hover {
+    cursor: pointer;
+    border-color: var(--border-default);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-1px);
+}
+
+/* Card header — icon tile, name + sub, trailing chip/badge */
+.wcard-h, .ncard-h, .ccard-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.wcard-h .si, .ncard-h .si {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: var(--radius-md);
+    background: var(--surface-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-subtle);
+}
+
+.wcard-id, .ncard-id, .ccard-id {
+    flex: 1;
+    min-width: 0;
+}
+
+.wcard-id .nm, .ncard-id .nm {
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-md);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* Project breadcrumb on the workload name line — recessive prefix, so the
+   workload name stays the primary identifier. Capped so a long project can
+   never squeeze the name out. */
+.wcard-id .nm .proj {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 45%;
+    color: var(--fg-subtle);
+    font-weight: var(--weight-regular);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wcard-id .nm .psep {
+    color: var(--fg-faint);
+    margin-left: var(--space-1-5);
+}
+
+.wcard-id .nm .nmt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ccard-id .nm {
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+
+.wcard-id .sub, .ncard-id .sub {
+    font-size: var(--text-caption);
+    margin-top: var(--space-0-5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ccard-id .sub {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wcard-h .typechip, .ccard-h .typechip {
+    flex: none;
+}
+
+.ncard-id .leadtag {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-subtle);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+}
+
+/* Status / badge row — kept above the fold on every card */
+.wcard-status, .ccard-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* Field list (label : value) */
+.wcard-fields {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-3-5);
+    align-items: center;
+}
+
+.wcard-fields .fk {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.wcard-fields .fv {
+    font-size: var(--text-sm);
+    min-width: 0;
+}
+
+.wcard-fields .fv.img {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+    overflow-wrap: anywhere;
+}
+
+.wcard-fields .nodechips {
+    flex-wrap: wrap;
+}
+
+/* Card footer action bar */
+.wcard-foot, .ncard-foot, .ccard-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.wcard-foot .qa, .ccard-foot .qa, .ncard-foot .qa {
+    justify-content: flex-start;
+    gap: var(--space-1-5);
+    flex-wrap: wrap;
+}
+
+.wcard-foot .btn.primary, .wcard-foot .has-tip {
+    margin-left: auto;
+}
+
+/* Touch-friendly card action button (≥36px) — canonical definition lives in
+   badges.css with the rest of the quick-action vocabulary. */
+
+/* Node card disk gauge — used segment then reclaimable segment, side by side */
+.ncard-disk .bar-row {
+    margin-top: 0;
+    gap: var(--space-1-5);
+}
+
+.ncard-disk .lab .mono {
+    white-space: nowrap;
+}
+
+.ncard .gauge {
+    display: flex;
+}
+
+.ncard .gauge i {
+    display: block;
+    height: 100%;
+}
+
+.ncard-disk .pressure-tag {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-bold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--warn-fg);
+    border: 1px solid var(--warn-border);
+    background: var(--warn-bg);
+    border-radius: var(--radius-xs);
+    padding: 0 var(--space-1-5);
+    margin-left: var(--space-2);
+}
+
+/* 2x2, not a wrapping row. Four stats never fit on one line at this grid's
+   300px track, so a flex row always orphaned the last one. The split is the
+   real grouping rather than cosmetic balance: top row is what is RUNNING here
+   (services, containers), bottom row is what the HOST has (vCPU, RAM). Fixed
+   columns also align the second item, and the arrangement is deterministic at
+   every width instead of reflowing 4 -> 3+1 -> 2+2. */
+.ncard-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+}
+
+.nstat {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+}
+
+.nstat b {
+    color: var(--fg);
+    font-weight: var(--weight-semibold);
+}

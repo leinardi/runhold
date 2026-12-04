@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command palette</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
+<link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
+<script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
+<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Modal" on-outside="{{v.onClose}}"><div class="palette" role="combobox" aria-expanded="true" aria-haspopup="listbox">
+		<div class="pal-input">
+			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="search" size="{{size17}}" class-name="faint"></x-import>
+			<input value="{{v.q}}" onChange="{{onChangeSetQTarget}}" onKeyDown="{{v.onKey}}" placeholder="Search workloads, nodes, resources · or type a command…" aria-label="Command palette" aria-controls="pal-list">
+			<span class="kbd">esc</span>
+		</div>
+		<div class="pal-list" id="pal-list" role="listbox">
+			<sc-if value="{{showFlatLength}}" hint-placeholder-val="{{true}}"><div class="pal-empty">No matches for “{{text}}”</div></sc-if>
+			<sc-for list="{{groupsItems}}" as="item" hint-placeholder-count="3"><div class="pal-group">
+					<div class="pal-gh">{{item.text}}</div>
+					<sc-for list="{{item.itemItems}}" as="item2" hint-placeholder-count="3"><button role="option" aria-selected="{{item2.ariaselected}}" class="{{item2.palItemClass}}" onClick="{{item2.onClickFire}}">
+							<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{item2.icon}}" size="{{item2.size15}}" class-name="faint"></x-import>
+							<span class="pl">{{item2.label2}}</span>
+							<sc-if value="{{item2.hint}}" hint-placeholder-val="{{true}}"><span class="ph mono">{{item2.hint2}}</span></sc-if>
+							<sc-if value="{{item2.danger}}" hint-placeholder-val="{{true}}"><span class="pd" title="Opens a confirmation before running"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="shield-alert" size="{{item2.size13}}"></x-import>confirm</span></sc-if>
+						</button></sc-for>
+				</div></sc-for>
+		</div>
+		<div class="pal-foot">
+			<span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+			<span><kbd>↵</kbd> select</span>
+			<span class="faint">Destructive commands open a confirmation — they never run on Enter.</span>
+		</div>
+	</div></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+var DS = window.RunholdDesignSystem_2aa18d;
+function __a(f) { try { return f(); } catch (e) { return undefined; } }
+function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
+function __c(f) { try { return !!f(); } catch (e) { return false; } }
+function __css(f, unitless) { try { var x = f(); return x == null || x === false ? '' : typeof x === 'number' && x !== 0 && !unitless ? x + 'px' : String(x); } catch (e) { return ''; } }
+// a list item keeps its own fields and gains the values its markup needs ($ holds a plain value)
+function __I(x, h) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, h) : Object.assign({ $: x }, h); }
+function __L(f, g) { var l; try { l = f(); } catch (e) { l = null; } return Array.isArray(l) ? l.map(g) : []; }
+const NAV = [{
+  id: "dashboard",
+  label: "Dashboard",
+  icon: "layout-dashboard",
+  chord: "d"
+}, {
+  id: "workloads",
+  label: "Workloads",
+  icon: "boxes",
+  chord: "w"
+}, {
+  id: "containers",
+  label: "Containers",
+  icon: "container",
+  chord: "c"
+}, {
+  id: "resources",
+  label: "Resources",
+  icon: "network",
+  chord: "r"
+}, {
+  id: "nodes",
+  label: "Nodes",
+  icon: "server",
+  chord: "n"
+}, {
+  id: "maintenance",
+  label: "Maintenance",
+  icon: "calendar-clock",
+  chord: "m"
+}, {
+  id: "activity",
+  label: "Activity",
+  icon: "history",
+  chord: "a"
+}, {
+  id: "settings",
+  label: "Settings",
+  icon: "settings",
+  chord: "s"
+}];
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.__vals();
+    const {
+      data,
+      onClose,
+      onNav,
+      onOpenWorkload,
+      onOpenNode,
+      onRestart,
+      onRefresh,
+      onRecheck,
+      onRunPrune,
+      cmds,
+      filtered,
+      groups,
+      flat,
+      fire,
+      onKey,
+      q,
+      setQ,
+      sel,
+      setSel
+    } = v;
+    return {
+      v,
+      size17: __a(() => 17),
+      onChangeSetQTarget: __a(() => e => {
+        setQ(e.target.value);
+        setSel(0);
+      }),
+      showFlatLength: __c(() => flat.length === 0),
+      text: __x(() => q),
+      groupsItems: __L(() => Object.entries(groups), ([g, items]) => {
+        return __I(null, {
+          text: __x(() => g),
+          itemItems: __L(() => items, c => {
+            // flat holds the visible items in group order: its index is the keyboard position.
+            const active = flat.indexOf(c) === sel;
+            return __I(c, {
+              ariaselected: __a(() => active),
+              palItemClass: __a(() => "pal-item" + (active ? " active" : "")),
+              onClickFire: __a(() => () => fire(c)),
+              size15: __a(() => 15),
+              label2: __x(() => c.label),
+              hint2: __x(() => c.hint),
+              size13: __a(() => 13)
+            });
+          })
+        });
+      })
+    };
+  }
+  __p(raw) {
+    const D = (() => {
+      const DL = window.DL;
+      const wl = DL.workloads.find(w => w.id === "traefik") || DL.workloads[0];
+      return {
+        data: Object.assign({}, DL),
+        workload: wl,
+        container: DL.containers.find(c => (c.name || c.id) === "traefik.1.x8d4f2") || DL.containers[0],
+        node: DL.nodes.find(n => n.id === "castor") || DL.nodes[0],
+        job: DL.maintenance.find(m => m.category === "scan") || DL.maintenance[0],
+        panel: {
+          service: wl,
+          mode: "logs"
+        },
+        runStates: {},
+        runState: "idle",
+        probeMode: "auto",
+        initialSection: "appearance",
+        theme: "dark",
+        reducedMotion: false,
+        density: "comfortable"
+      };
+    })();
+    const noop = function () {};
+    return new Proxy(raw || {}, {
+      get(t, k) {
+        const x = t[k];
+        if (x !== undefined && x !== null) return x;
+        if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(D, k)) return D[k];
+        if (typeof k === 'string' && /^on[A-Z]/.test(k)) return noop;
+        return x;
+      }
+    });
+  }
+  constructor(props) {
+    super(props);
+    props = this.__p(props);
+    const {
+      data,
+      onClose,
+      onNav,
+      onOpenWorkload,
+      onOpenNode,
+      onRestart,
+      onRefresh,
+      onRecheck,
+      onRunPrune
+    } = props;
+    this.state = {
+      q: "",
+      sel: 0
+    };
+  }
+  __set(k) {
+    return x => this.setState(s => ({
+      [k]: typeof x === "function" ? x(s[k]) : x
+    }));
+  }
+  componentDidMount() {
+    const input = document.querySelector(".pal-input input");
+    input && input.focus();
+  }
+  __vals() {
+    const {
+      data,
+      onClose,
+      onNav,
+      onOpenWorkload,
+      onOpenNode,
+      onRestart,
+      onRefresh,
+      onRecheck,
+      onRunPrune
+    } = this.__p(this.props);
+    const {
+      q,
+      sel
+    } = this.state;
+    const setQ = this.__set("q");
+    const setSel = this.__set("sel");
+    const cmds = [];
+    NAV.forEach(n => cmds.push({
+      group: "Go to",
+      icon: n.icon,
+      label: "Go to " + n.label,
+      run: () => onNav(n.id)
+    }));
+    cmds.push({
+      group: "Actions",
+      icon: "refresh-cw",
+      label: "Refresh images (re-check all)",
+      run: () => onRecheck()
+    });
+    data.workloads.forEach(w => {
+      cmds.push({
+        group: "Workloads",
+        icon: "box",
+        label: w.id,
+        hint: w.image,
+        run: () => onOpenWorkload(w.id)
+      });
+      cmds.push({
+        group: "Actions",
+        icon: "scroll-text",
+        label: `${w.id} logs`,
+        run: () => onOpenWorkload(w.id)
+      });
+      if (!w.stale) cmds.push({
+        group: "Actions",
+        icon: "rotate-cw",
+        label: `restart ${w.id}`,
+        danger: true,
+        run: () => onRestart(w)
+      });
+      if (w.update === "available") cmds.push({
+        group: "Actions",
+        icon: "refresh-cw",
+        label: `refresh digest ${w.id}`,
+        danger: true,
+        run: () => onRefresh(w)
+      });
+    });
+    data.nodes.forEach(n => {
+      cmds.push({
+        group: "Nodes",
+        icon: "server",
+        label: n.id,
+        hint: n.addr,
+        run: () => onOpenNode(n.id)
+      });
+      if (n.agent !== "offline") cmds.push({
+        group: "Actions",
+        icon: "trash-2",
+        label: `prune preview ${n.id}`,
+        danger: true,
+        run: () => onRunPrune(n)
+      });
+    });
+    const filtered = cmds.filter(c => !q || c.label.toLowerCase().includes(q.toLowerCase()) || (c.hint || "").toLowerCase().includes(q.toLowerCase())).slice(0, 9);
+    const groups = filtered.reduce((acc, c) => {
+      (acc[c.group] = acc[c.group] || []).push(c);
+      return acc;
+    }, {});
+    const flat = Object.values(groups).flat();
+    const fire = c => {
+      onClose();
+      setTimeout(() => c.run(), 0);
+    };
+    const onKey = e => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setSel(s => Math.min(s + 1, flat.length - 1));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setSel(s => Math.max(s - 1, 0));
+      } else if (e.key === "Enter" && flat[sel]) {
+        e.preventDefault();
+        fire(flat[sel]);
+      }
+    };
+    return {
+      data,
+      onClose,
+      onNav,
+      onOpenWorkload,
+      onOpenNode,
+      onRestart,
+      onRefresh,
+      onRecheck,
+      onRunPrune,
+      cmds,
+      filtered,
+      groups,
+      flat,
+      fire,
+      onKey,
+      q,
+      setQ,
+      sel,
+      setSel
+    };
+  }
+}
+</script>
+</body>
+</html>
