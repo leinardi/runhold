@@ -16,10 +16,10 @@
 body{margin:0}
 </style>
 </helmet>
-<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Modal" on-outside="{{v.onClose}}"><div class="palette" role="combobox" aria-expanded="true" aria-haspopup="listbox">
+<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Modal" on-outside="{{v.onClose}}"><div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
 		<div class="pal-input">
 			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="search" size="{{size17}}" class-name="faint"></x-import>
-			<input value="{{v.q}}" onChange="{{onChangeSetQTarget}}" onKeyDown="{{v.onKey}}" placeholder="Search workloads, nodes, resources · or type a command…" aria-label="Command palette" aria-controls="pal-list">
+			<input value="{{v.q}}" onChange="{{onChangeSetQTarget}}" onKeyDown="{{v.onKey}}" placeholder="Search workloads, nodes, resources · or type a command…" role="combobox" aria-expanded="true" aria-haspopup="listbox" aria-label="Search commands" aria-controls="pal-list">
 			<span class="kbd">esc</span>
 		</div>
 		<div class="pal-list" id="pal-list" role="listbox">
@@ -282,6 +282,13 @@ class Component extends DCLogic {
         run: () => onRunPrune(n)
       });
     });
+    /* The spec's group order, so an empty query shows entities before actions. */
+    const GROUP_ORDER = ["Go to", "Workloads", "Containers", "Nodes", "Resources", "Actions", "Recent events", "Maintenance"];
+    const rank = g => {
+      const i = GROUP_ORDER.indexOf(g);
+      return i < 0 ? GROUP_ORDER.length : i;
+    };
+    cmds.sort((a, b) => rank(a.group) - rank(b.group));
     const filtered = cmds.filter(c => !q || c.label.toLowerCase().includes(q.toLowerCase()) || (c.hint || "").toLowerCase().includes(q.toLowerCase())).slice(0, 9);
     const groups = filtered.reduce((acc, c) => {
       (acc[c.group] = acc[c.group] || []).push(c);
