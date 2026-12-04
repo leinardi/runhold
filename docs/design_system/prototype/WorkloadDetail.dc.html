@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
 <link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
 <script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
-<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+<script src="/_blob/8b6f14c5f8fbb12e685e56a19ba57d37"></script>
 </head>
 <body>
 <x-dc>
@@ -405,7 +405,7 @@ class Component extends DCLogic {
       tlItems: __L(() => tl, (e, i) => {
         return __I(e, {
           tlRowClass: __a(() => "tl-row " + e.kind),
-          text2: __x(() => e.t),
+          text2: __x(() => e.t.length > 8 ? e.t.slice(11) : e.t),
           text3: __x(() => e.text),
           src2: __x(() => e.src)
         });
@@ -469,7 +469,15 @@ class Component extends DCLogic {
     const instances = instancesOf(w, data);
     const tl = data.timeline[w.id];
     const acts = data.activity.filter(a => a.target === w.id).slice(0, 5);
-    const refreshRows = refreshHistoryOf(w);
+    /* The fixture carries the API's RefreshRun: t in UTC, failureDetail, full digests. */
+    const shortDigest = d => d && d.length > 20 ? d.slice(0, 16) + "…" + d.slice(-4) : d;
+    const refreshRows = refreshHistoryOf(w).map(r => r.t === undefined ? r : {
+      ...r,
+      started: new Date(r.t.replace(" ", "T") + ":00Z").toLocaleString(),
+      detail: r.failureDetail,
+      oldDigest: shortDigest(r.oldDigest),
+      newDigest: shortDigest(r.newDigest)
+    });
     const refreshTip = blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
     const signals = workloadSignals(w, {
       blocked,

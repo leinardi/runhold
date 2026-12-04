@@ -208,7 +208,7 @@ window.DL = (function() {
     ports: [], networks: [], mounts: [], envNames: [], labels: {},
     configs: [], secrets: [], imageId: "—", platform: "linux/amd64",
     created: "—", logDriver: "json-file", logsAvailable: true,
-    flags: [], cpu: 0, mem: "—", lastAction: "—"
+    flags: [], cpu: 0, mem: "—", lastAction: "—", refreshHistory: []
   }, o);
 
   const workloads = [
@@ -254,7 +254,22 @@ window.DL = (function() {
         updateState: "rollback completed", updateMsg: "Update paused after task failures, then rolled back to the previous spec",
         lastStart: "2026-05-31 13:46:02 UTC", lastEnd: "2026-05-31 13:47:51 UTC", rollback: true, rollbackPhase: "completed",
         failures: [{ task: "traefik.2", node: "pollux", reason: "task rejected · health check failed" }]
-      }
+      },
+      /* Digest refresh runs against this service, newest first — the shape of GET
+         /api/services/{id}/refresh-history (RefreshRun). The 14:01 run is the activity row of the
+         same time; t is UTC. */
+      refreshHistory: [
+        {
+          t: "2026-06-03 14:01", outcome: "applied", actor: "roberto",
+          oldDigest: "sha256:8be4d1b1a31cbb1bb9b34a4d1f8a8e3d2c0b9a87665544332211ffeeddccbbaa",
+          newDigest: "sha256:e2109b0d3c4a5f6e7d8c9b0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e"
+        },
+        { t: "2026-06-03 02:00", outcome: "skipped", actor: "scheduler" },
+        {
+          t: "2026-06-02 02:00", outcome: "failed", actor: "scheduler",
+          failureDetail: "dial tcp: lookup dhi.io: i/o timeout"
+        }
+      ]
     }),
     wl({
       id: "prometheus",
@@ -286,7 +301,11 @@ window.DL = (function() {
         ro: true
       }],
       envNames: ["TZ"],
-      labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+      // The runhold.* labels its container declares, lifted onto the workload as the server does.
+      labels: {
+        "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus",
+        "runhold.group": "observability", "runhold.description": "Metrics store for the cluster dashboards"
+      }
     }),
     wl({
       id: "qbittorrent",
@@ -316,8 +335,7 @@ window.DL = (function() {
         src: "downloads",
         dest: "/downloads",
         ro: false
-      }],
-      releases: ["5.1.5 available", "5.2.0 available"]
+      }]
     }),
     wl({
       id: "jellyfin", type: "Compose", status: "running", update: "available", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
@@ -344,7 +362,8 @@ window.DL = (function() {
       },
       type: "Swarm",
       status: "running",
-      update: "current",
+      update: "major",
+      major: ["16.2", "17.0"],
       image: "postgres:16.2",
       replicas: [1, 1],
       nodes: ["castor"],
@@ -433,7 +452,7 @@ window.DL = (function() {
       labels: { "com.docker.compose.project": "messaging", "com.docker.compose.service": "rabbitmq" }
     }),
     wl({
-      id: "speedtest",
+      id: "open-speed-test",
       release: { status: "scheme-not-understood", runningTag: "latest", candidates: [], policySource: "default" },
       type: "Standalone",
       status: "running",
@@ -501,7 +520,7 @@ window.DL = (function() {
       update: "available",
       image: "ghcr.io/acme/payments:4",
       replicas: [1, 2],
-      nodes: ["castor", "pollux"],
+      nodes: ["castor"],
       declared: "sha256:b7790aa12…3f4d",
       running: "sha256:c2218bd55…8a01",
       remote: "sha256:e90fa1c77…22bd",
@@ -777,7 +796,7 @@ window.DL = (function() {
         slot: "backup-runner.1",
         taskId: "b1k2u3",
         node: "castor",
-        desired: "shutdown",
+        desired: "complete",
         state: "complete",
         since: "1h",
         digest: "sha256:3ab77c01e…9d22",
@@ -842,8 +861,8 @@ window.DL = (function() {
       taskId: "z9d4f2a1",
       slot: "traefik.1",
       restartCount: 0,
-      created: "2026-05-31 13:46:02",
-      started: "2026-05-31 13:46:05",
+      created: "2026-06-03 13:50:02",
+      started: "2026-06-03 13:50:05",
       imageId: "sha256:a91e7c…",
       repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
       platform: "linux/amd64",
@@ -881,8 +900,8 @@ window.DL = (function() {
       taskId: "k1m9c7b3",
       slot: "traefik.2",
       restartCount: 1,
-      created: "2026-05-31 13:46:02",
-      started: "2026-05-31 13:47:51",
+      created: "2026-06-03 13:49:02",
+      started: "2026-06-03 13:50:51",
       imageId: "sha256:a91e7c…",
       repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
       platform: "linux/amd64",
@@ -1021,6 +1040,7 @@ window.DL = (function() {
       desiredState: "running",
       restartCount: 4,
       exitCode: 137,
+      oomKilled: true,
       taskErr: "task: non-zero exit (137) · OOMKilled",
       created: "2026-06-03 13:50:11",
       started: "2026-06-03 13:51:00",
@@ -1075,7 +1095,7 @@ window.DL = (function() {
       name: "open-speed-test",
       shortId: "1c0ab771177d",
       fullId: "1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c",
-      workload: "speedtest",
+      workload: "open-speed-test",
       owner: "Standalone container",
       node: "castor",
       state: "running",
@@ -1083,8 +1103,8 @@ window.DL = (function() {
       image: "openspeedtest/latest",
       since: "9d",
       restartCount: 0,
-      created: "2026-05-31 08:00:00",
-      started: "2026-05-31 08:00:02",
+      created: "2026-05-25 08:00:00",
+      started: "2026-05-25 08:00:02",
       imageId: "sha256:1c0ab7…",
       repoDigests: ["openspeedtest@sha256:1c0ab7711…77de"],
       networks: [{ name: "bridge", ip: "172.17.0.6" }],
@@ -1138,7 +1158,7 @@ window.DL = (function() {
       workload: "api-gateway",
       owner: "Swarm service",
       node: "pollux",
-      state: "starting",
+      state: "running",
       health: "starting",
       image: "ghcr.io/acme/gateway:1.8",
       since: "38s",
@@ -1146,8 +1166,8 @@ window.DL = (function() {
       slot: "api-gateway.2",
       desiredState: "running",
       restartCount: 0,
-      created: "2026-06-03 14:00:31",
-      started: "2026-06-03 14:00:33",
+      created: "2026-06-03 14:04:20",
+      started: "2026-06-03 14:04:22",
       imageId: "sha256:0a44ee…",
       repoDigests: ["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],
       networks: [{ name: "ingress", ip: "10.0.9.9" }, { name: "edge_proxy", ip: "172.18.0.9" }],
@@ -1177,8 +1197,8 @@ window.DL = (function() {
       taskId: "p1d2e3",
       slot: "payments.1",
       restartCount: 0,
-      created: "2026-06-03 13:55:10",
-      started: "2026-06-03 13:55:13",
+      created: "2026-06-03 13:59:10",
+      started: "2026-06-03 13:59:13",
       imageId: "sha256:c2218b…",
       repoDigests: ["ghcr.io/acme/payments@sha256:c2218bd55…8a01"],
       networks: [{ name: "core_default", ip: "10.0.7.20" }],
@@ -1298,13 +1318,13 @@ window.DL = (function() {
       workload: "backup-runner",
       owner: "Swarm service",
       node: "castor",
-      state: "complete",
+      state: "exited",
       health: null,
       image: "ghcr.io/acme/backup:2.1",
       since: "1h",
       taskId: "b1k2u3",
       slot: "backup-runner.1",
-      desiredState: "shutdown",
+      desiredState: "complete",
       restartCount: 0,
       exitCode: 0,
       created: "2026-06-03 13:00:00",
@@ -1376,21 +1396,21 @@ window.DL = (function() {
       { name: "pg_backup_2025", driver: "local", mountpoint: "/var/lib/docker/volumes/pg_backup_2025/_data", lastUsed: "212d ago", protected: true }
     ],
     configs: [
-      { name: "traefik_static", created: "12d ago", labels: ["com.docker.stack.namespace=edge"] },
-      { name: "gateway_routes", created: "34d ago", labels: ["com.docker.stack.namespace=edge"] },
-      { name: "promtail_legacy", created: "210d ago", labels: [] }
+      { name: "traefik_static", created: "2026-05-22", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "gateway_routes", created: "2026-04-30", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "promtail_legacy", created: "2025-11-05", labels: [] }
     ],
     /* Every secret a workload declares has a row here, so the derived "Used by
        services" count and the consumers panel describe the same cluster the
        workload list does. `smtp_password` is declared by nothing on purpose — it
        is the unused, safe-to-remove case. */
     secrets: [
-      { name: "pg_password", created: "30d ago" },
-      { name: "cf_dns_token", created: "30d ago" },
-      { name: "registry_token", created: "30d ago" },
-      { name: "pay_webhook_secret", created: "62d ago" },
-      { name: "vault_unseal_key", created: "150d ago" },
-      { name: "smtp_password", created: "30d ago" }
+      { name: "pg_password", created: "2026-05-04", labels: ["com.docker.stack.namespace=core"] },
+      { name: "cf_dns_token", created: "2026-05-04" },
+      { name: "registry_token", created: "2026-05-04" },
+      { name: "pay_webhook_secret", created: "2026-04-02" },
+      { name: "vault_unseal_key", created: "2026-01-04" },
+      { name: "smtp_password", created: "2026-05-04" }
     ],
     /* `running` is the digest the node actually runs (known locally, always
        present); `remote` is what the reference resolves to at the registry — it
@@ -1401,13 +1421,13 @@ window.DL = (function() {
     images: [
       {
         ref: "dhi.io/traefik:3", registry: "dhi.io", running: "sha256:e21097bb4…44a8", remote: "sha256:7c1d40a9f…b0e2",
-        lastChecked: "4m ago", checkedAgo: 4, size: "184 MB", platform: "linux/amd64", update: "available",
+        lastChecked: "4m ago", checkedAgo: 4, size: "184.0 MB", platform: "linux/amd64", update: "available",
         policy: "Auto-refresh", policySource: "config",
         release: { status: "none", runningTag: "3", candidates: [], policySource: "config" }
       },
       {
         ref: "redis:7.2", registry: "docker.io", running: "sha256:c4e8810ff…2a31", remote: "sha256:c4e8810ff…2a31",
-        lastChecked: "4m ago", checkedAgo: 4, size: "41 MB", platform: "linux/amd64", update: "major", from: "7.2", to: "7.4",
+        lastChecked: "4m ago", checkedAgo: 4, size: "41.0 MB", platform: "linux/amd64", update: "major", from: "7.2", to: "7.4",
         policy: "Auto-refresh", policySource: "default",
         release: {
           status: "major-available", runningTag: "7.2", latestMajor: "7.4",
@@ -1416,7 +1436,7 @@ window.DL = (function() {
       },
       {
         ref: "postgres:16.2", registry: "docker.io", running: "sha256:5f0d7c93b…aa10", remote: "sha256:5f0d7c93b…aa10",
-        lastChecked: "4m ago", checkedAgo: 4, size: "438 MB", platform: "linux/amd64", update: "current",
+        lastChecked: "4m ago", checkedAgo: 4, size: "438.0 MB", platform: "linux/amd64", update: "major", from: "16.2", to: "17.0",
         policy: "Auto-refresh", policySource: "default",
         release: {
           status: "major-available", runningTag: "16.2", latestMajor: "17.0",
@@ -1431,7 +1451,7 @@ window.DL = (function() {
         lastChecked: "not checked",
         checkedAgo: null,
         checkNote: "Pinned tag — policy skips the registry check. Re-check anyway to see what the tag resolves to.",
-        size: "122 MB",
+        size: "122.0 MB",
         platform: "linux/amd64",
         update: "pinned",
         policy: "Pinned",
@@ -1446,7 +1466,7 @@ window.DL = (function() {
       {
         ref: "ghcr.io/acme/internal-api:2.4", registry: "ghcr.io/acme", running: "sha256:6612da09f…0c5e", remote: "—",
         lastChecked: "failed 6m ago", checkedAgo: 6, checkError: "401 — token expired for ghcr.io/acme",
-        size: "96 MB", platform: "linux/arm64", update: "registry-auth",
+        size: "96.0 MB", platform: "linux/arm64", update: "registry-auth",
         policy: "Auto-refresh", policySource: "default", failureClass: "auth",
         release: {
           status: "check-failed", runningTag: "2.4", candidates: [], policySource: "default",
@@ -1457,59 +1477,61 @@ window.DL = (function() {
   };
 
   /* Event timeline — merges Docker events, task state changes, Runhold
-     operations, notifications, and audit entries. `src` is the lane. */
-  /* Timeline rows. text is what this kit renders; the audit-lane rows also carry the structured
+     operations, notifications, and audit entries. `src` is the lane: a Runhold operation is an
+     audit row, as the product's endpoint files it. */
+  /* Timeline rows. text is what this kit renders, worded as the console's formatter writes the
+     structured fields (action, outcome, actor, node); the audit-lane rows also carry the structured
      fields the product's own endpoint returns — action, summary, node, result and outcome — so
      demo mode exercises the same client-side formatter the Activity list uses rather than showing
      a sentence nothing produces. */
   const timeline = {
     traefik: [
-      { t: "13:47:51", kind: "ok", src: "task", text: "Rollback completed · 2 tasks healthy on previous spec" },
-      { t: "13:47:20", kind: "danger", src: "event", text: "Rollback started" },
-      { t: "13:47:02", kind: "danger", src: "task", text: "Task traefik.2 rejected on pollux · health check failed" },
-      { t: "13:46:40", kind: "warn", src: "event", text: "Update paused · max failure ratio exceeded" },
-      { t: "13:46:02", kind: "info", src: "op", text: "Manual restart by roberto (rolling · 2 tasks)" },
+      { t: "2026-06-03 13:47:51", kind: "ok", src: "task", text: "Rollback completed · 2 tasks healthy on previous spec" },
+      { t: "2026-06-03 13:47:20", kind: "danger", src: "event", text: "Rollback started" },
+      { t: "2026-06-03 13:47:02", kind: "danger", src: "task", text: "Task traefik.2 rejected on pollux · health check failed" },
+      { t: "2026-06-03 13:46:40", kind: "warn", src: "event", text: "Update paused · max failure ratio exceeded" },
+      { t: "2026-06-03 13:46:02", kind: "info", src: "audit", text: "Manual restart by roberto (rolling · 2 tasks)" },
       {
-        t: "13:45:58", kind: "ok", src: "audit", text: "service.restart · roberto · rolling restart",
+        t: "2026-06-03 13:45:58", kind: "ok", src: "audit", text: "service restart · rolling restart · roberto · castor",
         action: "service.restart", summary: "roberto", node: "castor", result: "success",
         outcome: { kind: "lifecycle", lifecycle: { op: "restart", objectKind: "service", mode: "rolling" } }
       }
     ],
     "redis-cache": [
-      { t: "14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
-      { t: "13:54:02", kind: "warn", src: "notify", text: "Agent on helios offline · state may be stale" }
+      { t: "2026-06-03 14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
+      { t: "2026-06-03 13:54:02", kind: "warn", src: "notify", text: "Agent on helios offline · state may be stale" }
     ],
     "api-gateway": [
-      { t: "14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
-      { t: "14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
-      { t: "14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
+      { t: "2026-06-03 14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
+      { t: "2026-06-03 14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
+      { t: "2026-06-03 14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
       {
-        t: "14:00:29", kind: "ok", src: "audit",
-        text: "service.image_digest_refresh · scheduler · no change · digest current",
+        t: "2026-06-03 14:00:29", kind: "ok", src: "audit",
+        text: "service image digest refresh · no change · digest current · scheduler · castor",
         action: "service.image_digest_refresh", summary: "scheduler", node: "castor",
         result: "success", outcome: { kind: "digest", digest: { change: "unchanged" } }
       }
     ],
     payments: [
-      { t: "13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
-      { t: "13:55:48", kind: "danger", src: "task", text: "Task payments.2 failed on pollux · exit 1 · migrations error" },
-      { t: "13:55:10", kind: "info", src: "event", text: "Service update started" }
+      { t: "2026-06-03 13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
+      { t: "2026-06-03 13:55:48", kind: "danger", src: "task", text: "Task payments.2 failed on pollux · exit 1 · migrations error" },
+      { t: "2026-06-03 13:55:10", kind: "info", src: "event", text: "Service update started" }
     ],
     "internal-api": [
       {
         /* The refusal case: the row shows the phrase, and the raw error is not repeated beside
            it — the backend leaves it out of summary once there is an outcome. */
-        t: "08:00:12", kind: "info", src: "audit",
-        text: "refresh.skipped · scheduler · registry authentication failed",
+        t: "2026-06-03 08:00:12", kind: "info", src: "audit",
+        text: "refresh skipped · Refused before anything ran: registry authentication failed · scheduler · castor",
         action: "refresh.skipped", summary: "scheduler", node: "castor",
         result: "success",
         outcome: { kind: "reason", reason: { phase: "preflight", reason: "auth-failed" } }
       },
-      { t: "08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
+      { t: "2026-06-03 08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
     ],
     "backup-runner": [
-      { t: "13:04:41", kind: "ok", src: "task", text: "Job task completed · exit 0 · 1.2 GB written" },
-      { t: "13:00:05", kind: "info", src: "event", text: "Job started · run-to-completion mode" }
+      { t: "2026-06-03 13:04:41", kind: "ok", src: "task", text: "Job task completed · exit 0 · 1.2 GB written" },
+      { t: "2026-06-03 13:00:05", kind: "info", src: "event", text: "Job started · run-to-completion mode" }
     ]
   };
 
@@ -1521,55 +1543,62 @@ window.DL = (function() {
        history  : newest first; history[0] is the last run. Per-target results are
                   machine-truthful → monospace. Fixture coverage: a FAILED run
                   (registry auth), a PARTIALLY-SKIPPED run (pinned / monitor-only),
-                  and an OFFLINE-AGENT target (helios).
+                  and an OFFLINE-AGENT target (helios). A run's summary is the four
+                  counts its report carries — checked · refreshed · skipped · failed —
+                  and an up-to-date target counts as skipped.
        dryRun   : the precomputed preflight — names the blast radius before anything
                   runs and never implies IaC will change.
        runToast : what a manual "Run now" reports on completion in this kit. */
   const maintenance = [
     {
-      id: "image-check", category: "digest-refresh", name: "Nightly image digest refresh",
+      id: "image-check", category: "digest-refresh", name: "digest-refresh",
       schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
-      source: "ui", createdBy: "roberto", created: "2026-03-02",
-      registryAuth: { target: "internal-api", registry: "ghcr.io/acme", error: "401 Unauthorized · registry token expired" },
+      source: "file", configKey: "maintenance.digest_refresh",
+      /* The error is the image's own failed check: the console reads it off the Images record,
+         so there is one string for the registry's answer. */
+      registryAuth: {
+        target: "internal-api", registry: "ghcr.io/acme",
+        error: resources.images.find((im) => im.ref === "ghcr.io/acme/internal-api:2.4").checkError
+      },
       history: [
         {
           at: "2026-06-03 02:00", trigger: "scheduled", outcome: "fail", duration: "0:47",
-          summary: "42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable",
+          summary: "42 checked · 2 refreshed · 39 skipped · 1 failed",
           detail: "registry auth failed for internal-api",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" },
             { target: "payments", node: "pollux", result: "ok", detail: "refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01" },
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" },
-            { target: "internal-api", node: "castor", result: "fail", detail: "401 Unauthorized · registry token expired" },
-            { target: "redis-cache", node: "helios", result: "warn", detail: "skipped: agent offline at run time" }
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" },
+            { target: "internal-api", node: "castor", result: "fail", detail: "registry auth failed" },
+            { target: "redis-cache", node: "helios", result: "skip", detail: "skipped: agent offline at run time" }
           ],
           more: "36 more targets · digest current · no change"
         },
         {
           at: "2026-06-02 02:00", trigger: "scheduled", outcome: "ok", duration: "0:42",
-          summary: "42 checked · 1 refreshed · 2 skipped · 39 current",
+          summary: "42 checked · 1 refreshed · 41 skipped · 0 failed",
           detail: "partially skipped — pinned and monitor-only policies",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:31f09ca12…77b0 → sha256:8be4471aa…d9c2" },
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" }
           ],
           more: "39 more targets · digest current · no change"
         },
         {
           at: "2026-06-01 02:00", trigger: "scheduled", outcome: "ok", duration: "0:40",
-          summary: "42 checked · 0 refreshed · 2 skipped · 40 current", detail: "no change",
+          summary: "42 checked · 0 refreshed · 42 skipped · 0 failed", detail: "no change",
           targets: [
             { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
-            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+            { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only" }
           ],
           more: "40 more targets · digest current · no change"
         },
         {
           at: "2026-05-31 14:05", trigger: "manual · roberto", outcome: "ok", duration: "0:09",
-          summary: "1 checked · 1 refreshed", detail: "scoped to traefik",
+          summary: "1 checked · 1 refreshed · 0 skipped · 0 failed", detail: "scoped to traefik",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" }
           ]
@@ -1582,7 +1611,7 @@ window.DL = (function() {
           { target: "traefik", node: "castor", result: "would", detail: "sha256:e21097bb4…44a8 → sha256:7af3320dd…11ac" },
           { target: "payments", node: "pollux", result: "would", detail: "sha256:c2218bd55…8a01 → sha256:e90fa1c77…22bd" },
           { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4) — policy" },
-          { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only — policy" },
+          { target: "open-speed-test", node: "castor", result: "skip", detail: "skipped: monitor-only — policy" },
           { target: "internal-api", node: "castor", result: "fail", detail: "can’t check: 401 Unauthorized · registry token expired" },
           { target: "redis-cache", node: "helios", result: "warn", detail: "unreachable: agent offline · would be skipped" }
         ],
@@ -1600,14 +1629,14 @@ window.DL = (function() {
     },
 
     {
-      id: "image-scan", category: "scan", name: "Scan images (monitor-only)",
+      id: "image-scan", category: "scan", name: "image-scan",
       schedule: "Daily · 08:30 UTC", cron: "30 8 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 18h", nextAt: "2026-06-04 08:30 UTC",
-      source: "file", configSource: "/config/runhold.yaml",
+      source: "file", configKey: "maintenance.image_scan",
       history: [
         {
           at: "2026-06-03 08:31", trigger: "scheduled", outcome: "warn", duration: "0:12",
-          summary: "37 of 42 checked · 1 newer digest seen · 2 newer releases seen · 5 unreachable",
+          summary: "37 checked · 2 would refresh · 35 skipped · 0 failed",
           detail: "partial — helios unreachable; its workloads were skipped",
           targets: [
             { target: "traefik", node: "castor", result: "ok", detail: "newer digest published · reported only — a scan never acts" },
@@ -1619,7 +1648,7 @@ window.DL = (function() {
         },
         {
           at: "2026-06-02 08:30", trigger: "scheduled", outcome: "ok", duration: "0:11",
-          summary: "42 checked · 0 changes", detail: "no change (monitor-only)", targets: [],
+          summary: "42 checked · 0 would refresh · 42 skipped · 0 failed", detail: "no change (monitor-only)", targets: [],
           more: "42 targets · no change"
         }
       ],
@@ -1630,22 +1659,22 @@ window.DL = (function() {
     },
 
     {
-      id: "prune", category: "prune", name: "Weekly prune",
+      id: "prune", category: "prune", name: "prune",
       schedule: "Weekly · Sun 04:30 UTC", cron: "30 4 * * 0", scope: "All nodes", nodes: ["castor", "pollux", "rhea", "helios"],
       enabled: true, next: "in 4d", nextAt: "2026-06-07 04:30 UTC",
-      source: "ui", createdBy: "ada", created: "2026-01-12",
+      source: "file", configKey: "maintenance.prune",
       policy: { until: "168h", volumes: false, allImages: false },
       history: [
         {
-          at: "2026-06-03 04:30", age: "10h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
-          summary: "Prune failed on pollux", detail: "Docker daemon returned an I/O error",
+          at: "2026-06-03 04:30", age: "9h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
+          summary: "1 checked · 0 pruned · 0 skipped · 1 failed", detail: "Docker daemon returned an I/O error",
           targets: [
             { target: "pollux", node: "pollux", result: "fail", detail: "prune failed: input/output error" }
           ]
         },
         {
           at: "2026-05-31 04:30", trigger: "scheduled", outcome: "ok", duration: "1:07",
-          summary: "Reclaimed 1.84 GB · 12 containers · 31 images · helios skipped",
+          summary: "4 checked · 3 pruned · 0 skipped · 1 failed",
           detail: "helios skipped: agent offline",
           targets: [
             {
@@ -1661,7 +1690,7 @@ window.DL = (function() {
         },
         {
           at: "2026-05-24 04:30", trigger: "scheduled", outcome: "ok", duration: "0:58",
-          summary: "Reclaimed 0.92 GB · 9 containers · 17 images", detail: "all nodes pruned",
+          summary: "4 checked · 4 pruned · 0 skipped · 0 failed", detail: "all nodes pruned",
           targets: [
             { target: "castor", node: "castor", result: "ok", detail: "reclaimed 0.46 GB · 4 stopped containers · 9 dangling images" },
             { target: "pollux", node: "pollux", result: "ok", detail: "reclaimed 0.31 GB · 3 stopped containers · 5 dangling images" },
@@ -1708,46 +1737,48 @@ window.DL = (function() {
   ];
 
   /* Recent runs — cross-job execution history (maintenance.md § Recent runs).
-     jobId links each row to its job detail; every run also has audit entries. */
+     jobId links each row to its job detail; every run also has audit entries. detail is the
+     summary line the console derives from the run's counts (runSummaryLine): the run list carries
+     counts, not targets. */
   const maintenanceRuns = [
     {
       t: "2026-06-03 08:31",
       jobId: "image-scan",
-      job: "Scan images (monitor-only)",
+      job: "image-scan",
       outcome: "warn",
-      detail: "Partial — helios unreachable; 5 workloads skipped",
+      detail: "2 would refresh",
       duration: "0:12"
     },
     {
       t: "2026-06-03 02:00",
       jobId: "image-check",
-      job: "Nightly image digest refresh",
+      job: "digest-refresh",
       outcome: "fail",
-      detail: "2 refreshed · 1 failed: registry auth (internal-api)",
+      detail: "2 refreshed · 1 failed",
       duration: "0:47"
     },
     {
       t: "2026-06-02 08:30",
       jobId: "image-scan",
-      job: "Scan images (monitor-only)",
+      job: "image-scan",
       outcome: "ok",
-      detail: "42 checked · 0 changes (monitor-only)",
+      detail: "42 skipped",
       duration: "0:11"
     },
     {
       t: "2026-06-02 02:00",
       jobId: "image-check",
-      job: "Nightly image digest refresh",
+      job: "digest-refresh",
       outcome: "ok",
-      detail: "1 refreshed · 2 skipped: pinned tag, monitor-only",
+      detail: "1 refreshed",
       duration: "0:42"
     },
     {
       t: "2026-05-31 04:30",
       jobId: "prune",
-      job: "Weekly prune",
+      job: "prune",
       outcome: "ok",
-      detail: "Reclaimed 1.84 GB · helios skipped: agent offline",
+      detail: "3 pruned · 1 failed",
       duration: "1:07"
     }
   ];
@@ -1852,7 +1883,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 11:20",
-      rel: "3h ago",
+      rel: "2h ago",
       actor: "scheduler",
       action: "node.prune",
       target: "pollux",
@@ -1884,7 +1915,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:31",
-      rel: "6h ago",
+      rel: "5h ago",
       actor: "scheduler",
       action: "refresh.skipped",
       target: "redis-cache",
@@ -1918,7 +1949,7 @@ window.DL = (function() {
       /* The failure case: an action the agent ran and answered for, carrying the error code it
          reported. The container was gone by the time the restart reached the node. */
       t: "2026-06-03 07:12",
-      rel: "7h ago",
+      rel: "6h ago",
       actor: "ada",
       action: "container.restart",
       target: "api-gateway.1.g1a7e3",
@@ -1934,10 +1965,10 @@ window.DL = (function() {
          anything is dispatched, so it cannot say a shell was opened — an agent that refuses the
          start would still have produced this row. */
       t: "2026-06-03 03:30",
-      rel: "11h ago",
+      rel: "10h ago",
       actor: "roberto",
       action: "terminal.start",
-      target: "jellyfin.1",
+      target: "media-jellyfin-1",
       targetType: "container",
       node: "pollux",
       trigger: "manual",
@@ -2031,10 +2062,45 @@ window.DL = (function() {
           x.reclaim = decided && n === 0 && !x.protected;
           /* Unused but protect-labelled: removable only through the blocked preflight + admin override. */
           x.protectedRemovable = decided && n === 0 && !!x.protected;
-        } else if (kind !== "image") {
+        } else if (kind === "image") {
+          /* The nested release answer lifted to a value the Release column can sort on. */
+          x.releaseStatus = x.release ? x.release.status : "";
+        } else {
           x.removable = decided && n === 0 && !x.system && !x.protected;
         }
       }));
+
+  /* One job.run audit event per maintenance run, carrying the run's id, as the controller records
+     it (internal/maintenance/runner_audit.go): the job's name is the target, and the jump opens the
+     run report. The event has no outcome, so its detail is the console's fallback, target type and
+     trigger. rel is floored against the dataset's 14:05 clock, as the console floors it. */
+  const JOB_TARGET = { "image-check": "digest-refresh", "image-scan": "image-scan", prune: "prune" };
+  const DATA_NOW = Date.parse("2026-06-03T14:05:00Z");
+  const relOf = (t) => {
+    const mins = Math.floor((DATA_NOW - Date.parse(t.replace(" ", "T") + ":00Z")) / 60000);
+    if (mins < 1) return "now";
+    if (mins < 60) return mins + "m ago";
+    if (mins < 1440) return Math.floor(mins / 60) + "h ago";
+    return Math.floor(mins / 1440) + "d ago";
+  };
+  const RUN_RESULT = { fail: "failure", warn: "partial" };
+  maintenance.forEach((job) => job.history.forEach((run, i) => {
+    const manual = run.trigger.startsWith("manual");
+    activity.push({
+      t: run.at,
+      rel: relOf(run.at),
+      actor: manual ? run.trigger.replace(/^manual\s*\S+\s*/i, "").trim() || "admin" : "scheduler",
+      action: "job.run",
+      target: JOB_TARGET[job.id],
+      targetType: "job",
+      trigger: manual ? "manual" : "schedule",
+      result: RUN_RESULT[run.outcome] || "success",
+      runId: job.id + ":" + i,
+      detail: "job · " + (manual ? "manual" : "schedule")
+    });
+  }));
+  // Newest first; a stable sort keeps a hand-written row ahead of a run row of the same minute.
+  activity.sort((a, b) => b.t.localeCompare(a.t));
 
   return { nodes, agents, workloads, tasks, containers, resources, consumersOf, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
 })();

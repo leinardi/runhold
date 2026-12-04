@@ -14,9 +14,9 @@
       "sha256": "6eab70f75e8ddebafd8756c500dd7d583dc992bdfdeb676d72c0676c19043df9"
     },
     {
-      "id": "c7d072e54b38a4d7f27bc48cf1a7ee1f",
-      "file": "c7d072e54b38a4d7f27bc48cf1a7ee1f.js",
-      "sha256": "0be9e5b396b8f17eab0478c7e08fc825ba14bcfcdc18d10a4c7956fb28cdfe5a"
+      "id": "8b6f14c5f8fbb12e685e56a19ba57d37",
+      "file": "8b6f14c5f8fbb12e685e56a19ba57d37.js",
+      "sha256": "20fb153660e7c1e0eda478441a713bbcc89e510a33a71795917296238d6a685a"
     }
   ],
   "files": [
@@ -2058,97 +2058,97 @@
       "artifact": "prototype",
       "path": "project/Activity.dc.html",
       "dest": "docs/design_system/prototype/Activity.dc.html",
-      "sha256": "4c4a994425b2ec6ea231e94db9d558207ad03bf08f3d70645b11a1868783310e"
+      "sha256": "aa132cd60d6afcd050e6705c6fe065bbdf29195ff49f24578623ac933b0c64b8"
     },
     {
       "artifact": "prototype",
       "path": "project/CommandPalette.dc.html",
       "dest": "docs/design_system/prototype/CommandPalette.dc.html",
-      "sha256": "2b470875bb5e44a05065f8a9b8ef20f306a87e97e7d6e208d171c9ae2f7b13f8"
+      "sha256": "d7a2853f1b9d88598ba576c57df70fefc0d2020b31c3e9a3d6d252295871356f"
     },
     {
       "artifact": "prototype",
       "path": "project/ContainerDetail.dc.html",
       "dest": "docs/design_system/prototype/ContainerDetail.dc.html",
-      "sha256": "01381cc53624c3b4c668ae17c301f839a492e78ad06f8478aa82ff0936f195d8"
+      "sha256": "01e8b2b53e39a512363b13cc0ff59366fc26dd47da6fa4863a3a8a53efd9350c"
     },
     {
       "artifact": "prototype",
       "path": "project/Containers.dc.html",
       "dest": "docs/design_system/prototype/Containers.dc.html",
-      "sha256": "3f92c5dbcbc0c0169e0be093fc30c9a4759b9e5e192ffa506f07996220143b1e"
+      "sha256": "fff6f94b78ff0d9160423a38ccef4d976ad735f8ace7d591a8f7e692f1af2f03"
     },
     {
       "artifact": "prototype",
       "path": "project/Dashboard.dc.html",
       "dest": "docs/design_system/prototype/Dashboard.dc.html",
-      "sha256": "f935922284936141e45450c9a95b4658e8290be5d894c4fad034cb139d995f43"
+      "sha256": "f3a163321efc349f372c5d929bc25ad8a231a02425476a1ffbb918d24a67f98c"
     },
     {
       "artifact": "prototype",
       "path": "project/Main.dc.html",
       "dest": "docs/design_system/prototype/Main.dc.html",
-      "sha256": "204a660c5a8f9c575f1a794c5fc1c0418f5f73e249959fd7c0d612280d0a0896"
+      "sha256": "9b3269c0f024444073a95c58dec166592b1c62a6a6e4ef6c689799d7e21b86f0"
     },
     {
       "artifact": "prototype",
       "path": "project/Maintenance.dc.html",
       "dest": "docs/design_system/prototype/Maintenance.dc.html",
-      "sha256": "a2729a890cf8572d7efdd502a34e1d80cd90eb46912428d1ff32155602421649"
+      "sha256": "497705510e41b87acedd0fb823ae6394e3c03f2c43b9462dae9677e55587f2a5"
     },
     {
       "artifact": "prototype",
       "path": "project/MaintenanceDetail.dc.html",
       "dest": "docs/design_system/prototype/MaintenanceDetail.dc.html",
-      "sha256": "fd1be960d141394482b3f3983edb798d16c57b237f7f8d8c86a8497578a2f170"
+      "sha256": "e3eff906534d1b216202dc275b2a4e2aa390f137a56455777527da6aad8a7ed3"
     },
     {
       "artifact": "prototype",
       "path": "project/NodeDetail.dc.html",
       "dest": "docs/design_system/prototype/NodeDetail.dc.html",
-      "sha256": "87c032bce4fcfa09f9a7c363da6b376f20d1b8ee4a87baf4c0aa6c9eeea30f5f"
+      "sha256": "c45fd2f90c1c78787f43f6bb454c896e30923047cf3b3b897dff3f8223a85871"
     },
     {
       "artifact": "prototype",
       "path": "project/Nodes.dc.html",
       "dest": "docs/design_system/prototype/Nodes.dc.html",
-      "sha256": "70c3e8508da90264184ca5f38c4877c72871d8d2ed59d7b517220bd38c0341f7"
+      "sha256": "ebb8ac86a713dc86cb9e71ddfb714dd604daf29f62f16f05cd5c1eb9f50d2a35"
     },
     {
       "artifact": "prototype",
       "path": "project/Phone.dc.html",
       "dest": "docs/design_system/prototype/Phone.dc.html",
-      "sha256": "3a201e08aafeaba8aca987bc595b0a4687004c0994b2c58ec0a424850d5af1e1"
+      "sha256": "82631679094d36c0fc1a6783621216cedbb69b48268a278cf1d50e3391543425"
     },
     {
       "artifact": "prototype",
       "path": "project/Resources.dc.html",
       "dest": "docs/design_system/prototype/Resources.dc.html",
-      "sha256": "3fef8fa591ddc612cd59076599f5590a8984964e8e8554ca011f26588affe6d5"
+      "sha256": "783216d9c659116f14b4be50e98e202979a6f5fc784a4e71ec4e5e96d605aad5"
     },
     {
       "artifact": "prototype",
       "path": "project/RuntimePanel.dc.html",
       "dest": "docs/design_system/prototype/RuntimePanel.dc.html",
-      "sha256": "fc27954099dfd53f34df09e000bd277272e04a17b859a46ab7831616888fd91b"
+      "sha256": "fe5607cf1b21bb954a1c759ecfad416b90adab6abc47cadd0f2f5291f389f618"
     },
     {
       "artifact": "prototype",
       "path": "project/Settings.dc.html",
       "dest": "docs/design_system/prototype/Settings.dc.html",
-      "sha256": "a805845d94df5a0f54383863685f7ad3e94c315d93646850bc22e7b1630e6a76"
+      "sha256": "d8d0d262da5a5c775f577c3442fad02c2283e00357bb9e9da3be0df23bb3bd54"
     },
     {
       "artifact": "prototype",
       "path": "project/WorkloadDetail.dc.html",
       "dest": "docs/design_system/prototype/WorkloadDetail.dc.html",
-      "sha256": "df977a732d0bfb7471261c1369b546f71629353e248ddb4fde76aba17c4f4882"
+      "sha256": "64418e72919c75124a5b452a517836e2943da191cb1ba22e2c279fb22d91535b"
     },
     {
       "artifact": "prototype",
       "path": "project/Workloads.dc.html",
       "dest": "docs/design_system/prototype/Workloads.dc.html",
-      "sha256": "e5893b7bf888319956c7b8f3c5955fbf66b0ca5d211f5f5c9acdd72ae7d7347d"
+      "sha256": "e616c5dbf93a063680b7fd8357b1bdd26e556b858b93471366b263026d0f5c0c"
     },
     {
       "artifact": "prototype",
@@ -2158,9 +2158,9 @@
     },
     {
       "artifact": "prototype",
-      "path": "_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f",
-      "dest": "docs/design_system/prototype/assets/c7d072e54b38a4d7f27bc48cf1a7ee1f.js",
-      "sha256": "0be9e5b396b8f17eab0478c7e08fc825ba14bcfcdc18d10a4c7956fb28cdfe5a"
+      "path": "_blob/8b6f14c5f8fbb12e685e56a19ba57d37",
+      "dest": "docs/design_system/prototype/assets/8b6f14c5f8fbb12e685e56a19ba57d37.js",
+      "sha256": "20fb153660e7c1e0eda478441a713bbcc89e510a33a71795917296238d6a685a"
     },
     {
       "artifact": "prototype",

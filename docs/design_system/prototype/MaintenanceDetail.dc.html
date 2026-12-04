@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/tokens.css">
 <link rel="stylesheet" href="ds/runholddesignsystem_2aa18d/components/bundle.css">
 <script src="ds/runholddesignsystem_2aa18d/components/bundle.js"></script>
-<script src="/_blob/c7d072e54b38a4d7f27bc48cf1a7ee1f"></script>
+<script src="/_blob/8b6f14c5f8fbb12e685e56a19ba57d37"></script>
 </head>
 <body>
 <x-dc>
@@ -396,7 +396,7 @@ class Component extends DCLogic {
     const offline = offlineTargets(m, data);
     const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
     const fileManaged = m.source === "file";
-    const fileReason = "Configured by file " + (m.configSource || "") + " — UI editing disabled. The file is the source of truth.";
+    const fileReason = "Configured by file " + (m.configSource || m.configKey || "") + " — UI editing disabled. The file is the source of truth.";
     const isScan = m.category === "scan";
     const signals = [];
     if (last && last.outcome === "fail") signals.push({
@@ -501,7 +501,7 @@ class Component extends DCLogic {
     }, {
       k: "Config source",
       v: fileManaged ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(CopyableId, {
-        value: m.configSource,
+        value: m.configSource || m.configKey,
         onCopy: onCopy,
         what: "config path"
       }), /*#__PURE__*/React.createElement("span", {
