@@ -74,7 +74,7 @@ body{margin:0}
 			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Workloads on this node" icon="boxes" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{pulseTrue}}" rows="{{v.locals}}" columns="{{statusOffline}}" row-props="{{idOnOpenWorkload}}"></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="meta">{{localsLength}} workloads · {{nodeContainers}} containers</x-import></x-import>
 			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Prune preview" icon="search">{{offlinePrunePreview}}</x-import>
 		</div>
-		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent node events" icon="history" clip="{{paddedFalse}}" compact="{{pulseTrue}}"><sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}"><div class="subtle" style="font-size: var(--text-sm); padding: var(--space-1-5) 0; line-height: 1.5">No events since the agent went offline at <span class="mono">{{nodeLastSeen}}</span>.</div></sc-if><sc-if value="{{!v.offline}}" hint-placeholder-val="{{false}}"><div class="timeline"><sc-for list="{{nodeIdItems}}" as="item" hint-placeholder-count="3"><div class="{{item.tlRowClass}}">
+		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent node events" icon="history" clip="{{paddedFalse}}" compact="{{pulseTrue}}"><sc-if value="{{v.offline}}" hint-placeholder-val="{{true}}"><div class="subtle" style="font-size: var(--text-sm); padding: var(--space-1-5) 0; line-height: 1.5">No events since the agent went offline at <span class="mono">{{nodeLastSeen}}</span>.</div></sc-if><sc-if value="{{noNodeEvents}}" hint-placeholder-val="{{false}}"><div class="subtle" style="font-size: var(--text-sm); padding: var(--space-1-5) 0; line-height: 1.5">No events recorded for this node.</div></sc-if><sc-if value="{{hasNodeEvents}}" hint-placeholder-val="{{true}}"><div class="timeline"><sc-for list="{{nodeIdItems}}" as="item" hint-placeholder-count="3"><div class="{{item.tlRowClass}}">
 							<span class="tm">{{item.text2}}</span>
 							<span class="dot"></span>
 							<span class="tx">{{item.text3}}</span>
@@ -200,6 +200,7 @@ class Component extends DCLogic {
       offline,
       pressure,
       locals,
+      nodeEvents,
       preview,
       setPreview
     } = v;
@@ -288,19 +289,9 @@ class Component extends DCLogic {
         node,
         onRun: runPreview
       })),
-      nodeIdItems: __L(() => [{
-        t: "13:58",
-        kind: "ok",
-        text: "Health probe ok · all containers reporting"
-      }, {
-        t: "11:20",
-        kind: "info",
-        text: "Prune completed · reclaimed 1.84 GB"
-      }, {
-        t: "09:02",
-        kind: "info",
-        text: "Image pull " + node.id + " · 2 layers"
-      }], (e, i) => {
+      noNodeEvents: __c(() => !v.offline && v.nodeEvents.length === 0),
+      hasNodeEvents: __c(() => !v.offline && v.nodeEvents.length > 0),
+      nodeIdItems: __L(() => v.nodeEvents, (e, i) => {
         return __I(e, {
           tlRowClass: __a(() => "tl-row " + e.kind),
           text2: __x(() => e.t),
@@ -385,7 +376,19 @@ class Component extends DCLogic {
     });
     const offline = node.agent === "offline";
     const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
-    const locals = data.workloads.filter(s => s.nodes.includes(node.id));
+    /* The audit events recorded on this node (the node_id filter), newest first, each as its action
+       and what it acted on, then Activity's phrase; the node itself goes unnamed on its own page. */
+    const EV_KIND = {
+      success: "ok",
+      failure: "danger",
+      partial: "warn"
+    };
+    const nodeEvents = (data.activity || []).filter(a => a.node === node.id).sort((a, b) => a.t < b.t ? 1 : a.t > b.t ? -1 : 0).map(a => ({
+      t: a.t.slice(11, 16),
+      kind: EV_KIND[a.result] || "info",
+      text: a.action + (a.target && a.target !== node.id ? " " + a.target : "") + (a.detail ? " · " + a.detail : "")
+    }));
+    const locals = data.workloads.filter(s => s.nodes.includes(node.id)).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     return {
       node,
       data,
@@ -399,6 +402,7 @@ class Component extends DCLogic {
       offline,
       pressure,
       locals,
+      nodeEvents,
       preview,
       setPreview
     };

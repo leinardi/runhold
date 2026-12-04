@@ -126,6 +126,19 @@ function containerDrawerTarget(c) {
     _container: c // real container → container-shaped Inspect
   };
 }
+/* Live CPU and Memory: the fixture carries them per workload, so a container reads its share of a
+   replicated service's CPU, and its workload's memory only when it is the one instance. */
+const ownerOf = c => (window.DL.workloads || []).find(w => w.id === c.workload);
+const cpuOf = c => {
+  if (c.cpu != null) return (c.cpu * 100).toFixed(1) + "%";
+  const w = ownerOf(c);
+  return w && w.cpu ? (w.cpu / Math.max(1, w.replicas ? w.replicas[0] : 1) * 100).toFixed(1) + "%" : "—";
+};
+const memOf = c => {
+  if (c.mem) return c.mem;
+  const w = ownerOf(c);
+  return w && w.mem && w.replicas && w.replicas[0] === 1 ? w.mem : "—";
+};
 class Component extends DCLogic {
   renderVals() {
     const vals = this.__screenVals();
@@ -313,6 +326,14 @@ class Component extends DCLogic {
       }, {
         k: "Health",
         v: c.health || "—"
+      }, {
+        k: "CPU",
+        v: running ? cpuOf(c) : "—",
+        mono: true
+      }, {
+        k: "Memory",
+        v: running ? memOf(c) : "—",
+        mono: true
       }, {
         k: "Restart count",
         v: String(c.restartCount),

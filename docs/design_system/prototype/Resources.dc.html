@@ -84,18 +84,24 @@ const RES_TABS = [{
   label: "Images",
   icon: "layers"
 }];
+/* The workloads using a resource, named in its blocked Remove. */
+const consumerNames = (kind, name) => window.DL && window.DL.consumersOf ? window.DL.consumersOf(kind, name).map(u => u.w.id) : [];
 function ResActions({
   removable,
   onRemove,
   onOpen,
   label,
-  safety
+  safety,
+  consumers = []
 }) {
   /* A blocked Remove has to say WHICH refusal it is. "In use" is a decided answer;
      "unknown" means the evidence never arrived, and telling an operator a resource
      is in use when Runhold does not know is the falsely-confident answer the
      consumer model exists to prevent. */
-  const blockedReason = safety === "unknown" ? "Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked" : "In use — removal blocked";
+  const names = consumers.slice(0, 3).join(", ") + (consumers.length > 3 ? " +" + (consumers.length - 3) + " more" : "");
+  const blockedReason = names ? "In use by " + names + " — removal blocked" : "In use — removal blocked";
+  /* Unknown consumers are not a decided "in use": Remove opens the preflight, whose verdict refuses. */
+  const offerRemove = removable || safety === "unknown";
   return /*#__PURE__*/React.createElement("div", {
     className: "qa",
     role: "toolbar",
@@ -116,7 +122,7 @@ function ResActions({
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "share-2",
     size: 15
-  })), removable ? /*#__PURE__*/React.createElement("button", {
+  })), offerRemove ? /*#__PURE__*/React.createElement("button", {
     className: "iconact",
     title: "Remove",
     "aria-label": "Remove",
@@ -279,10 +285,12 @@ class Component extends DCLogic {
       }, ACTIONS_COL(n => ResActions({
         label: n.name,
         safety: n.safety,
+        consumers: consumerNames("network", n.name),
         removable: n.removable,
         onOpen: open("network", n),
         onRemove: () => onPreflight({
           kind: "network",
+          unknown: n.safety === "unknown",
           name: n.name
         })
       }))]),
@@ -346,10 +354,12 @@ class Component extends DCLogic {
       }, ACTIONS_COL(v => ResActions({
         label: v.name,
         safety: v.safety,
+        consumers: consumerNames("volume", v.name),
         removable: v.reclaim || v.protectedRemovable,
         onOpen: open("volume", v),
         onRemove: () => onPreflight({
           kind: "volume",
+          unknown: v.safety === "unknown",
           name: v.name,
           protected: v.protected
         })
@@ -395,10 +405,12 @@ class Component extends DCLogic {
       }, ACTIONS_COL(c => ResActions({
         label: c.name,
         safety: c.safety,
+        consumers: consumerNames("config", c.name),
         removable: c.removable,
         onOpen: open("config", c),
         onRemove: () => onPreflight({
           kind: "config",
+          unknown: c.safety === "unknown",
           name: c.name
         })
       }))]),
@@ -444,10 +456,12 @@ class Component extends DCLogic {
       }, ACTIONS_COL(x => ResActions({
         label: x.name,
         safety: x.safety,
+        consumers: consumerNames("secret", x.name),
         removable: x.removable,
         onOpen: open("secret", x),
         onRemove: () => onPreflight({
           kind: "secret",
+          unknown: x.safety === "unknown",
           name: x.name
         })
       }))]),
@@ -482,14 +496,16 @@ class Component extends DCLogic {
       }, {
         key: "update",
         label: "Update state",
+        sort: sortOf("update"),
         render: im => /*#__PURE__*/React.createElement(UpdateBadge, {
           update: im.update,
           from: im.from,
           to: im.to
         })
       }, {
-        key: "release",
+        key: "releaseStatus",
         label: "Release",
+        sort: sortOf("releaseStatus"),
         render: im => /*#__PURE__*/React.createElement(ReleasePill, {
           release: im.release
         })
@@ -504,8 +520,9 @@ class Component extends DCLogic {
          it, and the "Check failed" chip is how you find them across a long
          list. */
       {
-        key: "failure",
+        key: "failureClass",
         label: "Failure",
+        sort: sortOf("failureClass"),
         render: im => im.failureClass ? /*#__PURE__*/React.createElement("span", {
           className: "failure-chip mono",
           title: im.release && im.release.failureDetail || im.checkError || undefined
@@ -515,6 +532,7 @@ class Component extends DCLogic {
       }, {
         key: "policySource",
         label: "Policy source",
+        sort: sortOf("policySource"),
         cellProps: () => ({
           className: "subtle"
         }),
@@ -748,7 +766,9 @@ class Component extends DCLogic {
     const open = (kind, obj) => mode => onOpenResource && onOpenResource(kind, obj, mode);
     const ql = q.trim().toLowerCase();
     const nameOf = x => x.name || x.ref || "";
-    const isRemovable = (t, x) => t === "volumes" ? x.reclaim && !x.protected : t === "images" ? false : !!x.removable;
+    /* Safe to remove counts every volume nothing uses, a protected one included: the protect label
+       blocks inside the remove preflight, not here (resources.md). */
+    const isRemovable = (t, x) => t === "volumes" ? !!(x.reclaim || x.protectedRemovable) : t === "images" ? false : !!x.removable;
     const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)) && (!failedOnly || t !== "images" || !!x.failureClass));
     const source = tab === "images" ? r.images.map(im => ({
       ...im,

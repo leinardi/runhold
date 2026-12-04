@@ -1230,6 +1230,17 @@ prevProps = this.__p(prevProps || {});
     });
     const doPreflight = r => setConfirm({
       ...removeResourceDialog(r),
+      /* Consumers unknown: the preflight refuses, with no override — there is no evidence to override. */
+      ...(r.unknown ? {
+        usedBy: "unknown — consumer inventory incomplete",
+        lastSeen: "unknown",
+        blocked: {
+          reason: "Runhold can't tell what uses this: the consumer inventory is incomplete",
+          remedy: "Wait for the owning node's agent to report, then try again."
+        },
+        override: undefined,
+        body: `Removing the ${r.kind} <b>${r.name}</b>. Runhold could not verify what uses it.`
+      } : {}),
       onConfirm: () => {
         setConfirm(null);
         pushToast({
