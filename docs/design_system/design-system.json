@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:40:00+01:00",
+    "at": "2026-12-04T22:45:00+01:00",
     "by": "Roberto",
-    "note": "InstancesTable takes actions for a container-backed workload: an All instances bar, a per-instance Actions column and the instance name as the button that opens Container Detail",
+    "note": "MaintRow reads the schedule as its cron and cadence (cadenceOf), counts unreachable targets (none on a scan), and dates its last run beside the run's counts (countsLine) through RelTime",
     "via": "Claude"
   },
   "layout": "files",

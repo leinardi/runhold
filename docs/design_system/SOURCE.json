@@ -1734,7 +1734,7 @@
       "artifact": "design-system",
       "path": "project/components/bundle.js",
       "dest": "docs/design_system/components/bundle.js",
-      "sha256": "7888cb92ef68b8ec36ef4dc8f58abd8bf182b1bb92e3987741ebb1617831417b"
+      "sha256": "8a91fc19131d1eddf8b338d7a81db71225ce44a2c4d0bd49c892c71a6897407c"
     },
     {
       "artifact": "design-system",
@@ -1794,7 +1794,7 @@
       "artifact": "design-system",
       "path": "project/components/src/Maintenance.jsx",
       "dest": "docs/design_system/components/src/Maintenance.jsx",
-      "sha256": "7c0ed7f98b7bb0b08d8aeca8b0de2f4cd951e384e22afce8a9dcd0ef1f97267f"
+      "sha256": "22c0763e2962f00e82439a8473d53df40dd89487c716464e33d05763fcf4de91"
     },
     {
       "artifact": "design-system",
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "3e7094152c0b67b81782d03f7372405e46cb40e4e4367a58e3c90006afe64c59"
+      "sha256": "795efa27c5c4704b6fa37475840f94e8cec7a56e05d309e04c43015bc35644f0"
     },
     {
       "artifact": "design-system",

@@ -64,12 +64,53 @@ const JOB_TYPE_LABEL = { "digest-refresh": "Digest refresh", scan: "Image scan",
 
 const JOB_TYPE_ICON = { "digest-refresh": "git-compare", scan: "scan-search", prune: "trash-2" };
 
-/* Nodes this job targets whose agent is offline — drives the per-row marker and
-   the detail signal. The job stays runnable while ANY targeted node is online;
-   offline targets are skipped and reported, never silently hidden. */
+/* The targeted nodes a run cannot reach: an offline agent, or an agent whose Docker daemon is
+   unreachable (degraded) — drives the per-row marker and the detail signal. A scan checks
+   registries from the controller and dispatches to no node, so it has none. The job stays
+   runnable while ANY targeted node is reachable; unreachable targets are skipped and reported,
+   never silently hidden. */
 function offlineTargets(m, data) {
+  if (m.category === "scan") return [];
   const nodes = m.nodes || [];
-  return data.nodes.filter((n) => nodes.includes(n.id) && n.agent === "offline");
+  return data.nodes.filter((n) => nodes.includes(n.id) && n.agent !== "online");
+}
+
+/* The cadence a cron expression reads as (`0 2 * * *` → "Daily · 02:00"); the zone only when
+   the job carries one. An expression it does not recognise reads as itself. */
+function cadenceOf(cron, zone) {
+  const f = String(cron || "").trim().split(/\s+/);
+  if (f.length !== 5) return cron || "";
+  const [min, hour, dom, month, dow] = f;
+  const num = (s) => /^\d+$/.test(s);
+  const time = hour.padStart(2, "0") + ":" + min.padStart(2, "0");
+  const clock = zone ? time + " " + zone : time;
+  if (dom === "*" && month === "*" && dow === "*") {
+    if (num(min) && num(hour)) return "Daily · " + clock;
+    if (min.startsWith("*/") && hour === "*") return "Every " + min.slice(2) + " minutes";
+    if (min === "0" && hour.startsWith("*/")) return "Every " + hour.slice(2) + "h";
+  }
+  if (num(min) && num(hour) && dom === "*" && month === "*" && num(dow)) {
+    return "Weekly · " + (["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Number(dow)] || dow) + " " + clock;
+  }
+  return cron;
+}
+
+/* A run's at-a-glance counts: what it changed and what failed, and what it skipped only when
+   nothing else happened ("2 refreshed · 1 failed"); null when there is nothing to count. The
+   fixture writes a run's summary as its four counts, "42 checked · 2 refreshed · …". */
+function countsLine(run, category) {
+  const n = (word) => {
+    const hit = new RegExp("(\\d+) " + word).exec((run && run.summary) || "");
+    return hit ? Number(hit[1]) : 0;
+  };
+  const dry = !!(run && run.dryRun);
+  const verb = category === "prune" ? (dry ? "would prune" : "pruned") : (dry ? "would refresh" : "refreshed");
+  const changed = n(category === "prune" ? "(?:would prune|pruned)" : "(?:would refresh|refreshed)"), failed = n("failed"), skipped = n("skipped");
+  const parts = [];
+  if (changed > 0) parts.push(changed + " " + verb);
+  if (failed > 0) parts.push(failed + " failed");
+  if (skipped > 0 && parts.length === 0) parts.push(skipped + " skipped");
+  return parts.length ? parts.join(" · ") : null;
 }
 
 function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
@@ -77,6 +118,7 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
   const o = last && (RUN_OUTCOME[last.outcome] || RUN_OUTCOME.ok);
   const offline = offlineTargets(m, data);
   const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
+  const counts = last && countsLine(last, m.category);
   const open = () => onOpen(m.id);
   // Schedule state and last-run outcome stay distinct (review 9.1): the pill is
   // the schedule state; the result line is the run's terminal outcome.
@@ -86,26 +128,27 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
       <div className="mic"><Icon name={JOB_TYPE_ICON[m.category] || "calendar-clock"} size={17} /></div>
       <div className="m-id">
         <div className="nm">{m.name}</div>
-        <div className="sc">{m.cron && <span className="mono" title={"Cron expression — " + m.schedule}>{m.cron} · </span>}{m.schedule} · {m.scope}</div>
+        <div className="sc">{m.cron ? <React.Fragment><span className="mono">{m.cron} · </span>{cadenceOf(m.cron)}</React.Fragment> : m.schedule}</div>
       </div>
       {m.enabled ? <Pill variant="ok">Enabled</Pill> : <Pill variant="neutral">Disabled</Pill>}
       {offline.length > 0 && (
-        <span className="m-off" title={offline.map((n) => n.id).join(", ") + " unreachable — " + (allOffline ? "the job cannot run" : "offline targets are skipped and reported")}>
+        <span className="m-off" title={"Unreachable: " + offline.map((n) => n.id).join(", ") + " — " + (allOffline ? "the job cannot run" : "unreachable targets are skipped and reported")}>
           <Icon name="wifi-off" size={12} />{offline.length} {offline.length === 1 ? "target" : "targets"} offline
         </span>
       )}
       <div className="res" style={{ flex: 1 }}
-        title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + " · " + last.detail) : undefined}>
+        title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + (counts ? " · " + counts : "")) : undefined}>
         {last ? (
           <React.Fragment>
             <RunOutcome outcome={last.outcome} />
-            <span className="res-dt"><span className="faint">last run {last.at} · </span>{last.detail}</span>
+            <span className="res-dt"><span className="faint"> last run <RelTime abs={last.at} dateTime={last.at.replace(" ", "T") + "Z"} /></span>{counts && <React.Fragment><span className="faint"> · </span>{counts}</React.Fragment>}</span>
           </React.Fragment>
         ) : (
           <span className="faint">No runs yet — first run {m.next}.</span>
         )}
       </div>
-      <div className="next">{m.enabled ? "next " + m.next : "paused"}</div>
+      <div className="next">{m.enabled ? <React.Fragment>next <RelTime rel={m.next} abs={m.nextAt}
+          dateTime={m.nextAt ? m.nextAt.replace(" UTC", "Z").replace(" ", "T") : undefined} /></React.Fragment> : "paused"}</div>
       {/* Canonical quick actions; everything else lives on the job detail page. */}
       <div className="qa" role="toolbar" aria-label={"Actions for " + m.name} onClick={(e) => e.stopPropagation()}>
         <ProgressBtn icon="play" label="Run now" runningLabel="Running…" doneLabel="Done"
