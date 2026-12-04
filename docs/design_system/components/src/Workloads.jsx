@@ -39,9 +39,12 @@ const { useState: _useStateWl } = React;
    the card footer. */
 function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const blocked = !!w.stale;
-  const Btn = ({ icon, label, on }) => (
-      blocked
-          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason="Agent offline — action unavailable" />
+  /* An update or rollback in flight refuses Restart and Refresh digest here as
+     the detail page does (workloads.md refresh matrix). */
+  const inFlight = w.status === "updating" || w.status === "update-paused";
+  const Btn = ({ icon, label, on, reason }) => (
+      blocked || reason
+          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason={blocked ? "Agent offline — action unavailable" : reason} />
           : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
             e.stopPropagation();
             on();
@@ -51,7 +54,7 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
       <div className="wcard-foot" onClick={(e) => e.stopPropagation()}>
         <div className="qa" role="toolbar" aria-label={"Actions for " + w.id}>
           <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} />
-          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} />
+          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} reason={inFlight ? "Update in progress — wait for completion" : undefined} />
           <OverflowMenu label={"More actions for " + w.id} btnClass="cardact" size={16} items={[
             { icon: "file-json", label: "Inspect", onClick: () => onInspect(w) },
             {
@@ -88,9 +91,9 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
           ]} />
         </div>
         {w.update === "available" && (
-            blocked
+            blocked || inFlight
                 ? <BlockedBtn className="btn primary sm" icon="refresh-cw" iconSize={14} label="Refresh digest"
-                              reason="Agent offline — action unavailable" />
+                              reason={blocked ? "Agent offline — action unavailable" : "Update in progress — wait for completion"} />
                 : <button className="btn primary sm" onClick={(e) => {
                   e.stopPropagation();
                   onRefresh(w);

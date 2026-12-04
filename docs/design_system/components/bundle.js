@@ -2564,10 +2564,7 @@ function ChipList({
     size: 12
   }), /*#__PURE__*/React.createElement("span", {
     className: "ck" + (mono ? " mono" : "")
-  }, k), redacted ? /*#__PURE__*/React.createElement("span", {
-    className: "cv redacted",
-    title: "Value redacted by Runhold"
-  }, "\u2022\u2022\u2022\u2022") : v != null && /*#__PURE__*/React.createElement("span", {
+  }, k), !redacted && v != null && /*#__PURE__*/React.createElement("span", {
     className: "cv mono"
   }, v))));
 }
@@ -2853,7 +2850,7 @@ function ImagePanel({
     className: "tag"
   }, "Declared"), /*#__PURE__*/React.createElement("span", {
     className: "hash declared"
-  }, w.declared === "—" ? "— (no declared reference)" : w.image)), /*#__PURE__*/React.createElement("div", {
+  }, w.declared === "—" && w.type !== "Standalone" ? "— (no declared reference)" : w.image)), /*#__PURE__*/React.createElement("div", {
     className: "digline"
   }, /*#__PURE__*/React.createElement("span", {
     className: "tag"
@@ -6191,16 +6188,20 @@ function CardActions({
   onCopy
 }) {
   const blocked = !!w.stale;
+  /* An update or rollback in flight refuses Restart and Refresh digest here as
+     the detail page does (workloads.md refresh matrix). */
+  const inFlight = w.status === "updating" || w.status === "update-paused";
   const Btn = ({
     icon,
     label,
-    on
-  }) => blocked ? /*#__PURE__*/React.createElement(BlockedBtn, {
+    on,
+    reason
+  }) => blocked || reason ? /*#__PURE__*/React.createElement(BlockedBtn, {
     className: "cardact",
     icon: icon,
     iconSize: 16,
     ariaLabel: label,
-    reason: "Agent offline \u2014 action unavailable"
+    reason: blocked ? "Agent offline — action unavailable" : reason
   }) : /*#__PURE__*/React.createElement("button", {
     className: "cardact",
     title: label,
@@ -6227,7 +6228,8 @@ function CardActions({
   }), /*#__PURE__*/React.createElement(Btn, {
     icon: "rotate-cw",
     label: "Restart",
-    on: () => onRestart(w)
+    on: () => onRestart(w),
+    reason: inFlight ? "Update in progress — wait for completion" : undefined
   }), /*#__PURE__*/React.createElement(OverflowMenu, {
     label: "More actions for " + w.id,
     btnClass: "cardact",
@@ -6268,12 +6270,12 @@ function CardActions({
       hint: blocked ? "Agent offline — disabled" : undefined,
       onClick: () => onMore(w)
     }]
-  })), w.update === "available" && (blocked ? /*#__PURE__*/React.createElement(BlockedBtn, {
+  })), w.update === "available" && (blocked || inFlight ? /*#__PURE__*/React.createElement(BlockedBtn, {
     className: "btn primary sm",
     icon: "refresh-cw",
     iconSize: 14,
     label: "Refresh digest",
-    reason: "Agent offline \u2014 action unavailable"
+    reason: blocked ? "Agent offline — action unavailable" : "Update in progress — wait for completion"
   }) : /*#__PURE__*/React.createElement("button", {
     className: "btn primary sm",
     onClick: e => {
@@ -6576,13 +6578,14 @@ function ContainerCard({
   const Act = ({
     icon,
     label,
-    on
-  }) => stale ? /*#__PURE__*/React.createElement(BlockedBtn, {
+    on,
+    reason
+  }) => stale || reason ? /*#__PURE__*/React.createElement(BlockedBtn, {
     className: "cardact",
     icon: icon,
     iconSize: 16,
     ariaLabel: label,
-    reason: "Agent offline \u2014 action unavailable"
+    reason: stale ? "Agent offline — action unavailable" : reason
   }) : /*#__PURE__*/React.createElement("button", {
     className: "cardact",
     title: label,
@@ -6662,23 +6665,17 @@ function ContainerCard({
   }), /*#__PURE__*/React.createElement(Act, {
     icon: "terminal-square",
     label: "Terminal",
-    on: () => onTerminal && onTerminal(target)
+    on: () => onTerminal && onTerminal(target),
+    reason: c.state !== "running" ? "Container is not running" : undefined
   }), /*#__PURE__*/React.createElement(Act, {
     icon: "rotate-cw",
     label: "Restart",
     on: () => onRestart && onRestart(c)
-  }), /*#__PURE__*/React.createElement("button", {
-    className: "cardact",
-    title: "Inspect",
-    "aria-label": "Inspect",
-    onClick: e => {
-      e.stopPropagation();
-      onOpenContainer(c.id);
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "file-json",
-    size: 16
-  })))));
+  }), /*#__PURE__*/React.createElement(Act, {
+    icon: "file-json",
+    label: "Inspect",
+    on: () => onOpenContainer(c.id)
+  }))));
 }
 
 // ---- components/src/MiscViews.jsx ----

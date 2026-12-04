@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:14:00+01:00",
+    "at": "2026-12-04T22:18:00+01:00",
     "by": "Roberto",
-    "note": "ImagePanel release information in one line: the release badge and upstream note, several candidates as chips (.rel-all), and RELEASE_UNANSWERED for a failed check or an unread version scheme; the separate pinned releases list is gone",
+    "note": "Workload cards refuse Restart and Refresh digest while an update is in flight; container cards refuse Terminal on a stopped container and Inspect when the agent is offline; a redacted env chip is the name alone; a standalone container names its own image as declared",
     "via": "Claude"
   },
   "layout": "files",

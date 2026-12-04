@@ -185,8 +185,9 @@ function ChipList({ items, redacted, empty, kind, mono = false }) {
       {entries.map(([k, v, icon], i) => (
         <span className={"speckip" + (kind === "label" ? " label" : "")} key={i}>
           {icon && <Icon name={icon} size={12} />}<span className={"ck" + (mono ? " mono" : "")}>{k}</span>
-          {redacted ? <span className="cv redacted" title="Value redacted by Runhold">••••</span>
-            : (v != null && <span className="cv mono">{v}</span>)}
+          {/* A redacted chip is the name alone: the list's label already says
+              values are redacted, so a placeholder value adds nothing. */}
+          {!redacted && v != null && <span className="cv mono">{v}</span>}
         </span>
       ))}
     </div>

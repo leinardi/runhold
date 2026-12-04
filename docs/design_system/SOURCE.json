@@ -1734,7 +1734,7 @@
       "artifact": "design-system",
       "path": "project/components/bundle.js",
       "dest": "docs/design_system/components/bundle.js",
-      "sha256": "4048f4850a82743075bab91618801c8dc48c9f49d1fe4a8ccb1c71fede9becf2"
+      "sha256": "1f972909aea5162c3c3b15f705d566cf84a6a42a11a73f834e0a53f85117bcc3"
     },
     {
       "artifact": "design-system",
@@ -1776,7 +1776,7 @@
       "artifact": "design-system",
       "path": "project/components/src/DetailParts.jsx",
       "dest": "docs/design_system/components/src/DetailParts.jsx",
-      "sha256": "90b964f3d5f8ae3001c7b20ec6159974b48d52cfa390ac8688d4012e31cbbbdd"
+      "sha256": "07b44637000489b5570220ba32994aad95c1b6191667b98205d1df6085d702f1"
     },
     {
       "artifact": "design-system",
@@ -1824,7 +1824,7 @@
       "artifact": "design-system",
       "path": "project/components/src/NodeDetail.jsx",
       "dest": "docs/design_system/components/src/NodeDetail.jsx",
-      "sha256": "e3a9765925a32d01220eeec447e75482268ee7b214ee5d0d569abf86580557b5"
+      "sha256": "0e5d437d24d956b36a8e953bc6f8c8f7421af575e2314f966fa5455deecf26ab"
     },
     {
       "artifact": "design-system",
@@ -1884,13 +1884,13 @@
       "artifact": "design-system",
       "path": "project/components/src/WorkloadParts.jsx",
       "dest": "docs/design_system/components/src/WorkloadParts.jsx",
-      "sha256": "59c8a863388b6e54a6178a58da67798171cc86e423369b3f570e39848dfc1901"
+      "sha256": "518acd5493f436d5d85768982a3c1ff2c0deb549efaf2e702acae325f971e6d4"
     },
     {
       "artifact": "design-system",
       "path": "project/components/src/Workloads.jsx",
       "dest": "docs/design_system/components/src/Workloads.jsx",
-      "sha256": "a88e5016f2aa3e1b2494bd04eca722a6e65840e4fe436e2d12a280c4f46ed888"
+      "sha256": "37bdf1f50b2e89b18f0f95ca9973a744d2816bf8a8e4cebda66bbb625f985ff3"
     },
     {
       "artifact": "design-system",
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "dc730cfbf3aa3d85795f269e08ff4f51e03d16583f4c7e9957147d1d22490d5f"
+      "sha256": "b686167411bc6c51b39c06e0f9ce56799274398af2ebeb0612efb0c377bd2636"
     },
     {
       "artifact": "design-system",

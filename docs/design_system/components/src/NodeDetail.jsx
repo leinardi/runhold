@@ -37,9 +37,9 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
     id: c.name || c.id, image: c.image, type: "Standalone", replicas: [1, 1], nodes: [c.node],
     logsAvailable: wl ? wl.logsAvailable !== false : true, logDriver: wl ? wl.logDriver : "json-file"
   };
-  const Act = ({ icon, label, on }) => (
-      stale
-          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason="Agent offline — action unavailable" />
+  const Act = ({ icon, label, on, reason }) => (
+      stale || reason
+          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason={stale ? "Agent offline — action unavailable" : reason} />
           : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
             e.stopPropagation();
             on && on();
@@ -77,12 +77,10 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
         <div className="ccard-foot" onClick={(e) => e.stopPropagation()}>
           <div className="qa" role="toolbar" aria-label={"Actions for " + (c.name || c.id)}>
             <Act icon="scroll-text" label="Logs" on={() => onLogs && onLogs(target)} />
-            <Act icon="terminal-square" label="Terminal" on={() => onTerminal && onTerminal(target)} />
+            <Act icon="terminal-square" label="Terminal" on={() => onTerminal && onTerminal(target)}
+                 reason={c.state !== "running" ? "Container is not running" : undefined} />
             <Act icon="rotate-cw" label="Restart" on={() => onRestart && onRestart(c)} />
-            <button className="cardact" title="Inspect" aria-label="Inspect" onClick={(e) => {
-              e.stopPropagation();
-              onOpenContainer(c.id);
-            }}><Icon name="file-json" size={16} /></button>
+            <Act icon="file-json" label="Inspect" on={() => onOpenContainer(c.id)} />
           </div>
         </div>
       </div>
