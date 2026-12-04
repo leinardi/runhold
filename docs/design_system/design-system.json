@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T21:48:00+01:00",
+    "at": "2026-12-04T21:58:00+01:00",
     "by": "Roberto",
-    "note": "Sidebar attention badges (.warn-count.err), the workload card runhold.group tag (.wcard-group), and activity icons named and coloured from the API result vocabulary (auditResultLabel, auditResultKind, .act-ic.danger, .am-dot.muted)",
+    "note": "RelTime dates a bare age back from the dataset clock for its absolute title and datetime, and takes mono={false} for sans cells",
     "via": "Claude"
   },
   "layout": "files",

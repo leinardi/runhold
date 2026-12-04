@@ -1734,7 +1734,7 @@
       "artifact": "design-system",
       "path": "project/components/bundle.js",
       "dest": "docs/design_system/components/bundle.js",
-      "sha256": "b5714b00ab0bad5a27a6c215db8f3696f328e37932016161ac23af656dd2ad13"
+      "sha256": "034f64ebbd74714ff83b01fd328bf37249697cfd0dabb2860745216e85728c00"
     },
     {
       "artifact": "design-system",
@@ -1896,7 +1896,7 @@
       "artifact": "design-system",
       "path": "project/components/src/common.jsx",
       "dest": "docs/design_system/components/src/common.jsx",
-      "sha256": "69202f8cd89cc7e9ecf6e924f7233cd5d355a57af7047b2e0b0f4f1203d228f3"
+      "sha256": "fdb6cff670dddc1a68a923558d806809fb72555fee3e42b802f399bf203a9599"
     },
     {
       "artifact": "design-system",
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "b0cdbab2717db47cf35b505183c397ec5cb9567983f5ea5c0166a0eb1e76e9b1"
+      "sha256": "8326749f98c8c95d59368c68130821979db245c3db72aa704c7dcbaf6ddea6d4"
     },
     {
       "artifact": "design-system",
@@ -2124,7 +2124,7 @@
       "artifact": "prototype",
       "path": "project/Resources.dc.html",
       "dest": "docs/design_system/prototype/Resources.dc.html",
-      "sha256": "a0eff70e77efaf8abec4df546a11dfc9cca1e489aae5a7891a037624ee203bdc"
+      "sha256": "081603ead121349733cb5e756aed53dfb60119641bebb04f4b54843c6b542620"
     },
     {
       "artifact": "prototype",
@@ -2136,7 +2136,7 @@
       "artifact": "prototype",
       "path": "project/Settings.dc.html",
       "dest": "docs/design_system/prototype/Settings.dc.html",
-      "sha256": "7f8c9fd63433aff299dc60f604a33975699ca24627b1c413fb499b862be6d81b"
+      "sha256": "be229fd7b9d78e3ca973639a1b3f83c5e820e21a747db76ee8839e05cc7c9bb5"
     },
     {
       "artifact": "prototype",

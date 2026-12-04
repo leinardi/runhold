@@ -1309,17 +1309,35 @@ function Copyable({
 }
 
 /* Relative timestamp — "4m ago" displayed, absolute on hover + a machine
-   datetime (review 4.5). One component so the rel↔abs convention can't drift. */
+   datetime (review 4.5). One component so the rel↔abs convention can't drift.
+   Given only an age, it dates the age back from the dataset's clock, so every
+   row time has its absolute form; mono={false} keeps an age in a sans cell. */
+const DATASET_NOW = Date.parse("2026-06-03T14:05:00Z"); // web/src/demo/data.js DATA_NOW
+const REL_UNIT_MS = {
+  s: 1000,
+  m: 60000,
+  h: 3600000,
+  d: 86400000,
+  w: 604800000
+};
+function absFromRel(rel) {
+  const s = String(rel || "").trim().toLowerCase();
+  if (s === "now" || s === "just now") return new Date(DATASET_NOW);
+  const m = /^(\d+)\s*([smhdw])[a-z]*\s+ago$/.exec(s);
+  return m ? new Date(DATASET_NOW - Number(m[1]) * REL_UNIT_MS[m[2]]) : null;
+}
 function RelTime({
   rel,
   abs,
   dateTime,
-  className
+  className,
+  mono = true
 }) {
+  const dated = !abs && !dateTime ? absFromRel(rel) : null;
   return /*#__PURE__*/React.createElement("time", {
-    className: "reltime mono" + (className ? " " + className : ""),
-    dateTime: dateTime || (abs || "").replace(" ", "T"),
-    title: abs
+    className: "reltime" + (mono ? " mono" : "") + (className ? " " + className : ""),
+    dateTime: dateTime || (dated ? dated.toISOString() : (abs || "").replace(" ", "T")),
+    title: abs || (dated ? dated.toISOString().slice(0, 16).replace("T", " ") + " UTC" : undefined)
   }, rel || abs);
 }
 

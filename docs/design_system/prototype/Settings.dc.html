@@ -28,7 +28,7 @@ body{margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 var DS = window.RunholdDesignSystem_2aa18d;
-var { AgentPill, Button, CardNote, Copyable, Icon, NodeChip, Pill, SecHead, Seg, SetEmpty, SetRow, Switch, Table } = DS;
+var { AgentPill, Button, CardNote, Copyable, Icon, NodeChip, Pill, RelTime, SecHead, Seg, SetEmpty, SetRow, Switch, Table } = DS;
 function __a(f) { try { return f(); } catch (e) { return undefined; } }
 function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
 function __c(f) { try { return !!f(); } catch (e) { return false; } }
@@ -310,6 +310,10 @@ function TerminalSection({
     }, {
       key: "started",
       head: "Started",
+      render: x => /*#__PURE__*/React.createElement(RelTime, {
+          rel: x.started,
+          mono: false
+        }),
       cellProps: () => ({
         style: {
           color: "var(--fg-muted)"
@@ -318,6 +322,10 @@ function TerminalSection({
     }, {
       key: "lastInput",
       head: "Last input",
+      render: x => /*#__PURE__*/React.createElement(RelTime, {
+          rel: x.lastInput,
+          mono: false
+        }),
       cellProps: () => ({
         style: {
           color: "var(--fg-muted)"
@@ -478,6 +486,10 @@ function AgentsSection({
     }, {
       key: "lastSeen",
       head: "Last seen",
+      render: a => /*#__PURE__*/React.createElement(RelTime, {
+          rel: a.lastSeen,
+          mono: false
+        }),
       cellProps: () => ({
         style: {
           color: "var(--fg-muted)"
@@ -511,7 +523,10 @@ function AgentsSection({
           color: "var(--fg-faint)",
           fontSize: "var(--text-caption)"
         }
-      }, "Revoked ", revokedAt(a)) : /*#__PURE__*/React.createElement(Button, {
+      }, "Revoked ", /*#__PURE__*/React.createElement(RelTime, {
+          rel: revokedAt(a),
+          mono: false
+        })) : /*#__PURE__*/React.createElement(Button, {
         variant: "danger",
         size: "sm",
         icon: "key-round",
