@@ -94,7 +94,7 @@ body{margin:0}
 					<span class="la-v">{{lastAction}}</span>
 				</div>
 				<sc-if value="{{showActsLength}}" hint-placeholder-val="{{true}}"><div class="act-mini"><sc-for list="{{actsItems}}" as="item" hint-placeholder-count="3"><div class="am-row">
-								<span class="{{item.amDotClass}}"></span>
+								<span class="{{item.amDotClass}}" role="img" aria-label="{{item.amDotLabel}}"></span>
 								<span class="am-t mono">{{item.text}}</span>
 								<span class="am-action mono">{{item.action2}}</span>
 								<span class="am-detail subtle">{{item.detail2}}</span>
@@ -434,7 +434,8 @@ class Component extends DCLogic {
       showActsLength: __c(() => acts.length > 0),
       actsItems: __L(() => acts, (a, i) => {
         return __I(a, {
-          amDotClass: __a(() => "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")),
+          amDotClass: __a(() => "am-dot " + DS.auditResultKind(a.result)),
+          amDotLabel: __a(() => DS.auditResultLabel(a.result)),
           text: __x(() => localTime(a.t)),
           action2: __x(() => a.action),
           detail2: __x(() => a.detail)

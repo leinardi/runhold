@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T21:35:00+01:00",
+    "at": "2026-12-04T21:48:00+01:00",
     "by": "Roberto",
-    "note": "ConfirmModal: the override lifts a protect label only, the title is an h2, scrim and Esc dismissal documented; the phone sheet sits at the bottom; button, .dash-link and .switch resets; the Compose crumb project prefix (.crumb-project); the agent Online dot fades (.heartbeat); the partial run reads Partial; the sortable glyph rule",
+    "note": "Sidebar attention badges (.warn-count.err), the workload card runhold.group tag (.wcard-group), and activity icons named and coloured from the API result vocabulary (auditResultLabel, auditResultKind, .act-ic.danger, .am-dot.muted)",
     "via": "Claude"
   },
   "layout": "files",

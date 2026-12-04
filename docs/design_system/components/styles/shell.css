@@ -138,6 +138,14 @@
     border-radius: var(--radius-full);
 }
 
+/* Promoted from warn when a counted item is itself an error: a failed task
+   behind the Dashboard count, a failed workload, a failed maintenance run. */
+.nav-item .warn-count.err {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+}
+
 .sidebar .spacer {
     flex: 1;
 }

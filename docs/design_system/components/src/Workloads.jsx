@@ -116,8 +116,8 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
             {/* Project is the unit people reason in ("is `edge` healthy?"), and a bare
                 workload name doesn't carry it. Breadcrumbed onto the name line rather
                 than folded into .typechip, which is shared vocabulary with container
-                cards where no project exists. Group stays off the card: it is sparse,
-                opaque to Runhold, and cross-cuts projects (labels.md). */}
+                cards where no project exists. The group is not a breadcrumb: it
+                cross-cuts projects, so it rides the status row as a tag. */}
             <div className="nm">
               {projectOf(w) && <span className="proj" title={projectOf(w)}>{projectOf(w)}<span className="psep" aria-hidden="true">/</span></span>}
               <span className="nmt">{w.id}</span>
@@ -134,6 +134,9 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
 
         <div className="wcard-status">
           <StatusBadge status={w.status} pulse />
+          {/* The runhold.group label (workloads.md § Status row): an identity of
+              the workload, not a runtime reading, on the row that already wraps. */}
+          {w.labels && w.labels["runhold.group"] && <span className="wcard-group" title={w.labels["runhold.group"]}>{w.labels["runhold.group"]}</span>}
           {w.stale && !(w.flags || []).includes("agent-offline") && <ConditionBadge kind="agent-offline" />}
           {(w.flags || []).map((b) => <ConditionBadge key={b} kind={b} />)}
         </div>

@@ -744,6 +744,11 @@
     background: var(--info);
 }
 
+/* Outcome unknown: neutral, neither success nor failure. */
+.am-dot.muted {
+    background: var(--fg-faint);
+}
+
 .am-t {
     color: var(--fg-faint);
     flex: none;

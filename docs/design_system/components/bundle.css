@@ -1543,6 +1543,14 @@ button {
     border-radius: var(--radius-full);
 }
 
+/* Promoted from warn when a counted item is itself an error: a failed task
+   behind the Dashboard count, a failed workload, a failed maintenance run. */
+.nav-item .warn-count.err {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+}
+
 .sidebar .spacer {
     flex: 1;
 }
@@ -3617,6 +3625,11 @@ button {
     background: var(--surface-3);
 }
 
+.act-ic.danger {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
 .act-actor {
     color: var(--fg-muted);
     font-weight: var(--weight-semibold);
@@ -4763,6 +4776,26 @@ button {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+}
+
+/* The runhold.group label, read-only: quieter than the status and condition
+   badges beside it (a label an operator declared, not a condition), and the
+   same shape as .typechip so the two read as one class of thing. */
+.wcard-group {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    max-width: 14ch;
+    padding: 0 var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-3);
+    color: var(--fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Field list (label : value) */
@@ -6154,6 +6187,11 @@ button {
 
 .am-dot.info {
     background: var(--info);
+}
+
+/* Outcome unknown: neutral, neither success nor failure. */
+.am-dot.muted {
+    background: var(--fg-faint);
 }
 
 .am-t {

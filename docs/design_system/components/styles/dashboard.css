@@ -427,6 +427,11 @@
     background: var(--surface-3);
 }
 
+.act-ic.danger {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
 .act-actor {
     color: var(--fg-muted);
     font-weight: var(--weight-semibold);

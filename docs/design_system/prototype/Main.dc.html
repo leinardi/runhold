@@ -25,10 +25,10 @@ body{margin:0}
 			<span class="wm" aria-hidden="true">Run<b>hold</b></span>
 			<button class="nav-close" aria-label="Close navigation" onClick="{{onClickSetNavOpen}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="x" size="{{size18}}"></x-import></button>
 		</div>
-		<ul class="nav-list"><sc-for list="{{NAVItems}}" as="item" hint-placeholder-count="3"><li><button class="{{item.navItemClass}}" aria-current="{{item.navParentId}}" title="{{item.label}}" onClick="{{item.onClickNavId}}">
+		<ul class="nav-list"><sc-for list="{{NAVItems}}" as="item" hint-placeholder-count="3"><li><button class="{{item.navItemClass}}" aria-current="{{item.navParentId}}" title="{{item.label}}" aria-label="{{item.navAria}}" onClick="{{item.onClickNavId}}">
 						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="{{item.icon}}" size="{{item.size17}}"></x-import>
 						<span class="lbl">{{item.label2}}</span>
-						<sc-if value="{{item.showIdProblemCount}}" hint-placeholder-val="{{true}}"><span class="warn-count" title="{{item.problemCount}}">{{item.problemCount2}}</span></sc-if>
+						<sc-if value="{{item.showIdProblemCount}}" hint-placeholder-val="{{true}}"><span class="{{item.countClass}}" aria-hidden="true">{{item.problemCount2}}</span></sc-if>
 					</button></li></sc-for></ul>
 		<div class="spacer"></div>
 		<div class="side-hint">Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate</div>
@@ -150,6 +150,21 @@ const NAV = [{
   icon: "settings",
   chord: "s"
 }];
+/* Sidebar attention badges (navigation.md § Attention-count badges): Dashboard counts
+   the Problems rows, Workloads the Needs attention filter, Maintenance the jobs whose
+   last run failed or was partial. Error severity promotes the badge from warn. */
+function activeRollback(w) {
+  const phase = w.forensics && w.forensics.rollbackPhase;
+  return (w.flags || []).includes("rollback-detected") && (phase === "started" || phase === "paused");
+}
+function navBadgesOf(data, problems) {
+  const lastRuns = data.maintenance.map(m => m.history && m.history[0]).filter(r => r && (r.outcome === "fail" || r.outcome === "warn"));
+  return {
+    dashboard: { count: problems.length, error: problems.some(p => p.sev === "danger") },
+    workloads: { count: data.workloads.filter(w => w.status === "failed" || activeRollback(w)).length, error: true },
+    maintenance: { count: lastRuns.length, error: lastRuns.some(r => r.outcome === "fail") }
+  };
+}
 const VIEW_PARENT = {
   workload: "workloads",
   node: "nodes",
@@ -292,6 +307,7 @@ class Component extends DCLogic {
       selectedJob,
       offlineNode,
       problemCount,
+      navBadges,
       pushToast,
       cycleTheme,
       refreshData,
@@ -443,9 +459,10 @@ class Component extends DCLogic {
           }),
           size17: __a(() => 17),
           label2: __x(() => n.label),
-          showIdProblemCount: __c(() => n.id === "dashboard" && problemCount > 0),
-          problemCount: __a(() => problemCount + " items need attention"),
-          problemCount2: __x(() => problemCount)
+          showIdProblemCount: __c(() => !!navBadges[n.id] && navBadges[n.id].count > 0),
+          navAria: __a(() => navBadges[n.id] && navBadges[n.id].count > 0 ? `${n.label}, ${navBadges[n.id].count} ${navBadges[n.id].count === 1 ? "item needs" : "items need"} attention` : n.label),
+          countClass: __a(() => "warn-count" + (navBadges[n.id] && navBadges[n.id].error ? " err" : "")),
+          problemCount2: __x(() => navBadges[n.id] && navBadges[n.id].count)
         });
       }),
       mainClass: __a(() => "main" + (panel ? " ws" : "")),
@@ -892,7 +909,9 @@ prevProps = this.__p(prevProps || {});
     const selectedContainer = DL.containers.find(c => c.id === selectedContainerId);
     const selectedJob = maintJobs.find(m => m.id === selectedJobId);
     const offlineNode = DL.nodes.find(n => n.agent === "offline");
-    const problemCount = computeProblems(data).length;
+    const problems = computeProblems(data);
+    const problemCount = problems.length;
+    const navBadges = navBadgesOf(data, problems);
     const pushToast = t => {
       const id = Math.random().toString(36).slice(2);
       setToasts(ts => [...ts, {
@@ -1401,6 +1420,7 @@ prevProps = this.__p(prevProps || {});
       selectedJob,
       offlineNode,
       problemCount,
+      navBadges,
       pushToast,
       cycleTheme,
       refreshData,

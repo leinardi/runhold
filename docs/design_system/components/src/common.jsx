@@ -238,6 +238,25 @@ function AgentPill({ status, pulse }) {
   );
 }
 
+/* The API's audit result vocabulary, named and coloured as the console does
+   (useAuditResultLabel, ActivityRow): a result is never colour alone, and
+   "indeterminate" — the mutation may or may not have taken effect — cannot
+   be guessed from a swatch. Anything unrecognised reads as a warning. */
+const AUDIT_RESULT_LABEL = {
+  success: "Succeeded",
+  failure: "Failed",
+  partial: "Partially applied",
+  indeterminate: "Outcome unknown"
+};
+
+function auditResultLabel(result) {
+  return AUDIT_RESULT_LABEL[result] || "Unrecognised result";
+}
+
+function auditResultKind(result) {
+  return result === "success" ? "ok" : result === "failure" ? "danger" : result === "indeterminate" ? "muted" : "warn";
+}
+
 /* Runtime condition badges — the named operational vocabulary. A rounded pill in
    condensed caps with an icon and a readable label — same family as the status
    pill but lower-key: these describe a condition, they are not the headline

@@ -828,6 +828,23 @@ function AgentPill({
   }), m.label);
 }
 
+/* The API's audit result vocabulary, named and coloured as the console does
+   (useAuditResultLabel, ActivityRow): a result is never colour alone, and
+   "indeterminate" — the mutation may or may not have taken effect — cannot
+   be guessed from a swatch. Anything unrecognised reads as a warning. */
+const AUDIT_RESULT_LABEL = {
+  success: "Succeeded",
+  failure: "Failed",
+  partial: "Partially applied",
+  indeterminate: "Outcome unknown"
+};
+function auditResultLabel(result) {
+  return AUDIT_RESULT_LABEL[result] || "Unrecognised result";
+}
+function auditResultKind(result) {
+  return result === "success" ? "ok" : result === "failure" ? "danger" : result === "indeterminate" ? "muted" : "warn";
+}
+
 /* Runtime condition badges — the named operational vocabulary. A rounded pill in
    condensed caps with an icon and a readable label — same family as the status
    pill but lower-key: these describe a condition, they are not the headline
@@ -6291,7 +6308,10 @@ function WorkloadCard({
   }, /*#__PURE__*/React.createElement(StatusBadge, {
     status: w.status,
     pulse: true
-  }), w.stale && !(w.flags || []).includes("agent-offline") && /*#__PURE__*/React.createElement(ConditionBadge, {
+  }), w.labels && w.labels["runhold.group"] && /*#__PURE__*/React.createElement("span", {
+    className: "wcard-group",
+    title: w.labels["runhold.group"]
+  }, w.labels["runhold.group"]), w.stale && !(w.flags || []).includes("agent-offline") && /*#__PURE__*/React.createElement(ConditionBadge, {
     kind: "agent-offline"
   }), (w.flags || []).map(b => /*#__PURE__*/React.createElement(ConditionBadge, {
     key: b,
@@ -6863,7 +6883,9 @@ function ActivityRows({
       abs: a.t + " UTC",
       dateTime: a.t.replace(" ", "T") + "Z"
     }), /*#__PURE__*/React.createElement("span", {
-      className: "act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")
+      className: "act-ic " + auditResultKind(a.result),
+      role: "img",
+      "aria-label": auditResultLabel(a.result)
     }, /*#__PURE__*/React.createElement(Icon, {
       name: ACT_ICON[a.action] || "dot",
       size: 14
@@ -7003,7 +7025,7 @@ function applySlots(NS) {
   });
 }
 
-Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
+Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
 // Every component accepts Slot children (element props from markup); run once, after registration.
 if (typeof __ns.applySlots === 'function') __ns.applySlots(__ns);
 })();
