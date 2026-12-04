@@ -26,6 +26,8 @@
 //! - every action and reusable workflow from another repository is pinned by a full commit SHA;
 //! - the required checks are `ci.yaml`'s `ci-result` and `integration.yaml`'s one job,
 //!   `integration`;
+//! - `scripts/ci-heavy-changes.sh` lets a pull request skip the heavy jobs only when it changes
+//!   nothing but documentation or the web UI, and fails closed on a list it cannot judge;
 //! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`);
 //! - every job that runs `make audit-deps` installs what it needs (Node, Rust and cargo-deny);
 //! - the rust job's sqlx-cli is the sqlx release `Cargo.lock` resolves;
@@ -53,6 +55,7 @@ const RELEASE: &str = ".github/workflows/release.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 const RELEASE_IMAGES: &str = "scripts/release-images.sh";
 const REHEARSAL: &str = "scripts/release-rehearsal.sh";
+const HEAVY_CHANGES: &str = "scripts/ci-heavy-changes.sh";
 
 /// The hooks `pre-commit-all` skips, each with the job that runs it instead.
 const SKIPPED_HOOK_RUNNERS: &[(&str, &str)] = &[
@@ -308,6 +311,58 @@ fn the_required_check_controls_fail() {
     let mut second = jobs;
     second.insert("integration-matrix".to_owned(), job);
     assert_eq!(integration_problems(&second).len(), 1, "a second job");
+}
+
+/// What `ci-heavy-changes.sh` prints for `paths`, one per line, on its stdin.
+fn heavy_changes(paths: &[&str]) -> String {
+    use std::io::Write as _;
+    let mut child = must(
+        Command::new(meta::repo().path(HEAVY_CHANGES))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn(),
+        "run ci-heavy-changes.sh",
+    );
+    let mut stdin = must(
+        child.stdin.take().ok_or("no stdin pipe"),
+        "take the script's stdin",
+    );
+    must(
+        stdin.write_all(paths.join("\n").as_bytes()),
+        "write the paths",
+    );
+    drop(stdin);
+    let output = must(child.wait_with_output(), "wait for ci-heavy-changes.sh");
+    assert!(output.status.success(), "ci-heavy-changes.sh failed");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+#[test]
+fn only_docs_and_web_changes_are_light() {
+    assert_eq!(
+        heavy_changes(&["docs/release.md", "README.md", "web/src/App.vue"]),
+        "heavy=false"
+    );
+}
+
+/// The controls: a Rust, workflow or Dockerfile change among light ones, a list the script cannot
+/// judge (empty, or at the API's limit of 3000 files), each heavy.
+#[test]
+fn the_heavy_changes_controls_fail() {
+    for path in [
+        "crates/runhold-controller/src/main.rs",
+        ".github/workflows/ci.yaml",
+        "deployments/docker/controller.Dockerfile",
+        "api/openapi.yaml",
+    ] {
+        assert_eq!(heavy_changes(&["docs/a.md", path]), "heavy=true", "{path}");
+    }
+    assert_eq!(heavy_changes(&[]), "heavy=true", "an empty list");
+    assert_eq!(
+        heavy_changes(&vec!["docs/a.md"; 3000]),
+        "heavy=true",
+        "a list at the API limit"
+    );
 }
 
 fn job_runs(job: &Job, needle: &str) -> bool {

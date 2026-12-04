@@ -6,14 +6,12 @@ name: Scheduled scan
 # failure fails the run, which is what makes it visible: fix it with a new
 # release.
 #
-# Dispatch only for now: this repository is private, its Actions minutes are
-# limited and there is no release to scan yet. Once it is public, add the
-# weekly schedule back (docs/release.md):
-#
-#   schedule:
-#     # Mondays, 06:17 UTC: off the hour, when scheduled runs pile up.
-#     - cron: "17 6 * * 1"
+# The workflow stays disabled until the first release: before it, there is no
+# :latest to scan (docs/release.md).
 on:
+  schedule:
+    # Mondays, 06:17 UTC: off the hour, when scheduled runs pile up.
+    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 concurrency:

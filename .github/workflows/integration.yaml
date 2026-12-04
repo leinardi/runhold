@@ -19,9 +19,16 @@ permissions:
 jobs:
   # The black-box suite (testenv/tests/integration, make rust-test-integration): the release builds
   # of this commit's controller and agent, run as processes in a DinD cluster.
+  #
+  # The required check, so it always runs and reports; a pull request that changes only
+  # documentation or the web UI skips its steps (scripts/ci-heavy-changes.sh, as ci.yaml's changes
+  # job). A push to main always runs the suite: the release gates on this job of that push.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       # What dtolnay/rust-toolchain exported to every later step of the job.
       CARGO_INCREMENTAL: "0"
@@ -33,13 +40,38 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Decide whether this pull request needs the heavy jobs
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT}" != "pull_request" ]]; then
+            echo "heavy=true" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          # A rename counts by both its paths. A failed listing leaves the list empty, and the script
+          # reads an empty list as heavy.
+          paths="$(gh api --paginate "repos/${REPOSITORY}/pulls/${PULL_REQUEST}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')" || paths=""
+          scripts/ci-heavy-changes.sh <<<"${paths}" | tee -a "${GITHUB_OUTPUT}"
+
+      - name: Skip the suite
+        if: steps.changes.outputs.heavy != 'true'
+        run: echo "::notice title=Integration suite skipped::This pull request changes only documentation or the web UI."
+
       # rust-toolchain.toml names the release, the components and the targets.
       - name: Set up Rust
+        if: steps.changes.outputs.heavy == 'true'
         run: rustup toolchain install --no-self-update
 
       # Its own key: the release-profile binaries and testenv's integration feature build other
       # units than ci.yaml's rust job. Saved only on main.
       - name: Cache the Rust build
+        if: steps.changes.outputs.heavy == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci
@@ -48,12 +80,15 @@ jobs:
 
       # The SPA the controller embeds.
       - name: Set up Node
+        if: steps.changes.outputs.heavy == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
 
       - name: Build the web UI
+        if: steps.changes.outputs.heavy == 'true'
         run: make web-build
 
       - name: Run the integration suite
+        if: steps.changes.outputs.heavy == 'true'
         run: make rust-test-integration

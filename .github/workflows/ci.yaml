@@ -371,6 +371,44 @@ jobs:
       - name: Check the sqlx offline query cache
         run: scripts/sqlx-prepare.sh --check
 
+  # Decides whether CI's heavy jobs (image, compose-tool-pins) run: always on a push or a dispatch,
+  # since the release gates on ci-result of the exact commit it releases, and on a pull request
+  # unless it changes only documentation or the web UI (scripts/ci-heavy-changes.sh).
+  # integration.yaml decides the same way inside its one job.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      heavy: ${{ steps.changes.outputs.heavy }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decide whether this pull request needs the heavy jobs
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT}" != "pull_request" ]]; then
+            echo "heavy=true" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          # A rename counts by both its paths. A failed listing leaves the list empty, and the script
+          # reads an empty list as heavy.
+          paths="$(gh api --paginate "repos/${REPOSITORY}/pulls/${PULL_REQUEST}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')" || paths=""
+          scripts/ci-heavy-changes.sh <<<"${paths}" | tee -a "${GITHUB_OUTPUT}"
+
   # Decides whether this run may pull the dhi.io bases, which the image job needs. A pull request
   # from a fork gets no secrets: it succeeds with a notice and pull=false, so the image job skips
   # and ci-result fails with the reason, rather than a gate passing on nothing. Any other run is
@@ -417,13 +455,16 @@ jobs:
   # targets from the same make target on the same base tags, and runs only the smoke tier of the
   # same script on the digests it publishes (scripts/release-images.sh).
   #
-  # Never skipped on a trusted run: release.yaml gates on ci-result of the exact commit it
-  # releases, and only this job on that commit proves its packaging. The prebuilt targets pull
+  # Never skipped on a push to main: release.yaml gates on ci-result of the exact commit it
+  # releases, and only this job on that commit proves its packaging. A pull request that changes
+  # only documentation or the web UI skips it (the changes job). The prebuilt targets pull
   # dhi.io/static, and the controller's dhi.io/rust for its /data stage, so they need a dhi.io
   # login.
   image:
-    needs: credentials
-    if: needs.credentials.outputs.pull == 'true'
+    needs:
+      - changes
+      - credentials
+    if: needs.changes.outputs.heavy == 'true' && needs.credentials.outputs.pull == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -528,6 +569,8 @@ jobs:
   # Only the verify stage is built, and only from public images: the full image needs the private
   # dhi.io bases, which a pull request from a fork cannot log in to.
   compose-tool-pins:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -612,9 +655,10 @@ jobs:
 
   # The one required check that stands for the rest: GitHub counts a skipped required job as
   # passing, so this job always runs and decides, and it needs every other job of this file
-  # (meta/tests/workflows.rs). On a pull request every needed job must succeed; on a push or a
-  # dispatch the pull-request-only jobs are skipped and the others must succeed. A fork pull
-  # request's skipped image job fails with its reason.
+  # (meta/tests/workflows.rs). On a pull request every needed job must succeed, except the heavy
+  # jobs on a light pull request (the changes job); on a push or a dispatch the pull-request-only
+  # jobs are skipped and the others must succeed. A fork pull request that needs the image job
+  # fails with the reason it was skipped.
   ci-result:
     if: always()
     needs:
@@ -625,6 +669,7 @@ jobs:
       - shellcheck
       - yamllint
       - conventional-commits
+      - changes
       - repo-gates
       - rust
       - credentials
@@ -641,24 +686,31 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
+          HEAVY: ${{ needs.changes.outputs.heavy }}
         run: |
           set -euo pipefail
-          # A fork pull request cannot pull dhi.io: its skipped image job fails with the reason and
-          # the merge path, not as a generic skip.
-          if [[ "$(jq -r '.credentials.outputs.pull // ""' <<<"${NEEDS}")" == "false" ]]; then
+          # A fork pull request cannot pull dhi.io: when it needs the image job, the skip fails
+          # with the reason and the merge path, not as a generic skip.
+          if [[ "${HEAVY}" == "true" && "$(jq -r '.credentials.outputs.pull // ""' <<<"${NEEDS}")" == "false" ]]; then
             echo "::error title=Fork pull request::The image job was skipped because a pull request from a fork gets no dhi.io credentials. Merge it through a replacement pull request (docs/release.md)."
             exit 1
           fi
-          failed="$(jq -r --arg event "${EVENT}" '
+          # A light pull request is only ever "false": a failed changes job leaves HEAVY empty,
+          # and then every skip fails.
+          failed="$(jq -r --arg event "${EVENT}" --arg heavy "${HEAVY}" '
             ["actionlint", "pre-commit-hooks", "markdownlint", "shellcheck", "yamllint",
              "conventional-commits"] as $pr_only
+            | ["image", "compose-tool-pins"] as $heavy_only
             | to_entries[]
             | select(.value.result != "success")
             | select(
                 (
-                  $event != "pull_request"
-                  and (.key | IN($pr_only[]))
-                  and .value.result == "skipped"
+                  .value.result == "skipped"
+                  and (
+                    ($event != "pull_request" and (.key | IN($pr_only[])))
+                    or ($event == "pull_request" and $heavy == "false"
+                        and (.key | IN($heavy_only[])))
+                  )
                 ) | not
               )
             | "\(.key): \(.value.result)"

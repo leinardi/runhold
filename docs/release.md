@@ -268,8 +268,9 @@ being released:
   `credentials` and `image`. The reviewdog jobs (`actionlint`, `pre-commit-hooks`,
   `markdownlint`, `shellcheck`, `yamllint`) and `conventional-commits` need a pull request, and
   `ci-result` accepts them as skipped off pull requests and nothing else.
-- **The packaging was tested on that commit.** The `image` job runs on every pull request and every
-  push to `main`, with no path filter. It builds the SPA and the static binaries with
+- **The packaging was tested on that commit.** The `image` job runs on every push to `main`, and on
+  every pull request except one that changes only documentation or the web UI
+  ([Path filters](#path-filters)). It builds the SPA and the static binaries with
   `make rust-release-dist`, which runs the release's own `rust-release-binaries`, then each
   image's `prebuilt` target from them, for both platforms (`make image-build-test`, through
   `scripts/image-test.sh`):
@@ -290,9 +291,9 @@ being released:
 
   Both check that each image binary is byte for byte the `dist/` asset built in the job. The
   binaries against a real Docker Engine are `integration.yaml`'s job, not this one: `integration`
-  runs `make rust-test-integration`, the black-box suite, on every pull request and every push to
-  `main`. `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's
-  job separately ([Required checks](#required-checks)).
+  runs `make rust-test-integration`, the black-box suite, on every push to `main` and on the same
+  pull requests as `image`. `ci-result` cannot need a job of another workflow, so `ci-green`
+  reads that push run's job separately ([Required checks](#required-checks)).
 - **The same build.** CI and the release build the binaries with the same make target, the same
   `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins
   (both workflows pass the same `zig-version` and `cargo-zigbuild-version` to `setup-zigbuild`), and
@@ -494,9 +495,9 @@ image's `:latest` to its index digest once, scans the `linux/amd64` and `linux/a
 their own digests with `trivy-gate` (the latest Trivy, the release's settings and ignore file), and
 runs `make audit-deps` over `main`'s dependencies. Any finding the release would fail on fails the
 run. The published images are immutable, so the fix is a new release, or a reviewed entry in the
-ignore file. It is **dispatch-only** while the repository is private: its Actions minutes are
-limited, and there is no release to scan. Once the repository is public and released, add back the
-weekly schedule the workflow's header comment shows.
+ignore file. It runs weekly (Mondays, 06:17 UTC) and on dispatch. The workflow stays disabled until
+the first release, since before then there is no `:latest` to scan
+([going public](engineering/going-public.md#9-re-enable-the-workflows-disabled-while-private)).
 
 ## Dependabot
 
@@ -603,7 +604,7 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
 3. **Manage the repository in gh-leinardi-iac**: the "Immutable tags" ruleset, the default-branch
    ruleset and its required checks ([Required checks](#required-checks)), and private
    vulnerability reporting.
-4. **Add the scheduled scan's weekly schedule** back (see [Scheduled scan](#scheduled-scan)).
+4. **Enable the scheduled scan** after the first release (see [Scheduled scan](#scheduled-scan)).
 
 ### Required checks
 
@@ -619,7 +620,20 @@ pull-request-only jobs alone being allowed to skip off pull requests. A new `ci.
 becomes required by joining `ci-result`'s `needs`, not the ruleset, and GitHub counting a skipped
 required job as passing is why the jobs themselves are not listed. `integration` runs in
 `integration.yaml`, which `ci-result` cannot need, so it is required by name. Neither workflow
-uses path filters, so every required check reports on every pull request.
+filters its triggers by path, so every required check reports on every pull request.
+
+### Path filters
+
+A pull request that changes nothing but documentation (`docs/`, any `.md` file) or the web UI
+(`web/`) skips the heavy jobs: `ci.yaml`'s `image` and `compose-tool-pins`, and the steps of
+`integration.yaml`'s `integration`.
+[`scripts/ci-heavy-changes.sh`](../scripts/ci-heavy-changes.sh) decides from the pull request's
+files, and anything it cannot judge (a failed listing, a list at
+the API's limit) runs everything. The filter is inside the workflows, never on their triggers, so
+`ci-result` and `integration` still report: `ci-result` (through the `changes` job) accepts
+those two skips on a light pull request and nowhere else, and `integration` succeeds with its
+steps skipped. A push to `main` always runs every job, since the release gates on that push's
+runs.
 
 The release does not depend on the rule: it reads `ci-result` of the commit's `ci.yaml` push run
 and the `integration` job of its `integration.yaml` push run itself (`require-ci-green`, once for
@@ -633,8 +647,9 @@ exactly those names. A required check that never reports blocks every merge.
 A pull request from a fork gets no `DHI_TOKEN`, so its `image` job is skipped and `ci-result` fails
 on purpose: nothing proved its packaging. To merge one, a maintainer pushes its commits to a branch
 of this repository and opens a **replacement pull request** from it, where the `image` job runs in
-full; the fork's pull request is closed in its favour. Only merge commits are enabled, so the
-contributor's commits land on `main` as they are.
+full; the fork's pull request is closed in its favour. A fork's light pull request
+([Path filters](#path-filters)) needs no image job, so it passes and merges as it is. Only merge
+commits are enabled, so the contributor's commits land on `main` as they are.
 
 ### Bumping the Rust toolchain
 
