@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-11-22T17:45:00+01:00",
+    "at": "2026-12-04T21:20:00+01:00",
     "by": "Roberto",
-    "note": "Console UI kit moved to the Runhold prototype Design canvas and removed (ui_kits/console, its ConsoleKit card); archived/ and components/lib/lucide.min.js removed; READMEs, cards, sources, docs and tokens.md repointed; dead .demo-* styles dropped",
+    "note": "Docs follow the console's visual spec: @lucide/vue, the 10→48px scale, hover/press/disabled rules, --shadow-pop, the detail band's blur, stroke widths, 9+4 digests, the stale update badge, .wd-grid and one .cardgrid, the .shell__page panel model, table exemptions, row and card skeletons, banners and the severity table, the BlockedBtn no-wrap rule, and the ProblemRow tag",
     "via": "Claude"
   },
   "layout": "files",

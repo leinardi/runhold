@@ -72,8 +72,8 @@ With `from` and `to`, Major reads `Major available — 7.2 → 7.4`. Implementat
 > the violet `--release` family is for release-awareness pills/banners; in the
 > update column the outcome is "Runhold will not act", which reads neutral.
 
-When the owning agent is offline, the badge is greyed **as an effect**
-(`opacity 0.5 + grayscale(0.5)` — `.is-stale`, not a palette token) with a
+When the owning agent is offline, the badge is greyed (`.is-stale`: no fill,
+`--border-default` border, `--fg-faint` text) with a
 tooltip: *"Agent offline — this is registry data and may be stale."*
 
 ## Condition badges

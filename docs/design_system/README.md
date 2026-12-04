@@ -18,7 +18,7 @@ screen-specific composition (detail grids, card rows, the logs and terminal pane
 utilities (`.mono`, `.subtle`, `.faint`, `.num`).
 
 Production stack: **Vue 3 + Vite + TypeScript + shadcn-vue + Reka UI + Tailwind CSS + TanStack Query**,
-`lucide-vue-next` for icons. The React components here are the console prototype's own code; the production
+`@lucide/vue` for icons. The React components here are the console prototype's own code; the production
 frontend recreates them 1:1 from these components, their spec cards and the contracts in `docs/components/`.
 
 ## Product context
@@ -136,7 +136,8 @@ breathless. It respects that the reader is technical and that the systems are se
 
 - Tabular monospace for all counts, digests, durations, timestamps. Relative time in UI ("4m ago"),
   absolute time on hover / in logs (`2026-05-31 14:02:11 UTC`).
-- Digests shown truncated with a copy affordance: `sha256:9f2a1c…e4` — never silently hidden.
+- Digests shown truncated with a copy affordance, always the first 9 and the last 4 characters:
+  `sha256:9f2a1c7b0…e4a0` — never silently hidden. Copying gives the full value.
 
 ### Microcopy patterns
 
@@ -156,7 +157,7 @@ None. The system uses no emoji. Status is carried by typography, color, and icon
 - Heading: *"Service detail"* · *"Maintenance runs"* · *"Audit log"*
 - Status line: *"Synced · digest matches declared reference"*
 - Drift line: *"Drift · running digest differs from declared `nginx:1.27`"*
-- Toast: *"Image refreshed. `api` now runs `sha256:1b9c…`. Recorded in audit log."*
+- Toast: *"Image refreshed. `api` now runs `sha256:1b9c4e7d2…a3f0`. Recorded in audit log."*
 
 ## Visual foundations
 
@@ -194,7 +195,7 @@ operational *meaning*.
 - **IBM Plex Sans Condensed** for tracked uppercase eyebrows and dense column labels.
 - **IBM Plex Mono** for everything machine-truthful: digests, IDs, image refs, counts, metrics,
   timestamps, terminals, logs. Mono is a core part of the brand texture, not just code.
-- Scale runs 11→48px; dense screens lean on 13–14px. Tabular numerals everywhere numbers align.
+- Scale runs 10→48px; dense screens lean on 13–14px. Tabular numerals everywhere numbers align.
 - Headings are 600 weight with slightly negative tracking; body is 400; labels are 600 condensed.
 - **Fonts are self-hosted**: the IBM Plex `.woff2` binaries live in `fonts/` and are loaded
   by the `@font-face` block in `tokens.css` — no host `<link>`, no font CDN. Plex ships under the
@@ -229,14 +230,14 @@ operational *meaning*.
 
 ### Shadows and elevation
 
-- Dark mode: shadows are subtle and cool; elevation reads through surface lightness steps (`surface-1→4`). Popovers/menus/modals get `--shadow-lg`/
-  `--shadow-pop` plus a border.
+- Dark mode: shadows are subtle and cool; elevation reads through surface lightness steps (`surface-1→4`). Popovers, menus, modals and the
+  command palette get `--shadow-pop` plus a border.
 - Light mode: soft, low-alpha cool shadows; borders stay present.
 
 ### Transparency and blur
 
 - Used sparingly and purposefully: modal scrims (dark, ~55% black), a subtle backdrop-blur on the
-  sticky top bar and on the modal scrim, and low-alpha tints for status backgrounds. Never frosted
+  sticky top bar, the sticky detail band and the modal scrim, and low-alpha tints for status backgrounds. Never frosted
   glass for decoration.
 
 ### Motion
@@ -248,13 +249,15 @@ operational *meaning*.
 
 ### Interaction states
 
-- **Hover:** surfaces step up one level (`surface-2`→`surface-3`); ghost buttons gain a faint tinted
-  background; links/primary lighten slightly. Cursor + 1px border emphasis on rows.
-- **Active / press:** step *down* in lightness (`--surface-4`) — a tactile "depress", no scale-shrink.
+- **Hover:** a clickable card moves to `--surface-1` with a `--border-default` border, a clickable
+  row to `--surface-1`; a button moves one surface step (ghost and secondary) or to
+  `--primary-hover`; a link underlines or lightens.
+- **Active / press:** a primary button darkens to `--primary-active`. Nothing shrinks or moves, and
+  no other control has a press style.
 - **Focus:** a 2px `--ring` (teal, ~55% alpha) offset outline on every interactive element — focus is
   always visible (operators use keyboards).
 - **Selected:** `--primary-bg` fill + `--primary` text/marker.
-- **Disabled:** reduced opacity (~0.45), no pointer.
+- **Disabled:** reduced opacity (0.45; 0.4 on an icon or card action), no pointer.
 - **Destructive controls** use the `--danger` triad and require confirmation; they never trigger on a
   single unconfirmed click.
 
@@ -360,7 +363,7 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
   and technical, a natural match for the control-room language. `Icon` renders from a glyph map bundled into
   `components/bundle.js` (`components/src/icons.jsx`, exported as `ICON_NAMES`): only the glyphs the console uses, no
   library file, no CDN, and the `<svg>` is in the first render. A name missing from the map renders an empty span marked
-  `data-icon-missing` — add the glyph to the map. In the Vue stack use `lucide-vue-next`.
+  `data-icon-missing` — add the glyph to the map. In the Vue stack use `@lucide/vue`.
 - **Stroke, not fill.** Icons are outline glyphs at 16/18/20px, inheriting `currentColor`. Filled
   shapes are reserved for tiny status dots and the logo's runtime object.
 - **Common glyphs:** `server` / `boxes` (nodes & services), `box` (containers), `terminal-square`

@@ -27,12 +27,14 @@ Visual contract:
 - Skeleton matches the final layout exactly: same column widths, same card
   proportions. A skeleton that doesn't match its resolved state produces layout
   shift and destroys operator trust.
-- Shimmer (`.skel` in surfaces.css): a 90° gradient `--surface-2` →
-  `--surface-3` → `--surface-2` at `background-size: 200% 100%`, swept by the
-  `shimmer` keyframe over **1.4s** `--ease-standard`, looping.
-- Every skeleton block uses `--radius-sm`; the matching comes from the
-  container (a `.skel-row` keeps the real row's padding and hairline), not
-  from per-block radii.
+- Shimmer: a 90° gradient at `background-size: 200% 100%`, swept by the
+  `shimmer` keyframe over **1.4s** `--ease-standard`, looping. Rows (`.skel` in
+  surfaces.css): `--surface-2` with a `--surface-3` highlight. Cards
+  (`SkeletonCard`, on a `--surface-2` card): `--surface-3` with a `--surface-4`
+  highlight.
+- Border-radius: `--radius-sm` for row cells, and a `.skel-row` keeps the real
+  row's padding and hairline; `--radius-md` for the lines of a skeleton card,
+  whose shell is `--radius-lg` as a card's is.
 - The global reduce-motion rules stop the shimmer and keep the static
   skeleton shape.
 
@@ -107,7 +109,7 @@ every surface, below the top bar:
 
 A `role="alert"` amber banner — `<AgentOfflineBanner>` — renders **below the top bar**
 while any agent is offline, with a *View node →* button. Affected rows on Workloads, Containers, and
-Node list carry the `agent-offline` drift badge and stale marker.
+Node list carry the `agent-offline` condition badge (the agent pill on a node) and stale marker.
 
 Node detail shows an explicit block, `<NodeOfflineBlock>`:
 
@@ -154,6 +156,9 @@ resource, policy block) routes through one primitive — `<BlockedBtn>`
 - Hover states are neutralised instead of removing pointer events.
 - `.tip-end` anchors the tip to the control's right edge (pinned Actions
   columns — tables add this override in tables.css).
+- A tooltip does not wrap. Free text of any length (an agent's error, a
+  daemon's message) is a disclosure that can be read and copied, never a
+  tooltip.
 
 Spec card: `components/BlockedAction/preview.html`.
 
@@ -206,27 +211,30 @@ placement and behavioral rules.
 ## Banners
 
 Full-width, rendered directly below the top bar. Non-dismissable until the
-underlying condition resolves. Both strips are `role="alert"`, `--text-sm`,
-flex with a `--space-2-5` gap, horizontal padding `--space-6` (→ `--space-3-5`
-at ≤ 768 px).
+underlying condition resolves. Flex with a `--space-2-5` gap, horizontal
+padding `--space-6` (→ `--space-3-5` at ≤ 768 px). Connection lost and agent
+offline are assertive (`role="alert"`); live updates paused is polite
+(`role="status"`). The agent banner is `--text-sm`; the connection strips are
+`--text-caption`.
 
 | Strip | Class | Colours | Notes |
 | --- | --- | --- | --- |
-| Connection lost | `.conn-lost` (surfaces.css) | `--danger-bg`, 1px `--danger-border` bottom, `--danger-fg` text | Mono detail in `--fg-muted`; carries `<RetryCountdown>` |
-| Agent offline | `.agent-banner` (dashboard.css) | `--warn-bg`, 1px `--warn-border` bottom, `--warn-fg` text | Node name in mono `--fg 600`; *View node* is a bordered warn button (`.ba-link`: 1px `--warn-border`, `--radius-md`, `--text-sm 600`) |
+| Connection lost | `.conn-lost` (surfaces.css) | `--danger-bg`, 1px `--danger-border` bottom, `--danger-fg` text | `cloud-off` 15px; mono detail in `--fg-muted`; carries `<RetryCountdown>` |
+| Live updates paused | `.conn-lost` in the `--warn` family | `--warn-bg`, 1px `--warn-border` bottom, `--warn-fg` text | `wifi-off` 15px; every action still dispatches |
+| Agent offline | `.agent-banner` (dashboard.css) | `--warn-bg`, 1px `--warn-border` bottom, `--warn-fg` text | `triangle-alert` 16px; node name in mono `--fg 600`; *View node* is a bordered warn button (`.ba-link`: 1px `--warn-border`, `--radius-md`, `--text-sm 600`) |
 
 In-page banners (release notes, inline danger/warn callouts) use the rounded
 `.banner` family in surfaces.css — `--radius-md`, 1px border, tinted from the
 `release` / `danger` / `warn` triads — and are not live regions.
 
-Severity colour/icon table for banners and toasts:
+Severity colour, icon and live region of a toast, and of an inline severity:
 
 | Severity | Lucide icon | Token group | Live region |
 | --- | --- | --- | --- |
 | Info | `info` | `--info` | polite |
 | Success | `circle-check` | `--ok` | polite |
 | Warning | `triangle-alert` | `--warn` | polite |
-| Error | `circle-x` | `--danger` | assertive |
+| Error | `octagon-x` on a toast, `circle-x` elsewhere | `--danger` | assertive |
 
 Colour never carries severity alone — icon + text are always present.
 

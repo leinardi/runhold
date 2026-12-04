@@ -61,15 +61,16 @@ pages drop the top padding; their sticky identity band carries it.
 ## Runtime panel (`.rpanel`)
 
 The logs / terminal / inspect / consumers surface is a **bottom dock inside the
-content column**, not a side drawer: `.ws-body` wraps `.content` + `.rpanel`,
-and with a panel open `.main` stops scrolling so the top bar and banners stay
-pinned while the page scrolls above the panel.
+content column**, not a side drawer: `.shell__body` wraps `.shell__page` (top
+bar, banners and content) + `.rpanel`, and with a panel open `.shell__page`
+scrolls instead of the document. It has no padding of its own, so the top bar and
+the detail band stick to its top edge as they stick to the window's.
 
 ```text
 ┌─────────────────┬────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar + banners (pinned)                     │
+│ 236px sidebar   │ Top bar (sticky; the detail band covers it)    │
 │                 ├────────────────────────────────────────────────┤
-│                 │ .content — page, full width, scrolls, live     │
+│                 │ Banners + content — full width, scrolls, live  │
 │                 ├═══════ drag handle (row-resize) ═══════════════┤
 │                 │ .rpanel — header (tabs right) + tab body       │
 └─────────────────┴────────────────────────────────────────────────┘
@@ -95,15 +96,15 @@ controls cluster never leaves the edge. Behavioral spec:
 
 | Grid                                   | Desktop columns                         | At ≤ 1024 px                                                            |
 |----------------------------------------|-----------------------------------------|-------------------------------------------------------------------------|
-| `.detail-grid`                         | `1fr 320px`                             | Single column                                                           |
+| `.wd-grid` (Workload, Container and Job Detail) | 12 columns; each section spans some | Single column                                                           |
+| `.detail-grid` (Node Detail)           | `1fr 320px`                             | Single column                                                           |
 | `.settings-grid`                       | `232px 1fr`                             | Single column; left rail becomes a horizontally-wrapping row of buttons |
 | `.nd-grid` (Node Detail summary tiles) | 5 columns                               | 2 columns                                                               |
-| `.cardgrid` (Workloads, Containers)    | `repeat(auto-fill, minmax(340px, 1fr))` | Breakpoint-free reflow                                                  |
-| `.cardgrid.narrow` (Nodes)             | `repeat(auto-fill, minmax(300px, 1fr))` | Breakpoint-free reflow                                                  |
+| `.cardgrid` (Workloads, Containers, Nodes) | `repeat(auto-fill, minmax(min(340px, 100%), 1fr))` | Breakpoint-free reflow                                    |
 
-`.detail-grid` is the canonical resource detail layout: left column (main) +
-320px right sidebar. Used by Workload Detail, Node Detail, Container Detail,
-and all future detail views. See
+`.wd-grid` is the canonical resource detail layout: a 12-column grid of titled
+sections, used by Workload, Container and Job Detail. Node Detail keeps
+`.detail-grid`, a main column and a 320px right sidebar. See
 `docs/features/ui/philosophy.md#resource-detail-pattern`.
 
 ## Workload card (`.wcard`) anatomy
@@ -127,9 +128,9 @@ Card grid items replace table rows on the primary lists. `.wcard` layout:
 
 Token details (shared by `.wcard`, `.ncard`, `.ccard`): `--surface-2`
 background, `1px --border-subtle`, `--radius-lg`, no shadow at rest. Hover:
-`--surface-1` background, 1px `--border-default`, `--shadow-sm`, lifted
-`translateY(-1px)`, cursor `pointer`; dark mode adds an inset
-`--card-highlight-hover` top line. No coloured left-border accent. No glow.
+`--surface-1` background, 1px `--border-default`, `--shadow-sm`, cursor
+`pointer`. Nothing moves, and no highlight line is drawn. No coloured left-border
+accent. No glow.
 
 See [`components/WorkloadCard/preview.html`](../../components/WorkloadCard/preview.html) for the spec
 card and [`components/src/Workloads.jsx`](../../components/src/Workloads.jsx) (`<WorkloadCard>`) for the
@@ -144,7 +145,12 @@ consumes `--density-cell-padding-y`, and row hover/pointer is **opt-in** via
 `.rowlink` so the affordance always matches behaviour.
 
 Every `<td>` must carry a `data-label` attribute for the `.tbl.flip` mobile
-pattern.
+pattern: it is what the reflowed card renders in place of the column header the
+pattern hides. Two kinds of cell are exempt, because neither holds data about
+the row — a cell that carries only the row's own affordances (a jump link, an
+expand chevron), and a `colspan` cell (an empty state, an expanded detail
+panel). An action column carries its label and the `.col-actions` class, which
+groups the buttons to the right and suppresses the printed label.
 
 ### Sortable header (`.th-sort`)
 
@@ -287,7 +293,7 @@ Light mode uses soft, low-alpha cool shadows; borders remain present.
 Used sparingly:
 
 - Modal scrim: dark, ~55% black (defined in `colors_and_type.css`).
-- Topbar: subtle `backdrop-filter: blur(8px)` on the sticky bar.
+- Topbar and sticky detail band: subtle `backdrop-filter: blur(8px)`.
 - Modal scrim also gets a subtle `blur(2px)` backdrop blur.
 - Low-alpha tints for status backgrounds (badge soft-bg tokens).
 - No frosted glass for decoration.

@@ -24,14 +24,15 @@ Calm and technical; a natural match for the control-room aesthetic.
   dialog confirms, 13px in status badges and small buttons, 12px in condition
   badges, 11px in stale markers. 16px is for toasts, the theme toggle and
   table/nav glyphs; 20px for empty-state tiles.
-- **Stroke width:** always `stroke-width="1.75"`. In `lucide-vue-next`, set this
-  as a default prop.
+- **Stroke width:** `stroke-width="1.75"`, which a button sets on its own glyph. The stale
+  marker's 11px `clock-alert` glyph is drawn at 2 and an empty section's large glyph at 1.5; a
+  component that sets no width draws at Lucide's default of 2.
 - **No emoji. No Unicode pictographs as UI icons.** Unicode is permitted only in
   monospace data contexts (`→`, `·`, `…`) as typographic punctuation.
 
 Library (prototype and spec cards): the glyph map bundled into `components/bundle.js`
 (`components/src/icons.jsx`, Lucide 1.71.0 paths, `ICON_NAMES`) — no library file, no CDN.
-Vue production: `lucide-vue-next`
+Vue production: `@lucide/vue`
 
 ## Common glyph table
 
@@ -106,8 +107,8 @@ not just code formatting.
 
 Key conventions:
 
-- Digests truncated with a copy affordance: `sha256:9f2a1c…e4` — never silently
-  hidden.
+- Digests truncated with a copy affordance, always the same way — the first 9 and the last 4
+  characters, `sha256:9f2a1c7b0…e4a0` — never silently hidden. Copying gives the full value.
 - Tabular numerals everywhere numbers align (`font-variant-numeric: tabular-nums`).
 - Relative time in UI (`4m ago`), absolute time on hover / in logs (`2026-05-31 14:02:11 UTC`).
 

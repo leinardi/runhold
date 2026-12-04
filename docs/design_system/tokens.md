@@ -65,7 +65,7 @@ Aliased by convention for frontend code:
 | --- | --- | --- |
 | `action.primary` | `--primary` | Primary buttons, focus ring, live dots |
 | `action.danger` | `--danger` | Destructive action buttons |
-| `action.disabled` | `--fg-faint` + 0.45 opacity | Disabled controls |
+| `action.disabled` | `--fg-faint` + 0.45 opacity (0.4 on `.iconact` / `.cardact`) | Disabled controls |
 
 Primary family tokens: `--primary` / `--primary-hover` / `--primary-active` /
 `--primary-fg` / `--primary-bg` / `--primary-border`.
@@ -140,8 +140,8 @@ re-derive these locally.
 | `--edge-shadow` | Horizontal fade under a pinned (sticky) table column |
 | `--fg-on-solid` | Foreground on a saturated solid fill (danger-solid, switch) |
 | `--danger-solid-hover` | Hover for the solid destructive button |
-| `--card-highlight` | 1px inset top light on dark cards (transparent in light theme) |
-| `--card-highlight-hover` | Hover step of the card highlight |
+| `--card-highlight` | 1px inset top light on dark cards (transparent in light theme); no component draws it today |
+| `--card-highlight-hover` | Hover step of the card highlight; no component draws it today |
 
 ## Z-scale tokens
 
