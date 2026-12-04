@@ -25,7 +25,9 @@ function fmtDigest(d) {
 /* Refresh history — one row per digest-refresh attempt (manual or scheduled).
    Outcome reuses the maintenance RunOutcome vocabulary; digests only appear
    when a refresh actually applied. Sample rows unless the workload carries its own. */
-const REFRESH_OUTCOME = { applied: "ok", skipped: "skip", failed: "fail" };
+/* A timeout is the absence of knowledge, not a degraded outcome, so it stays
+   neutral; partial is a degradation Runhold observed (amber). */
+const REFRESH_OUTCOME = { applied: "ok", skipped: "skip", failed: "fail", partial: "warn", timeout: "skip" };
 
 function refreshHistoryOf(w) {
   if (w.refreshHistory) return w.refreshHistory;
@@ -38,22 +40,22 @@ function refreshHistoryOf(w) {
 
 function RefreshHistoryTable({ rows }) {
   const dash = <span className="faint">—</span>;
-  const dig = (d) => d ? <span className="mono" style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{d}</span> : dash;
+  const dig = (d) => d ? <span className="mono rht-dig">{d}</span> : dash;
   return (
-      <div className="tbl-wrap">
-        <table className="tbl flip">
+      <div className="tbl-wrap rht-wrap">
+        <table className="tbl flip rht-tbl">
           <thead>
           <tr><th>Started</th><th>Outcome</th><th>Actor</th><th>Old digest</th><th>New digest</th><th>Detail</th></tr>
           </thead>
           <tbody>
           {rows.map((r, i) => (
               <tr key={i}>
-                <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-caption)", fontWeight: "var(--weight-regular)", whiteSpace: "nowrap" }}>{r.started}</th>
-                <td data-label="Outcome"><RunOutcome outcome={REFRESH_OUTCOME[r.outcome] || "ok"} label={r.outcome.charAt(0).toUpperCase() + r.outcome.slice(1)} /></td>
+                <th scope="row" className="rowhead mono rht-started">{r.started}</th>
+                <td data-label="Outcome"><span className={"outcome-chip outcome--" + r.outcome}>{r.outcome}</span></td>
                 <td data-label="Actor" className={r.actor === "scheduler" ? "subtle" : ""}>{r.actor}</td>
                 <td data-label="Old digest">{dig(r.oldDigest)}</td>
                 <td data-label="New digest">{dig(r.newDigest)}</td>
-                <td data-label="Detail">{r.detail ? <span className={"mono" + (r.outcome === "failed" ? " err-text" : " subtle")} style={{ fontSize: "var(--text-caption)" }}>{r.detail}</span> : dash}</td>
+                <td data-label="Detail">{r.detail ? <span className={"mono rht-detail" + (r.outcome === "failed" ? " err-text" : " subtle")}>{r.detail}</span> : dash}</td>
               </tr>
           ))}
           </tbody>

@@ -5816,6 +5816,69 @@ button {
     font-size: var(--text-caption);
 }
 
+/* Refresh history (workloads.md § Section Grid): a Swarm service's digest
+   refreshes, newest first. */
+.rht-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.rht-tbl {
+    width: 100%;
+}
+
+.rht-started {
+    font-size: var(--text-caption);
+    font-weight: var(--weight-regular);
+    white-space: nowrap;
+}
+
+.rht-dig, .rht-detail {
+    font-size: var(--text-caption);
+}
+
+.rht-dig {
+    color: var(--fg-muted);
+}
+
+.outcome-chip {
+    display: inline-block;
+    padding: 1px var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+}
+
+.outcome--applied {
+    background: var(--ok-bg);
+    color: var(--ok);
+}
+
+.outcome--skipped {
+    background: var(--surface-3);
+    color: var(--fg-muted);
+}
+
+.outcome--failed {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+/* A mixed result is a degradation Runhold observed: part moved, part did not. */
+.outcome--partial {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+
+/* Neutral, not amber: a timeout is the absence of knowledge, not a degraded
+   outcome; the subtler foreground tells it apart from skipped. */
+.outcome--timeout {
+    background: var(--surface-3);
+    color: var(--fg-subtle);
+}
+
 .rwflag {
     display: inline-block;
     font-family: var(--font-cond);

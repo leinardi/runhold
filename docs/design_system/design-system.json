@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:26:00+01:00",
+    "at": "2026-12-04T22:30:00+01:00",
     "by": "Roberto",
-    "note": "OverflowMenu takes text and icon for a labelled trigger; Activity's Export is a menu (CSV, NDJSON) over every event the filters match",
+    "note": "RefreshHistoryTable draws its outcome chips and cells from .rht-*/.outcome-* (partial amber, timeout neutral); Refresh history follows the forensics for a Swarm service only",
     "via": "Claude"
   },
   "layout": "files",

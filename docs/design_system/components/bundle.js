@@ -2763,10 +2763,14 @@ function fmtDigest(d) {
 /* Refresh history — one row per digest-refresh attempt (manual or scheduled).
    Outcome reuses the maintenance RunOutcome vocabulary; digests only appear
    when a refresh actually applied. Sample rows unless the workload carries its own. */
+/* A timeout is the absence of knowledge, not a degraded outcome, so it stays
+   neutral; partial is a degradation Runhold observed (amber). */
 const REFRESH_OUTCOME = {
   applied: "ok",
   skipped: "skip",
-  failed: "fail"
+  failed: "fail",
+  partial: "warn",
+  timeout: "skip"
 };
 function refreshHistoryOf(w) {
   if (w.refreshHistory) return w.refreshHistory;
@@ -2794,32 +2798,22 @@ function RefreshHistoryTable({
     className: "faint"
   }, "\u2014");
   const dig = d => d ? /*#__PURE__*/React.createElement("span", {
-    className: "mono",
-    style: {
-      fontSize: "var(--text-caption)",
-      color: "var(--fg-muted)"
-    }
+    className: "mono rht-dig"
   }, d) : dash;
   return /*#__PURE__*/React.createElement("div", {
-    className: "tbl-wrap"
+    className: "tbl-wrap rht-wrap"
   }, /*#__PURE__*/React.createElement("table", {
-    className: "tbl flip"
+    className: "tbl flip rht-tbl"
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Started"), /*#__PURE__*/React.createElement("th", null, "Outcome"), /*#__PURE__*/React.createElement("th", null, "Actor"), /*#__PURE__*/React.createElement("th", null, "Old digest"), /*#__PURE__*/React.createElement("th", null, "New digest"), /*#__PURE__*/React.createElement("th", null, "Detail"))), /*#__PURE__*/React.createElement("tbody", null, rows.map((r, i) => /*#__PURE__*/React.createElement("tr", {
     key: i
   }, /*#__PURE__*/React.createElement("th", {
     scope: "row",
-    className: "rowhead mono",
-    style: {
-      fontSize: "var(--text-caption)",
-      fontWeight: "var(--weight-regular)",
-      whiteSpace: "nowrap"
-    }
+    className: "rowhead mono rht-started"
   }, r.started), /*#__PURE__*/React.createElement("td", {
     "data-label": "Outcome"
-  }, /*#__PURE__*/React.createElement(RunOutcome, {
-    outcome: REFRESH_OUTCOME[r.outcome] || "ok",
-    label: r.outcome.charAt(0).toUpperCase() + r.outcome.slice(1)
-  })), /*#__PURE__*/React.createElement("td", {
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "outcome-chip outcome--" + r.outcome
+  }, r.outcome)), /*#__PURE__*/React.createElement("td", {
     "data-label": "Actor",
     className: r.actor === "scheduler" ? "subtle" : ""
   }, r.actor), /*#__PURE__*/React.createElement("td", {
@@ -2829,10 +2823,7 @@ function RefreshHistoryTable({
   }, dig(r.newDigest)), /*#__PURE__*/React.createElement("td", {
     "data-label": "Detail"
   }, r.detail ? /*#__PURE__*/React.createElement("span", {
-    className: "mono" + (r.outcome === "failed" ? " err-text" : " subtle"),
-    style: {
-      fontSize: "var(--text-caption)"
-    }
+    className: "mono rht-detail" + (r.outcome === "failed" ? " err-text" : " subtle")
   }, r.detail) : dash))))));
 }
 
