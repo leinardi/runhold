@@ -105,7 +105,7 @@ body{margin:0}
 					</sc-if>
 			</x-import></div>
 		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="scroll-text" title="Logs support"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LogsSupport" driver="{{v.w.logDriver}}" available="{{logsAvailable}}" on-open-logs="{{onOpenLogs}}" blocked="{{v.blocked}}"></x-import></x-import></div>
-		<div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="boxes" title="Instances" count="{{v.instances.length}}" pad="{{padFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TableWrap"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.InstancesTable" instances="{{v.instances}}" on-open="{{onOpenContainerIdOnOpenContainer}}"></x-import></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><span class="faint" style="font-size: var(--text-caption)">open an instance for full runtime detail →</span></x-import></x-import></div>
+		<div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="boxes" title="Instances" count="{{v.instances.length}}" pad="{{padFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TableWrap"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.InstancesTable" instances="{{v.instances}}" actions="{{instActions}}" blocked="{{v.blocked}}" on-open="{{onOpenContainerIdOnOpenContainer}}"></x-import></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><span class="faint" style="font-size: var(--text-caption)">open an instance for full runtime detail →</span></x-import></x-import></div>
 		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Recent activity">
 				<div class="last-action">
 					<span class="la-k">Last action</span>
@@ -385,6 +385,7 @@ class Component extends DCLogic {
       logsAvailable: __a(() => w.logsAvailable !== false),
       onOpenLogs: __a(() => () => onOpenLogs(w)),
       padFalse: __a(() => false),
+      instActions: __a(() => v.instActions),
       onOpenContainerIdOnOpenContainer: __a(() => t => t.containerId ? onOpenContainer(t.containerId) : onOpenTask && onOpenTask(w, t)),
       props2: __a(() => ({
         style: {
@@ -469,11 +470,40 @@ class Component extends DCLogic {
       onCopy,
       onOpenContainer,
       onOpenTask,
-      onOpenNode
+      onOpenNode,
+      onContainerRestart,
+      onContainerStop,
+      onContainerRemove
     } = this.__p(this.props);
     const blocked = !!w.stale;
     const inFlight = w.status === "updating" || w.status === "update-paused";
     const instances = instancesOf(w, data);
+    /* A Compose or standalone workload acts on its containers: the All instances bar acts on the
+       workload, and each instance's actions on its own container (workloads.md § Instances). */
+    const ctrOf = t => (data.containers || []).find(c => c.id === t.containerId) || {
+      id: t.containerId,
+      name: t.label
+    };
+    /* The logs and terminal drawer reads a workload shape: ContainerDetail's containerDrawerTarget. */
+    const drawerOf = c => ({
+      id: c.name || c.id,
+      image: c.image,
+      type: "Standalone",
+      replicas: [1, 1],
+      nodes: [c.node],
+      logsAvailable: c.logsAvailable !== false,
+      logDriver: c.logDriver,
+      _container: c
+    });
+    const instActions = w.type === "Swarm" ? undefined : {
+      onAll: a => (a === "restart" ? onRestart : a === "stop" ? onStop : onMore)(w),
+      onLogs: t => onOpenLogs(drawerOf(ctrOf(t))),
+      onTerminal: t => onOpenTerminal(drawerOf(ctrOf(t))),
+      onAct: (t, a) => {
+        const f = a === "restart" ? onContainerRestart : a === "stop" ? onContainerStop : onContainerRemove;
+        f && f(ctrOf(t));
+      }
+    };
     const tl = data.timeline[w.id];
     /* A container-backed workload's list includes its instances' events; a Compose service is
        targeted as project/service. Newest first, so the first is the Last action. */
@@ -543,6 +573,7 @@ class Component extends DCLogic {
       blocked,
       inFlight,
       instances,
+      instActions,
       tl,
       acts,
       refreshRows,

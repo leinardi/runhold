@@ -156,9 +156,40 @@ function instancesOf(w, data) {
 /* Workload instances — compact, ≤6 columns; a row opens Container Detail, or
    task inspect for a Swarm task that never got a container (inst-tag "task").
    instances = [{ kind, label, node, state, desired, err, exitCode, health, age,
-   digest, containerId }]. */
-function InstancesTable({ instances, onOpen }) {
+   digest, containerId }].
+   A container-backed workload (Compose, standalone) passes `actions`
+   ({ onAll(action), onLogs(t), onTerminal(t), onAct(t, action) }): the table
+   then carries an "All instances" bar and an Actions column, and the instance
+   name is the button that opens Container Detail (workloads.md § Instances). */
+const INSTANCE_ACTS = [
+  { key: "restart", icon: "rotate-cw", one: "Restart this instance", all: "Restart all" },
+  { key: "stop", icon: "square", one: "Stop this instance", all: "Stop all" },
+  { key: "remove", icon: "trash-2", one: "Remove this instance", all: "Remove all", danger: true }
+];
+
+function InstancesTable({ instances, onOpen, actions, blocked }) {
+  const offline = blocked ? "Agent offline — action unavailable" : null;
+  const notRunning = (t) => t.state !== "running" ? "Container is not running" : null;
+  const reasonOf = (t, key) => offline || (key === "stop" || key === "terminal" ? notRunning(t) : null);
+  const Act = ({ icon, label, reason, danger, onClick }) => (
+      <button type="button" className={"iact" + (danger ? " iact--danger" : "")} disabled={!!reason}
+              title={reason || label} aria-label={label} onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}><Icon name={icon} size={14} /></button>
+  );
   return (
+    <React.Fragment>
+      {actions && (
+          <div className="allbar">
+            <span className="allbar-label">All instances</span>
+            {INSTANCE_ACTS.map((a) => (
+                <button key={a.key} type="button" className={"allbtn" + (a.danger ? " allbtn--danger" : "")}
+                        disabled={!!offline || !instances.length} title={offline || undefined}
+                        onClick={() => actions.onAll && actions.onAll(a.key)}>{a.all}</button>
+            ))}
+          </div>
+      )}
     <table className="tbl flip instances-tbl">
       <thead>
       <tr>
@@ -168,26 +199,30 @@ function InstancesTable({ instances, onOpen }) {
         <th>Health / error</th>
         <th className="num">Age</th>
         <th>Digest</th>
+        {actions && <th className="acts-h col-actions">Actions</th>}
       </tr>
       </thead>
       <tbody>
       {instances.map((t) => {
         const openable = !!t.containerId || (t.kind === "task");
         const go = () => onOpen && onOpen(t);
+        const rowOpens = openable && !actions;
         const desiredDiff = t.desired && t.desired !== t.state && !(t.state === "running" && t.desired === "running");
         return (
-            <tr key={t.label} className={openable ? "rowlink" : ""} tabIndex={openable ? 0 : undefined}
-                role={openable ? "button" : undefined}
-                aria-label={openable ? (t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label) : undefined}
-                onClick={openable ? go : undefined}
-                onKeyDown={openable ? (e) => {
+            <tr key={t.label} className={rowOpens ? "rowlink" : ""} tabIndex={rowOpens ? 0 : undefined}
+                role={rowOpens ? "button" : undefined}
+                aria-label={rowOpens ? (t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label) : undefined}
+                onClick={rowOpens ? go : undefined}
+                onKeyDown={rowOpens ? (e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     go();
                   }
                 } : undefined}>
               <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>
-                {t.label}
+                {actions && openable
+                    ? <button type="button" className="inst-link" onClick={go}>{t.label}</button>
+                    : t.label}
                 {!t.containerId && t.kind === "task" &&
                     <span className="inst-tag" title="No container exists yet — opens task inspect">task</span>}
               </th>
@@ -205,11 +240,22 @@ function InstancesTable({ instances, onOpen }) {
               <td data-label="Age" className="num">{t.age}</td>
               <td data-label="Digest" className="mono"
                   style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
+              {actions && (
+                  <td className="acts col-actions" data-label="Actions">
+                    <Act icon="scroll-text" label="Logs" reason={offline} onClick={() => actions.onLogs && actions.onLogs(t)} />
+                    <Act icon="terminal-square" label="Terminal" reason={reasonOf(t, "terminal")} onClick={() => actions.onTerminal && actions.onTerminal(t)} />
+                    {INSTANCE_ACTS.map((a) => (
+                        <Act key={a.key} icon={a.icon} label={a.one} danger={a.danger} reason={reasonOf(t, a.key)}
+                             onClick={() => actions.onAct && actions.onAct(t, a.key)} />
+                    ))}
+                  </td>
+              )}
             </tr>
         );
       })}
       </tbody>
     </table>
+    </React.Fragment>
   );
 }
 

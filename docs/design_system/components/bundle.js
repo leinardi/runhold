@@ -2960,27 +2960,87 @@ function instancesOf(w, data) {
 /* Workload instances — compact, ≤6 columns; a row opens Container Detail, or
    task inspect for a Swarm task that never got a container (inst-tag "task").
    instances = [{ kind, label, node, state, desired, err, exitCode, health, age,
-   digest, containerId }]. */
+   digest, containerId }].
+   A container-backed workload (Compose, standalone) passes `actions`
+   ({ onAll(action), onLogs(t), onTerminal(t), onAct(t, action) }): the table
+   then carries an "All instances" bar and an Actions column, and the instance
+   name is the button that opens Container Detail (workloads.md § Instances). */
+const INSTANCE_ACTS = [{
+  key: "restart",
+  icon: "rotate-cw",
+  one: "Restart this instance",
+  all: "Restart all"
+}, {
+  key: "stop",
+  icon: "square",
+  one: "Stop this instance",
+  all: "Stop all"
+}, {
+  key: "remove",
+  icon: "trash-2",
+  one: "Remove this instance",
+  all: "Remove all",
+  danger: true
+}];
 function InstancesTable({
   instances,
-  onOpen
+  onOpen,
+  actions,
+  blocked
 }) {
-  return /*#__PURE__*/React.createElement("table", {
+  const offline = blocked ? "Agent offline — action unavailable" : null;
+  const notRunning = t => t.state !== "running" ? "Container is not running" : null;
+  const reasonOf = (t, key) => offline || (key === "stop" || key === "terminal" ? notRunning(t) : null);
+  const Act = ({
+    icon,
+    label,
+    reason,
+    danger,
+    onClick
+  }) => /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "iact" + (danger ? " iact--danger" : ""),
+    disabled: !!reason,
+    title: reason || label,
+    "aria-label": label,
+    onClick: e => {
+      e.stopPropagation();
+      onClick();
+    }
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: icon,
+    size: 14
+  }));
+  return /*#__PURE__*/React.createElement(React.Fragment, null, actions && /*#__PURE__*/React.createElement("div", {
+    className: "allbar"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "allbar-label"
+  }, "All instances"), INSTANCE_ACTS.map(a => /*#__PURE__*/React.createElement("button", {
+    key: a.key,
+    type: "button",
+    className: "allbtn" + (a.danger ? " allbtn--danger" : ""),
+    disabled: !!offline || !instances.length,
+    title: offline || undefined,
+    onClick: () => actions.onAll && actions.onAll(a.key)
+  }, a.all))), /*#__PURE__*/React.createElement("table", {
     className: "tbl flip instances-tbl"
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Instance"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", null, "Health / error"), /*#__PURE__*/React.createElement("th", {
     className: "num"
-  }, "Age"), /*#__PURE__*/React.createElement("th", null, "Digest"))), /*#__PURE__*/React.createElement("tbody", null, instances.map(t => {
+  }, "Age"), /*#__PURE__*/React.createElement("th", null, "Digest"), actions && /*#__PURE__*/React.createElement("th", {
+    className: "acts-h col-actions"
+  }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, instances.map(t => {
     const openable = !!t.containerId || t.kind === "task";
     const go = () => onOpen && onOpen(t);
+    const rowOpens = openable && !actions;
     const desiredDiff = t.desired && t.desired !== t.state && !(t.state === "running" && t.desired === "running");
     return /*#__PURE__*/React.createElement("tr", {
       key: t.label,
-      className: openable ? "rowlink" : "",
-      tabIndex: openable ? 0 : undefined,
-      role: openable ? "button" : undefined,
-      "aria-label": openable ? t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label : undefined,
-      onClick: openable ? go : undefined,
-      onKeyDown: openable ? e => {
+      className: rowOpens ? "rowlink" : "",
+      tabIndex: rowOpens ? 0 : undefined,
+      role: rowOpens ? "button" : undefined,
+      "aria-label": rowOpens ? t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label : undefined,
+      onClick: rowOpens ? go : undefined,
+      onKeyDown: rowOpens ? e => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           go();
@@ -2992,7 +3052,11 @@ function InstancesTable({
       style: {
         fontSize: "var(--text-sm)"
       }
-    }, t.label, !t.containerId && t.kind === "task" && /*#__PURE__*/React.createElement("span", {
+    }, actions && openable ? /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "inst-link",
+      onClick: go
+    }, t.label) : t.label, !t.containerId && t.kind === "task" && /*#__PURE__*/React.createElement("span", {
       className: "inst-tag",
       title: "No container exists yet \u2014 opens task inspect"
     }, "task")), /*#__PURE__*/React.createElement("td", {
@@ -3030,8 +3094,28 @@ function InstancesTable({
         fontSize: "var(--text-caption)",
         color: "var(--fg-muted)"
       }
-    }, fmtDigest(t.digest)));
-  })));
+    }, fmtDigest(t.digest)), actions && /*#__PURE__*/React.createElement("td", {
+      className: "acts col-actions",
+      "data-label": "Actions"
+    }, /*#__PURE__*/React.createElement(Act, {
+      icon: "scroll-text",
+      label: "Logs",
+      reason: offline,
+      onClick: () => actions.onLogs && actions.onLogs(t)
+    }), /*#__PURE__*/React.createElement(Act, {
+      icon: "terminal-square",
+      label: "Terminal",
+      reason: reasonOf(t, "terminal"),
+      onClick: () => actions.onTerminal && actions.onTerminal(t)
+    }), INSTANCE_ACTS.map(a => /*#__PURE__*/React.createElement(Act, {
+      key: a.key,
+      icon: a.icon,
+      label: a.one,
+      danger: a.danger,
+      reason: reasonOf(t, a.key),
+      onClick: () => actions.onAct && actions.onAct(t, a.key)
+    }))));
+  }))));
 }
 
 /* Workload Detail — state-specific troubleshooting signals, most-urgent first.
