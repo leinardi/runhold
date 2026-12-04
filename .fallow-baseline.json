@@ -24,6 +24,7 @@
   "unused_enum_members": [],
   "unused_class_members": [],
   "unused_store_members": [],
+  "unused_namespace_members": [],
   "unprovided_injects": [],
   "unrendered_components": [
     "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
@@ -43,7 +44,10 @@
     "unused-component-prop:web/src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:blockedReason"
   ],
   "absent_component_props": [],
-  "unused_component_emits": [],
+  "constant_parameters": [],
+  "unused_component_emits": [
+    "unused-component-emit:web/src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:open-runtime"
+  ],
   "unused_component_inputs": [],
   "unused_component_outputs": [],
   "unused_svelte_events": [],
@@ -54,7 +58,9 @@
   "unused_load_data_keys": [],
   "unresolved_imports": [],
   "unlisted_dependencies": [],
+  "unlisted_binaries": [],
   "duplicate_exports": [],
+  "duplicate_export_aliases": [],
   "type_only_dependencies": [],
   "test_only_dependencies": [],
   "dev_dependencies_in_production": [],
@@ -77,5 +83,7 @@
   "misplaced_directives": [],
   "route_collisions": [],
   "dynamic_segment_name_conflicts": [],
-  "prop_drilling_chains": []
+  "prop_drilling_chains": [],
+  "thin_wrappers": [],
+  "duplicate_prop_shapes": []
 }
