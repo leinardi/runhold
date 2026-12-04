@@ -48,10 +48,11 @@ body{margin:0}
 	<sc-if value="{{showSignalsLength}}" hint-placeholder-val="{{true}}"><div class="signal-stack"><sc-for list="{{signalsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Signal" variant="{{item.v}}" icon="{{item.icon}}" title="{{item.title}}" action="{{item.action}}">{{item.body2}}</x-import></sc-for></div></sc-if>
 	<div class="wd-grid">
 		<div class="col-8"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="layers" title="Image &amp; update"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ImagePanel" w="{{v.w}}" on-refresh="{{v.onRefresh}}" blocked="{{v.blocked}}" in-flight="{{v.inFlight}}"></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.UpdateBadge" update="{{v.w.update}}" to="{{major}}" stale="{{v.w.stale}}" dc-props="{{major2}}"></x-import></x-import></x-import></div>
-		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="id-card" title="Identity &amp; ownership"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{v.idRows}}"></x-import></x-import></div>
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="{{idIcon}}" title="Identity &amp; ownership"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{v.idRows}}"></x-import></x-import></div>
 		<sc-if value="{{v.w.forensics}}" hint-placeholder-val="{{true}}"><div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="undo-2" title="Update &amp; rollback forensics">{{ForensicsPanelForensics}}</x-import></div></sc-if>
 		<!-- Refresh history follows the forensics, for a Swarm service only (workloads.md § Section Grid). -->
 		<sc-if value="{{isSwarm}}" hint-placeholder-val="{{true}}"><div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="refresh-cw" title="Refresh history" count="{{v.refreshRows.length}}" pad="{{padFalse}}"><sc-if value="{{v.refreshRows.length}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.RefreshHistoryTable" rows="{{v.refreshRows}}"></x-import></sc-if><sc-if value="{{!v.refreshRows.length}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty" dc-props="{{props2}}">No digest refreshes recorded for this workload yet.</x-import></sc-if></x-import></div></sc-if>
+		<sc-if value="{{isSwarm}}" hint-placeholder-val="{{true}}">
 		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="map-pin" title="Placement">
 				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.KV" rows="{{modeLabelNodes}}"></x-import>
 				<sc-if value="{{showConstraintsLength}}" hint-placeholder-val="{{true}}"><div style="margin-top: var(--space-3)">
@@ -105,6 +106,39 @@ body{margin:0}
 					</sc-if>
 			</x-import></div>
 		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="scroll-text" title="Logs support"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LogsSupport" driver="{{v.w.logDriver}}" available="{{logsAvailable}}" on-open-logs="{{onOpenLogs}}" blocked="{{v.blocked}}"></x-import></x-import></div>
+		</sc-if>
+		<!-- A Compose or standalone workload reads its runtime shape from one named instance, with no
+		     CPU or memory (sampled per container in Container Detail) and no Open logs button: its
+		     logs open from an instance (workloads.md § Per-type sections). -->
+		<sc-if value="{{isContainerBacked}}" hint-placeholder-val="{{false}}">
+		<div class="col-4"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="map-pin" title="Placement">{{placementChips}}</x-import></div>
+		<div class="col-8"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="cpu" title="Runtime resources">
+				<sc-if value="{{showRep}}" hint-placeholder-val="{{true}}"><div class="spec-note" style="margin-top: 0; margin-bottom: var(--space-3)"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="info" size="{{size13}}"></x-import>{{repNote}}</div></sc-if>
+				<div class="rt-grid">
+					<div>
+						<div class="section-title">Published ports</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PortsTable" ports="{{repPorts}}"></x-import>
+					</div>
+					<div>
+						<div class="section-title">Networks</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.NetworksTable" networks="{{repNetworks}}"></x-import>
+					</div>
+					<div class="rt-wide">
+						<div class="section-title">Mounts</div>
+						<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MountsTable" mounts="{{repMounts}}"></x-import>
+					</div>
+				</div>
+			</x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="tags" title="Configuration metadata">
+				<div class="section-title">Labels</div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" items="{{repLabels}}" kind="label" empty="No labels."></x-import>
+				<div class="section-title" style="margin-top: var(--space-3-5)">Environment variables <span class="faint">· values redacted</span></div>
+				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" items="{{repEnv}}" redacted="{{lgTrue}}" empty="No environment variables."></x-import>
+			</x-import></div>
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="scroll-text" title="Logs support"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LogsSupport" driver="{{repDriver}}" available="{{repLogsAvailable}}" blocked="{{v.blocked}}"></x-import>
+				<sc-if value="{{showManyInstances}}" hint-placeholder-val="{{false}}"><div class="spec-note"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="info" size="{{size13}}"></x-import>Logs for this workload are read from an instance — open them from a row in the Instances section.</div></sc-if>
+			</x-import></div>
+		</sc-if>
 		<div class="col-12"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="boxes" title="Instances" count="{{v.instances.length}}" pad="{{padFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.TableWrap"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.InstancesTable" instances="{{v.instances}}" actions="{{instActions}}" blocked="{{v.blocked}}" on-open="{{onOpenContainerIdOnOpenContainer}}"></x-import></x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><span class="faint" style="font-size: var(--text-caption)">open an instance for full runtime detail →</span></x-import></x-import></div>
 		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Recent activity">
 				<div class="last-action">
@@ -386,6 +420,26 @@ class Component extends DCLogic {
       onOpenLogs: __a(() => () => onOpenLogs(w)),
       padFalse: __a(() => false),
       instActions: __a(() => v.instActions),
+      isContainerBacked: __c(() => w.type !== "Swarm"),
+      idIcon: __a(() => w.type === "Swarm" ? "id-card" : "boxes"),
+      placementChips: __a(() => w.nodes && w.nodes.length ? /*#__PURE__*/React.createElement("span", {
+        className: "nodechips"
+      }, w.nodes.map(n => /*#__PURE__*/React.createElement(NodeChip, {
+        key: n,
+        node: n
+      }))) : /*#__PURE__*/React.createElement("span", {
+        className: "faint"
+      }, "—")),
+      showRep: __c(() => !!v.rep),
+      repNote: __x(() => v.rep ? "From instance " + v.rep.name + ". Other instances of this workload may differ." : ""),
+      repPorts: __a(() => v.rep ? v.rep.publishedPorts : []),
+      repNetworks: __a(() => v.rep ? v.rep.networks : []),
+      repMounts: __a(() => v.rep ? v.rep.mounts : []),
+      repLabels: __a(() => v.rep ? v.rep.labels : {}),
+      repEnv: __a(() => v.rep ? v.rep.envNames : []),
+      repDriver: __a(() => v.rep ? v.rep.logDriver : undefined),
+      repLogsAvailable: __a(() => !v.rep || v.rep.logsAvailable !== false),
+      showManyInstances: __c(() => v.ctrs.length > 1),
       onOpenContainerIdOnOpenContainer: __a(() => t => t.containerId ? onOpenContainer(t.containerId) : onOpenTask && onOpenTask(w, t)),
       props2: __a(() => ({
         style: {
@@ -478,6 +532,10 @@ class Component extends DCLogic {
     const blocked = !!w.stale;
     const inFlight = w.status === "updating" || w.status === "update-paused";
     const instances = instancesOf(w, data);
+    /* The instance a container-backed workload's sections read: the first running one, else the
+       first (the console's representative instance). */
+    const ctrs = (data.containers || []).filter(c => c.workload === w.id);
+    const rep = w.type === "Swarm" ? null : ctrs.find(c => c.state === "running") || ctrs[0] || null;
     /* A Compose or standalone workload acts on its containers: the All instances bar acts on the
        workload, and each instance's actions on its own container (workloads.md § Instances). */
     const ctrOf = t => (data.containers || []).find(c => c.id === t.containerId) || {
@@ -523,7 +581,7 @@ class Component extends DCLogic {
       blocked,
       onOpenNode
     });
-    const idRows = [{
+    const swarmIdRows = [{
       k: w.type === "Standalone" ? "Container name" : "Service name",
       v: w.id
     }, w.type !== "Standalone" && {
@@ -554,8 +612,52 @@ class Component extends DCLogic {
       v: w.created,
       mono: true
     }];
+    /* Identity & ownership for a Compose or standalone workload: its ownership and instance count,
+       and the named instance's container ID (the console's containerIdentityRows). */
+    const group = w.labels && w.labels["runhold.group"];
+    const cbIdRows = w.type === "Compose" ? [{
+      k: "Compose project",
+      v: w.compose,
+      mono: true
+    }, {
+      k: "Compose service",
+      v: w.composeService,
+      mono: true
+    }, {
+      k: "Instances",
+      v: String(ctrs.length),
+      mono: true
+    }, {
+      k: "Ownership",
+      v: "Compose service"
+    }] : [{
+      k: "Container name",
+      v: rep ? rep.name : w.id,
+      mono: true
+    }, {
+      k: "Ownership",
+      v: "Standalone container"
+    }];
+    if (group) cbIdRows.push({
+      k: "Group",
+      v: group,
+      mono: true
+    });
+    if (rep) cbIdRows.push({
+      k: "Container ID",
+      v: /*#__PURE__*/React.createElement(CopyableId, {
+        value: rep.fullId || rep.id,
+        short: rep.shortId,
+        onCopy: onCopy,
+        what: "container ID"
+      }),
+      mono: true
+    });
+    const idRows = w.type === "Swarm" ? swarmIdRows : cbIdRows;
     return {
       w,
+      ctrs,
+      rep,
       data,
       onBack,
       onRefresh,
