@@ -9,7 +9,8 @@
 - Node.js 24 (for the `web/` frontend)
 - `rsync`, for the Rust checks too: `make web-build` syncs the built SPA with it, and the meta-tests
   (`make rust-test`, `make rust-meta-tests`, `make verify-rust` and the hooks) run that sync
-- Docker (for building container images and running integration tests)
+- Docker (for running integration tests, and for building container images, which only
+  maintainers can do: see [Container images](#container-images))
 - [`pre-commit`](https://pre-commit.com/) — install hooks once with `make pre-commit-install`
 - [ShellCheck](https://www.shellcheck.net/) on PATH, at the release the shellcheck-py hook in
   `.pre-commit-config.yaml` wraps (CI installs it with `setup-shellcheck` from
@@ -52,6 +53,18 @@ make check-stage     # same, but only on staged files
 CI runs the same hooks over every file on every pull request and every push to `main` (the
 `pre-commit-all` job in `.github/workflows/ci.yaml`), and `ci-result` stands for every job as the
 one required check.
+
+## Container images
+
+The images build on [Docker Hardened Images](https://www.docker.com/products/hardened-images/),
+pulled from `dhi.io`, a registry that needs a login. **Building the images is maintainer-only**:
+`make docker-build`, `make image-build-test`, `make image-source-check` and
+`make image-test-controls` fail without that login, by design, not because of your setup. A pull
+request from a fork gets no credentials either, so CI cannot build its images: one that changes the
+images' inputs (Rust code, Dockerfiles, the workflows) is merged by a maintainer through a
+replacement pull request ([docs/release.md](docs/release.md#fork-pull-requests)). A pull request
+that changes only documentation or the web UI needs no image build and merges as it is. Everything
+else, the Rust and web checks and the integration suite, runs without the login.
 
 ## Branch and PR conventions
 

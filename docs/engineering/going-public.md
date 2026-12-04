@@ -42,10 +42,11 @@ as pull request annotations; `ci-result` needs every job and is the one check to
 `main`, so a CVE disclosed against a dependency nobody touches is seen by the next run. A quiet
 week still sees nothing, which is what the schedule below is for.
 
-- [ ] **Run `make audit-deps` and triage every finding before the repository is made public.** This
+- [x] **Run `make audit-deps` and triage every finding before the repository is made public.** This
       is the one-time gate, not a future job: whatever the scan reports on the day the repository
       opens is what the first reader sees. A finding with no fix available is fine if it is a
-      recorded decision; an unread scan is not.
+      recorded decision; an unread scan is not. Run 2026-12-04: one yanked crate,
+      `pin-project-lite` 0.2.17, updated to 0.2.19; npm audit found nothing.
 - [ ] cargo-deny's advisories (`make rust-deny`) on a schedule — daily or weekly, over the
       workspace, at the version the workflows pin.
 - [ ] `npm audit --audit-level=high` for `web/` on the same schedule.
@@ -84,8 +85,9 @@ The project is GPL-3.0-or-later (`LICENSE`), and every source file carries the h
 - [x] A header check, so a new file without the GPL header fails rather than being noticed in
       review: `scripts/check-license-headers.sh`, the `check-license-headers` hook (AGENTS.md,
       "Source files carry the licence header").
-- [ ] The images' `org.opencontainers.image.licenses` label says `GPL-3.0-only`, while `LICENSE`
-      and every header grant "or any later version". Decide which is meant and make them agree.
+- [x] The images' `org.opencontainers.image.licenses` label said `GPL-3.0-only`, while `LICENSE`
+      and every header grant "or any later version". Decided 2026-12-04: GPL-3.0-or-later, and the
+      label now says so (`scripts/image-test.sh` checks it).
 - [ ] A dependency-license check. GPL-3.0 constrains what may be linked in, and a transitive
       dependency under an incompatible license is a problem that gets much more expensive after
       the first release.
@@ -108,21 +110,26 @@ setup](../release.md#one-time-setup) says to remove it). Dependabot reads its ow
 
 A fork has no such secret, so:
 
-- [ ] A fork cannot build any image. `make docker-build`, `make image-build-test` and the release
+- [x] A fork cannot build any image. `make docker-build`, `make image-build-test` and the release
       workflow all fail on a pull a contributor cannot authorize, and CI's `image` job is skipped
       on a fork pull request, which `ci-result` fails with the reason
       ([release.md](../release.md#fork-pull-requests)).
-- [ ] Decide before going public which it is to be:
+- [x] Decide before going public which it is to be. Decided 2026-12-04: keep the hardened bases,
+      and [CONTRIBUTING.md](../../CONTRIBUTING.md#container-images) says image builds are
+      maintainer-only. A fork's pull request that changes only documentation or the web UI skips
+      the image job ([path filters](../release.md#path-filters)) and merges as it is. The options
+      were:
   - keep the hardened bases and document plainly that image builds are maintainer-only, so an
     outside contributor is not left debugging an authentication failure that is by design; or
   - offer a public base as an alternative build path, accepting that what a contributor builds is
     not byte-for-byte what is released; or
   - move to a public hardened base and give the guarantee up.
-- [ ] Whichever is chosen, the image tiers (`scripts/image-test.sh`, `make image-build-test`,
+- [x] Whichever is chosen, the image tiers (`scripts/image-test.sh`, `make image-build-test`,
       `make image-source-check` and `make image-test-controls`) have to keep working somewhere a
-      contributor can run them, or stop being part of what a contributor is asked to run. The
-      controller's full tier also needs `cargo` (testenv's identity check) and anonymous pulls
-      from `ghcr.io` (the trust-roots container).
+      contributor can run them, or stop being part of what a contributor is asked to run. They
+      stopped: CONTRIBUTING lists them as maintainer-only. The controller's full tier also needs
+      `cargo` (testenv's identity check) and anonymous pulls from `ghcr.io` (the trust-roots
+      container).
 
 ## 8. `ci.yaml` runs on push too
 
@@ -212,7 +219,11 @@ toolchain record and recover, binary attestations, release assets and pointers.
     `name unknown` as "absent", and fails closed on anything else. The first fresh release, with
     no package yet, is the proof; if GHCR answers otherwise, the run fails before publishing, and
     the answer is recorded.
-- [ ] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
+- [x] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
       no path filter, the `image` job builds and tests three images on two platforms,
       `integration` runs the whole suite on every push and pull request, `audit` repeats a network
       scan a schedule could run, and on a push to `main` the web warm-up runs `web` a second time.
+      Decided 2026-12-04: a pull request that changes only documentation or the web UI skips
+      `image`, `compose-tool-pins` and the integration suite
+      ([path filters](../release.md#path-filters)); a push to `main` still runs everything, since
+      the release gates on it. The rest stays as it is.
