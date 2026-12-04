@@ -824,7 +824,7 @@ function AgentPill({
   return /*#__PURE__*/React.createElement("span", {
     className: "pill " + m.v
   }, /*#__PURE__*/React.createElement("span", {
-    className: "d" + (pulse && status === "online" ? " pulse" : "")
+    className: "d" + (pulse && status === "online" ? " heartbeat" : "")
   }), m.label);
 }
 
@@ -3456,7 +3456,10 @@ function ConfirmModal({
   const c = config;
   const danger = c.kind === "danger";
   const [overridden, setOverridden] = _useStateOv(false);
-  const blocked = !!c.blocked && !(c.override && overridden);
+  /* Only a protect label can be overridden: a hard block (unsupported, safety
+     unknown) offers no override, whatever the builder passed. */
+  const canOverride = !!(c.blocked && c.blocked.protect && c.override);
+  const blocked = !!c.blocked && !(canOverride && overridden);
   _useEffectOv(() => {
     /* Capture phase + stop: Esc belongs to the dialog only — the surface behind it
        (runtime panel, App shortcuts) must not also close (keyboard-shortcuts.md). */
@@ -3486,7 +3489,7 @@ function ConfirmModal({
   }, /*#__PURE__*/React.createElement(Icon, {
     name: c.icon,
     size: 19
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
     className: "mt"
   }, c.title), /*#__PURE__*/React.createElement("div", {
     className: "md",
@@ -3562,7 +3565,7 @@ function ConfirmModal({
     className: "pf-k"
   }, "Blocked?"), /*#__PURE__*/React.createElement("span", {
     className: "pf-v ok"
-  }, "No \u2014 allowed with confirmation")), c.blocked && c.override && /*#__PURE__*/React.createElement("label", {
+  }, "No \u2014 allowed with confirmation")), canOverride && /*#__PURE__*/React.createElement("label", {
     className: "pf-override"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
@@ -3600,7 +3603,7 @@ function ConfirmModal({
   }, blocked && /*#__PURE__*/React.createElement("span", {
     className: "mf-hint",
     id: "mf-why"
-  }, c.override ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."), /*#__PURE__*/React.createElement("button", {
+  }, canOverride ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."), /*#__PURE__*/React.createElement("button", {
     className: "btn secondary",
     onClick: onCancel,
     autoFocus: danger
@@ -3791,6 +3794,7 @@ function removeResourceDialog(r) {
     protectedLabels: r.protected ? "runhold.prune.protect=true" : "—",
     lastSeen: "not in use",
     blocked: r.protected ? {
+      protect: true,
       reason: "protected by runhold.prune.protect=true",
       remedy: "Remove the label in your IaC, or override it for this removal as an admin."
     } : undefined,
@@ -3980,7 +3984,7 @@ const RUN_OUTCOME = {
   warn: {
     icon: "triangle-alert",
     cls: "warn",
-    label: "Warning"
+    label: "Partial"
   },
   skip: {
     icon: "minus-circle",

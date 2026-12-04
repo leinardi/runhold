@@ -232,7 +232,7 @@ function AgentPill({ status, pulse }) {
   const m = AGENT_MAP[status] || AGENT_MAP.offline;
   return (
       <span className={"pill " + m.v}>
-      <span className={"d" + (pulse && status === "online" ? " pulse" : "")} />
+      <span className={"d" + (pulse && status === "online" ? " heartbeat" : "")} />
         {m.label}
     </span>
   );

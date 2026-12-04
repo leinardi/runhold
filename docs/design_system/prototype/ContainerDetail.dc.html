@@ -23,7 +23,7 @@ body{margin:0}
 			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="back" on-click="{{onClickOnBack}}">Containers</x-import>
 			<sc-if value="{{v.parent}}" hint-placeholder-val="{{true}}">
 					<span class="crumb-sep">/</span>
-					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon="boxes" class-name="crumb-parent" on-click="{{onClickOnOpenWorkloadWorkload}}">{{workload}}</x-import>
+					<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon="boxes" class-name="crumb-parent" on-click="{{onClickOnOpenWorkloadWorkload}}"><sc-if value="{{crumbProject}}" hint-placeholder-val="{{true}}"><span class="crumb-project">{{crumbProject}} <span class="crumb-project-sep">/</span></span></sc-if>{{workload}}</x-import>
 				</sc-if>
 		</div>
 		<div class="detail-head">
@@ -194,6 +194,8 @@ class Component extends DCLogic {
       onClickOnBack: __a(() => () => onBack()),
       onClickOnOpenWorkloadWorkload: __a(() => () => onOpenWorkload(c.workload)),
       workload: __x(() => c.workload),
+      /* A Compose parent is prefixed with its project, as the workloads list breadcrumbs it. */
+      crumbProject: __x(() => owner === "Compose" ? c.composeProject || "" : ""),
       nameId: __x(() => c.name || c.id),
       lgTrue: __a(() => true),
       owner: __x(() => owner),

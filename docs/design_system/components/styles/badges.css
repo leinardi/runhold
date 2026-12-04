@@ -27,6 +27,9 @@
    Killed by the global reduce-motion rules in base.css. */
 .pulse { animation: dlpulse 1.9s var(--ease-out) infinite; }
 @keyframes dlpulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent); } 70%,100% { box-shadow: 0 0 0 5px transparent; } }
+/* The agent's Online dot fades instead: a heartbeat, not running work. */
+.heartbeat { animation: dlfade 2s var(--ease-out) infinite; }
+@keyframes dlfade { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
 /* ---- Status pill — dot + label, never colour alone ----------------------- */
 .pill { display: inline-flex; align-items: center; gap: var(--space-1-5); height: 22px; padding: 0 var(--space-2-5) 0 var(--space-2);

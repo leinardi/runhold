@@ -102,7 +102,7 @@ function removeResourceDialog(r) {
   return {
     kind: "danger", icon: "trash-2", preflight: true, title: `Remove ${r.kind} “${r.name}”?`,
     usedBy: "no active consumers", protectedLabels: r.protected ? "runhold.prune.protect=true" : "—", lastSeen: "not in use",
-    blocked: r.protected ? { reason: "protected by runhold.prune.protect=true", remedy: "Remove the label in your IaC, or override it for this removal as an admin." } : undefined,
+    blocked: r.protected ? { protect: true, reason: "protected by runhold.prune.protect=true", remedy: "Remove the label in your IaC, or override it for this removal as an admin." } : undefined,
     override: r.protected ? { label: `Override the protect label and remove “${r.name}”`, detail: "Admin only · recorded in the audit log as prune.protect_override" } : undefined,
     willHappen: `The ${r.kind} is deleted. This cannot be undone.`,
     body: `Removing the ${r.kind} <b>${r.name}</b>. Runhold verified it has no active consumers.`,

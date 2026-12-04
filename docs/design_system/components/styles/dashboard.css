@@ -197,6 +197,8 @@
 
 .dash-h .dash-link, .dash-link {
     margin-left: auto;
+    padding: 0;
+    line-height: inherit;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);

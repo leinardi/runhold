@@ -155,9 +155,10 @@ groups the buttons to the right and suppresses the printed label.
 ### Sortable header (`.th-sort`)
 
 The whole `th` content is one button; `aria-sort` lives on the `th`. Unsorted
-columns reveal a faint `arrow-up-down` glyph on hover/focus; the active sort
-glyph is the only `--primary` element in the header. Cycle: unsorted →
-ascending → descending → unsorted. Spec card: `components/SortTh/preview.html`.
+columns always show a faint `arrow-up-down` glyph (0.6 opacity), full strength
+on hover/focus; the active sort glyph is the only `--primary` element in the
+header. Cycle: unsorted → ascending → descending → unsorted. Spec card:
+`components/SortTh/preview.html`.
 
 ### Pagination (`.pager`)
 
@@ -227,7 +228,7 @@ spec cards and the product share one source. Spec cards: Design System → **Ale
 | 3 · Destructive confirm | `kind:"danger"` | Irreversible Runhold-side deletion, nothing running touched | Delete maintenance job |
 | 4 · Destructive preflight | `kind:"danger", preflight` | Removes, replaces or halts runtime state | Remove (workload, container, network, volume, config, secret), Stop, Run prune, Force refresh |
 | 5 · Consequence list | `kind:"danger", steps, note, wide` | Withdraws trust / ends a session — effect is several facts | Revoke agent credential, End terminal session (Settings, runtime panel) |
-| 4b · Blocked | + `blocked:{reason, remedy}` [+ `override:{label, detail}`] | Preflight verdict is Yes | Remove an unused protected volume (`pg_backup_2025`) |
+| 4b · Blocked | + `blocked:{reason, remedy}` [+ `protect: true`, `override:{label, detail}`] | Preflight verdict is Yes | Remove an unused protected volume (`pg_backup_2025`) |
 | Discouraged | + `note, noteKind:"warn"` | Allowed but rarely right | Swarm task Restart / Stop / Remove |
 
 Slot order (never reordered; all but header, scope and footer optional):
@@ -245,7 +246,11 @@ Visual contract:
   on Cancel**. Primary tone: `role="dialog"`, focus on the confirm.
 - Blocked: verdict row in `--danger-bg` / `--danger-fg` with a remedy line; confirm stays focusable
   (`aria-disabled`) and `.mf-hint` says why. An override is an explicit, audited checkbox inside
-  the preflight — ticking it flips the verdict to "Overridden".
+  the preflight — ticking it flips the verdict to "Overridden". It lifts a protect label only
+  (`blocked.protect`): a hard block (unsupported, safety unknown) offers no override, protected
+  or not.
+- Dismissal: a scrim click cancels every variant, and Esc belongs to the dialog — it cancels
+  and never reaches the surface behind it.
 
 Copy rules:
 

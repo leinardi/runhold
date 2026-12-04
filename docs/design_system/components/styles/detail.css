@@ -118,6 +118,18 @@
     color: var(--fg-muted);
 }
 
+/* A Compose parent is prefixed with its project, as the workload card
+   breadcrumbs it: recessive, so the service name stays the identifier. */
+.crumb-project {
+    color: var(--fg-subtle);
+    font-weight: var(--weight-regular);
+}
+
+.crumb-project-sep {
+    margin-left: var(--space-1);
+    color: var(--fg-faint);
+}
+
 .health-pill {
     display: inline-flex;
     align-items: center;

@@ -45,7 +45,10 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
   const c = config;
   const danger = c.kind === "danger";
   const [overridden, setOverridden] = _useStateOv(false);
-  const blocked = !!c.blocked && !(c.override && overridden);
+  /* Only a protect label can be overridden: a hard block (unsupported, safety
+     unknown) offers no override, whatever the builder passed. */
+  const canOverride = !!(c.blocked && c.blocked.protect && c.override);
+  const blocked = !!c.blocked && !(canOverride && overridden);
   _useEffectOv(() => {
     /* Capture phase + stop: Esc belongs to the dialog only — the surface behind it
        (runtime panel, App shortcuts) must not also close (keyboard-shortcuts.md). */
@@ -65,7 +68,7 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
           <div className="mh">
             <div className={"mi " + (c.kind || "primary")}><Icon name={c.icon} size={19} /></div>
             <div>
-              <div className="mt">{c.title}</div>
+              <h2 className="mt">{c.title}</h2>
               <div className="md" dangerouslySetInnerHTML={{ __html: c.body }} />
             </div>
           </div>
@@ -100,7 +103,7 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
                     <div className="pf-row"><span className="pf-k">Blocked?</span><span className="pf-v ok">No — allowed with confirmation</span>
                     </div>
                 )}
-                {c.blocked && c.override && (
+                {canOverride && (
                     <label className="pf-override">
                       <input type="checkbox" checked={overridden} onChange={(e) => setOverridden(e.target.checked)} />
                       <span><b>{c.override.label}</b><span className="pf-audit">{c.override.detail || "Admin only · recorded in the audit log"}</span></span>
@@ -125,7 +128,7 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
           <div className="scope"><span className="ico"><Icon name="shield-check" size={14} /></span>{c.scope || SCOPE_RUNTIME}</div>
           <div className="mf">
             {blocked && <span className="mf-hint"
-                              id="mf-why">{c.override ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."}</span>}
+                              id="mf-why">{canOverride ? "Blocked — an admin can override above." : "Blocked — resolve the verdict above to continue."}</span>}
             <button className="btn secondary" onClick={onCancel} autoFocus={danger}>Cancel</button>
             <button className={"btn " + (danger ? "danger-solid" : "primary")} autoFocus={!danger}
                     aria-disabled={blocked || undefined} aria-describedby={blocked ? "mf-why" : undefined}

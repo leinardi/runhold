@@ -9,10 +9,12 @@ destroy       kind:"danger"                         Runhold-side deletion, no ru
 preflight     kind:"danger", preflight              removes / replaces / halts runtime state
 consequences  kind:"danger", steps + note, wide     withdraws trust or ends a session
 States: blocked:{reason, remedy} (verdict = Yes, confirm unavailable) ·
-override:{label, detail} (admin switch that lifts a protect-label block) ·
+override:{label, detail} (admin switch; shown only when blocked.protect,
+so a hard block is never overridable) ·
 noteKind:"warn" (discouraged — steer to the better action).
 `icon` is the verb glyph; the confirm button repeats it. Danger dialogs
-take initial focus on Cancel so Enter never destroys.
+take initial focus on Cancel so Enter never destroys. A scrim click
+cancels every variant; Esc cancels and stops at the dialog.
 ```
 
 ```jsx

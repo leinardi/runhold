@@ -289,6 +289,9 @@
    Killed by the global reduce-motion rules in base.css. */
 .pulse { animation: dlpulse 1.9s var(--ease-out) infinite; }
 @keyframes dlpulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent); } 70%,100% { box-shadow: 0 0 0 5px transparent; } }
+/* The agent's Online dot fades instead: a heartbeat, not running work. */
+.heartbeat { animation: dlfade 2s var(--ease-out) infinite; }
+@keyframes dlfade { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
 /* ---- Status pill — dot + label, never colour alone ----------------------- */
 .pill { display: inline-flex; align-items: center; gap: var(--space-1-5); height: 22px; padding: 0 var(--space-2-5) 0 var(--space-2);
@@ -1028,6 +1031,7 @@
 }
 
 .modal .mt {
+    margin: 0;
     font-size: var(--text-lg);
     font-weight: var(--weight-semibold);
     text-wrap: pretty;
@@ -1272,7 +1276,6 @@
     }
 
     .modal-wrap .modal {
-        align-self: stretch;
         width: 100%;
         max-width: 100%;
         max-height: 92vh;
@@ -1361,6 +1364,7 @@ body {
 
 button {
     font-family: inherit;
+    color: inherit;
     cursor: pointer;
 }
 
@@ -3380,6 +3384,8 @@ button {
 
 .dash-h .dash-link, .dash-link {
     margin-left: auto;
+    padding: 0;
+    line-height: inherit;
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
@@ -4204,6 +4210,7 @@ button {
     border-radius: var(--radius-full);
     background: var(--surface-4);
     border: 1px solid var(--border-default);
+    padding: 0;
     position: relative;
     transition: background var(--dur-fast);
 }
@@ -5495,6 +5502,18 @@ button {
 
 .crumb-parent {
     color: var(--fg-muted);
+}
+
+/* A Compose parent is prefixed with its project, as the workload card
+   breadcrumbs it: recessive, so the service name stays the identifier. */
+.crumb-project {
+    color: var(--fg-subtle);
+    font-weight: var(--weight-regular);
+}
+
+.crumb-project-sep {
+    margin-left: var(--space-1);
+    color: var(--fg-faint);
 }
 
 .health-pill {

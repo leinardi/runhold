@@ -14,7 +14,7 @@
    dry-run prediction kind (label set per job type: Would refresh / Would delete). */
 const RUN_OUTCOME = {
   ok:    { icon: "circle-check",   cls: "ok",     label: "OK" },
-  warn:  { icon: "triangle-alert", cls: "warn",   label: "Warning" },
+  warn:  { icon: "triangle-alert", cls: "warn",   label: "Partial" },
   skip:  { icon: "minus-circle",   cls: "muted",  label: "Skipped" },
   fail:  { icon: "circle-x",       cls: "danger", label: "Failed" },
   would: { icon: "circle-dashed",  cls: "info",   label: "Would change" },

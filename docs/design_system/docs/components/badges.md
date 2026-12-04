@@ -108,7 +108,7 @@ card header, node detail header, and node-scoped summary tiles.
 
 | State      | Colours            | Dot shape       | Blocks                                              |
 |------------|--------------------|-----------------|-----------------------------------------------------|
-| `Online`   | `ok` triad         | Solid (pulsing) | Nothing                                             |
+| `Online`   | `ok` triad         | Solid (fading)  | Nothing                                             |
 | `Degraded` | `warn` triad       | Solid           | Live actions allowed; data may be stale             |
 | `Offline`  | `warn` triad       | **Hollow ring** | Logs, terminal, restart, prune, remove on this node |
 
@@ -117,8 +117,9 @@ distinguished from Degraded solely by the **hollow ring dot** and its label;
 hue is identical. See `docs/features/ui/nodes.md#agent-status`
 for the behavioral matrix.
 
-The Online dot uses the same `dlpulse` ring as the Running status dot, and
-the same reduce-motion rules remove it.
+The Online dot fades to 0.4 opacity and back over 2s (`.heartbeat`,
+`dlfade`) — a heartbeat, not the Running dot's `dlpulse` ring — and the same
+reduce-motion rules remove it.
 
 ## Type chip
 

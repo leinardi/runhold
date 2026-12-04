@@ -503,6 +503,7 @@
     border-radius: var(--radius-full);
     background: var(--surface-4);
     border: 1px solid var(--border-default);
+    padding: 0;
     position: relative;
     transition: background var(--dur-fast);
 }
