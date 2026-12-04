@@ -1,6 +1,8 @@
 # Exploratory QA — release readiness, 2026-11-05
 
-**Open.** Third exploratory round, following [round 2](2026-10-17-round-2.md). This pass targets
+**Closed** (2026-12-04): every finding was fixed and held on the lab in the
+[cutover round](2026-11-27-cutover.md)'s re-check (2026-11-30). Third exploratory round, following
+[round 2](2026-10-17-round-2.md). This pass targets
 real user bugs and release blockers, not visual alignment with the UI-kit app. No fixes were made.
 
 ## Setup and scope
@@ -105,7 +107,7 @@ and audit recording passed their exercised paths.
 - **Evidence:** verified in Chromium with explicit timezone, API and source. No runtime change
   beyond the read-only scan.
 - **Release assessment:** nonblocking, but misleading during incident correlation across midnight.
-- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+- **Status:** Fixed after the cutover and held on the lab (2026-11-30) (see
   [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-137: returning to Settings silently clears the user's Reduce motion choice
@@ -127,7 +129,7 @@ and audit recording passed their exercised paths.
   Enabled and away values are `true`; returning yields no attribute and `aria-checked=false`.
 - **Release assessment:** nonblocking broken accessibility preference. OS-level motion reduction
   was not observed to be bypassed; the bug affects Runhold's explicit override.
-- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+- **Status:** Fixed after the cutover and held on the lab (2026-11-30) (see
   [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-138: a disabled Inspect tooltip clips its explanation and widens workload detail on desktop
@@ -146,7 +148,7 @@ and audit recording passed their exercised paths.
 - **Evidence:** verified with Chromium geometry/hover and source. API and Docker both confirm two
   healthy instances. Distinct from the fixed QA-75/QA-101 phone/activity overflow.
 - **Release assessment:** nonblocking usability failure; the instance action remains usable.
-- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+- **Status:** Fixed after the cutover and held on the lab (2026-11-30) (see
   [the cutover round](2026-11-27-cutover.md)).
 
 ### QA-140: aggregate task logs claim chronological order while retaining timestamp reversals
@@ -171,14 +173,14 @@ and audit recording passed their exercised paths.
   source. Bounded history rules out a moving live edge. Distinct from the accepted one-replica
   live-follow limitation: this finding concerns ordering of already-loaded history.
 - **Release assessment:** nonblocking forensic inaccuracy; use individual-task logs for chronology.
-- **Status:** Fixed in code after the cutover, the lab re-check pending (see
+- **Status:** Fixed after the cutover and held on the lab (2026-11-30) (see
   [the cutover round](2026-11-27-cutover.md)).
 
 ## Low
 
 | ID | Finding | Location | Status |
 | --- | --- | --- | --- |
-| QA-139 | At 390 and 768 widths, workload card Logs/Restart/More actions are 36×36; Compose bulk Restart/Stop/Remove controls are only 26 px high. Actions work and confirm, but touch targets fall below the 44 px mobile minimum in [Viewports](../../features/ui/viewports.md), lines 143–146. Measured in both themes/densities. | `CardActionBtn.vue:50-67`, `InstancesSection.vue:610-620,674-683`; use composition, not edits to vendored buttons | Fixed in code after the cutover, the lab re-check pending (see [the cutover round](2026-11-27-cutover.md)) |
+| QA-139 | At 390 and 768 widths, workload card Logs/Restart/More actions are 36×36; Compose bulk Restart/Stop/Remove controls are only 26 px high. Actions work and confirm, but touch targets fall below the 44 px mobile minimum in [Viewports](../../features/ui/viewports.md), lines 143–146. Measured in both themes/densities. | `CardActionBtn.vue:50-67`, `InstancesSection.vue:610-620,674-683`; use composition, not edits to vendored buttons | Fixed after the cutover and held on the lab (2026-11-30) (see [the cutover round](2026-11-27-cutover.md)) |
 
 ## Previous findings and fixes rechecked
 
@@ -186,9 +188,9 @@ and audit recording passed their exercised paths.
 
 | Existing ID | Verdict | Current evidence |
 | --- | --- | --- |
-| QA-133 | Fixed in code after the cutover (see [the cutover round](2026-11-27-cutover.md)) | Ordinary container detail/API still omits a healthcheck output summary even when Docker exposes output. A scratch failing healthcheck verified this. Important correction: raw Inspect **does** expose `State.Health.Log`, so Inspect is a workaround; the earlier claim that no surface shows output was too broad. |
-| QA-134 | Fixed in code after the cutover, the lab re-check pending (see [the cutover round](2026-11-27-cutover.md)); nonblocking | Images is still 1416 px in a 1154 px wrapper at 1440. Sticky Actions overlaps Remote digest/Last checked; sideways scrolling exposes remaining columns. Running digest remains unclipped. Same defect, no new ID. |
-| QA-104 | Fixed in code after the cutover, the lab re-check pending (see [the cutover round](2026-11-27-cutover.md)) | Healthy startup still briefly paints “Live updates paused” before first connect. Three fresh Chromium pages sampled with requestAnimationFrame show a fully opaque 34 px banner around 30–107 ms, fading out by about 264–290 ms. No failed request or socket was needed. `beginStreamGrace` runs only in `useEventStream`'s onMounted hook, after shell's initial render. Actual disconnect/reconnect handling passes. |
+| QA-133 | Fixed after the cutover and held on the lab (2026-11-30) (see [the cutover round](2026-11-27-cutover.md)) | Ordinary container detail/API still omits a healthcheck output summary even when Docker exposes output. A scratch failing healthcheck verified this. Important correction: raw Inspect **does** expose `State.Health.Log`, so Inspect is a workaround; the earlier claim that no surface shows output was too broad. |
+| QA-134 | Fixed after the cutover and held on the lab (2026-11-30) (see [the cutover round](2026-11-27-cutover.md)); nonblocking | Images is still 1416 px in a 1154 px wrapper at 1440. Sticky Actions overlaps Remote digest/Last checked; sideways scrolling exposes remaining columns. Running digest remains unclipped. Same defect, no new ID. |
+| QA-104 | Fixed after the cutover and held on the lab (2026-11-30) (see [the cutover round](2026-11-27-cutover.md)) | Healthy startup still briefly paints “Live updates paused” before first connect. Three fresh Chromium pages sampled with requestAnimationFrame show a fully opaque 34 px banner around 30–107 ms, fading out by about 264–290 ms. No failed request or socket was needed. `beginStreamGrace` runs only in `useEventStream`'s onMounted hook, after shell's initial render. Actual disconnect/reconnect handling passes. |
 
 QA-104's remaining startup warning violates [Navigation](../../features/ui/navigation.md), lines
 174–177. It is recorded as a recheck of the existing ID, not a new cosmetic/parity finding. No
