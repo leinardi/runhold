@@ -2058,7 +2058,7 @@
       "artifact": "prototype",
       "path": "project/Activity.dc.html",
       "dest": "docs/design_system/prototype/Activity.dc.html",
-      "sha256": "aa132cd60d6afcd050e6705c6fe065bbdf29195ff49f24578623ac933b0c64b8"
+      "sha256": "aaac8f2a379b8e711ec973573928e4e9c1b7134f6e486437f803084cb8e9cffc"
     },
     {
       "artifact": "prototype",
@@ -2088,7 +2088,7 @@
       "artifact": "prototype",
       "path": "project/Main.dc.html",
       "dest": "docs/design_system/prototype/Main.dc.html",
-      "sha256": "f264aa1f726cff70afb337266dee9b05cd1f8084c506117220c808c05751ee17"
+      "sha256": "03db143d530c95fd32bfe8c59e9078aad9758cd8a0e6bab7d7f9e55f67650088"
     },
     {
       "artifact": "prototype",
@@ -2136,7 +2136,7 @@
       "artifact": "prototype",
       "path": "project/Settings.dc.html",
       "dest": "docs/design_system/prototype/Settings.dc.html",
-      "sha256": "27caccb38d90556c5d07b5369fdcf90d648ea600485843745569f636f0dd609f"
+      "sha256": "7f8c9fd63433aff299dc60f604a33975699ca24627b1c413fb499b862be6d81b"
     },
     {
       "artifact": "prototype",

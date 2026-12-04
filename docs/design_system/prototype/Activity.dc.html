@@ -19,7 +19,7 @@ body{margin:0}
 <div class="{{frameClass}}" style="{{frameStyle}}">
 	<div>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Activity" sub="The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="download">Export</x-import></x-import></x-import>
-	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterBar" label="Filter activity" shown="{{v.all.length}}" total="{{v.data.activity.length}}" unit="events" dirty="{{v.dirty}}" on-clear="{{v.clearAll}}">
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterBar" label="Filter activity" shown="{{v.rows.length}}" total="{{v.all.length}}" unit="events" dirty="{{v.dirty}}" on-clear="{{v.clearAll}}">
 		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SearchInput" value="{{v.q}}" on-change="{{v.setQuery}}" placeholder="Filter by actor, action, target…" width="{{width260}}"></x-import>
 		<span class="fb-sep" aria-hidden="true"></span>
 		<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.FilterChip" label="Resource" all-label="All resources" value="{{v.f.target}}" on-change="{{onChangeSetFacet}}" options="{{facet}}"></x-import>
@@ -89,7 +89,9 @@ const ACT_DIR = {
     label: "Oldest first"
   }
 };
-const ACT_PAGE = 8;
+const ACT_PAGE = 20;
+/* An event time in the browser's locale; the fixture writes UTC. */
+const localTime = t => new Date(t.replace(" ", "T") + (t.length === 16 ? ":00Z" : "Z")).toLocaleString();
 class Component extends DCLogic {
   renderVals() {
     const vals = this.__screenVals();
@@ -158,7 +160,7 @@ class Component extends DCLogic {
       showAllLength: __c(() => all.length === 0),
       streamTrue: __a(() => true),
       loadingOlderOldestFirst: __a(() => loadingOlder ? "Loading…" : oldestFirst ? "Load newer" : "Load older"),
-      atEndOldestFirst: __a(() => atEnd ? oldestFirst ? "End of log · latest entry " + all[all.length - 1].t + " UTC" : "Beginning of log · first entry " + all[all.length - 1].t + " UTC" : null)
+      atEndOldestFirst: __a(() => atEnd ? oldestFirst ? "End of log · latest entry " + localTime(all[all.length - 1].t) : "Beginning of log · first entry " + localTime(all[all.length - 1].t) : null)
     };
   }
   __p(raw) {
@@ -202,7 +204,8 @@ class Component extends DCLogic {
       data,
       onOpenWorkload,
       onOpenNode,
-      onOpenContainer
+      onOpenContainer,
+      onOpenJob
     } = props;
     this.state = {
       q: "",
@@ -229,7 +232,8 @@ class Component extends DCLogic {
       data,
       onOpenWorkload,
       onOpenNode,
-      onOpenContainer
+      onOpenContainer,
+      onOpenJob
     } = this.__p(this.props);
     const {
       q,
@@ -244,12 +248,22 @@ class Component extends DCLogic {
     const setShown = this.__set("shown");
     const setLoadingOlder = this.__set("loadingOlder");
     const resolveTarget = a => {
-      const w = (data.workloads || []).find(x => x.id === a.target);
+      /* A Compose service is targeted as project/service ("media/jellyfin"). */
+      const w = (data.workloads || []).find(x => x.id === a.target || x.compose && x.compose + "/" + (x.composeService || x.id) === a.target);
       if (w) return {
         kind: "workload",
         id: w.id,
-        label: "Open workload " + w.id
+        label: "Open workload " + a.target
       };
+      /* A maintenance run's event targets its job by name; the jump opens the run report. */
+      if (a.action === "job.run") {
+        const j = (data.maintenance || []).find(x => x.name === a.target || x.id === a.target);
+        if (j) return {
+          kind: "job",
+          id: j.id,
+          label: "View run report"
+        };
+      }
       const c = (data.containers || []).find(x => x.slot === a.target || x.name === a.target || x.id === a.target);
       if (c) return {
         kind: "container",
@@ -265,7 +279,7 @@ class Component extends DCLogic {
       return null;
     };
     const openTarget = d => {
-      if (d.kind === "workload") onOpenWorkload && onOpenWorkload(d.id);else if (d.kind === "container") onOpenContainer && onOpenContainer(d.id);else if (d.kind === "node") onOpenNode && onOpenNode(d.id);
+      if (d.kind === "workload") onOpenWorkload && onOpenWorkload(d.id);else if (d.kind === "container") onOpenContainer && onOpenContainer(d.id);else if (d.kind === "node") onOpenNode && onOpenNode(d.id);else if (d.kind === "job") onOpenJob && onOpenJob(d.id);
     };
     const facet = (key, label) => {
       const seen = [];

@@ -28,7 +28,7 @@ body{margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 var DS = window.RunholdDesignSystem_2aa18d;
-var { AgentPill, Button, CardNote, Copyable, Icon, Pill, SecHead, Seg, SetEmpty, SetRow, Switch, Table } = DS;
+var { AgentPill, Button, CardNote, Copyable, Icon, NodeChip, Pill, SecHead, Seg, SetEmpty, SetRow, Switch, Table } = DS;
 function __a(f) { try { return f(); } catch (e) { return undefined; } }
 function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
 function __c(f) { try { return !!f(); } catch (e) { return false; } }
@@ -73,6 +73,75 @@ const SETTINGS_SECTIONS = [{
   label: "Appearance",
   icon: "palette"
 }];
+/* Read-only: what ServerInfo reports — the auth mode and, for api_tokens, each token's role. */
+const SERVER_INFO = {
+  authMode: "api_tokens",
+  apiTokens: [{
+    name: "admin-token",
+    role: "admin"
+  }, {
+    name: "ci-viewer",
+    role: "viewer"
+  }]
+};
+const AUTH_MODES = {
+  reverse_proxy: "Reverse proxy (trusted header)",
+  local_admin: "Local admin (bcrypt password file)",
+  api_tokens: "API tokens (bearer token files)",
+  none: "None \u2014 unauthenticated (development only)"
+};
+function AuthenticationSection() {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Authentication",
+    desc: "How the controller authenticates incoming requests."
+  }), /*#__PURE__*/React.createElement(SetRow, {
+    label: "Auth mode",
+    help: "Set in the controller's config file. There is no in-console editor."
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: "var(--weight-medium)",
+      whiteSpace: "nowrap"
+    }
+  }, AUTH_MODES[SERVER_INFO.authMode])));
+}
+function RbacSection() {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "RBAC",
+    desc: "Role assignments derived from the configured auth mode."
+  }), /*#__PURE__*/React.createElement(Table, {
+    wrap: true,
+    wrapStyle: {
+      marginTop: "var(--space-3)"
+    },
+    rows: SERVER_INFO.apiTokens,
+    rowProps: r => ({
+      key: r.name
+    }),
+    columns: [{
+      key: "name",
+      head: "Actor / token name",
+      rowHeader: true,
+      cellProps: () => ({
+        className: "rowhead"
+      })
+    }, {
+      key: "role",
+      head: "Role",
+      render: r => /*#__PURE__*/React.createElement(Pill, {
+        variant: r.role === "admin" ? "info" : "neutral"
+      }, r.role === "admin" ? "Admin" : "Viewer")
+    }]
+  }));
+}
+function MaintenanceSourceSection() {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+    title: "Maintenance config source",
+    desc: "Where scheduled maintenance jobs are defined."
+  }), /*#__PURE__*/React.createElement(SetEmpty, {
+    icon: "git-branch",
+    title: "File-defined configuration"
+  }));
+}
 function AppearanceSection({
   theme,
   onTheme,
@@ -109,26 +178,9 @@ function AppearanceSection({
     options: [["comfortable", "Comfortable"], ["compact", "Compact"]]
   })));
 }
-const REGISTRIES = [{
-  host: "docker.io",
-  auth: "Anonymous",
-  scope: "Library + public",
-  images: 3,
-  status: "ok"
-}, {
-  host: "dhi.io",
-  auth: "Token",
-  scope: "Hardened base images",
-  images: 1,
-  status: "ok"
-}, {
-  host: "ghcr.io/acme",
-  auth: "PAT",
-  scope: "acme private",
-  images: 1,
-  status: "danger",
-  note: "401 — token expired"
-}];
+/* The private registry hosts the controller is configured to authenticate to, as ServerInfo.registryHosts
+   reports them; docker.io is pulled anonymously and configures nothing. */
+const REGISTRY_HOSTS = ["dhi.io", "ghcr.io"];
 function RegistriesSection() {
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
     title: "Registries",
@@ -138,46 +190,19 @@ function RegistriesSection() {
     wrapStyle: {
       marginTop: "var(--space-3)"
     },
-    rows: REGISTRIES,
+    rows: REGISTRY_HOSTS.map(host => ({
+      host
+    })),
     rowProps: r => ({
       key: r.host
     }),
     columns: [{
       key: "host",
-      head: "Registry",
+      head: "Host",
       rowHeader: true,
       cellProps: () => ({
-        className: "rowhead"
-      }),
-      render: r => /*#__PURE__*/React.createElement("span", {
-        className: "mono",
-        style: {
-          fontFamily: "var(--font-mono)"
-        }
-      }, r.host)
-    }, {
-      key: "auth",
-      head: "Auth"
-    }, {
-      key: "scope",
-      head: "Scope",
-      cellProps: () => ({
-        style: {
-          color: "var(--fg-muted)"
-        }
+        className: "rowhead mono"
       })
-    }, {
-      key: "images",
-      head: "Images",
-      num: true
-    }, {
-      key: "status",
-      head: "Status",
-      render: r => r.status === "danger" ? /*#__PURE__*/React.createElement(Pill, {
-        variant: "danger"
-      }, r.note) : /*#__PURE__*/React.createElement(Pill, {
-        variant: "ok"
-      }, "Connected")
     }]
   }), /*#__PURE__*/React.createElement(CardNote, {
     style: {
@@ -187,8 +212,8 @@ function RegistriesSection() {
 }
 const TERMINAL_SESSIONS = [{
   id: "4f1c0a2e",
-  container: "jellyfin",
-  node: "castor",
+  container: "media-jellyfin-1",
+  node: "pollux",
   owner: "roberto",
   shell: "/bin/bash",
   state: "attached",
@@ -196,8 +221,8 @@ const TERMINAL_SESSIONS = [{
   lastInput: "40s ago"
 }, {
   id: "7b2d5e14",
-  container: "qbittorrent",
-  node: "pollux",
+  container: "open-speed-test",
+  node: "castor",
   owner: "roberto",
   shell: "/bin/sh",
   state: "detached",
@@ -205,10 +230,14 @@ const TERMINAL_SESSIONS = [{
   lastInput: "26m ago"
 }];
 function TerminalSection({
+  data,
   onEndSession,
+  onOpenContainer,
+  onOpenNode,
   ended,
   setEnded
 }) {
+  const containerId = name => ((data && data.containers || []).find(c => c.name === name) || {}).id;
   const end = t => onEndSession && onEndSession(t, () => setEnded(e => ({
     ...e,
     [t.id]: true
@@ -236,14 +265,21 @@ function TerminalSection({
       rowHeader: true,
       cellProps: () => ({
         className: "rowhead"
-      })
+      }),
+      render: x => /*#__PURE__*/React.createElement("a", {
+        href: "#",
+        className: "link-btn mono",
+        onClick: e => {
+          e.preventDefault();
+          onOpenContainer && onOpenContainer(containerId(x.container));
+        }
+      }, x.container)
     }, {
       key: "node",
       head: "Node",
-      cellProps: () => ({
-        style: {
-          color: "var(--fg-muted)"
-        }
+      render: x => /*#__PURE__*/React.createElement(NodeChip, {
+        node: x.node,
+        onClick: onOpenNode ? () => onOpenNode(x.node) : undefined
       })
     }, {
       key: "owner",
@@ -254,7 +290,8 @@ function TerminalSection({
       render: x => /*#__PURE__*/React.createElement("span", {
         className: "mono",
         style: {
-          fontFamily: "var(--font-mono)"
+          fontFamily: "var(--font-mono)",
+          fontSize: "var(--text-caption)"
         }
       }, x.shell)
     },
@@ -646,7 +683,9 @@ class Component extends DCLogic {
       density,
       onDensity,
       onRevokeAgent,
-      onEndSession
+      onEndSession,
+      onOpenContainer,
+      onOpenNode
     } = this.__p(this.props);
     const {
       section,
@@ -678,6 +717,12 @@ class Component extends DCLogic {
             density,
             onDensity
           });
+        case "authentication":
+          return AuthenticationSection();
+        case "rbac":
+          return RbacSection();
+        case "maintenance":
+          return MaintenanceSourceSection();
         case "registries":
           return RegistriesSection();
         case "agents":
@@ -691,6 +736,9 @@ class Component extends DCLogic {
           });
         case "terminal":
           return TerminalSection({
+            data,
+            onOpenContainer,
+            onOpenNode,
             onEndSession,
             ended,
             setEnded
