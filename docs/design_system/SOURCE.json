@@ -2082,13 +2082,13 @@
       "artifact": "prototype",
       "path": "project/Dashboard.dc.html",
       "dest": "docs/design_system/prototype/Dashboard.dc.html",
-      "sha256": "7a3dfbc277aff37dce86ea2e5b186056e8753238c5060be8a45fbf464529f7f0"
+      "sha256": "948dd1a48cd224ff9a7f0e8f7e9b3f97e8991b6bfff43bf017606ad79bb59eb3"
     },
     {
       "artifact": "prototype",
       "path": "project/Main.dc.html",
       "dest": "docs/design_system/prototype/Main.dc.html",
-      "sha256": "395eba6ae3e40abb49393287234b6bf716a851136139d3a68c4c51aeb665dcdf"
+      "sha256": "f264aa1f726cff70afb337266dee9b05cd1f8084c506117220c808c05751ee17"
     },
     {
       "artifact": "prototype",

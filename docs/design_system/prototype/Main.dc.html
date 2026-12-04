@@ -21,8 +21,8 @@ body{margin:0}
 	<sc-if value="{{v.navOpen}}" hint-placeholder-val="{{true}}"><div class="nav-scrim" onClick="{{onClickSetNavOpen}}"></div></sc-if>
 	<nav class="{{sidebarClass}}" role="navigation" aria-label="Main">
 		<div class="brand">
-			<img src="/_blob/585f590f4b39683b10c0162d6c4bb350" alt="Runhold">
-			<span class="wm">Run<b>hold</b></span>
+			<img src="/_blob/585f590f4b39683b10c0162d6c4bb350" alt="" aria-hidden="true">
+			<span class="wm" aria-hidden="true">Run<b>hold</b></span>
 			<button class="nav-close" aria-label="Close navigation" onClick="{{onClickSetNavOpen}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="x" size="{{size18}}"></x-import></button>
 		</div>
 		<ul class="nav-list"><sc-for list="{{NAVItems}}" as="item" hint-placeholder-count="3"><li><button class="{{item.navItemClass}}" aria-current="{{item.navParentId}}" title="{{item.label}}" onClick="{{item.onClickNavId}}">
@@ -38,6 +38,7 @@ body{margin:0}
 			<button class="nav-burger" aria-label="Open navigation" onClick="{{onClickSetNavOpen2}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="menu" size="{{size20}}"></x-import></button>
 			<div class="health-wrap">
 				<button class="{{healthClass}}" onClick="{{onClickSetHealthOpen}}" aria-haspopup="dialog" aria-expanded="{{v.healthOpen}}" title="Controller connectivity — click for diagnostics" aria-label="{{connLost}}"><span class="dot"></span>{{connLost2}}<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="chevron-down" size="{{size13}}" class-name="faint"></x-import></button>
+				<span class="sr-only" role="status" aria-live="polite">{{connLost2}}</span>
 				<sc-if value="{{v.healthOpen}}" hint-placeholder-val="{{true}}"><div><div class="hm-menu" role="dialog" aria-label="Controller diagnostics"><sc-for list="{{healthSectionsItems}}" as="item" hint-placeholder-count="3"><div class="hm-sec">
 									<sc-if value="{{item.showBranch}}" hint-placeholder-val="{{true}}"><div class="hm-sep" role="separator"></div></sc-if>
 									<div class="hm-hd">{{item.title2}}</div>
@@ -73,7 +74,7 @@ body{margin:0}
 		<sc-if value="{{showAgentOfflineNoConnLost}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.AgentOfflineBanner" node="{{v.offlineNode}}" on-view="{{onViewOpenNodeOfflineNode}}"></x-import></sc-if>
 		<div class="ws-body">
 			<main class="content" id="dl-main" role="main" tabIndex="{{tabIndex}}"><sc-if value="{{v.loading}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Skeleton" rows="{{view}}"></x-import></sc-if><sc-if value="{{!v.loading}}" hint-placeholder-val="{{false}}">
-						<sc-if value="{{showViewDashboard}}" hint-placeholder-val="{{true}}"><dc-import name="Dashboard" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-refresh="{{v.doRefresh}}" on-nav="{{v.nav}}" on-release-info="{{v.doReleaseInfo}}"></dc-import></sc-if>
+						<sc-if value="{{showViewDashboard}}" hint-placeholder-val="{{true}}"><dc-import name="Dashboard" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-refresh="{{v.doRefresh}}" on-nav="{{v.nav}}" on-release-info="{{v.doReleaseInfo}}" on-open-job="{{v.openJob}}"></dc-import></sc-if>
 						<sc-if value="{{showViewWorkloads}}" hint-placeholder-val="{{true}}"><dc-import name="Workloads" hint-size="100%,100%" data="{{v.data}}" on-open-workload="{{v.openWorkload}}" on-logs="{{v.openLogs}}" on-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-restart="{{v.doRestart}}" on-refresh="{{v.doRefresh}}" on-more="{{v.doMore}}" on-force-refresh="{{v.doForceRefresh}}" on-stop="{{v.doStop}}" on-copy="{{v.doCopy}}"></dc-import></sc-if>
 						<sc-if value="{{showViewWorkloadSelectedWorkload}}" hint-placeholder-val="{{true}}"><dc-import name="WorkloadDetail" hint-size="100%,100%" workload="{{v.selectedWorkload}}" data="{{v.data}}" on-back="{{onBackNav}}" on-refresh="{{v.doRefresh}}" on-restart="{{v.doRestart}}" on-open-logs="{{v.openLogs}}" on-open-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-more="{{v.doMore}}" on-force-refresh="{{v.doForceRefresh}}" on-stop="{{v.doStop}}" on-copy="{{v.doCopy}}" on-open-container="{{v.openContainer}}" on-open-task="{{v.openTaskInspect}}" on-open-node="{{v.openNode}}"></dc-import></sc-if>
 						<sc-if value="{{showViewContainerSelectedContainer}}" hint-placeholder-val="{{true}}"><dc-import name="ContainerDetail" hint-size="100%,100%" container="{{v.selectedContainer}}" data="{{v.data}}" on-back="{{onBackNav2}}" on-open-workload="{{v.openWorkload}}" on-open-node="{{v.openNode}}" on-open-container="{{v.openContainer}}" on-open-task="{{v.openTaskInspect}}" on-logs="{{v.openLogs}}" on-terminal="{{v.openTerminal}}" on-inspect="{{v.openInspect}}" on-restart="{{v.doContainerRestart}}" on-stop="{{v.doContainerStop}}" on-remove="{{v.doContainerRemove}}" on-copy="{{v.doCopy}}"></dc-import></sc-if>
@@ -159,6 +160,16 @@ const THEME_META = {
   light: ["sun", "Light"],
   dark: ["moon", "Dark"]
 };
+const KIND_RANK = {
+  "replica-deficit": 0,
+  "rollback-started": 1,
+  "rollback-paused": 1,
+  "task-failed": 2,
+  "agent-offline": 6,
+  "agent-degraded": 7,
+  "registry-auth-failed": 9,
+  "prune-failure": 11
+};
 function computeProblems(data) {
   const out = [];
   data.workloads.forEach(w => {
@@ -178,12 +189,23 @@ function computeProblems(data) {
       });
       return;
     }
+    const failure = w.forensics && w.forensics.failures && w.forensics.failures[0] && w.forensics.failures[0].reason;
     if (hasDeficit) out.push({
       kind: "replica-deficit",
       icon: "circle-x",
       sev: "danger",
       title: w.id,
       detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
+      view: "workload",
+      id: w.id
+    });
+    // A service at strength still failing tasks: Swarm replaces them as fast as they fail.
+    else if (failure) out.push({
+      kind: "task-failed",
+      icon: "circle-x",
+      sev: "danger",
+      title: w.id,
+      detail: "tasks failing · " + failure,
       view: "workload",
       id: w.id
     });
@@ -220,7 +242,7 @@ function computeProblems(data) {
       icon: "image-off",
       sev: "warn",
       title: image.ref,
-      detail: "registry authentication failed",
+      detail: image.checkError || "registry authentication failed",
       view: "images"
     });
   });
@@ -238,6 +260,8 @@ function computeProblems(data) {
       });
     }
   });
+  // Danger first, then by kind, then by title, as the controller's projection orders them.
+  out.sort((a, b) => (a.sev === "danger") !== (b.sev === "danger") ? a.sev === "danger" ? -1 : 1 : (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
   return out;
 }
 const CANVAS_VIEW = {
@@ -429,7 +453,7 @@ class Component extends DCLogic {
       size20: __a(() => 20),
       healthClass: __a(() => "health" + (connLost ? " bad" : "")),
       onClickSetHealthOpen: __a(() => () => setHealthOpen(o => !o)),
-      connLost: __a(() => connLost ? "Controller unreachable" : "Controller connected"),
+      connLost: __a(() => "Controller status: " + (connLost ? "Controller unreachable" : "Connected") + ". Open details."),
       connLost2: __x(() => connLost ? "Controller unreachable" : "Connected"),
       size13: __a(() => 13),
       healthSectionsItems: __L(() => healthSections, (s, i) => {
@@ -519,8 +543,16 @@ class Component extends DCLogic {
     props = this.__p(props);
     this.state = {
       theme: "system",
-      reducedMotion: false,
-      density: "comfortable",
+      // Starts from, and follows, the OS preference (accessibility.md); density is kept per browser
+      // under the console's key.
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      density: (() => {
+        try {
+          return localStorage.getItem("runhold.density") === "compact" ? "compact" : "comfortable";
+        } catch (e) {
+          return "comfortable";
+        }
+      })(),
       view: CANVAS_VIEW[props.startView] || "dashboard",
       settingsSection: "appearance",
       selectedId: null,
@@ -563,6 +595,12 @@ class Component extends DCLogic {
     this.applyTheme();
     this.applyReducedMotion();
     this.applyDensity();
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const followMotion = e => this.setState({
+      reducedMotion: e.matches
+    });
+    motion.addEventListener("change", followMotion);
+    this.unMotion = () => motion.removeEventListener("change", followMotion);
     this.loadTimer = setTimeout(() => this.setState({
       loading: false
     }), 950);
@@ -595,7 +633,7 @@ prevProps = this.__p(prevProps || {});
   componentWillUnmount() {
     clearTimeout(this.loadTimer);
     clearInterval(this.clockTimer);
-    [this.unTheme, this.unKeyboard, this.unDismiss, this.unPins, this.unSticky].forEach(f => f && f());
+    [this.unTheme, this.unMotion, this.unKeyboard, this.unDismiss, this.unPins, this.unSticky].forEach(f => f && f());
   }
 
   // System (default) follows prefers-color-scheme live; Light/Dark are explicit
@@ -622,6 +660,9 @@ prevProps = this.__p(prevProps || {});
   // Density (Comfortable / Compact) — list surfaces consume the --density-*
   // tokens scoped under [data-density="compact"] (theming-and-i18n.md § Density).
   applyDensity() {
+    try {
+      localStorage.setItem("runhold.density", this.state.density);
+    } catch (e) {}
     if (this.state.density === "compact") document.documentElement.setAttribute("data-density", "compact");else document.documentElement.removeAttribute("data-density");
   }
 

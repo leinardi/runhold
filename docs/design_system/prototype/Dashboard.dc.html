@@ -18,13 +18,13 @@ body{margin:0}
 </helmet>
 <div class="{{frameClass}}" style="{{frameStyle}}">
 	<div>
-	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Dashboard" sub="What needs your attention · last checked 4m ago"></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Dashboard" sub="{{lastCheckedSub}}"></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.InventoryStrip" items="{{v.inventory}}"></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DashSection" icon="triangle-alert" title="Problems" count="{{v.problems.length}}"><sc-if value="{{showProblemsLength}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="shield-check" title="Nothing needs your attention." body="No replica deficits, active rollbacks, offline or degraded agents, image failures, or failed maintenance runs."></x-import></sc-if><sc-if value="{{!showProblemsLength}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}"><sc-for list="{{problemsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ProblemRow" icon="{{item.icon}}" sev="{{item.sev}}" title="{{item.title}}" detail="{{item.detail}}" tag="{{item.tagKind}}" on-click="{{item.onClickGo}}"></x-import></sc-for></x-import></sc-if></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DashSection" icon="calendar-clock" title="Available maintenance"><sc-if value="{{showMaintenanceCount}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Empty" icon="calendar-clock" title="No maintenance opportunities right now." body="Digest refreshes and enabled prune previews will appear here."></x-import></sc-if><sc-if value="{{!showMaintenanceCount}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}">
 				<sc-for list="{{digestRefreshesItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="arrow-down-circle" tone="info" detail="Same reference, new digest — Runhold can apply this."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{item.id2}} · Digest refresh available</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="primary" size="sm" icon="refresh-cw" on-click="{{item.onClickOnRefresh}}">Refresh digest</x-import></x-import></x-import></sc-for>
-				<sc-for list="{{pruneJobsItems}}" as="job" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="trash-2" tone="neutral" detail="Review configured targets and protected resources before running prune."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{job.id2}} · Prune preview available</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon-after="chevron-right" on-click="{{job.onClickOnNav}}">Preview &amp; run prune</x-import></x-import></x-import></sc-for>
 				<sc-for list="{{majorsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="arrow-up-circle" tone="neutral" detail="Informational: Runhold will not upgrade. Update your IaC to adopt."><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{item.id2}} · New major available — {{item.major2}} → {{item.major3}}</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" variant="ghost" size="sm" icon-after="arrow-up-circle" on-click="{{item.onClickOnReleaseInfoOnOpenWorkload}}">How to adopt</x-import></x-import></x-import></sc-for>
+				<sc-for list="{{pruneJobsItems}}" as="job" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintOpportunity" icon="trash-2" tone="neutral" detail="{{job.detail}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="title">{{job.id2}} · Prune preview available</x-import><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><a class="btn ghost sm" href="{{job.href}}" onClick="{{job.onClickOpen}}">Preview &amp; run prune<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Icon" name="chevron-right" size="{{job.size14}}"></x-import></a></x-import></x-import></sc-for>
 			</x-import></sc-if></x-import>
 	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.DashSection" icon="history" title="Recent activity" on-more="{{onMoreOnNav}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ActivityRows" rows="{{v.recent}}" compact="{{compactTrue}}" on-nav="{{onNav}}"></x-import></x-import></x-import>
 </div>
@@ -50,6 +50,16 @@ const PROBLEM_TAG = {
   "registry-auth-failed": "Registry auth",
   "prune-failure": "Prune failure"
 };
+const KIND_RANK = {
+  "replica-deficit": 0,
+  "rollback-started": 1,
+  "rollback-paused": 1,
+  "task-failed": 2,
+  "agent-offline": 6,
+  "agent-degraded": 7,
+  "registry-auth-failed": 9,
+  "prune-failure": 11
+};
 function computeProblems(data) {
   const out = [];
   data.workloads.forEach(w => {
@@ -69,12 +79,23 @@ function computeProblems(data) {
       });
       return;
     }
+    const failure = w.forensics && w.forensics.failures && w.forensics.failures[0] && w.forensics.failures[0].reason;
     if (hasDeficit) out.push({
       kind: "replica-deficit",
       icon: "circle-x",
       sev: "danger",
       title: w.id,
       detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
+      view: "workload",
+      id: w.id
+    });
+    // A service at strength still failing tasks: Swarm replaces them as fast as they fail.
+    else if (failure) out.push({
+      kind: "task-failed",
+      icon: "circle-x",
+      sev: "danger",
+      title: w.id,
+      detail: "tasks failing · " + failure,
       view: "workload",
       id: w.id
     });
@@ -111,7 +132,7 @@ function computeProblems(data) {
       icon: "image-off",
       sev: "warn",
       title: image.ref,
-      detail: "registry authentication failed",
+      detail: image.checkError || "registry authentication failed",
       view: "images"
     });
   });
@@ -129,6 +150,8 @@ function computeProblems(data) {
       });
     }
   });
+  // Danger first, then by kind, then by title, as the controller's projection orders them.
+  out.sort((a, b) => (a.sev === "danger") !== (b.sev === "danger") ? a.sev === "danger" ? -1 : 1 : (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
   return out;
 }
 function inventoryItems(data, onNav) {
@@ -165,7 +188,26 @@ function inventoryItems(data, onNav) {
     onClick: () => onNav("settings", "agents")
   }];
 }
+/* "last checked" is the age of the page's last data load: "now" right after it, ageing while the
+   page stays open. */
+function ageSince(t) {
+  const m = Math.floor((Date.now() - t) / 60000);
+  return m < 1 ? "now" : m < 60 ? m + "m ago" : Math.floor(m / 60) + "h ago";
+}
 class Component extends DCLogic {
+  componentDidMount() {
+    this.loadedAt = Date.now();
+    this.ageTimer = setInterval(() => this.forceUpdate(), 30000);
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps && this.props && prevProps.data !== this.props.data) {
+      this.loadedAt = Date.now();
+      this.forceUpdate();
+    }
+  }
+  componentWillUnmount() {
+    clearInterval(this.ageTimer);
+  }
   renderVals() {
     const vals = this.__screenVals();
     const alone = !(this.props && this.props.data);
@@ -180,11 +222,13 @@ class Component extends DCLogic {
       onOpenNode,
       onRefresh,
       onNav,
-      onReleaseInfo
+      onReleaseInfo,
+      onOpenJob
     } = this.__p(this.props);
     const go = p => p.view === "node" ? onOpenNode(p.id) : p.view === "settings" ? onNav("settings", "agents") : p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
     return {
       v,
+      lastCheckedSub: __a(() => "What needs your attention · last checked " + ageSince(this.loadedAt || Date.now())),
       showProblemsLength: __c(() => v.problems.length === 0),
       paddedFalse: __a(() => false),
       problemsItems: __L(() => v.problems, (p, i) => {
@@ -203,7 +247,13 @@ class Component extends DCLogic {
       pruneJobsItems: __L(() => v.pruneJobs, job => {
         return __I(job, {
           id2: __x(() => job.id),
-          onClickOnNav: __a(() => () => onNav("maintenance"))
+          detail: __a(() => v.reclaim.nodes > 0 ? "≈ " + v.reclaim.size + " reclaimable across " + v.reclaim.nodes + (v.reclaim.nodes === 1 ? " node" : " nodes") : "Review configured targets and protected resources before running prune."),
+          href: __a(() => "#/maintenance/" + encodeURIComponent(job.id) + "?confirm=dryrun"),
+          size14: __a(() => 14),
+          onClickOpen: __a(() => e => {
+            e.preventDefault();
+            onOpenJob ? onOpenJob(job.id) : onNav("maintenance");
+          })
         });
       }),
       majorsItems: __L(() => v.majors, w => {
@@ -258,7 +308,15 @@ class Component extends DCLogic {
       data
     } = this.__p(this.props);
     const problems = computeProblems(data);
-    const digestRefreshes = data.workloads.filter(w => w.update === "available");
+    const nameOf = w => w.name || w.id;
+    const digestRefreshes = data.workloads.filter(w => w.update === "available").sort((a, b) => nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0);
+    // The last reading of every node that could be pruned now: an offline agent cannot run prune,
+    // so its space is not offered, and the count of nodes is named in the row.
+    const reporting = data.nodes.filter(n => n.agent !== "offline" && n.disk && !isNaN(parseFloat(n.disk.reclaimable)));
+    const reclaim = {
+      nodes: reporting.length,
+      size: reporting.reduce((t, n) => t + parseFloat(n.disk.reclaimable), 0).toFixed(1) + " GB"
+    };
     const majors = data.workloads.filter(w => w.update === "major");
     const pruneJobs = (data.maintenance || []).filter(job => job.category === "prune" && job.enabled);
     const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
@@ -267,6 +325,7 @@ class Component extends DCLogic {
       digestRefreshes,
       majors,
       pruneJobs,
+      reclaim,
       maintenanceCount,
       inventory: inventoryItems(data, this.__p(this.props).onNav),
       recent: data.activity.slice(0, 5)
