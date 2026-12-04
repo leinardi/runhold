@@ -270,7 +270,7 @@ function auditResultKind(result) {
    pill but lower-key: these describe a condition, they are not the headline
    status. Canonical CSS: components/styles/badges.css (.badge). */
 const BADGE_MAP = {
-  "disk-pressure": { cls: "agent", icon: "hard-drive", label: "Disk pressure", tip: "Reclaimable disk is above the disk-pressure threshold." },
+  "disk-pressure": { cls: "agent", icon: "hard-drive", label: "Disk pressure", tip: "Used disk is at or above 85% — the disk-pressure threshold." },
   "image-digest-drift": { cls: "drift", icon: "git-compare", label: "Digest drift", tip: "Running digest differs from the declared reference." },
   "rollback-detected": { cls: "rollback", icon: "undo-2", label: "Rollback detected", tip: "An update was rolled back to the previous spec." },
   "unmanaged-resource": {

@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:18:00+01:00",
+    "at": "2026-12-04T22:22:00+01:00",
     "by": "Roberto",
-    "note": "Workload cards refuse Restart and Refresh digest while an update is in flight; container cards refuse Terminal on a stopped container and Inspect when the agent is offline; a redacted env chip is the name alone; a standalone container names its own image as declared",
+    "note": "Disk pressure is the used share reaching 85% (nodePressure, diskUsedPct), the node card reads \"% used\"; the registry-auth signal names no platform; ImagePanel ends with the server's reason a digest refresh is unavailable (refreshUnavailableOf)",
     "via": "Claude"
   },
   "layout": "files",

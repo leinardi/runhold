@@ -365,10 +365,6 @@ class Component extends DCLogic {
         k: "Replicas",
         v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1],
         mono: w.mode !== "job"
-      }, {
-        k: "Platform",
-        v: w.platform,
-        mono: true
       }]),
       showConstraintsLength: __c(() => w.constraints && w.constraints.length > 0),
       cpu: __x(() => w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"),
@@ -491,7 +487,7 @@ class Component extends DCLogic {
       oldDigest: shortDigest(r.oldDigest),
       newDigest: shortDigest(r.newDigest)
     });
-    const refreshTip = blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
+    const refreshTip = DS.refreshUnavailableOf(w) || (blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.");
     const signals = workloadSignals(w, {
       blocked,
       onOpenNode

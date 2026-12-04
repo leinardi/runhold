@@ -64,8 +64,17 @@ function RefreshHistoryTable({ rows }) {
 
 /* Image & update — why an image can or cannot update is first-class
    (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
+/* The server's sentence for why a digest refresh is unavailable on this
+   workload (workloads.md § Per-type section rendering), or null. */
+function refreshUnavailableOf(w) {
+  if (w.stale) return "Digest refresh is unavailable: an agent backing this workload is offline.";
+  if (w.type === "Standalone") return "Digest refresh is unavailable: digest refresh is not available for this workload type.";
+  return null;
+}
+
 function ImagePanel({ w, onRefresh, blocked, inFlight }) {
   const U = UPDATE_BADGE[w.update];
+  const unavailable = refreshUnavailableOf(w);
   const digestPinned = w.update === "pinned" && w.pinKind === "digest";
   return (
       <div className="digest">
@@ -81,6 +90,7 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
           <div className="um">
             {digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it."
                 : w.update === "registry-auth" ? (w.registryError || "Couldn’t authenticate to the registry to check for updates.")
+                    : w.update === "available" && unavailable ? "Same reference, new digest published."
                     : (U ? U.tip : "")}
           </div>
           {w.update === "major" && (
@@ -109,11 +119,12 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
               <div className="rel-list rel-text">{RELEASE_UNANSWERED[w.release.status]}</div>
           )}
         </div>
-        {w.update === "available" && (
+        {w.update === "available" && !unavailable && (
             <ActionBtn icon="refresh-cw" label="Refresh digest" primary onClick={() => onRefresh(w)}
                        disabled={blocked || inFlight}
                        reason={blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"} />
         )}
+        {unavailable && <p className="spec-note">{unavailable}</p>}
       </div>
   );
 }
@@ -227,8 +238,7 @@ function workloadSignals(w, { blocked, onOpenNode } = {}) {
   if (w.update === "registry-auth") signals.push({
     v: "danger", icon: "lock", title: "Image check failed — registry authentication.",
     body: <React.Fragment>{w.registryError || "Couldn’t authenticate to the registry."} Runhold can’t determine whether an update exists, so the
-      update state is shown as <b>registry auth failed</b> rather than a misleading “current”. Platform: <span
-          className="mono">{w.platform}</span>.</React.Fragment>
+      update state is shown as <b>registry auth failed</b> rather than a misleading “current”.</React.Fragment>
   });
   if (w.mode === "job" && w.status === "complete") signals.push({
     v: "info", icon: "square-check", title: "Job completed.",

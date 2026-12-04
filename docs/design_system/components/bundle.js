@@ -862,7 +862,7 @@ const BADGE_MAP = {
     cls: "agent",
     icon: "hard-drive",
     label: "Disk pressure",
-    tip: "Reclaimable disk is above the disk-pressure threshold."
+    tip: "Used disk is at or above 85% — the disk-pressure threshold."
   },
   "image-digest-drift": {
     cls: "drift",
@@ -2834,6 +2834,13 @@ function RefreshHistoryTable({
 
 /* Image & update — why an image can or cannot update is first-class
    (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
+/* The server's sentence for why a digest refresh is unavailable on this
+   workload (workloads.md § Per-type section rendering), or null. */
+function refreshUnavailableOf(w) {
+  if (w.stale) return "Digest refresh is unavailable: an agent backing this workload is offline.";
+  if (w.type === "Standalone") return "Digest refresh is unavailable: digest refresh is not available for this workload type.";
+  return null;
+}
 function ImagePanel({
   w,
   onRefresh,
@@ -2841,6 +2848,7 @@ function ImagePanel({
   inFlight
 }) {
   const U = UPDATE_BADGE[w.update];
+  const unavailable = refreshUnavailableOf(w);
   const digestPinned = w.update === "pinned" && w.pinKind === "digest";
   return /*#__PURE__*/React.createElement("div", {
     className: "digest"
@@ -2878,7 +2886,7 @@ function ImagePanel({
     stale: w.stale
   })), /*#__PURE__*/React.createElement("div", {
     className: "um"
-  }, digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it." : w.update === "registry-auth" ? w.registryError || "Couldn’t authenticate to the registry to check for updates." : U ? U.tip : ""), w.update === "major" && /*#__PURE__*/React.createElement("div", {
+  }, digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it." : w.update === "registry-auth" ? w.registryError || "Couldn’t authenticate to the registry to check for updates." : w.update === "available" && unavailable ? "Same reference, new digest published." : U ? U.tip : ""), w.update === "major" && /*#__PURE__*/React.createElement("div", {
     className: "rel-list"
   }, /*#__PURE__*/React.createElement("span", {
     className: "rel-chip"
@@ -2897,14 +2905,16 @@ function ImagePanel({
     className: "rel-chip"
   }, c.kind === "major" ? c.tag + " major" : c.tag)))), w.update !== "major" && w.release && RELEASE_UNANSWERED[w.release.status] && /*#__PURE__*/React.createElement("div", {
     className: "rel-list rel-text"
-  }, RELEASE_UNANSWERED[w.release.status])), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
+  }, RELEASE_UNANSWERED[w.release.status])), w.update === "available" && !unavailable && /*#__PURE__*/React.createElement(ActionBtn, {
     icon: "refresh-cw",
     label: "Refresh digest",
     primary: true,
     onClick: () => onRefresh(w),
     disabled: blocked || inFlight,
     reason: blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"
-  }));
+  }), unavailable && /*#__PURE__*/React.createElement("p", {
+    className: "spec-note"
+  }, unavailable));
 }
 
 /* Unified instance rows for the workload — Swarm tasks when present, otherwise
@@ -3069,9 +3079,7 @@ function workloadSignals(w, {
     v: "danger",
     icon: "lock",
     title: "Image check failed — registry authentication.",
-    body: /*#__PURE__*/React.createElement(React.Fragment, null, w.registryError || "Couldn’t authenticate to the registry.", " Runhold can\u2019t determine whether an update exists, so the update state is shown as ", /*#__PURE__*/React.createElement("b", null, "registry auth failed"), " rather than a misleading \u201Ccurrent\u201D. Platform: ", /*#__PURE__*/React.createElement("span", {
-      className: "mono"
-    }, w.platform), ".")
+    body: /*#__PURE__*/React.createElement(React.Fragment, null, w.registryError || "Couldn’t authenticate to the registry.", " Runhold can\u2019t determine whether an update exists, so the update state is shown as ", /*#__PURE__*/React.createElement("b", null, "registry auth failed"), " rather than a misleading \u201Ccurrent\u201D.")
   });
   if (w.mode === "job" && w.status === "complete") signals.push({
     v: "info",
@@ -6756,10 +6764,11 @@ function NodeCard({
     className: "lab"
   }, /*#__PURE__*/React.createElement("span", null, "Disk", pressure && /*#__PURE__*/React.createElement("span", {
     className: "pressure-tag",
-    title: "Above the disk-pressure threshold"
+    title: "Used disk at or above " + DISK_PRESSURE_PCT + "% — the disk-pressure threshold"
   }, "pressure")), /*#__PURE__*/React.createElement("span", {
-    className: "mono"
-  }, offline ? "unknown" : parseFloat(n.disk.used) + " / " + n.disk.total)), /*#__PURE__*/React.createElement("div", {
+    className: "mono",
+    title: offline ? undefined : parseFloat(n.disk.used) + " / " + n.disk.total
+  }, offline ? "unknown" : usedPct + "% used")), /*#__PURE__*/React.createElement("div", {
     className: "gauge",
     "aria-hidden": "true"
   }, /*#__PURE__*/React.createElement("i", {
@@ -6855,12 +6864,18 @@ function NodeCard({
 
 /* Nodes are few, so ordering matters less here than consistency with the other
    grids — but an offline agent should still never sit below a healthy node.
-   Disk pressure reuses NodeCard's own >5 GB reclaimable threshold. */
+   Disk pressure is the same used-share verdict NodeCard renders. */
 /* The pressure tier reads the SAME verdict NodeCard's pressure tag renders, so
    a card's position always agrees with the badge it shows. Both are the
    fixture stand-in for the controller's `node_disk_pressure` projection
    (nodes.md § Disk section) — they must not drift into two thresholds. */
-const nodePressure = n => !!n.disk && parseFloat(n.disk.reclaimable) > 5;
+/* Pressure is the used share reaching 85%; reclaimable space is never evidence of it. */
+const DISK_PRESSURE_PCT = 85;
+const diskUsedPct = n => n.disk && n.disk.total && n.disk.used && n.disk.used !== "—" ? parseFloat(n.disk.used) / parseFloat(n.disk.total) * 100 : null;
+const nodePressure = n => {
+  const p = diskUsedPct(n);
+  return p != null && p >= DISK_PRESSURE_PCT;
+};
 
 /* Activity action_type → glyph. */
 const ACT_ICON = {
@@ -7042,7 +7057,7 @@ function applySlots(NS) {
   });
 }
 
-Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, RELEASE_UNANSWERED, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
+Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, RELEASE_UNANSWERED, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, refreshUnavailableOf, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, DISK_PRESSURE_PCT, diskUsedPct, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
 // Every component accepts Slot children (element props from markup); run once, after registration.
 if (typeof __ns.applySlots === 'function') __ns.applySlots(__ns);
 })();

@@ -213,7 +213,7 @@ class Component extends DCLogic {
       })),
       nodeId: __x(() => node.id),
       pulseTrue: __a(() => true),
-      nodeDisk: __a(() => node.disk.reclaimable + " reclaimable of " + node.disk.total + " — above the disk-pressure threshold"),
+      nodeDisk: __a(() => parseFloat(node.disk.used) + " of " + node.disk.total + " used (" + Math.round(parseFloat(node.disk.used) / parseFloat(node.disk.total) * 100) + "%) — at or above the 85% disk-pressure threshold"),
       nodeRole: __x(() => node.role === "manager" ? "Swarm manager" : "Swarm worker"),
       nodeEngine: __x(() => node.engine),
       nodeDisk2: __x(() => node.disk.reclaimable),
@@ -375,7 +375,7 @@ class Component extends DCLogic {
       at: new Date().toLocaleTimeString()
     });
     const offline = node.agent === "offline";
-    const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
+    const pressure = !offline && DS.nodePressure(node);
     /* The audit events recorded on this node (the node_id filter), newest first, each as its action
        and what it acted on, then Activity's phrase; the node itself goes unnamed on its own page. */
     const EV_KIND = {
