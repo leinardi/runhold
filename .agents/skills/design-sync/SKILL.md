@@ -90,7 +90,12 @@ fix contradicts `docs/features/` goes to the spec first.
      whose selector crosses a component boundary also needs its `.sc-host-x` variant.
    - A `tokens.json` change: build the candidate `tokens.css` it should regenerate, in scratch,
      and render with it. The approval covers that candidate, not only the `tokens.json` edit.
-3. **Render** the changed boards before and after, offline, light and dark, at 1440 and 390 px.
+3. **Render** the changed boards before and after, light and dark, at 1440 and 390 px, with the
+   local preview server: `npm --prefix web run parity:serve:prototype` serves the snapshot on
+   127.0.0.1:5181 (`PARITY_PROTO_PORT` moves it), on the cached runtime of section 1. With
+   `PARITY_PROTOTYPE_CANDIDATE` set to an absolute scratch folder holding the edited copies as
+   `prototype/project/`, `prototype/_blob/` and `design-system/project/`, it serves the boards, every
+   `/_blob/<id>` and every `/ds/…` file from that folder alone, a new asset id included.
 4. **Show** the diff and the screenshots, and wait for the approval.
 5. **Before publishing, list both artifacts again.** If a touched file's hash differs from the
    recorded one, someone edited it after the review: read it again, redo the edit, and ask for
@@ -105,6 +110,11 @@ fix contradicts `docs/features/` goes to the spec first.
    - a version that moves outside that chain (an editor save, anyone else) means: read again and
      check that the only changes since the last write are the approved ones; otherwise stop for
      approval.
+
+   `publish_files` answers the new `version` (and `appliedOver`, the base it was applied over),
+   and `list_files` reports that same version right after, with only the files sent changed: the
+   no-op publish of 2026-12-04 showed both. So the next write's `base_version` is the `version`
+   the previous one returned.
 
    The order: the design system's files first, then the prototype's `ds/<folder>/` copy of the
    same files, then the boards. `lastChange` in `design-system.json` goes last, read right
