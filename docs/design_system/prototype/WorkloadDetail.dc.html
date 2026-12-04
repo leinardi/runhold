@@ -116,11 +116,11 @@ body{margin:0}
 								<span class="am-detail subtle">{{item.detail2}}</span>
 							</div></sc-for></div></sc-if><sc-if value="{{!showActsLength}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">No Runhold actions or audit entries for this workload yet.</x-import></sc-if>
 			<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="right"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.LinkButton" on-click="{{onClickOnBack}}" dc-props="{{props3}}"></x-import></x-import></x-import></div>
-		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="git-commit-horizontal" title="Event timeline"><sc-if value="{{v.tl}}" hint-placeholder-val="{{true}}"><div class="timeline"><sc-for list="{{tlItems}}" as="item" hint-placeholder-count="3"><div class="{{item.tlRowClass}}">
+		<sc-if value="{{isSwarm}}" hint-placeholder-val="{{true}}"><div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="git-commit-horizontal" title="Event timeline"><sc-if value="{{v.tl}}" hint-placeholder-val="{{true}}"><div class="timeline"><sc-for list="{{tlItems}}" as="item" hint-placeholder-count="3"><div class="{{item.tlRowClass}}">
 								<span class="tm">{{item.text2}}</span>
 								<span class="dot"></span>
 								<span class="tx">{{item.text3}}<sc-if value="{{item.src}}" hint-placeholder-val="{{true}}"><span class="src">{{item.src2}}</span></sc-if></span>
-							</div></sc-for></div></sc-if><sc-if value="{{!v.tl}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">No Docker events, task changes, or notifications in this window.</x-import></sc-if></x-import></div>
+							</div></sc-for></div></sc-if><sc-if value="{{!v.tl}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.SpecEmpty">No Docker events, task changes, or notifications in this window.</x-import></sc-if></x-import></div></sc-if>
 	</div>
 </div>
 </div>
@@ -237,6 +237,11 @@ function ForensicsPanel({
     }
   }), "Observability, not deployment authoring. Runhold surfaces the update/rollback record \u2014 it exposes no arbitrary service-update controls and does not change your IaC."));
 }
+/* An event time in the browser's locale; the fixture writes UTC. */
+const localTime = t => new Date(t.replace(" ", "T") + (t.length === 16 ? ":00Z" : "Z")).toLocaleTimeString([], {
+  hour: "2-digit",
+  minute: "2-digit"
+});
 class Component extends DCLogic {
   renderVals() {
     const vals = this.__screenVals();
@@ -392,12 +397,13 @@ class Component extends DCLogic {
           display: "none"
         }
       })),
-      lastAction: __x(() => w.lastAction && w.lastAction !== "—" ? w.lastAction : "No Runhold actions recorded."),
+      lastAction: __x(() => acts.length ? acts[0].action + " · " + acts[0].rel : "No Runhold actions recorded."),
+      isSwarm: __c(() => w.type === "Swarm"),
       showActsLength: __c(() => acts.length > 0),
       actsItems: __L(() => acts, (a, i) => {
         return __I(a, {
           amDotClass: __a(() => "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")),
-          text: __x(() => a.t.slice(11)),
+          text: __x(() => localTime(a.t)),
           action2: __x(() => a.action),
           detail2: __x(() => a.detail)
         });
@@ -405,7 +411,7 @@ class Component extends DCLogic {
       tlItems: __L(() => tl, (e, i) => {
         return __I(e, {
           tlRowClass: __a(() => "tl-row " + e.kind),
-          text2: __x(() => e.t.length > 8 ? e.t.slice(11) : e.t),
+          text2: __x(() => e.t.length > 8 ? new Date(e.t.replace(" ", "T") + "Z").toLocaleTimeString() : e.t),
           text3: __x(() => e.text),
           src2: __x(() => e.src)
         });
@@ -468,7 +474,10 @@ class Component extends DCLogic {
     const inFlight = w.status === "updating" || w.status === "update-paused";
     const instances = instancesOf(w, data);
     const tl = data.timeline[w.id];
-    const acts = data.activity.filter(a => a.target === w.id).slice(0, 5);
+    /* A container-backed workload's list includes its instances' events; a Compose service is
+       targeted as project/service. Newest first, so the first is the Last action. */
+    const own = [w.id, w.compose && w.compose + "/" + (w.composeService || w.id)].concat(w.type === "Swarm" ? [] : (data.containers || []).filter(c => c.workload === w.id).map(c => c.name)).filter(Boolean);
+    const acts = data.activity.filter(a => own.includes(a.target)).slice(0, 5);
     /* The fixture carries the API's RefreshRun: t in UTC, failureDetail, full digests. */
     const shortDigest = d => d && d.length > 20 ? d.slice(0, 16) + "…" + d.slice(-4) : d;
     const refreshRows = refreshHistoryOf(w).map(r => r.t === undefined ? r : {
@@ -501,6 +510,10 @@ class Component extends DCLogic {
     }, w.stack && {
       k: "Stack",
       v: w.stack,
+      mono: true
+    }, w.type === "Swarm" && w.labels && w.labels["runhold.group"] && {
+      k: "Group",
+      v: w.labels["runhold.group"],
       mono: true
     }, {
       k: "Source",

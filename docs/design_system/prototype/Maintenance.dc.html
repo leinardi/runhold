@@ -18,9 +18,9 @@ body{margin:0}
 </helmet>
 <div class="{{frameClass}}" style="{{frameStyle}}">
 	<div>
-	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Maintenance" sub="Scheduled image digest refresh, image scans, and prune · runtime-only, auditable jobs"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Slot" name="actions"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Button" icon="plus" on-click="{{onClickOnNewJob}}">New job</x-import></x-import></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.PageHead" title="Maintenance" sub="Scheduled image digest refresh, image scans, and prune · runtime-only, auditable jobs"></x-import>
 	<sc-for list="{{groupsItems}}" as="item" hint-placeholder-count="3"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.MaintGroup" group="{{item.group}}" jobs="{{item.jobs}}" data="{{item.data}}" run-states="{{item.runStates}}" on-open-job="{{item.onOpenJob}}" on-run-job="{{item.onRunJob}}" on-dry-run="{{item.onDryRun}}" on-new-job="{{item.onNewJob}}"></x-import></sc-for>
-	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent runs" icon="history" padded="{{paddedFalse}}"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" wrap="{{flipTrue}}" rows="{{v.runs}}" columns="{{v.runColumns}}" row-props="{{v.runRowProps}}"></x-import></x-import>
+	<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Card" title="Recent runs" icon="history" padded="{{paddedFalse}}" meta="UTC"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Table" flip="{{flipTrue}}" wrap="{{flipTrue}}" rows="{{v.runs}}" columns="{{v.runColumns}}" row-props="{{v.runRowProps}}"></x-import></x-import>
 </div>
 </div>
 </x-dc>

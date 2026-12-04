@@ -401,7 +401,7 @@ class Component extends DCLogic {
     const offline = offlineTargets(m, data);
     const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
     const fileManaged = m.source === "file";
-    const fileReason = "Configured by file " + (m.configSource || m.configKey || "") + " — UI editing disabled. The file is the source of truth.";
+    const fileReason = "Configured by file — UI editing disabled";
     const isScan = m.category === "scan";
     const signals = [];
     if (last && last.outcome === "fail") signals.push({
@@ -469,7 +469,7 @@ class Component extends DCLogic {
       k: "Workloads",
       v: /*#__PURE__*/React.createElement("span", {
         className: "mono"
-      }, "42 across ", (m.nodes || []).length, " nodes")
+      }, (data.workloads || []).filter(x => x.type === "Swarm" || x.type === "Compose").length, " across ", (m.nodes || []).length, " nodes")
     }, {
       k: "Nodes",
       v: /*#__PURE__*/React.createElement(NodeChips, {
@@ -479,7 +479,7 @@ class Component extends DCLogic {
       })
     }, {
       k: "Policy exclusions",
-      v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped (2 currently)"
+      v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped"
     }, {
       k: isScan ? "What a run does" : "What a refresh is",
       v: isScan ? "Checks each declared reference against its registry and records what it finds. A scan never changes runtime state." : "Pulls the new digest for the same declared reference and rolls affected tasks. Never a version upgrade — majors are informational and adopted via IaC."

@@ -2070,7 +2070,7 @@
       "artifact": "prototype",
       "path": "project/ContainerDetail.dc.html",
       "dest": "docs/design_system/prototype/ContainerDetail.dc.html",
-      "sha256": "b17b508d863304fdcf793df3fa4f3a5aa31d85aa7f32ee0e9096d1cf4a5e51fa"
+      "sha256": "22078b2a1cb7317b98bfcf3dd1132959b278b09f2f7ebe92e3931f52ccc82a22"
     },
     {
       "artifact": "prototype",
@@ -2094,13 +2094,13 @@
       "artifact": "prototype",
       "path": "project/Maintenance.dc.html",
       "dest": "docs/design_system/prototype/Maintenance.dc.html",
-      "sha256": "497705510e41b87acedd0fb823ae6394e3c03f2c43b9462dae9677e55587f2a5"
+      "sha256": "da712cfa6038398a9e6e06e81056ab87cf2e48cd2fd006f422242ebf975cfcc8"
     },
     {
       "artifact": "prototype",
       "path": "project/MaintenanceDetail.dc.html",
       "dest": "docs/design_system/prototype/MaintenanceDetail.dc.html",
-      "sha256": "a72c4a8abc6fde30e5ceee437147e7c065bd7bcef5dfc1093f17e57510dbf62b"
+      "sha256": "ba4bf336e441d1f639eb0900bf383eedd39b0929a71ed229f21ddd9d24b5c44c"
     },
     {
       "artifact": "prototype",
@@ -2142,7 +2142,7 @@
       "artifact": "prototype",
       "path": "project/WorkloadDetail.dc.html",
       "dest": "docs/design_system/prototype/WorkloadDetail.dc.html",
-      "sha256": "64418e72919c75124a5b452a517836e2943da191cb1ba22e2c279fb22d91535b"
+      "sha256": "a5cb2e86535fe678754614d95b7c3e636a4eb04fd983a75799742da1b78fc2e4"
     },
     {
       "artifact": "prototype",

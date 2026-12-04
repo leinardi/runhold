@@ -88,7 +88,12 @@ body{margin:0}
 				<div class="section-title" style="margin-top: var(--space-3-5)">Environment variables <span class="faint">· values redacted</span></div>
 				<x-import component-from-global-scope="RunholdDesignSystem_2aa18d.ChipList" items="{{v.c.envNames}}" redacted="{{lgTrue}}" empty="No environment variables."></x-import>
 			</x-import></div>
-		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Recent activity"><sc-if value="{{showActsLength}}" hint-placeholder-val="{{true}}"><div class="act-mini"><sc-for list="{{actsItems}}" as="item" hint-placeholder-count="3"><div class="am-row">
+		<div class="col-6"><x-import component-from-global-scope="RunholdDesignSystem_2aa18d.Section" icon="history" title="Recent activity">
+				<div class="last-action">
+					<span class="la-k">Last action</span>
+					<span class="la-v">{{lastAction}}</span>
+				</div>
+				<sc-if value="{{showActsLength}}" hint-placeholder-val="{{true}}"><div class="act-mini"><sc-for list="{{actsItems}}" as="item" hint-placeholder-count="3"><div class="am-row">
 								<span class="{{item.amDotClass}}"></span>
 								<span class="am-t mono">{{item.text}}</span>
 								<span class="am-action mono">{{item.action2}}</span>
@@ -128,6 +133,11 @@ function containerDrawerTarget(c) {
 }
 /* Live CPU and Memory: the fixture carries them per workload, so a container reads its share of a
    replicated service's CPU, and its workload's memory only when it is the one instance. */
+/* An event time in the browser's locale; the fixture writes UTC. */
+const localTime = t => new Date(t.replace(" ", "T") + (t.length === 16 ? ":00Z" : "Z")).toLocaleTimeString([], {
+  hour: "2-digit",
+  minute: "2-digit"
+});
 const ownerOf = c => (window.DL.workloads || []).find(w => w.id === c.workload);
 const cpuOf = c => {
   if (c.cpu != null) return (c.cpu * 100).toFixed(1) + "%";
@@ -418,11 +428,12 @@ class Component extends DCLogic {
       logsAvailable: __a(() => c.logsAvailable !== false),
       onOpenLogsOnLogsDrawerTarget: __a(() => () => onLogs(drawerTarget)),
       onOpenTaskParent: __a(() => s => onOpenTask && onOpenTask(parent, s)),
+      lastAction: __x(() => acts.length ? acts[0].action + " · " + acts[0].rel : "No Runhold actions recorded."),
       showActsLength: __c(() => acts.length > 0),
       actsItems: __L(() => acts, (a, i) => {
         return __I(a, {
           amDotClass: __a(() => "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")),
-          text: __x(() => a.t.slice(11)),
+          text: __x(() => localTime(a.t)),
           action2: __x(() => a.action),
           detail2: __x(() => a.detail)
         });
