@@ -28,8 +28,8 @@ use super::{BASE_COMPOSE, Findings, must_scan, new_project, want_paths, want_ref
 use crate::compose::scan::{Class, Manifest, ManifestError, load_manifest, parse_manifest};
 
 /// The checked-in key list of the pinned plugin's schema, the other half of the classification
-/// contract (a copy of Go's `testdata/plugin-schema-v5.6.1.yaml`).
-const SCHEMA: &str = include_str!("../testdata/plugin-schema-v5.6.1.yaml");
+/// contract (first a copy of Go's `testdata/plugin-schema-v5.6.1.yaml`, re-extracted for v5.8.1).
+const SCHEMA: &str = include_str!("../testdata/plugin-schema-v5.8.1.yaml");
 
 /// The scanner source whose `match` arms the manifest must cover.
 const INSPECT_SOURCE: &str = include_str!("../inspect.rs");

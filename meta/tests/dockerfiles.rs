@@ -518,8 +518,8 @@ fn stage_mutations() -> Vec<Mutation> {
             edit(
                 AGENT_COMPOSE.path,
                 &compose,
-                "compose-bin:v5.6.1@sha256:2aeaeedd4f2d8e2dcb399b2b9723bfaeb6714140cb0657897f5865960f1624ae",
-                "compose-bin:v5.6.1",
+                "compose-bin:v5.8.1@sha256:37ba7d58d1177e10aa5a1bd0053aab6b8c4e09f20f24f5f27b5684bd430164cb",
+                "compose-bin:v5.8.1",
             ),
         ),
         (
@@ -765,7 +765,7 @@ fn dhi_tag_checks_refuse_mutations() {
         "dhi.io/node:24-alpine3.23-dev",
         "dhi.io/rust:1.98.1-debian13-dev",
         "dhi.io/static:20250419",
-        "docker.io/library/docker:29.9.2-cli",
+        "docker.io/library/docker:29.10.0-cli",
     ] {
         assert_eq!(dhi_tag_problem(image), None, "{image:?} is refused");
     }

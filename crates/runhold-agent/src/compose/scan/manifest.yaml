@@ -23,7 +23,7 @@
 # That half is a human reading of the pinned plugin's schema, and this file is where that reading is
 # recorded so the next person can check it rather than re-derive it.
 #
-# What keeps that human half from silently rotting is testdata/plugin-schema-v5.6.1.yaml: the key
+# What keeps that human half from silently rotting is testdata/plugin-schema-v5.8.1.yaml: the key
 # list of the pinned build, checked in beside this file and diffed against it in both directions. A
 # key the plugin has and this file does not is a key nobody classified — which is how `models`, an
 # image source neither the deny set nor the image-mount check would have caught, would have entered
@@ -58,9 +58,9 @@
 # containers the refresh would neither start, account for nor verify.
 
 plugin:
-  version: v5.6.1
+  version: v5.8.1
   image: docker.io/docker/compose-bin
-  digest: sha256:2aeaeedd4f2d8e2dcb399b2b9723bfaeb6714140cb0657897f5865960f1624ae
+  digest: sha256:37ba7d58d1177e10aa5a1bd0053aab6b8c4e09f20f24f5f27b5684bd430164cb
 
 topLevel:
   include: deny
@@ -165,6 +165,7 @@ service:
   tmpfs: inert
   tty: inert
   ulimits: inert
+  umask: inert
   use_api_socket: inert
   user: inert
   userns_mode: inert
