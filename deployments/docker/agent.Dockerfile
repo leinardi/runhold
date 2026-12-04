@@ -163,7 +163,7 @@ LABEL org.opencontainers.image.title="runhold-agent" \
 	org.opencontainers.image.version="${VERSION}" \
 	org.opencontainers.image.revision="${COMMIT}" \
 	org.opencontainers.image.created="${DATE}" \
-	org.opencontainers.image.licenses="GPL-3.0-only"
+	org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 # The agent requires access to the Docker socket on the host node.
 # Mount /var/run/docker.sock at runtime — see docker-run-agent in .mk/docker-run.mk.

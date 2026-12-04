@@ -88,7 +88,7 @@ readonly UNKNOWN_KEY=RUNHOLD_IMAGE_TEST_UNKNOWN
 # The element web/index.html mounts the Vue app on, kept verbatim by the build (test/image).
 readonly SPA_MOUNT='<div id="app"></div>'
 readonly SOURCE_LABEL=https://github.com/leinardi/runhold
-readonly LICENSES_LABEL=GPL-3.0-only
+readonly LICENSES_LABEL=GPL-3.0-or-later
 # How long the agent may take to report the trust-roots container.
 readonly COLLECT_TIMEOUT_S=120
 # A small multi-platform tag on ghcr.io, a TLS registry with anonymous pulls, that moves rarely. Not

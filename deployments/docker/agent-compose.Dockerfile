@@ -237,7 +237,7 @@ LABEL org.opencontainers.image.title="runhold-agent-compose" \
 	org.opencontainers.image.version="${VERSION}" \
 	org.opencontainers.image.revision="${COMMIT}" \
 	org.opencontainers.image.created="${DATE}" \
-	org.opencontainers.image.licenses="GPL-3.0-only"
+	org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 # From the verify stage, so what ships is exactly what was checked. The plugin path is the one the
 # agent resolves first (compose::probe::DEFAULT_PLUGIN_PATH).

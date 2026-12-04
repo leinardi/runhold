@@ -197,7 +197,7 @@ LABEL org.opencontainers.image.title="runhold-controller" \
 	org.opencontainers.image.version="${VERSION}" \
 	org.opencontainers.image.revision="${COMMIT}" \
 	org.opencontainers.image.created="${DATE}" \
-	org.opencontainers.image.licenses="GPL-3.0-only"
+	org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 # The state directory, owned by the unprivileged user the image runs as. An empty directory copied
 # with --chown is the only way to own a path on a base with no shell; a fresh volume mounted over it
