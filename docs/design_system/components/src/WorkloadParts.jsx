@@ -83,28 +83,30 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
                 : w.update === "registry-auth" ? (w.registryError || "Couldn’t authenticate to the registry to check for updates.")
                     : (U ? U.tip : "")}
           </div>
-          {w.update === "pinned" && w.releases && (
-              <div className="rel-list">
-                <div className="faint" style={{ fontSize: "var(--text-micro)", marginBottom: "var(--space-1)" }}>Newer releases visible (informational
-                  — adopt via IaC):
-                </div>
-                <div className="badge-row">{w.releases.map((r) => <span key={r} className="rel-chip">{r}</span>)}</div>
-              </div>
-          )}
           {w.update === "major" && (
               <div className="rel-list">
                 <span className="rel-chip">{w.major[1]} available — major upgrade needs an IaC change</span>
               </div>
           )}
           {/* Release detection — a newer published tag. Separate signal from the
-            update outcome above, so it is stated separately (principles.md 2.4). */}
+            update outcome above, so it is stated separately (principles.md 2.4),
+            in one line; several candidates are listed as chips after it. */}
           {w.update !== "major" && hasNewRelease(w) && (
               <div className="rel-list">
                 <ReleaseBadge release={w.release} />
-                <span className="faint" style={{ fontSize: "var(--text-micro)" }}>
+                <span className="rel-text">
               Upstream published {releaseLatest(w.release)} · running {w.release.runningTag || "—"} — informational; adopt it in your IaC.
             </span>
+                {(w.release.candidates || []).length > 1 && (
+                    <div className="rel-all">
+                      <span className="rel-text">Newer releases visible (informational — adopt via IaC):</span>
+                      {w.release.candidates.map((c) => <span key={c.tag} className="rel-chip">{c.kind === "major" ? c.tag + " major" : c.tag}</span>)}
+                    </div>
+                )}
               </div>
+          )}
+          {w.update !== "major" && w.release && RELEASE_UNANSWERED[w.release.status] && (
+              <div className="rel-list rel-text">{RELEASE_UNANSWERED[w.release.status]}</div>
           )}
         </div>
         {w.update === "available" && (

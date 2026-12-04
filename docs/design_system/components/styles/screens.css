@@ -76,6 +76,20 @@
     padding: 1px var(--space-2);
 }
 
+/* Several release candidates, after the one-line release note. */
+.rel-all {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1-5);
+    width: 100%;
+}
+
+.rel-text {
+    font-size: var(--text-micro);
+    color: var(--fg-faint);
+}
+
 .modal .scope, .scope {
     line-height: 1.5;
 }

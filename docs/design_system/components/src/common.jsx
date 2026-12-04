@@ -146,6 +146,14 @@ function hasNewRelease(w) {
   return !!w && !!w.release && Object.prototype.hasOwnProperty.call(RELEASE_BADGE, w.release.status);
 }
 
+/* A release check that could not answer says so in the workload's Image &
+   update section; nothing newer, a digest pin or detection turned off say
+   nothing there, since the update state already covers them. */
+const RELEASE_UNANSWERED = {
+  "check-failed": "Release check failed — Runhold could not list this repository's tags, so it does not know whether a newer version exists.",
+  "scheme-not-understood": "Version scheme not read — the running tag is not a version Runhold reads, so nothing was compared."
+};
+
 /* The newest tag this status names, read from the field that status refers to
    rather than from a single "latest" — the API reports one per kind. */
 function releaseLatest(release) {

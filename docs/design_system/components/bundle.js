@@ -718,6 +718,14 @@ function hasNewRelease(w) {
   return !!w && !!w.release && Object.prototype.hasOwnProperty.call(RELEASE_BADGE, w.release.status);
 }
 
+/* A release check that could not answer says so in the workload's Image &
+   update section; nothing newer, a digest pin or detection turned off say
+   nothing there, since the update state already covers them. */
+const RELEASE_UNANSWERED = {
+  "check-failed": "Release check failed — Runhold could not list this repository's tags, so it does not know whether a newer version exists.",
+  "scheme-not-understood": "Version scheme not read — the running tag is not a version Runhold reads, so nothing was compared."
+};
+
 /* The newest tag this status names, read from the field that status refers to
    rather than from a single "latest" — the API reports one per kind. */
 function releaseLatest(release) {
@@ -2873,20 +2881,7 @@ function ImagePanel({
     stale: w.stale
   })), /*#__PURE__*/React.createElement("div", {
     className: "um"
-  }, digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it." : w.update === "registry-auth" ? w.registryError || "Couldn’t authenticate to the registry to check for updates." : U ? U.tip : ""), w.update === "pinned" && w.releases && /*#__PURE__*/React.createElement("div", {
-    className: "rel-list"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "faint",
-    style: {
-      fontSize: "var(--text-micro)",
-      marginBottom: "var(--space-1)"
-    }
-  }, "Newer releases visible (informational \u2014 adopt via IaC):"), /*#__PURE__*/React.createElement("div", {
-    className: "badge-row"
-  }, w.releases.map(r => /*#__PURE__*/React.createElement("span", {
-    key: r,
-    className: "rel-chip"
-  }, r)))), w.update === "major" && /*#__PURE__*/React.createElement("div", {
+  }, digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it." : w.update === "registry-auth" ? w.registryError || "Couldn’t authenticate to the registry to check for updates." : U ? U.tip : ""), w.update === "major" && /*#__PURE__*/React.createElement("div", {
     className: "rel-list"
   }, /*#__PURE__*/React.createElement("span", {
     className: "rel-chip"
@@ -2895,11 +2890,17 @@ function ImagePanel({
   }, /*#__PURE__*/React.createElement(ReleaseBadge, {
     release: w.release
   }), /*#__PURE__*/React.createElement("span", {
-    className: "faint",
-    style: {
-      fontSize: "var(--text-micro)"
-    }
-  }, "Upstream published ", releaseLatest(w.release), " \xB7 running ", w.release.runningTag || "—", " \u2014 informational; adopt it in your IaC."))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
+    className: "rel-text"
+  }, "Upstream published ", releaseLatest(w.release), " \xB7 running ", w.release.runningTag || "—", " \u2014 informational; adopt it in your IaC."), (w.release.candidates || []).length > 1 && /*#__PURE__*/React.createElement("div", {
+    className: "rel-all"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "rel-text"
+  }, "Newer releases visible (informational \u2014 adopt via IaC):"), w.release.candidates.map(c => /*#__PURE__*/React.createElement("span", {
+    key: c.tag,
+    className: "rel-chip"
+  }, c.kind === "major" ? c.tag + " major" : c.tag)))), w.update !== "major" && w.release && RELEASE_UNANSWERED[w.release.status] && /*#__PURE__*/React.createElement("div", {
+    className: "rel-list rel-text"
+  }, RELEASE_UNANSWERED[w.release.status])), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
     icon: "refresh-cw",
     label: "Refresh digest",
     primary: true,
@@ -7044,7 +7045,7 @@ function applySlots(NS) {
   });
 }
 
-Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
+Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, RELEASE_UNANSWERED, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
 // Every component accepts Slot children (element props from markup); run once, after registration.
 if (typeof __ns.applySlots === 'function') __ns.applySlots(__ns);
 })();

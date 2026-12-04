@@ -1728,13 +1728,13 @@
       "artifact": "design-system",
       "path": "project/components/bundle.css",
       "dest": "docs/design_system/components/bundle.css",
-      "sha256": "a342e343c0c88e42c945d423af8ef431e602264699e956d57db35c661d89dd40"
+      "sha256": "1a09c0e06e977c608fed075e80b068ad418d06ff8559388b749e9fee7fc6b952"
     },
     {
       "artifact": "design-system",
       "path": "project/components/bundle.js",
       "dest": "docs/design_system/components/bundle.js",
-      "sha256": "2d05bd738c549c246a86928ccf0d8309770c59ccbf5f7a51cb85adcd49b2112e"
+      "sha256": "4048f4850a82743075bab91618801c8dc48c9f49d1fe4a8ccb1c71fede9becf2"
     },
     {
       "artifact": "design-system",
@@ -1884,7 +1884,7 @@
       "artifact": "design-system",
       "path": "project/components/src/WorkloadParts.jsx",
       "dest": "docs/design_system/components/src/WorkloadParts.jsx",
-      "sha256": "6dc088eed609cb4345373c09c7db4d706adb5b93cc732c48538508368e9be0d7"
+      "sha256": "59c8a863388b6e54a6178a58da67798171cc86e423369b3f570e39848dfc1901"
     },
     {
       "artifact": "design-system",
@@ -1896,7 +1896,7 @@
       "artifact": "design-system",
       "path": "project/components/src/common.jsx",
       "dest": "docs/design_system/components/src/common.jsx",
-      "sha256": "fdb6cff670dddc1a68a923558d806809fb72555fee3e42b802f399bf203a9599"
+      "sha256": "7bc1465692d5431f39a612deb0d1bec2af1160c3c95d1840e7dc307141fdfd5e"
     },
     {
       "artifact": "design-system",
@@ -1998,7 +1998,7 @@
       "artifact": "design-system",
       "path": "project/components/styles/screens.css",
       "dest": "docs/design_system/components/styles/screens.css",
-      "sha256": "6e3a9a8a0401b95dc4a0c3c5ba4c2fa83a2149455d96089f14fab6cfe5e3968a"
+      "sha256": "91bee4aad4eee3cc7e8c1a6a2971d9e1e00f5c8836889e3de51d626085696c45"
     },
     {
       "artifact": "design-system",
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "8b499934581c9af540b8bace3fef6f6d25556ec57e0297991ee189eeb4a85c31"
+      "sha256": "dc730cfbf3aa3d85795f269e08ff4f51e03d16583f4c7e9957147d1d22490d5f"
     },
     {
       "artifact": "design-system",
