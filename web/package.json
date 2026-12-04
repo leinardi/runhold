@@ -19,7 +19,7 @@
     "parity": "echo 'disabled: prototype archived (docs/README.md, Design export)' >&2; exit 1",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port \"${PARITY_DEMO_PORT:-5180}\" --strictPort",
-    "parity:serve:prototype": "echo 'disabled: prototype archived (docs/README.md, Design export)' >&2; exit 1",
+    "parity:serve:prototype": "node parity/prototypeServer.ts",
     "api-types": "openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts"
   },
   "dependencies": {

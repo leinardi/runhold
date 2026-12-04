@@ -63,7 +63,8 @@ const outOfScopeFiles = [
 
 export default [
   {
-    ignores: ['dist/', 'node_modules/', 'src/api/types.gen.ts', 'src/components/ui/'],
+    // parity/.cache holds the canvas runtime the design-sync skill downloads (gitignored, not ours).
+    ignores: ['dist/', 'node_modules/', 'src/api/types.gen.ts', 'src/components/ui/', 'parity/.cache/'],
   },
   ...pluginVue.configs['flat/recommended'],
   ...vueTsConfig(),
