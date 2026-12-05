@@ -95,8 +95,10 @@ function sortOptions(map) {
     label: map[k].label
   }));
 }
+/* The tier follows the card's badge (containers.md § Attention tiers): whatever reads as Failed,
+   a dead container and a non-zero exit included, sorts first; exit 0 is Complete and settled. */
 const C_TIER = c => {
-  if (c.state === "failed" || c.state === "rejected") return 0;
+  if (DS.containerStatusOf(c) === "failed") return 0;
   if ((c.restartCount || 0) > 0 || c.health === "stale" || c.health === "unhealthy") return 1;
   if (c.state === "starting") return 2;
   return 3;

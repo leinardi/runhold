@@ -42,6 +42,11 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
   /* An update or rollback in flight refuses Restart and Refresh digest here as
      the detail page does (workloads.md refresh matrix). */
   const inFlight = w.status === "updating" || w.status === "update-paused";
+  /* A workload-level action needs one target (workloads.md § Per-type section rendering): a
+     Compose or standalone workload's Logs, Terminal, Inspect, Restart and Remove act on its sole
+     container, and with several each is acted on from its instance row. */
+  const many = w.type !== "Swarm" && w.replicas && w.replicas[1] > 1;
+  const manyReason = many ? "Open this from an instance in the Instances section" : undefined;
   const Btn = ({ icon, label, on, reason }) => (
       blocked || reason
           ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason={blocked ? "Agent offline — action unavailable" : reason} />
@@ -53,15 +58,21 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
   return (
       <div className="wcard-foot" onClick={(e) => e.stopPropagation()}>
         <div className="qa" role="toolbar" aria-label={"Actions for " + w.id}>
-          <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} />
-          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} reason={inFlight ? "Update in progress — wait for completion" : undefined} />
+          <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} reason={manyReason} />
+          <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} reason={manyReason || (inFlight ? "Update in progress — wait for completion" : undefined)} />
           <OverflowMenu label={"More actions for " + w.id} btnClass="cardact" size={16} items={[
-            { icon: "file-json", label: "Inspect", onClick: () => onInspect(w) },
+            {
+              icon: "file-json",
+              label: "Inspect",
+              disabled: blocked || many,
+              hint: blocked ? "Agent offline" : manyReason,
+              onClick: () => onInspect(w)
+            },
             {
               icon: "terminal-square",
               label: "Terminal",
-              disabled: blocked,
-              hint: blocked ? "Agent offline" : undefined,
+              disabled: blocked || many,
+              hint: blocked ? "Agent offline" : manyReason,
               onClick: () => onTerminal && onTerminal(w)
             },
             { icon: "copy", label: "Copy workload ID", onClick: () => onCopy && onCopy(w.id, "workload ID") },
@@ -84,8 +95,8 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
               icon: "trash-2",
               label: "Remove",
               danger: true,
-              disabled: blocked,
-              hint: blocked ? "Agent offline — disabled" : undefined,
+              disabled: blocked || many,
+              hint: blocked ? "Agent offline — disabled" : manyReason,
               onClick: () => onMore(w)
             }
           ]} />

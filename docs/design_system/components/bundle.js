@@ -602,8 +602,30 @@ const STATUS_BADGE = {
     cls: "warn",
     icon: "rotate-cw",
     label: "Restarting"
+  },
+  stopped: {
+    cls: "neutral",
+    icon: "square",
+    label: "Stopped"
   }
 };
+
+/* A container's badge status, read in containers.md's fixed order, where a failure outranks every
+   neutral reading: a dead container, a created one with an engine error or a non-zero exit, an
+   OOM kill, and a failed or rejected Swarm task are Failed; exit 0 is Complete, a normal end state;
+   exit 137 or 143 (docker stop, Runhold's Stop, compose stop) is Stopped; any other exit, or none
+   reported, is Failed, because unknown is not success. Every other state reads as itself. */
+function containerStatusOf(c) {
+  const exit = c.exitCode;
+  if (c.state === "dead") return "failed";
+  if (c.state === "created") return c.taskErr || exit != null && exit !== 0 ? "failed" : "pending";
+  if (c.oomKilled) return "failed";
+  if (c.state === "failed" || c.state === "rejected") return "failed";
+  if (c.state !== "exited") return c.state;
+  if (exit === 0) return "complete";
+  if ((exit === 137 || exit === 143) && !c.taskErr) return "stopped";
+  return "failed";
+}
 function StatusBadge({
   status,
   pulse
@@ -1353,6 +1375,44 @@ function RelTime({
   }, rel || abs);
 }
 
+/* A run's instant in the viewer's zone, "YYYY-MM-DD HH:MM", as the console's LocalStamp prints
+   every time a run happened (maintenance.md: run times read in the viewer's zone; only a cadence
+   names the schedule's zone). The fixture writes run times in UTC, "YYYY-MM-DD HH:MM[:SS]". */
+function utcDateOf(t) {
+  const s = String(t || "").trim();
+  if (!s) return null;
+  const d = new Date(s.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? "" : "Z"));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function localStampOf(t) {
+  const d = utcDateOf(t);
+  if (!d) return "—";
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function LocalStamp({
+  at,
+  className,
+  mono = true
+}) {
+  const d = utcDateOf(at);
+  if (!d) return /*#__PURE__*/React.createElement("span", {
+    className: "reltime" + (className ? " " + className : "")
+  }, "\u2014");
+  return /*#__PURE__*/React.createElement("time", {
+    className: "reltime" + (mono ? " mono" : "") + (className ? " " + className : ""),
+    dateTime: d.toISOString(),
+    title: d.toLocaleString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short"
+    })
+  }, localStampOf(at));
+}
+
 /* Pagination footer — table variant (review 4.1): range label + prev/next.
    For stream-style lists use the .pager.stream / load-older pattern instead
    (see Activity in MiscViews.jsx). */
@@ -1641,7 +1701,6 @@ function SearchInput({
     size: 13
   })));
 }
-
 // ---- components/src/Button.jsx ----
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 /*
@@ -4206,8 +4265,9 @@ function offlineTargets(m, data) {
   return data.nodes.filter(n => nodes.includes(n.id) && n.agent !== "online");
 }
 
-/* The cadence a cron expression reads as (`0 2 * * *` → "Daily · 02:00"); the zone only when
-   the job carries one. An expression it does not recognise reads as itself. */
+/* The cadence a cron expression reads as (`0 2 * * *` → "Daily · 02:00 UTC"): a cadence's time
+   of day is the schedule's zone's, so it names that zone (maintenance.md). An expression it does
+   not recognise reads as itself. */
 function cadenceOf(cron, zone) {
   const f = String(cron || "").trim().split(/\s+/);
   if (f.length !== 5) return cron || "";
@@ -4258,6 +4318,9 @@ function MaintRow({
   const offline = offlineTargets(m, data);
   const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
   const counts = last && countsLine(last, m.category);
+  /* maintenance.timezone, which the API sends as the job's timezone; the fixture carries none, and
+     the server's default is UTC. */
+  const zone = m.timezone || "UTC";
   const open = () => onOpen(m.id);
   // Schedule state and last-run outcome stay distinct (review 9.1): the pill is
   // the schedule state; the result line is the run's terminal outcome.
@@ -4286,7 +4349,7 @@ function MaintRow({
     className: "sc"
   }, m.cron ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
     className: "mono"
-  }, m.cron, " \xB7 "), cadenceOf(m.cron)) : m.schedule)), m.enabled ? /*#__PURE__*/React.createElement(Pill, {
+  }, m.cron, " \xB7 "), cadenceOf(m.cron, zone)) : m.schedule)), m.enabled ? /*#__PURE__*/React.createElement(Pill, {
     variant: "ok"
   }, "Enabled") : /*#__PURE__*/React.createElement(Pill, {
     variant: "neutral"
@@ -4301,16 +4364,15 @@ function MaintRow({
     style: {
       flex: 1
     },
-    title: last ? (RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + (counts ? " · " + counts : "") : undefined
+    title: last ? (RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + localStampOf(last.at) + (counts ? " · " + counts : "") : undefined
   }, last ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(RunOutcome, {
     outcome: last.outcome
   }), /*#__PURE__*/React.createElement("span", {
     className: "res-dt"
   }, /*#__PURE__*/React.createElement("span", {
     className: "faint"
-  }, " last run ", /*#__PURE__*/React.createElement(RelTime, {
-    abs: last.at,
-    dateTime: last.at.replace(" ", "T") + "Z"
+  }, " last run ", /*#__PURE__*/React.createElement(LocalStamp, {
+    at: last.at
   })), counts && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
     className: "faint"
   }, " \xB7 "), counts))) : /*#__PURE__*/React.createElement("span", {
@@ -4417,7 +4479,6 @@ function MaintGroup({
     onDryRun: onDryRun
   })));
 }
-
 // ---- components/src/MaintenanceOverlays.jsx ----
 /* Runhold Design System — first written in the console's MaintenanceOverlays.jsx;
    the console consumes it from the bundle. */
@@ -6330,6 +6391,11 @@ function CardActions({
   /* An update or rollback in flight refuses Restart and Refresh digest here as
      the detail page does (workloads.md refresh matrix). */
   const inFlight = w.status === "updating" || w.status === "update-paused";
+  /* A workload-level action needs one target (workloads.md § Per-type section rendering): a
+     Compose or standalone workload's Logs, Terminal, Inspect, Restart and Remove act on its sole
+     container, and with several each is acted on from its instance row. */
+  const many = w.type !== "Swarm" && w.replicas && w.replicas[1] > 1;
+  const manyReason = many ? "Open this from an instance in the Instances section" : undefined;
   const Btn = ({
     icon,
     label,
@@ -6363,12 +6429,13 @@ function CardActions({
   }, /*#__PURE__*/React.createElement(Btn, {
     icon: "scroll-text",
     label: "Logs",
-    on: () => onLogs(w)
+    on: () => onLogs(w),
+    reason: manyReason
   }), /*#__PURE__*/React.createElement(Btn, {
     icon: "rotate-cw",
     label: "Restart",
     on: () => onRestart(w),
-    reason: inFlight ? "Update in progress — wait for completion" : undefined
+    reason: manyReason || (inFlight ? "Update in progress — wait for completion" : undefined)
   }), /*#__PURE__*/React.createElement(OverflowMenu, {
     label: "More actions for " + w.id,
     btnClass: "cardact",
@@ -6376,12 +6443,14 @@ function CardActions({
     items: [{
       icon: "file-json",
       label: "Inspect",
+      disabled: blocked || many,
+      hint: blocked ? "Agent offline" : manyReason,
       onClick: () => onInspect(w)
     }, {
       icon: "terminal-square",
       label: "Terminal",
-      disabled: blocked,
-      hint: blocked ? "Agent offline" : undefined,
+      disabled: blocked || many,
+      hint: blocked ? "Agent offline" : manyReason,
       onClick: () => onTerminal && onTerminal(w)
     }, {
       icon: "copy",
@@ -6405,8 +6474,8 @@ function CardActions({
       icon: "trash-2",
       label: "Remove",
       danger: true,
-      disabled: blocked,
-      hint: blocked ? "Agent offline — disabled" : undefined,
+      disabled: blocked || many,
+      hint: blocked ? "Agent offline — disabled" : manyReason,
       onClick: () => onMore(w)
     }]
   })), w.update === "available" && (blocked || inFlight ? /*#__PURE__*/React.createElement(BlockedBtn, {
@@ -6508,7 +6577,6 @@ function WorkloadCard({
     onOpen: onOpenWorkload
   }, handlers)));
 }
-
 // ---- components/src/Dashboard.jsx ----
 /*
  * This file is part of Runhold.
@@ -6762,7 +6830,7 @@ function ContainerCard({
   }, c.since))), /*#__PURE__*/React.createElement(TypeChip, null, wl ? typeLabel(wl.type) : c.owner)), /*#__PURE__*/React.createElement("div", {
     className: "ccard-status"
   }, /*#__PURE__*/React.createElement(StatusBadge, {
-    status: c.state
+    status: containerStatusOf(c)
   }), stale && /*#__PURE__*/React.createElement(ConditionBadge, {
     kind: "agent-offline"
   })), /*#__PURE__*/React.createElement("div", {
@@ -6816,7 +6884,6 @@ function ContainerCard({
     on: () => onOpenContainer(c.id)
   }))));
 }
-
 // ---- components/src/MiscViews.jsx ----
 /* Runhold Design System — MiscViews.jsx
    First written in the console's MiscViews.jsx; this file is now the source of truth (the console runs on the Runhold prototype canvas).
@@ -7188,7 +7255,7 @@ function applySlots(NS) {
   });
 }
 
-Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, RELEASE_UNANSWERED, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, refreshUnavailableOf, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, DISK_PRESSURE_PCT, diskUsedPct, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, DLPick: window.DLPick });
+Object.assign(__ns, { ICON_GLYPHS, ICON_NAMES, Icon, PILL_MAP, Pill, StatusPill, STATUS_BADGE, StatusBadge, UPDATE_BADGE, UpdateBadge, RELEASE_BADGE, hasNewRelease, RELEASE_UNANSWERED, releaseLatest, ReleaseBadge, RELEASE_STATUS_LABEL, ReleasePill, projectOf, typeLabel, TypeChip, AGENT_MAP, AgentPill, AUDIT_RESULT_LABEL, auditResultLabel, auditResultKind, BADGE_MAP, ConditionBadge, OverflowMenu, MenuChip, FilterChip, SortChip, QuickFilters, FilterBar, forceRefreshEligible, Stale, _tipSeq, BlockedBtn, Copyable, RelTime, Pager, SortTh, RetryCountdown, Skeleton, Empty, SearchInput, _BTN_ICON, _btnTip, Button, JumpButton, LinkButton, IconButton, Card, CardNote, PageHead, TableWrap, Table, _MODAL_FOCUSABLE, _MODAL_SKIP, useModal, Modal, NodeChip, NodeChips, SpecEmpty, DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal, PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ConnLostBanner, AgentOfflineBanner, NodeOfflineBlock, fmtDigest, REFRESH_OUTCOME, refreshHistoryOf, RefreshHistoryTable, refreshUnavailableOf, ImagePanel, instancesOf, InstancesTable, workloadSignals, containerSignals, SecHead, SetRow, Seg, Switch, SetEmpty, SafeCell, ReclaimBadge, Bool, CheckBtn, SCOPE_RUNTIME, ConfirmModal, Toasts, SCOPE_RUNHOLD, containerOwner, recreateLine, refreshDigestDialog, restartWorkloadDialog, removeWorkloadDialog, deleteJobDialog, revokeAgentDialog, endSessionDialog, removeResourceDialog, restartContainerDialog, stopContainerDialog, removeContainerDialog, forceRefreshDialog, stopWorkloadDialog, runPruneJobDialog, runRefreshJobDialog, nodePruneDialog, endOwnSessionDialog, RUN_OUTCOME, RunOutcome, TargetResults, MAINT_GROUPS, JOB_TYPE_LABEL, JOB_TYPE_ICON, offlineTargets, MaintRow, MaintGroup, DryRunSheet, JOB_TYPE_CARDS, JE_DEFAULT_NAME, JE_DOW, cronOf, JobEditor, _P, Calendar, DatePicker, _normTime, TimePicker, _RP_BUILTINS, _resolvePreset, RangePicker, _humanDur, CardActions, WorkloadCard, InventoryStrip, DashSection, ProblemRow, MaintOpportunity, DisabledAction, ContainerCard, NodeCard, DISK_PRESSURE_PCT, diskUsedPct, nodePressure, ACT_ICON, ActivityRows, Slot, _slotIsFrag, _slotIsHost, _slotIsEmpty, _slotHasSlot, _slotTake, _slotOne, _slotBare, _slotMarkupShaped, applySlots, containerStatusOf, localStampOf, LocalStamp, cadenceOf, countsLine, DLPick: window.DLPick });
 // Every component accepts Slot children (element props from markup); run once, after registration.
 if (typeof __ns.applySlots === 'function') __ns.applySlots(__ns);
 })();

@@ -67,7 +67,7 @@ body{margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 var DS = window.RunholdDesignSystem_2aa18d;
-var { ActionBtn, CopyableId, Icon, JOB_TYPE_LABEL, JumpButton, NodeChips, RunOutcome, Table, TargetResults, offlineTargets } = DS;
+var { ActionBtn, CopyableId, Icon, JOB_TYPE_LABEL, JumpButton, LocalStamp, NodeChips, RunOutcome, Table, TargetResults, cadenceOf: cadenceOfCron, localStampOf, offlineTargets } = DS;
 function __a(f) { try { return f(); } catch (e) { return undefined; } }
 function __x(f) { try { var x = f(); return x == null || x === false || x === true ? null : [x]; } catch (e) { return null; } }
 function __c(f) { try { return !!f(); } catch (e) { return false; } }
@@ -124,6 +124,9 @@ function RunHistoryTable({
         style: {
           fontSize: "var(--text-caption)"
         }
+      }),
+      render: run => /*#__PURE__*/React.createElement(LocalStamp, {
+        at: run.at
       })
     }, {
       key: "trigger",
@@ -166,7 +169,7 @@ function RunHistoryTable({
         className: "rh-links"
       }, /*#__PURE__*/React.createElement(JumpButton, {
         title: "View audit entries in Activity",
-        label: "View audit entries for the run at " + run.at,
+        label: "View audit entries for the run at " + localStampOf(run.at),
         onClick: () => onNav("activity")
       }), runHasTargets(run) && /*#__PURE__*/React.createElement("span", {
         className: "rh-chev",
@@ -183,7 +186,7 @@ function RunHistoryTable({
         tabIndex: has ? 0 : undefined,
         role: has ? "button" : undefined,
         "aria-expanded": has ? !!open[i] : undefined,
-        "aria-label": has ? (open[i] ? "Collapse" : "Expand") + " per-target results for the run at " + run.at : undefined,
+        "aria-label": has ? (open[i] ? "Collapse" : "Expand") + " per-target results for the run at " + localStampOf(run.at) : undefined,
         onClick: has ? () => onToggle(i) : undefined,
         onKeyDown: has ? e => {
           if (e.key === "Enter" || e.key === " ") {
@@ -204,9 +207,11 @@ function RunHistoryTable({
     }))) : null
   });
 }
-/* The API carries the cron and nothing about the server's maintenance.timezone, so the cadence
-   names no zone; the trigger reads in sentence case, as the console labels it. */
-const cadenceOf = m => (m.schedule || "").replace(/ UTC$/, "");
+/* A cadence's time of day is the schedule's zone's, so it names that zone (maintenance.md): the
+   API sends maintenance.timezone as the job's timezone, which the fixture leaves to the server's
+   default, UTC. A run time reads in the viewer's zone (LocalStamp); the trigger reads in sentence
+   case, as the console labels it. */
+const cadenceOf = m => m.cron ? cadenceOfCron(m.cron, m.timezone || "UTC") : m.schedule || "";
 const triggerLabel = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 class Component extends DCLogic {
   renderVals() {
@@ -258,7 +263,9 @@ class Component extends DCLogic {
       JOB_TYPE_LABELCategory: __x(() => JOB_TYPE_LABEL[m.category] || "Job"),
       schedule: __x(() => cadenceOf(m)),
       enabled: __x(() => m.enabled ? "next " + m.next : "schedule paused"),
-      lastAt: __x(() => last.at),
+      lastAt: __x(() => /*#__PURE__*/React.createElement(LocalStamp, {
+        at: last.at
+      })),
       name2: __a(() => "Actions for " + m.name),
       onClickOnRun: __a(() => () => onRun(m)),
       onClickOnDryRun: __a(() => () => onDryRun(m)),
@@ -410,7 +417,9 @@ class Component extends DCLogic {
       title: "Last run failed.",
       body: /*#__PURE__*/React.createElement(React.Fragment, null, "The run at ", /*#__PURE__*/React.createElement("span", {
         className: "mono"
-      }, last.at), " finished with failures \u2014 ", last.detail, ". Per-target results are in the last-run outcome below.")
+      }, /*#__PURE__*/React.createElement(LocalStamp, {
+        at: last.at
+      })), " finished with failures \u2014 ", last.detail, ". Per-target results are in the last-run outcome below.")
     });
     if (m.registryAuth) signals.push({
       v: "danger",

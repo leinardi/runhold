@@ -80,7 +80,7 @@
 .modal {
     position: relative;
     z-index: calc(var(--z-overlay) + 1);
-    width: 452px;
+    width: var(--modal-w);
     max-width: 92vw;
     max-height: calc(100vh - var(--space-8));
     background: var(--surface-2);
@@ -115,8 +115,8 @@
 
 /* The header icon is the action's VERB glyph — the confirm button repeats it. */
 .modal .mi {
-    width: 36px;
-    height: 36px;
+    width: var(--modal-icon);
+    height: var(--modal-icon);
     flex: none;
     border-radius: var(--radius-md);
     display: flex;

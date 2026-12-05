@@ -62,7 +62,7 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
           <TypeChip>{wl ? typeLabel(wl.type) : c.owner}</TypeChip>
         </div>
         <div className="ccard-status">
-          <StatusBadge status={c.state} />
+          <StatusBadge status={containerStatusOf(c)} />
           {stale && <ConditionBadge kind="agent-offline" />}
         </div>
         <div className="wcard-fields">

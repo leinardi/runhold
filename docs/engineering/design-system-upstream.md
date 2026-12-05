@@ -25,21 +25,21 @@ Done in the batch (b) sync (2026-12-04). Its two parts in design-system componen
 
 ## (c) States and behavior
 
-| Change | Where in the snapshot | What the snapshot does today | Also in |
-| --- | --- | --- | --- |
-| Workload cards refuse Logs and Restart on a Compose or standalone workload ("Available for Swarm services only"). The rest of this row (Restart while an update is in flight, a stopped container's Terminal and an offline agent's Inspect on container cards) is done in the batch (d2f) sync. Open: the console's `WorkloadCard.vue` allows Logs and Restart on a single-container Compose or standalone workload and refuses them only with several instances ("use instance actions"); Terminal, Inspect and Remove are the Swarm-only ones | components/src/Workloads.jsx `CardActions` | The card refuses Logs and Restart only for an offline agent | (b) |
-| Maintenance's Recent runs When, the job page's run history When and its last run render as dated times (the rest of this row, `RelTime` in Settings and Images, is done in the batch (d2c) sync). Open: the console renders these through `LocalStamp`, an absolute time in the viewer's zone, not an age, and `maintenance.md` says run times read in the viewer's zone, which the Recent runs card's `UTC` meta contradicts | components/src/Maintenance.jsx, prototype/Maintenance.dc.html, prototype/MaintenanceDetail.dc.html | Plain-text UTC stamps | (d) |
-| The container card's badge and attention sort read an exited or dead container as Failed, as `containers.md` specifies: the fixture's backup-runner.1.b1k2u3 is exited Open: the console's `containerStatus` reads an exited container with exit code 0 as Complete, and the fixture's backup-runner.1.b1k2u3 exited 0, so this row and the console disagree on it | components/src/NodeDetail.jsx `ContainerCard`; prototype/Containers.dc.html `C_TIER` | Only `failed` and `rejected` read as Failed, so the exited container sorts as settled | — |
+Done in the batch (c) to (e) syncs (2026-12-04 and 2026-12-05). The last three rows contradicted
+the console; the user had them settled on what serves the operator best, not by precedence: a
+Compose or standalone card acts on its sole container and refuses with several (the console and
+`workloads.md` now say so for Terminal, Inspect and Remove too); run times read in the viewer's
+zone, and a cadence names the schedule's zone (`maintenance.md`); and an exited container's badge
+reads its exit code, so exit 0 is Complete (`containers.md` § Attention tiers).
 
 ## (d) Components and CSS
 
-This section's rows are done in the batch (d1) and (d2a) syncs (2026-12-04). An open (c) or (e)
-row that names (d) under "Also in" still has a component or CSS part, which ships with that row:
-`components/bundle.js` is rebuilt from `components/src/`, and `bundle.css` repeats each style edit.
+This section's rows are done in the batch (d1) and (d2a) syncs (2026-12-04); the component and CSS
+parts of the (c) and (e) rows shipped with those rows: `components/bundle.js` is rebuilt from
+`components/src/`, and `bundle.css` repeats each style edit.
 
 ## (e) Tokens
 
-| Change | Where in the snapshot | What the snapshot does today | Also in |
-| --- | --- | --- | --- |
-| `--modal-w: 452px` and `--modal-icon: 36px` | tokens.json / tokens.css / tokens.md § Modal tokens; colors_and_type.css; components/styles/dialog.css `.modal`, `.mi` | The kit's `dialog.css` writes 452px and 36px | (d) |
-| A Shell tokens table with `--topbar-h: 54px` in `tokens.json` and `tokens.md` (the spec: visual/tokens.md § Shell; `web/src/styles/tokens.css` defines it) | `tokens.json`, `tokens.md` | No shell token; the top bar's height is a literal | — |
+Done in the batch (e) sync (2026-12-05): `--modal-w`, `--modal-icon` and the shell's `--topbar-h`
+are in `tokens.json`, `tokens.md` and the generated `tokens.css`, and `dialog.css` reads the
+modal two.

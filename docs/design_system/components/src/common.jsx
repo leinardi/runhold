@@ -71,8 +71,26 @@ const STATUS_BADGE = {
   updating: { cls: "info", icon: "loader", label: "Updating" },
   starting: { cls: "info", icon: "loader", label: "Starting" },
   pending: { cls: "info", icon: "loader", label: "Pending" },
-  restarting: { cls: "warn", icon: "rotate-cw", label: "Restarting" }
+  restarting: { cls: "warn", icon: "rotate-cw", label: "Restarting" },
+  stopped: { cls: "neutral", icon: "square", label: "Stopped" }
 };
+
+/* A container's badge status, read in containers.md's fixed order, where a failure outranks every
+   neutral reading: a dead container, a created one with an engine error or a non-zero exit, an
+   OOM kill, and a failed or rejected Swarm task are Failed; exit 0 is Complete, a normal end state;
+   exit 137 or 143 (docker stop, Runhold's Stop, compose stop) is Stopped; any other exit, or none
+   reported, is Failed, because unknown is not success. Every other state reads as itself. */
+function containerStatusOf(c) {
+  const exit = c.exitCode;
+  if (c.state === "dead") return "failed";
+  if (c.state === "created") return c.taskErr || (exit != null && exit !== 0) ? "failed" : "pending";
+  if (c.oomKilled) return "failed";
+  if (c.state === "failed" || c.state === "rejected") return "failed";
+  if (c.state !== "exited") return c.state;
+  if (exit === 0) return "complete";
+  if ((exit === 137 || exit === 143) && !c.taskErr) return "stopped";
+  return "failed";
+}
 
 function StatusBadge({ status, pulse }) {
   const m = STATUS_BADGE[status] || { cls: "neutral", icon: "circle", label: status };
@@ -596,6 +614,34 @@ function RelTime({ rel, abs, dateTime, className, mono = true }) {
             dateTime={dateTime || (dated ? dated.toISOString() : (abs || "").replace(" ", "T"))}
             title={abs || (dated ? dated.toISOString().slice(0, 16).replace("T", " ") + " UTC" : undefined)}>
         {rel || abs}
+      </time>
+  );
+}
+
+/* A run's instant in the viewer's zone, "YYYY-MM-DD HH:MM", as the console's LocalStamp prints
+   every time a run happened (maintenance.md: run times read in the viewer's zone; only a cadence
+   names the schedule's zone). The fixture writes run times in UTC, "YYYY-MM-DD HH:MM[:SS]". */
+function utcDateOf(t) {
+  const s = String(t || "").trim();
+  if (!s) return null;
+  const d = new Date(s.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? "" : "Z"));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function localStampOf(t) {
+  const d = utcDateOf(t);
+  if (!d) return "—";
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+function LocalStamp({ at, className, mono = true }) {
+  const d = utcDateOf(at);
+  if (!d) return <span className={"reltime" + (className ? " " + className : "")}>—</span>;
+  return (
+      <time className={"reltime" + (mono ? " mono" : "") + (className ? " " + className : "")} dateTime={d.toISOString()}
+            title={d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}>
+        {localStampOf(at)}
       </time>
   );
 }

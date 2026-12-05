@@ -1,7 +1,7 @@
 {
   "prototype": "https://claude.ai/artifact/Wwk3FcwA5WjtzPDWJUCnz3",
   "designSystem": "https://claude.ai/artifact/YGTtf3pb1p3iLnYzy5fHhu",
-  "retrieved": "2026-12-04",
+  "retrieved": "2026-12-05",
   "runtime": {
     "path": "artifact-type/dc-runtime.js",
     "sha256": "cf1dbaed3276bcb38bb24532d3c615875cb1859edf9c4a63534d60e6795513f3"
@@ -24,7 +24,7 @@
       "artifact": "design-system",
       "path": "project/README.md",
       "dest": "docs/design_system/README.md",
-      "sha256": "7cbf82b2750e11366525ce919e1ac1e2e56612f6d809873bcb871d8f8ffad6f3"
+      "sha256": "8841121abf45fb326d228a5708a76ea79df4c03ab0486a3858db63261249a0e4"
     },
     {
       "artifact": "design-system",
@@ -1728,13 +1728,13 @@
       "artifact": "design-system",
       "path": "project/components/bundle.css",
       "dest": "docs/design_system/components/bundle.css",
-      "sha256": "654adacbf1bdd900440123a4d6bafeb170a3eb7fa02f27581b3c9a113d828d31"
+      "sha256": "ad3d68c05dbf844d8cae521c5421163b18e9f7bea2fc203022fff0ccac3a6845"
     },
     {
       "artifact": "design-system",
       "path": "project/components/bundle.js",
       "dest": "docs/design_system/components/bundle.js",
-      "sha256": "8a91fc19131d1eddf8b338d7a81db71225ce44a2c4d0bd49c892c71a6897407c"
+      "sha256": "a56773b911dca72698930ed344bf6532e745c787a063c944f90cf7601a8a8183"
     },
     {
       "artifact": "design-system",
@@ -1794,7 +1794,7 @@
       "artifact": "design-system",
       "path": "project/components/src/Maintenance.jsx",
       "dest": "docs/design_system/components/src/Maintenance.jsx",
-      "sha256": "22c0763e2962f00e82439a8473d53df40dd89487c716464e33d05763fcf4de91"
+      "sha256": "93c98393d060918f5b2f2b1337568d7c35353781d76c88d0277c00642e7a695c"
     },
     {
       "artifact": "design-system",
@@ -1824,7 +1824,7 @@
       "artifact": "design-system",
       "path": "project/components/src/NodeDetail.jsx",
       "dest": "docs/design_system/components/src/NodeDetail.jsx",
-      "sha256": "0e5d437d24d956b36a8e953bc6f8c8f7421af575e2314f966fa5455deecf26ab"
+      "sha256": "959043ef8130bbc764a1ecede562b96671b80e2f2277a4d0713f1b7c0cff1aaf"
     },
     {
       "artifact": "design-system",
@@ -1890,13 +1890,13 @@
       "artifact": "design-system",
       "path": "project/components/src/Workloads.jsx",
       "dest": "docs/design_system/components/src/Workloads.jsx",
-      "sha256": "37bdf1f50b2e89b18f0f95ca9973a744d2816bf8a8e4cebda66bbb625f985ff3"
+      "sha256": "85b49936c685851deb479f6e64325c9d3b12964565b5b15ee1b48194175dac1a"
     },
     {
       "artifact": "design-system",
       "path": "project/components/src/common.jsx",
       "dest": "docs/design_system/components/src/common.jsx",
-      "sha256": "68c888dbb3f51dc486810867e02af5801987a89478e8ec40001d49e751fd61dd"
+      "sha256": "a8bd7de32f876550e5c02934db3e63657ebde420595bce53862e624b6d757f4d"
     },
     {
       "artifact": "design-system",
@@ -1950,7 +1950,7 @@
       "artifact": "design-system",
       "path": "project/components/styles/dialog.css",
       "dest": "docs/design_system/components/styles/dialog.css",
-      "sha256": "45b18c0ac97fdc3e5b4d94587581aec887d7df398bd99db8543f585c3b9c745a"
+      "sha256": "48df672d15a1a13128d826ee4c0e70ae24a9a8c03e64d1e03f7bd33470be99a6"
     },
     {
       "artifact": "design-system",
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "795efa27c5c4704b6fa37475840f94e8cec7a56e05d309e04c43015bc35644f0"
+      "sha256": "da3a50763007e947e33f35468bb5ea2b6c494c8a5c5b64f1b7bd0a18fc541ea1"
     },
     {
       "artifact": "design-system",
@@ -2070,13 +2070,13 @@
       "artifact": "prototype",
       "path": "project/ContainerDetail.dc.html",
       "dest": "docs/design_system/prototype/ContainerDetail.dc.html",
-      "sha256": "13e59a8363ec66ac5852aa7e286a3a668258b8df2902005a3964ecde76a05f9d"
+      "sha256": "2efe059d2c321fd60d8f574daf7d8a2596287b7119467f6324f116712e9b4bd1"
     },
     {
       "artifact": "prototype",
       "path": "project/Containers.dc.html",
       "dest": "docs/design_system/prototype/Containers.dc.html",
-      "sha256": "fff6f94b78ff0d9160423a38ccef4d976ad735f8ace7d591a8f7e692f1af2f03"
+      "sha256": "de55d3ec719e67b6953a1e19912f0c5633c095df8faa3caf95dcc93ef44d1389"
     },
     {
       "artifact": "prototype",
@@ -2094,13 +2094,13 @@
       "artifact": "prototype",
       "path": "project/Maintenance.dc.html",
       "dest": "docs/design_system/prototype/Maintenance.dc.html",
-      "sha256": "da712cfa6038398a9e6e06e81056ab87cf2e48cd2fd006f422242ebf975cfcc8"
+      "sha256": "f76d35c7c0d09c948a26f26c6a51b3e67503bd9aa65b00c9bd8352086d76ac27"
     },
     {
       "artifact": "prototype",
       "path": "project/MaintenanceDetail.dc.html",
       "dest": "docs/design_system/prototype/MaintenanceDetail.dc.html",
-      "sha256": "ba4bf336e441d1f639eb0900bf383eedd39b0929a71ed229f21ddd9d24b5c44c"
+      "sha256": "4784c6eb46e2820eed15354812040fce2d8fca3d72a4dfeb6adf9885f6e82405"
     },
     {
       "artifact": "prototype",
@@ -2172,19 +2172,19 @@
       "artifact": "design-system",
       "path": "project/tokens.css",
       "dest": "docs/design_system/tokens.css",
-      "sha256": "0d2d3fbe3ddbcb06d166a4711e01d5caef1e3eb0df79d4fe071ec4feaf477fbc"
+      "sha256": "14c09007e78057e57580188c26636bf61539d93b11c49c7d148c05b3c2008ab5"
     },
     {
       "artifact": "design-system",
       "path": "project/tokens.json",
       "dest": "docs/design_system/tokens.json",
-      "sha256": "79d21db3abff8c9bc6efaea0df2a36863f37fa5c4de44265bb27010d28aed674"
+      "sha256": "c137ecf2173cae06c3f9560fda565d5af1ad1163caad9b4ccba43811021c4eeb"
     },
     {
       "artifact": "design-system",
       "path": "project/tokens.md",
       "dest": "docs/design_system/tokens.md",
-      "sha256": "87cb13369dfec292cf96346e7bc44c9f2ea3e9ae4699a428580af03d08de10b4"
+      "sha256": "e78174a5ce956d6bf815a703038113a109435566abdd8d85b3dc83ad70c8fe5b"
     },
     {
       "artifact": "design-system",

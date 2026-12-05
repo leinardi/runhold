@@ -233,7 +233,10 @@
   --radius-full: 9999px; /* Pills, badges, dots — full-radius elements. */
   --panel-handle-hit: 11px; /* Height of the runtime panel's draggable top edge — off the 4px grid on purpose so it straddles the border evenly. */
   --panel-grip-w: 36px; /* Width of the grip drawn on the runtime panel's resize edge. */
+  --modal-w: 452px; /* Confirmation modal width — the default .modal. */
   --modal-w-wide: 540px; /* Wide confirmation modal — a confirm whose body is an account (a steps list and a note) rather than a sentence. */
+  --modal-icon: 36px; /* The confirmation modal's leading icon tile (.mi), square. */
+  --topbar-h: 54px; /* Shell: the top bar's height. */
   --text-nano: 10px; /* Dense caps labels, kbd, terminal level tags. */
   --text-micro: 11px; /* Badge and pill labels, tokens, captions in dense UI. */
   --text-caption: 12px; /* Captions, eyebrows, mono sub-lines. */

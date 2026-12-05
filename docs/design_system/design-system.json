@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-04T22:45:00+01:00",
+    "at": "2026-12-05T10:00:00+01:00",
     "by": "Roberto",
-    "note": "MaintRow reads the schedule as its cron and cadence (cadenceOf), counts unreachable targets (none on a scan), and dates its last run beside the run's counts (countsLine) through RelTime",
+    "note": "Modal and shell tokens in use (--modal-w, --modal-icon); a container badge reads its exit (containerStatusOf: exit 0 Complete); run times in the viewer zone (LocalStamp); cadences name the schedule zone; container-backed cards act on a sole container",
     "via": "Claude"
   },
   "layout": "files",

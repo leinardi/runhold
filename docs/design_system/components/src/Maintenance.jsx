@@ -75,8 +75,9 @@ function offlineTargets(m, data) {
   return data.nodes.filter((n) => nodes.includes(n.id) && n.agent !== "online");
 }
 
-/* The cadence a cron expression reads as (`0 2 * * *` → "Daily · 02:00"); the zone only when
-   the job carries one. An expression it does not recognise reads as itself. */
+/* The cadence a cron expression reads as (`0 2 * * *` → "Daily · 02:00 UTC"): a cadence's time
+   of day is the schedule's zone's, so it names that zone (maintenance.md). An expression it does
+   not recognise reads as itself. */
 function cadenceOf(cron, zone) {
   const f = String(cron || "").trim().split(/\s+/);
   if (f.length !== 5) return cron || "";
@@ -119,6 +120,9 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
   const offline = offlineTargets(m, data);
   const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
   const counts = last && countsLine(last, m.category);
+  /* maintenance.timezone, which the API sends as the job's timezone; the fixture carries none, and
+     the server's default is UTC. */
+  const zone = m.timezone || "UTC";
   const open = () => onOpen(m.id);
   // Schedule state and last-run outcome stay distinct (review 9.1): the pill is
   // the schedule state; the result line is the run's terminal outcome.
@@ -128,7 +132,7 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
       <div className="mic"><Icon name={JOB_TYPE_ICON[m.category] || "calendar-clock"} size={17} /></div>
       <div className="m-id">
         <div className="nm">{m.name}</div>
-        <div className="sc">{m.cron ? <React.Fragment><span className="mono">{m.cron} · </span>{cadenceOf(m.cron)}</React.Fragment> : m.schedule}</div>
+        <div className="sc">{m.cron ? <React.Fragment><span className="mono">{m.cron} · </span>{cadenceOf(m.cron, zone)}</React.Fragment> : m.schedule}</div>
       </div>
       {m.enabled ? <Pill variant="ok">Enabled</Pill> : <Pill variant="neutral">Disabled</Pill>}
       {offline.length > 0 && (
@@ -137,11 +141,11 @@ function MaintRow({ m, data, runState, onOpen, onRun, onDryRun }) {
         </span>
       )}
       <div className="res" style={{ flex: 1 }}
-        title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + (counts ? " · " + counts : "")) : undefined}>
+        title={last ? ((RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + localStampOf(last.at) + (counts ? " · " + counts : "")) : undefined}>
         {last ? (
           <React.Fragment>
             <RunOutcome outcome={last.outcome} />
-            <span className="res-dt"><span className="faint"> last run <RelTime abs={last.at} dateTime={last.at.replace(" ", "T") + "Z"} /></span>{counts && <React.Fragment><span className="faint"> · </span>{counts}</React.Fragment>}</span>
+            <span className="res-dt"><span className="faint"> last run <LocalStamp at={last.at} /></span>{counts && <React.Fragment><span className="faint"> · </span>{counts}</React.Fragment>}</span>
           </React.Fragment>
         ) : (
           <span className="faint">No runs yet — first run {m.next}.</span>

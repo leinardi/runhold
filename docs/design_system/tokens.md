@@ -245,13 +245,23 @@ visible on that surface.
 | cyan | `--ansi-cyan` → `--teal-5` | `--ansi-bright-cyan` → `--teal-4` |
 | white | `--ansi-white` → `--slate-3` | `--ansi-bright-white` → `--slate-0` |
 
-## Modal tokens
+## Shell tokens
 
-The confirmation modal's widths. The default is the modal's own: 452px in this
-system's `.modal`, the dialog primitive's width in the production console.
+The console shell's fixed chrome.
 
 | Token | Value | Usage |
 | --- | --- | --- |
+| `--topbar-h` | 54px | The top bar's height |
+
+## Modal tokens
+
+The confirmation modal's sizes: `--modal-w` is the default `.modal`, the dialog
+primitive's width in the production console.
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--modal-w` | 452px | The default confirmation modal (`.modal`) |
+| `--modal-icon` | 36px | The modal's leading icon tile (`.mi`), square |
 | `--modal-w-wide` | 540px | A confirmation whose body is an account — a steps list and a note — rather than a sentence (`.modal.wide` here, `.confirm--wide` in the production console) |
 
 ## Motion tokens
