@@ -55,6 +55,15 @@ export interface SideDriver {
   containerCard: (page: Page, name: string) => Locator
   jobLabel: (job: Job) => string
   settingsSectionLabel: (section: SettingsSection) => string
+  // The role of a Resources tab: the prototype draws its tabs as plain buttons.
+  resourceTabRole: 'tab' | 'button'
+  // Presses a page shortcut where the side listens for it.
+  pressShortcut: (page: Page, key: string, modifiers?: { ctrl?: boolean }) => Promise<void>
+  // Runs once the start page has loaded, before the harness waits for it to settle.
+  ready?: (page: Page) => Promise<void>
+  // Makes the controller unreachable, the way each side offers it: the prototype through a prop of
+  // its Main board, the demo through its Demo state menu.
+  controllerLost: (page: Page) => Promise<void>
 }
 
 const CHORD_KEYS: Record<View, string> = {
@@ -87,7 +96,7 @@ const RESOURCE_TAB_LABELS: Record<ResourceTab, string> = {
   images: 'Images',
 }
 
-// The prototype's SETTINGS_SECTIONS labels (Settings.jsx); the demo's settings.page.sections.* say
+// The prototype's SETTINGS_SECTIONS labels (Settings.dc.html); the demo's settings.page.sections.* say
 // the same, and where they stop doing so the content layer reports it.
 const SETTINGS_LABELS: Record<SettingsSection, string> = {
   authentication: 'Authentication',
@@ -103,7 +112,7 @@ const SETTINGS_LABELS: Record<SettingsSection, string> = {
 
 export const proto: SideDriver = {
   side: 'proto',
-  startUrl: `${PROTO_ORIGIN}/ui_kits/console/index.html`,
+  startUrl: `${PROTO_ORIGIN}/Main.dc.html`,
   sidebar: (page) => page.getByRole('navigation', { name: 'Main', exact: true }),
   sidebarWrappers: [],
   overlaySelector: '.modal-wrap, [role=dialog], [role=alertdialog]',
@@ -120,6 +129,31 @@ export const proto: SideDriver = {
     page.getByRole('main').getByRole('button', { name: `Open container detail for ${name}`, exact: true }),
   jobLabel: (job) => ({ 'image-check': 'Open job digest-refresh' })[job],
   settingsSectionLabel: (section) => SETTINGS_LABELS[section],
+  // The canvas runtime defines __dcSetProps once it has mounted the board.
+  ready: async (page) => {
+    await page.waitForFunction(() => '__dcSetProps' in window)
+  },
+  controllerLost: (page) => setKitProps(page, { controller: 'unreachable' }),
+  resourceTabRole: 'button',
+  // On the canvas the prototype listens for its shortcuts on the console's .app element, not the
+  // window (Main.dc.html bindKeyboard), so the key is sent there, without moving the focus.
+  pressShortcut: async (page, key, modifiers) => {
+    await page.locator('.app').first().dispatchEvent('keydown', { key, ctrlKey: modifiers?.ctrl === true, bubbles: true })
+  },
+}
+
+// The prototype's demo choices are the props of its Main board (Main.dc.html data-props), sent
+// through the canvas runtime as its own editor sends them. A call replaces the props of the one
+// before, so the page keeps them all.
+async function setKitProps(page: Page, patch: Record<string, unknown>): Promise<void> {
+  await page.evaluate((patch) => {
+    const kit = window as unknown as {
+      __dcSetProps: (board: string, props: Record<string, unknown>) => void
+      __parityProps?: Record<string, unknown>
+    }
+    kit.__parityProps = { ...kit.__parityProps, ...patch }
+    kit.__dcSetProps('Main', kit.__parityProps)
+  }, patch)
 }
 
 export const vue: SideDriver = {
@@ -147,6 +181,19 @@ export const vue: SideDriver = {
       .filter({ has: page.getByRole('toolbar', { name: `Actions for ${name}`, exact: true }) }),
   jobLabel: (job) => ({ 'image-check': 'Open job digest-refresh' })[job],
   settingsSectionLabel: (section) => SETTINGS_LABELS[section],
+  resourceTabRole: 'tab',
+  pressShortcut: async (page, key, modifiers) => {
+    await page.keyboard.press(modifiers?.ctrl === true ? `Control+${key}` : key)
+  },
+  controllerLost: async (page) => {
+    // By prefix: the demo's collapsed sidebar names the switch from its title, "Demo state — demo
+    // build only".
+    await vue.sidebar(page).getByRole('button', { name: /^Demo state/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Controller unreachable', exact: true }).click()
+    // While a menu is open the demo hides the rest of the page from the accessibility tree; read the
+    // page only once it has closed.
+    await page.getByRole('menu').waitFor({ state: 'hidden' })
+  },
 }
 
 // Cards and rows are role=button elements holding their own action buttons; a pointer click lands in
@@ -160,8 +207,8 @@ export async function gotoView(driver: SideDriver, page: Page, view: View): Prom
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page.keyboard.press('g')
-  await page.keyboard.press(CHORD_KEYS[view])
+  await driver.pressShortcut(page, 'g')
+  await driver.pressShortcut(page, CHORD_KEYS[view])
   // The chord is the step; the sidebar marking the view current is the proof it landed.
   await driver
     .sidebar(page)
@@ -187,12 +234,12 @@ export async function openJob(driver: SideDriver, page: Page, job: Job): Promise
   await openCard(page.getByRole('main').getByRole('button', { name: driver.jobLabel(job), exact: true }))
 }
 
-export async function openResourceTab(_driver: SideDriver, page: Page, tab: ResourceTab): Promise<void> {
+export async function openResourceTab(driver: SideDriver, page: Page, tab: ResourceTab): Promise<void> {
   // Tabs carry their count ("Networks 5"), which is fixture data, not part of the target.
   const label = RESOURCE_TAB_LABELS[tab]
   await page
     .getByRole('main')
-    .getByRole('tab', { name: new RegExp(`^${label}( \\d+)?$`) })
+    .getByRole(driver.resourceTabRole, { name: new RegExp(`^${label}( \\d+)?$`) })
     .first()
     .click()
 }
@@ -212,20 +259,15 @@ export async function openWorkloadAction(_driver: SideDriver, page: Page, action
 }
 
 export async function setControllerLost(driver: SideDriver, page: Page): Promise<void> {
-  // By prefix: the demo's collapsed sidebar names the switch from its title, "Demo state — demo
-  // build only".
-  await driver.sidebar(page).getByRole('button', { name: /^Demo state/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Controller unreachable', exact: true }).click()
-  // While a menu is open the demo hides the rest of the page from the accessibility tree; read the
-  // page only once it has closed.
-  await page.getByRole('menu').waitFor({ state: 'hidden' })
-  // The click leaves the pointer where the menu item was, over whichever page row lies beneath it,
-  // a different one on each side; park it in the corner so neither side captures a hover.
+  await driver.controllerLost(page)
+  // A click leaves the pointer where it was, over whichever page row lies beneath it, a different
+  // one on each side; park it in the corner so neither side captures a hover.
   await page.mouse.move(0, 0)
+  // On both sides, so an unreachable prototype is never compared with a healthy demo.
   await page.getByRole('alert').filter({ hasText: 'Lost connection to the controller' }).first().waitFor()
 }
 
-export async function openPalette(_driver: SideDriver, page: Page): Promise<void> {
-  await page.keyboard.press('Control+k')
+export async function openPalette(driver: SideDriver, page: Page): Promise<void> {
+  await driver.pressShortcut(page, 'k', { ctrl: true })
   await page.getByRole('option').first().waitFor()
 }

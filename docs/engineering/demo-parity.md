@@ -1,18 +1,17 @@
 # Demo parity harness
 
-> **Disabled.** The harness does not drive the restored prototype yet
-> ([Design export](../README.md#design-export)), so the make targets below are gone and the
-> Playwright run refuses to start. This page describes the harness as it was, against the Claude
-> Design export at `90085d42`; `npm --prefix web run test:parity` still passes.
+The design prototype (the boards of `docs/design_system/prototype/`, the pinned design snapshot) and
+the Vue console in demo mode render the same fixture, `web/src/demo/data.js`. The harness drives
+both through the same scenarios, compares what they show, and holds the known differences in a
+committed baseline (`.parity-baseline`) that may only shrink. It finds two kinds of drift: UI bugs
+on the Vue side, and gaps in the demo adapter (`web/src/demo/adapter/`) that translates `data.js`
+into API shapes; and it shows where the prototype has fallen behind the console.
 
-The console prototype (`docs/design_system/ui_kits/console/`) and the Vue console in demo mode
-render the same fixture, `data.js`. The harness drives both through the same scenarios, compares
-what they show, and holds the known differences in a committed baseline (`.parity-baseline`) that
-may only shrink. It finds two kinds of drift: UI bugs on the Vue side, and gaps in the demo
-adapter (`web/src/demo/adapter/`) that translates `data.js` into API shapes.
-
-It is on demand, not CI: the prototype loads React, Babel, Lucide and its fonts from CDNs. After
-the first run they come from a local cache (`web/parity/.cache/`), so later runs work offline.
+It is on demand, not CI, and runs offline. `web/parity/prototypeServer.ts` serves the boards on the
+canvas runtime `design-sync` caches in `web/parity/.cache/canvas/` (gitignored), and refuses to
+start when that file is missing or is not the one `docs/design_system/SOURCE.json` pins; run the
+`design-sync` skill's download once to fill it. Both pages may load only from the two local
+servers: any other request is refused, so nothing outside the repository can change a result.
 
 ## Running it
 
@@ -24,7 +23,6 @@ make demo-parity-report                   # the HTML report of the last run
 make demo-parity-update                   # drop baseline entries a complete run no longer finds
 make demo-parity-accept REASON="..."      # accept a complete run's new differences, with a reason
 make demo-parity-servers                  # both sites on the harness ports, for playwright-cli
-make demo-parity-triage CMD="..."         # the triage helper over the ledger and the last run (§ Triage)
 ```
 
 `MATRIX=full` works on every target. Playwright's own filters (`--grep`, `--project`, a file
@@ -36,7 +34,11 @@ A run takes about 20 seconds by default and about two minutes for the full matri
 ## What it compares
 
 Each scenario (`web/parity/scenarios.ts`) runs its steps on both sides. Steps name `data.js`
-fixtures; how each side reaches them lives in `web/parity/drivers.ts`. Before reading anything, both
+fixtures; how each side reaches them lives in `web/parity/drivers.ts`. The prototype's demo states
+are the props of its Main board (`Main.dc.html` `data-props`: `controller`, `terminalShell`,
+`startView`). The driver sends only `controller` today, through the canvas runtime's
+`__dcSetProps` as the design editor does, and reaches views with the g-chords; the Vue demo's
+states are its Demo state menu. Before reading anything, both
 pages are put in the same state: clock frozen at the fixture's anchor (`FIXTURE_NOW` in
 `web/src/demo/time.ts`), UTC, en-US, reduced motion, the project's colour scheme and density. Then
 the harness waits until no skeleton is left and the DOM has stopped changing.
@@ -84,14 +86,6 @@ A failed test is one of two different things:
   its target or a page never settled, so nothing was compared. Fix the driver or the scenario.
   Never accept your way past one; update and accept refuse to write while any exist.
 
-Every run, in every mode and however it ended, also leaves `web/parity/.run/completion.json`: the
-run's selection (matrix, scenario filter, mode, projects, scenarios), the pairs it really compared,
-and the refusals that would stop it writing the baseline. `complete` is true exactly when there are
-none. Parity failures leave a run complete, because comparing is what it was for; an interruption,
-a timeout, a missing record, an unfinished test or a harness error does not. The triage helper
-trusts a completion only when its `runId` matches `expected.json` beside it and every pair it
-claims has that run's compared record.
-
 The HTML report (`make demo-parity-report`) holds, per test:
 
 - both screenshots and the heatmap;
@@ -123,9 +117,15 @@ For each new difference, decide where it belongs, in this order:
 1. **The adapter** (`web/src/demo/adapter/`) translates a `data.js` field wrongly or not at all.
    For example, Vue shows `0m` uptime where the prototype shows `—`.
 2. **The Vue console** renders it differently: a missing label, a different weight, a wrong token.
-3. **The prototype** is wrong or out of date. It is the design reference, so changing it is a design
-   decision.
+3. **The prototype** is wrong or out of date. It is never edited here: the fix is a note in
+   [design-system-upstream.md](design-system-upstream.md), published to the design artifacts and
+   synced (`design-sync`); until then the difference is accepted with a reason that names the note.
 4. **Intentional.** Accept it with a reason that says why.
+
+Review new differences with the user grouped by cause, not one by one: which of the spec, the
+prototype and Vue is right is the user's call. Then fix what is wrong in Vue, and accept the rest
+with `make demo-parity-accept MATRIX=full REASON="..."`. It reruns the matrix, so compare what it
+adds with what was reviewed before committing the baseline.
 
 `playwright-cli` (pinned in `web/package.json`) is the interactive half. Start
 `make demo-parity-servers`, then open both sides in named sessions. The servers listen on
@@ -135,82 +135,16 @@ the command line (`make demo-parity PARITY_DEMO_PORT=5290 PARITY_PROTO_PORT=5291
 use fails the run rather than comparing another project's server.
 
 ```bash
-npm --prefix web exec --no -- playwright-cli -s=proto open http://127.0.0.1:5181/ui_kits/console/index.html
+npm --prefix web exec --no -- playwright-cli -s=proto open http://127.0.0.1:5181/Main.dc.html
 npm --prefix web exec --no -- playwright-cli -s=vue open http://127.0.0.1:5180/workloads
-npm --prefix web exec --no -- playwright-cli -s=proto run-code "async page => { await page.keyboard.press('g'); await page.keyboard.press('w') }"
+npm --prefix web exec --no -- playwright-cli -s=proto run-code "async page => { await page.evaluate(() => window.__dcSetProps('Main', { startView: 'Workloads' })) }"
 npm --prefix web exec --no -- playwright-cli -s=vue snapshot
 ```
 
-The prototype has no URLs, so it is navigated with the g-chords. Send both keys in one `run-code`:
-two separate CLI calls outlast the chord's timeout. Close everything with
-`playwright-cli close-all`.
-
-## Triage
-
-Thousands of differences need different fixes, and the spec (`docs/features/`), the prototype and
-Vue do not always agree on which side is right. Triage works through them as clusters, recorded in
-the committed ledger `.parity-triage.json`, so a session resumes or restarts from committed state
-alone. The working loop is the `parity-triage` skill.
-
-### The ledger
-
-One cluster per group of differences that one decision covers:
-
-- `match`: a rule (scenarios, projects, layer, and regular expressions on path, kind and detail)
-  that finds candidates;
-- `type`: `conflict`, `adapter`, `fixture` or `harness`, and for a conflict an `aspect`;
-- `evidence`: what the spec, the kit and Vue each say, with a ref;
-- `decision`: a `verdict` (spec, kit, vue, new or keep), a `confirmation` for a non-conflict, or a
-  `deferral`, with its rationale and date;
-- `actions`, `status` (`open`, `decided`, `in-progress`, `accepted`, `deferred`, `done`);
-- `owned` and `resolution`, which only the helper writes.
-
-The helper validates the whole ledger on every command and reports what is wrong instead of
-failing: the invariants per status, unique ids, rules that compile and select something.
-
-### Ownership
-
-A rule only discovers. What the user decided about is the cluster's `owned` snapshot: per
-scenario, a 12-character hash of each difference (layer, path, kind, detail; never the reason)
-with the projects it covers, `*` for all eight. Owned entries are found again by identity alone,
-so narrowing or widening a rule never moves a decided entry. A rule's matches that no cluster owns
-are new candidates on an open cluster and scope growth on a decided one. One entry is never owned
-by two clusters; two rules may overlap only on entries one of them owns.
-
-`status` fails (exit 1) on a regression (a `done` cluster whose owned entries are back, or with new
-matches), on scope growth, and on problems: validation problems, rule overlaps on unowned entries,
-hash collisions.
-
-### One acceptance policy
-
-Nothing enters the baseline without a decision. A difference the baseline does not list stays
-pending, and keeps failing `make demo-parity`, until a cluster that owns it is `accepted` and the
-helper admits it with `triage <id>: <rationale>` as its reason. To work through many differences,
-or accept any during triage, use the helper rather than `make demo-parity-accept`: it admits only
-what the user decided, per cluster, from a complete full-matrix run.
-
-Every mutation needs a valid completion record from a complete, full-matrix run whose scenarios
-cover the cluster's required scenarios: those it owns an entry in, and those its rule names. A
-refused command lists every reason and writes nothing. A `done` cluster keeps the run it was
-closed under in `resolution.run`, so it validates without `.run/`, which the next run wipes.
-
-### Commands
-
-```bash
-make demo-parity-triage                        # status: coverage, problems, clusters, flags, next work
-make demo-parity-triage CMD="drafts --limit 10" # suggested clusters for what nothing owns or matches
-make demo-parity-triage CMD="show <id>"        # owned present, owned gone, unowned matches
-cd web && node parity/triage/cli.ts try '<match JSON>'          # what a rule would match
-make demo-parity-triage CMD="snapshot <id>"    # own the rule's matches (--extend adds new ones)
-make demo-parity-triage CMD="admit <id>"       # an accepted cluster's owned entries into the baseline
-make demo-parity-triage CMD="close <id>"       # a fixed cluster done (--note "...")
-cd web && node parity/triage/cli.ts release <id> --match '<match JSON>' # give up what a rule matches
-```
-
-Make expands `$`, so a rule with an anchored regular expression goes to node directly, as `try`
-and `release` do above. `--json` works on every command. `PARITY_TRIAGE_LEDGER` and
-`PARITY_BASELINE_FILE` point the helper at scratch copies of the ledger and the baseline; a relative
-path is taken from the repository root, and a named baseline must exist.
+The prototype has no URLs. Open a view through its `startView` prop, as above, or with the g-chords;
+on the canvas it listens for its shortcuts on the console's `.app` element, not the window, so a
+key pressed with the focus outside it does nothing (the driver dispatches its keys there). Close
+everything with `playwright-cli close-all`.
 
 ## When a feature changes
 
@@ -218,21 +152,21 @@ The harness gates what it already visits. A change to anything a scenario compar
 `make demo-parity`:
 
 - **Stale differences** are fixes: drop them with `make demo-parity-update`.
-- **New differences** stay pending until a triage decision covers them (§ Triage). Which of the
-  spec, the prototype and Vue is right is the user's call, so a feature that moves Vue away from
-  the prototype is a decision to update the prototype and the spec, to rework the change, or to keep
-  the difference.
+- **New differences** fail until they are reviewed (§ Classifying a difference). A feature that
+  moves Vue away from the prototype is a decision to update the prototype and the spec, to rework
+  the change, or to keep the difference.
 - **A renamed heading, card or label** gives every difference under it a new identity, because the
-  path is part of it. The old ones go stale, the same differences come back pending, and a decided
-  cluster reports scope growth; `snapshot --extend` once the user confirms it is the same decision.
+  path is part of it: the old entries go stale and the same differences come back new. Drop the
+  stale ones with `make demo-parity-update` and accept the new ones with the same reason.
 
 What no scenario visits is invisible to it. `web/parity/coverage.test.ts`, run with the other
 parity unit tests by `npm --prefix web run test:parity` (and so by `make demo-parity`), closes the
 part of that gap that can be enumerated. It fails when:
 
 - a Vue route or a prototype view has no row in its page table, or a row names one that is gone;
-- the two consoles list different Settings sections or Resources tabs, or a section or tab has no
-  scenario;
+- the two consoles list different Settings sections or Resources tabs (the prototype's are read
+  from `Settings.dc.html` and `Resources.dc.html`), or a section or tab has no scenario;
+- a prop value the driver sends is not an option of `Main.dc.html`'s props;
 - a scenario names a `data.js` fixture that no longer exists.
 
 A Vue route the prototype has no page for goes in its `VUE_ONLY_ROUTES`, with the reason. Dialogs,
@@ -246,7 +180,7 @@ parity:
    new (§ Extending it).
 3. **Run `make demo-parity`**, and `make demo-parity-full` after a token, theme, density or layout
    change.
-4. **Triage what is new** with the `parity-triage` skill. Never accept it in bulk.
+4. **Review what is new** with the user, by cause (§ Classifying a difference).
 
 ## Extending it
 
@@ -261,3 +195,12 @@ parity:
   `make verify-web` or the commit hooks: parity runs on demand.
 - **A new page** fails the coverage test until it has a scenario and a row in that test's page
   table.
+
+## Limits
+
+- The prototype offers only the demo states its Main board has props for; a state it cannot reach
+  (a stopped stream, an empty inventory) has no scenario.
+- The style layer pairs elements by role and name, so a control one side draws as a link and the
+  other as a button is paired, and a table that sizes its columns differently reports every width.
+- A finding names the page as it was read: a difference both sides share is invisible, and the
+  harness says nothing about what the spec wants where both disagree with it.

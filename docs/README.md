@@ -57,9 +57,8 @@ and the spec. On how the console looks, the design wins; on behavior and copy, a
 accessibility requirements, [`features/`](features/README.md) wins. The console is the
 implementation and loses every conflict.
 
-**What is still disabled.** The demo-parity harness, with its make targets and Playwright run, and
-the `demo-parity` and `parity-triage` skills in `.agents/skills-disabled/`: the harness does not
-drive the new prototype yet.
+**Demo parity.** The harness ([`engineering/demo-parity.md`](engineering/demo-parity.md)) serves the
+snapshot's boards on the cached canvas runtime and compares them with the Vue demo, on demand.
 
 **History.** Until 2026-12-01 `docs/design_system/` mirrored a Claude Design export, set aside
 then; the last commit with the complete export is `90085d42`.

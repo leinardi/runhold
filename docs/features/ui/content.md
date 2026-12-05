@@ -50,6 +50,12 @@ exact, never breathless. The reader is technical and the systems are sensitive.
 - **Dry run** is the one word for a maintenance preview.
 - A session is ended, never killed ([Terminal Tab](panels-and-overlays.md#terminal-tab)).
 
+## Punctuation
+
+Apostrophes and quotation marks are straight (`'`, `"`), as in every string the console's catalogues
+hold: a curly one does not match a search for the straight one, and translators type the straight
+one. The ellipsis and the dashes keep their typographic forms (`…`, `—`, `–`).
+
 ## Emoji
 
 None. Status is carried by typography, colour and icon glyphs.

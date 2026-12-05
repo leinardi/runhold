@@ -25,8 +25,8 @@ MK_COMMON_VERSION ?= v1
 MK_COMMON_DIR := $(REPO_ROOT)/.mk
 
 # Shared snippets coming from make-common
-MK_COMMON_FILES := docker.mk help.mk password.mk pre-commit.mk web.mk rust.mk rust-release.mk \
-                   image.mk
+MK_COMMON_FILES := docker.mk help.mk password.mk pre-commit.mk web.mk parity.mk rust.mk \
+                   rust-release.mk image.mk
 
 # Repo-local snippets that are NOT in make-common
 MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlx.mk run.mk verify.mk clean.mk lab.mk
@@ -69,6 +69,11 @@ DOCKERFILE_agent-compose  := deployments/docker/agent-compose.Dockerfile
 # --load puts the host-platform images into the local daemon, where docker-run and a plain docker run
 # find what docker-build produced.
 DOCKER_BUILD_CMD ?= docker buildx build --load
+
+# The prototype board make demo-parity-servers points at. The web app ships no triage helper, so
+# parity.mk leaves demo-parity-triage undefined.
+PARITY_PROTOTYPE_PAGE := Main.dc.html
+PARITY_TRIAGE         := 0
 
 # The "must not link" rules of each product crate (docs/rust-port.md, Workspace layout), held by
 # rust-deny-shipped (the hook and CI) against that crate's graph alone: cargo-deny roots the graph

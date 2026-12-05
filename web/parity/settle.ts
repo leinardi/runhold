@@ -23,8 +23,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 
 import { FIXTURE_NOW } from '../src/demo/time.ts'
-import { routeThroughCdnCache } from './cdnCache.ts'
-import type { SideDriver } from './drivers.ts'
+import { PROTO_ORIGIN, VUE_ORIGIN, type SideDriver } from './drivers.ts'
 import { VIEWPORTS, type ParityProject } from './selection.ts'
 
 // Loading placeholders on either side; while one is in the page the page has not rendered yet.
@@ -43,7 +42,7 @@ export async function openSide(browser: Browser, driver: SideDriver, project: Pa
     timezoneId: 'UTC',
     locale: 'en-US',
   })
-  await routeThroughCdnCache(context)
+  await blockOtherServers(context)
   // Fixed, not installed: Date reads the fixture anchor, while timers still run, so the prototype's
   // loading delay and the demo's queries resolve on their own.
   await context.clock.setFixedTime(new Date(FIXTURE_NOW))
@@ -54,8 +53,19 @@ export async function openSide(browser: Browser, driver: SideDriver, project: Pa
   }, project.density)
   const page = await context.newPage()
   await page.goto(driver.startUrl)
+  await driver.ready?.(page)
   await waitForSettled(page)
   return { context, page }
+}
+
+// Both pages load only from their own local server, so nothing outside the repository can change a
+// result; a request anywhere else is refused.
+async function blockOtherServers(context: BrowserContext): Promise<void> {
+  await context.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin === VUE_ORIGIN || url.origin === PROTO_ORIGIN || url.protocol === 'data:' || url.protocol === 'blob:') await route.continue()
+    else await route.abort('blockedbyclient')
+  })
 }
 
 export async function waitForSettled(page: Page): Promise<void> {

@@ -14,6 +14,6 @@ contract, and nothing here constrains the product.
 | [`container-detail-component-map.md`](container-detail-component-map.md) | The same map for the Container Detail page |
 | [`node-detail-component-map.md`](node-detail-component-map.md) | The same map for the Node Detail page |
 | [`design-export-audit.md`](design-export-audit.md) | Where each rule of the Claude Design export went: the page that states it now, or the decision that retired it |
-| [`demo-parity.md`](demo-parity.md) | **Disabled** ([Design export](../README.md#design-export)). The harness that drives the console prototype and the Vue demo through the same scenarios and compares them: running it, reading a run, the ratcheted baseline, and triage with `playwright-cli` |
+| [`demo-parity.md`](demo-parity.md) | The harness that drives the design prototype and the Vue demo through the same scenarios and compares them, on demand: running it, reading a run, the ratcheted baseline, and classifying a difference with `playwright-cli` |
 | [`design-system-upstream.md`](design-system-upstream.md) | The changes the repository needs from the design artifacts, worked off by publishing them there and syncing (`design-sync`) |
 | [`rust-port-conventions.md`](rust-port-conventions.md) | What the coming Rust port must match so runhold ends up like the other leinardi Rust projects: the workspace and shared crates, make targets, Dockerfiles and image tests, CI, the lean release, Dependabot, repository files and provenance, with the reference repository for each |

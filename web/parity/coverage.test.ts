@@ -23,15 +23,11 @@
 // that a failure instead of a silent gap: it reads the pages, tabs and sections both consoles
 // declare, and the fixtures every scenario names, straight from their sources. Dialogs and states
 // cannot be enumerated this way; the checklist in docs/engineering/demo-parity.md covers them.
-//
-// The prototype is archived (archive.ts), so the cases that read its sources skip and say so; what the
-// Vue console declares is still held against the scenarios.
 
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { ARCHIVED_MESSAGE, PROTOTYPE_ARCHIVED } from './archive.ts'
 import { SCENARIOS } from './scenarios.ts'
 import { filterScenarios } from './selection.ts'
 
@@ -39,7 +35,8 @@ function source(relative: string): string {
   return readFileSync(new URL(relative, import.meta.url), 'utf8')
 }
 
-const KIT = '../../docs/design_system/ui_kits/console/'
+// The prototype's boards in the pinned snapshot.
+const KIT = '../../docs/design_system/prototype/'
 
 // Every capture of `pattern` in `text`, which must find at least one: a refactor that moves the list
 // this reads should fail here by name, not pass because it found nothing to compare.
@@ -49,11 +46,12 @@ function captures(text: string, pattern: RegExp, what: string): string[] {
   return found
 }
 
-function block(text: string, start: RegExp, what: string): string {
+// The text after `start` up to `end`, the close of the list it opens.
+function block(text: string, start: RegExp, what: string, end = '\n]'): string {
   const match = start.exec(text)
   if (match === null) throw new Error(`coverage.test.ts could not find ${what}; update its pattern`)
   const from = match.index + match[0].length
-  return text.slice(from, text.indexOf('\n]', from))
+  return text.slice(from, text.indexOf(end, from))
 }
 
 const sorted = (items: Iterable<string>): string[] => [...new Set(items)].sort()
@@ -87,7 +85,7 @@ const VUE_ONLY_ROUTES: Record<string, string> = {
 const vueRoutes = captures(source('../src/router/routes.ts'), /name: '([^']+)'/g, 'the Vue route names')
 
 function kitViews(): string[] {
-  return captures(source(`${KIT}App.jsx`), /view === "([a-z-]+)"/g, 'the prototype views')
+  return captures(source(`${KIT}Main.dc.html`), /showView[A-Za-z]+: __c\(\(\) => view === "([a-z-]+)"/g, 'the prototype views')
 }
 
 const vueSections = captures(
@@ -110,8 +108,7 @@ describe('pages', () => {
     ).toEqual([])
   })
 
-  it('gives every prototype view a row', ({ skip }) => {
-    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
+  it('gives every prototype view a row', () => {
     const known = new Set(PAGES.map((p) => p.kit))
     expect(
       sorted(kitViews()).filter((view) => !known.has(view)),
@@ -125,8 +122,7 @@ describe('pages', () => {
     expect(Object.keys(VUE_ONLY_ROUTES).filter((route) => !routes.has(route))).toEqual([])
   })
 
-  it('names no prototype view that is gone', ({ skip }) => {
-    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
+  it('names no prototype view that is gone', () => {
     const views = new Set(kitViews())
     expect(PAGES.filter((p) => !views.has(p.kit)).map((p) => p.kit)).toEqual([])
   })
@@ -141,10 +137,9 @@ describe('sections and tabs', () => {
     expect(sorted(scenarioIds('settings/')), 'SETTINGS_SECTIONS in scenarios.ts is out of date').toEqual(sorted(vueSections))
   })
 
-  it('lists the same Settings sections in both consoles', ({ skip }) => {
-    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
+  it('lists the same Settings sections in both consoles', () => {
     const kit = captures(
-      block(source(`${KIT}Settings.jsx`), /const SETTINGS_SECTIONS = \[/, 'SETTINGS_SECTIONS in Settings.jsx'),
+      block(source(`${KIT}Settings.dc.html`), /const SETTINGS_SECTIONS = \[/, 'SETTINGS_SECTIONS in Settings.dc.html', '}];'),
       /id: "([^"]+)"/g,
       'the prototype Settings sections',
     )
@@ -155,14 +150,28 @@ describe('sections and tabs', () => {
     expect(sorted(scenarioIds('resources/')), 'RESOURCE_TABS in scenarios.ts is out of date').toEqual(sorted(vueTabs))
   })
 
-  it('lists the same Resources tabs in both consoles', ({ skip }) => {
-    skip(PROTOTYPE_ARCHIVED, ARCHIVED_MESSAGE)
+  it('lists the same Resources tabs in both consoles', () => {
     const kit = captures(
-      block(source(`${KIT}Resources.jsx`), /const RES_TABS = \[/, 'RES_TABS in Resources.jsx'),
+      block(source(`${KIT}Resources.dc.html`), /const RES_TABS = \[/, 'RES_TABS in Resources.dc.html', '}];'),
       /id: "([^"]+)"/g,
       'the prototype Resources tabs',
     )
     expect(sorted(vueTabs), 'the consoles list different Resources tabs').toEqual(sorted(kit))
+  })
+})
+
+// The demo choices drivers.ts sends the prototype, which must be options of its Main board's props
+// (Main.dc.html data-props): the runtime takes any value, so a renamed option would only show as a
+// page in the wrong state.
+const KIT_PROPS_USED: Record<string, string[]> = { controller: ['unreachable'] }
+
+describe('prototype props', () => {
+  const props = JSON.parse(
+    /data-props='([^']+)'/.exec(source(`${KIT}Main.dc.html`))?.[1] ?? '{}',
+  ) as Record<string, { options?: string[] }>
+
+  it.each(Object.entries(KIT_PROPS_USED))('offers every %s value the driver sends', (prop, values) => {
+    expect(props[prop]?.options ?? [], `Main.dc.html has no ${prop} prop with these options`).toEqual(expect.arrayContaining(values))
   })
 })
 

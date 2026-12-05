@@ -18,16 +18,12 @@
  */
 
 // The demo parity harness (web/parity/): the console prototype and the Vue demo, driven through the
-// same scenarios and compared; docs/engineering/demo-parity.md. It refuses to run while the prototype
-// is archived, before any server, build or worker starts.
+// same scenarios and compared; docs/engineering/demo-parity.md.
 
 import { defineConfig } from '@playwright/test'
 
-import { ARCHIVED_MESSAGE, PROTOTYPE_ARCHIVED } from './parity/archive.ts'
 import { PROTO_ORIGIN, PROTO_PORT, VUE_ORIGIN, VUE_PORT } from './parity/drivers.ts'
 import { assertNoPlaywrightFilters, selectionFromEnv, type ParityProject } from './parity/selection.ts'
-
-if (PROTOTYPE_ARCHIVED) throw new Error(ARCHIVED_MESSAGE)
 
 assertNoPlaywrightFilters(process.argv)
 const selection = selectionFromEnv(process.env)
@@ -61,10 +57,10 @@ export default defineConfig<{ project: ParityProject }>({
       timeout: 180_000,
     },
     {
-      // Rooted at docs/design_system because the prototype reaches ../../colors_and_type.css.
+      // The pinned snapshot's boards, on the canvas runtime design-sync caches (parity/prototypeServer.ts).
       command: 'npm run parity:serve:prototype',
       env: { PARITY_PROTO_PORT: String(PROTO_PORT) },
-      url: `${PROTO_ORIGIN}/ui_kits/console/index.html`,
+      url: `${PROTO_ORIGIN}/Main.dc.html`,
       reuseExistingServer: false,
     },
   ],

@@ -62,7 +62,9 @@ slug, which the other tools take.
    goes to `docs/features/` first, which wins on behavior and copy.
 6. `make check`, `make verify-web` and, when a shipped file, a token or a page changed,
    `npm --prefix web run test:e2e`. When the shipped styles changed, compare screenshots of the
-   demo before and after, light and dark, at 1440 and 390 px, and report what changed.
+   demo before and after, light and dark, at 1440 and 390 px, and report what changed. When the
+   boards changed, run `make demo-parity-full` (`demo-parity` skill): drop with
+   `make demo-parity-update` the baseline entries a fixed note removed, in the same commit.
 7. Commit on `main` (`AGENTS.md`, Commit messages): `docs(design): sync … from upstream`, or
    `fix(web)` for the part of it the app ships.
 

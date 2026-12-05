@@ -16,7 +16,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:parity": "vitest run -c vitest.parity.config.ts",
-    "parity": "echo 'disabled: prototype archived (docs/README.md, Design export)' >&2; exit 1",
+    "parity": "npm run test:parity && playwright test -c playwright.parity.config.ts",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port \"${PARITY_DEMO_PORT:-5180}\" --strictPort",
     "parity:serve:prototype": "node parity/prototypeServer.ts",

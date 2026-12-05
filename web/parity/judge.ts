@@ -21,7 +21,7 @@
 // their own: which expected pairs count as compared, and why a run may not write the baseline.
 
 import type { Finding } from './findings.ts'
-import type { Completion, Expected, RunRecord } from './records.ts'
+import type { RunRecord } from './records.ts'
 import { pairKey, type Pair } from './selection.ts'
 
 // Test outcomes that mean the test did not run to its end, whatever its record says.
@@ -71,23 +71,4 @@ export function writeRefusals(runStatus: string, coverage: Coverage): string[] {
   if (coverage.unfinished.length > 0) refusals.push(plural(coverage.unfinished.length, 'test did not finish', 'tests did not finish'))
   if (coverage.harness.length > 0) refusals.push(plural(coverage.harness.length, 'harness error', 'harness errors'))
   return refusals
-}
-
-// The run's completion record. Projects and scenarios are what the run was asked to cover, in the
-// manifest's order, so a reader can tell a filtered or default-matrix run from a full one.
-export function completionRecord(expected: Expected, coverage: Coverage, runStatus: string, finishedAt: string): Completion {
-  const refusals = writeRefusals(runStatus, coverage)
-  return {
-    runId: expected.runId,
-    finishedAt,
-    matrix: expected.matrix,
-    scenarioFilter: expected.scenarioFilter,
-    mode: expected.mode,
-    runStatus,
-    projects: [...new Set(expected.pairs.map((p) => p.project))],
-    scenarios: [...new Set(expected.pairs.map((p) => p.scenario))],
-    covered: [...coverage.covered.values()].map(({ pair }) => ({ project: pair.project, scenario: pair.scenario })),
-    refusals,
-    complete: refusals.length === 0,
-  }
 }

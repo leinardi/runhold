@@ -28,7 +28,7 @@ code before assuming that a feature exists.
   migration; the `sqlx-prepare-check` hook fails a stale cache.
 - `web/src/api/types.gen.ts`. Run `make api-types` after editing `api/openapi.yaml`.
 - `web/src/components/ui/`, vendored shadcn-vue. Extend it by composition and variants only.
-- `.mk/{docker,help,password,pre-commit,web,rust,rust-release,image}.mk`,
+- `.mk/{docker,help,password,pre-commit,web,parity,rust,rust-release,image}.mk`,
   `.mk/.mk-common-version` and `scripts/bootstrap-mk-common.sh`. These come from
   `leinardi/make-common@v1`: refresh them with `make mk-common-update`, and port a change upstream.
 - The vendored skills in `skills-lock.json`. They are byte-exact upstream copies.
@@ -60,10 +60,8 @@ make lab-up                # deploy the lab scenarios on the local engine (lab-d
 make lab-run               # the dev stack on the lab
 make lab-docker-run        # the same in containers; DOCKER_RUN_{CONTROLLER,AGENT}_IMAGE
 make build                 # production: web-build, then dist/controller and dist/agent
+make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
 ```
-
-The demo-parity harness is disabled: it does not drive the restored prototype yet
-([Design export](docs/README.md#design-export)).
 
 ## Commit messages
 
@@ -165,4 +163,4 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
    the controller's.
 5. After a dependency change, run `make audit-deps`.
 6. Docs wrap at 100 columns.
-7. QA rounds are on demand, through the `qa-round` skill. Demo parity is disabled.
+7. Demo parity and QA rounds are on demand, through their skills.

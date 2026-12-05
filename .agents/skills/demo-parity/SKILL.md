@@ -1,12 +1,12 @@
 ---
 name: demo-parity
 description: >
-  Compare runhold's console prototype (docs/design_system/ui_kits/console/) with the Vue demo
-  (VITE_DEMO=1) and triage the differences: run make demo-parity, read the coverage table and the
+  Compare runhold's design prototype (docs/design_system/prototype/) with the Vue demo
+  (VITE_DEMO=1) and work through the differences: run make demo-parity, read the coverage table and the
   findings, reproduce one on both sides with playwright-cli, decide whether it belongs to the demo
   adapter, the Vue console or the prototype, then fix it or accept it with a reason. Use when the
   user asks to find or fix differences between the prototype and the demo, when editing
-  docs/design_system/ui_kits/console/**, web/src/demo/** or web/parity/**, or when a demo-parity
+  web/src/demo/** or web/parity/**, after a design sync, or when a demo-parity
   run or web/parity/coverage.test.ts fails. On demand: an ordinary console change does not need a
   parity run.
 ---
@@ -32,27 +32,27 @@ because the baseline is judged against what its own selection says ran.
 - **`harness: <side> <scenario> step <n>`**: a step could not reach its target, so nothing was
   compared. Fix `web/parity/drivers.ts` (side-specific locators) or the scenario. This is never
   something to accept.
-- **"difference(s) not in .parity-baseline"**: a new difference. Triage it (§3).
+- **"difference(s) not in .parity-baseline"**: a new difference. Classify it (§3).
 - **"baseline entries no longer found"**: fixed, or changed. If it was fixed on purpose, run
   `make demo-parity-update` with the same `SCENARIO`/`MATRIX`. If a fix changed one difference into
-  another, triage the new one.
+  another, classify the new one.
 - **The coverage table** says what was really compared. "Not checked" entries were outside this
   run's selection, and nothing is claimed about them.
 
 `make demo-parity-report` shows each test's screenshots, its heatmap, both raw accessibility
 snapshots and `findings.json`.
 
-## 3. Triage one difference
+## 3. Classify one difference
 
 1. Start both sides: `make demo-parity-servers` (run it in the background). The prototype is on
    port 5181, the Vue demo on 5180 (`PARITY_PROTO_PORT` and `PARITY_DEMO_PORT` move them).
 2. Reproduce with playwright-cli, one named session per side:
 
    ```bash
-   npm --prefix web exec --no -- playwright-cli -s=proto open http://127.0.0.1:5181/ui_kits/console/index.html
+   npm --prefix web exec --no -- playwright-cli -s=proto open http://127.0.0.1:5181/Main.dc.html
    npm --prefix web exec --no -- playwright-cli -s=vue open http://127.0.0.1:5180/
-   # The prototype has no URLs: navigate with a g-chord, both keys in one call.
-   npm --prefix web exec --no -- playwright-cli -s=proto run-code "async page => { await page.keyboard.press('g'); await page.keyboard.press('w') }"
+   # The prototype has no URLs: open a view through its Main board's startView prop.
+   npm --prefix web exec --no -- playwright-cli -s=proto run-code "async page => { await page.evaluate(() => window.__dcSetProps('Main', { startView: 'Workloads' })) }"
    npm --prefix web exec --no -- playwright-cli -s=vue goto http://127.0.0.1:5180/workloads
    npm --prefix web exec --no -- playwright-cli -s=proto find "jellyfin"
    npm --prefix web exec --no -- playwright-cli -s=vue screenshot
@@ -63,20 +63,23 @@ snapshots and `findings.json`.
    - **Adapter** (`web/src/demo/adapter/`): a `data.js` field translated wrongly or dropped.
    - **Vue**: the console renders the same data differently. Follow `design-system-guard` and,
      for pages, `vue-page-patterns`.
-   - **Prototype**: wrong or stale. This is a design decision, so ask the user before changing
-     `docs/design_system/`.
+   - **Prototype**: wrong or stale. `docs/design_system/` is never edited: write a note in
+     `docs/engineering/design-system-upstream.md` for the `design-sync` skill, and accept the
+     difference with a reason that names it.
    - **Intentional**: accept it.
 4. Fix it, rerun the scenario, then `make demo-parity-update` for the entries the fix removed.
 
 ## 4. Accepting
 
-To work through many differences, or accept any during triage, use `parity-triage`. It admits only
-what the user decided, per cluster, from a complete full-matrix run. Pending findings stay failing
-until then.
+Review many differences with the user grouped by cause; which side is right is their call. Pending
+findings stay failing until they are accepted.
 
 ```bash
-make demo-parity-accept SCENARIO=... REASON="why this difference is right"
+make demo-parity-accept MATRIX=full REASON="why these differences are right"
 ```
+
+- Accept reruns the matrix: compare every entry it adds with what was reviewed before committing
+  `.parity-baseline`. If it adds anything unreviewed, revert the file and show it to the user.
 
 - Only accept with a reason that would convince a reviewer. "Pre-existing" is not a reason for a new
   difference.
@@ -110,6 +113,5 @@ into parity:
    Settings sections and Resources tabs, never dialogs or states.
 3. Run `make demo-parity`, and `make demo-parity-full` after a token, theme, density or layout
    change.
-4. Triage what is new with `parity-triage`. A renamed label brings its differences back as pending
-   under new identities: confirm with the user that it is the same decision before
-   `snapshot --extend`.
+4. Classify what is new (§3). A renamed label brings its differences back under new identities: drop
+   the stale entries with `make demo-parity-update` and accept the new ones with the same reason.

@@ -103,8 +103,7 @@ repos:
         entry: npm --prefix web run test
         language: system
         pass_filenames: false
-        # Not parity/: its unit tests run by hand (npm run test:parity), and the harness is disabled
-        # (docs/README.md, Design export).
+        # Not parity/: its unit tests run with the harness (npm run test:parity, make demo-parity).
         files: ^web/src/(.*\.(vue|ts|tsx)|demo/data\.js)$
       # The binary is the exact version pinned in web/package.json, resolved by npm from
       # web/node_modules rather than taken off PATH: findings differ between fallow releases, so a
