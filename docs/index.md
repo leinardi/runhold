@@ -78,8 +78,8 @@ The screenshots come from the console's demo build, on fixture data. Open one to
 [![Nodes: health, disk, reclaimable space and agent connectivity](assets/screenshots/nodes-light.png#only-light)](assets/screenshots/nodes-light.png)
 [![Nodes: health, disk, reclaimable space and agent connectivity](assets/screenshots/nodes-dark.png#only-dark)](assets/screenshots/nodes-dark.png)
 
-[![Resources: networks, volumes, configs, secrets and images, with what is safe to remove](assets/screenshots/resources-light.png#only-light)](assets/screenshots/resources-light.png)
-[![Resources: networks, volumes, configs, secrets and images, with what is safe to remove](assets/screenshots/resources-dark.png#only-dark)](assets/screenshots/resources-dark.png)
+[![Resources, the Images tab: each image's update state, release and registry check](assets/screenshots/resources-light.png#only-light)](assets/screenshots/resources-light.png)
+[![Resources, the Images tab: each image's update state, release and registry check](assets/screenshots/resources-dark.png#only-dark)](assets/screenshots/resources-dark.png)
 
 [![Maintenance: the scheduled jobs and their last runs](assets/screenshots/maintenance-light.png#only-light)](assets/screenshots/maintenance-light.png)
 [![Maintenance: the scheduled jobs and their last runs](assets/screenshots/maintenance-dark.png#only-dark)](assets/screenshots/maintenance-dark.png)

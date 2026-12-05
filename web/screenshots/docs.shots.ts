@@ -18,7 +18,8 @@
  */
 
 // The screenshots the documentation site's homepage shows, each in the light and the dark theme: the
-// Dashboard (the hero), the Workloads list, a workload's detail page and Maintenance. The demo has
+// Dashboard (the hero), the Workloads list, a workload's detail page, Maintenance, Containers, Nodes
+// and the Images tab of Resources. The demo has
 // one static dataset (src/demo/data.js), so there is no scenario to choose; the clock is frozen on
 // the fixture's anchor, as in the parity harness, so relative times read as data.js writes them.
 // The theme is stored explicitly (useTheme's runhold.theme) and the colour scheme emulated to match.
@@ -115,8 +116,9 @@ for (const scheme of SCHEMES) {
   })
 
   test(`resources ${scheme}`, async ({ page }) => {
-    await open(page, scheme, 'resources')
+    await open(page, scheme, 'resources/images')
     await expect(page.getByRole('heading', { name: 'Resources', level: 1 })).toBeVisible()
+    await expect(page).toHaveURL(/\/resources\/images$/)
     await shoot(page, 'resources', scheme)
   })
 }

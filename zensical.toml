@@ -19,7 +19,6 @@ design_system/
 features/ui/
 features/technical-stack/
 features/roadmap.md
-images/
 """
 
 # The landing page stylesheet (as shipped) and the project's brand color.
