@@ -12,8 +12,9 @@ sqlx manages the schema, from `.sql` migrations embedded in the controller
 (`crates/runhold-controller/migrations/`) and applied at startup. The schema starts from one
 baseline migration, `0001_baseline.sql`. A database that carries goose's `goose_db_version` table,
 which a Go release wrote, is refused at startup; the fix is a fresh volume (difference 11;
-[decisions §15](technical-stack/decisions.md#15-single-migration-baseline-rust-port)). Forward
-migrations follow it:
+[decisions
+§15](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/decisions.md#15-single-migration-baseline-rust-port)).
+Forward migrations follow it:
 
 - `0002_image_check_failing_since.sql` adds `image_checks.failing_since`, Unix seconds: when a
   platform's current run of failed registry checks began. A failure after a success, or with no row
@@ -1170,6 +1171,6 @@ migrations reach, and runs none of them (difference 11), then its own forward mi
 ## Related
 
 - [Architecture](architecture.md)
-- [Technical decisions](technical-stack/decisions.md)
+- [Technical decisions](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/decisions.md)
 - [Security model](security.md)
 - [Wire protocol](wire-protocol.md)

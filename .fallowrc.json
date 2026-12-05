@@ -9,7 +9,8 @@
     "web/parity/*.parity.ts",
     "web/parity/reporter.ts",
     "web/parity/globalSetup.ts",
-    "web/parity/prototypeServer.ts"
+    "web/parity/prototypeServer.ts",
+    "web/screenshots/*.shots.ts"
   ],
   "ignorePatterns": [
     "docs/**",

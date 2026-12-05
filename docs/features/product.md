@@ -39,4 +39,4 @@ In practical terms:
 
 - [Guiding principles](principles.md)
 - [Supported environments](environments.md)
-- [Roadmap](roadmap.md)
+- [Roadmap](https://github.com/leinardi/runhold/blob/main/docs/features/roadmap.md)

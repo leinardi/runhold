@@ -38,7 +38,9 @@ Required:
 
 Cron expressions are the standard 5 fields and the `@` aliases; `@every` and the `CRON_TZ=` and
 `TZ=` prefixes are refused, and the zone is `maintenance.timezone`. The dialect is specified in
-[Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+[Backend Design §
+Scheduler](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/backend.md#scheduler)
+(difference 4).
 
 Around a half-hour DST shift, such as `Australia/Lord_Howe`'s, a schedule fires on every day its
 expression names, so no maintenance run is silently lost (difference 28).
@@ -257,7 +259,7 @@ Estimated reclaimed space: at least 4.7 GB
 
 The estimate is a floor: an image counts only the bytes no other image shares, and the build
 cache only what is neither shared nor in use, so a layer shared only by images the prune removes is
-freed but not counted ([Nodes — Prune preview](ui/nodes.md)).
+freed but not counted ([Nodes — Prune preview](https://github.com/leinardi/runhold/blob/main/docs/features/ui/nodes.md)).
 
 Requirements:
 

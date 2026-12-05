@@ -132,10 +132,11 @@ terminal:
 not offer STARTTLS is refused; on, the channel sends to it in plain text, for a relay on a trusted
 network (difference 35, see [Notification Channels](notifications.md#notification-channels)).
 
-The `maintenance.*.schedule` values are read as standard 5-field cron with the `@` aliases;
-`@every` and a `CRON_TZ=` or `TZ=` prefix are refused as config problems, since
-`maintenance.timezone` sets the zone. The dialect is specified in
-[Backend Design § Scheduler](technical-stack/backend.md#scheduler) (difference 4).
+The `maintenance.*.schedule` values are read as standard 5-field cron with the `@` aliases; `@every`
+and a `CRON_TZ=` or `TZ=` prefix are refused as config problems, since `maintenance.timezone` sets
+the zone. The dialect is specified in [Backend Design §
+Scheduler](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/backend.md#scheduler)
+(difference 4).
 
 `terminal.enabled`, `terminal.default_shells`, `terminal.max_idle`, `terminal.max_session_lifetime`
 and the three session limits are enforced. `require_reauth` and `record_metadata` remain
@@ -550,7 +551,7 @@ telemetry:
 
 These are what `GET /api/problems` judges each agent's reading against; the console never compares a
 percentage itself, so retuning a threshold moves every surface at once. See
-[UI — Dashboard](ui/dashboard.md).
+[UI — Dashboard](https://github.com/leinardi/runhold/blob/main/docs/features/ui/dashboard.md).
 
 ### 13.7 Secrets
 

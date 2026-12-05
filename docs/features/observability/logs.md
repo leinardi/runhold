@@ -19,7 +19,7 @@ Required features:
 - Download logs if practical.
 - Show the lines oldest first or newest first. The order is display-only and never restarts the
   stream; the toggle, the live edge it moves and the header suffix are specified in
-  [Panels and overlays — Logs Tab](../ui/panels-and-overlays.md#logs-tab).
+  [Panels and overlays — Logs Tab](https://github.com/leinardi/runhold/blob/main/docs/features/ui/panels-and-overlays.md#logs-tab).
 
 Current browser streaming flow:
 

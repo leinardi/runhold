@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.parity.json",
+  "include": ["screenshots/**/*.ts", "playwright.screenshots.config.ts"]
+}

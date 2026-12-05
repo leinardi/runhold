@@ -1,0 +1,26 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Runhold">
+
+    <path d="M10.5 7 L7 7 L7 25 L10.5 25" fill="none" stroke="#5B6675" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M21.5 7 L25 7 L25 25 L21.5 25" fill="none" stroke="#5B6675" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+
+    <rect x="12" y="12" width="8" height="8" rx="2" fill="#36CFC4"></rect>
+</svg>

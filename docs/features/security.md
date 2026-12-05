@@ -25,8 +25,9 @@ and the agent never links SQLite, the axum HTTP server, reqwest or the mail clie
 uses a plain hyper client). clippy bans, in the product crates, wall-clock reads outside the
 injected clock, filesystem writes (the agent's state file excepted) and spawning processes (the
 agent's Compose CLI excepted), and, in the Docker crate, the SDK's mutating calls, each allowed only
-in one reviewed operation. The Rust implementation's
-[lint boundary](technical-stack/rust.md#lint-boundary) lists the rules and their checks.
+in one reviewed operation. The Rust implementation's [lint
+boundary](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/rust.md#lint-boundary)
+lists the rules and their checks.
 
 ### 5.2 Authentication
 
@@ -252,7 +253,7 @@ next request. A route that reads its body has 30 s to read it; a route that does
 never waits for it. A response is bounded by a 30 s write stall: a connection is closed only when no
 byte has left for 30 s, so a slow but steady response, such as a large Activity export, is not cut.
 These limits change no status code (difference 7 of the
-[port record](technical-stack/rust.md#intended-differences-from-go)).
+[port record](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/rust.md#intended-differences-from-go)).
 
 Response header names are written in lower case, as HTTP/1.1 allows; a handler panic answers `500`
 with no body, with the panic output on stderr; and a request still running when shutdown's HTTP

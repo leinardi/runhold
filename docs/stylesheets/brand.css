@@ -1,0 +1,25 @@
+/*
+ * Runhold's teal, from the console's design tokens (web/src/styles/tokens.css): the light theme's
+ * --primary-active, oklch(0.55 0.105 207), for links and buttons on the light scheme (the light
+ * --primary, teal-7, is too light for text on white), and the dark theme's --primary, teal-5,
+ * oklch(0.78 0.120 197), on the dark one. Checked with: docstool contrast #008290 --slate #3acfd2
+ * This file is the only one a project edits; home.css and home.html stay as shipped.
+ */
+
+:root > * {
+  --md-primary-fg-color: #008290;
+  --md-primary-fg-color--light: #008290;
+  --md-primary-fg-color--dark: #008290;
+  --md-accent-fg-color: #008290;
+  --md-typeset-a-color: #008290;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #3acfd2;
+  --md-primary-fg-color--light: #3acfd2;
+  --md-primary-fg-color--dark: #3acfd2;
+  --md-primary-bg-color: #0b0c0f;
+  --md-accent-fg-color: #3acfd2;
+  --md-accent-bg-color: #0b0c0f;
+  --md-typeset-a-color: #3acfd2;
+}

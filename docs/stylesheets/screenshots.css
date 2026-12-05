@@ -1,0 +1,13 @@
+/*
+ * The homepage's Screenshots grid (docs/index.md). The screenshots are whole pages of different
+ * heights (make docs-screenshots); the grid shows each from the top in the same 16:9 frame, the
+ * shots' viewport, so that the row lines up, and the link opens the whole page.
+ */
+
+.md-typeset .screenshots img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 0.4rem;
+}

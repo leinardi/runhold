@@ -333,7 +333,7 @@ Required:
 - Registry interaction goes through Runhold's own registry API client (on reqwest, with rustls),
   wrapped by its throttle, per-host 429 backoff and error classes, never by shelling out and
   scraping output
-  ([decisions §8](technical-stack/decisions.md#8-registry-client-v02--runholds-own-on-reqwest)).
+  ([decisions §8](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/decisions.md#8-registry-client-v02--runholds-own-on-reqwest)).
 - This is already the design; it is recorded here because the failure mode is silent, plausible,
   and produces confidently wrong results rather than an error.
 

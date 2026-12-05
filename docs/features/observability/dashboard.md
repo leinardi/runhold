@@ -3,7 +3,7 @@
 [Feature index](../README.md) / [Observability](README.md) / Dashboard
 
 This page documents the **data fields and data sources** for the dashboard view.
-For layout and UX, see [UI / Dashboard](../ui/dashboard.md).
+For layout and UX, see [UI / Dashboard](https://github.com/leinardi/runhold/blob/main/docs/features/ui/dashboard.md).
 
 ## Inventory strip fields
 

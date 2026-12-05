@@ -40,3 +40,7 @@ runhold.db-wal
 !.claude/settings.json
 !.claude/skills
 /target/
+
+# The documentation site: the docs project venv and a local build (make docs-build)
+tools/docs/.venv/
+/site/

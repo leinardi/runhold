@@ -1339,4 +1339,4 @@ The agent reads the close reason, logs it at `error`, and reconnects on its norm
 - [Architecture](architecture.md)
 - [Security model](security.md)
 - [Data model](data-model.md)
-- [Technical decisions](technical-stack/decisions.md)
+- [Technical decisions](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/decisions.md)

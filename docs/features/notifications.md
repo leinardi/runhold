@@ -67,7 +67,7 @@ The email channel requires TLS. A server that does not offer STARTTLS is refused
 greeting, before any password, address or message is sent, unless
 `notifications.channels.email.allow_plaintext: true` opts in, for a relay on a trusted network;
 even then the password goes in plain text only to a localhost name (difference 35 in the
-[port record](technical-stack/rust.md#intended-differences-from-go)).
+[port record](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/rust.md#intended-differences-from-go)).
 
 ## Notification Philosophy
 
@@ -171,4 +171,4 @@ secret-file failure carries the HTTP client's, SMTP client's or operating system
 
 - [Maintenance run reports](maintenance.md)
 - [Security and auditability](security.md)
-- [UI structure](ui/README.md)
+- [UI structure](https://github.com/leinardi/runhold/blob/main/docs/features/ui/README.md)

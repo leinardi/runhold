@@ -4,7 +4,7 @@
 
 **Scope:** `observability/` documents the **data model and field schemas** for each resource view —
 what fields exist, what they mean, and what they come from. It does not prescribe UI layout,
-navigation, or actions; those belong in [`ui/`](../ui/README.md).
+navigation, or actions; those belong in [`ui/`](https://github.com/leinardi/runhold/blob/main/docs/features/ui/README.md).
 
 ## Sections
 

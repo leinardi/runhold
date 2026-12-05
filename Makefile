@@ -26,10 +26,14 @@ MK_COMMON_DIR := $(REPO_ROOT)/.mk
 
 # Shared snippets coming from make-common
 MK_COMMON_FILES := docker.mk help.mk password.mk pre-commit.mk web.mk parity.mk rust.mk \
-                   rust-release.mk image.mk
+                   rust-release.mk image.mk zensical.mk
+
+# zensical.mk in uv mode: the docs site's Zensical from tools/docs/uv.lock, run through uv
+# (make docs-build, make docs-serve); set before the include below
+DOCS_UV_PROJECT := tools/docs
 
 # Repo-local snippets that are NOT in make-common
-MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlx.mk run.mk verify.mk clean.mk lab.mk
+MK_LOCAL_FILES := docker-run.mk idle-measure.mk integration-test.mk image-test.mk release.mk audit-deps.mk sqlx.mk run.mk verify.mk clean.mk lab.mk screenshots.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 

@@ -19,7 +19,7 @@ Local Docker Engine socket
 ```
 
 For transports, deployment topologies, and the agent API surface, see [Implementation
-architecture](technical-stack/architecture.md).
+architecture](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/architecture.md).
 
 ### 4.2 Controller
 
@@ -72,8 +72,9 @@ To make Runhold useful beyond one specific homelab topology, support at least tw
 
 #### 4.5.1 Direct Mode
 
-Not implemented: a future option ([decisions §3](technical-stack/decisions.md)). Today every agent
-dials the controller (§4.5.2), and no agent listens on a port.
+Not implemented: a future option ([decisions
+§3](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/decisions.md)).
+Today every agent dials the controller (§4.5.2), and no agent listens on a port.
 
 The controller connects directly to agents over a private network.
 
@@ -96,7 +97,8 @@ Good for:
 
 Implemented as a persistent authenticated WebSocket channel (`/api/agents/connect`, agent token
 auth; no ConnectRPC, no mTLS). See [Implementation
-architecture](technical-stack/architecture.md) for transport details.
+architecture](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/architecture.md)
+for transport details.
 
 ### 4.6 Database
 
@@ -157,7 +159,7 @@ recommended layout deploys the agent globally.
 | Swarm cluster reads / service mutate (e.g. `service update`, `node ls`) | Manager-side agent | An agent running on a manager node; the controller has no Docker client. |
 | Node-local reads (logs, inspect, image list, disk usage) | Agent on the owning node | Always routed to the agent on that specific node, regardless of Swarm role. |
 | Node-local mutations (terminal, prune, container restart/remove) | Agent on the owning node | Same as above; never executed remotely by a manager agent. |
-| No manager reachable | — | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](ui/error-empty-loading-states.md). |
+| No manager reachable | — | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](https://github.com/leinardi/runhold/blob/main/docs/features/ui/error-empty-loading-states.md). |
 
 Required deployment constraint: at least one agent must run on a manager node (a global agent
 satisfies it). See [Deployment example](deployment-example.md) for the annotated stack.
@@ -165,6 +167,6 @@ satisfies it). See [Deployment example](deployment-example.md) for the annotated
 ## Related
 
 - [Security model](security.md)
-- [Implementation architecture](technical-stack/architecture.md)
+- [Implementation architecture](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/architecture.md)
 - [Controller and agent deployment example](deployment-example.md)
-- [Technical stack](technical-stack/README.md)
+- [Technical stack](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/README.md)

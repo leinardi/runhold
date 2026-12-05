@@ -19,7 +19,7 @@ Show:
 - Networks visible on node.
 - Volumes visible on node.
 - Last agent heartbeat. For the Online/Degraded/Offline matrix and the actions each state disables,
-  see [Nodes — Agent status](../ui/nodes.md#agent-status).
+  see [Nodes — Agent status](https://github.com/leinardi/runhold/blob/main/docs/features/ui/nodes.md#agent-status).
 - Last prune result.
 
 Actions:
