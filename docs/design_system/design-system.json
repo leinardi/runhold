@@ -26,9 +26,9 @@
     "Other"
   ],
   "lastChange": {
-    "at": "2026-12-05T10:00:00+01:00",
+    "at": "2026-12-05T23:30:00+01:00",
     "by": "Roberto",
-    "note": "Modal and shell tokens in use (--modal-w, --modal-icon); a container badge reads its exit (containerStatusOf: exit 0 Complete); run times in the viewer zone (LocalStamp); cadences name the schedule zone; container-backed cards act on a sole container",
+    "note": "Images table fits at 1440 with one-line pills: UpdateBadge compact (range to tooltip, Auth failed), ReleasePill names the kind, one Running / remote digest column, text wraps (QA-134)",
     "via": "Claude"
   },
   "layout": "files",
