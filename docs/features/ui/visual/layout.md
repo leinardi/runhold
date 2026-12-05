@@ -1,9 +1,10 @@
 # Runhold Layout — Visual Contracts
 
-Visual specification for the app shell, named layout grids, breakpoints, and
-reflow rules. Behavioral rules (navigation items, attention counts, topbar
-contract) live in [navigation.md](../navigation.md) and
-[viewports.md](../viewports.md).
+The app shell, the runtime panel's look, the named grids, the card anatomy, tables, breakpoints,
+radii, elevation and blur are the design snapshot's
+[layout.md](../../../design_system/docs/components/layout.md) ([foundations.md](foundations.md)).
+This page keeps what the spec owns. Behavioral rules (navigation items, attention counts, topbar
+contract) live in [navigation.md](../navigation.md) and [viewports.md](../viewports.md).
 
 Implementation:
 
@@ -15,194 +16,85 @@ Implementation:
 
 ## App shell
 
-The shell is a two-column CSS grid: a **236px fixed sidebar** and the main
-content column.
+The snapshot's [App shell](../../../design_system/docs/components/layout.md#app-shell).
 
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│ 236px sidebar   │ health | search/palette | refresh | theme | user│
-├─────────────────┼──────────────────────────────────────────────── │
-│  [logo]         │ Agent-offline banner (when applicable)         │
-│                 ├────────────────────────────────────────────────┤
-│  Dashboard      │ Main content (.content — 24px padding)         │
-│  Workloads      │                                                │
-│  Containers     │ Resource list / detail / workbench             │
-│  Resources      │                                                │
-│  Nodes          │                                                │
-│  Maintenance    │                                                │
-│  Activity       │                                                │
-│  Settings       │                                                │
-│                 │                                                │
-│  [kb hint]      │                                                │
-└─────────────────┴────────────────────────────────────────────────┘
-```
-
-Sidebar contents (top → bottom):
-
-1. Logo + wordmark — `Run` in `--fg`, `hold` in `--primary`, IBM Plex Sans 600.
-2. Vertical nav list — 8 items, `role="navigation"`, labelled `Main`.
-3. Keyboard shortcut hint pinned at bottom.
-
-Topbar holds five elements: controller health indicator, search/palette trigger, refresh, quick
-theme cycle, user chip. See [navigation.md — Top Bar](../navigation.md#top-bar).
-
-The agent-offline banner renders **below** the topbar, full-width over the
-content column. See [states.md — Agent offline](states.md#agent-offline).
-
-Page content scrolls inside `.content` with **24px padding** on all sides (→
-14px, `--space-3-5`, at ≤ 768 px).
+- The vertical nav list has 8 items, `role="navigation"`, labelled `Main`.
+- The topbar holds five elements: controller health indicator, search/palette trigger, refresh,
+  quick theme cycle, user chip. See [navigation.md — Top Bar](../navigation.md#top-bar).
+- The agent-offline banner: [states.md — Agent offline](states.md#agent-offline).
 
 ## Runtime panel (`.rpanel`)
 
-The logs / terminal / inspect / consumers surface is a **bottom dock inside the
-content column**, not a side drawer: `.shell__body` wraps `.shell__page` (top
-bar, banners and content) + `.rpanel`, and with a panel open `.shell__page`
-scrolls instead of the document. It has no padding of its own, so the top bar and
-the detail band stick to its top edge as they stick to the window's.
-
-```text
-┌─────────────────┬────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar (sticky; the detail band covers it)    │
-│                 ├────────────────────────────────────────────────┤
-│                 │ Banners + content — full width, scrolls, live  │
-│                 ├═══════ drag handle (row-resize) ═══════════════┤
-│                 │ .rpanel — header (tabs right) + tab body       │
-└─────────────────┴────────────────────────────────────────────────┘
-```
-
-| Property | Value |
-| --- | --- |
-| Surface / border | `--surface-1`, 1px `--border-default` top |
-| Default height | 380px (remembered per session) |
-| Min panel / min page above | 200px / 240px |
-| Auto full screen below | 440px of workspace height, always ≤ 768px |
-| Full screen | `position: fixed; inset: 0`, `--z-overlay` |
-| Scrim | none — it pushes, it does not cover |
-
-The handle is the 11px strip straddling the top edge: a 3px `--primary` rule on
-hover/drag, a 36px `--border-strong` grip at rest. `.drawer-h` is a
-`container-type: inline-size` header — title/sub-line ellipsize, and the reason
-chip, sub-line and lead icon drop out in that order as the panel narrows, so the
-controls cluster never leaves the edge. Behavioral spec:
+The snapshot's [Runtime
+panel](../../../design_system/docs/components/layout.md#runtime-panel-rpanel). Its geometry is
+behaviour: a 380px default height remembered per session, a 200px minimum panel with 240px of page
+above it, and full screen below 440px of workspace height and always at ≤ 768 px. Behavioral spec:
 [panels-and-overlays.md](../panels-and-overlays.md#runtime-panel-bottom-dock).
 
 ## Named layout grids
 
-| Grid | Desktop columns | At ≤ 1024 px |
-| --- | --- | --- |
-| `.wd-grid` (Workload, Container and Job Detail) | 12 columns; each section spans some | Single column |
-| `.detail-grid` (Node Detail) | `1fr 320px` | Single column |
-| `.settings-grid` | `232px 1fr` | Single column; left rail becomes a horizontally-wrapping row of buttons |
-| `.nd-grid` (Node Detail summary tiles) | 5 columns | 2 columns |
-| `.cardgrid` (Workloads, Containers, Nodes) | `repeat(auto-fill, minmax(min(340px, 100%), 1fr))` | Breakpoint-free reflow |
-
-`.wd-grid` is the canonical resource detail layout: a 12-column grid of titled
-sections. Node Detail keeps `.detail-grid`, a main column and a 320px right
-sidebar. See
-[philosophy.md — Resource Detail Pattern](../philosophy.md#resource-detail-pattern).
+The snapshot's [Named layout
+grids](../../../design_system/docs/components/layout.md#named-layout-grids). See [philosophy.md —
+Resource Detail Pattern](../philosophy.md#resource-detail-pattern).
 
 ## Workload card (`.wcard`) anatomy
 
-Card grid items replace table rows on the primary lists. `.wcard` layout:
+The snapshot's [Workload card
+anatomy](../../../design_system/docs/components/layout.md#workload-card-wcard-anatomy).
 
-```text
-┌──────────────────────────────────────────────────┐
-│  [icon tile]  Name                  [Type chip]  │
-│               replicas · CPU sub-line            │
-├──────────────────────────────────────────────────┤
-│  [StatusBadge]  [stale?]  [ConditionBadge…]          │
-├──────────────────────────────────────────────────┤
-│  Image  ████████████████████  (monospace)        │
-│  Update  [badge]                                 │
-│  Node(s)  [chip][chip]                           │
-├──────────────────────────────────────────────────┤
-│  [Logs]  [Restart]  ⋯  [Refresh digest →]        │
-└──────────────────────────────────────────────────┘
-```
-
-Token details: `--surface-2` background, `1px --border-subtle`, `--radius-lg`,
-no shadow at rest. Hover: `--surface-1` background, cursor `pointer`, 1px
-`--border-default`, `--shadow-sm`. No coloured left-border accent. No glow.
-
-The workload name is the primary identifier: the project before it is recessive, and
-is cut before the name is. A card's position in the grid agrees with the badges it
-shows ([workloads.md § Attention tiers](../workloads.md#attention-tiers)).
+The workload name is the primary identifier: the project before it is recessive, and is cut before
+the name is. A card's position in the grid agrees with the badges it shows
+([workloads.md § Attention tiers](../workloads.md#attention-tiers)).
 
 ## Tables (`.tbl`)
 
-Hairline row separators (`1px --border-subtle`), tabular-num columns, sticky
-`<thead>`, no zebra striping (calm), right-aligned numeric columns. The
-implementation is `web/src/styles/tables.css`; cell padding
-consumes `--density-cell-padding-y`, and row hover/pointer is **opt-in** via
-`.rowlink` so the affordance always matches behaviour.
+The snapshot's [Tables](../../../design_system/docs/components/layout.md#tables-tbl). Row hover and
+pointer are **opt-in** via `.rowlink`, so the affordance always matches behaviour.
 
-Every `<td>` must carry a `data-label` attribute for the `.tbl.flip` mobile
-pattern: it is what the reflowed card renders in place of the column header the
-pattern hides. Two kinds of cell are exempt, because neither holds data about
-the row — a cell that carries only the row's own affordances (a jump link, an
-expand chevron), and a `colspan` cell (an empty state, an expanded detail
-panel). An action column carries its label and the `.col-actions` class, which
-groups the buttons to the right and suppresses the printed label.
+Every `<td>` must carry a `data-label` attribute for the `.tbl.flip` mobile pattern: it is what the
+reflowed card renders in place of the column header the pattern hides. Two kinds of cell are exempt,
+because neither holds data about the row — a cell that carries only the row's own affordances (a
+jump link, an expand chevron), and a `colspan` cell (an empty state, an expanded detail panel). An
+action column carries its label and the `.col-actions` class, which groups the buttons to the right
+and suppresses the printed label.
 
 ### Sortable header (`.th-sort`)
 
-The whole `th` content is one button; `aria-sort` lives on the `th`. Unsorted
-columns keep a faint `arrow-up-down` glyph visible and strengthen it on
-hover/focus; the active sort glyph is the only `--primary` element in the header. Cycle: unsorted →
-ascending → descending → unsorted.
+The whole `th` content is one button; `aria-sort` lives on the `th`. Cycle: unsorted → ascending →
+descending → unsorted. Its look is the snapshot's [Sortable
+header](../../../design_system/docs/components/layout.md#sortable-header-th-sort).
 
 ### Pagination (`.pager`)
 
-Bounded result sets page with a mono tabular range label (`1–50 of 1,204`) +
-prev/next `.iconact` controls. Log-style streams use `.pager.stream`: a
-centered *Load older* ghost button grows the list (rows are never replaced),
-loading shows the slim `.progress-top` bar — never a spinner — and the end of
-the stream is an explicit `.pg-end` “Beginning of log” marker.
+Bounded result sets page with a range label (`1–50 of 1,204`) and prev/next controls. Log-style
+streams grow the list with *Load older* (rows are never replaced), loading shows the slim progress
+bar — never a spinner — and the end of the stream is an explicit “Beginning of log” marker. Its look
+is the snapshot's [Pagination](../../../design_system/docs/components/layout.md#pagination-pager).
 
 ### Timestamps (`.reltime` / `.tz-badge`)
 
-`RelTime` renders the relative form in mono with the absolute form, in the
-viewer's zone, in `title=` and a machine-readable `<time datetime>`. It is the one
-implementation of that pair. A `.tz-badge` (“UTC”) sits beside timestamps that are UTC
-at their source: the log toolbar. See
+`RelTime` renders the relative form with the absolute form, in the viewer's zone, in `title=` and a
+machine-readable `<time datetime>`. It is the one implementation of that pair. A `.tz-badge`
+(“UTC”) sits beside timestamps that are UTC at their source: the log toolbar. See
 [Timestamp precision rules](../activity-settings.md#timestamp-precision-rules).
 
 ### Disabled action tooltips in a table
 
-In a right-hand Actions column the reason tooltip anchors to the control's right edge
-and opens leftward (`.tip-end`). Centred, it would overshoot the table's scroll
-container and add an empty horizontal scroll.
+In a right-hand Actions column the reason tooltip opens leftward, so it never overshoots the table's
+scroll container: the snapshot's [Disabled with a
+reason](../../../design_system/docs/components/states.md#disabled-with-a-reason-blockedbtn).
 
 ## Tables → Cards (`.tbl.flip`)
 
-Activates at ≤ 768 px for Resources tables, Maintenance recent runs, and
-detail-view instance/task tables. At ≤ 768 px:
-
-- `<thead>` hidden (accessible SR-only text).
-- `<tbody>` and `<tr>` become `display: block`.
-- Each `<td>` becomes a flex row; `data-label` renders as a `::before`
-  pseudo-element, creating a stacked key:value card per row.
-
-Card-grid views (Workloads, Containers, Nodes) do **not** use `.tbl.flip` —
-they reflow naturally via CSS grid `auto-fill`.
+The snapshot's [Tables →
+Cards](../../../design_system/docs/components/layout.md#tables--cards-tblflip). The header stays
+available to screen readers.
 
 ## Breakpoints
 
-Desktop is the implicit default (no media query). Two override breakpoints:
-
-| Viewport | Trigger | Key changes |
-| --- | --- | --- |
-| Desktop | default | 236px sidebar, multi-column grids, dense tables |
-| Tablet | ≤ 1024 px | Sidebar → 60px icon rail; `.wd-grid` / `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 5→2 cols |
-| Mobile | ≤ 768 px | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 14px |
-
-Sidebar reflow:
-
-- **Desktop:** 236px, logo, nav labels, keyboard hint.
-- **Tablet (≤ 1024 px):** 60px icon rail; labels, wordmark, hint hidden; badge repositions to icon
-  top-right.
-- **Mobile (≤ 768 px):** off-canvas (`translateX(-100%)`); hamburger in topbar; nav items 44px tall
-  with labels.
+The snapshot's [Breakpoints](../../../design_system/docs/components/layout.md#breakpoints); the two
+page breakpoints are [viewports.md](../viewports.md#breakpoints)'s. At ≤ 768 px the phone navigation
+items are 44px tall.
 
 ## Alert dialogs
 
@@ -225,20 +117,18 @@ header (`.mh`: verb icon · question title · body) → preflight (`Used by` / `
 `Last seen used` / [diff] / `What will happen` / `Blocked?` / [override]) → steps → note →
 scope strip → footer ([hint] · Cancel · confirm).
 
-Visual contract:
+The dialog's look — sizes, surfaces, the phone bottom sheet — is the snapshot's [Alert
+dialogs](../../../design_system/docs/components/layout.md#alert-dialogs). What the spec owns:
 
-- Desktop: centred, 452px (`.wide` 540px), `--surface-2`, `--shadow-pop`, `--radius-xl`;
-  scrolls internally past `100vh − --space-8` with the footer sticky.
-- Phone (≤ 768 px): bottom sheet, full width, top corners `--radius-xl`, preflight rows stack,
-  footer pinned with full-width buttons so the confirm is never truncated.
-- Danger tone: `role="alertdialog"`, `--danger` icon tile, `danger-solid` confirm, **initial focus
-  on Cancel**. Primary tone: `role="dialog"`, focus on the confirm.
-- Blocked: verdict row in `--danger-bg` / `--danger-fg` with a remedy line; confirm stays focusable
-  (`aria-disabled`) and `.mf-hint` says why. An override is an explicit, audited checkbox inside
-  the preflight — ticking it flips the verdict to "Overridden". The override lifts a protect
-  label only: a hard block (removal unsupported, safety unknown) is never overridable, so a dialog
-  carrying one offers no override at all, protected or not. A decided "in use" never reaches the
-  dialog — it blocks at the button tooltip.
+- Phone (≤ 768 px): the confirm is never truncated; the footer stays pinned with full-width buttons.
+- Danger tone: `role="alertdialog"`, **initial focus on Cancel**. Primary tone: `role="dialog"`,
+  focus on the confirm.
+- Blocked: a verdict row with a remedy line; the confirm stays focusable (`aria-disabled`) and
+  `.mf-hint` says why. An override is an explicit, audited checkbox inside the preflight — ticking
+  it flips the verdict to "Overridden". The override lifts a protect label only: a hard block
+  (removal unsupported, safety unknown) is never overridable, so a dialog carrying one offers no
+  override at all, protected or not. A decided "in use" never reaches the dialog — it blocks at the
+  button tooltip.
 - Dismissal: a scrim click cancels, for every variant, and Esc belongs to the dialog — it cancels
   the dialog and reaches nothing behind it (the runtime panel, page shortcuts).
 
@@ -262,36 +152,17 @@ for the behavioral requirements.
 
 ## Corner radii
 
-| Element | Radius token | px |
-| --- | --- | --- |
-| Buttons, inputs | `--radius-md` | 7 |
-| Cards, panels | `--radius-lg` | 10 |
-| Large containers, modals | `--radius-xl` | 14 |
-| Type chips, release badges | `--radius-xs` | 3 |
-| Pills and every other badge | `--radius-full` | 9999 |
+The snapshot's [Corner radii](../../../design_system/docs/components/layout.md#corner-radii).
 
 ## Shadows / elevation
 
-Dark mode elevation reads primarily through **surface lightness steps**, not
-shadows. Shadows accent elevated surfaces:
-
-| Context | Token |
-| --- | --- |
-| Cards, on hover | `--shadow-sm` |
-| Toasts, reason tooltips | `--shadow-md` |
-| Modals, menus, popovers, command palette | `--shadow-pop` |
-
-Light mode uses soft, low-alpha cool shadows; borders remain present.
+The snapshot's [Shadows /
+elevation](../../../design_system/docs/components/layout.md#shadows--elevation).
 
 ## Transparency and blur
 
-Used sparingly:
-
-- Modal scrim: dark, ~55% black (`--scrim`).
-- Topbar and sticky detail band: subtle `backdrop-filter: blur(8px)`.
-- Modal scrim also gets a subtle backdrop blur.
-- Low-alpha tints for status backgrounds (badge soft-bg tokens).
-- No frosted glass for decoration.
+The snapshot's [Transparency and
+blur](../../../design_system/docs/components/layout.md#transparency-and-blur).
 
 ---
 

@@ -38,7 +38,7 @@ Read the relevant files from this list before writing any code or docs change.
 | --- | --- | --- |
 | Design tokens | `docs/design_system/tokens.json` (`tokens.css` is generated from it), `colors_and_type.css`, `tokens.md` | Every design token's value and meaning: color, type, spacing, radii, motion, z-index |
 | App tokens (runtime) | `web/src/styles/tokens.css` | The app's stylesheet: every design token with the design's value (the `design snapshot` hook compares them per theme and density), the app-only tokens `scripts/design-import.mjs` names, and the shadcn-vue bridge (section 7 of the file) |
-| Token spec (names + tables) | `docs/features/ui/visual/tokens.md` | Semantic token vocabulary, grouped tables |
+| Token spec | `docs/features/ui/visual/tokens.md` | Pointers to the snapshot's `tokens.md` sections, the app-only operational aliases, and the token rules that are behaviour |
 | Component contracts | `docs/design_system/components/<Name>/` (`README.md`, `*.d.ts`, `preview.html`), `components/src/*.jsx`, `components/styles/*.css`, `docs/design_system/docs/components/*.md` | Each component's look, props and variants; read for reference, never copied |
 | Visual contracts | `docs/features/ui/visual/` | `foundations.md`, `badges.md`, `iconography.md`, `layout.md`, `states.md` |
 | Visual + interaction reference | the prototype | How each screen and state looks and moves |

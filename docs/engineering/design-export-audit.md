@@ -580,3 +580,90 @@ Where the export contradicted itself, a newer page or the shipped console, the o
 | layout.md, viewports.md | Columns of .nd-grid | [layout.md § Named layout grids](../features/ui/visual/layout.md#named-layout-grids); [viewports.md § Detail and Settings Grids](../features/ui/viewports.md#detail-and-settings-grids); [nodes.md § Node Detail](../features/ui/nodes.md#node-detail) — decision 4 |
 | activity-settings.md § Agents | Heartbeat threshold | [activity-settings.md § Agents](../features/ui/activity-settings.md#agents) — decision 30 |
 | frontend.md § Terminal UI | What End session does | [frontend.md § Terminal UI](../features/technical-stack/frontend.md#terminal-ui); [terminal.md § Ending a session](../features/observability/terminal.md#ending-a-session) — decision 31 |
+
+## Visual rules moved to the design snapshot
+
+The six `docs/features/ui/visual/` pages kept behaviour, copy and accessibility, and gave how the
+console looks to the snapshot (2026-12-05), each section pointing at its home there. A rule left
+only where the snapshot says the same thing.
+
+| Where | Rule | Home |
+| --- | --- | --- |
+| foundations.md intro | aesthetic paragraph | [README.md § Visual foundations](../design_system/README.md#visual-foundations) |
+| foundations.md § Themes | the section | [README.md § Theme](../design_system/README.md#theme) |
+| foundations.md § Backgrounds | the section | [README.md § Backgrounds](../design_system/README.md#backgrounds) |
+| foundations.md § Colour | the section | [README.md § Color](../design_system/README.md#color) |
+| foundations.md § Type | the section | [README.md § Type](../design_system/README.md#type) |
+| foundations.md § Spacing | the section | [README.md § Spacing and layout](../design_system/README.md#spacing-and-layout) |
+| foundations.md § Motion | the section | [README.md § Motion](../design_system/README.md#motion) |
+| foundations.md § Interaction states | Hover; Press; Selected; Disabled; Destructive | [README.md § Interaction states](../design_system/README.md#interaction-states) |
+| tokens.md intro | Theme switching callout | [tokens.md](../design_system/tokens.md) |
+| tokens.md § Surface tokens | the section | [tokens.md § Surface tokens](../design_system/tokens.md#surface-tokens) |
+| tokens.md § Text tokens | the section | [tokens.md § Text tokens](../design_system/tokens.md#text-tokens) |
+| tokens.md § Status tokens | the section | [tokens.md § Status tokens](../design_system/tokens.md#status-tokens) |
+| tokens.md § Action tokens | the section | [tokens.md § Action tokens](../design_system/tokens.md#action-tokens) |
+| tokens.md § Border tokens | the section | [tokens.md § Border tokens](../design_system/tokens.md#border-tokens) |
+| tokens.md § Focus token | table; prose | [tokens.md § Focus token](../design_system/tokens.md#focus-token) |
+| tokens.md § Operational tokens | Agent offline callout | [tokens.md § Operational tokens](../design_system/tokens.md#operational-tokens) |
+| tokens.md § Density tokens | table; prose | [tokens.md § Density tokens](../design_system/tokens.md#density-tokens) |
+| tokens.md § Overlay & utility tokens | the section | [tokens.md § Overlay & utility tokens](../design_system/tokens.md#overlay--utility-tokens) |
+| tokens.md § Z-scale tokens | the section | [tokens.md § Z-scale tokens](../design_system/tokens.md#z-scale-tokens) |
+| tokens.md § Typography tokens | the section | [tokens.md § Typography tokens](../design_system/tokens.md#typography-tokens) |
+| tokens.md § Spacing and radii | the section | [tokens.md § Spacing and radii](../design_system/tokens.md#spacing-and-radii) |
+| tokens.md § Runtime panel tokens | the section | [tokens.md § Runtime panel tokens](../design_system/tokens.md#runtime-panel-tokens) |
+| tokens.md § Runtime panel breakpoints | table | [tokens.md § Runtime panel breakpoints](../design_system/tokens.md#runtime-panel-breakpoints) |
+| tokens.md § Log colour tokens | the section | [tokens.md § Log colour tokens](../design_system/tokens.md#log-colour-tokens) |
+| tokens.md § Shell tokens | the value | [tokens.md § Shell tokens](../design_system/tokens.md#shell-tokens) |
+| tokens.md § Modal tokens | the values | [tokens.md § Modal tokens](../design_system/tokens.md#modal-tokens) |
+| tokens.md § Motion tokens | table | [tokens.md § Motion tokens](../design_system/tokens.md#motion-tokens) |
+| badges.md intro | glyph size sentence | [docs/components/badges.md](../design_system/docs/components/badges.md) |
+| badges.md § Status badge | table, except Stopped, Scaled to 0 and Replaced; status pill + pulse; Anatomy | [badges.md § Status badge](../design_system/docs/components/badges.md#status-badge) |
+| badges.md § Update badge | table; info-blue / neutral note; offline greyed | [badges.md § Update badge](../design_system/docs/components/badges.md#update-badge) |
+| badges.md § Condition badges | intro; table; Anatomy | [badges.md § Condition badges](../design_system/docs/components/badges.md#condition-badges) |
+| badges.md § Agent status pill | table; amber not red; Online dot fade | [badges.md § Agent status pill](../design_system/docs/components/badges.md#agent-status-pill) |
+| badges.md § Filter-bar controls | the controls' look | `FilterBar`, `QuickFilters`, `FilterChip` and `SortChip` in [components/](../design_system/components/) |
+| badges.md § Type chip | the section | [badges.md § Type chip](../design_system/docs/components/badges.md#type-chip) |
+| badges.md § Stale marker | anatomy | [badges.md § Stale marker](../design_system/docs/components/badges.md#stale-marker) |
+| iconography.md § Icon system | Lucide, stroke, joins; Stroke, not fill; Colour currentColor; Stroke width; No emoji | [iconography.md § Icon system](../design_system/docs/components/iconography.md#icon-system) |
+| iconography.md § Common glyph table | the section | [iconography.md § Common glyph table](../design_system/docs/components/iconography.md#common-glyph-table) |
+| iconography.md § Status dots | the dot shapes | [iconography.md § Status dots](../design_system/docs/components/iconography.md#status-dots) |
+| iconography.md § Logo and brand mark | mark description; colour file; favicon; wordmark; meaning | [iconography.md § Logo and brand mark](../design_system/docs/components/iconography.md#logo-and-brand-mark) |
+| iconography.md § Typography as data iconography | Mono; tabular numerals | [iconography.md § Typography as data iconography](../design_system/docs/components/iconography.md#typography-as-data-iconography) |
+| layout.md § App shell | grid + diagram; Sidebar contents; agent-offline banner position | [layout.md § App shell](../design_system/docs/components/layout.md#app-shell) |
+| layout.md § Runtime panel (.rpanel) | structure + diagram; table: Surface/border, Full screen, Scrim; handle + header drop order | [layout.md § Runtime panel (`.rpanel`)](../design_system/docs/components/layout.md#runtime-panel-rpanel) |
+| layout.md § Named layout grids | table; prose | [layout.md § Named layout grids](../design_system/docs/components/layout.md#named-layout-grids) |
+| layout.md § Workload card (.wcard) anatomy | diagram; token details | [layout.md § Workload card (`.wcard`) anatomy](../design_system/docs/components/layout.md#workload-card-wcard-anatomy) |
+| layout.md § Tables (.tbl) | hairlines, cell padding, header type | [layout.md § Tables](../design_system/docs/components/layout.md#tables-tbl) |
+| layout.md § Sortable header (.th-sort) | the section's look | [layout.md § Sortable header](../design_system/docs/components/layout.md#sortable-header-th-sort) |
+| layout.md § Pagination (.pager) | the section's look | [layout.md § Pagination](../design_system/docs/components/layout.md#pagination-pager) |
+| layout.md § Timestamps (.reltime / .tz-badge) | the section's look | [layout.md § Timestamps](../design_system/docs/components/layout.md#timestamps-reltime--tz-badge) |
+| layout.md § Disabled action tooltips in a table | the tooltip's look | [states.md § Disabled with a reason](../design_system/docs/components/states.md#disabled-with-a-reason-blockedbtn) |
+| layout.md § Tables → Cards (.tbl.flip) | the section's look | [layout.md § Tables → Cards](../design_system/docs/components/layout.md#tables--cards-tblflip) |
+| layout.md § Breakpoints | Sidebar reflow | [layout.md § Breakpoints](../design_system/docs/components/layout.md#breakpoints) |
+| layout.md § Alert dialogs | Visual contract: Desktop; Visual contract: Phone; Visual contract: Danger tone; Visual contract: Blocked | [layout.md § Alert dialogs](../design_system/docs/components/layout.md#alert-dialogs) |
+| layout.md § Corner radii | the section | [layout.md § Corner radii](../design_system/docs/components/layout.md#corner-radii) |
+| layout.md § Shadows / elevation | the section | [layout.md § Shadows / elevation](../design_system/docs/components/layout.md#shadows--elevation) |
+| layout.md § Transparency and blur | the section | [layout.md § Transparency and blur](../design_system/docs/components/layout.md#transparency-and-blur) |
+| states.md § Loading — skeleton | matches final layout; shimmer; border-radius; per-page layout block | [states.md § Loading — skeleton](../design_system/docs/components/states.md#loading--skeleton) |
+| states.md § Empty states | structure; icon tile; heading; CTA; card shell; no coloured backgrounds | [states.md § Empty states](../design_system/docs/components/states.md#empty-states) |
+| states.md § Connection lost (controller unreachable) | strip + token; paused event stream | [states.md § Connection lost (controller unreachable)](../design_system/docs/components/states.md#connection-lost-controller-unreachable) |
+| states.md § Disabled with a reason (BlockedBtn) | the control and its tooltip | [states.md § Disabled with a reason (`BlockedBtn`)](../design_system/docs/components/states.md#disabled-with-a-reason-blockedbtn) |
+| states.md § Toasts | placement; surface; icon; body; radius | [states.md § Toasts](../design_system/docs/components/states.md#toasts) |
+| states.md § Banners | text; action link; severity table: icon + token columns | [states.md § Banners](../design_system/docs/components/states.md#banners) |
+
+Rules dropped as stale, the console agreeing with the snapshot rather than the spec:
+
+| Where | Rule | Console and snapshot |
+| --- | --- | --- |
+| iconography.md § Icon system | Icon sizes 16 / 18 / 20 px | Sized per component (13 to 20 px) |
+| layout.md § Breakpoints | The breakpoint table | `.wd-grid` collapses at 1180 and 860 px; the page breakpoints are [viewports.md](../features/ui/viewports.md#breakpoints)'s |
+| layout.md § App shell | Content padding | [layout.md § App shell](../design_system/docs/components/layout.md#app-shell) |
+| badges.md § Status badge | Unicode status glyphs | Lucide icons |
+| states.md § Toasts | Close button `✕` in `--fg-muted` | `--fg-faint` |
+| states.md § Banners | An info banner (`--info-bg`, `--info-border`, `info` icon) | No info banner ships, and the snapshot draws none |
+
+Looks the spec keeps because the console draws them and the snapshot does not, each a row in
+[design-system-upstream.md § (f)](design-system-upstream.md#f-looks-the-spec-still-states): the
+operational token aliases, the Stopped, Scaled to 0 and Replaced status rows, the Unknown and Local
+image update badges, the workload Release badge, two token usages, the offline-greyed update badge,
+the empty-state body colour, and the toast's neutral border and action links.

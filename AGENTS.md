@@ -125,8 +125,9 @@ See [`docs/release.md`](docs/release.md).
   `<script setup>` only. Tokens only (`design-system-guard` skill). The design snapshot in
   `docs/design_system/` wins on how the console looks, [`docs/features/`](docs/features/README.md)
   on behavior and copy, and `decisions.md` over both: read
-  [`visual/foundations.md`](docs/features/ui/visual/foundations.md) and the prototype's board before
-  a UI change. A production file stays under ESLint's 400-line `max-lines`. Tests never re-declare
+  [`visual/foundations.md`](docs/features/ui/visual/foundations.md), the snapshot README's [Visual
+  foundations](docs/design_system/README.md#visual-foundations) and the prototype's board before a
+  UI change. A production file stays under ESLint's 400-line `max-lines`. Tests never re-declare
   a query-key factory in a mock.
 - **The port's record.** [`docs/rust-port.md`](docs/rust-port.md) records the Go-to-Rust port
   (done 2026-11-27): the intended differences from Go, the findings and the decisions. A change

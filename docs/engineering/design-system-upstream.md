@@ -43,3 +43,30 @@ parts of the (c) and (e) rows shipped with those rows: `components/bundle.js` is
 Done in the batch (e) sync (2026-12-05): `--modal-w`, `--modal-icon` and the shell's `--topbar-h`
 are in `tokens.json`, `tokens.md` and the generated `tokens.css`, and `dialog.css` reads the
 modal two.
+
+## (f) Looks the spec still states
+
+Visual rules the spec pages keep because the console draws them and the snapshot does not say the
+same (2026-12-05). Once a row lands upstream, its rule leaves the spec page for a pointer.
+
+| Note | Spec page | Console |
+| --- | --- | --- |
+| The operational aliases `--agent-*`, `--badge-*` and `--stale*` | [tokens.md § Operational tokens](../features/ui/visual/tokens.md#operational-tokens) | `web/src/styles/tokens.css` |
+| Status badges Stopped and Scaled to 0 (`square`) and Replaced (`arrow-left-right`), neutral | [badges.md § Status badge](../features/ui/visual/badges.md#status-badge) | `StatusBadge.vue` |
+| Update badges Unknown and Local image, neutral | [badges.md § Update badge](../features/ui/visual/badges.md#update-badge) | `UpdateBadge.vue` |
+| The offline-greyed update badge; the snapshot contradicts itself on it | [badges.md § Update badge](../features/ui/visual/badges.md#update-badge) | `UpdateBadge.vue` |
+| Empty-state body in `--fg-muted`, not `--fg-subtle` | [states.md § Empty states](../features/ui/visual/states.md#empty-states) | `EmptyState.vue` |
+| A toast without a severity has a `--border-default` border; its actions are `--primary` links, not buttons | [states.md § Toasts](../features/ui/visual/states.md#toasts) | `web/src/styles/main.css` |
+| The workload Release badge (`.relbadge`, violet, `arrow-up-circle`, the kind) and its Images-tab pill; never amber. The snapshot's Release badge is Runhold's own release | [badges.md § Release badge](../features/ui/visual/badges.md#release-badge) | `ReleaseBadge.vue` |
+| Token usages: the phone navigation scrim starts below `--topbar-h`; a maintenance row's job icon tile mirrors `--modal-icon` | [tokens.md § Shell tokens](../features/ui/visual/tokens.md#shell-tokens), [§ Modal tokens](../features/ui/visual/tokens.md#modal-tokens) | `web/src/styles/` |
+
+The snapshot also disagrees with the spec on behaviour, where the spec wins; the design should be
+brought in line:
+
+- Its Agent status pill lets a `Degraded` agent keep live actions; the spec blocks logs, terminal,
+  restart, prune and remove on that node
+  ([badges.md § Agent status pill](../features/ui/visual/badges.md#agent-status-pill)).
+- It makes every toast polite; the spec makes a failure toast assertive
+  ([states.md § Toasts](../features/ui/visual/states.md#toasts)).
+- It contradicts itself on a disabled control: its README says it shows no pointer, its `states.md`
+  that hover is neutralised rather than pointer events removed.

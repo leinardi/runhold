@@ -17,13 +17,14 @@ fails the hook:
 2. Add it to the design system's `tokens.json` through `design-sync`'s publish procedure, with
    the user's approval of the batch; the design system's page regenerates its `tokens.css`.
 3. Mirror it in `web/src/styles/tokens.css` (sections 2a/2b for theme tokens; section 7 if it
-   maps to a shadcn-vue slot like `--background`, `--border`, etc.) with the same value, and add a
-   row to the matching table in `docs/features/ui/visual/tokens.md`.
+   maps to a shadcn-vue slot like `--background`, `--border`, etc.) with the same value. The
+   snapshot's `tokens.md` documents it; `docs/features/ui/visual/tokens.md` holds no token table.
 4. Sync the snapshot (`design-sync` §1) in the same commit, so the hook sees both sides agree.
 
 **An app-only token** — the shadcn-vue bridge, the agent and badge palettes, a layout constant only
 the app has — is added to `tokens.css` and to `APP_ONLY_TOKENS` in `scripts/design-import.mjs`,
-whose comment says why the design system does not hold it.
+whose comment says why the design system does not hold it. An app-only alias a spec page names
+gets a row in the Operational tokens table of `docs/features/ui/visual/tokens.md`.
 
 Either way, use a semantic name (`--surface-glass`, `--agent-degraded-fg`), never a visual one
 (`--gray-overlay-3`).
