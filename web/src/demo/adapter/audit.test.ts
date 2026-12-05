@@ -21,6 +21,7 @@ import { describe, it, expect } from 'vitest'
 
 import { listAuditData } from '@/demo/adapter/audit'
 import { listJobsData } from '@/demo/adapter/maintenance'
+import { getWorkloadData, listWorkloadsData } from '@/demo/adapter/workloads'
 // AuditEvent comes from the adapter's own mappers, which is where the adapter takes it from too.
 // The same name is also exported by @/api/audit, and importing it from both here would make the
 // pair ambiguous to resolve.
@@ -83,13 +84,17 @@ describe('demo audit adapter', () => {
   })
 
   // A Compose target is named "project/service" but addressed by the workload it is, so the id has
-  // to be the workload's, or the row's jump opens a page nothing backs.
+  // to be the workload's cmp_ id: the row's jump opens that page, and the page's Recent activity looks
+  // the refresh up by it.
   it('maps a Compose refresh to its own target type, addressed by its workload', () => {
     const event = events().find((e) => e.targetType === 'compose_service')
+    const jellyfin = (listWorkloadsData(new URLSearchParams({ limit: '200' })).items as { id: string; name: string }[])
+      .find((w) => w.name === 'jellyfin')
 
     expect(event?.action).toBe('compose.image_digest_refresh')
     expect(event?.targetName).toBe('media/jellyfin')
-    expect(event?.targetId).toBe(serviceId('jellyfin'))
+    expect(event?.targetId).toBe(jellyfin?.id)
+    expect(getWorkloadData(event?.targetId ?? '')?.name).toBe('jellyfin')
   })
 
   // Collapsing everything that was not "ok" to partial meant demo mode could never show a real

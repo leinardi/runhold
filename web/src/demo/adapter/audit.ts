@@ -20,7 +20,8 @@
 import { relativeToISO } from '../time'
 import { DL } from '../dataset'
 import { countFacet, nodeId, serviceId, containerId, auditId, maintRunId, type AuditEvent, type AuditFacets, type PaginationMeta } from './mappers'
-import { NODE_SLUGS } from './indexes'
+import { ALL_CONTAINERS, NODE_SLUGS } from './indexes'
+import { composeWorkloadId } from '@/lib/workloadId'
 
 // The fixture states its own target type. It used to be guessed from the action name's prefix,
 // which only worked while the fixtures spelled actions with underscores: the real vocabulary is
@@ -40,9 +41,16 @@ function resolveAuditTargetId(type: AuditEvent['targetType'], target: string): s
   // the name of the target (internal/maintenance/runner_audit.go). Hashing it would send the run
   // report link to a job that does not exist.
   if (type === 'job') return target
-  // A Compose target is named "project/service" but addressed by the workload it is, and the demo
-  // workloads are keyed by the Compose service name alone.
-  if (type === 'compose_service') return serviceId(target.slice(target.lastIndexOf('/') + 1))
+  // A Compose target is named "project/service" but addressed by the workload it is: the controller
+  // records the cmp_ workload id, which the workload page and its Recent activity look the target up
+  // by. The agent comes from the containers that back the service.
+  if (type === 'compose_service') {
+    const slash = target.lastIndexOf('/')
+    const project = target.slice(0, slash)
+    const service = target.slice(slash + 1)
+    const backing = ALL_CONTAINERS.find(c => c.composeProject === project && c.composeService === service)
+    return backing ? composeWorkloadId(backing.agentId ?? '', project, service) : serviceId(service)
+  }
 
   return serviceId(target)
 }
