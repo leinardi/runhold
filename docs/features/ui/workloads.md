@@ -250,6 +250,13 @@ preflight](actions-and-edge-cases.md#dangerous-action-preflight).
 This avoids forcing the user into a detail page for common actions while keeping Remove out of the
 accidental-click path.
 
+A Compose or standalone card follows the action bar's one-target rule ([Per-type section
+rendering](#per-type-section-rendering-v06)). With one backing container, Logs, Terminal, Inspect,
+Restart and Remove act on that container: the card hands each to Workload Detail as the deep link
+the command palette uses (`?runtime=logs|terminal|inspect`, `?confirm=restart|remove`), and the
+page opens that container's runtime panel or confirmation. With two or more containers each is
+disabled with "Open this from an instance in the Instances section".
+
 ### Restart vs Refresh digest vs Force refresh against policy
 
 Three actions that sound similar and are not. The distinction rests on one fact: **an image tag is a

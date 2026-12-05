@@ -73,7 +73,6 @@
         "rollbackPaused": "Rollback in pausa: risolvilo prima di riavviare",
         "refreshUpdatePaused": "Aggiornamento in pausa: riprendi il servizio o esegui il rollback prima di aggiornarlo",
         "refreshRollbackPaused": "Rollback in pausa: risolvilo prima di aggiornare",
-        "swarmOnly": "Disponibile solo per i servizi Swarm",
         "refreshUnsupported": "L'aggiornamento del digest non è disponibile per questo tipo di workload",
         "refreshNoCommand": "Questo nodo non ha segnalato il comando che l'aggiornamento eseguirebbe",
         "protected": "Protetto da runhold.prune.protect",

@@ -160,8 +160,9 @@ function handleKeyDown(e: KeyboardEvent) {
 
 function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
-  // A container-backed workload's logs are its sole container's, which the detail page resolves.
-  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, logsDef))
+  // A container-backed workload's runtime panel opens on its sole container, which the detail page
+  // resolves (?runtime=logs|terminal|inspect).
+  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, runtimeDefs[tab]))
   const { name: title, imageRef: subtitle } = props.workload
   openRuntimePanel({ kind: 'runtime', targetType: 'service', targetId: serviceId.value, title, subtitle, tab }, e.currentTarget as HTMLElement)
 }
@@ -174,7 +175,13 @@ async function handleCopyId(e: Event) {
 // Icons sourced from the shared action def catalog (actions/actionDefs.ts) — the same defs
 // the command palette's Actions group renders from.
 const logsDef = workloadActions.find((def) => def.id === 'logs')!
-const inspectIcon = workloadActions.find((def) => def.id === 'inspect')!.icon
+const inspectDef = workloadActions.find((def) => def.id === 'inspect')!
+const inspectIcon = inspectDef.icon
+const runtimeDefs = {
+  logs: logsDef,
+  inspect: inspectDef,
+  terminal: workloadActions.find((def) => def.id === 'terminal')!,
+}
 
 function actionCtx(): WorkloadActionCtx {
   return { isBlocked: props.workload.stale, isAdmin: isAdmin.value, rolloutState: props.workload.rolloutState ?? null, replicasRunning: props.workload.replicasRunning ?? null }
@@ -187,8 +194,10 @@ function actionTarget(): WorkloadActionTarget {
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
 // sourced from the shared action def so the card and the command palette never drift.
 const actionGate = useActionGate(workloadActions, actionTarget, actionCtx)
-// A Compose or standalone workload's Logs and Restart are its sole container's, which the detail page
-// resolves (?runtime=logs, ?confirm=restart); with several, each is acted on from its row there.
+// A Compose or standalone workload's Logs, Terminal, Inspect, Restart and Remove are its sole
+// container's, which the detail page resolves (?runtime=…, ?confirm=…), as its action bar does; with
+// several there is no single target, and each is acted on from its row there (workloads.md § One
+// unambiguous target).
 const instanceReason = computed(() => (isSwarm.value || props.workload.replicasDesired === 1 ? undefined : t('workloads.detail.actionReason.useInstanceActions')))
 
 const { def: restartDef, blocked: restartGateBlocked, reason: restartHint } = actionGate('restart', (code) => {
@@ -202,34 +211,45 @@ const { def: restartDef, blocked: restartGateBlocked, reason: restartHint } = ac
 })
 const restartDisabled = computed(() => !!instanceReason.value || restartGateBlocked.value)
 
-const { def: { icon: removeIcon }, blocked: removeGateBlocked, reason: removeHint } = actionGate('remove', (code) => {
-  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
+const { def: removeDef, blocked: removeGateBlocked, reason: removeHint } = actionGate('remove', (code) => {
   if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (instanceReason.value) return instanceReason.value
   if (code === 'adminOnly') return t('common.adminRequired')
   if (isProtected.value) return t('workloads.card.hint.protected')
   return null
 })
+const removeIcon = removeDef.icon
 // Not disabled when protected: Remove opens the blocked preflight, where an admin may override.
-const removeBlocked = computed(() => !isSwarm.value || removeGateBlocked.value)
+const removeBlocked = computed(() => !!instanceReason.value || removeGateBlocked.value)
 
-// Inspect and Terminal open the runtime panel with target type "service" and this card's serviceId,
-// which is empty for the two derived kinds. An empty service id is not a narrower request but an
-// unfiltered one — listTasks drops a falsy filter — so Terminal would offer every running task in
-// the cluster and auto-attach when exactly one came back; Logs goes through the detail page instead.
+function handleRemove() {
+  // A container-backed workload's removal is its sole container's: the detail page's instance
+  // confirmation carries the Compose recreation warning and the protect-label override.
+  if (!isSwarm.value) return void router.push(actionRoute(`/workloads/${props.workload.id}`, removeDef))
+  dialog.value = 'remove'
+}
+
+// A Swarm card opens the runtime panel on its service. A container-backed one has no service id, and
+// an empty one is not a narrower request but an unfiltered one — listTasks drops a falsy filter — so
+// its Logs, Terminal and Inspect go through the detail page, which names the container (openRuntime).
 const logsDisabled = computed(() => !!instanceReason.value || stale.value)
 const logsHint = computed(() => (stale.value ? t('workloads.detail.actionReason.agentOffline') : instanceReason.value))
 
-const inspectDisabled = computed(() => !isSwarm.value)
+const inspectDisabled = computed(() => !isSwarm.value && (stale.value || !!instanceReason.value))
+const inspectHint = computed(() => {
+  if (isSwarm.value) return undefined
+  return stale.value ? t('workloads.card.hint.agentOffline') : instanceReason.value
+})
 
 // Terminal gating sourced from the shared action def (actions/actionDefs.ts) so the card and
 // the command palette never drift on when terminal access is blocked.
 const { def: { icon: terminalIcon }, blocked: terminalGateBlocked, reason: terminalHint } = actionGate('terminal', (code) => {
-  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (code === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (instanceReason.value) return instanceReason.value
   if (code === 'adminOnly') return t('common.adminRequired')
   return code === 'noRunningTask' ? t('workloads.card.hint.noRunningTask') : null
 })
-const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.value)
+const terminalDisabled = computed(() => !!instanceReason.value || terminalGateBlocked.value)
 </script>
 
 <template>
@@ -380,7 +400,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
               @click.stop
               @close-auto-focus="keepRuntimePanelFocus"
             >
-              <!-- Inspect — Swarm only until the per-kind sources land (4.6) -->
+              <!-- Inspect -->
               <RootDropdownMenuItem
                 as-child
                 :disabled="inspectDisabled"
@@ -396,9 +416,9 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
                   />
                   {{ t('workloads.card.action.inspect') }}
                   <span
-                    v-if="inspectDisabled"
+                    v-if="inspectHint"
                     class="ovf-hint"
-                  >{{ t('workloads.card.hint.swarmOnly') }}</span>
+                  >{{ inspectHint }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -473,7 +493,7 @@ const terminalDisabled = computed(() => !isSwarm.value || terminalGateBlocked.va
                 <button
                   class="ovf-item danger"
                   :disabled="removeBlocked || undefined"
-                  @click="dialog = 'remove'"
+                  @click="handleRemove"
                 >
                   <component
                     :is="removeIcon"

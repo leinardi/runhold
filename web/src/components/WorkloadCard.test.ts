@@ -375,14 +375,19 @@ describe('WorkloadCard Swarm-only action gating', () => {
     expect(reasonOf(wrapper, btn)).toBe('Admin role required')
   })
 
-  it('disables Remove on a Compose workload and says why', () => {
+  // Remove is that container's too: the detail page's instance confirmation carries the Compose
+  // recreation warning and the protect-label override, so the card hands it over rather than
+  // opening the service dialog.
+  it('hands Remove on a single-container Compose workload to the detail page', async () => {
     mocks.isAdmin.value = true
+    mocks.push.mockClear()
 
     const wrapper = mountCard(composeWorkload)
 
     const item = removeItem(wrapper)
-    expect(item.attributes('disabled')).toBeDefined()
-    expect(item.text()).toContain('Available for Swarm services only')
+    expect(item.attributes('disabled')).toBeUndefined()
+    await item.trigger('click')
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/workloads/cmp_abc?confirm=remove')
   })
 
   // A Compose workload's refresh is disabled by whatever the server said about it, verbatim — not
@@ -400,18 +405,35 @@ describe('WorkloadCard Swarm-only action gating', () => {
   })
 
   // Logs, Inspect and Terminal open the runtime panel against a *service* id, which a Compose or
-  // standalone workload does not have. An empty one is not a narrower request but an unfiltered
-  // one — the terminal would list every running task in the cluster and attach to a stranger.
+  // standalone workload does not have, and an empty one is an unfiltered request. So the card hands
+  // them to the detail page, which names the sole container.
   it.each([
-    ['Terminal', (w: VueWrapper) => terminalItem(w)],
-    ['Inspect', (w: VueWrapper) => inspectItem(w)],
-  ])('disables %s on a Compose workload', (_label, find) => {
+    ['Terminal', (w: VueWrapper) => terminalItem(w), '/workloads/cmp_abc?runtime=terminal'],
+    ['Inspect', (w: VueWrapper) => inspectItem(w), '/workloads/cmp_abc?runtime=inspect'],
+  ])('hands %s on a single-container Compose workload to the detail page', async (_label, find, route) => {
     mocks.isAdmin.value = true
+    mocks.push.mockClear()
 
     const wrapper = mountCard(composeWorkload)
 
     const el = find(wrapper)
-    expect(el.attributes('aria-disabled') ?? el.attributes('disabled')).toBeDefined()
+    expect(el.attributes('disabled')).toBeUndefined()
+    await el.trigger('click')
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith(route)
+  })
+
+  it.each([
+    ['Terminal', (w: VueWrapper) => terminalItem(w)],
+    ['Inspect', (w: VueWrapper) => inspectItem(w)],
+    ['Remove', (w: VueWrapper) => removeItem(w)],
+  ])('sends %s on a multi-container workload to the instance rows', (_label, find) => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(withWorkload({ ...composeWorkload, replicasDesired: 2, replicasRunning: 2 }))
+
+    const el = find(wrapper)
+    expect(el.attributes('disabled')).toBeDefined()
+    expect(el.text()).toContain('Open this from an instance in the Instances section')
   })
 
   // No image check runs against these kinds until Phase 6, and the server says so by sending null.
