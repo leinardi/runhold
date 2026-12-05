@@ -197,7 +197,9 @@ Found while correcting, not changed:
   `services.agent_id` and the nullable `agent_id` of `networks`, `configs` and `secrets` are
   not documented.
 - `config/sections.rs:71` says `auth.mode` has no default, while the `Default` impl
-  (`config.rs:255`) sets `LocalAdmin`; whether loading refuses an omitted mode was not traced.
+  (`config.rs:255`) sets `LocalAdmin`. Loading refuses an omitted mode
+  (`config/decode/schema.rs:94-96`, test `config/tests.rs:91`), so the docs are right; the
+  `Default` impl is never what a loaded config holds.
 - `deployment-example.md` still says the controller must run on a manager for cluster operations;
   the SDK boundary means only a manager-side agent is needed.
 

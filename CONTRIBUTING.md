@@ -33,6 +33,11 @@ make web-dev            # Vite dev server only (http://localhost:5173)
 make web-demo           # Vite dev server with fixture data (VITE_DEMO=1)
 ```
 
+`make docker-run` starts the same stack from the container images instead, on
+<http://127.0.0.1:8080> only; Ctrl+C removes what it created, and `make docker-run-clean` removes
+what a killed run left behind. It builds the images, so it needs the login described in
+[Container images](#container-images).
+
 ## Testing
 
 ```bash
