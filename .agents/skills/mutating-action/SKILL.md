@@ -76,7 +76,7 @@ inspect→update round trip, the inspected spec unchanged except `TaskTemplate.F
 same-reference digest refresh), so no typed spec can drop an unknown field.
 
 The lint boundary enforces the review
-([`docs/rust-port.md`](../../../docs/rust-port.md#lint-boundary)):
+([`docs/features/technical-stack/rust.md`](../../../docs/features/technical-stack/rust.md#lint-boundary)):
 
 - only `runhold-docker` and `testenv` depend on the Docker SDK crates (`deny-shipped-*.toml`,
   `meta/tests/docker_boundary.rs`);

@@ -18,7 +18,7 @@
 #
 # Adapted from bitgauge/clippy.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# The production half of the lint boundary (docs/rust-port.md, Lint boundary) for runhold-protocol, the shared wire and vocabulary crate.
+# The production half of the lint boundary (docs/features/technical-stack/rust.md, Lint boundary) for runhold-protocol, the shared wire and vocabulary crate.
 # clippy reads the clippy.toml nearest to each crate's manifest, so this file governs this crate
 # only; there is no root clippy.toml. An exemption is an
 # #[expect(clippy::disallowed_methods, reason = "...")] on one item, which clippy itself fails once
@@ -34,8 +34,8 @@ doc-valid-idents = ["DinD", "OpenAPI", "OpenMetrics", "WebSocket", ".."]
 # allow-invalid: a path is banned before the crate that defines it becomes a dependency, so the
 # ban is already in place the moment it does.
 disallowed-methods = [
-    # No file write (docs/rust-port.md, Lint boundary): the agent's one exemption is its state file,
-    # and SQLite files are created by sqlx. Reads stay allowed.
+    # No file write (docs/features/technical-stack/rust.md, Lint boundary): the agent's one
+    # exemption is its state file, and SQLite files are created by sqlx. Reads stay allowed.
     { path = "std::fs::write", reason = "no file write in a product crate" },
     { path = "std::fs::File::create", reason = "no file write in a product crate" },
     { path = "std::fs::File::create_new", reason = "no file write in a product crate" },

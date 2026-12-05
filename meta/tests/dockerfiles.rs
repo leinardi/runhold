@@ -20,7 +20,7 @@
  */
 
 //! The images' Dockerfiles (`deployments/docker/`): each has two targets on one base stage, `prebuilt`, which the release ships and which compiles nothing, and `runtime`, the
-//! default, which compiles here (docs/rust-port.md, M6 phase 7). The checks are `BitGauge`'s for its
+//! default, which compiles here (docs/internal/history/rust-port.md, M6 phase 7). The checks are `BitGauge`'s for its
 //! one image, kept per image: the pinned `BuildKit` frontend, the stage set, the bases pinned
 //! (dhi.io by an explicit tag alone, any other by tag and digest, the internal stages from their
 //! stage), the prebuilt target copying the release asset from the `dist` context alone, every

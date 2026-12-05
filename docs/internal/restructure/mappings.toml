@@ -1,0 +1,638 @@
+# Blocks of the restructure baseline that were reworded or moved on purpose, and the GitHub URLs
+# the restructure gives up. Each entry is reviewed by the owner (plan approve --mappings).
+
+[[rewritten]]
+id = "m1"
+blocks = ["3fe0af8a43e0f37a"]
+to = ".agents/skills/design-system-guard/SKILL.md"
+reason = "the link label spelled the old path docs/README.md § Design export (d5)"
+
+[[rewritten]]
+id = "m2"
+blocks = ["298b9ed538d088bb"]
+to = "AGENTS.md"
+reason = "the port's record bullet names both files: the record and the numbered differences in rust.md (d2)"
+
+[[rewritten]]
+id = "m3"
+blocks = ["b90c5262d5e1324d"]
+to = "docs/internal/README.md"
+reason = "the docs index became the internal index: the tree table is replaced by the Contents table and the intro (engineering/ no longer exists), and the port sentence names rust.md and the history record (d2, d3)"
+
+[[rewritten]]
+id = "m4"
+blocks = ["e4cf62ac90432b8e"]
+to = "docs/internal/README.md"
+reason = "the docs index became the internal index: the tree table is replaced by the Contents table and the intro (engineering/ no longer exists), and the port sentence names rust.md and the history record (d2, d3)"
+
+[[rewritten]]
+id = "m5"
+blocks = ["d53b00421ea2281f"]
+to = "docs/internal/README.md"
+reason = "the docs index became the internal index: the tree table is replaced by the Contents table and the intro (engineering/ no longer exists), and the port sentence names rust.md and the history record (d2, d3)"
+
+[[rewritten]]
+id = "m6"
+blocks = ["7b21dfbba3eabf0a"]
+to = "docs/internal/README.md"
+reason = "the docs index became the internal index: the tree table is replaced by the Contents table and the intro (engineering/ no longer exists), and the port sentence names rust.md and the history record (d2, d3)"
+
+[[rewritten]]
+id = "m7"
+blocks = ["c0f848d7cb2686b3"]
+to = "docs/internal/README.md"
+reason = "the docs index became the internal index: the tree table is replaced by the Contents table and the intro (engineering/ no longer exists), and the port sentence names rust.md and the history record (d2, d3)"
+
+[[rewritten]]
+id = "m8"
+blocks = ["18034ded4ce1de0f"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m9"
+blocks = ["e0318741e62080fa"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m10"
+blocks = ["0d42fe0adb98d8a3"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m11"
+blocks = ["aef23a84b23cb516"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m12"
+blocks = ["e9930d9a756add4c"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m13"
+blocks = ["899d30c9811ff1f6"]
+to = "docs/features/architecture.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 1 and 2 (agent channel; manager placement)"
+
+[[rewritten]]
+id = "m14"
+blocks = ["952ee23366fb6a4f"]
+to = "docs/features/configuration.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 6 and 7 (server.addr; the agent listens on nothing)"
+
+[[rewritten]]
+id = "m15"
+blocks = ["8d4628d254b48c58"]
+to = "docs/features/configuration.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 6 and 7 (server.addr; the agent listens on nothing)"
+
+[[rewritten]]
+id = "m16"
+blocks = ["b4203b040afe6908"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m17"
+blocks = ["bd4972c798a36f33"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m18"
+blocks = ["f65c64cbd6d3d9a9"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m19"
+blocks = ["2a400f4442eb5815"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m20"
+blocks = ["5b7fb0b192af6fe1"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m21"
+blocks = ["895079babf9bdbc6"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m22"
+blocks = ["7f2984946e7b13e4"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m23"
+blocks = ["da9887fc09c1510f"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m24"
+blocks = ["a1b3fe8816db1eed"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m25"
+blocks = ["321d4ada58bbb25f"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m26"
+blocks = ["8f3a3e3cd0d24b43"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m27"
+blocks = ["0ea7e2873d5ccaf3"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m28"
+blocks = ["6825c2950c172e6c"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m29"
+blocks = ["2d200ab0aef7e1ae"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m30"
+blocks = ["44cf03aab95b6246"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m31"
+blocks = ["5601fa91fad49e58"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m32"
+blocks = ["f03f030a2647522b"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m33"
+blocks = ["3560f3f405886442"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m34"
+blocks = ["046069c763e4c453"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m35"
+blocks = ["eacea1c0ad8c461f"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m36"
+blocks = ["f33651b60f873cc5"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m37"
+blocks = ["ae128e1e83ba6307"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m38"
+blocks = ["d9f7edff8a66c27a"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m39"
+blocks = ["f41495c9c884f266"]
+to = "docs/features/data-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 25 to 29 (schema against 0001_baseline.sql; section 13.1; revocation)"
+
+[[rewritten]]
+id = "m40"
+blocks = ["73acc030c3124443"]
+to = "docs/features/deployment-example.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 4 (no auth.oidc key)"
+
+[[rewritten]]
+id = "m41"
+blocks = ["ce4f1ecd7c6f41d5"]
+to = "docs/features/edge-cases.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 14 (the backoff store is database-backed)"
+
+[[rewritten]]
+id = "m42"
+blocks = ["680c217b84ecd002"]
+to = "docs/features/images.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 13 (migration 0001_baseline.sql)"
+
+[[rewritten]]
+id = "m43"
+blocks = ["da3cd8c20f2b212a"]
+to = "docs/features/maintenance.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 9 to 11 (no CLI; fixed job names; cluster-wide prune lock)"
+
+[[rewritten]]
+id = "m44"
+blocks = ["5e601ea6b41bd3dc"]
+to = "docs/features/maintenance.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 9 to 11 (no CLI; fixed job names; cluster-wide prune lock)"
+
+[[rewritten]]
+id = "m45"
+blocks = ["71e4f4b25d0a18be"]
+to = "docs/features/maintenance.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 9 to 11 (no CLI; fixed job names; cluster-wide prune lock)"
+
+[[rewritten]]
+id = "m46"
+blocks = ["205237a2081be9ef"]
+to = "docs/features/maintenance.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 9 to 11 (no CLI; fixed job names; cluster-wide prune lock)"
+
+[[rewritten]]
+id = "m47"
+blocks = ["e623343f26370485"]
+to = "docs/features/maintenance.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 9 to 11 (no CLI; fixed job names; cluster-wide prune lock)"
+
+[[rewritten]]
+id = "m48"
+blocks = ["9f3480ead66a287d"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m49"
+blocks = ["1b297fc06bb87d02"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m50"
+blocks = ["d32bc5d520ef69d7"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m51"
+blocks = ["69d8c6d0c915186b"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m52"
+blocks = ["41c67326e8d2ac42"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m53"
+blocks = ["fef1c4be9483ec45"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m54"
+blocks = ["2f0530d95590f276"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m55"
+blocks = ["f6c79817b57db2d8"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m56"
+blocks = ["d7eead817bce4ff4"]
+to = "docs/features/object-model.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 5 (dotted action names)"
+
+[[rewritten]]
+id = "m57"
+blocks = ["26fcad99498f4554"]
+to = "docs/features/observability/dashboard.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 15 (the inventory strip)"
+
+[[rewritten]]
+id = "m58"
+blocks = ["fccfe887f51cd5da"]
+to = "docs/features/observability/dashboard.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 15 (the inventory strip)"
+
+[[rewritten]]
+id = "m59"
+blocks = ["d4459edb99892a7d"]
+to = "docs/features/observability/dashboard.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 15 (the inventory strip)"
+
+[[rewritten]]
+id = "m60"
+blocks = ["1345ea41ee519442"]
+to = "docs/features/observability/dashboard.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 15 (the inventory strip)"
+
+[[rewritten]]
+id = "m61"
+blocks = ["40721c1efa957b4b"]
+to = "docs/features/observability/services.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 17 (no manual-runtime-action badge)"
+
+[[rewritten]]
+id = "m62"
+blocks = ["fe5e7e04633d9fcd"]
+to = "docs/features/observability/terminal.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 19 and 20 (teardown timing; the hangup always runs)"
+
+[[rewritten]]
+id = "m63"
+blocks = ["8eb906041a470fb6"]
+to = "docs/features/security.md"
+reason = "the lint boundary now lives in technical-stack/rust.md, not the port record (d2)"
+
+[[rewritten]]
+id = "m64"
+blocks = ["482c25039e2d0691"]
+to = "docs/features/security.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 3 (OIDC is not implemented)"
+
+[[rewritten]]
+id = "m65"
+blocks = ["480d4161215d5857"]
+to = "docs/features/security.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 3 (OIDC is not implemented)"
+
+[[rewritten]]
+id = "m66"
+blocks = ["745bcb8cf599ba35"]
+to = "docs/features/security.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 3 (OIDC is not implemented)"
+
+[[rewritten]]
+id = "m67"
+blocks = ["2b0af2ea29ecb7a9"]
+to = "docs/features/security.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 3 (OIDC is not implemented)"
+
+[[rewritten]]
+id = "m68"
+blocks = ["0463ccefb9ebd3e3"]
+to = "docs/features/security.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, row 3 (OIDC is not implemented)"
+
+[[rewritten]]
+id = "m69"
+blocks = ["d869274c98462b48"]
+to = "docs/features/wire-protocol.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 21 to 23 (reconnect backoff; report version; action list)"
+
+[[rewritten]]
+id = "m70"
+blocks = ["9029f256f1c086b0"]
+to = "docs/features/wire-protocol.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 21 to 23 (reconnect backoff; report version; action list)"
+
+[[rewritten]]
+id = "m71"
+blocks = ["491dd94583e087e3"]
+to = "docs/features/wire-protocol.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 21 to 23 (reconnect backoff; report version; action list)"
+
+[[rewritten]]
+id = "m72"
+blocks = ["1d160bf7cf443cdf"]
+to = "docs/features/wire-protocol.md"
+reason = "corrected against the code: report.md, Claims the Code Contradicts, rows 21 to 23 (reconnect backoff; report version; action list)"
+
+[[rewritten]]
+id = "m73"
+blocks = ["da77ca1bec4fadae"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Workspace layout"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m74"
+blocks = ["99c291f11a2878e6"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Workspace layout"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m75"
+blocks = ["1efd6e1b26cc9a40"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Crates"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m76"
+blocks = ["7fadbd1dc0b3e1fb"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Reuse policy"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m77"
+blocks = ["1613997717b191c9"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Reuse policy"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m78"
+blocks = ["81db6289a15c0460"]
+to = "docs/features/technical-stack/rust.md"
+heading = "Reuse policy"
+reason = "moved unchanged by the rust-port.md split (d2); its heading path changed with the new page title"
+
+[[rewritten]]
+id = "m79"
+blocks = ["94a84b2d846946df"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[rewritten]]
+id = "m80"
+blocks = ["a10d1275db729997"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[rewritten]]
+id = "m81"
+blocks = ["1a8428b99bde2e67"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[rewritten]]
+id = "m82"
+blocks = ["20a517b9cdae690f"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[rewritten]]
+id = "m83"
+blocks = ["4cfc6f4a0b7a5698"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[rewritten]]
+id = "m84"
+blocks = ["2c49446747f547d3"]
+to = "docs/internal/README.md"
+heading = "Contents"
+reason = "merged into the internal index (plan [[merge]]): the row now links the file at its new path, in the Contents table"
+
+[[github_loss]]
+id = "m85"
+path = "docs/README.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m86"
+path = "docs/engineering/container-detail-component-map.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m87"
+path = "docs/engineering/demo-parity.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m88"
+path = "docs/engineering/design-export-audit.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m89"
+path = "docs/engineering/design-system-upstream.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m90"
+path = "docs/engineering/going-public.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m91"
+path = "docs/engineering/health-audit.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m92"
+path = "docs/engineering/health-audits/v0.8.0.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m93"
+path = "docs/engineering/idle-cost-audit.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m94"
+path = "docs/engineering/node-detail-component-map.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m95"
+path = "docs/engineering/qa/2026-10-16-pre-release.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m96"
+path = "docs/engineering/qa/2026-10-17-round-2.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m97"
+path = "docs/engineering/qa/2026-11-05-release-readiness.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m98"
+path = "docs/engineering/qa/2026-11-24-all-rust.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m99"
+path = "docs/engineering/qa/2026-11-27-cutover.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m100"
+path = "docs/engineering/qa/2026-12-04-pre-release-recheck.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m101"
+path = "docs/engineering/rust-port-conventions.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m102"
+path = "docs/engineering/workload-detail-component-map.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m103"
+path = "docs/release.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"
+
+[[github_loss]]
+id = "m104"
+path = "docs/rust-port.md"
+page = true
+reason = "moved by the plan into docs/internal/ (or split, for rust-port.md); GitHub has no redirects and the repository had no site, so the old blob URL goes"

@@ -39,7 +39,7 @@ what a killed run left behind.
 
 ## Documentation
 
-- [Documentation index](docs/README.md) — how the doc trees fit together.
+- [Documentation index](docs/internal/README.md) — how the doc trees fit together.
 - [Feature specification](docs/features/README.md) — product spec and architecture.
 - [UI specification](docs/features/ui/README.md) — surfaces, visual rules, tokens, copy.
 - [Contributing](CONTRIBUTING.md) — build, test, lint, PR conventions.

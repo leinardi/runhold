@@ -20,9 +20,10 @@ ifndef MK_LOCAL_RELEASE_INCLUDED
 MK_LOCAL_RELEASE_INCLUDED := 1
 
 # Local snippet (NOT part of make-common): the release's image packaging, rehearsed without GitHub
-# (docs/rust-port.md, M6 decision 8). scripts/release-images.sh holds the steps release.yaml runs;
-# scripts/release-rehearsal.sh runs them between local registries: a fresh-runner recovery, an
-# interrupted copy, the stop rows and the order refusals, each step logged passed or unverified.
+# (docs/internal/history/rust-port.md, M6 decision 8). scripts/release-images.sh holds the steps
+# release.yaml runs; scripts/release-rehearsal.sh runs them between local registries: a fresh-runner
+# recovery, an interrupted copy, the stop rows and the order refusals, each step logged passed or
+# unverified.
 #
 # The release assets are built first with the rehearsal's stamps, in the release's format (the
 # commit's first seven characters and its UTC commit date), since the smoke tier checks them.

@@ -2,7 +2,7 @@
 
 Five areas. Each lists what to cover and the **standing checks**: classes of bug earlier rounds
 found, re-checked every round because they recur wherever new code is added. They are classes, not
-findings; the findings themselves live in `docs/engineering/qa/`.
+findings; the findings themselves live in `docs/internal/qa/`.
 
 The lab fixtures are described in [`deployments/lab/README.md`](../../../../deployments/lab/README.md),
 including its checklist of expected readings. Use the fixture that exercises a state rather than

@@ -20,16 +20,16 @@
 #
 # Adapted from bitgauge/deployments/docker/Dockerfile at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# The controller image (docs/rust-port.md; M5 decision 2), with two targets on one base
-# stage: prebuilt, which CI tests and the release ships, COPYs the release asset
+# The controller image (docs/internal/history/rust-port.md; M5 decision 2), with two targets on one
+# base stage: prebuilt, which CI tests and the release ships, COPYs the release asset
 # controller-<os>-<arch> unchanged from the dist build context (make image-build-prebuilt), and
 # compiles nothing; runtime, the default, builds the SPA and the binary here, for a local build.
 # Only the prebuilt image is held to dist/ byte for byte (the image tests' smoke tier); the runtime
-# image is held to its own --target build export (make image-source-check), and nothing
-# claims that it equals dist/ (M6 decision 7). The build stage is the agent image's
-# (agent.Dockerfile), and the base stage holds the user, the state directory, the database path, the
-# volume and the entrypoint a deployment relies on. Built from the repository root, with this file's
-# own .dockerignore beside it, which BuildKit reads in place of the root one.
+# image is held to its own --target build export (make image-source-check), and nothing claims that
+# it equals dist/ (M6 decision 7). The build stage is the agent image's (agent.Dockerfile), and the
+# base stage holds the user, the state directory, the database path, the volume and the entrypoint a
+# deployment relies on. Built from the repository root, with this file's own .dockerignore beside
+# it, which BuildKit reads in place of the root one.
 #
 # The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
 # ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into

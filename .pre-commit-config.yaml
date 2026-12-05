@@ -4,7 +4,7 @@ default_install_hook_types: [pre-commit, commit-msg]
 # as upstream ships it, so no hook may rewrite them (whitespace, end of file, markdown fixes). The
 # skills this repository writes itself, beside them under .agents/skills, are linted as usual.
 # docs/design_system is copied from the design's claude.ai artifacts unedited and checked against
-# the hashes in its SOURCE.json (docs/README.md, Design export): excluded too.
+# the hashes in its SOURCE.json (docs/internal/design-export.md, Design export): excluded too.
 exclude: '^(\.agents/skills/(fallow|vue-best-practices|vue-router-best-practices|vue-testing-best-practices)/|docs/design_system/)'
 
 repos:
@@ -172,7 +172,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-  # The Rust workspace (docs/rust-port.md), adapted from BitGauge's hooks: the
+  # The Rust workspace (docs/features/technical-stack/rust.md), adapted from BitGauge's hooks: the
   # same commands make verify-rust runs (.mk/rust.mk), workspace-wide so the meta and testenv crates
   # are held to the same lints and tests as the product crates. clippy and doc take
   # --all-features, so testenv's Docker-only code is linted too; the tests do not, since those
@@ -220,10 +220,10 @@ repos:
         pass_filenames: false
         require_serial: true
         files: '((^|/)Cargo\.(toml|lock)$|^deny\.toml$)'
-      # The "must not link" rules of each product crate (docs/rust-port.md, Workspace layout), each
-      # against that crate's graph alone: make-common's rust-deny-shipped runs cargo-deny once per
-      # RUST_DENY_SHIPPED pair in the Makefile, rooted at the member its --manifest-path names.
-      # Bans only, so they need no network.
+      # The "must not link" rules of each product crate (docs/features/technical-stack/rust.md,
+      # Workspace layout), each against that crate's graph alone: make-common's rust-deny-shipped
+      # runs cargo-deny once per RUST_DENY_SHIPPED pair in the Makefile, rooted at the member its
+      # --manifest-path names. Bans only, so they need no network.
       - id: cargo-deny-shipped
         name: cargo deny (shipped graphs)
         entry: make rust-deny-shipped

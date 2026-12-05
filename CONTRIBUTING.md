@@ -62,9 +62,9 @@ pulled from `dhi.io`, a registry that needs a login. **Building the images is ma
 `make image-test-controls` fail without that login, by design, not because of your setup. A pull
 request from a fork gets no credentials either, so CI cannot build its images: one that changes the
 images' inputs (Rust code, Dockerfiles, the workflows) is merged by a maintainer through a
-replacement pull request ([docs/release.md](docs/release.md#fork-pull-requests)). A pull request
-that changes only documentation or the web UI needs no image build and merges as it is. Everything
-else, the Rust and web checks and the integration suite, runs without the login.
+replacement pull request ([docs/internal/release.md](docs/internal/release.md#fork-pull-requests)).
+A pull request that changes only documentation or the web UI needs no image build and merges as it
+is. Everything else, the Rust and web checks and the integration suite, runs without the login.
 
 ## Branch and PR conventions
 
@@ -92,8 +92,8 @@ docs(readme): document the agent-compose image
 
 A release with no explicit version is derived by `svu` from the commits since the last `vX.Y.Z` tag,
 so the commit type decides the version. Pick it by whether the change should ship: see
-[AGENTS.md](AGENTS.md#commit-messages) for the table, and [`docs/release.md`](docs/release.md) for
-how a release is cut.
+[AGENTS.md](AGENTS.md#commit-messages) for the table, and
+[`docs/internal/release.md`](docs/internal/release.md) for how a release is cut.
 
 Pull requests are merged with merge commits; squash and rebase merging are disabled. Every commit
 therefore lands on `main` as it is, so each one needs a correct type and scope, not just the pull

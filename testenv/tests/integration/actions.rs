@@ -19,7 +19,7 @@
 
 //! Container and service actions through the API, each checked on the Docker side
 //! (`test/integration/container_actions_test.go`, and the action-coverage rows of
-//! docs/rust-port.md).
+//! docs/internal/history/rust-port.md).
 //!
 //! Go's `TestActions_ProtectLabel` seeded a service and a container straight into the database,
 //! under agents it enrolled without running them. A black-box test has no database to write: here

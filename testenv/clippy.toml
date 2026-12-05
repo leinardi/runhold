@@ -18,9 +18,10 @@
 #
 # Adapted from bitgauge/testenv/clippy.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# The test half of the lint boundary (docs/rust-port.md, Lint boundary). clippy reads the
-# clippy.toml nearest to a crate's manifest, so this file governs the testenv crate: it runs Docker, launches the binaries, dials test servers and writes reports by
-# design, so none of the production I/O, clock or process bans applies here.
+# The test half of the lint boundary (docs/features/technical-stack/rust.md, Lint boundary). clippy
+# reads the clippy.toml nearest to a crate's manifest, so this file governs the testenv crate: it
+# runs Docker, launches the binaries, dials test servers and writes reports by design, so none of
+# the production I/O, clock or process bans applies here.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

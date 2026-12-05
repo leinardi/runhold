@@ -4,7 +4,7 @@ How loading, empty, error, toast and banner states look is the design snapshot's
 [states.md](../../../design_system/docs/components/states.md) ([foundations.md](foundations.md)).
 This page keeps what the spec owns — when each state shows, what it says, what it blocks and the
 accessibility rules — and the few looks the snapshot states otherwise (each with a row in
-[design-system-upstream.md](../../../engineering/design-system-upstream.md)). Which surfaces declare
+[design-system-upstream.md](../../../internal/notes/design-system-upstream.md)). Which surfaces declare
 which states, their copy and retry semantics live in the linked `docs/features/ui/` pages.
 
 Implementation: `web/src/styles/surfaces.css`, the toast rules in `web/src/styles/main.css`, and

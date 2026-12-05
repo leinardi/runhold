@@ -62,7 +62,7 @@ const WEB_MANIFEST: &str = "web/package.json";
 const NODE_LINE: &str = r#"(?m)^\s*NODE_LINE:\s*"?(\d+)"?\s*$"#;
 /// How `release.yaml` writes its Node line into a step.
 const NODE_LINE_REF: &str = "${{ env.NODE_LINE }}";
-/// The release binaries' targets (docs/rust-port.md, difference 12).
+/// The release binaries' targets (docs/features/technical-stack/rust.md, difference 12).
 const MUSL_TARGETS: [&str; 2] = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"];
 
 fn read(file: &str) -> String {
@@ -611,8 +611,8 @@ fn zigbuild_pin(tool: ZigbuildTool, files: &ZigbuildFiles) -> String {
         .unwrap_or_else(|| panic!("{RUST_RELEASE_MK} does not set {}", tool.make_variable))
 }
 
-/// Decision 8 of the M7 run (docs/rust-port.md): zig and cargo-zigbuild are each one version
-/// across make-common's release make file, the Dockerfiles and the workflows.
+/// Decision 8 of the M7 run (docs/internal/history/rust-port.md): zig and cargo-zigbuild are each
+/// one version across make-common's release make file, the Dockerfiles and the workflows.
 #[test]
 fn zig_and_cargo_zigbuild_are_one_value() {
     let files = ZigbuildFiles::read();

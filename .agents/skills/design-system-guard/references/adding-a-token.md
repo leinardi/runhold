@@ -12,7 +12,7 @@ and the value will recur across surfaces. For a one-off surface, compose existin
 fails the hook:
 
 1. Write a note in
-   [`design-system-upstream.md`](../../../../docs/engineering/design-system-upstream.md): the
+   [`design-system-upstream.md`](../../../../docs/internal/notes/design-system-upstream.md): the
    value in dark and light, the semantic name, and the surfaces that use it.
 2. Add it to the design system's `tokens.json` through `design-sync`'s publish procedure, with
    the user's approval of the batch; the design system's page regenerates its `tokens.css`.

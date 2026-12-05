@@ -20,13 +20,13 @@
 #
 # Adapted from bitgauge/deployments/docker/Dockerfile at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# An agent image (docs/rust-port.md; M3 decision 7), with two targets on one base stage:
-# prebuilt, which CI tests and the release ships, COPYs the release asset agent-<os>-<arch>
+# An agent image (docs/internal/history/rust-port.md; M3 decision 7), with two targets on one base
+# stage: prebuilt, which CI tests and the release ships, COPYs the release asset agent-<os>-<arch>
 # unchanged from the dist build context (make image-build-prebuilt), and compiles nothing; runtime,
-# the default, compiles the binary here, for a local build. Only the prebuilt image is held to
-# dist/ byte for byte (the image tests' smoke tier), and nothing claims that the runtime image
-# equals dist/ (M6 decision 7). Built from the repository root, with this file's own .dockerignore
-# beside it, which BuildKit reads in place of the root one, an allow-list of the Cargo workspace.
+# the default, compiles the binary here, for a local build. Only the prebuilt image is held to dist/
+# byte for byte (the image tests' smoke tier), and nothing claims that the runtime image equals
+# dist/ (M6 decision 7). Built from the repository root, with this file's own .dockerignore beside
+# it, which BuildKit reads in place of the root one, an allow-list of the Cargo workspace.
 #
 # The dhi.io bases are pinned by an explicit tag and no digest: dhi.io republishes its tags often to
 # ship security fixes, so a rebuild picks those up, where a digest pin would turn each republish into
@@ -222,7 +222,7 @@ FROM scratch AS dist
 # tools are static builds, so no libc is required. The user, labels, paths and entrypoint are
 # shared by both targets, which each add the binary (meta/tests/dockerfiles.rs compares them); the
 # entrypoint passes no flag, so the binary's own command line (`--config`, long flags only:
-# docs/rust-port.md, difference 2) is the operator's command.
+# docs/features/technical-stack/rust.md, difference 2) is the operator's command.
 ########################
 FROM dhi.io/static:20250419 AS base
 ARG VERSION="dev"

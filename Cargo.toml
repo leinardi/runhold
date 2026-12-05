@@ -18,8 +18,8 @@
 #
 # Adapted from bitgauge/Cargo.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 
-# A virtual workspace (docs/rust-port.md, Workspace layout): the four product crates and the test
-# crates.
+# A virtual workspace (docs/features/technical-stack/rust.md, Workspace layout): the four product
+# crates and the test crates.
 
 [workspace]
 # Listed explicitly, never as a glob: the meta-tests check each member's manifest.
@@ -43,7 +43,7 @@ authors = ["Roberto Leinardi"]
 repository = "https://github.com/leinardi/runhold"
 
 # The crates shared with the other Rust projects, from leinardi/rust-common: a git dependency
-# pinned by the release tag (`tag`) with `version`, the tag's `<major>.<minor>` (docs/rust-port.md names
+# pinned by the release tag (`tag`) with `version`, the tag's `<major>.<minor>` (docs/features/technical-stack/rust.md names
 # the current one), which keeps cargo-deny's `wildcards = "deny"` satisfied and makes cargo refuse
 # a checkout of another version. To move the pin: `make rust-pin-bump TAG=vX.Y.Z`, which rewrites
 # `tag` and `version` on every rust-common line, re-resolves Cargo.lock and fails unless only the
@@ -81,9 +81,9 @@ expect_used = "deny"
 wildcard_enum_match_arm = "deny"
 # Descriptive names; clippy's default allow-list applies.
 min_ident_chars = "deny"
-# The lint boundary (docs/rust-port.md): the lists live in each crate's own clippy.toml, and they
-# are enforced only because these lints are denied. The four product crates carry the bans; the
-# meta and testenv ones carry none. There is no root clippy.toml.
+# The lint boundary (docs/features/technical-stack/rust.md): the lists live in each crate's own
+# clippy.toml, and they are enforced only because these lints are denied. The four product crates
+# carry the bans; the meta and testenv ones carry none. There is no root clippy.toml.
 disallowed_methods = "deny"
 disallowed_macros = "deny"
 disallowed_types = "deny"

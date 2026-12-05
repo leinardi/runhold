@@ -27,7 +27,7 @@ runhold_rollback_detected_total
 The endpoint is written in the OpenMetrics text format, with the `process_*` families from
 service-kit's process collector, and is not compressed whatever the scrape accepts. The families
 above keep their names, types, labels and buckets (difference 6 in the
-[port record](../../rust-port.md#intended-differences-from-go)).
+[port record](../technical-stack/rust.md#intended-differences-from-go)).
 
 Requirements:
 

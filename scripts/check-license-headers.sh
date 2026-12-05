@@ -35,7 +35,7 @@
 # like any source.
 #
 # A file adapted from a sibling project says so below the notice, in one line of a fixed shape
-# (docs/rust-port.md, Licence and provenance):
+# (docs/internal/history/rust-port.md, Licence and provenance):
 #
 #   Adapted from <repo>/<path> at <commit>, originally <licence>, Copyright (c) <year> Roberto Leinardi.
 #

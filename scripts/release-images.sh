@@ -21,9 +21,9 @@
 #
 # release-images.sh: the release's image packaging, one subcommand per step, so release.yaml and
 # the local rehearsal (make release-rehearsal, scripts/release-rehearsal.sh) run the same code
-# (docs/rust-port.md, M6 decision 8). Each step records itself in a ledger under RELEASE_STATE_DIR
-# and refuses to run before the steps it depends on (exit 3), so the order of docs/release.md
-# cannot be broken by a reordered workflow:
+# (docs/internal/history/rust-port.md, M6 decision 8). Each step records itself in a ledger under
+# RELEASE_STATE_DIR and refuses to run before the steps it depends on (exit 3), so the order of
+# docs/internal/release.md cannot be broken by a reordered workflow:
 #
 #   mode         decide fresh, publish, reuse or stop, from the Git tag and each image's
 #                :<version> in the destination only (nothing else survives a runner)
@@ -76,7 +76,7 @@
 #   GH_TOKEN                   the token the Git remote and gh read with, on GitHub
 #
 # Exit status: 0 done, 1 failed, 2 usage, 3 refused (a step out of order), 4 stopped for a human
-# (a stop row of docs/release.md's mode table): in 3 and 4 nothing was pushed.
+# (a stop row of docs/internal/release.md's mode table): in 3 and 4 nothing was pushed.
 
 set -euo pipefail
 export LC_ALL=C
@@ -113,7 +113,7 @@ refuse() {
 }
 
 stop_for_human() {
-  echo "release-images: STOP: $*. Nothing was pushed and no tag was touched (docs/release.md)." >&2
+  echo "release-images: STOP: $*. Nothing was pushed and no tag was touched (docs/internal/release.md)." >&2
   exit "${STOPPED}"
 }
 

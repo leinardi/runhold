@@ -17,7 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# Idle-cost measurement, the protocol in docs/engineering/health-audit.md made repeatable. Read-only:
+# Idle-cost measurement, the protocol in docs/internal/health-audit.md made repeatable. Read-only:
 # it reads /proc, lists and inspects through the Docker API, and writes nothing but its own
 # temporary directory.
 #

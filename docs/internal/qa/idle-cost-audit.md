@@ -11,9 +11,9 @@ one defect accounted for essentially all of the idle cost and hid everything els
 It measured the Go controller and agent, which the Rust binaries replaced at the cutover (M7). The
 build below, the `pprof` profiles and the Go function names in the findings describe that code;
 the Rust binaries have no profiling listener (`RUNHOLD_PPROF_ADDR` stops startup, difference 8),
-and [`health-audit.md`](health-audit.md#profiling-a-controller-or-an-agent) says how to profile
+and [`../health-audit.md`](../health-audit.md#profiling-a-controller-or-an-agent) says how to profile
 them now. The idle baseline of both stacks, measured the same way, is in
-[`rust-port.md`](../rust-port.md#idle-baseline).
+[`rust-port.md`](../history/rust-port.md#idle-baseline).
 
 ## What was measured
 
@@ -22,7 +22,7 @@ them now. The idle baseline of both stacks, measured the same way, is in
 - **Build**: the Go binaries of commit `cbaa651`, built with the `pprof` build tag (Go's
   `GOFLAGS=-tags=pprof make go-build`, gone since the cutover), controller and agent started by
   hand with the environment `make run` used plus `RUNHOLD_PPROF_ADDR` on loopback.
-- **Protocol**: the one in [`health-audit.md`](health-audit.md) — 95 s warm-up, profile-free CPU
+- **Protocol**: the one in [`../health-audit.md`](../health-audit.md) — 95 s warm-up, profile-free CPU
   windows read from `/proc/<pid>/stat`, each paired with its own `docker events` census, profiles
   only afterwards. Windows are **11 minutes**, so each contains two 5-minute resyncs, ~22
   heartbeats, two declaration publications — the declarations interval is deliberately the

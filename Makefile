@@ -49,7 +49,7 @@ DIST_DIR ?= dist
 # rust-pin-bump (rust.mk): the rust-common pins it moves, and the doc whose current-pin line it
 # moves with them.
 RUST_PIN_URL  := https://github.com/leinardi/rust-common
-RUST_PIN_DOCS := docs/rust-port.md
+RUST_PIN_DOCS := docs/features/technical-stack/rust.md
 
 # Docker image coordinates: one entry per image, each naming its Dockerfile.
 IMAGE_REPO ?= ghcr.io/leinardi/runhold
@@ -75,10 +75,10 @@ DOCKER_BUILD_CMD ?= docker buildx build --load
 PARITY_PROTOTYPE_PAGE := Main.dc.html
 PARITY_TRIAGE         := 0
 
-# The "must not link" rules of each product crate (docs/rust-port.md, Workspace layout), held by
-# rust-deny-shipped (the hook and CI) against that crate's graph alone: cargo-deny roots the graph
-# at the member a --manifest-path names. One <manifest>:<config> pair per crate, one per line (a
-# continued line holding a colon reads as a rule to checkmake).
+# The "must not link" rules of each product crate (docs/features/technical-stack/rust.md, Workspace
+# layout), held by rust-deny-shipped (the hook and CI) against that crate's graph alone: cargo-deny
+# roots the graph at the member a --manifest-path names. One <manifest>:<config> pair per crate, one
+# per line (a continued line holding a colon reads as a rule to checkmake).
 RUST_DENY_SHIPPED := crates/runhold-protocol/Cargo.toml:deny-shipped-protocol.toml
 RUST_DENY_SHIPPED += crates/runhold-docker/Cargo.toml:deny-shipped-docker.toml
 RUST_DENY_SHIPPED += crates/runhold-agent/Cargo.toml:deny-shipped-agent.toml

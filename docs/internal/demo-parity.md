@@ -118,8 +118,9 @@ For each new difference, decide where it belongs, in this order:
    For example, Vue shows `0m` uptime where the prototype shows `—`.
 2. **The Vue console** renders it differently: a missing label, a different weight, a wrong token.
 3. **The prototype** is wrong or out of date. It is never edited here: the fix is a note in
-   [design-system-upstream.md](design-system-upstream.md), published to the design artifacts and
-   synced (`design-sync`); until then the difference is accepted with a reason that names the note.
+   [notes/design-system-upstream.md](notes/design-system-upstream.md), published to the design
+   artifacts and synced (`design-sync`); until then the difference is accepted with a reason that
+   names the note.
 4. **Intentional.** Accept it with a reason that says why.
 
 Review new differences with the user grouped by cause, not one by one: which of the spec, the

@@ -18,7 +18,7 @@
  */
 
 //! JSON as Go's `encoding/json` writes it, which both ends of a mixed run read until the cutover
-//! (docs/rust-port.md, Mixed-run JSON drift).
+//! (docs/features/technical-stack/rust.md, Mixed-run JSON drift).
 //!
 //! The payload types hold the rest of the contract in their serde attributes: a Go field with
 //! `omitempty` skips its zero (`skip_serializing_if`), a nil slice or map without `omitempty` is an

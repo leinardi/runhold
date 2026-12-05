@@ -44,7 +44,7 @@ updates:
   # digest, which Dependabot moves together. The runtime base, dhi.io/static, and the Docker CLI and
   # Compose plugin copied into agent-compose are what the images ship, so these bumps are fix(deps)
   # and release a patch. dhi.io needs a login: the dhi registry above reads the Dependabot secret
-  # DHI_TOKEN (docs/release.md, "One-time setup").
+  # DHI_TOKEN (docs/internal/release.md, "One-time setup").
   - package-ecosystem: "docker"
     directory: "/deployments/docker"
     registries: ["dhi"]

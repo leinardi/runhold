@@ -98,12 +98,15 @@ reloading the page or losing the network **detaches**; the PTY on the node keeps
   only records the request and returns; the session's own task tears down at whichever point it has
   reached. Before an exec exists there is nothing to end. Once one exists — a stop that arrived
   while it was being created included — the agent writes end-of-transmission, which a shell at its
-  prompt exits on, and inspects the exec. If it is still running, a second exec runs `sh -c` to find
-  every process carrying the session's `RUNHOLD_TERM_SESSION` marker in its environment and sends it
-  `SIGHUP`, then inspects once more. The marker is how the processes are found because the PID an
-  exec inspect reports is the host's. The teardown has a four-second budget, inside the controller's
-  five-second wait for `terminal.end`; a stop that lands while the exec is still being negotiated
-  waits for that first, so its end can arrive after the controller has recorded `unknown`. An agent
+  prompt exits on, and inspects the exec after a one-second grace. Whether or not the shell exited,
+  a second exec then runs `sh -c` to find every process carrying the session's
+  `RUNHOLD_TERM_SESSION` marker in its environment and sends it `SIGHUP`, which reaches a background
+  job the shell left behind. If the shell had not exited, it inspects once more. The marker is how
+  the processes are found because the PID an exec inspect reports is the host's. The teardown has a
+  four-second budget, and the agent's end can take five seconds with the final inspect, inside the
+  controller's ten-second wait for `terminal.end`; a stop that lands while the exec is still being
+  negotiated waits for that first, so its end can arrive after the controller has recorded
+  `unknown`. An agent
   that is shutting down waits up to six seconds for its sessions' teardowns before it exits.
 - `terminal.end` says what became of the process, and the `terminal.end` audit record keeps it as
   `processOutcome`: `exited` (an inspect saw it stop, with the exit code when one was reported),

@@ -18,8 +18,8 @@
 #
 # Adapted from bitgauge/deny-shipped.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# cargo-deny bans for the graph runhold-protocol links (docs/rust-port.md, Workspace layout and Lint
-# boundary):
+# cargo-deny bans for the graph runhold-protocol links (docs/features/technical-stack/rust.md,
+# Workspace layout and Lint boundary):
 #
 #   cargo deny --manifest-path crates/runhold-protocol/Cargo.toml --config deny-shipped-protocol.toml check bans
 #

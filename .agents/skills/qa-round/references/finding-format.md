@@ -30,7 +30,7 @@ High and medium findings get a section each. Low findings go in one table with t
 
 ## The QA file
 
-`docs/engineering/qa/<date>-<name>.md`. Prose wraps at 100 columns; tables may run longer.
+`docs/internal/qa/<date>-<name>.md`. Prose wraps at 100 columns; tables may run longer.
 
 1. **Title and status:** `# Exploratory QA — <name>, <date>`, then **Open.** and a short paragraph
    saying what the round was for and which round it follows.

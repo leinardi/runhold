@@ -1,12 +1,12 @@
 # Go reference fixtures
 
 What the Go code did, recorded from Go runs, for the Rust port to be tested against
-([`docs/rust-port.md`](../../docs/rust-port.md#go-fixtures)). The Go code is gone since the cutover
-(M7), so these files are **frozen goldens owned by the Rust tests**: they were recorded from Go and
-are never regenerated. Nothing here is written by hand, with two exceptions: the `expect` field of
-each row of `cron/next_fire.json`, and the protocol reset (difference 9), which set
-`protocolVersion` in `wire/index.json` and `wire/message/hello.json` from 5 to 1 with `jq`,
-changing nothing else.
+([`docs/internal/history/rust-port.md`](../../docs/internal/history/rust-port.md#go-fixtures)). The
+Go code is gone since the cutover (M7), so these files are **frozen goldens owned by the Rust
+tests**: they were recorded from Go and are never regenerated. Nothing here is written by hand, with
+two exceptions: the `expect` field of each row of `cron/next_fire.json`, and the protocol reset
+(difference 9), which set `protocolVersion` in `wire/index.json` and `wire/message/hello.json` from
+5 to 1 with `jq`, changing nothing else.
 
 Each generator was a temporary package-local test, a `zz_portgen_test.go` behind
 `//go:build portgen`, run against the Go package named in the Source column. It was deleted before

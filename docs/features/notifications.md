@@ -67,7 +67,7 @@ The email channel requires TLS. A server that does not offer STARTTLS is refused
 greeting, before any password, address or message is sent, unless
 `notifications.channels.email.allow_plaintext: true` opts in, for a relay on a trusted network;
 even then the password goes in plain text only to a localhost name (difference 35 in the
-[port record](../rust-port.md#intended-differences-from-go)).
+[port record](technical-stack/rust.md#intended-differences-from-go)).
 
 ## Notification Philosophy
 

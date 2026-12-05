@@ -1,13 +1,16 @@
 # Rust port: conventions to match
 
-Runhold was ported from Go to Rust (the cutover is M7 of [the port record](../rust-port.md)). The
+> **Status:** Historical: the conventions the Rust port had to match, written before the port, which
+> finished on 2026-11-27. The current Rust layout is docs/features/technical-stack/rust.md.
+
+Runhold was ported from Go to Rust (the cutover is M7 of [the port record](rust-port.md)). The
 other leinardi Rust projects share one layout, one CI shape and one release shape, and the port
 landed on the same ones rather than inventing new ones. This page lists what "the same" means and
 where each piece was copied from, and it is the checklist a later change to the layout, CI or
 release is held to.
 
 It is a checklist, not a design: the port's own design decisions, and the record of which file was
-adapted from where, are in [`docs/rust-port.md`](../rust-port.md) (see [Provenance](#provenance)).
+adapted from where, are in [`docs/internal/history/rust-port.md`](rust-port.md) (see [Provenance](#provenance)).
 
 ## Reference repositories
 

@@ -71,9 +71,9 @@ use crate::go_json::{self, GoTime};
 pub const MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 
 /// The protocol version this build's agent advertises in its hello and the only one the
-/// controller accepts: a `hello` at any other version is refused (docs/rust-port.md, difference
-/// 9, and `docs/features/wire-protocol.md`, Versioning). Reset to 1 at the cutover, with no
-/// feature gates and no path for an older peer.
+/// controller accepts: a `hello` at any other version is refused
+/// (docs/features/technical-stack/rust.md, difference 9, and `docs/features/wire-protocol.md`,
+/// Versioning). Reset to 1 at the cutover, with no feature gates and no path for an older peer.
 pub const PROTOCOL_VERSION: i64 = 1;
 
 go_string_enum! {

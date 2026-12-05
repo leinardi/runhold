@@ -36,8 +36,8 @@ One suite, `testenv/tests/integration` (`harness = false`, its own runner in `ma
 single cluster brought up before the first test and torn down after the last. Modules are named by
 the domain they cover, and tests keep their `Test<Domain>_<Case>` names, so `RUN='^TestPrune_'`
 selects a domain wherever its cases live.
-[`docs/rust-port.md`](../../rust-port.md#integration-completeness) maps every test to the Go test it
-replaced, or says it is Rust-only.
+[`docs/internal/history/rust-port.md`](../../internal/history/rust-port.md#integration-completeness)
+maps every test to the Go test it replaced, or says it is Rust-only.
 
 | Module | Covers |
 | --- | --- |

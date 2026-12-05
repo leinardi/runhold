@@ -7,7 +7,7 @@ name: Scheduled scan
 # release.
 #
 # The workflow stays disabled until the first release: before it, there is no
-# :latest to scan (docs/release.md).
+# :latest to scan (docs/internal/release.md).
 on:
   schedule:
     # Mondays, 06:17 UTC: off the hour, when scheduled runs pile up.
@@ -23,7 +23,7 @@ permissions:
 
 env:
   # The images release.yaml publishes, from the Rust Dockerfiles, under their final names
-  # (docs/rust-port.md, M6 decision 6).
+  # (docs/internal/history/rust-port.md, M6 decision 6).
   IMAGE_PREFIX: ghcr.io/leinardi/runhold-
   PLATFORMS: linux/amd64,linux/arm64
 

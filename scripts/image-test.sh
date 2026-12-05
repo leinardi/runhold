@@ -20,7 +20,7 @@
 # Adapted from bitgauge/scripts/image-test.sh at feaeac0f5634, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
 # image-test.sh: tests one prebuilt Runhold image (make image-build-prebuilt) of one platform, in
-# three tiers, each including the one before it (docs/rust-port.md, M6 phase 8):
+# three tiers, each including the one before it (docs/internal/history/rust-port.md, M6 phase 8):
 #
 #   smoke    the release's short test: the image is the platform's, its binary is byte for byte
 #            the given release asset (sha256), --version prints "<binary> <version>", and the OCI

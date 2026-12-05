@@ -21,7 +21,7 @@ ifndef MK_LOCAL_IDLE_MEASURE_INCLUDED
 MK_LOCAL_IDLE_MEASURE_INCLUDED := 1
 
 # Local snippet (NOT part of make-common): the idle-cost measurement protocol of
-# docs/engineering/health-audit.md, run by scripts/idle-measure.sh. Both targets only read.
+# docs/internal/health-audit.md, run by scripts/idle-measure.sh. Both targets only read.
 #
 #   make idle-measure IDLE_PIDS="controller=PID agent=PID dockerd=PID"   CPU and memory windows + event census
 #   make idle-bench   IDLE_PIDS="dockerd=PID"                            dockerd cost per API call

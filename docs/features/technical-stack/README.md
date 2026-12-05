@@ -13,6 +13,7 @@ other page here.
 - [Configuration and security](configuration-security.md)
 - [Build and packaging](build-packaging.md)
 - [Testing strategy](testing.md)
+- [Rust implementation](rust.md)
 - [Locked decisions and what to avoid](decisions.md)
 
 ## Related

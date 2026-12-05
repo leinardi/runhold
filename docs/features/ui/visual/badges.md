@@ -5,7 +5,7 @@ snapshot's [badges.md](../../../design_system/docs/components/badges.md)
 ([foundations.md](foundations.md)). This page keeps what the spec owns: when each badge appears,
 what it says and what it blocks, the accessibility rules, and the few looks the snapshot states
 otherwise (each with a row in
-[design-system-upstream.md](../../../engineering/design-system-upstream.md)).
+[design-system-upstream.md](../../../internal/notes/design-system-upstream.md)).
 
 Implementation: `web/src/styles/badges.css` and the components `StatusBadge`, `UpdateBadge`,
 `ReleaseBadge`, `AgentPill`, `ConditionBadge`, `TypeChip` and `StaleMarker` in

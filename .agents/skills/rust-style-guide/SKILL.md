@@ -40,8 +40,9 @@ Never commit with `--no-verify`.
   compile-time decision at every match.
 
 **The lint boundary** (each product crate's `clippy.toml`, denied through `disallowed_*`;
-[`docs/rust-port.md`](../../../docs/rust-port.md#lint-boundary) has the full table, and
-`meta/tests/lint_inheritance.rs` checks that every product crate holds its bans):
+[`docs/features/technical-stack/rust.md`](../../../docs/features/technical-stack/rust.md#lint-boundary)
+has the full table, and `meta/tests/lint_inheritance.rs` checks that every product crate holds its
+bans):
 
 - **The wall clock** (`SystemTime::now`, `std::time::Instant::now`, jiff's `now`) is read
   through the injected rust-common `Clock`; `tokio::time::Instant` follows the paused test clock

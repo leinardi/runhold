@@ -18,7 +18,7 @@
  */
 
 // The demo parity harness (web/parity/): the console prototype and the Vue demo, driven through the
-// same scenarios and compared; docs/engineering/demo-parity.md.
+// same scenarios and compared; docs/internal/demo-parity.md.
 
 import { defineConfig } from '@playwright/test'
 

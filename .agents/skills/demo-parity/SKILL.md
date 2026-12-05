@@ -13,7 +13,7 @@ description: >
 
 # Demo parity: prototype vs Vue demo
 
-The full reference is [`docs/engineering/demo-parity.md`](../../../docs/engineering/demo-parity.md).
+The full reference is [`docs/internal/demo-parity.md`](../../../docs/internal/demo-parity.md).
 This skill is the working loop.
 
 ## 1. Run
@@ -64,7 +64,7 @@ snapshots and `findings.json`.
    - **Vue**: the console renders the same data differently. Follow `design-system-guard` and,
      for pages, `vue-page-patterns`.
    - **Prototype**: wrong or stale. `docs/design_system/` is never edited: write a note in
-     `docs/engineering/design-system-upstream.md` for the `design-sync` skill, and accept the
+     `docs/internal/notes/design-system-upstream.md` for the `design-sync` skill, and accept the
      difference with a reason that names it.
    - **Intentional**: accept it.
 4. Fix it, rerun the scenario, then `make demo-parity-update` for the entries the fix removed.

@@ -20,7 +20,8 @@
  */
 
 //! The Docker SDK boundary, the Rust form of Go's depguard rule and `test/sdkboundary`: only
-//! `runhold-docker` and `testenv` reach the Docker SDK (docs/rust-port.md, Lint boundary).
+//! `runhold-docker` and `testenv` reach the Docker SDK (docs/features/technical-stack/rust.md, Lint
+//! boundary).
 //!
 //! - No manifest but theirs names `bollard` or `docker-client` in any dependency table (normal,
 //!   dev or build, target-specific or not, under its own name or as a renamed `package`); the

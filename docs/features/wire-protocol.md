@@ -260,8 +260,10 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `action` values: `container.restart`, `container.stop`, `container.remove`,
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
 `logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`, `inspect.container`,
-`inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, `network.remove`,
-`volume.remove`, `config.remove`, `secret.remove`, `agentlogs.start` and `servicelogs.start`.
+`inspect.service`, `inspect.node`, `inspect.network`, `inspect.volume`, `inspect.config`,
+`inspect.secret`, `stats.containers`, `node.prune`, `network.remove`, `volume.remove`,
+`config.remove`, `secret.remove`, `agentlogs.start`, `servicelogs.start` and
+`compose.image_digest_refresh`.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -374,7 +376,7 @@ and then on change.
     "dockerAvailable": true,
     "dockerError": "",
     "report": {
-      "version": 2,
+      "version": 1,
       "selfNodeId": "...",
       "compose": { "...": "see Compose capability" },
       "disk": {
@@ -1159,9 +1161,11 @@ reason before the connection ends. An agent that closes its session with `1000` 
 | 2 | 2 s |
 | 3 | 4 s |
 | 4 | 8 s |
-| 5+ | 60 s (cap) |
+| 5 | 16 s |
+| 6 | 32 s |
+| 7+ | 60 s (cap) |
 
-Jitter: add ±10% of the wait interval to avoid thundering herd.
+No jitter is applied: the wait doubles from 1 s up to the 60 s cap.
 
 ---
 

@@ -2,7 +2,8 @@
 
 [Feature index](README.md) / Data Model
 
-SQLite (WAL mode) for v0.1. All tables use `INTEGER PRIMARY KEY` (SQLite rowid alias). UUIDs
+SQLite (WAL mode) for v0.1. Most tables use `INTEGER PRIMARY KEY` (SQLite rowid alias); `agents`,
+`agent_telemetry`, `image_tag_lists` and others key on a `TEXT` or composite primary key. UUIDs
 stored as `TEXT`. Timestamps stored as `TEXT` in RFC 3339 UTC (`2006-01-02T15:04:05Z`).
 JSON blobs stored as `TEXT` (SQLite has no native JSON column type but `json_*` functions
 work fine).
@@ -28,23 +29,20 @@ migrations follow it:
 
 ## agents
 
-Registered Runhold agents. One row per agent process / Docker node. The `node_id` column
-links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a standalone
-(non-Swarm) host.
+Registered Runhold agents. One row per agent process / Docker node. The table has no Swarm node
+column: the link to the node ID reported by the Docker Engine lives in `agent_node_bindings`.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
-| `id` | INTEGER | PK | Rowid alias. |
-| `agent_id` | TEXT | NOT NULL UNIQUE | Stable opaque ID assigned at enrollment (UUID v4). |
+| `agent_id` | TEXT | PK | Stable opaque ID assigned at enrollment (UUID v4). |
 | `display_name` | TEXT | NOT NULL DEFAULT `''` | What an operator calls this host (migration 037, backfilled from `hostname`). Kept apart from `hostname` because the two answer different questions: `hostname` is what the machine calls itself and is rewritten from every hello, while this survives a rename of the host. The hub sets it from the hello's hostname **only while empty**, so a later hello cannot overwrite a chosen name. Empty means nobody has named this one — one absent value rather than a NULL and an empty string meaning the same thing — and every reader (API, `useNodeHostname`) falls back to `hostname`. **No endpoint changes it in v0.7**: the admin CLI that would carry one is out of scope for the milestone, so the only writer is enrollment and the hello backfill. |
 | `token_hash` | TEXT | NOT NULL | SHA-256 hex digest of the persistent agent token (difference 10). |
-| `node_id` | TEXT |  | Docker Swarm node ID; NULL on standalone hosts. |
 | `hostname` | TEXT | NOT NULL | As reported by Docker `Info.Name`. |
 | `os` | TEXT | NOT NULL | e.g. `linux`. |
 | `arch` | TEXT | NOT NULL | The OCI architecture, with its variant when the kernel name implies one: `amd64`, `arm64`, `arm/v7`. The agent normalises Docker's kernel spelling (`x86_64`, `aarch64`, `armv7l`) before it reports. |
 | `engine_version` | TEXT | NOT NULL | Docker engine version string. |
-| `swarm_role` | TEXT |  | `manager`, `worker`, or NULL (not in Swarm). |
-| `status` | TEXT | NOT NULL DEFAULT 'online' | `online`, `degraded`, `offline`. |
+| `swarm_role` | TEXT | NOT NULL DEFAULT 'none' | `manager`, `worker`, or `none` (not in Swarm). |
+| `status` | TEXT | NOT NULL DEFAULT 'offline' | `online`, `degraded`, `offline`. |
 | `enrolled_at` | TEXT | NOT NULL | Enrollment timestamp (RFC 3339). |
 | `last_seen_at` | TEXT |  | Timestamp of last successful heartbeat. |
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
@@ -83,7 +81,7 @@ Enrolling a revoked hostname again reclaims the same row — same `agent_id`, fr
 v0.7 (migration 038). The host facts only the agent's own machine can answer, one row per agent,
 replaced wholesale by each sample. It is the current reading and not a series: retaining history
 here would make this a metrics store, which Prometheus already is
-([Configuration section 13.7](configuration.md)) and this deliberately is not.
+([Configuration section 13.1](configuration.md)) and this deliberately is not.
 
 Keyed by agent rather than by node, and carried on the agent's heartbeat rather than in a node
 record, because a `node` record comes from a Swarm manager listing the whole cluster: the manager
@@ -220,7 +218,7 @@ controller never edits service specs.
 | `replicas_running` | INTEGER |  | Currently running tasks. |
 | `completed_tasks` | INTEGER |  | A job's current-run completed tasks, the daemon's count; 0 for a service that is not a job, NULL before it was collected. |
 | `update_state` | TEXT |  | `updating`, `paused`, `rollback_started`, `rollback_completed`, etc. |
-| `stack_name` | TEXT |  | Value of `com.docker.stack.namespace` label, if present. |
+| `stack` | TEXT |  | Value of `com.docker.stack.namespace` label, if present. |
 | `labels` | TEXT |  | JSON object of all service labels. |
 | `spec_json` | TEXT |  | Full service spec as returned by Docker inspect (JSON). **Never populated** — a spec may reference secrets, so the sanitized reference columns below carry what the consumer projection needs instead. |
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
@@ -265,8 +263,7 @@ Correspondingly, a Phase 2.1 agent **always** sends a list, empty when the servi
 nothing — only that positive claim can retire a config's or network's last consumer.
 
 Index: `CREATE UNIQUE INDEX ON services(service_id)`.
-Index: `CREATE INDEX ON services(name)`.
-Index: `CREATE INDEX ON services(stack_name)`.
+Index: `CREATE INDEX ON services(stack)`.
 
 ---
 
@@ -280,14 +277,14 @@ days for completed/failed tasks).
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK |  |
 | `task_id` | TEXT | NOT NULL UNIQUE | Docker task ID. |
-| `service_id` | TEXT | NOT NULL | FK → `services.service_id`. |
+| `service_id` | TEXT |  | FK → `services.service_id`, ON DELETE SET NULL. |
 | `slot` | INTEGER |  | Replica slot number; NULL for global tasks. |
-| `node_id` | TEXT |  | FK → `nodes.node_id`. |
+| `node_id` | TEXT |  | FK → `nodes.node_id`, ON DELETE SET NULL. |
 | `desired_state` | TEXT | NOT NULL | `running`, `shutdown`, etc. |
 | `current_state` | TEXT | NOT NULL | `running`, `failed`, `complete`, `rejected`, etc. |
 | `error` | TEXT |  | Error message if state is failed/rejected. |
 | `exit_code` | INTEGER |  | Container exit code, once the task has reached a terminal state. Null while it runs: Swarm reports 0 beside a running container. |
-| `image` | TEXT | NOT NULL | Image used by this task. |
+| `image_ref` | TEXT | NOT NULL | Image used by this task. |
 | `container_id` | TEXT |  | Docker container ID, if started. |
 | `created_at` | TEXT |  |  |
 | `started_at` | TEXT |  | When the task started: the first start observed, from a snapshot taken while the task ran as Swarm wanted (current `running`, desired `running`, or `complete` for a job's task). A Swarm task runs only once, so a later snapshot never moves it, and a running task told to shut down records none. Null when the task never ran. |
@@ -303,22 +300,22 @@ Index: `CREATE INDEX ON tasks(current_state)`.
 ## containers
 
 Standalone and Swarm-task container inventory. Agent-reported; one row per container per
-collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id`.
+collection. Swarm tasks have a matching row in `tasks`; the link is via `swarm_task_id`.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK |  |
 | `container_id` | TEXT | NOT NULL UNIQUE | Docker container ID (short or full; store full). |
 | `name` | TEXT | NOT NULL | Container name (strip leading `/`). |
-| `agent_id` | TEXT | NOT NULL | FK → `agents.agent_id` (which node reported this). |
-| `node_id` | TEXT |  | FK → `nodes.node_id` (NULL for non-Swarm). |
+| `agent_id` | TEXT |  | FK → `agents.agent_id`, ON DELETE SET NULL (which node reported this). |
+| `node_id` | TEXT |  | FK → `nodes.node_id`, ON DELETE SET NULL (NULL for non-Swarm). |
 | `image_ref` | TEXT | NOT NULL | The declared image reference: the container's `Config.Image`, never the image ID. Docker's summary reports the ID once the tag the container was created from moves to another image, and the agent then takes the reference from the inspect. A container run from an ID has no other name and keeps it; such a row is left out of image checks and the Images view. |
 | `image_id` | TEXT |  | Image ID (sha256 hash). |
 | `status` | TEXT | NOT NULL | Docker status string (e.g. `running`, `exited`). |
 | `health_status` | TEXT |  | `healthy`, `unhealthy`, `starting`, or NULL. |
 | `restart_count` | INTEGER | NOT NULL DEFAULT 0 |  |
-| `task_id` | TEXT |  | Docker task ID if container is a Swarm task. |
-| `service_id` | TEXT |  | FK → `services.service_id` (denormalized for query performance). |
+| `swarm_task_id` | TEXT |  | Docker task ID if container is a Swarm task. |
+| `swarm_service_id` | TEXT |  | Docker service ID (denormalized for query performance); not a foreign key. |
 | `compose_project` | TEXT |  | `com.docker.compose.project` label value, if present. |
 | `compose_service` | TEXT |  | `com.docker.compose.service` label value, if present. |
 | `labels` | TEXT |  | JSON object of all container labels. |
@@ -360,7 +357,7 @@ the previous container's platform indefinitely — see `ContainerRecord::reports
 
 Index: `CREATE UNIQUE INDEX ON containers(container_id)`.
 Index: `CREATE INDEX ON containers(agent_id)`.
-Index: `CREATE INDEX ON containers(service_id)`.
+Index: `CREATE INDEX ON containers(swarm_service_id)`.
 Index: `CREATE INDEX ON containers(node_id)`.
 
 ---
@@ -405,11 +402,11 @@ nodes (each row is node-scoped).
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK |  |
 | `volume_name` | TEXT | NOT NULL | Volume name. |
-| `agent_id` | TEXT | NOT NULL | FK → `agents.agent_id`. |
+| `agent_id` | TEXT |  | FK → `agents.agent_id`, ON DELETE SET NULL. |
 | `driver` | TEXT | NOT NULL |  |
 | `scope` | TEXT | NOT NULL | `local` or `global`. |
 | `labels` | TEXT |  | JSON object. |
-| `mount_point` | TEXT |  | Host path (may be empty for plugin volumes). |
+| `mountpoint` | TEXT |  | Host path (may be empty for plugin volumes). |
 | `collected_at` | TEXT | NOT NULL |  |
 | `first_seen_at` | TEXT |  | v0.6 Phase 2.1 (migration 029). When the **controller** first observed this volume. Stamped once on insert and never moved. |
 | `last_seen_used_at` | TEXT |  | v0.6 Phase 2.1 column; populated by the consumer projection in Phase 2.2. Most recent time a container was observed mounting it. |
@@ -836,11 +833,12 @@ disagree with the binding it was derived from.
 
 **Handoff is explicit.** Two paths, no implicit third:
 
-- **Admin revocation** — an operator releases the binding, or removes the old agent (`agent_id`
-  foreign keys with `ON DELETE CASCADE` on both `agent_node_bindings` and `inventory_coverage`, so
-  removal releases them automatically rather than leaving an orphaned claim). The next claim then
-  binds normally. The supported path for a rebuilt host. (UI/API for triggering this lands with a
-  later phase; the schema and cascade behavior are in place now.)
+- **Admin revocation** — not a handoff path today. `revoke_agent` only stamps `revoked_at` and
+  overwrites the token hash; it keeps the agent row, so the binding and the coverage rows stay and
+  the node is released only by the 30-minute handoff below. No code deletes an agent row; the
+  `agent_id` foreign keys with `ON DELETE CASCADE` on `agent_node_bindings` and
+  `inventory_coverage` are in the schema, but nothing triggers them. Releasing a binding or
+  removing an agent is planned and not implemented.
 - **Conflict quarantine** — if the incumbent has been `offline` continuously for **30 minutes**
   (`hub::node_binding::OFFLINE_HANDOFF_THRESHOLD`), a competing claim binds and the old binding is
   cleared. Judged from `agents.offline_since` (migration 029) — stamped the instant a session
@@ -1042,8 +1040,8 @@ falls to `unknown` like any other uncovered case.
 | Agent reports a kind incomplete | 1.2 fails for that `(agent, kind)`. Records the snapshot *did* carry are still upserted; only the coverage credit and the prune authority are withheld | The next snapshot reporting that kind complete |
 | Node departs the Swarm | Step 2's per-node loop stops requiring it once the leader's next authoritative snapshot marks it departed. Its retained rows keep their identity for forensics | Immediate, on the leader snapshot that removes it |
 | Node joins the Swarm | Step 2 begins requiring it as soon as a leader confirms membership. Until its agent binds and reports, live-attachment evidence is uncovered → `unknown` | The new node's agent binds and its first container snapshot lands |
-| Agent removed by an admin | `ON DELETE CASCADE` drops its `inventory_coverage` rows and its `agent_node_bindings` row, so 1.1 fails and any node it held becomes an unbound member | Another agent binds that node, or the leader stops listing it |
-| Binding refused (conflict) | The claimant stays `unknown`-state and binds nothing; the node keeps its incumbent. Coverage still requires the incumbent's evidence, which an offline incumbent cannot supply → `unknown` | The 30-minute handoff, or admin revocation |
+| Agent revoked by an admin | `revoke_agent` keeps the agent row, so its `inventory_coverage` and `agent_node_bindings` rows stay; the binding goes only by the 30-minute offline handoff, after which 1.1 fails and the node becomes an unbound member. (`ON DELETE CASCADE` would drop both rows on a delete, but no code deletes an agent.) | Another agent binds that node, or the leader stops listing it |
+| Binding refused (conflict) | The claimant stays `unknown`-state and binds nothing; the node keeps its incumbent. Coverage still requires the incumbent's evidence, which an offline incumbent cannot supply → `unknown` | The 30-minute handoff |
 
 ### Reclaim candidacy
 

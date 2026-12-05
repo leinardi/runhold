@@ -86,7 +86,7 @@ digest resolution, `tags` for release-detection tag listing — so a registry th
 for listing tags never refuses the digest resolution a same-reference refresh performs immediately
 before applying it. Only a success on the class's own endpoint clears a backoff, and only one
 recorded before that request started, so a slow request cannot erase a newer backoff; both sides are
-timestamps, so the rule holds across a controller restart once the store is database-backed.
+timestamps, so the rule holds across a controller restart because the store is database-backed.
 Batch-by-registry is a per-host concurrency gate of 2 shared by both classes, taken per request
 rather than per operation so a long tag listing never occupies a host's capacity for the whole
 listing. A backoff remains a per-image outcome and never aborts a run (§9.10.3).

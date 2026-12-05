@@ -9,23 +9,26 @@ name: Release runhold
 #
 # The packaging steps are scripts/release-images.sh, one subcommand per step (mode, build, scan,
 # git-tag, copy, verify, attest-sign, tag), which make release-rehearsal runs between local
-# registries, so this workflow and the rehearsal cannot drift (docs/rust-port.md, M6 decision 8).
-# The script refuses a step run before the one it needs: no image reaches GHCR before the scans
-# and the Git tag, and no version tag before the attestation and the signature.
+# registries, so this workflow and the rehearsal cannot drift (docs/internal/history/rust-port.md,
+# M6 decision 8). The script refuses a step run before the one it needs: no image reaches GHCR
+# before the scans and the Git tag, and no version tag before the attestation and the signature.
 #
 # The order is deliberate: everything that can fail does so before the tag exists, because tags
 # are meant to be immutable once the repository is public and cannot be cleaned up after a
 # failure. Each image is built once, into a job-local registry, and tested and scanned there; only
 # those digests are copied to GHCR, after the tag. Everything after the tag push reuses what is
 # already published only once it is proven to be this run's, and never replaces it, so a re-run
-# with the same explicit version finishes a failed publish. docs/release.md is the prose version.
+# with the same explicit version finishes a failed publish. docs/internal/release.md is the prose
+# version.
 #
 # The images are published under their final names, ghcr.io/leinardi/runhold-<image>, from the
-# Rust Dockerfiles (docs/rust-port.md, M6 decision 6). Nothing is dispatched before M7.
+# Rust Dockerfiles (docs/internal/history/rust-port.md, M6 decision 6). Nothing is dispatched before
+# M7.
 #
 # Adapted from BitGauge's release workflow at feaeac0f5634, itself from swarm-scheduler-exporter's
-# (docs/rust-port.md, Reuse ledger). The differences: three images and two binaries, the packaging
-# in one script the rehearsal runs, the integration workflow gated on, and the v in the image tags.
+# (docs/features/technical-stack/rust.md, Reuse ledger). The differences: three images and two
+# binaries, the packaging in one script the rehearsal runs, the integration workflow gated on, and
+# the v in the image tags.
 on:
   workflow_dispatch:
     inputs:
@@ -151,7 +154,7 @@ jobs:
   # job, which on a push to main builds the release binaries with this workflow's make target and
   # the prebuilt images from them, and runs the full image tier on amd64 and the reduced one on
   # arm64. The integration workflow's suite must have passed on the same push. Untested until CI
-  # is enabled (docs/engineering/going-public.md).
+  # is enabled (docs/internal/going-public.md).
   ci-green:
     needs: guard
     runs-on: ubuntu-latest
@@ -210,7 +213,7 @@ jobs:
     timeout-minutes: 120
     # Created on first run with no protection rules, which changes nothing by itself. Add a
     # deployment branch rule limiting it to main, and required reviewers if a release should need a
-    # second pair of eyes - docs/release.md. Environments, like attestations, need a public
+    # second pair of eyes - docs/internal/release.md. Environments, like attestations, need a public
     # repository on this plan: the first release waits until Runhold is public.
     environment: release
     permissions:
@@ -355,7 +358,7 @@ jobs:
       # Before anything is built or pushed, from the Git tag and each image's :<version> only. Only
       # "not found" counts as absent: any other lookup error stops the run. A present image must
       # carry this workflow's keyless signature and attestation for this commit to be reused; one
-      # that does not stops for a human (release-images.sh's table, docs/release.md).
+      # that does not stops for a human (release-images.sh's table, docs/internal/release.md).
       - name: Decide the release mode
         id: mode
         env:
@@ -527,7 +530,8 @@ jobs:
 
       # The audit runs alongside this job rather than before it, so the build does not wait for
       # the advisories; nothing is published until it has passed in this run attempt (an earlier
-      # attempt's pass never counts, so a recovery uses "Re-run all jobs" - docs/release.md).
+      # attempt's pass never counts, so a recovery uses "Re-run all jobs" -
+      # docs/internal/release.md).
       - name: Require the audit to have passed
         uses: leinardi/gh-composite-actions/require-job-success@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
         with:
@@ -763,7 +767,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # The moving pointers go last, each after its own fresh look at the remote: a version that
-      # is no longer the highest does not take them. Best-effort, not atomic - docs/release.md.
+      # is no longer the highest does not take them. Best-effort, not atomic -
+      # docs/internal/release.md.
       - name: Move the images' major and latest tags
         id: pointers
         if: ${{ !inputs.dry_run }}
@@ -842,7 +847,7 @@ jobs:
             | sort -V \
             | tail -n1)
           if [ "$MOVED" = "true" ] && [ "$HIGHEST_REMOTE" != "$TAG" ]; then
-            echo "::warning::$HIGHEST_REMOTE was tagged while $TAG was publishing. The images' :latest and :$MAJOR may point at $TAG while GitHub marks another release Latest. Fix: re-dispatch $HIGHEST_REMOTE, whose own late checks repoint them; if that tag was created outside this workflow and has no images, retag by hand as docs/release.md describes."
+            echo "::warning::$HIGHEST_REMOTE was tagged while $TAG was publishing. The images' :latest and :$MAJOR may point at $TAG while GitHub marks another release Latest. Fix: re-dispatch $HIGHEST_REMOTE, whose own late checks repoint them; if that tag was created outside this workflow and has no images, retag by hand as docs/internal/release.md describes."
           fi
 
       - name: Summarize the release

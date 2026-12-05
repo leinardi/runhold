@@ -20,8 +20,8 @@
 //! The agent's enrolled identity (`internal/agentstate`): `agent-state.json` in the data
 //! directory, the same bytes and modes as Go's (`0700` directory, `0600` file). It is written
 //! through a temporary file and a rename in the same directory (decision 4), so a crash cannot
-//! leave a torn file. This module is the agent's one file write (`docs/rust-port.md`, Lint
-//! boundary).
+//! leave a torn file. This module is the agent's one file write
+//! (`docs/features/technical-stack/rust.md`, Lint boundary).
 
 use std::fmt;
 use std::fs::{self, DirBuilder, OpenOptions};

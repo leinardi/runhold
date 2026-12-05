@@ -4,7 +4,7 @@ description: >
   Run a hand-driven exploratory QA round of the Runhold console against the lab, with playwright-cli,
   curl and the docker CLI as the source of truth: set the stack up, cover every area at every
   viewport, re-check the previous round's fixes, verify and deduplicate the findings, write them to
-  a new file under docs/engineering/qa/, ask the open product questions as decisions, and suggest
+  a new file under docs/internal/qa/, ask the open product questions as decisions, and suggest
   how to split the findings into fix plans of 30-40 each. Use when the user asks for "a QA round",
   "another round of QA", "exploratory QA", "QA with playwright", or runs /qa-round.
 ---
@@ -13,7 +13,7 @@ description: >
 
 A QA round finds what the automated suites cannot see: a state the console reads wrongly, an
 action that skips its gate, a flow that breaks at a viewport, copy that misleads. It never fixes
-anything. Its product is a QA file under [`docs/engineering/qa/`](../../../docs/engineering/qa/),
+anything. Its product is a QA file under [`docs/internal/qa/`](../../../docs/internal/qa/),
 the decisions it needs, and a suggested split into fix plans.
 
 This skill holds the method. Findings live in the QA files, never here: they go stale, the files
@@ -22,7 +22,7 @@ fixed.
 
 ## 1. Before the round
 
-1. Read the newest file in `docs/engineering/qa/` in full, and skim the older ones' **Decisions**,
+1. Read the newest file in `docs/internal/qa/` in full, and skim the older ones' **Decisions**,
    **By design, no action** and **To investigate** sections. A decided or by-design item is not
    re-reported; an item under investigation gets a verdict this round.
 2. List every finding a commit fixed since the last round (`git log --grep 'QA-'`). Each is
@@ -112,16 +112,16 @@ Each agent writes its report to its scratch directory in the format of
 
 ## 7. Write the QA file
 
-`docs/engineering/qa/<date>-<name>.md`, laid out as
+`docs/internal/qa/<date>-<name>.md`, laid out as
 [references/finding-format.md](references/finding-format.md) says. IDs continue from the previous
 round so one finding keeps one name across files; decisions continue the D-n sequence.
 
 Then:
 
 ```bash
-git add docs/engineering/qa/<file>.md
+git add docs/internal/qa/<file>.md
 pre-commit run lychee --all-files
-pre-commit run markdownlint-cli2 --files docs/engineering/qa/<file>.md
+pre-commit run markdownlint-cli2 --files docs/internal/qa/<file>.md
 ```
 
 Commit only after the user approves: `docs(qa): record the <name> QA round`.

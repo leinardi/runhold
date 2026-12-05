@@ -3,7 +3,7 @@
 #   projects  scenario  layer  path  kind  detail  reason
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
-# make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
+# make demo-parity-accept REASON=... adds what is accepted. See docs/internal/demo-parity.md.
 *	activity	content	banner	changed	button "Account: roberto, admin" → "Account: roberto, admin. Open account details."	Reviewed 2026-12-05 on the restored prototype: the prototype is behind or wrong (design-system-upstream.md § (g)), or the difference is the demo build's own Demo state control
 *	activity	content	main	changed	img "Outcome unknown" → "Outcome unknown — the action may or may not have taken effect; the target is blocked until acknowledged"	Reviewed 2026-12-05 on the restored prototype: the prototype is behind or wrong (design-system-upstream.md § (g)), or the difference is the demo build's own Demo state control
 *	activity	content	main	extra	button "Export"	Reviewed 2026-12-05 on the restored prototype: the prototype is behind or wrong (design-system-upstream.md § (g)), or the difference is the demo build's own Demo state control

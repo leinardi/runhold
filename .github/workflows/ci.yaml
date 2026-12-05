@@ -430,7 +430,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${EVENT}" == "pull_request" && "${HEAD_REPOSITORY}" != "${REPOSITORY}" ]]; then
-            message="A pull request from a fork gets no dhi.io credentials, so the image job is skipped and ci-result fails; a maintainer merges it through a replacement pull request (docs/release.md)."
+            message="A pull request from a fork gets no dhi.io credentials, so the image job is skipped and ci-result fails; a maintainer merges it through a replacement pull request (docs/internal/release.md)."
             echo "::notice title=Image job skipped::${message}"
             echo "### Image job skipped" >>"${GITHUB_STEP_SUMMARY}"
             echo "${message}" >>"${GITHUB_STEP_SUMMARY}"
@@ -438,7 +438,7 @@ jobs:
             exit 0
           fi
           if [[ "${HAS_TOKEN}" != "true" ]]; then
-            echo "::error title=No dhi.io credentials::A trusted run needs the DHI_TOKEN secret, an Actions secret and a Dependabot secret (docs/release.md, One-time setup)."
+            echo "::error title=No dhi.io credentials::A trusted run needs the DHI_TOKEN secret, an Actions secret and a Dependabot secret (docs/internal/release.md, One-time setup)."
             exit 1
           fi
           echo "pull=true" >>"${GITHUB_OUTPUT}"
@@ -692,7 +692,7 @@ jobs:
           # A fork pull request cannot pull dhi.io: when it needs the image job, the skip fails
           # with the reason and the merge path, not as a generic skip.
           if [[ "${HEAVY}" == "true" && "$(jq -r '.credentials.outputs.pull // ""' <<<"${NEEDS}")" == "false" ]]; then
-            echo "::error title=Fork pull request::The image job was skipped because a pull request from a fork gets no dhi.io credentials. Merge it through a replacement pull request (docs/release.md)."
+            echo "::error title=Fork pull request::The image job was skipped because a pull request from a fork gets no dhi.io credentials. Merge it through a replacement pull request (docs/internal/release.md)."
             exit 1
           fi
           # A light pull request is only ever "false": a failed changes job leaves HEAVY empty,

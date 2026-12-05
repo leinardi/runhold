@@ -2,11 +2,11 @@
 
 How a Runhold release is versioned, built and published, what to do when one fails halfway, and what
 has to be set up by hand for all of it to hold. The pipeline is
-[`.github/workflows/release.yaml`](../.github/workflows/release.yaml), built from the shared actions
+[`.github/workflows/release.yaml`](../../.github/workflows/release.yaml), built from the shared actions
 of [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) (`release-version`,
 `require-ci-green`, `require-job-success`, `toolchain-record`, `toolchain-recover`,
 `check-pinned-bases`, `binary-attestation-status`), with every image packaging step in one script,
-[`scripts/release-images.sh`](../scripts/release-images.sh); this page is why it is shaped that way.
+[`scripts/release-images.sh`](../../scripts/release-images.sh); this page is why it is shaped that way.
 It is adapted from swarm-scheduler-exporter's release doc, extended to three images and two
 binaries.
 
@@ -14,7 +14,7 @@ binaries.
 job runs in a protected `release` environment and attests its artifacts, and on a private repository
 of a GitHub Free account neither is available. The workflows the release gates on stay disabled
 until then
-([going public](engineering/going-public.md#9-re-enable-the-workflows-disabled-while-private)), so
+([going public](going-public.md#9-re-enable-the-workflows-disabled-while-private)), so
 the release flow has only been rehearsed locally (see [The rehearsal](#the-rehearsal)). Before the
 first dispatch, dry runs included, do the [one-time setup](#one-time-setup).
 
@@ -39,13 +39,13 @@ first dispatch, dry runs included, do the [one-time setup](#one-time-setup).
   (the full image tier on amd64 and the reduced one on arm64, [What CI proves](#what-ci-proves)),
   and every platform image of every index, six in all, passed the release's smoke tier and a
   [Trivy](https://trivy.dev/) scan with no fixable `HIGH` or `CRITICAL` vulnerability outside
-  [`.trivyignore.yaml`](../.trivyignore.yaml) ([The scan gate](#the-scan-gate)).
+  [`.trivyignore.yaml`](../../.trivyignore.yaml) ([The scan gate](#the-scan-gate)).
 - The moving image tags `:<major>` and `:latest` on all three images, and the GitHub "Latest"
   release marker, when the version is the highest released one.
 - A GitHub release whose notes name the Rust and Node toolchains the binaries and the SPA were built
   with, followed by notes generated from the merged pull requests.
 
-[SECURITY.md](../SECURITY.md#verifying-a-release) shows how to verify an image or a binary. The
+[SECURITY.md](../../SECURITY.md#verifying-a-release) shows how to verify an image or a binary. The
 workflow signs with cosign v3, which stores the signature as a Sigstore bundle in an OCI 1.1
 referring artifact, so verifying it needs cosign v3, or v2.6 or later with `--new-bundle-format`.
 
@@ -83,7 +83,7 @@ Dependabot pull request waits for a dispatch like any other commit (see [Dependa
 
 Semantic versioning, derived from
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) by
-[`svu`](https://github.com/caarlos0/svu), as [AGENTS.md](../AGENTS.md#commit-messages) describes:
+[`svu`](https://github.com/caarlos0/svu), as [AGENTS.md](../../AGENTS.md#commit-messages) describes:
 
 - `feat` is a minor;
 - `fix` is a patch;
@@ -227,7 +227,7 @@ described under [Recovery guarantees](#recovery-guarantees).
 Everything stamped into an artifact comes from the commit rather than from the clock: the version in
 the binaries, the version, a fixed seven-character commit prefix and the commit date in the image
 labels, and the commit time as BuildKit's `SOURCE_DATE_EPOCH`. The binaries are built by
-make-common's [`.mk/rust-release.mk`](../.mk/rust-release.mk): one `cargo zigbuild --release
+make-common's [`.mk/rust-release.mk`](../../.mk/rust-release.mk): one `cargo zigbuild --release
 --locked` run per platform builds both binaries, with `Cargo.lock`, the pinned zig (`0.17.0`) and
 cargo-zigbuild (`0.24.0`, `make rust-zigbuild-check` refuses any other release), and `RUSTFLAGS` set
 rather than inherited, to `--remap-path-prefix` the checkout, the cargo home and the toolchain's
@@ -334,7 +334,7 @@ the release too. Its fix is usually dhi.io's next rebuild of the tag, which the 
 up by itself, or a newer tag, which Dependabot proposes. agent-compose also ships two binaries
 built upstream, the Docker CLI and the Compose plugin, copied from images its Dockerfile pins by
 digest; their fix is a bump of that pin. Until a fix ships, a reviewed entry in
-[`.trivyignore.yaml`](../.trivyignore.yaml) is the only way past the gate, scoped to the paths or
+[`.trivyignore.yaml`](../../.trivyignore.yaml) is the only way past the gate, scoped to the paths or
 purls it was found in, with a statement saying why and an expiry date Trivy enforces. When an entry
 expires, bump what carries the fix if it is out, otherwise extend the date with a fresh reason.
 
@@ -367,7 +367,7 @@ tags, and a throwaway cosign key, deleted on exit, signs without a transparency 
 release assets first, with the stamps `REHEARSAL_VERSION` (default `v0.0.0`), `REHEARSAL_COMMIT` and
 `REHEARSAL_DATE` (default the commit's), and needs Docker with Buildx, the `dhi.io` login, QEMU for
 arm64, cosign, and Trivy for the scan gate. It uses four local ports from `REHEARSAL_PORT` (default
-`5170`). The scenarios, in [`scripts/release-rehearsal.sh`](../scripts/release-rehearsal.sh):
+`5170`). The scenarios, in [`scripts/release-rehearsal.sh`](../../scripts/release-rehearsal.sh):
 
 1. **Fresh-runner recovery.** A fresh run publishes the controller fully (copied, signed and
    version-tagged) and stops before the agents. A fresh runner (a new source registry, a new Buildx
@@ -490,18 +490,18 @@ docker buildx imagetools create -t "$IMAGE:latest" -t "$IMAGE:<major>" "$IMAGE@$
 ## Scheduled scan
 
 A release is scanned once, when it is built, but vulnerabilities keep being published.
-[`.github/workflows/scheduled-scan.yaml`](../.github/workflows/scheduled-scan.yaml) resolves each
+[`.github/workflows/scheduled-scan.yaml`](../../.github/workflows/scheduled-scan.yaml) resolves each
 image's `:latest` to its index digest once, scans the `linux/amd64` and `linux/arm64` images by
 their own digests with `trivy-gate` (the latest Trivy, the release's settings and ignore file), and
 runs `make audit-deps` over `main`'s dependencies. Any finding the release would fail on fails the
 run. The published images are immutable, so the fix is a new release, or a reviewed entry in the
 ignore file. It runs weekly (Mondays, 06:17 UTC) and on dispatch. The workflow stays disabled until
 the first release, since before then there is no `:latest` to scan
-([going public](engineering/going-public.md#9-re-enable-the-workflows-disabled-while-private)).
+([going public](going-public.md#9-re-enable-the-workflows-disabled-while-private)).
 
 ## Dependabot
 
-[`.github/dependabot.yml`](../.github/dependabot.yml) checks every ecosystem monthly, with a
+[`.github/dependabot.yml`](../../.github/dependabot.yml) checks every ecosystem monthly, with a
 seven-day cooldown, one grouped pull request per entry (the web UI has two). The commit prefix
 decides whether a merge releases anything ([Versioning](#versioning)):
 
@@ -596,7 +596,7 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
    - CI's **`credentials` and `image` jobs**, which run on pull requests and pushes outside the
      environment: a repository Actions secret (`gh secret set DHI_TOKEN`);
    - **Dependabot**, which does not see Actions secrets: both to update the `dhi.io` tags (the
-     `dhi` registry in [`.github/dependabot.yml`](../.github/dependabot.yml)) and for CI's `image`
+     `dhi` registry in [`.github/dependabot.yml`](../../.github/dependabot.yml)) and for CI's `image`
      job on its pull requests (`gh secret set DHI_TOKEN -a dependabot`). This one is needed while
      the repository is still private too, for the Dependabot entries the file holds.
 
@@ -627,7 +627,7 @@ filters its triggers by path, so every required check reports on every pull requ
 A pull request that changes nothing but documentation (`docs/`, any `.md` file) or the web UI
 (`web/`) skips the heavy jobs: `ci.yaml`'s `image` and `compose-tool-pins`, and the steps of
 `integration.yaml`'s `integration`.
-[`scripts/ci-heavy-changes.sh`](../scripts/ci-heavy-changes.sh) decides from the pull request's
+[`scripts/ci-heavy-changes.sh`](../../scripts/ci-heavy-changes.sh) decides from the pull request's
 files, and anything it cannot judge (a failed listing, a list at
 the API's limit) runs everything. The filter is inside the workflows, never on their triggers, so
 `ci-result` and `integration` still report: `ci-result` (through the `changes` job) accepts
@@ -679,9 +679,9 @@ its own commit, which still names its own toolchain.
 ## Commit messages are checked on every pull request
 
 Every commit must be a Conventional Commit with a scope (see
-[CONTRIBUTING.md](../CONTRIBUTING.md#commit-messages)). The local `commit-msg` hook only runs where
+[CONTRIBUTING.md](../../CONTRIBUTING.md#commit-messages)). The local `commit-msg` hook only runs where
 somebody ran `make pre-commit-install`, so the `conventional-commits` job in
-[`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml) checks every commit of a pull request
+[`.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml) checks every commit of a pull request
 again, `--force-scope` included. Merge commits are skipped. Only merge commits are enabled on this
 repository, so every commit of a pull request lands on `main` as it is, and the pull-request title
 never becomes a commit subject.

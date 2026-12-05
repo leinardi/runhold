@@ -35,7 +35,7 @@ const HEADER = `# Demo parity baseline: differences between the console prototyp
 #   projects  scenario  layer  path  kind  detail  reason
 # where projects is * for all eight projects, or the comma-separated projects it occurs in.
 # Maintained by the harness, never by hand: make demo-parity-update removes what has been fixed,
-# make demo-parity-accept REASON=... adds what is accepted. See docs/engineering/demo-parity.md.
+# make demo-parity-accept REASON=... adds what is accepted. See docs/internal/demo-parity.md.
 `
 
 export interface BaselineEntry extends Pair, Finding {

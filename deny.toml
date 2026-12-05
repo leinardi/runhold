@@ -24,7 +24,7 @@
 # cargo-deny 0.20 leaves workspace members' dev-dependencies out of its graph (the rust-port-go
 # skill, section 5), so the licenses and advisories of the dev-only crates are not checked here;
 # the bans below still hold for every normal dependency of every member. Each product crate's
-# "must not link" rules (docs/rust-port.md, Workspace layout) live in its own
+# "must not link" rules (docs/features/technical-stack/rust.md, Workspace layout) live in its own
 # deny-shipped-<crate>.toml, run against that crate's graph alone.
 
 [graph]
@@ -80,7 +80,8 @@ multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
 deny = [
-    # HTTP clients other than reqwest (docs/rust-port.md, Crates: the controller's one client).
+    # HTTP clients other than reqwest (docs/features/technical-stack/rust.md, Crates: the
+    # controller's one client).
     { name = "ureq", reason = "reqwest is the one HTTP client" },
     { name = "isahc", reason = "reqwest is the one HTTP client" },
     { name = "surf", reason = "reqwest is the one HTTP client" },
@@ -102,7 +103,7 @@ deny = [
     # RPC frameworks: the API is REST and JSON, the agent link the WebSocket wire protocol.
     { name = "tonic", reason = "the API is REST and JSON, the agent link the wire protocol" },
     { name = "tarpc", reason = "the API is REST and JSON, the agent link the wire protocol" },
-    # The C TLS stacks: rustls on ring everywhere (docs/rust-port.md, Crates).
+    # The C TLS stacks: rustls on ring everywhere (docs/features/technical-stack/rust.md, Crates).
     { name = "openssl", reason = "rustls on ring is the one TLS stack" },
     { name = "openssl-sys", reason = "rustls on ring is the one TLS stack" },
     { name = "native-tls", reason = "rustls on ring is the one TLS stack" },

@@ -17,11 +17,11 @@
 # You should have received a copy of the GNU General Public License
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
-# image-test-controls.sh: the negative controls of scripts/image-test.sh (docs/rust-port.md, M6
-# phase 8 and M7's cleanup ledger row 3), on one prebuilt image of the host's platform that passes
-# its tiers (make image-test-controls, after make image-build-test). Each control breaks one fact
-# and requires the tier to fail with the check that fact belongs to, so a control cannot pass
-# because an earlier check failed:
+# image-test-controls.sh: the negative controls of scripts/image-test.sh
+# (docs/internal/history/rust-port.md, M6 phase 8 and M7's cleanup ledger row 3), on one prebuilt
+# image of the host's platform that passes its tiers (make image-test-controls, after make
+# image-build-test). Each control breaks one fact and requires the tier to fail with the check that
+# fact belongs to, so a control cannot pass because an earlier check failed:
 #
 #   tampered   a release asset with one byte added fails smoke, at the binary's sha256;
 #   revision   a commit the image was not built from fails smoke, at the revision label;

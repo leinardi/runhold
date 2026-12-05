@@ -52,12 +52,12 @@ deployment intent (IaC safety) is top-severity regardless of how clean the code 
 dependency outside the crate-graph boundary (`runhold-docker` and `testenv`), a new
 `#[expect(clippy::disallowed_methods)]` without an IaC review, a mutation without its audit event, a
 secret reaching a log or a serialized struct, and a hand-edit to a generated tree are findings too.
-For release and CI changes, [`docs/release.md`](../../../docs/release.md) is the contract that
-`.github/workflows/release.yaml` implements: tags are immutable, so the order of the release job is
-the safety property.
+For release and CI changes, [`docs/internal/release.md`](../../../docs/internal/release.md) is the
+contract that `.github/workflows/release.yaml` implements: tags are immutable, so the order of the
+release job is the safety property.
 
 - **Commit type matches whether it ships.** `svu` derives the release from the Conventional
-  Commits since the last tag (`AGENTS.md`, `docs/release.md`): a change to the binaries, images
+  Commits since the last tag (`AGENTS.md`, `docs/internal/release.md`): a change to the binaries, images
   or web UI that users should receive typed `chore`, `docs` or `refactor` never ships, tooling
   typed `fix` cuts a release nobody needs, and a stray `!` cuts a major. A word ending in `feat`
   or `fix` right before a colon (`prefix:`) counts as that type wherever it sits in the subject.

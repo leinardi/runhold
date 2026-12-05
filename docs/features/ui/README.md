@@ -123,4 +123,4 @@ Settings
 - [Image intelligence](../images.md)
 - [Maintenance](../maintenance.md)
 - [Technical stack frontend design](../technical-stack/frontend.md)
-- [Design export audit](../../engineering/design-export-audit.md)
+- [Design export audit](../../internal/history/design-export-audit.md)

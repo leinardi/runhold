@@ -267,9 +267,9 @@ controller from inside a trusted network can forge the headers — see
 | Component | Port | Protocol | Purpose |
 | --- | --- | --- | --- |
 | controller | 8080 | HTTP | Web UI and API (reverse-proxy only; do not expose to WAN) |
-| agent | 8090 | HTTP | Internal agent API (controller→agent or agent→controller) |
+| agent | none | WebSocket | Listens on nothing; dials the controller at `/api/agents/connect` |
 
-Ports are configurable via the config file (`server.port`, `agent.port`).
+The controller port is set by `server.addr` (default `:8080`); the agent has no listen key.
 
 ### 13.3 Environment Variables
 

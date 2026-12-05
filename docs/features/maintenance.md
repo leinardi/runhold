@@ -302,7 +302,7 @@ Every scheduled update, scan, and prune run should produce a durable report.
 Example summary:
 
 ```text
-Run: image-refresh-nightly
+Run: digest-refresh
 Started: 2026-05-29 03:00
 Finished: 2026-05-29 03:02
 
@@ -384,16 +384,14 @@ Runhold should expose authenticated triggers for predefined maintenance jobs.
 Example API endpoints:
 
 ```text
-POST /api/jobs/nightly-image-refresh/run
-POST /api/jobs/weekly-prune/run
+POST /api/jobs/digest-refresh/run
+POST /api/jobs/prune/run
+POST /api/nodes/{id}/prune/plan
 ```
 
-Example CLI commands:
-
-```bash
-runhold job run nightly-image-refresh
-runhold prune plan node-1
-```
+Job names are fixed (`digest-refresh`, `image-scan`, `prune`). There is no CLI: the
+`controller` binary only takes `--config` and `--version`, and a prune plan is the
+`POST /api/nodes/{id}/prune/plan` call.
 
 Rules:
 
@@ -436,7 +434,7 @@ Heads-up:
 Rules:
 
 - Never run two digest refresh jobs concurrently.
-- Never run two prune jobs on the same node concurrently.
+- Never run two prune jobs concurrently: the lock is per job type, cluster-wide.
 - Avoid running prune while digest refresh is actively updating services.
 - Avoid pruning during active service updates unless forced.
 - Record skipped runs and reasons.

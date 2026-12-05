@@ -80,10 +80,10 @@ async fn count_env(ctx: &Context, env_id: &str) -> Result<(usize, usize), String
     Ok((containers.len(), networks.len()))
 }
 
-/// The keep control for the sweep (docs/rust-port.md, decision 8): two abandoned environments,
-/// each one host network started two hours ago by a process of this host that has exited, one
-/// of them kept by a failed run. The sweep removes the other and keeps it, saying why; then the
-/// test removes it.
+/// The keep control for the sweep (docs/internal/history/rust-port.md, decision 8): two abandoned
+/// environments, each one host network started two hours ago by a process of this host that has
+/// exited, one of them kept by a failed run. The sweep removes the other and keeps it, saying why;
+/// then the test removes it.
 pub async fn sweep_keeps_retained(test: TestHandle) -> TestResult {
     let ctx = test.ctx().clone();
     let owner = dead_owner().or_fatal(&test)?;

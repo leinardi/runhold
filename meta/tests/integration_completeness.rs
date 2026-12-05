@@ -18,9 +18,10 @@
  *
  */
 
-//! Integration completeness: `docs/rust-port.md`'s Integration completeness table maps every Go
-//! `test/integration` test to the suite test that ports it, or to its reason for staying out, and
-//! every test of the Rust black-box suite to a Go test or to its reason for being Rust-only.
+//! Integration completeness: `docs/internal/history/rust-port.md`'s Integration completeness table
+//! maps every Go `test/integration` test to the suite test that ports it, or to its reason for
+//! staying out, and every test of the Rust black-box suite to a Go test or to its reason for being
+//! Rust-only.
 //!
 //! The Go sources went at the cutover, so the table is the only list of the Go names left: the Go
 //! side is frozen there, at exactly [`GO_ROWS`] rows, each name once, so a row cannot quietly
@@ -42,7 +43,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-const RECORD: &str = "docs/rust-port.md";
+const RECORD: &str = "docs/internal/history/rust-port.md";
 const SUITE_DIR: &str = "testenv/tests/integration";
 const SUITE_MAIN: &str = "testenv/tests/integration/main.rs";
 const HEADING: &str = "## Integration completeness";

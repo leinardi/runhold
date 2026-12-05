@@ -18,8 +18,9 @@
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
 # release-rehearsal.sh: rehearses the release's image packaging (scripts/release-images.sh, the
-# steps release.yaml runs) between local registries, without GitHub (docs/rust-port.md, M6
-# decision 8). make release-rehearsal builds the release assets with the rehearsal's stamps first.
+# steps release.yaml runs) between local registries, without GitHub
+# (docs/internal/history/rust-port.md, M6 decision 8). make release-rehearsal builds the release
+# assets with the rehearsal's stamps first.
 #
 # Every registry is registry:3.1.2, pinned by digest: a source registry, which a fresh runner
 # loses, and destinations standing in for GHCR. A marker directory stands in for the Git remote's

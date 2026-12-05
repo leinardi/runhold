@@ -18,8 +18,8 @@
  *
  */
 
-//! The workflows, as M6 phase 9 writes them (docs/rust-port.md, M6 decisions 5 to 8), the Rust
-//! checks Go's `test/toolchain` held until the cutover, plus the CI aggregator's:
+//! The workflows, as M6 phase 9 writes them (docs/internal/history/rust-port.md, M6 decisions 5 to
+//! 8), the Rust checks Go's `test/toolchain` held until the cutover, plus the CI aggregator's:
 //!
 //! - `ci-result` needs every other job of `ci.yaml`, and every hook `pre-commit-all` skips
 //!   is run by a job it needs (rust-common's `repo_meta::ci::CiGates`);
@@ -340,7 +340,7 @@ fn heavy_changes(paths: &[&str]) -> String {
 #[test]
 fn only_docs_and_web_changes_are_light() {
     assert_eq!(
-        heavy_changes(&["docs/release.md", "README.md", "web/src/App.vue"]),
+        heavy_changes(&["docs/internal/release.md", "README.md", "web/src/App.vue"]),
         "heavy=false"
     );
 }

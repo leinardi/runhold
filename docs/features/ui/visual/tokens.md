@@ -1,10 +1,11 @@
 # Runhold Design Tokens — Canonical Reference
 
 The token names and values are the design snapshot's [tokens.md](../../../design_system/tokens.md)
-and `tokens.css` ([Design export](../../../README.md#design-export)). Frontend code references
-tokens only, never a hard-coded value. `web/src/styles/tokens.css` is the one file in the app that
-defines them, and the `design snapshot` hook checks every token it shares with the snapshot. The
-rules for using a token, and for adding one, are in [foundations.md](foundations.md#token-rules).
+and `tokens.css` ([Design export](../../../internal/design-export.md#design-export)). Frontend code
+references tokens only, never a hard-coded value. `web/src/styles/tokens.css` is the one file in the
+app that defines them, and the `design snapshot` hook checks every token it shares with the
+snapshot. The rules for using a token, and for adding one, are in
+[foundations.md](foundations.md#token-rules).
 
 The sections below keep the snapshot's headings, so a link to a token group lands here and points
 on; what stays on this page is what the spec owns, and the app's tokens the snapshot does not carry.
@@ -46,7 +47,7 @@ Aliases the app defines in `web/src/styles/tokens.css` over the status triads, u
 [badges.md](badges.md) and [states.md](states.md). The snapshot's [Operational
 tokens](../../../design_system/tokens.md#operational-tokens) uses the triads directly and carries
 none of these names, so this table stays here until the design system names them
-([design-system-upstream.md](../../../engineering/design-system-upstream.md)).
+([design-system-upstream.md](../../../internal/notes/design-system-upstream.md)).
 
 | Token | Resolves to | Meaning |
 | --- | --- | --- |

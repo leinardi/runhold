@@ -9,10 +9,10 @@ For layout and UX, see [UI / Dashboard](../ui/dashboard.md).
 
 A small, always-visible inventory strip shows useful cluster-state counts:
 
-- Total nodes (online / degraded / offline).
-- Total services (Swarm + Compose).
-- Running containers.
-- Active environments.
+- Nodes.
+- Workloads.
+- Containers, running over total.
+- Agents, online over total.
 
 ## Problem and attention fields
 

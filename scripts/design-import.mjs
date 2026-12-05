@@ -20,8 +20,8 @@
  * Adapted from bitgauge/scripts/design-import.mjs at 432637fe0d60, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
  */
 
-// Imports the design from its two claude.ai artifacts into the repository (docs/README.md, Design
-// export), and checks that nobody has changed it since.
+// Imports the design from its two claude.ai artifacts into the repository
+// (docs/internal/design-export.md, Design export), and checks that nobody has changed it since.
 //
 //   node scripts/design-import.mjs <prototype-dir> <design-system-dir>
 //   node scripts/design-import.mjs --check
@@ -452,7 +452,7 @@ function check() {
     const design = DESIGN_TOKENS.map((name) => readFileSync(join(ROOT, SNAPSHOT, name), 'utf8'))
     problems.push(...tokenProblems(design, [readFileSync(join(ROOT, APP_TOKENS), 'utf8')]))
   }
-  if (problems.length > 0) throw new Refusal(`the design files are not what ${SOURCE} records, or the app's tokens differ (docs/README.md, Design export):\n  ${problems.join('\n  ')}`)
+  if (problems.length > 0) throw new Refusal(`the design files are not what ${SOURCE} records, or the app's tokens differ (docs/internal/design-export.md, Design export):\n  ${problems.join('\n  ')}`)
   console.log(`Design files: ${files.length} match ${SOURCE}, and ${APP_TOKENS} matches the design system's tokens.`)
 }
 

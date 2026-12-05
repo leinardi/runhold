@@ -1,4 +1,4 @@
-# Trivy findings the release and scheduled scans accept (docs/release.md). Both scans run
+# Trivy findings the release and scheduled scans accept (docs/internal/release.md). Both scans run
 # trivy-gate with --ignore-unfixed, so only a HIGH or CRITICAL vulnerability that has a fix
 # somewhere upstream can fail them, the base image's own included. An entry here is the only other
 # exception, and every entry must say, in its statement, why the finding does not affect Runhold or

@@ -2,5 +2,5 @@
 *.iml
 .idea/*
 
-# The design snapshot, never hand-edited (docs/README.md, Design export).
+# The design snapshot, never hand-edited (docs/internal/design-export.md, Design export).
 docs/design_system/

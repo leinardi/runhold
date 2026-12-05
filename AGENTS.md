@@ -85,7 +85,7 @@ wrong version:
 - `svu` matches `feat`/`fix` anywhere in the subject, so `prefix:` counts as `fix:`. Avoid a word
   ending in either directly before a colon.
 
-See [`docs/release.md`](docs/release.md).
+See [`docs/internal/release.md`](docs/internal/release.md).
 
 ## Rules
 
@@ -97,7 +97,8 @@ See [`docs/release.md`](docs/release.md).
   `meta/tests/docker_boundary.rs`. Inside `runhold-docker`, every call that changes Docker state is
   a `disallowed-methods` entry; a new runtime mutation goes through `runhold-docker`'s `ops.rs`
   with an `IaC-reviewed` `#[expect]` and is reviewed against the invariant (`mutating-action`
-  skill). [`docs/rust-port.md`](docs/rust-port.md#lint-boundary) has the whole lint boundary.
+  skill). [`docs/features/technical-stack/rust.md`](docs/features/technical-stack/rust.md#lint-boundary)
+  has the whole lint boundary.
 - **Every mutating action records an audit event.** The policy depends on the mutation class:
   same transaction, intent before dispatch, 207 on an unrecordable success, or a written retry
   policy (`rust-style-guide` §4).
@@ -127,9 +128,11 @@ See [`docs/release.md`](docs/release.md).
   foundations](docs/design_system/README.md#visual-foundations) and the prototype's board before a
   UI change. A production file stays under ESLint's 400-line `max-lines`. Tests never re-declare
   a query-key factory in a mock.
-- **The port's record.** [`docs/rust-port.md`](docs/rust-port.md) records the Go-to-Rust port
-  (done 2026-11-27): the intended differences from Go, the findings and the decisions. A change
-  that touches one of those differences says so, and cites its number.
+- **The port's record.** [`docs/internal/history/rust-port.md`](docs/internal/history/rust-port.md)
+  records the Go-to-Rust port (done 2026-11-27): the findings and the decisions. The intended
+  differences from Go are numbered in
+  [`docs/features/technical-stack/rust.md`](docs/features/technical-stack/rust.md#intended-differences-from-go).
+  A change that touches one of those differences says so, and cites its number.
 
 ## Dependencies and dead code
 

@@ -5,7 +5,7 @@
 ## Runtime
 
 The controller and the agent are Rust binaries on tokio, in one Cargo workspace. The crates and the
-reasons behind each choice are in [the port record](../../rust-port.md#crates).
+reasons behind each choice are in [the port record](rust.md#crates).
 
 | Concern | Crate or module |
 | --- | --- |
@@ -21,7 +21,7 @@ reasons behind each choice are in [the port record](../../rust-port.md#crates).
 
 The wall clock is read only through an injected clock, product crates write no files (the agent's
 state file aside) and spawn no processes (the agent's Compose CLI aside); each crate's
-`clippy.toml` enforces it ([lint boundary](../../rust-port.md#lint-boundary)).
+`clippy.toml` enforces it ([lint boundary](rust.md#lint-boundary)).
 
 ## API
 

@@ -23,7 +23,7 @@ Names used throughout:
 
 - **the snapshot** — `docs/design_system/`, the pinned copy of the design's two artifacts. It is
   copied in unchanged and **never hand-edited**: the `design snapshot` hook checks every file
-  against `SOURCE.json` ([docs/README.md](../../../docs/README.md#design-export)).
+  against `SOURCE.json` ([docs/internal/design-export.md](../../../docs/internal/design-export.md#design-export)).
 - **the prototype** — `docs/design_system/prototype/`, one `.dc.html` board per screen with the
   fixture they load (`prototype/assets/`), the visual and interaction reference. Its markup is
   read for reference and translated into Vue and shadcn-vue, never copied.
@@ -56,8 +56,8 @@ then translate into Vue + shadcn-vue.
 
 ## 2. Source-of-truth precedence (mismatch resolution)
 
-Per [docs/README.md § Design export](../../../docs/README.md#design-export); do **not** pick a
-winner blindly:
+Per [docs/internal/design-export.md](../../../docs/internal/design-export.md#design-export); do
+**not** pick a winner blindly:
 
 1. **[`decisions.md`](../../../docs/features/technical-stack/decisions.md)** wins over both the
    design and the spec.
@@ -73,7 +73,7 @@ When the design and `docs/features/ui/` disagree:
 2. On behavior or copy, the spec wins; if the spec is the stale side, change it first, then the
    code follows.
 3. On look, the design wins; if the design itself is wrong, write a note in
-   [`design-system-upstream.md`](../../../docs/engineering/design-system-upstream.md), worked off
+   [`design-system-upstream.md`](../../../docs/internal/notes/design-system-upstream.md), worked off
    in the artifacts (`design-sync`). **Never edit the snapshot to fix it**: the commit hook
    refuses it and the next sync would overwrite it.
 

@@ -49,16 +49,17 @@ Required:
 
 Operations should be unified across manual and scheduled actions.
 
-Example operation types:
+Example operation types (the code names an action in dotted form, for example
+`container.restart`; terminal sessions audit as `terminal.start`, `terminal.attach` and so on):
 
-- `container_restart`.
-- `container_stop`.
-- `container_remove`.
-- `service_restart`.
-- `service_remove`.
-- `image_digest_refresh`.
-- `node_prune`.
-- `terminal_session`.
+- `container.restart`.
+- `container.stop`.
+- `container.remove`.
+- `service.restart`.
+- `service.remove`.
+- `service.image_digest_refresh`.
+- `node.prune`.
+- `terminal.start`.
 
 Each operation should have:
 

@@ -18,7 +18,7 @@
  *
  */
 
-//! The inventory agents report and what the controller reads from it (docs/rust-port.md,
+//! The inventory agents report and what the controller reads from it (docs/features/technical-stack/rust.md,
 //! Workspace layout: `inventory`): the [`store`] that persists the records, the [`consumers`]
 //! projection and the readings every surface shares, so a container, a task or a rollout reads
 //! the same on each.

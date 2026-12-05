@@ -106,18 +106,18 @@ Docker Hardened Images, pulled from a **private** registry:
 `ci.yaml` (the `credentials` and `image` jobs) and `release.yaml` (the release job) log in to
 `dhi.io` with the user name `leinardi`, written in the workflows, and `secrets.DHI_TOKEN`; no
 workflow reads a `DHI_USERNAME` variable any more ([release.md's one-time
-setup](../release.md#one-time-setup) says to remove it). Dependabot reads its own `DHI_TOKEN`.
+setup](release.md#one-time-setup) says to remove it). Dependabot reads its own `DHI_TOKEN`.
 
 A fork has no such secret, so:
 
 - [x] A fork cannot build any image. `make docker-build`, `make image-build-test` and the release
       workflow all fail on a pull a contributor cannot authorize, and CI's `image` job is skipped
       on a fork pull request, which `ci-result` fails with the reason
-      ([release.md](../release.md#fork-pull-requests)).
+      ([release.md](release.md#fork-pull-requests)).
 - [x] Decide before going public which it is to be. Decided 2026-12-04: keep the hardened bases,
       and [CONTRIBUTING.md](../../CONTRIBUTING.md#container-images) says image builds are
       maintainer-only. A fork's pull request that changes only documentation or the web UI skips
-      the image job ([path filters](../release.md#path-filters)) and merges as it is. The options
+      the image job ([path filters](release.md#path-filters)) and merges as it is. The options
       were:
   - keep the hardened bases and document plainly that image builds are maintainer-only, so an
     outside contributor is not left debugging an authentication failure that is by design; or
@@ -164,7 +164,7 @@ The cutover deleted `go-test.yaml` (`Go unit tests`) and `go-cache-warmup.yaml`
 `integration` (the Go suite's job of that name went with the Go code).
 
 **What GitHub shows is not that table yet**
-([finding 247](../rust-port.md#findings-during-the-port)). On 2026-11-26 `gh workflow list --all`
+([finding 247](history/rust-port.md#findings-during-the-port)). On 2026-11-26 `gh workflow list --all`
 showed `Go unit tests`, `Release runhold`, `Web checks`, `Dependabot Updates` and
 `Dependency Graph` active, and `CI`, `Go Cache Warm-up`, `Integration tests`,
 `Pre-commit Cache Warm-up`, `Scheduled scan` and `Web Cache Warm-up` as `disabled_manually`.
@@ -187,7 +187,7 @@ need the Actions OIDC token), keyless cosign signing under the release workflow'
 push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and the release job's
 toolchain record and recover, binary attestations, release assets and pointers.
 
-- [ ] Do [release.md's one-time setup](../release.md#one-time-setup): the `release` environment,
+- [ ] Do [release.md's one-time setup](release.md#one-time-setup): the `release` environment,
       the `DHI_TOKEN` secrets (environment, repository and Dependabot), the removal of the stale
       `DHI_USERNAME` variable, and the scheduled scan's weekly schedule.
 - [ ] **The `gh-leinardi-iac` pull request** for this repository's rulesets: the default-branch
@@ -206,8 +206,8 @@ toolchain record and recover, binary attestations, release assets and pointers.
 - [ ] Dry-run the release (`dry_run: true`), whose CI gate has never run, then check each step the
       rehearsal marked unverified on the first real dispatch.
 - [ ] **On the first real dispatch, prove what the rehearsal could not**
-      ([finding 236](../rust-port.md#findings-during-the-port), M7 decision 9), and record each in
-      the release's notes or a finding:
+      ([finding 236](history/rust-port.md#findings-during-the-port), M7 decision 9), and record each
+      in the release's notes or a finding:
   - **cosign v3 keyless:** the release signs with cosign v3 under the workflow's OIDC identity and
     stores a Sigstore bundle as an OCI 1.1 referrer; the rehearsal signed with the installed
     cosign v2.6.1 and a throwaway key without a transparency log. Verify each published image with
@@ -225,5 +225,5 @@ toolchain record and recover, binary attestations, release assets and pointers.
       scan a schedule could run, and on a push to `main` the web warm-up runs `web` a second time.
       Decided 2026-12-04: a pull request that changes only documentation or the web UI skips
       `image`, `compose-tool-pins` and the integration suite
-      ([path filters](../release.md#path-filters)); a push to `main` still runs everything, since
+      ([path filters](release.md#path-filters)); a push to `main` still runs everything, since
       the release gates on it. The rest stays as it is.

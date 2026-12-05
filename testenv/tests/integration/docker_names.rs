@@ -17,11 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! What the engine lets an object be named, the premise of decision 2 (docs/rust-port.md,
-//! finding 37): moby's client escapes an ID in a request path and bollard does not, so
-//! `runhold-docker` refuses, before sending anything, an ID of a kind the engine never lets hold
-//! such a byte, and escapes the ID of a kind it does (a network) as moby does before handing it
-//! to bollard. Also the engine's own text for an ID that names nothing, per kind.
+//! What the engine lets an object be named, the premise of decision 2
+//! (docs/internal/history/rust-port.md, finding 37): moby's client escapes an ID in a request path
+//! and bollard does not, so `runhold-docker` refuses, before sending anything, an ID of a kind the
+//! engine never lets hold such a byte, and escapes the ID of a kind it does (a network) as moby
+//! does before handing it to bollard. Also the engine's own text for an ID that names nothing, per
+//! kind.
 
 use std::collections::HashMap;
 

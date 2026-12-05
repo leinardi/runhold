@@ -216,8 +216,8 @@ The Docker SDK boundary is a rule of the crate graph: only `runhold-docker` and 
 the SDK. The binary crates' "must not link" rules are checked on each binary's shipped dependency
 graph, by cargo-deny or, as the fixed fallback, by a crate-graph test in the `meta` crate; the
 check for the two library crates' rules is still to be chosen (an open finding of the port record).
-The crate table and its reasons are in the [port record](../../rust-port.md#workspace-layout), and
-its checks in its [lint boundary](../../rust-port.md#lint-boundary).
+The crate table and its reasons are in the [port record](rust.md#workspace-layout), and
+its checks in its [lint boundary](rust.md#lint-boundary).
 
 ## Related
 
@@ -225,4 +225,4 @@ its checks in its [lint boundary](../../rust-port.md#lint-boundary).
 - [Open items](../README.md#open-items)
 - [Data model](../data-model.md)
 - [Wire protocol](../wire-protocol.md)
-- [Rust port record](../../rust-port.md)
+- [Rust port record](../../internal/history/rust-port.md)

@@ -31,8 +31,9 @@
 //!   fails clippy, which proves the bans are live and not only listed.
 //!
 //! The workspace half is rust-common's `repo_meta::workspace`, run with this workspace's members;
-//! the clippy files are Runhold's own lint boundary (docs/rust-port.md, Lint boundary). Each check
-//! is a function of the files, so each is also run on input built to break it.
+//! the clippy files are Runhold's own lint boundary (docs/features/technical-stack/rust.md, Lint
+//! boundary). Each check is a function of the files, so each is also run on input built to break
+//! it.
 
 use std::fs;
 

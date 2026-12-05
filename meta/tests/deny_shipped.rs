@@ -17,11 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! The crate-graph rule (docs/rust-port.md, Lint boundary, branch A): each product crate's
-//! "must not link" cell of the layout table is enforced by cargo-deny on that crate's own graph.
+//! The crate-graph rule (docs/features/technical-stack/rust.md, Lint boundary, branch A): each
+//! product crate's "must not link" cell of the layout table is enforced by cargo-deny on that
+//! crate's own graph.
 //!
 //! - Each product crate has `deny-shipped-<crate>.toml`, with `exclude-dev = true`, whose `deny`
-//!   list is exactly its layout-table cell, read from `docs/rust-port.md`, plus the test crates.
+//!   list is exactly its layout-table cell, read from `docs/features/technical-stack/rust.md`, plus
+//!   the test crates.
 //! - The `Makefile`'s `RUST_DENY_SHIPPED` names each exactly once, as the pair
 //!   `crates/runhold-<crate>/Cargo.toml:deny-shipped-<crate>.toml`, and nothing else: make-common's
 //!   `rust-deny-shipped` runs `cargo deny --manifest-path <manifest> --config <config> check bans`
@@ -46,7 +48,7 @@ const PRODUCT_CRATES: &[&str] = &["protocol", "docker", "agent", "controller"];
 /// The crates no product graph may hold, beside each crate's own cell.
 const TEST_CRATES: &[&str] = &["meta", "testenv", "contract", "repo-meta", "testenv-core"];
 
-const RECORD: &str = "docs/rust-port.md";
+const RECORD: &str = "docs/features/technical-stack/rust.md";
 const PRE_COMMIT_CONFIG: &str = ".pre-commit-config.yaml";
 const MAKEFILE: &str = "Makefile";
 
@@ -390,7 +392,7 @@ fn each_broken_rule_is_reported() {
     );
     assert_eq!(
         problems(&no_row, &repo_read, pairs, &hooks),
-        ["docs/rust-port.md has no layout row for crates/runhold-docker"]
+        ["docs/features/technical-stack/rust.md has no layout row for crates/runhold-docker"]
     );
 }
 

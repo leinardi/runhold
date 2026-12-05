@@ -308,7 +308,7 @@ a **successful** check.
 
 Required:
 
-- `image_checks.last_success_at` (already persisted, migration `013_image_checks.sql`) must
+- `image_checks.last_success_at` (already persisted, in `0001_baseline.sql`) must
   be *read*, not only written.
 - Surface `image_scan.failed` when a scan run contains failures, distinctly from
   `image_scan.completed` — see [Notifications](notifications.md). A failure bundled into a

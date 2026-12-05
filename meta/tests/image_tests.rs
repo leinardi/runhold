@@ -18,7 +18,7 @@
  */
 
 //! How `.mk/image-test.mk` wires the prebuilt images' tiers (`scripts/image-test.sh`) into
-//! make-common's `image.mk` (docs/rust-port.md, M6 phase 8):
+//! make-common's `image.mk` (docs/internal/history/rust-port.md, M6 phase 8):
 //!
 //! - the agents' tests build the prebuilt controller first, the fixture their full tier runs them
 //!   beside, so an agent's target alone builds it too;

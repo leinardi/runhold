@@ -18,7 +18,7 @@
 #
 # Adapted from bitgauge/clippy.toml at 9be3b0d20765, originally GPL-3.0-or-later, Copyright (c) 2026 Roberto Leinardi.
 #
-# The production half of the lint boundary (docs/rust-port.md, Lint boundary) for runhold-docker, the Docker SDK boundary.
+# The production half of the lint boundary (docs/features/technical-stack/rust.md, Lint boundary) for runhold-docker, the Docker SDK boundary.
 # clippy reads the clippy.toml nearest to each crate's manifest, so this file governs this crate
 # only; there is no root clippy.toml. An exemption is an
 # #[expect(clippy::disallowed_methods, reason = "...")] on one item, which clippy itself fails once
@@ -34,8 +34,8 @@ doc-valid-idents = ["DinD", "OpenAPI", "OpenMetrics", "WebSocket", ".."]
 # allow-invalid: a path is banned before the crate that defines it becomes a dependency, so the
 # ban is already in place the moment it does.
 disallowed-methods = [
-    # No file write (docs/rust-port.md, Lint boundary): the agent's one exemption is its state file,
-    # and SQLite files are created by sqlx. Reads stay allowed.
+    # No file write (docs/features/technical-stack/rust.md, Lint boundary): the agent's one
+    # exemption is its state file, and SQLite files are created by sqlx. Reads stay allowed.
     { path = "std::fs::write", reason = "no file write in a product crate" },
     { path = "std::fs::File::create", reason = "no file write in a product crate" },
     { path = "std::fs::File::create_new", reason = "no file write in a product crate" },
@@ -55,11 +55,12 @@ disallowed-methods = [
     # No process spawn: only the agent's compose::cli runs a child process.
     { path = "std::process::Command::new", reason = "only the agent's compose::cli spawns a process" },
     { path = "tokio::process::Command::new", reason = "only the agent's compose::cli spawns a process", allow-invalid = true },
-    # The IaC mutation review of the changes this crate sends (docs/rust-port.md, Lint boundary,
-    # finding 65). docker-client's raw changes and the raw service update are called from
-    # client.rs alone, each call site an expect; the client's change methods and exec's create are
-    # called only by an operation reviewed against the IaC-safety invariant, which carries its own
-    # #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")].
+    # The IaC mutation review of the changes this crate sends
+    # (docs/features/technical-stack/rust.md, Lint boundary, finding 65). docker-client's raw
+    # changes and the raw service update are called from client.rs alone, each call site an expect;
+    # the client's change methods and exec's create are called only by an operation reviewed against
+    # the IaC-safety invariant, which carries its own #[expect(clippy::disallowed_methods, reason =
+    # "IaC-reviewed: ...")].
     { path = "docker_client::raw_request::post", reason = "a Docker change: send it through Client::post", allow-invalid = true },
     { path = "docker_client::raw_request::delete", reason = "a Docker change: send it through Client::delete", allow-invalid = true },
     { path = "docker_client::raw_spec::update_service_raw", reason = "a Docker change: send it through Client::update_service_raw", allow-invalid = true },
@@ -67,12 +68,12 @@ disallowed-methods = [
     { path = "runhold_docker::client::Client::post", reason = "a Docker change: review it against the IaC-safety invariant" },
     { path = "runhold_docker::client::Client::delete", reason = "a Docker change: review it against the IaC-safety invariant" },
     { path = "runhold_docker::client::Client::update_service_raw", reason = "a Docker change: review it against the IaC-safety invariant" },
-    # The IaC mutation review (docs/rust-port.md, Lint boundary): every bollard 0.21 call that
-    # changes Docker state (creates, updates, deletes, removes, prunes, kills, starts, stops,
-    # restarts, pauses, renames, resizes, tags, pushes, imports, builds, uploads, connects,
-    # disconnects, the swarm membership calls and the plugin calls). Each operation that needs one
-    # carries an #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")]. The reads, the
-    # streams (logs, stats, events, attach, wait) and the exports stay allowed.
+    # The IaC mutation review (docs/features/technical-stack/rust.md, Lint boundary): every bollard
+    # 0.21 call that changes Docker state (creates, updates, deletes, removes, prunes, kills,
+    # starts, stops, restarts, pauses, renames, resizes, tags, pushes, imports, builds, uploads,
+    # connects, disconnects, the swarm membership calls and the plugin calls). Each operation that
+    # needs one carries an #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")]. The
+    # reads, the streams (logs, stats, events, attach, wait) and the exports stay allowed.
     { path = "bollard::Docker::build_image", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
     { path = "bollard::Docker::commit_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
     { path = "bollard::Docker::connect_network", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },

@@ -22,7 +22,7 @@
 // section added to either console is invisible to it until someone adds a scenario. This test makes
 // that a failure instead of a silent gap: it reads the pages, tabs and sections both consoles
 // declare, and the fixtures every scenario names, straight from their sources. Dialogs and states
-// cannot be enumerated this way; the checklist in docs/engineering/demo-parity.md covers them.
+// cannot be enumerated this way; the checklist in docs/internal/demo-parity.md covers them.
 
 import { readFileSync } from 'node:fs'
 

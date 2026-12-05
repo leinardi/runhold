@@ -12,7 +12,7 @@ Runhold should be split into a controller and node agents.
 Browser
   ↓  HTTPS (reverse proxy terminates TLS)
 Controller / API / UI
-  ↓  mTLS or authenticated token
+  ↓  WebSocket, agent token
 Node agents
   ↓
 Local Docker Engine socket
@@ -94,8 +94,8 @@ Good for:
 - Remote nodes.
 - Environments where inbound connections to agents are undesirable.
 
-Implemented as a persistent authenticated channel (REST/ConnectRPC over HTTPS with mTLS or token
-auth; WebSocket for streaming surfaces). See [Implementation
+Implemented as a persistent authenticated WebSocket channel (`/api/agents/connect`, agent token
+auth; no ConnectRPC, no mTLS). See [Implementation
 architecture](technical-stack/architecture.md) for transport details.
 
 ### 4.6 Database
@@ -148,20 +148,19 @@ Configuration should be possible through:
 
 ### 4.8 Swarm Operation Dispatch
 
-For Swarm clusters, operation routing depends on operation kind. At least one Runhold component
-(controller **or** agent) must run on a Swarm manager node. The recommended layout constrains the
-controller to managers and deploys the agent globally.
+For Swarm clusters, operation routing depends on operation kind. The controller links no Docker
+SDK, so only agents reach Docker: at least one agent must run on a Swarm manager node. The
+recommended layout deploys the agent globally.
 
 | Operation kind | Owner | Dispatch path |
 | --- | --- | --- |
-| Swarm cluster reads / service mutate (e.g. `service update`, `node ls`) | Controller-on-manager **or** manager-side agent | Prefer the in-process Docker client on whichever component is constrained to manager nodes; fall back to an agent running on any available manager. |
+| Swarm cluster reads / service mutate (e.g. `service update`, `node ls`) | Manager-side agent | An agent running on a manager node; the controller has no Docker client. |
 | Node-local reads (logs, inspect, image list, disk usage) | Agent on the owning node | Always routed to the agent on that specific node, regardless of Swarm role. |
-| Node-local mutations (terminal, prune, container restart/remove) | Agent on the owning node | Same as above; never executed remotely by a manager component. |
+| Node-local mutations (terminal, prune, container restart/remove) | Agent on the owning node | Same as above; never executed remotely by a manager agent. |
 | No manager reachable | — | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](ui/error-empty-loading-states.md). |
 
-Required deployment constraint: the controller should run with
-`deploy.placement.constraints: [node.role == manager]` in the Swarm stack file. See [Deployment
-example](deployment-example.md) for the annotated stack.
+Required deployment constraint: at least one agent must run on a manager node (a global agent
+satisfies it). See [Deployment example](deployment-example.md) for the annotated stack.
 
 ## Related
 

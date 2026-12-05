@@ -25,22 +25,23 @@ and the agent never links SQLite, the axum HTTP server, reqwest or the mail clie
 uses a plain hyper client). clippy bans, in the product crates, wall-clock reads outside the
 injected clock, filesystem writes (the agent's state file excepted) and spawning processes (the
 agent's Compose CLI excepted), and, in the Docker crate, the SDK's mutating calls, each allowed only
-in one reviewed operation. The port record's [lint boundary](../rust-port.md#lint-boundary) lists
-the rules and their checks.
+in one reviewed operation. The Rust implementation's
+[lint boundary](technical-stack/rust.md#lint-boundary) lists the rules and their checks.
 
 ### 5.2 Authentication
 
 Recommended options:
 
 - Reverse proxy authentication.
-- OIDC.
+- OIDC (planned, not implemented: `auth.mode` has no `oidc` value).
 - Local admin user as a bootstrap/simple mode.
 - API tokens for automation. This mode is API-only for the first release: a browser cannot present
   a bearer token, so the console cannot be used in it (see
   [Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
 
-OIDC should be supported as the preferred multi-user authentication integration after the
-bootstrap/simple mode.
+OIDC is planned as the preferred multi-user authentication integration after the
+bootstrap/simple mode. It is not implemented: `auth.mode` accepts only `none`, `reverse_proxy`,
+`local_admin` and `api_tokens`, and an `auth.oidc.*` key stops the controller as unknown.
 
 Authentication fails closed. `auth.mode` has no default: an empty or unknown mode is a startup
 error, and the router grants the anonymous admin identity only for the explicit `none` mode —
@@ -134,27 +135,11 @@ grants; otherwise it is refused with 403 `csrf_header_required`. The log-stream 
 are covered like any other. Bearer API tokens, mode `none` and the agent enroll/connect endpoints
 are exempt. The web UI sends the header on every request.
 
-Recommended OIDC configuration shape (canonical schema is in [Configuration and Security —
-Authentication Config
-Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
+There is no OIDC configuration sample yet: no `auth.oidc.*` key exists. Until it ships, put an
+identity provider in front of the controller and use `reverse_proxy` (see
+[Configuration §13.1.1](configuration.md#1311-authentication-mode-authmode)).
 
-```yaml
-auth:
-  mode: oidc
-  local_admin:
-    enabled: true          # fallback only when explicitly configured
-    password_file: /run/secrets/runhold_admin_password
-  oidc:
-    enabled: true
-    issuer: https://auth.example.com/realms/homelab
-    client_id: runhold
-    client_secret_file: /run/secrets/runhold_oidc_client_secret
-    role_claim: groups
-    admin_groups: ["runhold-admins"]
-    viewer_groups: ["runhold-viewers"]
-```
-
-OIDC requirements:
+Planned OIDC requirements:
 
 - Validate issuer, audience, expiry, and signature.
 - Support standard authorization code flow.
@@ -267,7 +252,7 @@ next request. A route that reads its body has 30 s to read it; a route that does
 never waits for it. A response is bounded by a 30 s write stall: a connection is closed only when no
 byte has left for 30 s, so a slow but steady response, such as a large Activity export, is not cut.
 These limits change no status code (difference 7 of the
-[port record](../rust-port.md#intended-differences-from-go)).
+[port record](technical-stack/rust.md#intended-differences-from-go)).
 
 Response header names are written in lower case, as HTTP/1.1 allows; a handler panic answers `500`
 with no body, with the panic output on stderr; and a request still running when shutdown's HTTP

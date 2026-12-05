@@ -18,7 +18,7 @@
  *
  */
 
-//! A session starts with a valid hello (docs/rust-port.md, M7 decision 1, and
+//! A session starts with a valid hello (docs/internal/history/rust-port.md, M7 decision 1, and
 //! `docs/features/wire-protocol.md`, Versioning): the first message, read before the session is
 //! registered, must be a `hello` at [`PROTOCOL_VERSION`]. Anything else is refused with a 1008
 //! close frame, and its reason is written to the agent's `last_error` once the socket has closed,

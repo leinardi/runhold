@@ -1,0 +1,5745 @@
+# Stage 1 of the documentation rework: docs/ becomes a published set plus docs/internal/.
+# The reasons for every entry are in report.md; the owner's answers are the [[decision]] entries.
+
+[meta]
+schema = 2
+base_commit = "834fc90dac05f22d254cd4986241493bf7f4d92a"
+docs_dir = "docs"
+blocks = "docs/internal/restructure/blocks.json"
+urls = "docs/internal/restructure/urls.json"
+mappings = "docs/internal/restructure/mappings.toml"
+receipts = "docs/internal/restructure/review-receipts.json"
+apply_log = "docs/internal/restructure/apply-log.json"
+report = "docs/internal/restructure/report.md"
+
+[meta.sources]
+".agents/skills/adversarial-review/SKILL.md" = "ff70a0b45baae54ca01384eb79871aba040644088bef050a34db2b536f1289df"
+".agents/skills/demo-parity/SKILL.md" = "e384d4c03fc8d203445768fdcf572650e8398633023fca4dccf5a2f6b82126c4"
+".agents/skills/design-sync/SKILL.md" = "72b3a6a856ea3cf01f504f2eda37a0a870d433e4a6005a6b92ceb627cc83cd14"
+".agents/skills/design-system-guard/SKILL.md" = "1b5db28a84d452be255373eb53905f870851658af3eb2029dcea2c8a436cf50f"
+".agents/skills/design-system-guard/references/adding-a-token.md" = "75082f4adeb68f4ab25889fedd346c4d38c210bfa6f37962e3b5c7b66b2a8f85"
+".agents/skills/mutating-action/SKILL.md" = "27cc4530b014ea2fbb13f7d447beefb40b2959d753b0dfe0831baa3269e7ce81"
+".agents/skills/qa-round/SKILL.md" = "7683c4641d44b44f71d34bdfaba05ffe37a793ed97d2b9d321f79e34f76097b2"
+".agents/skills/qa-round/references/areas.md" = "627c5cf01b3e4cdc6bb33e1e9550e593067f5bf2a84ebd00b37a38af89c59997"
+".agents/skills/qa-round/references/finding-format.md" = "e27194a885d667329967c5d4109c194e281e11bde8e0cfc1bb69ab821ff2bd83"
+".agents/skills/rust-style-guide/SKILL.md" = "f0fa3ff4d9092cebb37e2700454e5b7f774fc9fbabc5ba0ffb69597f65b7e21d"
+".github/dependabot.yml" = "5b5c95f8142a2debadcf8c5ac6cb41715639c32f99e5d016b21f5ad14d5fe866"
+".github/workflows/ci.yaml" = "181c5924f5827606fa1c4b3232daa0256b25e4e049dcc7af2c684ee227ece43e"
+".github/workflows/release.yaml" = "8b3ae27f73dcbe16dcca0896fd729d4c477f1d1172b5ca912ae000c8991fc4b0"
+".github/workflows/scheduled-scan.yaml" = "858a597429dbf436a46ea75b122e882e3a56498076b57e2d1ac21c84da42cc8a"
+".markdownlint-cli2.yaml" = "ecb19c904aaa38a2f8fa9fbedaef93856737bc06c77aaeaa195a79538ca91b02"
+".mk/idle-measure.mk" = "d1ca553a7df7190732bfeb4714bc1eb52cf4434834c992332b030d709c0faf0a"
+".mk/release.mk" = "c9c4245528b1a965c8f8f78e019f9eb1b8ddb00c3f07686dd1bbd233f1e901d5"
+".parity-baseline" = "ede6ae98e124da444aa738424992fa7205d29df90baf849511f716ba45b8897c"
+".pre-commit-config.yaml" = "4f708e287492f55df65cd149b9a7c7c25a14656989fbae760d4e743b101edf9b"
+".prettierignore" = "471e6e61fd5b102a95483edb934ffb7175615033345ad9ba94b7d735cb29cb4f"
+".trivyignore.yaml" = "1ee842a64e27b2f953747c27a4d9ba818d9fd9a6bff33d828f677787ef987a8c"
+"AGENTS.md" = "7736d8aa91f9e5ae0a0ce499e6fb24dfdab2b85480f2789bedefeae88dec52cb"
+"CONTRIBUTING.md" = "6a6a417914cdab5cdeb76bab4b1605cfae9b06b095287fdb63ba84270c15bf83"
+"Cargo.toml" = "5b433984a330d3ce4bf68cdcac98b1d6dc5922adb19d419ac8ce0cab54426626"
+"Makefile" = "b29e243060d775d83804c2456f7615629dde59b85d8d0b8e93e041de7c56c212"
+"README.md" = "c9bbc8e5dc9483bcd7f5ed7209bb455877dde81d89b4efb4549926f9240cdcfd"
+"SECURITY.md" = "e9a595ed27c0d0a1333afc2fa0d5a254c12e587e5e60274b6cae934658a4b983"
+"contract/clippy.toml" = "4e4cae9e15f917d080b1b381284facf0e201d7b5de839c623e486d7dc90e4397"
+"crates/runhold-agent/clippy.toml" = "a9f4d71f716f8278518dd38307eb59902885f014e17bdea1ef9a39ea033485a5"
+"crates/runhold-agent/src/lib.rs" = "414e14281abb18a2c92d84f4b0611a58c3ffc349416c9e91e3a8531f4caccff7"
+"crates/runhold-agent/src/state.rs" = "edc398c5d6da15bf249c7816840c23ec8c2bd8700c5f9dcd8702b3b627d4a74a"
+"crates/runhold-controller/clippy.toml" = "aec69097507b02a6eb3f314b31425dba733b2a454d0f2bbeac8f1a8c7b3d67b9"
+"crates/runhold-controller/src/api/terminal/tests.rs" = "079e55dde0d018b64891d38ce5816662a284d04c068e02a9f0790624e08916d0"
+"crates/runhold-controller/src/controller.rs" = "46e78402af12f300f1963366b7a9de1d270c202057fd2b1504d48b89ca6f67dd"
+"crates/runhold-controller/src/hub/hello.rs" = "f6647df1ce2bddd8d2b098b61b03fd7a705f1ba8f3f2866a71285cc0f0380e27"
+"crates/runhold-controller/src/inventory.rs" = "e261835613e451a71baafa108f3f35663695b52fc51a7656b0d64d4a3219a929"
+"crates/runhold-controller/src/lib.rs" = "0f9f322637f0b66f2d6bbae1ac0437d0b98a362979c457b1a12f643f1e4bcf32"
+"crates/runhold-docker/clippy.toml" = "2afeb0399c61e83eb21069f61f6fb63118bd7795cf19323e50d04179e493c9d6"
+"crates/runhold-protocol/clippy.toml" = "f250349960098747b6566382129b87508fcb5371e54052bc7e9d911704f26b48"
+"crates/runhold-protocol/src/go_json/mod.rs" = "156b295d4f85f28ab6c1dc175ac426567e6ca0fbaa6cbec074462cb06d37f181"
+"crates/runhold-protocol/src/wire/mod.rs" = "360d78119a3d2fee4aa0bbe3a9a06e2e2331d3cdab2e5e600cd33c2d70f986a2"
+"deny-shipped-agent.toml" = "e087748baecb4c55394eaac0936f0a7a8553acef8831c44468126ba07b46f820"
+"deny-shipped-controller.toml" = "f1834a8115107ade6a7a0070fb7ad7456f69125999b8b1687f29a3d0fbed5e8a"
+"deny-shipped-docker.toml" = "39a098e8a724a99587001d756353c1b1b613bb0416e54c0b47e87cb066b36320"
+"deny-shipped-protocol.toml" = "da5843e1b90228f1c5f0c5dfb12a92780295cb916ed5a267067c7fa23ccf6312"
+"deny.toml" = "b859abbff49d9e5d1640c633576ee975e825e7de8ff21caad744688df2b2b457"
+"deployments/docker/agent-compose.Dockerfile" = "6f340e48b98ea530a17c798115a99b2e93dd7a572bf327aaa75ecdf079f04cb1"
+"deployments/docker/agent.Dockerfile" = "fb3820e1d234d3e141ccfc188c7046e2b1e3c18b4df5fcf623094251df98b894"
+"deployments/docker/controller.Dockerfile" = "cb716e49093b0fff8db877dab0eb62214c8ec89a96dc32500107f784ca6ba32c"
+"docs/README.md" = "9efcd9b7f11897f701819c9018096fd984f9eedc79d1fa9b4ecf21fb9297cf48"
+"docs/engineering/README.md" = "56c2ce67f2dbc9b05284bf06c23f5ba7d018b080ea72f84221d0fe4caa11769c"
+"docs/engineering/container-detail-component-map.md" = "76d8b53b744d09818c7a59acb7f7fd59016fb491fe274342bf762d006024d0d0"
+"docs/engineering/demo-parity.md" = "4f261a8d162ce26cd86651845efd88f7fe89675a5aee6844861a61e1bc0fd52a"
+"docs/engineering/design-export-audit.md" = "1c84e80129012742a261c65a4c4415ea5be85503f4826e55c3d9437e8a6abeb2"
+"docs/engineering/design-system-upstream.md" = "31e1f5ae909904c8446767465244fa92632698e45a19d30229819a23285ec869"
+"docs/engineering/going-public.md" = "54f081d975281481dca3681c78c6990c0a612a8a02e0c008c583b8ebbcd109df"
+"docs/engineering/health-audit.md" = "7c998e1265a59f79ce7899561a0174c0d6e5b465fafdf6ea67cc57909d4cfe95"
+"docs/engineering/health-audits/v0.8.0.md" = "7de623af72a46ffbca6709466e7fec1622b68bca14bc40c7ed0011549c0c2c97"
+"docs/engineering/idle-cost-audit.md" = "fbdea178513ee2c9a455800b5663d21379c45da6b7270f3716dce6013aaffae4"
+"docs/engineering/node-detail-component-map.md" = "9f34efcbe01c944a91a9d40eec88ee1a4f33ccc59a5e7c7ae24deb1dc5323d66"
+"docs/engineering/qa/2026-10-16-pre-release.md" = "b60201a50910204c1d092f206c78c0bf29de5b65b18d97f6eb616ab3896b39ce"
+"docs/engineering/qa/2026-10-17-round-2.md" = "788a9d3d03a89d36259d2b2ef0094896bde4697cb678f6556b9fea202e216279"
+"docs/engineering/qa/2026-11-05-release-readiness.md" = "7fd0d2611d3164a535bbd5b231d7bc195c2d4c2745428f249aa486deeb376fb2"
+"docs/engineering/qa/2026-11-24-all-rust.md" = "096a8fe1725c4767aba520aeded3b79b6af61c819ea488b16345676478e8b0ce"
+"docs/engineering/qa/2026-11-27-cutover.md" = "39494432b8bc2ce8259ecd1425fa532c37315cc68b4c115860c2b0def8c0a164"
+"docs/engineering/qa/2026-12-04-pre-release-recheck.md" = "66dcc9949bb2d8792eba9ea12bfb885c3cc59cef4ccdfe8213cf6e248ae0494a"
+"docs/engineering/rust-port-conventions.md" = "5a41892542ffa0447b785f11cd79915da9b4c5ab8a547b9c37dd1ff869e582bb"
+"docs/engineering/workload-detail-component-map.md" = "a76251d6aed0681f934edc9c180fe2430b5a3f96a7713ade44c4e4a3d00778e6"
+"docs/internal/restructure/blocks.json" = "47485649d62de475ee50e58a6d189bd2fcf553dbe4f797ce74d2284b97b7192d"
+"docs/release.md" = "d453e78310e721370d7689fd1ec00aa52f9b0433b3292fb02f34bc46df05a79d"
+"docs/rust-port.md" = "963412fc6e20224d5f05b2f4c6740496528634781eaa2253b5825627cdc0f171"
+"meta/clippy.toml" = "3aa6231e6f3410bf9db0139b46bc36154de0bda5ebe4cf2975273de578240214"
+"meta/tests/deny_shipped.rs" = "f4742950846b902a784d0f106f1a368773f699ceaf5e54c12e5b8bbeffe73902"
+"meta/tests/docker_boundary.rs" = "8d6cde6a5bd6246c2061c0f6f32ddaa3f450230739d95943aae9fc9c2bbda56f"
+"meta/tests/dockerfiles.rs" = "5e2187a167d3cb67f84fddb11b6e38466df616d80e8c401f0cf9ad62d5fa3334"
+"meta/tests/image_tests.rs" = "2bca654e8da29d45914daff3626f97a11a6db6330a607d7657da25d64072f23c"
+"meta/tests/integration_completeness.rs" = "539238239d963780bfbaee6550726e1c48d8e51b220220dcc6615c7e2d87b26e"
+"meta/tests/lint_inheritance.rs" = "e86bfe90a51b9e7406c7e5f2679f7f9009741a7eec370b15b61f56d326b79f5a"
+"meta/tests/toolchain.rs" = "3629232b58de19cac658633d688ba5d7735905a69d0b9d711d41dbb5648b1cce"
+"meta/tests/workflows.rs" = "b7fd371302efb8c3f2fd6577a5c0cb7b94f59ff3a87d5bea1dc6a3c9d0f1059f"
+"scripts/check-license-headers.sh" = "7d467519fbc1cc8d3fe90453ba6a26a62c608c61cdb018e130de621c3d55cb52"
+"scripts/design-import.mjs" = "29d12de3f360609cae70623c1b8e9030c821dfb412cc22edcb2198c75f7e2837"
+"scripts/idle-measure.sh" = "9f0536a73561f609ccda81c97e4e7ba0aed9d0f8e4b2e0c56f1c647612b9c38f"
+"scripts/image-test-controls.sh" = "2359eebfd03a4a3d878fe2e597b07834e748172554fd527a8a1169666dd921c2"
+"scripts/image-test.sh" = "32dba97389472a04f0466399620aea9736e933907aedcbb15ae45ee873579d19"
+"scripts/release-images.sh" = "752785dc40c38aa5f2294e27078a5246bf132bc13ca0338e6d0d022fedb63529"
+"scripts/release-rehearsal.sh" = "32a0194a314acc85d90499c1bd33db7b16fd3300e4b8c05339d74c052683248d"
+"testenv/clippy.toml" = "75cec6bb94bca5e7e8ed159b2b5dd41643aa657712499b34d5d2cf3d633ccde8"
+"testenv/fixtures/README.md" = "62b8091584de27297b5086b418f4c260a6a3088665774724659bcb58034c4593"
+"testenv/src/launcher.rs" = "66e2fc46704761d983b86c9b946fb74d34e4b4d16556a296a31a8894458ed8b6"
+"testenv/tests/integration/actions.rs" = "e5145ab9b1576ca33d6be3bf440682aee4136920d60abef85bdcda231038b26e"
+"testenv/tests/integration/docker_names.rs" = "eeae7f75eb9f317a78f21e5fa0aa7d2b2037dcecb34a4a325d94f42c19530bfe"
+"testenv/tests/integration/harness.rs" = "804405a4994d4788ffc0d82ebb04518005da91cf9bd0edebebecb754c96fb304"
+"testenv/tests/integration/inventory.rs" = "37251490ce67fea5bf9ecb0c8ee9567ec1074c66566a1ffe07d3044acbfc71b3"
+"web/parity/baseline.ts" = "4ea884c29bec6d935663d1ae67c5480683a2b5924f0e6e2876f7727ace6a1a74"
+"web/parity/coverage.test.ts" = "d78523683d98ac9e86672d0564b7282716aafcc5c89e0ac8695076e9b52dd429"
+"web/playwright.parity.config.ts" = "17fdec6e4af785012cbeafd527c0904225672e71f4fc1973a127c1be5e0a7fff"
+"web/src/demo/README.md" = "c52e4d21e13ac20def709bfd34956ba069d813acf0b19125a65a0f85caf323d4"
+
+# rust-port.md (d2): the living sections become the Rust implementation page; the rest is the
+# port's record.
+[[split]]
+from = "docs/rust-port.md"
+heading = "Workspace layout"
+to = "docs/features/technical-stack/rust.md"
+
+[[split]]
+from = "docs/rust-port.md"
+heading = "Crates"
+to = "docs/features/technical-stack/rust.md"
+
+[[split]]
+from = "docs/rust-port.md"
+heading = "Lint boundary"
+to = "docs/features/technical-stack/rust.md"
+
+[[split]]
+from = "docs/rust-port.md"
+heading = "Intended differences from Go"
+to = "docs/features/technical-stack/rust.md"
+
+[[split]]
+from = "docs/rust-port.md"
+heading = "Reuse policy"
+to = "docs/features/technical-stack/rust.md"
+
+[[split]]
+from = "docs/rust-port.md"
+heading = "Reuse ledger"
+to = "docs/features/technical-stack/rust.md"
+
+[[archive]]
+from = "docs/rust-port.md"
+to = "docs/internal/history/rust-port.md"
+status = "Historical: the record of the Go-to-Rust port, finished 2026-11-27 (M7). The living sections (workspace layout, crates, lint boundary, intended differences from Go, reuse policy and ledger) are in docs/features/technical-stack/rust.md."
+
+# docs/README.md (d3): the Design export section is its own page; the rest is the internal index.
+[[split]]
+from = "docs/README.md"
+heading = "Design export"
+to = "docs/internal/design-export.md"
+
+[[move]]
+from = "docs/README.md"
+to = "docs/internal/README.md"
+
+[[merge]]
+from = ["docs/engineering/README.md"]
+into = "docs/internal/README.md"
+
+# Maintainer runbooks and living notes.
+[[move]]
+from = "docs/release.md"
+to = "docs/internal/release.md"
+
+[[move]]
+from = "docs/engineering/demo-parity.md"
+to = "docs/internal/demo-parity.md"
+
+[[move]]
+from = "docs/engineering/health-audit.md"
+to = "docs/internal/health-audit.md"
+
+[[move]]
+from = "docs/engineering/health-audits/v0.8.0.md"
+to = "docs/internal/health-audits/v0.8.0.md"
+
+[[move]]
+from = "docs/engineering/going-public.md"
+to = "docs/internal/going-public.md"
+
+[[move]]
+from = "docs/engineering/design-system-upstream.md"
+to = "docs/internal/notes/design-system-upstream.md"
+
+[[move]]
+from = "docs/engineering/container-detail-component-map.md"
+to = "docs/internal/notes/container-detail-component-map.md"
+
+[[move]]
+from = "docs/engineering/node-detail-component-map.md"
+to = "docs/internal/notes/node-detail-component-map.md"
+
+[[move]]
+from = "docs/engineering/workload-detail-component-map.md"
+to = "docs/internal/notes/workload-detail-component-map.md"
+
+# Records.
+[[archive]]
+from = "docs/engineering/design-export-audit.md"
+to = "docs/internal/history/design-export-audit.md"
+status = "Historical: where each rule of the Claude Design export went when the export was set aside on 2026-12-01. The current design source is docs/internal/design-export.md."
+
+[[archive]]
+from = "docs/engineering/rust-port-conventions.md"
+to = "docs/internal/history/rust-port-conventions.md"
+status = "Historical: the conventions the Rust port had to match, written before the port, which finished on 2026-11-27. The current Rust layout is docs/features/technical-stack/rust.md."
+
+[[move]]
+from = "docs/engineering/idle-cost-audit.md"
+to = "docs/internal/qa/idle-cost-audit.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-10-16-pre-release.md"
+to = "docs/internal/qa/2026-10-16-pre-release.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-10-17-round-2.md"
+to = "docs/internal/qa/2026-10-17-round-2.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-11-05-release-readiness.md"
+to = "docs/internal/qa/2026-11-05-release-readiness.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-11-24-all-rust.md"
+to = "docs/internal/qa/2026-11-24-all-rust.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-11-27-cutover.md"
+to = "docs/internal/qa/2026-11-27-cutover.md"
+
+[[move]]
+from = "docs/engineering/qa/2026-12-04-pre-release-recheck.md"
+to = "docs/internal/qa/2026-12-04-pre-release-recheck.md"
+
+[[freeze]]
+paths = ["docs/design_system/"]
+
+[[keep]]
+paths = ["docs/features/", "docs/images/", "docs/internal/"]
+
+[[reference]]
+file = ".github/dependabot.yml"
+line = 47
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/ci.yaml"
+line = 433
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/ci.yaml"
+line = 441
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/ci.yaml"
+line = 695
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 12
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 21
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 24
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 27
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 154
+old = "docs/engineering/going-public.md"
+new = "docs/internal/going-public.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 213
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 358
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 530
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 766
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/release.yaml"
+line = 845
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/scheduled-scan.yaml"
+line = 10
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".github/workflows/scheduled-scan.yaml"
+line = 26
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = ".markdownlint-cli2.yaml"
+line = 42
+old = "docs/README.md"
+new = "docs/internal/design-export.md"
+
+[[reference]]
+file = ".mk/idle-measure.mk"
+line = 24
+old = "docs/engineering/health-audit.md"
+new = "docs/internal/health-audit.md"
+
+[[reference]]
+file = ".mk/release.mk"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 6
+old = "docs/engineering/demo-parity.md"
+new = "docs/internal/demo-parity.md"
+
+[[reference]]
+file = ".pre-commit-config.yaml"
+line = 7
+old = "docs/README.md"
+new = "docs/internal/design-export.md"
+
+[[reference]]
+file = ".pre-commit-config.yaml"
+line = 175
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = ".pre-commit-config.yaml"
+line = 223
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = ".prettierignore"
+line = 5
+old = "docs/README.md"
+new = "docs/internal/design-export.md"
+
+[[reference]]
+file = ".trivyignore.yaml"
+line = 1
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = "Cargo.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "Cargo.toml"
+line = 46
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "Cargo.toml"
+line = 84
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "Makefile"
+line = 52
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "Makefile"
+line = 78
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "contract/clippy.toml"
+line = 19
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-agent/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-agent/clippy.toml"
+line = 37
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-agent/src/lib.rs"
+line = 22
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-agent/src/state.rs"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-controller/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-controller/clippy.toml"
+line = 37
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-controller/src/api/terminal/tests.rs"
+line = 625
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "crates/runhold-controller/src/controller.rs"
+line = 28
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "crates/runhold-controller/src/hub/hello.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "crates/runhold-controller/src/inventory.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "crates/runhold-controller/src/lib.rs"
+line = 22
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-docker/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-docker/clippy.toml"
+line = 37
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-docker/clippy.toml"
+line = 58
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-docker/clippy.toml"
+line = 70
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-protocol/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-protocol/clippy.toml"
+line = 37
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-protocol/src/go_json/mod.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "crates/runhold-protocol/src/wire/mod.rs"
+line = 74
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny-shipped-agent.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny-shipped-controller.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny-shipped-docker.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny-shipped-protocol.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny.toml"
+line = 27
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny.toml"
+line = 83
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deny.toml"
+line = 105
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deployments/docker/agent-compose.Dockerfile"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "deployments/docker/agent-compose.Dockerfile"
+line = 225
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deployments/docker/agent.Dockerfile"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "deployments/docker/agent.Dockerfile"
+line = 151
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "deployments/docker/controller.Dockerfile"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/deny_shipped.rs"
+line = 20
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/deny_shipped.rs"
+line = 24
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/deny_shipped.rs"
+line = 49
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/deny_shipped.rs"
+line = 393
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/docker_boundary.rs"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/dockerfiles.rs"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/image_tests.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/integration_completeness.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/integration_completeness.rs"
+line = 45
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/lint_inheritance.rs"
+line = 34
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/toolchain.rs"
+line = 65
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "meta/tests/toolchain.rs"
+line = 614
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/workflows.rs"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "meta/tests/workflows.rs"
+line = 343
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = "scripts/check-license-headers.sh"
+line = 38
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "scripts/design-import.mjs"
+line = 23
+old = "docs/README.md"
+new = "docs/internal/design-export.md"
+
+[[reference]]
+file = "scripts/design-import.mjs"
+line = 455
+old = "docs/README.md"
+new = "docs/internal/design-export.md"
+
+[[reference]]
+file = "scripts/idle-measure.sh"
+line = 20
+old = "docs/engineering/health-audit.md"
+new = "docs/internal/health-audit.md"
+
+[[reference]]
+file = "scripts/image-test-controls.sh"
+line = 20
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "scripts/image-test.sh"
+line = 23
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "scripts/release-images.sh"
+line = 24
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "scripts/release-images.sh"
+line = 25
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = "scripts/release-images.sh"
+line = 79
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = "scripts/release-images.sh"
+line = 116
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = "scripts/release-rehearsal.sh"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "testenv/clippy.toml"
+line = 21
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "testenv/src/launcher.rs"
+line = 30
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "testenv/src/launcher.rs"
+line = 78
+old = "docs/rust-port.md"
+new = "docs/features/technical-stack/rust.md"
+
+[[reference]]
+file = "testenv/tests/integration/actions.rs"
+line = 22
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "testenv/tests/integration/docker_names.rs"
+line = 20
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "testenv/tests/integration/harness.rs"
+line = 83
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "testenv/tests/integration/inventory.rs"
+line = 26
+old = "docs/rust-port.md"
+new = "docs/internal/history/rust-port.md"
+
+[[reference]]
+file = "web/parity/baseline.ts"
+line = 38
+old = "docs/engineering/demo-parity.md"
+new = "docs/internal/demo-parity.md"
+
+[[reference]]
+file = "web/parity/coverage.test.ts"
+line = 25
+old = "docs/engineering/demo-parity.md"
+new = "docs/internal/demo-parity.md"
+
+[[reference]]
+file = "web/playwright.parity.config.ts"
+line = 21
+old = "docs/engineering/demo-parity.md"
+new = "docs/internal/demo-parity.md"
+
+[[reference]]
+file = ".agents/skills/adversarial-review/SKILL.md"
+line = 60
+old = "docs/release.md"
+new = "docs/internal/release.md"
+
+[[reference]]
+file = ".agents/skills/demo-parity/SKILL.md"
+line = 67
+old = "docs/engineering/design-system-upstream.md"
+new = "docs/internal/notes/design-system-upstream.md"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 7
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 25
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 115
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 122
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 124
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/SKILL.md"
+line = 16
+old = "[`docs/engineering/qa/`](../../../docs/engineering/qa/)"
+new = "[`docs/internal/qa/`](../../../docs/internal/qa/)"
+
+[[reference]]
+file = ".agents/skills/qa-round/references/areas.md"
+line = 5
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = ".agents/skills/qa-round/references/finding-format.md"
+line = 33
+old = "docs/engineering/qa/"
+new = "docs/internal/qa/"
+
+[[reference]]
+file = "docs/engineering/health-audit.md"
+line = 16
+old = "docs/engineering/health-audits/"
+new = "docs/internal/health-audits/"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 80
+old = "engineering/rust-port-conventions.md"
+new = "internal/history/rust-port-conventions.md"
+
+[[reference]]
+file = "docs/engineering/rust-port-conventions.md"
+line = 19
+old = "docs/rust-port.md"
+new = "docs/rust-port.md"
+
+[[reference]]
+file = "docs/engineering/rust-port-conventions.md"
+line = 153
+old = "docs/release.md"
+new = "docs/release.md"
+
+[[reference]]
+file = "docs/engineering/rust-port-conventions.md"
+line = 167
+old = "docs/rust-port.md"
+new = "docs/rust-port.md"
+
+[[reference]]
+file = "docs/engineering/rust-port-conventions.md"
+line = 168
+old = "docs/rust-port.md"
+new = "docs/rust-port.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 309
+old = "docs/release.md"
+new = "docs/release.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 72
+old = "engineering/rust-port-conventions.md"
+new = "engineering/rust-port-conventions.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 601
+old = "engineering/health-audit.md"
+new = "engineering/health-audit.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 611
+old = "`engineering/health-audit.md` documents"
+new = "`engineering/health-audit.md` documents"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 617
+old = "engineering/rust-port-conventions.md"
+new = "engineering/rust-port-conventions.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 862
+old = "engineering/health-audit.md"
+new = "engineering/health-audit.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 3515
+old = "docs/release.md"
+new = "docs/release.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 3530
+old = "docs/release.md"
+new = "docs/release.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 3544
+old = "docs/release.md"
+new = "docs/release.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 3670
+old = "engineering/going-public.md"
+new = "engineering/going-public.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 66
+old = "engineering/going-public.md"
+new = "engineering/going-public.md"
+
+[[reference]]
+file = "docs/rust-port.md"
+line = 3969
+old = "§9"
+new = "§9"
+
+# .parity-baseline: the harness writes each accepted reason, which names design-system-upstream.md by
+# its bare file name; the name survives the move, so every line stays as written (d5).
+[[reference]]
+file = ".parity-baseline"
+line = 7
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 8
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 9
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 10
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 11
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 12
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 13
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 14
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 15
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 16
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 17
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 18
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 19
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 20
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 21
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 22
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 23
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 24
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 25
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 26
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 27
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 28
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 29
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 30
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 31
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 32
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 33
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 34
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 35
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 36
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 37
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 38
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 39
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 40
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 41
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 42
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 43
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 44
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 45
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 46
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 47
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 48
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 49
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 50
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 51
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 52
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 53
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 54
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 55
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 56
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 57
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 58
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 59
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 60
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 61
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 62
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 63
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 64
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 65
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 66
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 67
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 68
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 69
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 70
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 71
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 72
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 73
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 74
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 75
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 76
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 77
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 78
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 79
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 80
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 81
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 82
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 83
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 84
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 85
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 86
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 87
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 88
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 89
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 90
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 91
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 92
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 93
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 94
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 95
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 96
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 97
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 98
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 99
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 100
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 101
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 102
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 103
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 104
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 105
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 106
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 107
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 108
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 109
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 110
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 111
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 112
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 113
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 114
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 115
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 116
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 117
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 118
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 119
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 120
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 121
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 122
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 123
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 124
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 125
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 126
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 127
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 128
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 129
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 130
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 131
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 132
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 133
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 134
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 135
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 136
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 137
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 138
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 139
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 140
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 141
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 142
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 143
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 144
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 145
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 146
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 147
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 148
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 149
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 150
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 151
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 152
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 153
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 154
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 155
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 156
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 157
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 158
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 159
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 160
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 161
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 162
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 163
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 164
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 165
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 166
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 167
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 168
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 169
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 170
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 171
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 172
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 173
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 174
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 175
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 176
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 177
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 178
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 179
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 180
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 181
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 182
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 183
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 184
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 185
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 186
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 187
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 188
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 189
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 190
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 191
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 192
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 193
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 194
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 195
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 196
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 197
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 198
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 199
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 200
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 201
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 202
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 203
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 204
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 205
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 206
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 207
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 208
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 209
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 210
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 211
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 212
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 213
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 214
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 215
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 216
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 217
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 218
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 219
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 220
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 221
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 222
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 223
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 224
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 225
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 226
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 227
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 228
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 229
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 230
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 231
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 232
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 233
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 234
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 235
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 236
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 237
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 238
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 239
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 240
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 241
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 242
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 243
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 244
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 245
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 246
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 247
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 248
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 249
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 250
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 251
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 252
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 253
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 254
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 255
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 256
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 257
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 258
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 259
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 260
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 261
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 262
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 263
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 264
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 265
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 266
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 267
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 268
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 269
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 270
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 271
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 272
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 273
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 274
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 275
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 276
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 277
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 278
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 279
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 280
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 281
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 282
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 283
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 284
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 285
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 286
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 287
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 288
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 289
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 290
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 291
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 292
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 293
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 294
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 295
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 296
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 297
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 298
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 299
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 300
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 301
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 302
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 303
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 304
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 305
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 306
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 307
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 308
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 309
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 310
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 311
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 312
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 313
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 314
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 315
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 316
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 317
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 318
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 319
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 320
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 321
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 322
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 323
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 324
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 325
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 326
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 327
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 328
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 329
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 330
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 331
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 332
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 333
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 334
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 335
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 336
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 337
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 338
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 339
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 340
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 341
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 342
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 343
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 344
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 345
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 346
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 347
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 348
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 349
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 350
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 351
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 352
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 353
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 354
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 355
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 356
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 357
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 358
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 359
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 360
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 361
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 362
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 363
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 364
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 365
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 366
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 367
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 368
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 369
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 370
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 371
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 372
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 373
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 374
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 375
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 376
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 377
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 378
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 379
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 380
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 381
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 382
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 383
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 384
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 385
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 386
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 387
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 388
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 389
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 390
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 391
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 392
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 393
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 394
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 395
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 396
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 397
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 398
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 399
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 400
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 401
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 402
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 403
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 404
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 405
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 406
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 407
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 408
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 409
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 410
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 411
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 412
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 413
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 414
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 415
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 416
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 417
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 418
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 419
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 420
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 421
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 422
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 423
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 424
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 425
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 426
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 427
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 428
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 429
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 430
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 431
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 432
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 433
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 434
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 435
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 436
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 437
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 438
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 439
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 440
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 441
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 442
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 443
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 444
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 445
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 446
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 447
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 448
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 449
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 450
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 451
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 452
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 453
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 454
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 455
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 456
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 457
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 458
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 459
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 460
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 461
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 462
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 463
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 464
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 465
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 466
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 467
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 468
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 469
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 470
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 471
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 472
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 473
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 474
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 475
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 476
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 477
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 478
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 479
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 480
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 481
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 482
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 483
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 484
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 485
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 486
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 487
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 488
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 489
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 490
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 491
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 492
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 493
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 494
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 495
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 496
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 497
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 498
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 499
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 500
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 501
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 502
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 503
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 504
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 505
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 506
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 507
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 508
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 509
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 510
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 511
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 512
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 513
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 514
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 515
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 516
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 517
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 518
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 519
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 520
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 521
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 522
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 523
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 524
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 525
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 526
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 527
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 528
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 529
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 530
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 531
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 532
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 533
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 534
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 535
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 536
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 537
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 538
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 539
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 540
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 541
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 542
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 543
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 544
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 545
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 546
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 547
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 548
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 549
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 550
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 551
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 552
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 553
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 554
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 555
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 556
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 557
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 558
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 559
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 560
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 561
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 562
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 563
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 564
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 565
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 566
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 567
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 568
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 569
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 570
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 571
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 572
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 573
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 574
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 575
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 576
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 577
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 578
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 579
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 580
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 581
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 582
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 583
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 584
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 585
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 586
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 587
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 588
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 589
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 590
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 591
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 592
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 593
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 594
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 595
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 596
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 597
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 598
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 599
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 600
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 601
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 602
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 603
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 604
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 605
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 606
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 607
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 608
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 609
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 610
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 611
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 612
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 613
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 614
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 615
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 616
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 617
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 618
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 619
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 620
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 621
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 622
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 623
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 624
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 625
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 626
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 627
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 628
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 629
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 630
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 631
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 632
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 633
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 634
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 635
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 636
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 637
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 638
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 639
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 640
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 641
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 642
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 643
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 644
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 645
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 646
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 647
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 648
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 649
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 650
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 651
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 652
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 653
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 654
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 655
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 656
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 657
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 658
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 659
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 660
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 661
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 662
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 663
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 664
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 665
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 666
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 667
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 668
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 669
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 670
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 671
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 672
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 673
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 674
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 675
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 676
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 677
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 678
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 679
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 680
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 681
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 682
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 683
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 684
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 685
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 686
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 687
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 688
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 689
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 690
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 691
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 692
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 693
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 694
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 695
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 696
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 697
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 698
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 699
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 700
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 701
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 702
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 703
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 704
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 705
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 706
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 707
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 708
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 709
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 710
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 711
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 712
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 713
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 714
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 715
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 716
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 717
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 718
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 719
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 720
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 721
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 722
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 723
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 724
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 725
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 726
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 727
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 728
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 729
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 730
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 731
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 732
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 733
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 734
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 735
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 736
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 737
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 738
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 739
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 740
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 741
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 742
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 743
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 744
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 745
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 746
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 747
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 748
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 749
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 750
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 751
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 752
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 753
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 754
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 755
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 756
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 757
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 758
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 759
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 760
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 761
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 762
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 763
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 764
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 765
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 766
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 767
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 768
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 769
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 770
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 771
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 772
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 773
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 774
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 775
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 776
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 777
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 778
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 779
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 780
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 781
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 782
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 783
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 784
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 785
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 786
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 787
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 788
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 789
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 790
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[reference]]
+file = ".parity-baseline"
+line = 791
+old = "design-system-upstream.md"
+new = "design-system-upstream.md"
+
+[[decision]]
+id = "d1"
+question = "Which parts of docs/features/ are published?"
+answer = "The features/ core. features/ui/ and features/technical-stack/ stay in place (cited from code) and are kept off the site with exclude_docs; so is features/roadmap.md (d4)."
+
+[[decision]]
+id = "d2"
+question = "How is docs/rust-port.md handled?"
+answer = "Split as in bitgauge: the living sections go to features/technical-stack/rust.md, the record is archived to internal/history/rust-port.md, and every citation is rewritten (G3, G10), AGENTS.md included."
+
+[[decision]]
+id = "d3"
+question = "Which new user pages are added (G8)?"
+answer = "Getting started only. release.md moves to internal/ with its citations rewritten; no verifying-releases page."
+
+[[decision]]
+id = "d4"
+question = "What happens to features/roadmap.md?"
+answer = "It keeps its path and stays unpublished; published pages link to it on GitHub."
+
+[[decision]]
+id = "d5"
+question = "How are the citations of the moved files rewritten?"
+answer = "Every path citation in code, tests, CI, configs and skills is rewritten by a [[reference]] edit. Records (rust-port.md, rust-port-conventions.md) keep their text (G7), and so do the .parity-baseline reasons that name design-system-upstream.md by its bare file name. .parity-baseline line 6 is written from web/parity/baseline.ts and both are edited identically."
+
+[approval]
+plan_sha256 = "6774abad00ab69908f445bedfd00a10efc965cba2c70190b2ccd3fc8d2c548d9"
+decisions_sha256 = "eb13e2470394b6c9eaba73337b48e5a47bce53037a2047f86913d55a1cfb8722"
+approved_by = "Roberto Leinardi"
+date = "2026-12-05"

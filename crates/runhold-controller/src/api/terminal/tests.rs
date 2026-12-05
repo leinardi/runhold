@@ -622,7 +622,7 @@ pub(crate) async fn end_session_records_the_request_and_ends() {
 }
 
 /// The browser's frames decode as `json.Unmarshal` decodes them into a `clientFrame` (the
-/// answers are Go's, from the portgen run named in docs/rust-port.md).
+/// answers are Go's, from the portgen run named in docs/internal/history/rust-port.md).
 #[test]
 fn client_frames_decode_as_go_decodes_them() {
     let frame = |kind: &str, data: Option<&[u8]>, cols: u16, rows: u16| ClientFrame {

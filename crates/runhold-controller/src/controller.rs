@@ -25,16 +25,15 @@
 //! Startup follows `run` in `main.go`: the credential files are checked (`checkAuthFiles`, the one
 //! read of the API token files) after the logger and before the database opens, then the
 //! database, the auditor, the server and its background work, then the listener. Each is added,
-//! in that order, by the phase that ports it (docs/rust-port.md, M4): the database in phase 2
-//! (opened, then migrated once the signals are watched, as Go's), the credential check in phase
-//! 3, the HTTP server in phase 4 (its listener opened last, on `server.addr`, as Go's
+//! in that order, by the phase that ports it (docs/internal/history/rust-port.md, M4): the database
+//! in phase 2 (opened, then migrated once the signals are watched, as Go's), the credential check
+//! in phase 3, the HTTP server in phase 4 (its listener opened last, on `server.addr`, as Go's
 //! `ListenAndServe`), the agent hub in phase 5, the operations, the auditor and its sinks and the
 //! intent sweep in phase 6 (the startup pass settles every intent a previous process left, before
-//! the listener) and the terminals in phase 7.
-//! Maintenance is M5's: its runner and scheduler start after the startup sweep, once the runs a
-//! previous process left `running` are failed (phase 9). The notifications start before the
-//! startup sweep, since the bus has no replay, and stop in their own shutdown step; the retention
-//! sweeps start around the maintenance, in Go's order (phase 11).
+//! the listener) and the terminals in phase 7. Maintenance is M5's: its runner and scheduler start
+//! after the startup sweep, once the runs a previous process left `running` are failed (phase 9).
+//! The notifications start before the startup sweep, since the bus has no replay, and stop in their
+//! own shutdown step; the retention sweeps start around the maintenance, in Go's order (phase 11).
 
 use std::ffi::OsString;
 use std::future::Future;

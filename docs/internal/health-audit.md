@@ -13,7 +13,7 @@ Three required steps. None is optional; a milestone that skips one has not been 
 
 ## Where the audit is written down
 
-One committed file per milestone: **`docs/engineering/health-audits/<version>.md`**, where
+One committed file per milestone: **`docs/internal/health-audits/<version>.md`**, where
 `<version>` is the release tag the milestone produced (`v0.6.0`). It is not a scratch note — step 3
 is a comparison, so a run whose numbers were never committed leaves the next one with nothing to
 compare against, and the audit stops being a measurement.
@@ -167,7 +167,7 @@ What each one is for:
 - **Fix-per-file hotspots** — a file that takes several `fix` commits per milestone is not
   unlucky. It is the file whose design is wrong, and it is worth more than its line count says.
 - **Demo parity** — disabled until it drives the restored prototype ([Design
-  export](../README.md#design-export)). There is no reading to take; say so in the table.
+  export](design-export.md#design-export)). There is no reading to take; say so in the table.
 
 ---
 

@@ -23,7 +23,7 @@
 //! the inventory through the agent's own Docker client (`dockerclient.ListContainers`), which a
 //! black-box test cannot reach. Here they reach the same state through the API: the agent under
 //! test runs on the manager and the containers are read back from `GET /api/containers`
-//! (docs/rust-port.md, finding 44).
+//! (docs/internal/history/rust-port.md, finding 44).
 
 use std::collections::HashMap;
 use std::time::Duration;

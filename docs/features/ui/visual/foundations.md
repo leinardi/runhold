@@ -5,7 +5,7 @@ element answers, and what accessibility asks of the look. Read this, the design 
 foundations](../../../design_system/README.md#visual-foundations) and the prototype's board before a
 UI change.
 
-How the console looks is the design snapshot's ([Design export](../../../README.md#design-export)):
+How the console looks is the design snapshot's ([Design export](../../../internal/design-export.md#design-export)):
 colour, type, spacing, motion, elevation and the token values live in its
 [README](../../../design_system/README.md#visual-foundations) and
 [tokens.md](../../../design_system/tokens.md), and the components in its `components/` and
@@ -103,7 +103,7 @@ A token is durable API. Add one only when no existing token covers the meaning a
 across surfaces.
 
 1. Add it to the design system first: a row in
-   [design-system-upstream.md](../../../engineering/design-system-upstream.md), published to the
+   [design-system-upstream.md](../../../internal/notes/design-system-upstream.md), published to the
    artifact's `tokens.json` and synced (`design-sync`), which brings it into the snapshot's
    `tokens.json`, `tokens.md` and `tokens.css`.
 2. Add the custom property to `web/src/styles/tokens.css` with the same value, dark (`:root`) and
@@ -114,7 +114,7 @@ across surfaces.
 ## Changing a visual rule
 
 A change to how the console looks is made in the design artifacts and synced
-([design-system-upstream.md](../../../engineering/design-system-upstream.md)), then followed in
+([design-system-upstream.md](../../../internal/notes/design-system-upstream.md)), then followed in
 `web/`. A change to behaviour, copy or accessibility updates the page that owns the rule in the same
 change as the code. When a page, the snapshot and the console disagree, work out which is stale
 before changing any of them, and say so in the commit.

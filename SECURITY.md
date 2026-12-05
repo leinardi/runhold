@@ -59,7 +59,7 @@ use is pinned to an index digest, except the Docker Hardened Images (`dhi.io`) b
 pinned by an explicit tag because dhi.io rebuilds them too often to follow by digest. Each release
 image is scanned for `HIGH` and `CRITICAL` vulnerabilities with a fix upstream, on both platforms,
 before its version is tagged. The release process is described
-in [docs/release.md](docs/release.md).
+in [docs/internal/release.md](docs/internal/release.md).
 
 ## Verifying a release
 

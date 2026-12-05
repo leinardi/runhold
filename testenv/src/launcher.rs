@@ -27,9 +27,9 @@
 //! - **Which binaries.** [`Binaries::from_lookup`] takes the paths from [`ENV_CONTROLLER_BINARY`]
 //!   and [`ENV_AGENT_BINARY`], which have no default; the identity check (`crate::identity`)
 //!   then proves each is the Rust build of its role.
-//! - **The environment is cleared** (docs/rust-port.md, finding 11). A child gets only what its
-//!   launch sets: `DOCKER_HOST` for an agent, `DOCKER_CONFIG` with the harness's `PATH` and
-//!   `HOME` for an agent that runs the Compose CLI ([`AgentEnv::Compose`]), and
+//! - **The environment is cleared** (docs/internal/history/rust-port.md, finding 11). A child gets
+//!   only what its launch sets: `DOCKER_HOST` for an agent, `DOCKER_CONFIG` with the harness's
+//!   `PATH` and `HOME` for an agent that runs the Compose CLI ([`AgentEnv::Compose`]), and
 //!   `RUNHOLD_DEBUG_ENDPOINTS` when asked for. No `RUNHOLD_TEST_*` variable ever reaches it, and
 //!   nothing else from the developer's shell.
 //! - **Configuration** is a YAML file in a temporary directory, passed with [`CONFIG_FLAG`]
@@ -75,7 +75,7 @@ pub const ENV_DEBUG_ENDPOINTS: &str = "RUNHOLD_DEBUG_ENDPOINTS";
 const TEST_PREFIX: &str = "RUNHOLD_TEST_";
 
 /// The flag that names the configuration file: both binaries take `--` long flags only
-/// (docs/rust-port.md, difference 2).
+/// (docs/features/technical-stack/rust.md, difference 2).
 pub const CONFIG_FLAG: &str = "--config";
 
 /// Which binary.
