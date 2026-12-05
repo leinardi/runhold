@@ -1,0 +1,30 @@
+# Plan 2 of the documentation restructure: archive the engineering index that plan 1 merged into
+# docs/internal/README.md. Decision d6 in report.md.
+
+[meta]
+schema = 2
+base_commit = "33b05911723ab786f43abc544cd1de3386a5da9f"
+docs_dir = "docs"
+blocks = "docs/internal/restructure/blocks-2.json"
+mappings = "docs/internal/restructure/mappings-2.toml"
+receipts = "docs/internal/restructure/review-receipts-2.json"
+apply_log = "docs/internal/restructure/apply-log-2.json"
+report = "docs/internal/restructure/report.md"
+
+[meta.sources]
+"docs/engineering/README.md" = "3124897a51a493259da29ccedd57186d0f73b1eb0917daf453938235950f3e82"
+"docs/internal/restructure/blocks-2.json" = "480bf562373c879062adc890ab2645e07c005110e25df4b16a29d2d4cee5e906"
+
+[[archive]]
+from = "docs/engineering/README.md"
+to = "docs/internal/history/engineering-README.md"
+status = "Historical: the engineering index until 2026-12-05, when docs/engineering/ moved under docs/internal/. The current index is docs/internal/README.md."
+
+[[keep]]
+paths = ["docs/getting-started.md", "docs/features/", "docs/images/", "docs/internal/", "docs/design_system/"]
+
+[approval]
+plan_sha256 = "ff099cc66c57b2f069e1f559513acf90924496d4ad42445777f4380e2a2b577a"
+decisions_sha256 = "11a920603718b6b340d05f88a6b4b2e3418c4e2aecc89dd72e22a858044c3261"
+approved_by = "Roberto Leinardi"
+date = "2026-12-05"

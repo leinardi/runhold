@@ -1,0 +1,14 @@
+{
+ "receipts": [
+  {
+   "baseline": [],
+   "baseline_sha256": "c88fc94b46eeaf5c04a4b2af754c7a386554765569df968742aab214a93885ec",
+   "date": "2026-12-05",
+   "destination": [],
+   "entry_sha256": "c708a5b56791ed239f22f7ecb67ef5a125ac7f42107ee244e08f55b44e409466",
+   "id": "p2m1",
+   "plan": "docs/internal/restructure/plan-2.toml",
+   "reviewer": "Roberto Leinardi"
+  }
+ ]
+}

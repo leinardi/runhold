@@ -1,8 +1,9 @@
 # Documentation Restructure Report
 
 Stage 1 of the documentation rework: `docs/` becomes a published set plus an unpublished
-`docs/internal/`. The plan is [`plan.toml`](plan.toml). Status: **awaiting the owner's approval**
-(gate G9). Nothing has been applied.
+`docs/internal/`. The plan is [`plan.toml`](plan.toml). Status: **done.** Plan 1 and plan 2
+approved by the owner and applied; all 105 mappings reviewed by the owner; `plan verify` passes
+for each plan but for the other plan's reviewed GitHub URL losses (Verification, below).
 
 ## Baselines
 
@@ -164,6 +165,52 @@ refused names; `CRON_TZ` is documented as refused (`config/validate/cron.rs:152`
 marker (`terminal.rs:49`); `RUNHOLD_DEBUG_ENDPOINTS` is a known non-config variable
 (`config.rs:74`); `--log-opt` is Docker's flag; the missing paths are partial paths of files
 that exist (`api/agents.rs`, `hub/*.rs`, `image/check/*.rs`), label names or IANA zones.
+
+## Plan 2
+
+[`plan-2.toml`](plan-2.toml) archives `docs/engineering/README.md`, merged into
+`docs/internal/README.md` by plan 1, to `docs/internal/history/engineering-README.md` (d6). It is
+archived, not deleted: the merge reworded the rows and left out the intro, so the file is not an
+exact duplicate. Its one mapping, the lost GitHub URL, is in `mappings-2.toml`.
+
+## Edits Beyond the Plan
+
+Made by hand after apply and covered by the reviewed mappings, or whitespace only:
+
+- 24 of the 30 contradicted claims corrected (rows 1-7, 9-11, 13-15, 17, 19-23, 25-29); the six
+  rows marked Likely (8, 12, 16, 18, 24, 30) are reported, not changed.
+- `rust.md` titled "Rust Implementation" with an introduction and listed in the technical-stack
+  index; `internal/README.md` rewritten as the internal index; `getting-started.md` written from
+  the code (one `TODO(verify)`: the repository ships no tool that makes the bcrypt hash for
+  `auth.local_admin.password_file`).
+- `crates/runhold-controller/src/inventory.rs:21` re-pointed to `rust.md`: its section name
+  ("Workspace layout") sits on the next line, so the plan's line-based routing sent it to the
+  record.
+- 67 paragraphs and comment blocks rewrapped where the longer paths overflowed 100 columns.
+
+## Further Findings
+
+Found while correcting, not changed:
+
+- `data-model.md:95` says a revoked agent's telemetry goes with the agent; revocation keeps the
+  row (`db/repo/agents.rs:331-357`), so the telemetry stays. `tasks.agent_id`,
+  `services.agent_id` and the nullable `agent_id` of `networks`, `configs` and `secrets` are
+  not documented.
+- `config/sections.rs:71` says `auth.mode` has no default, while the `Default` impl
+  (`config.rs:255`) sets `LocalAdmin`; whether loading refuses an omitted mode was not traced.
+- `deployment-example.md` still says the controller must run on a manager for cluster operations;
+  the SDK boundary means only a manager-side agent is needed.
+
+## Verification
+
+- `docstool plan verify --urls docs/internal/restructure/urls.json`: plan 1, 13,975 baseline
+  blocks, none unaccounted; plan 2, 14,112 blocks, none unaccounted. Each plan's run reports only
+  the other's reviewed GitHub URL loss: verify reads one plan's receipts at a time.
+- `docstool check`: one finding, the pre-existing broken anchor in the frozen design snapshot.
+- URL preservation partially verified: the repository had no site, so the baseline is
+  source-derived; there were no site URLs to preserve.
+- Every commit hook on the changed files: markdownlint, lychee, yamllint, actionlint, meta-tests,
+  cargo fmt, clippy, doc, test and deny, sqlx prepare.
 
 ## Not Verifiable From the Code
 

@@ -1,0 +1,7 @@
+# Plan 2: the GitHub URL the archive gives up.
+
+[[github_loss]]
+id = "p2m1"
+path = "docs/engineering/README.md"
+page = true
+reason = "archived to docs/internal/history/engineering-README.md by plan 2; GitHub has no redirects"

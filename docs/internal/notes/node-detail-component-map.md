@@ -1,6 +1,6 @@
 # Node Detail — component map
 
-[Engineering notes](../../engineering/README.md) / Node Detail component map
+[Engineering notes](../history/engineering-README.md) / Node Detail component map
 
 What renders the Node Detail page, and how that lines up with the console prototype the page was
 drawn from, `ui_kits/console/NodeDetail.jsx` in the Claude Design export at `90085d42`

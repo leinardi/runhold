@@ -1,6 +1,6 @@
 # Container Detail — component map
 
-[Engineering notes](../../engineering/README.md) / Container Detail component map
+[Engineering notes](../history/engineering-README.md) / Container Detail component map
 
 What renders the Container Detail page, and how that lines up with the console prototype the page
 was drawn from, `ui_kits/console/ContainerDetail.jsx` in the Claude Design export at `90085d42`
