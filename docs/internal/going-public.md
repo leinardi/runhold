@@ -188,7 +188,7 @@ push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and 
 toolchain record and recover, binary attestations, release assets and pointers.
 
 - [ ] Do [release.md's one-time setup](release.md#one-time-setup): the `release` environment,
-      the `DHI_TOKEN` secrets (environment, repository and Dependabot), the removal of the stale
+      the `DHI_TOKEN` secrets (repository and Dependabot), the removal of the stale
       `DHI_USERNAME` variable, and the scheduled scan's weekly schedule.
 - [ ] **The `gh-leinardi-iac` pull request** for this repository's rulesets: the default-branch
       ruleset requires exactly `ci-result` and `integration`

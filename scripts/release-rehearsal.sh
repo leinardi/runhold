@@ -391,7 +391,7 @@ runner r8 "${DST3_PORT}" "${work}/remote3"
 expect_exit 4 "stop: a :${version} without a signature stops for a human" mode
 end_runner r8
 COSIGN_PASSWORD="" cosign sign --yes --allow-insecure-registry --allow-http-registry \
-  --key "${work}/other/cosign.key" --tlog-upload=false \
+  --key "${work}/other/cosign.key" --use-signing-config=false --tlog-upload=false \
   "localhost:${DST3_PORT}/runhold-controller@${controller_digest}" >/dev/null 2>&1
 runner r9 "${DST3_PORT}" "${work}/remote3"
 expect_exit 4 "stop: a :${version} signed by another key stops for a human" mode
