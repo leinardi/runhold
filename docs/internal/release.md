@@ -591,7 +591,9 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
      **release** job. There is deliberately no copy on the `release` environment: it would hold
      the same pull-only token that CI already exposes to every workflow run on a branch of this
      repository, so it would protect nothing and only add a second place to rotate. Revisit this
-     only if the release ever gets a token of its own;
+     only if the release ever gets a token of its own. An environment secret of that name would
+     shadow the repository one for the release job, so rotating the repository secret would miss
+     it: if one exists, delete it (`gh secret delete DHI_TOKEN --env release`);
    - **Dependabot**, which does not see Actions secrets: both to update the `dhi.io` tags (the
      `dhi` registry in [`.github/dependabot.yml`](../../.github/dependabot.yml)) and for CI's `image`
      job on its pull requests (`gh secret set DHI_TOKEN -a dependabot`). This one is needed while
