@@ -10,13 +10,13 @@ of [gh-composite-actions](https://github.com/leinardi/gh-composite-actions) (`re
 It is adapted from swarm-scheduler-exporter's release doc, extended to three images and two
 binaries.
 
-**There has been no release yet.** The first one happens once the repository is public: the release
+The first release, v0.1.0, was published on 2026-12-06, once the repository was public: the release
 job runs in a protected `release` environment and attests its artifacts, and on a private repository
-of a GitHub Free account neither is available. The workflows the release gates on stay disabled
-until then
-([going public](going-public.md#9-re-enable-the-workflows-disabled-while-private)), so
-the release flow has only been rehearsed locally (see [The rehearsal](#the-rehearsal)). Before the
-first dispatch, dry runs included, do the [one-time setup](#one-time-setup).
+of a GitHub Free account neither is available. What that first run proved, beyond the local
+[rehearsal](#the-rehearsal), is recorded in
+[going public](going-public.md#9-re-enable-the-workflows-disabled-while-private). On a new fork or
+a new home for the repository, do the [one-time setup](#one-time-setup) before the first dispatch,
+dry runs included.
 
 ## What a release produces
 

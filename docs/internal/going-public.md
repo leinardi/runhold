@@ -4,8 +4,9 @@ The checklist for the day this repository stops being private. Today it is a sol
 no branch protection, no required checks and one contributor, and most of the guardrails run on one
 laptop through pre-commit. None of that survives contact with a pull request from someone else.
 
-Nothing here has been done yet, and **no CI workflow is added by this document** — it records what
-has to be decided and built, and why, so the work is not reconstructed from memory under time
+The repository is public, and v0.1.0 was released on 2026-12-06. What is still open below is
+follow-up work, not a gate on going public. **No CI workflow is added by this document**: it records
+what had to be decided and built, and why, so the work is not reconstructed from memory under time
 pressure.
 
 ---
@@ -15,12 +16,17 @@ pressure.
 Today `main` takes direct pushes and that is deliberate — one contributor, no branches, no pull
 requests. The moment a fork can open one, direct push has to stop being the normal path:
 
-- [ ] Require a pull request before merging.
-- [ ] Require the CI checks below to pass, by name, and require branches to be up to date.
-- [ ] Disallow force pushes and branch deletion.
-- [ ] Decide whether the owner keeps a bypass. A bypass that exists is a bypass that gets used;
+- [x] Require a pull request before merging.
+- [x] Require the CI checks below to pass, by name, and require branches to be up to date.
+- [x] Disallow force pushes and branch deletion.
+- [x] Decide whether the owner keeps a bypass. A bypass that exists is a bypass that gets used;
       an owner without one has to open a pull request against their own repository for every
-      change, which is the cost of the guarantee.
+      change, which is the cost of the guarantee. Decided 2026-12-04: the admin role bypasses in
+      `pull_request` mode only, so even the owner's changes go through a pull request.
+
+The "Protect default branch" ruleset in gh-leinardi-iac holds all four: a pull request with one
+approval, the required checks `ci-result` and `integration` with up-to-date branches, and no
+force pushes or deletion.
 
 ## 2. CI runs the whole pre-commit set
 
@@ -47,13 +53,16 @@ week still sees nothing, which is what the schedule below is for.
       opens is what the first reader sees. A finding with no fix available is fine if it is a
       recorded decision; an unread scan is not. Run 2026-12-04: one yanked crate,
       `pin-project-lite` 0.2.17, updated to 0.2.19; npm audit found nothing.
-- [ ] cargo-deny's advisories (`make rust-deny`) on a schedule — daily or weekly, over the
-      workspace, at the version the workflows pin.
-- [ ] `npm audit --audit-level=high` for `web/` on the same schedule.
-- [ ] CodeQL for Rust and JavaScript/TypeScript, on a schedule and on pull requests. Free for public
-      repositories, and the reason to wait until the repository is public.
-- [ ] Decide where failures go. A scheduled job that fails into an inbox nobody reads is not a
-      control; an issue opened automatically is.
+- [x] cargo-deny's advisories (`make rust-deny`) on a schedule — daily or weekly, over the
+      workspace, at the version the workflows pin. Weekly, in `Scheduled scan`'s `dependencies`
+      job.
+- [x] `npm audit --audit-level=high` for `web/` on the same schedule, in the same job.
+- [x] CodeQL for Rust and JavaScript/TypeScript, on a schedule and on pull requests. Free for public
+      repositories, and the reason to wait until the repository is public. Decided 2026-12-04: no
+      CodeQL for now; the weekly scheduled scan is the only scan.
+- [x] Decide where failures go. A scheduled job that fails into an inbox nobody reads is not a
+      control; an issue opened automatically is. Decided 2026-12-04: no automatic issue; a failed
+      run notifies the maintainer by email.
 
 Note the coverage caveat that will otherwise hide a finding: cargo-deny leaves the workspace
 members' dev-dependencies out of its graph, so an advisory against a crate only the tests, `meta` or
@@ -171,10 +180,11 @@ showed `Go unit tests`, `Release runhold`, `Web checks`, `Dependabot Updates` an
 The deleted workflows still show there: `Go unit tests` (`go-test.yaml`, deleted in the cutover
 and still active) and `Go Cache Warm-up` (`go-cache-warmup.yaml`).
 
-- [ ] **The maintainer disables `Go unit tests`, `Release runhold` and `Web checks` by hand while
+- [x] **The maintainer disables `Go unit tests`, `Release runhold` and `Web checks` by hand while
       the repository is private.** No agent run may change a workflow's state. Disable
       `Go unit tests` even though its file is gone, since GitHub still lists it as active, and
-      check after the cutover is pushed that neither deleted workflow can run.
+      check after the cutover is pushed that neither deleted workflow can run. Overtaken by going
+      public: on 2026-12-06 `gh workflow list --all` no longer lists either deleted workflow.
 
 No release can run in that state: `release.yaml` runs no tests itself, and its `ci-green` job
 requires, on the push of the commit it releases (`require-ci-green`), `ci.yaml`'s `ci-result`,
@@ -187,38 +197,48 @@ need the Actions OIDC token), keyless cosign signing under the release workflow'
 push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and the release job's
 toolchain record and recover, binary attestations, release assets and pointers.
 
-- [ ] Do [release.md's one-time setup](release.md#one-time-setup): the `release` environment,
+- [x] Do [release.md's one-time setup](release.md#one-time-setup): the `release` environment,
       the `DHI_TOKEN` secrets (repository and Dependabot), the removal of the stale
       `DHI_USERNAME` variable, and the scheduled scan's weekly schedule.
-- [ ] **The `gh-leinardi-iac` pull request** for this repository's rulesets: the default-branch
+- [x] **The `gh-leinardi-iac` pull request** for this repository's rulesets: the default-branch
       ruleset requires exactly `ci-result` and `integration`
       (`default_branch_required_checks = ["ci-result", "integration"]`). The three checks the
       maintainer chose in M6 (`ci-result`, `integration` and `rust-integration-matrix`) became
       two at the cutover: `rust-integration-matrix` is now the job named `integration`, so a ruleset
       still naming it would wait forever for a check that never reports.
-- [ ] Recheck the `.trivyignore.yaml` entry before the first scan: `CVE-2026-78661` expires on
+- [x] Recheck the `.trivyignore.yaml` entry before the first scan: `CVE-2026-78661` expires on
       **2027-01-31** (the move to compose-bin v5.8.1 fixed the other two). An expired entry fails
       `trivy-gate` in the release and the scheduled scan; renew one only with its statement still
-      true, or remove it once the base is fixed.
-- [ ] `gh workflow enable` `CI`, `Integration tests` and the two warm-ups, then `Scheduled scan`
+      true, or remove it once the base is fixed. Rechecked 2026-12-06: compose v5.8.1 is still the
+      newest release, so the statement holds.
+- [x] `gh workflow enable` `CI`, `Integration tests` and the two warm-ups, then `Scheduled scan`
       once there is a release to scan, and confirm that a push to `main` runs `ci-result` and
       `integration` green, and that a pull request reports exactly those two required checks.
-- [ ] Dry-run the release (`dry_run: true`), whose CI gate has never run, then check each step the
-      rehearsal marked unverified on the first real dispatch.
-- [ ] **On the first real dispatch, prove what the rehearsal could not**
+- [x] Dry-run the release (`dry_run: true`), whose CI gate has never run, then check each step the
+      rehearsal marked unverified on the first real dispatch. The first dry run failed at signing:
+      cosign v3 refuses `--tlog-upload=false` next to its default signing config, fixed in #75;
+      the second passed.
+- [x] **On the first real dispatch, prove what the rehearsal could not**
       ([finding 236](history/rust-port.md#findings-during-the-port), M7 decision 9), and record each
       in the release's notes or a finding:
   - **cosign v3 keyless:** the release signs with cosign v3 under the workflow's OIDC identity and
     stores a Sigstore bundle as an OCI 1.1 referrer; the rehearsal signed with the installed
     cosign v2.6.1 and a throwaway key without a transparency log. Verify each published image with
-    `cosign verify` against the workflow's identity and issuer.
+    `cosign verify` against the workflow's identity and issuer. v0.1.0 (2026-12-06): all three
+    images verify against `release.yaml@refs/heads/main` and the Actions issuer, and their
+    provenance and all four binaries' pass `gh attestation verify`. A cosign v2.6 client needs
+    `--new-bundle-format`, as SECURITY.md says.
   - **The latest Trivy:** `trivy-gate` installs the latest release, where the rehearsal scanned
     with the installed 0.52.2. Read the gate's findings on the first run, and check that the
-    `.trivyignore.yaml` entries still match.
+    `.trivyignore.yaml` entries still match. v0.1.0: the gate passed on all six platform images
+    with the ignore file applied. Without it, a scan of the published agent-compose image
+    (2026-12-06) still reports `CVE-2026-78661` (HIGH) in the Compose plugin's x/net v0.60.0, so
+    the entry matches and is still needed until compose-bin ships x/net v0.62.0.
   - **GHCR's absent-tag answers:** `scripts/release-images.sh` reads only `manifest unknown` and
     `name unknown` as "absent", and fails closed on anything else. The first fresh release, with
     no package yet, is the proof; if GHCR answers otherwise, the run fails before publishing, and
-    the answer is recorded.
+    the answer is recorded. v0.1.0: the run decided the fresh mode ("Images present: 0 of 3")
+    and published, so GHCR answered as expected.
 - [x] Revisit the per-push cost: `compose-tool-pins` builds both architectures on every push with
       no path filter, the `image` job builds and tests three images on two platforms,
       `integration` runs the whole suite on every push and pull request, `audit` repeats a network
