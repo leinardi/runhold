@@ -149,6 +149,9 @@ function ResActions({
     reason: blockedReason
   }));
 }
+/* The digest column's head…tail form without its sha256: prefix: both digests
+   share one column, and this length holds each on one line. */
+const compactDigest = d => fmtDigest(d).replace(/^sha256:/, "");
 function RemoteDigest({
   im
 }) {
@@ -162,8 +165,8 @@ function RemoteDigest({
   const diff = fmtDigest(im.remote) !== fmtDigest(im.running);
   return /*#__PURE__*/React.createElement("span", {
     className: "dg" + (diff ? " diff" : ""),
-    title: diff ? "Registry resolves this reference to a different digest — a refresh would move to it." : "Registry resolves to the digest already running."
-  }, diff ? fmtDigest(im.remote) : "same");
+    title: diff ? "Registry resolves this reference to a different digest — a refresh would move to it. — " + im.remote : "Registry resolves to the digest already running."
+  }, diff ? compactDigest(im.remote) : "same");
 }
 class Component extends DCLogic {
   renderVals() {
@@ -514,7 +517,8 @@ class Component extends DCLogic {
         render: im => /*#__PURE__*/React.createElement(UpdateBadge, {
           update: im.update,
           from: im.from,
-          to: im.to
+          to: im.to,
+          compact: true
         })
       }, {
         key: "releaseStatus",
@@ -552,17 +556,19 @@ class Component extends DCLogic {
         }),
         render: im => im.policySource || "—"
       }, {
+        /* One column for both digests, the running one above the registry's
+           answer, so eleven columns fit at 1440 with every pill on one line
+           (resources.md § Images, QA-134). */
         key: "running",
-        label: "Running digest",
+        label: "Running / remote digest",
         render: im => /*#__PURE__*/React.createElement("span", {
-          className: "dg"
-        }, fmtDigest(im.running))
-      }, {
-        key: "remote",
-        label: "Remote digest",
-        render: im => RemoteDigest({
+          className: "dgs"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dg",
+          title: im.running ? "Running digest — " + im.running : undefined
+        }, compactDigest(im.running)), RemoteDigest({
           im
-        })
+        }))
       }, {
         key: "checkedAgo",
         label: "Last checked",

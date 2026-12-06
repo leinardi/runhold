@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { formatDigest, runningIsCurrent } from './digest'
+import { compactDigest, formatDigest, runningIsCurrent } from './digest'
 
 describe('formatDigest', () => {
   it('keeps missing and short digests readable', () => {
@@ -27,6 +27,17 @@ describe('formatDigest', () => {
   it('shortens a repo digest to its digest, registry port included', () => {
     expect(formatDigest(`localhost:5000/team/app@sha256:${'a'.repeat(60)}beef`)).toBe('sha256:aaaaaaaaa…beef')
     expect(formatDigest('nginx@sha256:abc')).toBe('sha256:abc')
+  })
+})
+
+describe('compactDigest', () => {
+  it('drops the algorithm prefix from the head…tail form', () => {
+    expect(compactDigest(`repo@sha256:${'a'.repeat(60)}beef`)).toBe('aaaaaaaaa…beef')
+    expect(compactDigest('sha256:abc')).toBe('abc')
+  })
+
+  it('keeps an absent digest absent', () => {
+    expect(compactDigest(undefined)).toBe('—')
   })
 })
 
