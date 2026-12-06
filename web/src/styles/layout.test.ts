@@ -120,10 +120,11 @@ describe('resource table cells', () => {
     expect(resourceTable).toMatch(/\.res-path,\s*\.rowhead \{\s*overflow-wrap: anywhere;/)
   })
 
-  it('wraps an image digest instead of holding it on one line', () => {
+  // The Images table shows the compact form, whose length is fixed: one line, never a break inside it.
+  it('holds an image digest in its compact form on one line', () => {
     const dg = /\.imgtbl \.dg \{([^}]*)\}/.exec(imagesTable)?.[1] ?? ''
-    expect(dg).toContain('overflow-wrap: anywhere')
-    expect(dg).not.toContain('nowrap')
+    expect(dg).toContain('white-space: nowrap')
+    expect(imagesTable).toContain('compactDigest(img.runningDigest)')
   })
 })
 

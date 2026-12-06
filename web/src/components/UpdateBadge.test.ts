@@ -111,6 +111,21 @@ describe('UpdateBadge major-available', () => {
 
 // QA-172 (Q-1): an image whose running digest could not be read is not "Update available": it
 // reads Unknown, neutral, since nothing failed and nothing was compared.
+// The Images table holds its badges to one line: there the Release column beside it already names
+// the newer version, so the range moves to the tooltip and the long auth label takes its short form.
+describe('UpdateBadge compact', () => {
+  it('shows the state label without the version range', () => {
+    const wrapper = mountBadge({ updateStatus: 'major-available', compact: true, release: release({ runningTag: '5.1.4', latestMajor: '6.0.0' }) })
+
+    expect(wrapper.find('.update-badge').text()).toBe('Major available')
+  })
+
+  it.each(['auth-failed', 'registry-auth'])('shortens the %s label', (updateStatus) => {
+    expect(mountBadge({ updateStatus, compact: true }).find('.update-badge').text()).toBe('Auth failed')
+    expect(mountBadge({ updateStatus }).find('.update-badge').text()).toBe('Registry auth failed')
+  })
+})
+
 describe('UpdateBadge unknown', () => {
   it('renders Unknown, neutral, never as an available update', () => {
     const wrapper = mountBadge({ updateStatus: 'unknown', reason: 'running digest could not be read, so nothing was compared' })

@@ -57,6 +57,7 @@ const label = computed(() => {
   font-weight: var(--weight-semibold);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps-tight);
+  white-space: nowrap;
   background: var(--danger-bg);
   color: var(--danger);
 }
