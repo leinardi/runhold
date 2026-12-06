@@ -464,9 +464,11 @@ sign_digest() {
   if [[ ${signing} == keyless ]]; then
     cosign sign --yes "${cosign_registry[@]}" "${ref}"
   else
-    # No transparency log: a throwaway key's signature must never reach the public Rekor.
+    # No transparency log: a throwaway key's signature must never reach the public Rekor. cosign v3
+    # refuses --tlog-upload=false next to the TUF-provided signing config it loads by default, so
+    # that is switched off too; the config then comes from the key alone, with no Rekor and no TSA.
     COSIGN_PASSWORD="${COSIGN_PASSWORD:-}" cosign sign --yes "${cosign_registry[@]}" \
-      --key "${RELEASE_COSIGN_KEY}" --tlog-upload=false "${ref}"
+      --key "${RELEASE_COSIGN_KEY}" --use-signing-config=false --tlog-upload=false "${ref}"
   fi
 }
 
