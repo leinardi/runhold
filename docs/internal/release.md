@@ -584,17 +584,14 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
    wait for a human. Leave the "Immutable tags" ruleset exactly as it is; the release job is
    written for it.
 2. **The `dhi.io` token.** The bases cannot be pulled without a login (the user name is
-   `leinardi`, written in the workflows and in `.github/dependabot.yml`), so three places need
+   `leinardi`, written in the workflows and in `.github/dependabot.yml`), so two secrets hold
    `DHI_TOKEN`:
-   - the **release** job: an Actions secret, best **on the environment**, so only a job that passed
-     the environment's rules reads it:
-
-     ```bash
-     gh secret set DHI_TOKEN --env release
-     ```
-
-   - CI's **`credentials` and `image` jobs**, which run on pull requests and pushes outside the
-     environment: a repository Actions secret (`gh secret set DHI_TOKEN`);
+   - a **repository** Actions secret (`gh secret set DHI_TOKEN`), read by CI's `credentials` and
+     `image` jobs, which run on pull requests and pushes outside any environment, and by the
+     **release** job. There is deliberately no copy on the `release` environment: it would hold
+     the same pull-only token that CI already exposes to every workflow run on a branch of this
+     repository, so it would protect nothing and only add a second place to rotate. Revisit this
+     only if the release ever gets a token of its own;
    - **Dependabot**, which does not see Actions secrets: both to update the `dhi.io` tags (the
      `dhi` registry in [`.github/dependabot.yml`](../../.github/dependabot.yml)) and for CI's `image`
      job on its pull requests (`gh secret set DHI_TOKEN -a dependabot`). This one is needed while
