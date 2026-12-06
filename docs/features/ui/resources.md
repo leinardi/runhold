@@ -161,16 +161,21 @@ Actions: Inspect (metadata only) · Show consumers · Remove if unused — see
 
 ## Images
 
-Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest,
-Remote digest, Last checked, Used by, Actions. Every column sorts except Running digest, Remote
-digest and Actions: a digest is a hash, and its order means nothing. Release sorts on its status,
-Used by on its count. **Used by** counts one consumer per workload: a Swarm task's container is not
-counted beside its own service. **Show consumers** names each one; its footer says the list is
-informational, because an image has no Remove for its consumers to block.
+Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running / remote
+digest, Last checked, Used by, Actions. Every column sorts except the digests and Actions: a digest
+is a hash, and its order means nothing. Release sorts on its status, Used by on its count.
+**Used by** counts one consumer per workload: a Swarm task's container is not counted beside its
+own service. **Show consumers** names each one; its footer says the list is informational, because
+an image has no Remove for its consumers to block.
 
-The twelve columns fit beside the sidebar at 1440 px: the state and release pills, the last-check
-age and the registry break onto a second line rather than widening the table, so the pinned Actions
-column covers no other column (QA-134). Narrower, the table scrolls inside its wrapper.
+The eleven columns fit beside the sidebar at 1440 px, so the pinned Actions column covers no other
+column (QA-134). They fit by saying less, never by wrapping a pill: a pill broken over two lines
+stops reading as one status. The update badge leaves out the version range of Major available,
+which the Release pill beside it names and its tooltip keeps; it shortens Registry auth failed to
+Auth failed, which the Failure column beside it explains. The Release pill names only the kind
+(Major · 17.0), since its header already says Release. The two digests share one column. Only text
+wraps: the reference, the registry and the last-check age. Narrower, the table scrolls inside its
+wrapper.
 
 **Failure** names the class of the last check's failure in words (No credential, Rate limited, …),
 with the registry's own detail on hover; a class newer than the console reads verbatim (QA-186). A
@@ -191,15 +196,17 @@ image occupies on a node, where layers are decompressed and shared between image
 reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty
 image.
 
-**Running digest** is read from the node. An image the engine keeps no `RepoDigests` for (built
-or loaded locally) has none: the field reads `—`, and the update state reads **Unknown** with the
-reason that nothing was compared, never Update available (Q-1, QA-172). **Remote digest** is the
-registry's answer to the same reference, and it has three renderings, because "the same digest",
-"a different digest" and "no answer" are three different facts: a running digest equal to the
-remote digest or its index digest reads as a quiet `same`, as the verdict reads it; a differing
-digest carries the warn tone the forensics diff uses (a refresh would move to it), and an absent
-one — policy skipped the check, or the check failed — reads as `—` with the reason on hover,
-never as `same`.
+**Running / remote digest** holds the running digest above the registry's answer, each in the
+head…tail short form every digest surface uses, without its `sha256:` prefix, which keeps it on one
+line; the full digest is in its title. The running digest is read from the node. An image the
+engine keeps no `RepoDigests` for (built or loaded locally) has none: the field reads `—`, and
+the update state reads **Unknown** with the reason that nothing was compared, never Update
+available (Q-1, QA-172). The remote digest is the registry's answer to the same reference, and it
+has three renderings, because "the same digest", "a different digest" and "no answer" are three
+different facts: a running digest equal to the remote digest or its index digest reads as a quiet
+`same`, as the verdict reads it; a differing digest carries the warn tone the forensics diff uses
+(a refresh would move to it), and an absent one — policy skipped the check, or the check failed —
+reads as `—` with the reason on hover, never as `same`.
 
 **Last checked** qualifies the verdict above it: a verdict without its freshness is unqualified. It
 is the age of the last check (`lastCheckAt`), absolute on hover as every row time is. A failed last

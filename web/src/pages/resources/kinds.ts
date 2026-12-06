@@ -304,17 +304,16 @@ export const IMAGE_COLUMNS = [
   'sizeBytes',
   'failureClass',
   'policySource',
-  'runningDigest',
-  'remoteDigest',
+  'digests',
   'lastCheckAt',
   'usedBy',
 ] as const
 
 export type ImageColumn = (typeof IMAGE_COLUMNS)[number]
 
-// A digest is a hash: its order means nothing, so the two digest columns are the only ones that do
-// not sort.
-const UNSORTED_IMAGE_COLUMNS = ['runningDigest', 'remoteDigest'] as const
+// A digest is a hash: its order means nothing, so the digest column is the only one that does not
+// sort.
+const UNSORTED_IMAGE_COLUMNS = ['digests'] as const
 
 type ImageSortKey = Exclude<ImageColumn, (typeof UNSORTED_IMAGE_COLUMNS)[number]>
 

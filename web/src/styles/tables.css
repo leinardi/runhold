@@ -416,15 +416,6 @@
   transform: none;
 }
 
-/* The Images table has twelve columns (QA-134). Its state and release pills, its last-check age and
-   its registry break onto a second line rather than holding the table wider than its wrapper, so at
-   1440 px it fits beside the sidebar and its pinned Actions column covers no other column;
-   narrower, the wrapper scrolls. */
-.imgtbl td .pill,
-.imgtbl td .update-badge {
-  white-space: normal;
-}
-
 /* With the lab's data, a scan's pills and digests left its twelve columns 1182 px at their narrowest,
    28 px past the 1440 px wrapper (QA-134, re-checked on the lab). The body cells take the tighter
    gutter, which the headers' own sort buttons already have, so the table's narrowest is 1130 px. */

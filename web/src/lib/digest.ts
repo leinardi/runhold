@@ -22,6 +22,16 @@ export function formatDigest(digest: string | null | undefined): string {
   return `sha256:${hash.slice(0, 9)}…${hash.slice(-4)}`
 }
 
+// formatDigest's head…tail without its algorithm prefix, so a hash still reads the same as on every
+// other digest surface. The Images table holds the running and the remote digest in one column, and
+// this length keeps each on one line where the prefixed form would wrap to three; the full digest
+// goes in the cell's title.
+export function compactDigest(digest: string | null | undefined): string {
+  const short = formatDigest(digest)
+
+  return short.startsWith('sha256:') ? short.slice(7) : short
+}
+
 // The bare digest a value names, whether bare already or a repo digest (repo@sha256:…).
 function bareDigest(value: string | null | undefined): string {
   return value ? value.slice(value.lastIndexOf('@') + 1) : ''
