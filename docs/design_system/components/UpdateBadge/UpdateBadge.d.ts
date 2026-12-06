@@ -4,5 +4,6 @@ export interface UpdateBadgeProps {
   from?: any;
   to?: any;
   stale?: any;
+  compact?: any;
 }
 export declare function UpdateBadge(props: UpdateBadgeProps): JSX.Element | null;

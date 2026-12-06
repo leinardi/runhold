@@ -70,7 +70,8 @@
       },
       "authFailed": {
         "label": "Autenticazione al registry non riuscita",
-        "title": "Il registry ha rifiutato la credenziale configurata; controllo del digest saltato."
+        "title": "Il registry ha rifiutato la credenziale configurata; controllo del digest saltato.",
+        "short": "Autenticazione non riuscita"
       },
       "noCredential": {
         "label": "Nessuna credenziale",
