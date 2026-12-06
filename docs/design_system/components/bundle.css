@@ -3937,6 +3937,29 @@ button {
     color: var(--fg-faint);
 }
 
+/* Both digests share one column, the running one above the registry's
+   answer: each on one line, the pair stacked. */
+.imgtbl .dgs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+}
+
+/* Eleven columns fit beside the sidebar at 1440 (QA-134) by wrapping text,
+   never a pill: a reference or a registry has no space to break at, and the
+   body cells take the tighter gutter the header's sort buttons already have. */
+.imgtbl .rowhead,
+.imgtbl td.mono {
+    overflow-wrap: anywhere;
+}
+
+.tbl.imgtbl > tbody > tr > td {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+}
+
+/* The check age is text, so it may wrap ("failed 6m / ago"); only the pills
+   hold one line (QA-134). */
 .imgtbl .lc {
     display: inline-flex;
     align-items: center;
@@ -3944,7 +3967,6 @@ button {
     font-family: var(--font-mono);
     font-size: var(--text-caption);
     color: var(--fg-subtle);
-    white-space: nowrap;
 }
 
 .imgtbl .lc.fail {

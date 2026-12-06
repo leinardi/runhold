@@ -18,7 +18,7 @@
   -->
 
 <!--
-  ImagesTableHead — the Images table's header row: every column sorts but the two digests, whose
+  ImagesTableHead — the Images table's header row: every column sorts but the digests, whose
   order means nothing, and Actions.
 -->
 
@@ -49,8 +49,7 @@ const labels = computed<Record<ImageColumn, string>>(() => ({
   sizeBytes: t('resources.images.col.size'),
   failureClass: t('resources.images.col.failureClass'),
   policySource: t('resources.images.col.policySource'),
-  runningDigest: t('resources.images.col.runningDigest'),
-  remoteDigest: t('resources.images.col.remoteDigest'),
+  digests: t('resources.images.col.digests'),
   lastCheckAt: t('resources.images.col.lastCheckAt'),
   usedBy: t('resources.images.col.usedBy'),
 }))

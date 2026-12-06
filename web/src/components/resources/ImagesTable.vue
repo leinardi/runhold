@@ -35,7 +35,7 @@ import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
-import { formatDigest, runningIsCurrent } from '@/lib/digest'
+import { compactDigest, runningIsCurrent } from '@/lib/digest'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
@@ -75,6 +75,11 @@ function imageTarget(img: Image): ResourceTarget {
 // The evidence behind the Update verdict. Same-as-running is deliberately quiet; a differing digest
 // carries the warn tone the forensics vocabulary uses; and no answer at all — the policy skipped the
 // check, or it failed — reads as absent, never as "same".
+// The full digest after the explanation: the cell shows only its compact form.
+function withDigest(title: string, digest: string): string {
+  return `${title} — ${digest}`
+}
+
 function remoteDigestCell(img: Image): { text: string, cls: string, title: string } {
   if (!img.remoteDigest) {
     return {
@@ -88,15 +93,15 @@ function remoteDigestCell(img: Image): { text: string, cls: string, title: strin
   // No running digest: nothing was compared (Q-1), so the remote digest is shown without the
   // differs tone, and never as a refresh target.
   if (!img.runningDigest) {
-    return { text: formatDigest(img.remoteDigest), cls: 'dg', title: t('resources.images.remoteUncomparedTitle') }
+    return { text: compactDigest(img.remoteDigest), cls: 'dg', title: withDigest(t('resources.images.remoteUncomparedTitle'), img.remoteDigest) }
   }
 
   const differs = !runningIsCurrent(img.runningDigest, img.remoteDigest, img.indexDigest)
 
   return {
-    text: differs ? formatDigest(img.remoteDigest) : t('resources.images.remoteSame'),
+    text: differs ? compactDigest(img.remoteDigest) : t('resources.images.remoteSame'),
     cls: differs ? 'dg diff' : 'dg',
-    title: differs ? t('resources.images.remoteDiffTitle') : t('resources.images.remoteSameTitle'),
+    title: differs ? withDigest(t('resources.images.remoteDiffTitle'), img.remoteDigest) : t('resources.images.remoteSameTitle'),
   }
 }
 
@@ -198,6 +203,7 @@ function releasePillClass(status: string): string {
                   :decision="img.decision ?? undefined"
                   :reason="img.reason ?? undefined"
                   :release="img.release"
+                  compact
                 />
               </td>
               <td :data-label="t('resources.images.col.release')">
@@ -237,14 +243,18 @@ function releasePillClass(status: string): string {
               >
                 {{ img.policySource ?? '—' }}
               </td>
-              <td :data-label="t('resources.images.col.runningDigest')">
-                <span class="dg">{{ formatDigest(img.runningDigest) }}</span>
-              </td>
-              <td :data-label="t('resources.images.col.remoteDigest')">
-                <span
-                  :class="remoteDigestCell(img).cls"
-                  :title="remoteDigestCell(img).title"
-                >{{ remoteDigestCell(img).text }}</span>
+              <!-- One column for both digests: the running one above, the registry's answer below. -->
+              <td :data-label="t('resources.images.col.digests')">
+                <span class="dgs">
+                  <span
+                    class="dg"
+                    :title="img.runningDigest ? t('resources.images.runningDigestTitle', { digest: img.runningDigest }) : undefined"
+                  >{{ compactDigest(img.runningDigest) }}</span>
+                  <span
+                    :class="remoteDigestCell(img).cls"
+                    :title="remoteDigestCell(img).title"
+                  >{{ remoteDigestCell(img).text }}</span>
+                </span>
               </td>
               <td :data-label="t('resources.images.col.lastCheckAt')">
                 <span
@@ -354,7 +364,7 @@ function releasePillClass(status: string): string {
             >
               <td
                 :data-label="t('resources.images.platforms')"
-                :colspan="12"
+                :colspan="11"
               >
                 <ImagePlatforms
                   :index-digest="img.indexDigest"
@@ -412,12 +422,19 @@ function releasePillClass(status: string): string {
 }
 
 /* Digest evidence, with the registry and the check age set the same way, in mono caption. Same-as-running is quiet on
-   purpose; a differing digest borrows the warn tone of a diff; and an absent answer is faint, never "same". */
+   purpose; a differing digest borrows the warn tone of a diff; and an absent answer is faint, never "same". The
+   compact form has a fixed length, so it holds one line: allowed to break, each digest would wrap to three. */
+.imgtbl .dgs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
 .imgtbl .dg {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--fg-muted);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .imgtbl .dg.diff { color: var(--warn-fg); }
