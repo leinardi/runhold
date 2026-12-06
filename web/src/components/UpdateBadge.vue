@@ -54,6 +54,10 @@ export interface UpdateBadgeProps {
   // Names the running and newest versions, for major-available only: "Major available — 5.1.4 →
   // 6.0.0". Both or neither — a range with one end missing says less than the plain label does.
   release?: ReleaseInfo
+  // Keeps the visible label to the state name and moves the version range into the tooltip, for a
+  // dense table where the badge must stay one line and a neighbouring column already names the
+  // newer version.
+  compact?: boolean
 }
 
 const props = defineProps<UpdateBadgeProps>()
@@ -104,14 +108,23 @@ const config = computed(() => {
 // versions are the whole point of the badge, so they are shown inline when the caller has both.
 // The joining punctuation lives in the message rather than here — an em dash and an arrow are not
 // universal, and a translation may want neither.
-const label = computed(() => {
-  if (!config.value) return ''
-
+function withRange(text: string): string {
   const from = props.release?.runningTag
   const to = props.release?.latestMajor
-  if (props.updateStatus !== 'major-available' || !from || !to) return config.value.label
+  if (props.updateStatus !== 'major-available' || !from || !to) return text
 
-  return t('badges.update.majorAvailable.range', { label: config.value.label, from, to })
+  return t('badges.update.majorAvailable.range', { label: text, from, to })
+}
+
+// The one label that names its context ("Registry auth failed") has a short form for compact
+// badges: in the Images table the Failure column beside it already names the registry's failure.
+const COMPACT_AUTH_STATES = new Set<string | undefined>(['auth-failed', 'registry-auth'])
+
+const label = computed(() => {
+  if (!config.value) return ''
+  if (!props.compact) return withRange(config.value.label)
+
+  return COMPACT_AUTH_STATES.has(props.updateStatus) ? t('badges.update.authFailed.short') : config.value.label
 })
 
 // Computed so a mounted badge follows a locale change.
@@ -129,7 +142,8 @@ const decisionLabel = computed(() => (props.decision ? (decisionLabels.value[pro
 
 const title = computed(() => {
   if (!config.value) return undefined
-  const base = props.stale ? t('badges.update.staleTooltip', { base: config.value.title }) : config.value.title
+  const own = props.compact ? withRange(config.value.title) : config.value.title
+  const base = props.stale ? t('badges.update.staleTooltip', { base: own }) : own
   const withReason = props.reason ? `${base} — ${props.reason}` : base
   return decisionLabel.value ? `${withReason} · ${decisionLabel.value}` : withReason
 })

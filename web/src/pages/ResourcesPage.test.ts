@@ -1058,14 +1058,15 @@ describe('ResourcesPage image release and size columns', () => {
     const cells = wrapper.findAll('tbody td[data-label="Release"]')
 
     expect(cells[0]!.get('span.pill').classes()).toContain('release')
-    expect(cells[0]!.text()).toBe('Major available')
+    expect(cells[0]!.text()).toBe('Major')
 
     // Nothing newer is still an answer, but it is not release *awareness* — no violet.
     expect(cells[1]!.get('span.pill').classes()).toContain('neutral')
     expect(cells[1]!.text()).toBe('Current')
   })
 
-  // The pill names the newer version after its label, in the tab's short wording.
+  // The pill names the newer version after its label, in the tab's short wording: the column header
+  // already says Release, so the kind alone names the state.
   it('names the newer version in the pill, and a failed check briefly', async () => {
     queryItems.images = [
       { ...imageRows[0], release: { status: 'major-available', runningTag: '16.2', latestMajor: '17.0', candidates: [] } },
@@ -1074,7 +1075,7 @@ describe('ResourcesPage image release and size columns', () => {
 
     const cells = (await mountPage()).findAll('tbody td[data-label="Release"]').map((cell) => cell.text())
 
-    expect(cells).toEqual(['Major available · 17.0', 'Check failed'])
+    expect(cells).toEqual(['Major · 17.0', 'Check failed'])
   })
 
   // Absent is "nothing has sized this", which a 0 B would misreport as an empty image.
@@ -1156,7 +1157,7 @@ describe('ResourcesPage image release and size columns', () => {
     await releaseHeader.get('button').trigger('click')
 
     expect(wrapper.findAll('tbody td[data-label="Release"]').map((cell) => cell.text()))
-      .toEqual(['Major available', 'Current'])
+      .toEqual(['Major', 'Current'])
   })
 })
 
@@ -1224,12 +1225,16 @@ describe('ResourcesPage image check evidence', () => {
     checked.mockReset()
   })
 
+  // The digest column holds the running digest above the registry's answer.
+  const RUNNING = 'tbody td[data-label="Running / remote digest"] .dgs > span:nth-child(1)'
+  const REMOTE = 'tbody td[data-label="Running / remote digest"] .dgs > span:nth-child(2)'
+
   it('reads a matching remote digest as same and a differing one as a digest', async () => {
-    const cells = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')
+    const cells = (await mountPage()).findAll(REMOTE)
 
     expect(cells[0]!.text()).toBe('same')
     expect(cells[0]!.classes()).not.toContain('diff')
-    expect(cells[1]!.text()).toBe('sha256:bbbbbbbbbbbb')
+    expect(cells[1]!.text()).toBe('bbbbbbbbbbbb')
     expect(cells[1]!.classes()).toContain('diff')
   })
 
@@ -1243,7 +1248,7 @@ describe('ResourcesPage image check evidence', () => {
       indexDigest: 'sha256:cccccccccccc',
     }]
 
-    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+    const cell = (await mountPage()).get(REMOTE)
 
     expect(cell.text()).toBe('same')
     expect(cell.classes()).not.toContain('diff')
@@ -1257,9 +1262,9 @@ describe('ResourcesPage image check evidence', () => {
       indexDigest: 'sha256:cccccccccccc',
     }]
 
-    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+    const cell = (await mountPage()).get(REMOTE)
 
-    expect(cell.text()).toBe('sha256:dddddddddddd')
+    expect(cell.text()).toBe('dddddddddddd')
     expect(cell.classes()).toContain('diff')
   })
 
@@ -1273,23 +1278,26 @@ describe('ResourcesPage image check evidence', () => {
       remoteDigest: 'sha256:dddddddddddd',
     }]
 
-    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+    const cell = (await mountPage()).get(REMOTE)
 
-    expect(cell.text()).toBe('sha256:dddddddddddd')
+    expect(cell.text()).toBe('dddddddddddd')
     expect(cell.classes()).not.toContain('diff')
     expect(cell.attributes('title')).toContain('nothing was compared')
   })
 
-  // The short form every digest surface uses, head and tail, so a hash reads the same everywhere.
-  it('abbreviates a full digest as head…tail in both digest columns', async () => {
+  // The short form every digest surface uses, head and tail, so a hash reads the same everywhere; the
+  // column drops the algorithm prefix to hold each digest on one line, and the title keeps it whole.
+  it('abbreviates a full digest as head…tail for both digests', async () => {
     const running = `sha256:${'1'.repeat(60)}abcd`
     const remote = `sha256:${'2'.repeat(60)}ef01`
     queryItems.images = [{ ...imageRows[1]!, runningDigest: running, remoteDigest: remote }]
 
     const wrapper = await mountPage()
 
-    expect(wrapper.get('tbody td[data-label="Running digest"]').text()).toBe('sha256:111111111…abcd')
-    expect(wrapper.get('tbody td[data-label="Remote digest"]').text()).toBe('sha256:222222222…ef01')
+    expect(wrapper.get(RUNNING).text()).toBe('111111111…abcd')
+    expect(wrapper.get(RUNNING).attributes('title')).toContain(running)
+    expect(wrapper.get(REMOTE).text()).toBe('222222222…ef01')
+    expect(wrapper.get(REMOTE).attributes('title')).toContain(remote)
   })
 
   // Machine values read as machine values: the running digest is set like the remote one, and the
@@ -1298,12 +1306,12 @@ describe('ResourcesPage image check evidence', () => {
     const wrapper = await mountPage()
 
     expect(wrapper.get('tbody td[data-label="Registry"]').classes()).toContain('reg')
-    expect(wrapper.get('tbody td[data-label="Running digest"] span').classes()).toContain('dg')
+    expect(wrapper.get(RUNNING).classes()).toContain('dg')
   })
 
   // An absent answer must never read as "same": nobody knows what the registry holds.
   it('reads an absent remote digest as absent, with the reason', async () => {
-    const cell = (await mountPage()).findAll('tbody td[data-label="Remote digest"] span')[2]!
+    const cell = (await mountPage()).findAll(REMOTE)[2]!
 
     expect(cell.text()).toBe('—')
     expect(cell.classes()).toContain('none')
@@ -1317,7 +1325,7 @@ describe('ResourcesPage image check evidence', () => {
       reason: 'pinned by policy', lastCheckAt: null,
     }]
 
-    const cell = (await mountPage()).get('tbody td[data-label="Remote digest"] span')
+    const cell = (await mountPage()).get(REMOTE)
 
     expect(cell.text()).toBe('—')
     expect(cell.attributes('title')).toContain('pinned by policy')

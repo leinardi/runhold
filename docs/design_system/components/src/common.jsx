@@ -124,17 +124,24 @@ const UPDATE_BADGE = {
     cls: "u-auth",
     icon: "lock",
     label: "Registry auth failed",
+    short: "Auth failed",
     tip: "Could not authenticate to the registry to check for updates."
   }
 };
 
-function UpdateBadge({ update, from, to, stale }) {
+/* `compact` holds the badge to one line in a dense table (the Images tab): the
+   version range moves to the tooltip, since the Release pill beside it names the
+   newer version, and a label that names its context takes its short form, since
+   the Failure column beside it names the registry's failure. */
+function UpdateBadge({ update, from, to, stale, compact }) {
   const m = UPDATE_BADGE[update];
   if (!m) return null;
-  const label = update === "major" && from && to ? `${m.label} — ${from} → ${to}` : m.label;
+  const range = update === "major" && from && to ? ` — ${from} → ${to}` : "";
+  const label = compact ? (m.short || m.label) : m.label + range;
+  const own = compact ? m.tip + range : m.tip;
   // When the owning agent is offline the update signal is registry-derived and
   // can't be reconciled against live runtime — grey it out and say so (3.1).
-  const tip = stale ? m.tip + " Agent offline — this is registry data and may be stale." : m.tip;
+  const tip = stale ? own + " Agent offline — this is registry data and may be stale." : own;
   return (
       <span className={"ubadge " + m.cls + (stale ? " is-stale" : "")} title={tip}>
       <Icon name={m.icon} size={12} />{label}
@@ -201,9 +208,10 @@ function ReleaseBadge({ release }) {
    "something is wrong" (principles.md § 2.4). */
 const RELEASE_STATUS_LABEL = {
   "none": "Current",
-  "patch-available": "Patch available",
-  "minor-available": "Minor available",
-  "major-available": "Major available",
+  // The kind alone: the column header already says Release ("Major · 17.0").
+  "patch-available": "Patch",
+  "minor-available": "Minor",
+  "major-available": "Major",
   "scheme-not-understood": "Not versioned",
   "check-failed": "Check failed",
   "digest-pinned": "Digest-pinned",
