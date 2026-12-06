@@ -230,9 +230,10 @@ toolchain record and recover, binary attestations, release assets and pointers.
     `--new-bundle-format`, as SECURITY.md says.
   - **The latest Trivy:** `trivy-gate` installs the latest release, where the rehearsal scanned
     with the installed 0.52.2. Read the gate's findings on the first run, and check that the
-    `.trivyignore.yaml` entries still match. v0.1.0: the gate passed with no finding in any of
-    the six platform images, the Compose plugin included, so the `CVE-2026-78661` entry was not
-    exercised; it stays until it expires or compose-bin ships the fixed x/net.
+    `.trivyignore.yaml` entries still match. v0.1.0: the gate passed on all six platform images
+    with the ignore file applied. Without it, a scan of the published agent-compose image
+    (2026-12-06) still reports `CVE-2026-78661` (HIGH) in the Compose plugin's x/net v0.60.0, so
+    the entry matches and is still needed until compose-bin ships x/net v0.62.0.
   - **GHCR's absent-tag answers:** `scripts/release-images.sh` reads only `manifest unknown` and
     `name unknown` as "absent", and fails closed on anything else. The first fresh release, with
     no package yet, is the proof; if GHCR answers otherwise, the run fails before publishing, and
