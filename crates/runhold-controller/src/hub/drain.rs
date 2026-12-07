@@ -49,9 +49,9 @@ impl Hub {
             registry.draining = true;
             registry.conns.clone()
         };
-        // Each session sends a going-away frame within the close budget, so its agent reads an
-        // orderly restart rather than a broken link, but none waits for its agent's answer: the
-        // handshake would hold the shutdown on the slowest peer.
+        // Each session sends a going-away frame, so its agent reads an orderly restart rather than
+        // a broken link. The send has a short budget of its own and none waits for its agent's
+        // answer: the handshake would hold the shutdown on the slowest peer.
         for session in &snapshot {
             session.close_for_shutdown();
         }
@@ -77,5 +77,11 @@ impl Hub {
             );
         }
         Err(DrainError)
+    }
+
+    /// How many connections the hub has accepted and not yet torn down.
+    #[cfg(test)]
+    pub(crate) fn connection_count(&self) -> usize {
+        lock(&self.inner.registry).conns.len()
     }
 }

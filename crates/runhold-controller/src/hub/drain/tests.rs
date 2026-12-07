@@ -99,6 +99,42 @@ async fn drain_sessions_says_going_away() {
     assert_eq!(frame.reason.as_str(), "controller shutting down");
 }
 
+/// A connection drained before its hello arrived hears the shutdown too.
+#[tokio::test]
+async fn drain_sessions_says_going_away_before_the_hello() {
+    use futures_util::StreamExt as _;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial_silent(fixture.agent_id).await;
+    crate::hub::testing::wait_for(
+        Duration::from_secs(10),
+        "the hub to accept the silent connection",
+        || fixture.hub.connection_count() == 1,
+    )
+    .await;
+    fixture
+        .hub
+        .drain_sessions(Instant::now() + Duration::from_secs(10))
+        .await
+        .expect("DrainSessions");
+    let frame = loop {
+        match tokio::time::timeout(Duration::from_secs(10), client.next())
+            .await
+            .expect("the hub closes the socket in time")
+        {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => panic!("the socket ended without a close frame"),
+        }
+    };
+    assert_eq!(
+        frame.expect("a close frame with a code").code,
+        CloseCode::Away
+    );
+}
+
 /// A connection after the drain started is closed at once.
 /// Go: `TestDrainSessions_RefusesConnectionAfterDrainStarted`
 #[tokio::test]

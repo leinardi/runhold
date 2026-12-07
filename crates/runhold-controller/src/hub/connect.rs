@@ -54,6 +54,11 @@ use crate::http::upgrade::{self, Options, Socket, read_limited};
 /// close handshake budget).
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
 
+/// How long the going-away close at shutdown may wait for the socket's writer: a courtesy to the
+/// agent, so a stalled socket must not spend the shutdown deadline that the session's teardown
+/// (the offline write, the pending actions settled as disconnected) still needs.
+const SHUTDOWN_CLOSE_BUDGET: Duration = Duration::from_secs(1);
+
 /// Why the bearer of a connect is not an agent's (`errMissingBearerPrefix`,
 /// `errMalformedBearerToken`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -181,7 +186,13 @@ impl Hub {
         let writer: Writer = Arc::new(Mutex::new(sink));
         let first = tokio::select! {
             biased;
-            () = session.closing().cancelled() => return,
+            () = session.closing().cancelled() => {
+                // A session still waiting for its hello hears the shutdown too.
+                if session.is_shutting_down() {
+                    close_within(&writer, going_away(), SHUTDOWN_CLOSE_BUDGET).await;
+                }
+                return;
+            }
             first = hello::first_message(&mut stream, HELLO_TIMEOUT) => first,
         };
         let hello = match first {
@@ -256,7 +267,7 @@ impl Hub {
                 biased;
                 () = session.closing().cancelled() => {
                     if session.is_shutting_down() {
-                        close(writer, going_away()).await;
+                        close_within(writer, going_away(), SHUTDOWN_CLOSE_BUDGET).await;
                         tracing::info!(agent_id, "closing agent session: controller shutting down");
                     } else {
                         tracing::warn!(
@@ -482,7 +493,12 @@ async fn answer_peer_close(writer: &Writer) {
 
 /// Closes the socket with `frame`, waiting at most [`CLOSE_BUDGET`] for its writer.
 async fn close(writer: &Writer, frame: CloseFrame) {
-    let _ = timeout(CLOSE_BUDGET, async {
+    close_within(writer, frame, CLOSE_BUDGET).await;
+}
+
+/// Closes the socket with `frame`, waiting at most `budget` for its writer.
+async fn close_within(writer: &Writer, frame: CloseFrame, budget: Duration) {
+    let _ = timeout(budget, async {
         let mut sink = writer.lock().await;
         let _ = sink.send(Message::Close(Some(frame))).await;
     })
