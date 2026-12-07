@@ -161,15 +161,21 @@ impl Session {
     }
 
     /// Closes the socket because the controller is shutting down: the read loop sends a going-away
-    /// close frame before it ends, and does not wait for the agent's answer.
+    /// close frame before it ends, and does not wait for the agent's answer. A socket already
+    /// forced closed (a revocation, a newer connection, a failed probe) keeps that silent close:
+    /// the frame is a courtesy for a session the shutdown itself ends.
     pub(crate) fn close_for_shutdown(&self) {
+        if self.close.is_cancelled() {
+            return;
+        }
         self.shutting_down.store(true, Ordering::SeqCst);
         self.close.cancel();
     }
 
-    /// Whether [`Self::close_for_shutdown`] closed the socket.
+    /// Whether [`Self::close_for_shutdown`] closed the socket. A revocation that lands after the
+    /// drain began still wins: a revoked peer is dropped without the frame.
     pub(crate) fn is_shutting_down(&self) -> bool {
-        self.shutting_down.load(Ordering::SeqCst)
+        self.shutting_down.load(Ordering::SeqCst) && !self.is_revoked()
     }
 
     /// The sending end of the session's buffer.

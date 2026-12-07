@@ -135,6 +135,32 @@ async fn drain_sessions_says_going_away_before_the_hello() {
     );
 }
 
+/// A drain too close to its deadline drops the sockets without the frame: the teardown keeps the
+/// time the frame's write could have spent.
+#[tokio::test]
+async fn drain_sessions_skips_the_frame_near_the_deadline() {
+    use futures_util::StreamExt as _;
+    use tokio_tungstenite::tungstenite::Message;
+
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    fixture
+        .hub
+        .drain_sessions(Instant::now() + Duration::from_secs(2))
+        .await
+        .expect("DrainSessions");
+    loop {
+        match tokio::time::timeout(Duration::from_secs(10), client.next())
+            .await
+            .expect("the hub closes the socket in time")
+        {
+            Some(Ok(Message::Close(frame))) => panic!("a close frame near the deadline: {frame:?}"),
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => break,
+        }
+    }
+}
+
 /// A connection after the drain started is closed at once.
 /// Go: `TestDrainSessions_RefusesConnectionAfterDrainStarted`
 #[tokio::test]

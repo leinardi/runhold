@@ -208,3 +208,29 @@ async fn handle_message_revoked_session_writes_nothing() {
             .unwrap();
     assert_eq!(last_seen, None, "nothing is written for a revoked session");
 }
+
+/// The going-away courtesy is for a session the shutdown itself ends: a socket already forced
+/// closed keeps its silent drop, and a revocation wins even after the drain began.
+#[test]
+fn a_forced_close_wins_over_the_shutdown_courtesy() {
+    let (forced, _queue) = Session::new("agent".to_owned(), "forced".to_owned(), String::new());
+    forced.close_now();
+    forced.close_for_shutdown();
+    assert!(
+        !forced.is_shutting_down(),
+        "an earlier forced close lost to the shutdown"
+    );
+
+    let (revoked, _queue) = Session::new("agent".to_owned(), "revoked".to_owned(), String::new());
+    revoked.close_for_shutdown();
+    revoked.mark_revoked();
+    assert!(
+        !revoked.is_shutting_down(),
+        "a revoked peer would be sent the frame"
+    );
+
+    let (drained, _queue) = Session::new("agent".to_owned(), "drained".to_owned(), String::new());
+    drained.close_for_shutdown();
+    assert!(drained.is_shutting_down());
+    assert!(drained.closing().is_cancelled());
+}

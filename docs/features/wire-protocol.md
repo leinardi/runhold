@@ -1155,11 +1155,13 @@ reason before the connection ends. An agent that closes its session with `1000` 
 `1000` back, not `1006`; the controller waits at most 5 s for its answer to be written.
 
 A controller that shuts down closes every agent session with `1001` (going away) and the reason
-`controller shutting down`, including a session still waiting for its `hello`. The frame gets
-1 s to be written, and the controller does not wait for the agent's answer, so neither a stalled
-socket nor the slowest agent can spend the shutdown deadline the session's teardown still needs.
-The agent reads the frame as an orderly end: it logs `controller closed the session` at info and
-reconnects with its usual backoff, without reporting a transport fault.
+`controller shutting down`, including a session still waiting for its `hello`. The frame is
+best effort. It gets at most 1 s to be written, so a stalled socket spends at most that much of
+the shutdown deadline, and the controller never waits for the agent's answer. With less than 3 s
+left before the deadline, or for a session already forced closed (revoked, superseded, or
+failing its probe), the socket is dropped without the frame. In all those cases the agent sees
+`1006`. The agent reads `1001` as an orderly end: it logs `controller closed the session` at info
+and reconnects with its usual backoff, without reporting a transport fault.
 
 ### Reconnect policy (agent side)
 
