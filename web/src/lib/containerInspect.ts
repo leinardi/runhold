@@ -208,7 +208,7 @@ const TRUE_SPELLINGS = ['1', 't', 'T', 'TRUE', 'true', 'True']
  * only the engine knows. A refusal the options cannot show (a cache disabled daemon-wide, an older
  * engine) still ends the Logs stream as unsupported, in the daemon's words.
  */
-export function logDriverReadable(driver: string | null | undefined, options?: Record<string, string> | null): boolean | null {
+function logDriverReadable(driver: string | null | undefined, options?: Record<string, string> | null): boolean | null {
   if (!driver) return null
   if (driver === 'none') return false
   const cacheDisabled = options?.['cache-disabled']

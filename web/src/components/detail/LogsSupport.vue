@@ -22,7 +22,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle, AlertCircle, ScrollText } from '@lucide/vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
-import { logDriverReadable } from '@/lib/containerInspect'
 
 // available is `boolean | null` rather than an optional boolean on purpose: Vue casts an absent
 // Boolean-typed prop to false, so a caller that simply does not know — every one of them, since
@@ -42,8 +41,9 @@ const emit = defineEmits<{ 'open-logs': [] }>()
 const { t } = useI18n()
 
 const logStatus = computed<'available' | 'unsupported' | 'unknown'>(() => {
-  // Without the caller's answer the driver's name alone decides, which cannot see cache-disabled.
-  const avail = props.available ?? logDriverReadable(props.driver)
+  // The caller's answer only: it reads the driver's options too (lib/containerInspect.ts,
+  // logDriverReadable), and its null, a plugin only the read can judge, stays unknown.
+  const avail = props.available
   if (avail === true) return 'available'
   if (avail === false) return 'unsupported'
   return 'unknown'

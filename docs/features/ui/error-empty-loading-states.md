@@ -179,9 +179,11 @@ missing shell is only known once the terminal has looked, so it surfaces in the 
 When a container's logging driver is not one Docker can read back over the API, the Logs surface
 must explain the limitation instead of rendering an empty stream as if there were simply no log
 lines. `json-file`, `journald` and `local` read back from their own files, and every other driver
-from the Engine's dual-logging cache, so only `none` and a built-in forwarding driver whose
-`cache-disabled` option is true are unsupported. A plugin with its cache disabled may read its own
-logs back, so the Logs stream asks and shows the daemon's answer:
+from the Engine's dual-logging cache. `none` and a built-in forwarding driver whose
+`cache-disabled` option is true are known to be unsupported before any read. A plugin with its
+cache disabled may read its own logs back, so its support is unknown until the read. The daemon can
+still refuse a read for another driver, when the cache is disabled daemon-wide or the Engine
+predates dual logging, and the Logs stream then ends as unsupported in the daemon's words:
 
 ```text
 Logs unavailable for this driver
