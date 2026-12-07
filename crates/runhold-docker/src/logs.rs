@@ -22,18 +22,65 @@
 //! `internal/dockerclient/servicelogs.go`: the service's log target, a task's slot and node, a
 //! node's hostname. Service logs are served by a manager's engine only; nothing here writes.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 
 use crate::client::Client;
 use crate::context::CallContext;
 use crate::error::{Error, ErrorKind};
 
-/// The logging drivers whose output the Engine API reads back (`readableLogDrivers`); the others
-/// (`none`, `syslog`, `fluentd`, …) forward it elsewhere and refuse a log read.
-const READABLE_LOG_DRIVERS: [&str; 3] = ["json-file", "local", "journald"];
+/// The engine's `daemon/logger.ErrReadLogsNotSupported` text: the daemon's own refusal of a read.
+pub(crate) const READ_LOGS_NOT_SUPPORTED_TEXT: &str =
+    "configured logging driver does not support reading";
 
-fn readable(driver: &str) -> bool {
-    READABLE_LOG_DRIVERS.contains(&driver)
+/// The engine's built-in drivers that forward logs and cannot read them back themselves, so only
+/// the dual-logging cache serves a read of theirs.
+const FORWARDING_LOG_DRIVERS: [&str; 8] = [
+    "awslogs",
+    "etwlogs",
+    "fluentd",
+    "gcplogs",
+    "gelf",
+    "logentries",
+    "splunk",
+    "syslog",
+];
+
+/// Whether a log read can succeed, as far as the driver and its options tell. Since Engine 20.10
+/// the engine writes a local dual-logging cache, which the API reads back, for every driver that
+/// cannot read logs itself, unless its `cache-disabled` option turns that off; `none` keeps
+/// nothing at all. A plugin may read its own logs back (Loki's does) whatever the cache, which only
+/// the engine knows, so a plugin is left to the read. So is an engine older than dual logging, or a
+/// cache disabled daemon-wide: the daemon refuses those itself, and [`driver_refusal`] reads the
+/// refusal as the same answer.
+fn readable(driver: &str, options: Option<&HashMap<String, String>>) -> bool {
+    if driver == "none" {
+        return false;
+    }
+    !(FORWARDING_LOG_DRIVERS.contains(&driver)
+        && options
+            .and_then(|options| options.get("cache-disabled"))
+            .is_some_and(|value| parse_bool(value)))
+}
+
+/// Go's `strconv.ParseBool` true spellings, which the daemon reads `cache-disabled` with.
+fn parse_bool(value: &str) -> bool {
+    matches!(value, "1" | "t" | "T" | "TRUE" | "true" | "True")
+}
+
+/// The daemon refusing a read for the logging driver, as [`ErrorKind::LogDriverUnsupported`] with
+/// its own words; any other error unchanged.
+pub(crate) fn driver_refusal(error: Error) -> Error {
+    if error.kind() == ErrorKind::LogDriverUnsupported
+        || !error.to_string().contains(READ_LOGS_NOT_SUPPORTED_TEXT)
+    {
+        return error;
+    }
+    Error::new(
+        ErrorKind::LogDriverUnsupported,
+        READ_LOGS_NOT_SUPPORTED_TEXT,
+    )
 }
 
 /// A container's logging driver, and whether the Engine API reads its output back.
@@ -75,6 +122,7 @@ struct HostConfig {
 struct LogConfig {
     #[serde(rename = "Type")]
     driver: String,
+    config: Option<HashMap<String, String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -118,9 +166,9 @@ impl Client {
                 readable: true,
             },
             Some(host_config) => {
-                let driver = host_config.log_config.driver;
+                let LogConfig { driver, config } = host_config.log_config;
                 LogDriver {
-                    readable: readable(&driver),
+                    readable: readable(&driver, config.as_ref()),
                     driver,
                 }
             }
@@ -189,7 +237,7 @@ fn service_log_info(template: &crate::services::TaskSpec) -> Result<ServiceLogIn
         && !driver.name.is_empty()
     {
         info.driver.clone_from(&driver.name);
-        info.readable = readable(&driver.name);
+        info.readable = readable(&driver.name, driver.options.as_ref());
     }
     Ok(info)
 }
@@ -261,6 +309,18 @@ mod tests {
                 "none",
                 false,
             ),
+            (
+                "forwarding, cached",
+                Some(json!({"Name": "fluentd", "Options": {"fluentd-address": "x"}})),
+                "fluentd",
+                true,
+            ),
+            (
+                "forwarding, cache disabled",
+                Some(json!({"Name": "gelf", "Options": {"cache-disabled": "1"}})),
+                "gelf",
+                false,
+            ),
         ] {
             let mut template = json!({"ContainerSpec": {}});
             if let Some(driver) = driver {
@@ -316,6 +376,22 @@ mod tests {
         assert_eq!(resolved.0, 0);
     }
 
+    /// The daemon's refusal of a read is the driver's answer, in its own words; any other error
+    /// passes through.
+    #[test]
+    fn driver_refusal_reads_the_daemon() {
+        let refused = driver_refusal(Error::new(
+            ErrorKind::Other,
+            format!(
+                "container logs \"c1\": Error response from daemon: {READ_LOGS_NOT_SUPPORTED_TEXT}"
+            ),
+        ));
+        assert_eq!(refused.kind(), ErrorKind::LogDriverUnsupported);
+        assert_eq!(refused.to_string(), READ_LOGS_NOT_SUPPORTED_TEXT);
+        let other = driver_refusal(Error::new(ErrorKind::Other, "connection reset"));
+        assert_eq!(other.kind(), ErrorKind::Other);
+    }
+
     #[tokio::test]
     async fn container_log_driver_cases() {
         for (name, body, want_driver, want_readable) in [
@@ -332,11 +408,50 @@ mod tests {
                 "journald",
                 true,
             ),
+            // A forwarding driver still reads back from the engine's dual-logging cache.
             (
                 "syslog",
                 json!({"HostConfig": {"LogConfig": {"Type": "syslog"}}}),
                 "syslog",
+                true,
+            ),
+            (
+                "fluentd, null options",
+                json!({"HostConfig": {"LogConfig": {"Type": "fluentd", "Config": null}}}),
+                "fluentd",
+                true,
+            ),
+            (
+                "fluentd, cache kept",
+                json!({"HostConfig": {"LogConfig": {"Type": "fluentd", "Config": {"cache-disabled": "false"}}}}),
+                "fluentd",
+                true,
+            ),
+            (
+                "fluentd, cache disabled",
+                json!({"HostConfig": {"LogConfig": {"Type": "fluentd", "Config": {"cache-disabled": "true"}}}}),
+                "fluentd",
                 false,
+            ),
+            // The cache is a native driver's own files, so the option changes nothing there.
+            (
+                "json-file, cache disabled",
+                json!({"HostConfig": {"LogConfig": {"Type": "json-file", "Config": {"cache-disabled": "true"}}}}),
+                "json-file",
+                true,
+            ),
+            (
+                "none",
+                json!({"HostConfig": {"LogConfig": {"Type": "none"}}}),
+                "none",
+                false,
+            ),
+            // A plugin may read its own logs back whatever the cache: the read answers.
+            (
+                "plugin, cache disabled",
+                json!({"HostConfig": {"LogConfig": {"Type": "loki", "Config": {"cache-disabled": "true"}}}}),
+                "loki",
+                true,
             ),
         ] {
             let body = body.to_string();

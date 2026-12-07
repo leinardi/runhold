@@ -213,6 +213,7 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
     :agent-status="agentStatus"
     :swarm-task="swarmTask"
     :log-driver="facts.logDriver.value"
+    :log-readable="facts.logReadable.value"
     :node-label="containerNode?.hostname ?? container.nodeId ?? '?'"
     :parent-workload-id="parentWorkloadId"
     :parent-workload-name="parentWorkloadName"
@@ -317,6 +318,7 @@ const { identityRows, ownershipRows, nodeRows, processRows, limitRows } = useCon
         </template>
         <LogsSupport
           :driver="facts.logDriver.value"
+          :available="facts.logReadable.value"
           :blocked="isOffline"
           @open-logs="emit('openLogs')"
         />

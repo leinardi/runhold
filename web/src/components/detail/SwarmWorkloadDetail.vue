@@ -41,6 +41,7 @@ import {
   serviceConstraints,
   serviceEnvNames,
   serviceLogDriver,
+  serviceLogReadable,
   serviceMounts,
   serviceNetworks,
   servicePorts,
@@ -190,6 +191,7 @@ const taskNodeNames = computed(() => hostnamesOf(nodes.value, taskNodeIds.value)
 const envNames = computed(() => serviceEnvNames(serviceInspect.value))
 const constraints = computed(() => serviceConstraints(serviceInspect.value))
 const logDriver = computed(() => serviceLogDriver(serviceInspect.value))
+const logReadable = computed(() => serviceLogReadable(serviceInspect.value))
 const mounts = computed(() => serviceMounts(serviceInspect.value))
 const ports = computed(() => servicePorts(serviceInspect.value))
 // The spec names each network by id; the Resources page's network list, from the shared cache,
@@ -218,6 +220,7 @@ const signals = computed(() => swarmSignals({
   service: props.service,
   tasks: tasks.value,
   logDriver: logDriver.value,
+  logReadable: logReadable.value,
 }, t))
 
 // Identity KV rows
@@ -354,6 +357,7 @@ const placementRows = computed(() => {
         </template>
         <LogsSupport
           :driver="logDriver"
+          :available="logReadable"
           :blocked="blocked"
           @open-logs="emit('openLogs')"
         />

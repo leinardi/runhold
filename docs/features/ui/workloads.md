@@ -333,7 +333,7 @@ so the state is never conveyed by color alone:
 | Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
 | Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |
 | Job completed | `info` | `mode === 'job' && status === 'complete'`. No auto restart/update. |
-| Unsupported log driver | `warn` | `logsAvailable === false` (LogDriver not in `json-file`, `journald`, `local`). |
+| Unsupported log driver | `warn` | `logsAvailable === false`: the LogDriver is `none`, or a built-in forwarding driver whose `cache-disabled` option is true (see [Unsupported logging driver](error-empty-loading-states.md#unsupported-logging-driver)). |
 
 #### Section Grid
 

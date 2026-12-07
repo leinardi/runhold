@@ -914,8 +914,9 @@ digits, clears `slot` when it is negative or has no `task`, and clears `node` ou
 
 Signals that the log stream is complete. `reason` is one of `eof` (container/stream ended
 naturally), `stopped` (controller sent `logs.stop`), `unsupported` (the container's logging
-driver cannot be read back via the Engine API — e.g. `none`, `syslog`, `fluentd`; only
-`json-file`, `local`, and `journald` are readable), or `error` (the underlying stream read
+driver cannot be read back via the Engine API — `none`, or a built-in forwarding driver whose
+dual-logging cache is disabled; `json-file`, `local` and `journald` always read back, and any
+other driver through the Engine's cache), or `error` (the underlying stream read
 failed — daemon connection dropped, I/O error, etc. — distinct from `eof` precisely so a genuine
 failure is never presented as normal completion). When `reason` is `unsupported`, `code` carries
 `log_driver_unsupported` and `message` describes the driver; when `reason` is `error`, `code`

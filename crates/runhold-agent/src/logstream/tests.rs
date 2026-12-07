@@ -333,6 +333,27 @@ async fn manager_unsupported_driver_ends_without_streaming() {
     );
 }
 
+/// A driver the pre-check passed but the daemon refused to read ends `unsupported` in the
+/// daemon's words, not `error`.
+#[tokio::test]
+async fn manager_container_read_refused_by_driver() {
+    let source = Arc::new(FakeSource::default());
+    let daemon = "configured logging driver does not support reading";
+    source.fail(Failure::new(ErrorKind::LogDriverUnsupported, daemon));
+    let streams = streams(&source);
+    let (outbound, frames) = recorder();
+    streams.start(
+        &CallContext::new(),
+        "stream-refused",
+        "container-refused",
+        LogStreamOptions::default(),
+        outbound,
+    );
+    let end = frames.end().await;
+    assert_end(&end, "unsupported", &ErrorCode::LogDriverUnsupported);
+    assert_eq!(end.message, daemon, "the daemon's own text");
+}
+
 /// Go: `TestManager_Stop_Noop_UnknownStream`
 #[tokio::test]
 async fn manager_stop_noop_unknown_stream() {

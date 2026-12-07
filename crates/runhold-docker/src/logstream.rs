@@ -154,7 +154,9 @@ impl Client {
             reading,
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), &context, error))?;
+        .map_err(|error| {
+            crate::logs::driver_refusal(Error::call(self.daemon_host(), &context, error))
+        })?;
         let timestamps = options.timestamps;
         let parse = move |text: &str, stream: &str| -> Result<Vec<LogLine>, Error> {
             Ok(vec![container_line(text, stream, timestamps)])

@@ -48,7 +48,7 @@ describe('LogsSupport availability', () => {
   })
 
   it('reports a driver that cannot stream as unsupported, with no logs button', () => {
-    const wrapper = mountLogs({ driver: 'awslogs' })
+    const wrapper = mountLogs({ driver: 'none' })
 
     expect(wrapper.find('.ls-no').exists()).toBe(true)
     expect(wrapper.find('.ls-open').exists()).toBe(false)
@@ -56,8 +56,17 @@ describe('LogsSupport availability', () => {
 
   // error-empty-loading-states.md, logs: the driver is a configuration of the container, not a
   // Runhold failure, and the fix is in IaC.
+  // Dual logging: the engine caches a forwarding driver's output locally and reads that back.
+  it('reports a forwarding driver as available', () => {
+    expect(mountLogs({ driver: 'fluentd' }).find('.ls-yes').exists()).toBe(true)
+  })
+
+  it('takes the caller\'s answer over the driver\'s name, as for a disabled cache', () => {
+    expect(mountLogs({ driver: 'fluentd', available: false }).find('.ls-no').exists()).toBe(true)
+  })
+
   it('explains an unsupported driver as configuration, not a Runhold failure', () => {
-    const wrapper = mountLogs({ driver: 'syslog' })
+    const wrapper = mountLogs({ driver: 'syslog', available: false })
 
     expect(wrapper.get('.ls-no').text()).toBe('Not supported by this driver')
     expect(wrapper.get('.ls-note .mono').text()).toBe('syslog')

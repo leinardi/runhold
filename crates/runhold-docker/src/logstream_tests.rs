@@ -584,6 +584,26 @@ async fn a_container_without_a_tty_is_demultiplexed() {
     );
 }
 
+/// A driver whose read the daemon refuses (a cache disabled daemon-wide, an engine older than dual
+/// logging) is that answer, not a stream error.
+#[tokio::test]
+async fn a_refused_read_is_the_drivers_answer() {
+    let engine = logs_engine(
+        false,
+        Reply::error(501, "configured logging driver does not support reading"),
+    );
+    let (lines, outcome) = container_lines(&engine).await;
+    let Err(LogStreamError::Docker(error)) = outcome else {
+        panic!("want the daemon's refusal, got {outcome:?}")
+    };
+    assert!(lines.is_empty());
+    assert_eq!(error.kind(), ErrorKind::LogDriverUnsupported, "{error}");
+    assert_eq!(
+        error.to_string(),
+        "configured logging driver does not support reading"
+    );
+}
+
 /// An inspect that fails fails the request, under the log's context, and asks for no log.
 #[tokio::test]
 async fn a_failed_inspect_fails_the_request() {

@@ -49,6 +49,30 @@ const LOG_OPTION_ALLOWLIST: [&str; 10] = [
     "env-regex",
 ];
 
+/// The dual-logging cache's switch, which tells the console whether a forwarding driver's logs read
+/// back. Kept only while its value is one Go's `strconv.ParseBool` reads: Swarm stores a service's
+/// options unvalidated, so any other value is free text and is redacted like an unknown option.
+const CACHE_DISABLED: &str = "cache-disabled";
+
+fn is_go_bool(value: &Value) -> bool {
+    value.as_str().is_some_and(|text| {
+        matches!(
+            text,
+            "1" | "t"
+                | "T"
+                | "TRUE"
+                | "true"
+                | "True"
+                | "0"
+                | "f"
+                | "F"
+                | "FALSE"
+                | "false"
+                | "False"
+        )
+    })
+}
+
 /// An inspect document that could not be redacted; nothing unread is ever passed on.
 #[derive(Debug, thiserror::Error)]
 pub enum InspectError {
@@ -152,7 +176,9 @@ fn redact_log_options(node: &mut Value, field: &str) {
 
 fn redact_options(options: &mut Map<String, Value>) {
     for (key, value) in options.iter_mut() {
-        if !LOG_OPTION_ALLOWLIST.contains(&key.as_str()) {
+        let kept = LOG_OPTION_ALLOWLIST.contains(&key.as_str())
+            || (key == CACHE_DISABLED && is_go_bool(value));
+        if !kept {
             *value = Value::String(MARKER.to_owned());
         }
     }
@@ -171,11 +197,13 @@ mod tests {
     "splunk-token": "plain-token-value",
     "splunk-url": "https://user:secret@splunk.local:8088",
     "max-size": "10m",
+    "cache-disabled": "true",
     "acme-option": "who-knows"
   }}},
   "Spec": {"TaskTemplate": {
     "ContainerSpec": {"Env": ["API_KEY=spec-secret"]},
-    "LogDriver": {"Name": "loki", "Options": {"loki-url": "https://u:p@loki/api", "max-file": "3"}}
+    "LogDriver": {"Name": "loki", "Options": {"loki-url": "https://u:p@loki/api", "max-file": "3",
+      "cache-disabled": "token=spec-secret", "cache-max-size": "spec-secret"}}
   }},
   "PreviousSpec": {"TaskTemplate": {
     "ContainerSpec": {"Env": ["API_KEY=previous-secret"]},
@@ -234,7 +262,7 @@ mod tests {
     #[test]
     fn inspect_env_log_options() {
         let (_, tree) = redacted_fixture();
-        let cases: [(&[&str], &str); 8] = [
+        let cases: [(&[&str], &str); 11] = [
             (
                 &["HostConfig", "LogConfig", "Config", "splunk-token"],
                 MARKER,
@@ -245,6 +273,11 @@ mod tests {
             ),
             (&["HostConfig", "LogConfig", "Config", "splunk-url"], MARKER),
             (&["HostConfig", "LogConfig", "Config", "max-size"], "10m"),
+            // The dual-logging cache's setting says whether the console can read logs back.
+            (
+                &["HostConfig", "LogConfig", "Config", "cache-disabled"],
+                "true",
+            ),
             (
                 &["Spec", "TaskTemplate", "LogDriver", "Options", "loki-url"],
                 MARKER,
@@ -252,6 +285,28 @@ mod tests {
             (
                 &["Spec", "TaskTemplate", "LogDriver", "Options", "max-file"],
                 "3",
+            ),
+            // Swarm keeps a service's options unvalidated: a cache option holding anything but a
+            // boolean is free text, and the other cache options are never read at all.
+            (
+                &[
+                    "Spec",
+                    "TaskTemplate",
+                    "LogDriver",
+                    "Options",
+                    "cache-disabled",
+                ],
+                MARKER,
+            ),
+            (
+                &[
+                    "Spec",
+                    "TaskTemplate",
+                    "LogDriver",
+                    "Options",
+                    "cache-max-size",
+                ],
+                MARKER,
             ),
             (
                 &[

@@ -3694,8 +3694,9 @@ paths:
         every log-driver option (`HostConfig.LogConfig.Config`, `TaskTemplate.LogDriver.Options`,
         `PreviousSpec` included) keeps its key and loses its value unless the key is a known
         setting — `max-size`, `max-file`, `compress`, `mode`, `max-buffer-size`, `tag`, `labels`,
-        `labels-regex`, `env`, `env-regex`. An unknown driver's options are therefore redacted by
-        default. The marker is the fixed string `[redacted]`, never a hash. A payload that is not a
+        `labels-regex`, `env`, `env-regex`, and the dual-logging cache's `cache-disabled` while
+        its value is a boolean. An unknown driver's options are therefore redacted by default. The marker is the fixed string `[redacted]`, never a hash.
+        A payload that is not a
         JSON document is answered with 502 `bad_agent_output` rather than passed through. The
         document is rebuilt to redact it, so its object keys come back in sorted order rather than
         the daemon's. Volume and mount driver options are not redacted.
@@ -4442,8 +4443,9 @@ paths:
         every log-driver option (`HostConfig.LogConfig.Config`, `TaskTemplate.LogDriver.Options`,
         `PreviousSpec` included) keeps its key and loses its value unless the key is a known
         setting — `max-size`, `max-file`, `compress`, `mode`, `max-buffer-size`, `tag`, `labels`,
-        `labels-regex`, `env`, `env-regex`. An unknown driver's options are therefore redacted by
-        default. The marker is the fixed string `[redacted]`, never a hash. A payload that is not a
+        `labels-regex`, `env`, `env-regex`, and the dual-logging cache's `cache-disabled` while
+        its value is a boolean. An unknown driver's options are therefore redacted by default. The marker is the fixed string `[redacted]`, never a hash.
+        A payload that is not a
         JSON document is answered with 502 `bad_agent_output` rather than passed through. The
         document is rebuilt to redact it, so its object keys come back in sorted order rather than
         the daemon's. Volume and mount driver options are not redacted.

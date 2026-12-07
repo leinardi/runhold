@@ -218,7 +218,7 @@ State-driven signals follow in priority order:
 | Container starting | `info` | The container reads `pending` and is on its way up: it has started before, or its Swarm task is desired `running`. |
 | Container created — not started yet | `info` | The container reads `pending`, has never started and nothing is bringing it up. The body says logs, health and a terminal arrive once it is started. |
 | Desired state mismatch | `info` | The task's current state differs from its desired state and it has not reached the terminal state that matches it (Swarm only). Both sides are the task's own states; a task desired `shutdown` has got there once it is in any terminal state. |
-| Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
+| Unsupported log driver | `warn` | `logsAvailable === false`: the driver is `none`, or a built-in forwarding driver whose `cache-disabled` option is true (see [Unsupported logging driver](error-empty-loading-states.md#unsupported-logging-driver)). |
 
 #### Section Grid
 

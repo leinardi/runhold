@@ -39,6 +39,8 @@ const props = defineProps<{
   swarmTask: Task | undefined
   /** From the inspect document; an unsupported driver exposes no logs to the Docker API. */
   logDriver: string | null
+  /** False only when the driver cannot be read back (lib/containerInspect.ts, logDriverReadable). */
+  logReadable: boolean | null
   /** What to call the node in the reachability signals. */
   nodeLabel: string
   /** The workload page this container's parent resolves to, for the Swarm signal's link. */
@@ -71,8 +73,6 @@ const ownerSignal = computed(() => {
 })
 
 interface StateSignal { variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string; actionType?: 'node' }
-
-const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
 
 // The reading the badge shows, with the task's state from the Task when the container row has none
 // yet: failed is a danger, a deliberate stop or a replaced task is neutral, a clean exit needs no
@@ -141,7 +141,7 @@ const signals = computed(() => {
   if (task && !taskReachedDesired(task.currentState, task.desiredState)) {
     result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: task.currentState, desired: task.desiredState }) })
   }
-  if (props.logDriver && !SUPPORTED_LOG_DRIVERS.includes(props.logDriver)) {
+  if (props.logDriver && props.logReadable === false) {
     result.push({ variant: 'warn', title: t('containers.detail.signals.unsupportedLogDriver.title'), body: t('containers.detail.signals.unsupportedLogDriver.body', { driver: props.logDriver }) })
   }
 
