@@ -349,6 +349,61 @@ impl std::io::Write for Buffer {
     }
 }
 
+/// A controller shutting down closes with 1001: the agent logs the orderly end at info, reports
+/// no transport fault, and dials again.
+#[test]
+fn a_controller_shutdown_is_an_orderly_end() {
+    let buffer = Buffer::default();
+    let log = crate::config::Log {
+        format: crate::config::LogFormat::Json,
+        level: crate::config::LogLevel::Info,
+        include_time: false,
+    };
+    let dispatch = crate::logger::build(log, crate::logger::Output::new(buffer.clone(), None));
+    let _guard = tracing_setup::testing::set_default(&dispatch);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime");
+    runtime.block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let link = link_to(listener.local_addr().expect("address"));
+        let cx = CallContext::new();
+        let running = {
+            let cx = cx.clone();
+            tokio::spawn(async move { link.run(&cx).await })
+        };
+        let (tcp, _) = listener.accept().await.expect("accept");
+        let mut socket = tokio_tungstenite::accept_async(tcp).await.expect("upgrade");
+        let hello = next_envelope(&mut socket).await;
+        assert_eq!(hello.message_type, MessageType::Hello);
+        socket
+            .close(Some(CloseFrame {
+                code: CloseCode::Away,
+                reason: "controller shutting down".into(),
+            }))
+            .await
+            .expect("the close is sent");
+        while socket.next().await.is_some() {}
+        let (_tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept())
+            .await
+            .expect("the agent dials again")
+            .expect("accept");
+        cx.cancel();
+        running.await.expect("the link stops");
+    });
+    let logged = String::from_utf8(buffer.0.lock().expect("lock").clone()).expect("UTF-8");
+    let closed = logged
+        .lines()
+        .find(|line| line.contains("controller closed the session"))
+        .unwrap_or_else(|| panic!("no orderly end logged: {logged}"));
+    assert!(closed.contains(r#""level":"INFO""#), "{closed}");
+    assert!(
+        !logged.contains("agent transport disconnected"),
+        "a shutdown is not a transport fault: {logged}"
+    );
+}
+
 /// A controller that refuses the hello with 1008 (M7 decision 1) is logged at error with its
 /// reason, and dialled again only after the backoff, as any other ended session.
 #[test]

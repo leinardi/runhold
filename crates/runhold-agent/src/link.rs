@@ -289,7 +289,15 @@ impl Link {
     ) -> Result<(), String> {
         loop {
             match socket::read(session, stream).await? {
-                Read::Closed => return Ok(()),
+                Read::Closed => {
+                    // The controller ended it (a restart closes with 1001): an orderly end, not a
+                    // transport fault, but still worth a line before the backoff's silence. A
+                    // session this agent ended itself has nothing to report.
+                    if session.err().is_none() {
+                        tracing::info!("controller closed the session");
+                    }
+                    return Ok(());
+                }
                 // Not a fault of the link's: the backoff spaces the retries, and an agent at the
                 // wrong version keeps saying why until it is replaced.
                 Read::Refused(reason) => {

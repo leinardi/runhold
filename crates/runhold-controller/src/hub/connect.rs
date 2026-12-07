@@ -255,11 +255,16 @@ impl Hub {
             let next = tokio::select! {
                 biased;
                 () = session.closing().cancelled() => {
-                    tracing::warn!(
-                        agent_id,
-                        err = "failed to get reader: use of closed network connection",
-                        "read message error"
-                    );
+                    if session.is_shutting_down() {
+                        close(writer, going_away()).await;
+                        tracing::info!(agent_id, "closing agent session: controller shutting down");
+                    } else {
+                        tracing::warn!(
+                            agent_id,
+                            err = "failed to get reader: use of closed network connection",
+                            "read message error"
+                        );
+                    }
                     return;
                 }
                 next = stream.next() => next,
@@ -431,6 +436,15 @@ impl Hub {
             | MessageType::Unknown(_) => {}
         }
         Ok(())
+    }
+}
+
+/// The frame a session closes with when the controller shuts down: 1001, going away. The agent
+/// reads it as an orderly end and reconnects without reporting a transport fault.
+fn going_away() -> CloseFrame {
+    CloseFrame {
+        code: CloseCode::Away,
+        reason: "controller shutting down".into(),
     }
 }
 

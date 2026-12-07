@@ -75,6 +75,9 @@ pub struct Session {
     done: CancellationToken,
     /// Cancelled to force the socket closed (`conn.CloseNow`).
     close: CancellationToken,
+    /// Set before [`Self::close`] when the controller is shutting down, so the read loop says
+    /// goodbye with a close frame instead of dropping the socket.
+    shutting_down: AtomicBool,
     /// When the session started: the probe's times are offsets from it, on tokio's clock.
     started: Instant,
     /// When the last pong arrived, in nanoseconds since [`Self::started`]; -1 for none.
@@ -111,6 +114,7 @@ impl Session {
             send,
             done: CancellationToken::new(),
             close: CancellationToken::new(),
+            shutting_down: AtomicBool::new(false),
             started: Instant::now(),
             last_pong_at: AtomicI64::new(-1),
             revoked: AtomicBool::new(false),
@@ -154,6 +158,18 @@ impl Session {
     /// Forces the socket closed (`conn.CloseNow`): no close handshake, the read loop ends.
     pub(crate) fn close_now(&self) {
         self.close.cancel();
+    }
+
+    /// Closes the socket because the controller is shutting down: the read loop sends a going-away
+    /// close frame before it ends, and does not wait for the agent's answer.
+    pub(crate) fn close_for_shutdown(&self) {
+        self.shutting_down.store(true, Ordering::SeqCst);
+        self.close.cancel();
+    }
+
+    /// Whether [`Self::close_for_shutdown`] closed the socket.
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.shutting_down.load(Ordering::SeqCst)
     }
 
     /// The sending end of the session's buffer.

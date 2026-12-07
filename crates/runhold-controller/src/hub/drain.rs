@@ -49,9 +49,11 @@ impl Hub {
             registry.draining = true;
             registry.conns.clone()
         };
-        // Forced closed, not closed politely: the handshake would wait on each peer.
+        // Each session sends a going-away frame within the close budget, so its agent reads an
+        // orderly restart rather than a broken link, but none waits for its agent's answer: the
+        // handshake would hold the shutdown on the slowest peer.
         for session in &snapshot {
-            session.close_now();
+            session.close_for_shutdown();
         }
         let drained = timeout_at(deadline, async {
             loop {
