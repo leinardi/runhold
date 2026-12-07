@@ -54,10 +54,14 @@ use crate::http::upgrade::{self, Options, Socket, read_limited};
 /// close handshake budget).
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
 
-/// How long the going-away close at shutdown may wait for the socket's writer: a courtesy to the
-/// agent, so a stalled socket must not spend the shutdown deadline that the session's teardown
-/// (the offline write, the pending actions settled as disconnected) still needs.
+/// How long the going-away close at shutdown may wait for the socket's writer at most: a courtesy
+/// to the agent, so a stalled socket must not spend the shutdown deadline.
 const SHUTDOWN_CLOSE_BUDGET: Duration = Duration::from_secs(1);
+
+/// The time before the drain's deadline the going-away close leaves to the session's teardown
+/// (the offline write, the pending actions settled as disconnected): the frame only gets what is
+/// left beyond it.
+const TEARDOWN_RESERVE: Duration = Duration::from_secs(2);
 
 /// Why the bearer of a connect is not an agent's (`errMissingBearerPrefix`,
 /// `errMalformedBearerToken`).
@@ -188,9 +192,7 @@ impl Hub {
             biased;
             () = session.closing().cancelled() => {
                 // A session still waiting for its hello hears the shutdown too.
-                if session.is_shutting_down() {
-                    close_within(&writer, going_away(), SHUTDOWN_CLOSE_BUDGET).await;
-                }
+                say_going_away(session, &writer).await;
                 return;
             }
             first = hello::first_message(&mut stream, HELLO_TIMEOUT) => first,
@@ -267,7 +269,7 @@ impl Hub {
                 biased;
                 () = session.closing().cancelled() => {
                     if session.is_shutting_down() {
-                        close_within(writer, going_away(), SHUTDOWN_CLOSE_BUDGET).await;
+                        say_going_away(session, writer).await;
                         tracing::info!(agent_id, "closing agent session: controller shutting down");
                     } else {
                         tracing::warn!(
@@ -491,14 +493,34 @@ async fn answer_peer_close(writer: &Writer) {
     .await;
 }
 
-/// Closes the socket with `frame`, waiting at most [`CLOSE_BUDGET`] for its writer.
-async fn close(writer: &Writer, frame: CloseFrame) {
-    close_within(writer, frame, CLOSE_BUDGET).await;
+/// Sends the going-away close of a session the shutdown ends, best effort: within
+/// [`SHUTDOWN_CLOSE_BUDGET`], and never into the [`TEARDOWN_RESERVE`] before the drain's
+/// deadline. The cause is read again with the writer held, so a forced close (a revocation, a
+/// newer connection) that landed while the send waited for the writer still drops the socket
+/// silently. Nothing for a session that is not shutting down.
+async fn say_going_away(session: &Session, writer: &Writer) {
+    let Some(deadline) = session.shutdown_deadline() else {
+        return;
+    };
+    let budget = deadline
+        .saturating_duration_since(tokio::time::Instant::now())
+        .saturating_sub(TEARDOWN_RESERVE)
+        .min(SHUTDOWN_CLOSE_BUDGET);
+    if budget.is_zero() {
+        return;
+    }
+    let _ = timeout(budget, async {
+        let mut sink = writer.lock().await;
+        if session.is_shutting_down() {
+            let _ = sink.send(Message::Close(Some(going_away()))).await;
+        }
+    })
+    .await;
 }
 
-/// Closes the socket with `frame`, waiting at most `budget` for its writer.
-async fn close_within(writer: &Writer, frame: CloseFrame, budget: Duration) {
-    let _ = timeout(budget, async {
+/// Closes the socket with `frame`, waiting at most [`CLOSE_BUDGET`] for its writer.
+async fn close(writer: &Writer, frame: CloseFrame) {
+    let _ = timeout(CLOSE_BUDGET, async {
         let mut sink = writer.lock().await;
         let _ = sink.send(Message::Close(Some(frame))).await;
     })

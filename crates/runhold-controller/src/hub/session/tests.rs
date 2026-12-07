@@ -209,28 +209,42 @@ async fn handle_message_revoked_session_writes_nothing() {
     assert_eq!(last_seen, None, "nothing is written for a revoked session");
 }
 
-/// The going-away courtesy is for a session the shutdown itself ends: a socket already forced
-/// closed keeps its silent drop, and a revocation wins even after the drain began.
+/// The going-away courtesy is for a session the shutdown itself ends. The close's cause only moves
+/// forward: a socket forced closed before the drain keeps its silent drop, and a forced close or a
+/// revocation that lands after the drain began still wins.
 #[test]
 fn a_forced_close_wins_over_the_shutdown_courtesy() {
-    let (forced, _queue) = Session::new("agent".to_owned(), "forced".to_owned(), String::new());
-    forced.close_now();
-    forced.close_for_shutdown();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    let session = |id: &str| Session::new("agent".to_owned(), id.to_owned(), String::new()).0;
+
+    let forced_before = session("forced-before");
+    forced_before.close_now();
+    forced_before.close_for_shutdown(deadline);
     assert!(
-        !forced.is_shutting_down(),
+        !forced_before.is_shutting_down(),
         "an earlier forced close lost to the shutdown"
     );
 
-    let (revoked, _queue) = Session::new("agent".to_owned(), "revoked".to_owned(), String::new());
-    revoked.close_for_shutdown();
+    let forced_after = session("forced-after");
+    forced_after.close_for_shutdown(deadline);
+    forced_after.close_now();
+    assert!(
+        !forced_after.is_shutting_down(),
+        "a later forced close lost to the shutdown"
+    );
+    assert_eq!(forced_after.shutdown_deadline(), None);
+
+    let revoked = session("revoked");
+    revoked.close_for_shutdown(deadline);
     revoked.mark_revoked();
     assert!(
         !revoked.is_shutting_down(),
         "a revoked peer would be sent the frame"
     );
 
-    let (drained, _queue) = Session::new("agent".to_owned(), "drained".to_owned(), String::new());
-    drained.close_for_shutdown();
+    let drained = session("drained");
+    drained.close_for_shutdown(deadline);
     assert!(drained.is_shutting_down());
+    assert_eq!(drained.shutdown_deadline(), Some(deadline));
     assert!(drained.closing().is_cancelled());
 }

@@ -22,19 +22,12 @@
 
 use std::sync::Arc;
 
-use std::time::Duration;
-
 use tokio::time::{Instant, timeout_at};
 
 use super::{Hub, lock};
 
 #[cfg(test)]
 mod tests;
-
-/// The time the drain needs left before its deadline to send the going-away frame: the frame's
-/// 1 s write budget, plus the teardown after it (the offline write, the pending actions settled
-/// as disconnected).
-const COURTESY_MIN_LEFT: Duration = Duration::from_secs(3);
 
 /// The connections were still tearing down at the deadline.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -57,16 +50,10 @@ impl Hub {
             registry.conns.clone()
         };
         // Each session sends a going-away frame, so its agent reads an orderly restart rather than
-        // a broken link. The send has a short budget of its own and none waits for its agent's
-        // answer: the handshake would hold the shutdown on the slowest peer. Too close to the
-        // deadline the sockets are dropped without it, so the courtesy never costs the teardown.
-        let courteous = deadline.saturating_duration_since(Instant::now()) >= COURTESY_MIN_LEFT;
+        // a broken link. The send is capped by the deadline and none waits for its agent's answer:
+        // the handshake would hold the shutdown on the slowest peer.
         for session in &snapshot {
-            if courteous {
-                session.close_for_shutdown();
-            } else {
-                session.close_now();
-            }
+            session.close_for_shutdown(deadline);
         }
         let drained = timeout_at(deadline, async {
             loop {
