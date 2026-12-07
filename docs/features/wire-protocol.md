@@ -1154,6 +1154,16 @@ A close is a handshake: the side that receives a close frame answers it with the
 reason before the connection ends. An agent that closes its session with `1000` on shutdown reads
 `1000` back, not `1006`; the controller waits at most 5 s for its answer to be written.
 
+A controller that shuts down closes every agent session with `1001` (going away) and the reason
+`controller shutting down`, including a session still waiting for its `hello`. The frame is
+best effort. It gets at most 1 s to be written and never the last 2 s before the shutdown
+deadline, which stay with the session's teardown, and the controller never waits for the agent's
+answer. A session forced closed (revoked, superseded, or failing its probe) is dropped without the
+frame, even when that happens after the shutdown began. When no frame arrives, the agent sees an
+abnormal close and may log `agent transport disconnected` before it reconnects. The agent reads
+`1001` as an orderly end: it logs `controller closed the session` at info and reconnects with its
+usual backoff, without reporting a transport fault.
+
 ### Reconnect policy (agent side)
 
 | Attempt | Wait before retry |

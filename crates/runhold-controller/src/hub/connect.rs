@@ -54,6 +54,15 @@ use crate::http::upgrade::{self, Options, Socket, read_limited};
 /// close handshake budget).
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
 
+/// How long the going-away close at shutdown may wait for the socket's writer at most: a courtesy
+/// to the agent, so a stalled socket must not spend the shutdown deadline.
+const SHUTDOWN_CLOSE_BUDGET: Duration = Duration::from_secs(1);
+
+/// The time before the drain's deadline the going-away close leaves to the session's teardown
+/// (the offline write, the pending actions settled as disconnected): the frame only gets what is
+/// left beyond it.
+const TEARDOWN_RESERVE: Duration = Duration::from_secs(2);
+
 /// Why the bearer of a connect is not an agent's (`errMissingBearerPrefix`,
 /// `errMalformedBearerToken`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -181,7 +190,11 @@ impl Hub {
         let writer: Writer = Arc::new(Mutex::new(sink));
         let first = tokio::select! {
             biased;
-            () = session.closing().cancelled() => return,
+            () = session.closing().cancelled() => {
+                // A session still waiting for its hello hears the shutdown too.
+                say_going_away(session, &writer).await;
+                return;
+            }
             first = hello::first_message(&mut stream, HELLO_TIMEOUT) => first,
         };
         let hello = match first {
@@ -255,11 +268,16 @@ impl Hub {
             let next = tokio::select! {
                 biased;
                 () = session.closing().cancelled() => {
-                    tracing::warn!(
-                        agent_id,
-                        err = "failed to get reader: use of closed network connection",
-                        "read message error"
-                    );
+                    if session.is_shutting_down() {
+                        say_going_away(session, writer).await;
+                        tracing::info!(agent_id, "closing agent session: controller shutting down");
+                    } else {
+                        tracing::warn!(
+                            agent_id,
+                            err = "failed to get reader: use of closed network connection",
+                            "read message error"
+                        );
+                    }
                     return;
                 }
                 next = stream.next() => next,
@@ -434,6 +452,15 @@ impl Hub {
     }
 }
 
+/// The frame a session closes with when the controller shuts down: 1001, going away. The agent
+/// reads it as an orderly end and reconnects without reporting a transport fault.
+fn going_away() -> CloseFrame {
+    CloseFrame {
+        code: CloseCode::Away,
+        reason: "controller shutting down".into(),
+    }
+}
+
 /// Sends a refused session's 1008 close frame, when [`Hub::accept`] refused a hello.
 async fn close_if_refused(session: &Session, writer: &Writer) {
     let refused = session.state().refused.map(|(refusal, _)| refusal);
@@ -462,6 +489,31 @@ async fn drain_until_closed(stream: &mut SplitStream<Socket>) {
 async fn answer_peer_close(writer: &Writer) {
     let _ = timeout(CLOSE_BUDGET, async {
         let _ = writer.lock().await.flush().await;
+    })
+    .await;
+}
+
+/// Sends the going-away close of a session the shutdown ends, best effort: within
+/// [`SHUTDOWN_CLOSE_BUDGET`], and never into the [`TEARDOWN_RESERVE`] before the drain's
+/// deadline. The cause is read again with the writer held, so a forced close (a revocation, a
+/// newer connection) that landed while the send waited for the writer still drops the socket
+/// silently. Nothing for a session that is not shutting down.
+async fn say_going_away(session: &Session, writer: &Writer) {
+    let Some(deadline) = session.shutdown_deadline() else {
+        return;
+    };
+    let budget = deadline
+        .saturating_duration_since(tokio::time::Instant::now())
+        .saturating_sub(TEARDOWN_RESERVE)
+        .min(SHUTDOWN_CLOSE_BUDGET);
+    if budget.is_zero() {
+        return;
+    }
+    let _ = timeout(budget, async {
+        let mut sink = writer.lock().await;
+        if session.is_shutting_down() {
+            let _ = sink.send(Message::Close(Some(going_away()))).await;
+        }
     })
     .await;
 }

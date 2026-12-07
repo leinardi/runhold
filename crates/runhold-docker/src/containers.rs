@@ -235,7 +235,9 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// When the list fails (`container list: …`).
+    /// When the list fails (`container list: …`), or with the failed inspect's error once `cx`
+    /// has ended: every inspect after it would fail the same way, one warning each, for a list
+    /// nobody is waiting for.
     pub async fn list_containers(&self, cx: &CallContext) -> Result<Vec<ContainerInfo>, Error> {
         let containers: Vec<Summary> = self
             .get::<Option<Vec<Summary>>>(cx, "container list", "/containers/json", "all=1")
@@ -261,6 +263,7 @@ impl Client {
                         },
                     );
                 }
+                Err(error) if cx.err().is_some() => return Err(error),
                 Err(error) => warn!(
                     imageID = image_id,
                     err = %error,
@@ -272,7 +275,7 @@ impl Client {
         let mut result = Vec::with_capacity(containers.len());
         for summary in &containers {
             let mut info = container_info_from_summary(summary, &now)?;
-            self.apply_container_state(cx, &mut info).await;
+            self.apply_container_state(cx, &mut info).await?;
             let no_facts = ImageFacts::default();
             apply_image_facts(
                 &mut info,
@@ -306,17 +309,23 @@ impl Client {
     }
 
     /// Fills what the list does not carry from the container's inspect: health, restarts, the run
-    /// times, the exit and the start error (`applyContainerState`).
-    async fn apply_container_state(&self, cx: &CallContext, info: &mut ContainerInfo) {
+    /// times, the exit and the start error (`applyContainerState`). A failed inspect leaves them
+    /// unknown, unless `cx` has ended: that error is the list's.
+    async fn apply_container_state(
+        &self,
+        cx: &CallContext,
+        info: &mut ContainerInfo,
+    ) -> Result<(), Error> {
         let inspected = match self.inspect_container(cx, &info.container_id).await {
             Ok(inspected) => inspected,
+            Err(error) if cx.err().is_some() => return Err(error),
             Err(error) => {
                 warn!(
                     containerID = info.container_id,
                     err = %error,
                     "container inspect failed; its health, restarts and run state stay unknown"
                 );
-                return;
+                return Ok(());
             }
         };
         // The list reports the image ID in place of the reference once the tag moved; the
@@ -328,7 +337,7 @@ impl Client {
             info.image_ref.clone_from(&config.image);
         }
         let Some(state) = inspected.state else {
-            return;
+            return Ok(());
         };
         info.state_known = true;
         info.restart_count = inspected.restart_count;
@@ -340,6 +349,7 @@ impl Client {
         info.exit_code = Some(state.exit_code);
         info.oom_killed = Some(state.oom_killed);
         info.error = Some(state.error);
+        Ok(())
     }
 
     /// One container's mounts with their host sources (`ContainerMounts`).

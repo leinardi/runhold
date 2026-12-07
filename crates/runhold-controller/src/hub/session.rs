@@ -21,7 +21,7 @@
 //! One agent's WebSocket session (`session.go`'s `session`), and its registration as the agent's
 //! live session and its teardown, both under the agent's write lock.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use runhold_protocol::wire::Envelope;
@@ -34,6 +34,13 @@ use crate::db::repo::agents;
 
 #[cfg(test)]
 mod tests;
+
+/// [`Session::close_cause`]: the socket is open.
+const OPEN: u8 = 0;
+/// The controller is shutting down: the socket closes with a going-away frame.
+const SHUTDOWN: u8 = 1;
+/// A revocation, a newer connection or a failed probe: the socket is dropped without a frame.
+const FORCED: u8 = 2;
 
 /// What only the session's own read loop reads and writes: the facts it last wrote, so an
 /// unchanged repeat costs no write. Each is set only after its write succeeded, and a fresh
@@ -75,6 +82,12 @@ pub struct Session {
     done: CancellationToken,
     /// Cancelled to force the socket closed (`conn.CloseNow`).
     close: CancellationToken,
+    /// Why the socket is closing, one of [`OPEN`], [`SHUTDOWN`] and [`FORCED`]: a single state
+    /// that only moves forward, so a forced close can never be read as a shutdown.
+    close_cause: AtomicU8,
+    /// The drain's deadline, set with [`SHUTDOWN`]: the going-away frame must not spend the
+    /// time the teardown still needs.
+    shutdown_deadline: Mutex<Option<Instant>>,
     /// When the session started: the probe's times are offsets from it, on tokio's clock.
     started: Instant,
     /// When the last pong arrived, in nanoseconds since [`Self::started`]; -1 for none.
@@ -111,6 +124,8 @@ impl Session {
             send,
             done: CancellationToken::new(),
             close: CancellationToken::new(),
+            close_cause: AtomicU8::new(OPEN),
+            shutdown_deadline: Mutex::new(None),
             started: Instant::now(),
             last_pong_at: AtomicI64::new(-1),
             revoked: AtomicBool::new(false),
@@ -151,9 +166,37 @@ impl Session {
         &self.close
     }
 
-    /// Forces the socket closed (`conn.CloseNow`): no close handshake, the read loop ends.
+    /// Forces the socket closed (`conn.CloseNow`): no close handshake, the read loop ends. It
+    /// outranks a shutdown already under way: the socket is dropped without the going-away frame.
     pub(crate) fn close_now(&self) {
+        self.close_cause.store(FORCED, Ordering::SeqCst);
         self.close.cancel();
+    }
+
+    /// Closes the socket because the controller is shutting down, by `deadline`: the read loop
+    /// sends a going-away close frame before it ends and does not wait for the agent's answer. Only
+    /// an open session becomes a shutdown: one already forced closed (a revocation, a newer
+    /// connection, a failed probe) keeps its silent drop.
+    pub(crate) fn close_for_shutdown(&self, deadline: Instant) {
+        *lock(&self.shutdown_deadline) = Some(deadline);
+        let _ =
+            self.close_cause
+                .compare_exchange(OPEN, SHUTDOWN, Ordering::SeqCst, Ordering::SeqCst);
+        self.close.cancel();
+    }
+
+    /// Whether the socket is closing for a shutdown, and nothing has forced it closed since.
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.close_cause.load(Ordering::SeqCst) == SHUTDOWN
+    }
+
+    /// The drain's deadline while [`Self::is_shutting_down`], else none.
+    pub(crate) fn shutdown_deadline(&self) -> Option<Instant> {
+        if self.is_shutting_down() {
+            *lock(&self.shutdown_deadline)
+        } else {
+            None
+        }
     }
 
     /// The sending end of the session's buffer.
@@ -182,9 +225,11 @@ impl Session {
         self.revoked.load(Ordering::SeqCst)
     }
 
-    /// Marks the session revoked.
+    /// Marks the session revoked. A revoked socket is a forced close, even when a shutdown began
+    /// first: its peer is dropped without the going-away frame.
     pub(crate) fn mark_revoked(&self) {
         self.revoked.store(true, Ordering::SeqCst);
+        self.close_cause.store(FORCED, Ordering::SeqCst);
     }
 }
 

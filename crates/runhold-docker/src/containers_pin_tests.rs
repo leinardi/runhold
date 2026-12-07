@@ -269,3 +269,30 @@ async fn computed_pin_moved_tag_keeps_declared_reference() {
     ]);
     assert_eq!(got, want);
 }
+
+/// A list whose context ends mid-scan fails with that error at the first inspect it cut short,
+/// and asks the engine nothing more: each later inspect would fail and warn the same way.
+#[tokio::test]
+async fn a_scan_cut_short_stops_at_its_first_failed_inspect() {
+    // Held open with no body, so the first image inspect outlives the context.
+    let held = Reply::Held(
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n".to_vec(),
+    );
+    let engine = Engine::start(&[
+        ("/containers/json", Reply::ok(PIN_CONTAINERS)),
+        ("/images/sha256:img-busybox/json", held),
+    ]);
+    let cx = engine
+        .cx()
+        .with_timeout(std::time::Duration::from_millis(200));
+    let error = engine.client().list_containers(&cx).await.unwrap_err();
+    assert!(cx.err().is_some(), "the context ended: {error}");
+    assert_eq!(
+        engine.sent(),
+        [
+            "GET /v1.47/containers/json?all=1".to_owned(),
+            "GET /v1.47/images/sha256:img-busybox/json".to_owned(),
+        ],
+        "an inspect after the context ended"
+    );
+}

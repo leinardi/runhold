@@ -69,6 +69,98 @@ async fn drain_sessions_waits_for_session_teardown() {
     );
 }
 
+/// A drain closes each agent's socket with 1001, so the agent reads an orderly restart rather than
+/// a dropped connection.
+#[tokio::test]
+async fn drain_sessions_says_going_away() {
+    use futures_util::StreamExt as _;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    fixture
+        .hub
+        .drain_sessions(Instant::now() + Duration::from_secs(10))
+        .await
+        .expect("DrainSessions");
+    let frame = loop {
+        match tokio::time::timeout(Duration::from_secs(10), client.next())
+            .await
+            .expect("the hub closes the socket in time")
+        {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => panic!("the socket ended without a close frame"),
+        }
+    };
+    let frame = frame.expect("a close frame with a code");
+    assert_eq!(frame.code, CloseCode::Away);
+    assert_eq!(frame.reason.as_str(), "controller shutting down");
+}
+
+/// A connection drained before its hello arrived hears the shutdown too.
+#[tokio::test]
+async fn drain_sessions_says_going_away_before_the_hello() {
+    use futures_util::StreamExt as _;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial_silent(fixture.agent_id).await;
+    crate::hub::testing::wait_for(
+        Duration::from_secs(10),
+        "the hub to accept the silent connection",
+        || fixture.hub.connection_count() == 1,
+    )
+    .await;
+    fixture
+        .hub
+        .drain_sessions(Instant::now() + Duration::from_secs(10))
+        .await
+        .expect("DrainSessions");
+    let frame = loop {
+        match tokio::time::timeout(Duration::from_secs(10), client.next())
+            .await
+            .expect("the hub closes the socket in time")
+        {
+            Some(Ok(Message::Close(frame))) => break frame,
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => panic!("the socket ended without a close frame"),
+        }
+    };
+    assert_eq!(
+        frame.expect("a close frame with a code").code,
+        CloseCode::Away
+    );
+}
+
+/// A drain too close to its deadline drops the sockets without the frame: the teardown keeps the
+/// time the frame's write could have spent.
+#[tokio::test]
+async fn drain_sessions_skips_the_frame_near_the_deadline() {
+    use futures_util::StreamExt as _;
+    use tokio_tungstenite::tungstenite::Message;
+
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    fixture
+        .hub
+        .drain_sessions(Instant::now() + Duration::from_secs(2))
+        .await
+        .expect("DrainSessions");
+    loop {
+        match tokio::time::timeout(Duration::from_secs(10), client.next())
+            .await
+            .expect("the hub closes the socket in time")
+        {
+            Some(Ok(Message::Close(frame))) => panic!("a close frame near the deadline: {frame:?}"),
+            Some(Ok(_)) => {}
+            None | Some(Err(_)) => break,
+        }
+    }
+}
+
 /// A connection after the drain started is closed at once.
 /// Go: `TestDrainSessions_RefusesConnectionAfterDrainStarted`
 #[tokio::test]
