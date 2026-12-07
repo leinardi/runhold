@@ -84,7 +84,7 @@ serde = { version = "1.0.229", default-features = false, features = [
     "derive",
     "std",
 ], optional = true }
-serde_json = { version = "1.0.154", default-features = false, features = [
+serde_json = { version = "1.0.157", default-features = false, features = [
     "std",
 ], optional = true }
 # Each binary's sha256, for the run log.
@@ -130,6 +130,6 @@ sha2 = { version = "0.11.1", default-features = false }
 # read Compose's labels from the protocol crate rather than spelling them again.
 runhold-docker = { path = "../crates/runhold-docker" }
 runhold-protocol = { path = "../crates/runhold-protocol" }
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 # The unit tests' runtime, with the paused clock the poll test runs on.
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "test-util"] }

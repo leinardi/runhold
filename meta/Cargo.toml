@@ -42,7 +42,7 @@ repo-meta.workspace = true
 [dev-dependencies]
 regex = "1.13.1"
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
 testenv-core.workspace = true
 toml = "1.1.8"

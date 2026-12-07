@@ -38,5 +38,5 @@ http = { version = "1.5.0", default-features = false, features = ["std"] }
 jsonschema = { version = "0.63.1", default-features = false }
 # The contract read as the router tests read it.
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }

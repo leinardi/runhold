@@ -39,7 +39,7 @@ regex = { version = "1.13.1", default-features = false, features = ["perf", "std
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 # raw_value for the envelope payload (json.RawMessage); arbitrary_precision so that a number in an
 # inspect document keeps its exact spelling, as Go's Decoder.UseNumber does.
-serde_json = { version = "1.0.154", default-features = false, features = [
+serde_json = { version = "1.0.157", default-features = false, features = [
     "arbitrary_precision",
     "raw_value",
     "std",
