@@ -83,7 +83,7 @@ lettre = { version = "0.11.24", default-features = false, features = ["smtp-tran
 # The JSON bodies, as Go's encoding/json writes them (runhold_protocol::go_json).
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 # The JSON values the handlers write, and in tests the Go fixtures.
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 # The HTTP/1 server: accept loop, connection driver, head and write-stall deadlines, drain and cut;
 # and the process_* collector of /metrics.
 # Through it, the crates whose types cross its API: prometheus-client (the thirteen runhold_*
