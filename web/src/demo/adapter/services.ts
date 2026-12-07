@@ -101,7 +101,8 @@ export function inspectServiceData(id: string): Record<string, unknown> | undefi
         Placement: {
           Constraints: w?.constraints ?? [],
         },
-        LogDriver: w?.logDriver ? { Name: w.logDriver } : undefined,
+        // A fixture whose logs are unavailable stands for a forwarding driver with its cache disabled.
+        LogDriver: w?.logDriver ? { Name: w.logDriver, Options: w.logsAvailable === false ? { 'cache-disabled': 'true' } : {} } : undefined,
         Networks: mapServiceNetworks(w?.networks),
         RestartPolicy: { Condition: 'on-failure' },
       },

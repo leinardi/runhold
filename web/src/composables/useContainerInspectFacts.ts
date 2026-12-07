@@ -27,6 +27,7 @@ import {
   inspectEnvNames,
   inspectExposedPorts,
   inspectLogDriver,
+  inspectLogReadable,
   inspectMounts,
   inspectNetworks,
   inspectPath,
@@ -68,6 +69,7 @@ export function useContainerInspectFacts(
 
   const envNames = computed(() => inspectEnvNames(inspect.value))
   const logDriver = computed(() => inspectLogDriver(inspect.value))
+  const logReadable = computed(() => inspectLogReadable(inspect.value))
   const mounts = computed(() => inspectMounts(inspect.value))
   const networks = computed(() => inspectNetworks(inspect.value))
   const publishedPorts = computed(() => inspectPorts(inspect.value))
@@ -116,6 +118,7 @@ export function useContainerInspectFacts(
     command,
     workdir,
     logDriver,
+    logReadable,
     cpuLimit,
     memLimit,
     cpuReservation,

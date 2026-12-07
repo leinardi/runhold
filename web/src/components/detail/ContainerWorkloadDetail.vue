@@ -40,7 +40,7 @@ import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
 import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
 import { useWorkloadAuditEvents } from '@/composables/useWorkloadAuditEvents'
-import { inspectEnvNames, inspectLogDriver, inspectMounts, inspectNetworks, inspectPorts } from '@/lib/containerInspect'
+import { inspectEnvNames, inspectLogDriver, inspectLogReadable, inspectMounts, inspectNetworks, inspectPorts } from '@/lib/containerInspect'
 import Section from './Section.vue'
 import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
@@ -111,6 +111,7 @@ const mounts = computed(() => inspectMounts(inspectData.value))
 const networks = computed(() => inspectNetworks(inspectData.value))
 const ports = computed(() => inspectPorts(inspectData.value))
 const logDriver = computed(() => inspectLogDriver(inspectData.value))
+const logReadable = computed(() => inspectLogReadable(inspectData.value))
 
 const labels = computed(() => representative.value?.labels ?? {})
 
@@ -129,6 +130,7 @@ const signals = computed(() => containerWorkloadSignals({
   running: props.workload.replicasRunning ?? 0,
   desired: props.workload.replicasDesired ?? 0,
   logDriver: logDriver.value,
+  logReadable: logReadable.value,
 }, t))
 
 // Mixed instances have no single reference or digest: every reference in play is listed instead.
@@ -292,6 +294,7 @@ function openInstance(containerId: string) {
              names. A workload-level button would have no stream to attach to. -->
         <LogsSupport
           :driver="logDriver"
+          :available="logReadable"
           blocked
         />
         <!-- Only with several instances: a sole one's logs open from the action bar (workloads.md). -->

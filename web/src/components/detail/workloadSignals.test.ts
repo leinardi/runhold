@@ -37,6 +37,7 @@ function input(service: Partial<Service>, overrides: Partial<SwarmSignalInput> =
     service: { serviceId: 's', name: 'traefik', imageRef: 'traefik:3', mode: 'replicated', ...service } as Service,
     tasks: [],
     logDriver: 'json-file',
+    logReadable: true,
     ...overrides,
   }
 }
@@ -87,7 +88,7 @@ describe('swarmSignals', () => {
   it('orders the banners as the spec lists them', () => {
     const titles = swarmSignals(input(
       { updateState: 'auth-failed', forensics: { rollback: true, rollbackPhase: 'started' } },
-      { blocked: true, confirmedOffline: true, logDriver: 'syslog' },
+      { blocked: true, confirmedOffline: true, logDriver: 'none', logReadable: false },
     ), t).map((signal) => signal.title)
 
     expect(titles).toEqual([
@@ -102,7 +103,7 @@ describe('swarmSignals', () => {
 describe('containerWorkloadSignals', () => {
   it('raises the agent and log-driver banners a Swarm service would', () => {
     const titles = containerWorkloadSignals(
-      { blocked: true, node: 'helios', failed: false, running: 1, desired: 1, logDriver: 'syslog' },
+      { blocked: true, node: 'helios', failed: false, running: 1, desired: 1, logDriver: 'none', logReadable: false },
       t,
     ).map((signal) => signal.title)
 
@@ -110,7 +111,13 @@ describe('containerWorkloadSignals', () => {
   })
 
   it('raises none for a healthy workload on a supported driver', () => {
-    expect(containerWorkloadSignals({ blocked: false, node: 'castor', failed: false, running: 1, desired: 1, logDriver: 'json-file' }, t))
+    expect(containerWorkloadSignals({ blocked: false, node: 'castor', failed: false, running: 1, desired: 1, logDriver: 'json-file', logReadable: true }, t))
+      .toEqual([])
+  })
+
+  // Dual logging: a forwarding driver still reads back from the engine's local cache.
+  it('raises no log-driver banner for a forwarding driver that reads back', () => {
+    expect(containerWorkloadSignals({ blocked: false, node: 'castor', failed: false, running: 1, desired: 1, logDriver: 'fluentd', logReadable: true }, t))
       .toEqual([])
   })
 })

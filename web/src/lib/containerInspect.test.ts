@@ -28,6 +28,7 @@ import {
   inspectEnvNames,
   inspectExposedPorts,
   inspectLogDriver,
+  inspectLogReadable,
   inspectMounts,
   inspectNetworks,
   inspectPath,
@@ -37,6 +38,7 @@ import {
   serviceCpuReservation,
   serviceEnvNames,
   serviceLogDriver,
+  serviceLogReadable,
   serviceMounts,
   serviceNetworks,
   servicePorts,
@@ -248,6 +250,46 @@ describe('inspectPorts parsing', () => {
     }
 
     expect(inspectPorts(inspect)).toEqual([{ published: 32768, target: 80, proto: 'tcp' }])
+  })
+})
+
+// Dual logging: a forwarding driver reads back from the engine's local cache unless the
+// cache-disabled option turns it off; none keeps nothing.
+describe('log readability', () => {
+  const container = (Type: string, Config?: Record<string, string>) => ({ HostConfig: { LogConfig: { Type, Config } } }) as Inspect
+
+  it('reads native and cached forwarding drivers back', () => {
+    expect(inspectLogReadable(container('json-file'))).toBe(true)
+    expect(inspectLogReadable(container('fluentd', { 'fluentd-address': '[redacted]' }))).toBe(true)
+    expect(inspectLogReadable(container('syslog', { 'cache-disabled': 'false' }))).toBe(true)
+  })
+
+  it('refuses none and a disabled cache, in any spelling Go reads as true', () => {
+    expect(inspectLogReadable(container('none'))).toBe(false)
+    expect(inspectLogReadable(container('fluentd', { 'cache-disabled': 'true' }))).toBe(false)
+    expect(inspectLogReadable(container('gelf', { 'cache-disabled': '1' }))).toBe(false)
+  })
+
+  it('leaves the cache option to the forwarding drivers it applies to', () => {
+    expect(inspectLogReadable(container('local', { 'cache-disabled': 'true' }))).toBe(true)
+  })
+
+  // A plugin may read its own logs back whatever the cache (Loki's does): only the read can tell.
+  it('leaves a plugin with its cache disabled unknown', () => {
+    expect(inspectLogReadable(container('loki', { 'cache-disabled': 'true' }))).toBeNull()
+    expect(inspectLogReadable(container('loki'))).toBe(true)
+  })
+
+  it('knows nothing without a driver, as a service on the node default', () => {
+    expect(inspectLogReadable({} as Inspect)).toBeNull()
+    expect(serviceLogReadable({ Spec: { TaskTemplate: {} } } as Inspect)).toBeNull()
+  })
+
+  it('reads a service\'s explicit driver options', () => {
+    const service = (Options: Record<string, string>) => ({ Spec: { TaskTemplate: { LogDriver: { Name: 'fluentd', Options } } } }) as Inspect
+
+    expect(serviceLogReadable(service({}))).toBe(true)
+    expect(serviceLogReadable(service({ 'cache-disabled': 'True' }))).toBe(false)
   })
 })
 

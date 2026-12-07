@@ -40,15 +40,10 @@ const emit = defineEmits<{ 'open-logs': [] }>()
 
 const { t } = useI18n()
 
-const SUPPORTED_DRIVERS = ['json-file', 'journald', 'local']
-
-function driverAvailable(driver: string | null | undefined): boolean | null {
-  if (!driver) return null
-  return SUPPORTED_DRIVERS.includes(driver)
-}
-
 const logStatus = computed<'available' | 'unsupported' | 'unknown'>(() => {
-  const avail = props.available ?? driverAvailable(props.driver)
+  // The caller's answer only: it reads the driver's options too (lib/containerInspect.ts,
+  // logDriverReadable), and its null, a plugin only the read can judge, stays unknown.
+  const avail = props.available
   if (avail === true) return 'available'
   if (avail === false) return 'unsupported'
   return 'unknown'

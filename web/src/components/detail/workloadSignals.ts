@@ -44,11 +44,17 @@ export interface SwarmSignalInput {
   service: Service
   tasks: Task[]
   logDriver: string | null | undefined
+  /** False only when the driver cannot be read back (lib/containerInspect.ts, logDriverReadable). */
+  logReadable: boolean | null | undefined
 }
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
-const SUPPORTED_LOG_DRIVERS = ['json-file', 'journald', 'local', '']
+function unreadableLogs(input: { logDriver: string | null | undefined, logReadable: boolean | null | undefined }, t: Translate): DetailSignal | null {
+  return input.logDriver && input.logReadable === false
+    ? { variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: input.logDriver }) }
+    : null
+}
 
 function agentOffline(node: string, t: Translate): DetailSignal {
   return { variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body'), node }
@@ -102,9 +108,7 @@ export function swarmSignals(input: SwarmSignalInput, t: Translate): DetailSigna
     jobCompleted(input)
       ? { variant: 'info', title: t('workloads.detail.signals.jobCompleted.title'), body: t('workloads.detail.signals.jobCompleted.body') }
       : null,
-    input.logDriver && !SUPPORTED_LOG_DRIVERS.includes(input.logDriver)
-      ? { variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: input.logDriver }) }
-      : null,
+    unreadableLogs(input, t),
   ]
   return signals.filter((signal): signal is DetailSignal => signal !== null)
 }
@@ -117,6 +121,7 @@ export interface ContainerWorkloadSignalInput {
   desired: number
   /** The named instance's log driver, the one the Logs support section reads. */
   logDriver: string | null | undefined
+  logReadable: boolean | null | undefined
 }
 
 /**
@@ -129,9 +134,7 @@ export function containerWorkloadSignals(input: ContainerWorkloadSignalInput, t:
     input.failed
       ? { variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: input.running, desired: input.desired }) }
       : null,
-    input.logDriver && !SUPPORTED_LOG_DRIVERS.includes(input.logDriver)
-      ? { variant: 'warn', title: t('workloads.detail.signals.unsupportedLogDriver.title'), body: t('workloads.detail.signals.unsupportedLogDriver.body', { driver: input.logDriver }) }
-      : null,
+    unreadableLogs(input, t),
   ]
   return signals.filter((signal): signal is DetailSignal => signal !== null)
 }

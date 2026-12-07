@@ -204,9 +204,15 @@ impl LogStreams {
                 if refuse_unreadable_container(source, cx, stream_id, target_id, outbound).await {
                     return;
                 }
-                source
+                let outcome = source
                     .stream_container_logs(cx, target_id, &options, &chunks)
-                    .await
+                    .await;
+                if let Err(error) = &outcome
+                    && refused_by_driver(cx, stream_id, error, outbound).await
+                {
+                    return;
+                }
+                outcome
             }
         };
         finish(cx, stream_id, outcome, outbound).await;
@@ -280,20 +286,8 @@ async fn stream_service(
         .await
     {
         // With no explicit driver each node's default applies, and a node whose default cannot
-        // be read back fails the stream at its first task there, in the daemon's own words. A
-        // stop that raced it is still a stop.
-        Err(error) if error.kind() == ErrorKind::LogDriverUnsupported && cx.err().is_none() => {
-            tracing::info!(stream_id, err = %error, "logstream: node log driver unsupported");
-            send_end(
-                stream_id,
-                "unsupported",
-                ErrorCode::LogDriverUnsupported,
-                error.to_string(),
-                outbound,
-            )
-            .await;
-            Ran::Ended
-        }
+        // be read back fails the stream at its first task there.
+        Err(error) if refused_by_driver(cx, stream_id, &error, outbound).await => Ran::Ended,
         Err(error) => Ran::Finished(Err(Failure::new(
             error.kind(),
             format!("stream service logs: {error}"),
@@ -301,6 +295,30 @@ async fn stream_service(
         // Includes the stream reaching its `until`, which ends `eof` like any natural end.
         Ok(()) => Ran::Finished(Ok(())),
     }
+}
+
+/// Ends the stream as unsupported, in the daemon's own words, when the daemon refused the read for
+/// the logging driver, and says whether it did. The pre-check cannot see every refusal: a cache
+/// disabled daemon-wide, or an engine older than dual logging. A stop that raced it is still a stop.
+async fn refused_by_driver(
+    cx: &CallContext,
+    stream_id: &str,
+    error: &Failure,
+    outbound: &Outbound,
+) -> bool {
+    if error.kind() != ErrorKind::LogDriverUnsupported || cx.err().is_some() {
+        return false;
+    }
+    tracing::info!(stream_id, err = %error, "logstream: log driver unsupported");
+    send_end(
+        stream_id,
+        "unsupported",
+        ErrorCode::LogDriverUnsupported,
+        error.to_string(),
+        outbound,
+    )
+    .await;
+    true
 }
 
 async fn send_driver_unsupported(stream_id: &str, driver: &str, outbound: &Outbound) {

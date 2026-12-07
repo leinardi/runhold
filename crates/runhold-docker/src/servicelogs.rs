@@ -44,7 +44,7 @@ use tokio::sync::mpsc;
 use crate::client::Client;
 use crate::context::{CallContext, ContextError};
 use crate::error::{Error, ErrorKind};
-use crate::logs::ServiceLogInfo;
+use crate::logs::{READ_LOGS_NOT_SUPPORTED_TEXT, ServiceLogInfo};
 use crate::logstream::{
     Chunked, Deliver, FRAME_CAPACITY, LogStreamError, deliver_lines, engine_timestamp,
     tail_or_default,
@@ -60,9 +60,6 @@ const DETAIL_NODE_ID: &str = "com.docker.swarm.node.id";
 /// What the engine writes, on its system-error stream or as a bare raw line, when it cannot read
 /// one task's logs.
 const DAEMON_LOG_ERROR_PREFIX: &str = "Error grabbing logs: ";
-
-/// The engine's `daemon/logger.ErrReadLogsNotSupported` text, as it arrives in the stream.
-const READ_LOGS_NOT_SUPPORTED_TEXT: &str = "configured logging driver does not support reading";
 
 /// `errServiceLogFraming`'s text: a line that is not `<timestamp> <details> <message>`.
 const SERVICE_LOG_FRAMING: &str = "service log line has an unexpected shape";

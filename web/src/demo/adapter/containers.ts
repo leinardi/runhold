@@ -122,14 +122,15 @@ function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containe
 }
 
 function buildContainerInspectHostConfig(
-  logDriver: string | undefined,
+  logs: { logDriver?: string | undefined; logsAvailable?: boolean | undefined } | undefined,
   nanoCpus: number,
   memory: { limit: number; reservation: number },
   PortBindings: Record<string, unknown>,
 ) {
   return {
     RestartPolicy: { Name: 'unless-stopped' },
-    LogConfig: { Type: logDriver ?? 'json-file' },
+    // A fixture whose logs are unavailable stands for a forwarding driver with its cache disabled.
+    LogConfig: { Type: logs?.logDriver ?? 'json-file', Config: logs?.logsAvailable === false ? { 'cache-disabled': 'true' } : {} },
     // --cpus, the common form, as the daemon stores it: NanoCpus, with the quota left at zero.
     NanoCpus: nanoCpus,
     CpuQuota: 0,
@@ -154,7 +155,7 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
     Name: '/' + (src?.name ?? c.containerId),
     State: buildContainerInspectState(c.status, src),
     Config: buildContainerInspectConfig(c.imageRef, src),
-    HostConfig: buildContainerInspectHostConfig(src?.logDriver, nanoCpus, memory, PortBindings),
+    HostConfig: buildContainerInspectHostConfig(src, nanoCpus, memory, PortBindings),
     Mounts: mapContainerMounts(src?.mounts),
     NetworkSettings: {
       Networks: mapContainerNetworks(src?.networks),

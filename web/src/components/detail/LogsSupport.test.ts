@@ -44,11 +44,11 @@ describe('LogsSupport availability', () => {
   })
 
   it('reports a supported driver as available', () => {
-    expect(mountLogs({ driver: 'json-file' }).find('.ls-yes').exists()).toBe(true)
+    expect(mountLogs({ driver: 'json-file', available: true }).find('.ls-yes').exists()).toBe(true)
   })
 
   it('reports a driver that cannot stream as unsupported, with no logs button', () => {
-    const wrapper = mountLogs({ driver: 'awslogs' })
+    const wrapper = mountLogs({ driver: 'none', available: false })
 
     expect(wrapper.find('.ls-no').exists()).toBe(true)
     expect(wrapper.find('.ls-open').exists()).toBe(false)
@@ -56,8 +56,18 @@ describe('LogsSupport availability', () => {
 
   // error-empty-loading-states.md, logs: the driver is a configuration of the container, not a
   // Runhold failure, and the fix is in IaC.
+  // A plugin with its cache disabled may read its own logs back: only the read can tell, so the
+  // caller's null must not fall back to a guess from the driver's name.
+  it('keeps the caller\'s unknown unknown, with the logs button offered', () => {
+    const wrapper = mountLogs({ driver: 'loki', available: null })
+
+    expect(wrapper.find('.ls-yes').exists()).toBe(false)
+    expect(wrapper.find('.ls-no').exists()).toBe(false)
+    expect(wrapper.find('.ls-open').exists()).toBe(true)
+  })
+
   it('explains an unsupported driver as configuration, not a Runhold failure', () => {
-    const wrapper = mountLogs({ driver: 'syslog' })
+    const wrapper = mountLogs({ driver: 'syslog', available: false })
 
     expect(wrapper.get('.ls-no').text()).toBe('Not supported by this driver')
     expect(wrapper.get('.ls-note .mono').text()).toBe('syslog')
@@ -70,7 +80,7 @@ describe('LogsSupport availability', () => {
   // The console draws Open logs as a secondary action button, as the other detail actions are,
   // not as a link across the column.
   it('offers Open logs as a secondary action button', async () => {
-    const wrapper = mountLogs({ driver: 'json-file' })
+    const wrapper = mountLogs({ driver: 'json-file', available: true })
     const button = wrapper.get('button.ls-open')
 
     expect(button.text()).toBe('Open logs')

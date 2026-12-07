@@ -195,6 +195,33 @@ export function inspectLogDriver(inspect: Inspect): string | null {
   return inspectPath<string>(inspect, ['HostConfig', 'LogConfig', 'Type']) ?? null
 }
 
+// The engine's built-in drivers that forward logs and cannot read them back themselves.
+const FORWARDING_LOG_DRIVERS = ['awslogs', 'etwlogs', 'fluentd', 'gcplogs', 'gelf', 'logentries', 'splunk', 'syslog']
+// Go's strconv.ParseBool true spellings, which the engine reads `cache-disabled` with.
+const TRUE_SPELLINGS = ['1', 't', 'T', 'TRUE', 'true', 'True']
+
+/**
+ * Whether the Docker API reads a driver's logs back, or null when only the read can tell. Since
+ * Engine 20.10 the engine writes a local dual-logging cache, which the API reads, for every driver
+ * that cannot read logs itself, unless its `cache-disabled` option turns that off; `none` keeps
+ * nothing. A plugin with its cache disabled may still read its own logs back (Loki's does), which
+ * only the engine knows. A refusal the options cannot show (a cache disabled daemon-wide, an older
+ * engine) still ends the Logs stream as unsupported, in the daemon's words.
+ */
+function logDriverReadable(driver: string | null | undefined, options?: Record<string, string> | null): boolean | null {
+  if (!driver) return null
+  if (driver === 'none') return false
+  const cacheDisabled = options?.['cache-disabled']
+  if (cacheDisabled === undefined || !TRUE_SPELLINGS.includes(cacheDisabled)) return true
+  if (FORWARDING_LOG_DRIVERS.includes(driver)) return false
+
+  return ['json-file', 'journald', 'local'].includes(driver) ? true : null
+}
+
+export function inspectLogReadable(inspect: Inspect): boolean | null {
+  return logDriverReadable(inspectLogDriver(inspect), inspectPath<Record<string, string>>(inspect, ['HostConfig', 'LogConfig', 'Config']))
+}
+
 // Swarm service branch. A container-backed workload reads the container document above; a Swarm
 // workload reads its service's inspect document, whose runtime facts live under the service spec
 // and are shaped differently: mounts name Target and ReadOnly rather than Destination and RW, ports
@@ -234,6 +261,11 @@ export function serviceConstraints(inspect: Inspect): string[] {
 
 export function serviceLogDriver(inspect: Inspect): string | null {
   return inspectPath<string>(inspect, ['Spec', 'TaskTemplate', 'LogDriver', 'Name']) ?? null
+}
+
+/** A service's explicit driver, read as logDriverReadable reads it; null leaves each node's default. */
+export function serviceLogReadable(inspect: Inspect): boolean | null {
+  return logDriverReadable(serviceLogDriver(inspect), inspectPath<Record<string, string>>(inspect, ['Spec', 'TaskTemplate', 'LogDriver', 'Options']))
 }
 
 export function serviceMounts(inspect: Inspect): InspectMount[] {

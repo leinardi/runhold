@@ -138,6 +138,7 @@ pub(crate) struct ContainerSpec {
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct LogDriver {
     pub(crate) name: String,
+    pub(crate) options: Option<std::collections::HashMap<String, String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]

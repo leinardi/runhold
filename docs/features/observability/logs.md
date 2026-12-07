@@ -32,9 +32,15 @@ Current browser streaming flow:
   `since` alone, and resolves the preset again on every stream start.
 - The controller returns a `streamId`.
 - The UI receives `logs.chunk` and `logs.end` messages for that stream ID on `/api/stream/events`.
-- The agent checks the container's logging driver before streaming; drivers the Engine API cannot
-  read back (e.g. `none`, `syslog`, `fluentd`) end the stream immediately with `logs.end`
-  `reason: "unsupported"` and `code: "log_driver_unsupported"` instead of attempting to read.
+- The agent checks the container's logging driver before streaming. `json-file`, `local` and
+  `journald` read back from their own files. Every other driver (`fluentd`, `syslog`, `gelf`, a
+  plugin, …) reads back from the Engine's dual-logging cache (Engine 20.10 and later), unless its
+  `cache-disabled` option is true; a plugin may read its own logs back whatever the cache, so the
+  agent leaves it to the read. A driver that cannot be read back (`none`, or a disabled cache)
+  ends the stream immediately with `logs.end` `reason: "unsupported"` and
+  `code: "log_driver_unsupported"` instead of attempting to read. A refusal the options cannot
+  show (a cache disabled daemon-wide, an older Engine) comes from the daemon when the read starts,
+  and ends the stream the same way, in the daemon's own words.
 - A service's logs are read from a manager, the only engine that serves them: the leader claimant,
   the connected agent currently claiming Swarm leadership. The claim need not be confirmed yet,
   because this is a read and the worst a stale claim does is an error from that node; a removal
