@@ -54,12 +54,17 @@ impl Hub {
             self.upsert_node(record).await?;
         }
 
-        let known_service_ids = self
+        let cluster_wide = self
             .apply_cluster_wide_kinds(session, snapshot, authority)
             .await?;
 
-        self.upsert_tasks(agent_id, payload, &known_service_ids)
+        self.upsert_tasks(agent_id, payload, &cluster_wide.known_service_ids)
             .await?;
+        // Services, the task prune and the task upserts are all stored: what a waiter reads after
+        // this mark is the leader's complete picture.
+        if cluster_wide.complete {
+            self.publish_inventory_mark(session);
+        }
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;
 

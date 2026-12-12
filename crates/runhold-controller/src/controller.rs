@@ -417,6 +417,7 @@ fn maintenance(
         // Its own seam, apart from the checker: a refresh evaluation must never wait on a tag list.
         release_checker: Some(Arc::clone(engine) as Arc<dyn ReleaseChecker>),
         self_identity: self_identity(),
+        readiness: Some(Arc::new(core.hub.clone())),
     });
     let scheduler = Arc::new(Scheduler::new(
         zone,

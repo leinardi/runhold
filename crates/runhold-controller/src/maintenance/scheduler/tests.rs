@@ -93,6 +93,7 @@ fn report(job_name: &str) -> RunReport {
         ended: GoTime::utc(Timestamp::UNIX_EPOCH),
         summary: RunSummary::default(),
         targets: Vec::new(),
+        notes: Vec::new(),
         skip_reason: String::new(),
         prune_policy: None,
         notify: crate::maintenance::jobs::NotifyPolicy::default(),

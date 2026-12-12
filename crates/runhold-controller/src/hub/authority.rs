@@ -44,8 +44,11 @@ use super::session::Session;
 use super::{Hub, lock};
 use crate::db::repo::{configs, networks, nodes, secrets, services, tasks};
 
+mod readiness;
 #[cfg(test)]
 mod tests;
+
+pub use self::readiness::{InventoryMark, InventoryReadiness, is_fresh};
 
 /// How many consecutive cluster-wide claims the same session must make before its prunes are
 /// trusted (`clusterAuthorityConfirmThreshold`).
@@ -58,6 +61,8 @@ pub(crate) struct State {
     apply: tokio::sync::Mutex<()>,
     /// The holder, its streak and the fenced sessions; held only for a decision or a read.
     claim: Mutex<Claim>,
+    /// The inventory readiness signal, cleared whenever the holder changes.
+    marks: readiness::Marks,
 }
 
 #[derive(Debug, Default)]
@@ -79,6 +84,16 @@ struct Decision {
     prune: bool,
 }
 
+/// What the cluster-wide step leaves for the steps after it.
+#[derive(Debug)]
+pub(super) struct ClusterWide {
+    /// The service IDs stored afterwards, for the task step's foreign-key scrub.
+    pub(super) known_service_ids: HashSet<String>,
+    /// Whether this envelope, from the confirmed authority, carried complete service and task
+    /// lists: once its tasks are stored too, it is a readiness mark.
+    pub(super) complete: bool,
+}
+
 /// Whether an envelope reaches the decision at all, and whether its network list may prune
 /// swarm-scoped networks (`clusterWideKindsStep`'s two flags).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +103,13 @@ pub(super) struct Scope {
 }
 
 impl Claim {
+    /// The holder's session ID, `None` when nobody holds.
+    fn holder_session_id(&self) -> Option<String> {
+        self.holder
+            .as_ref()
+            .map(|holder| holder.session_id().to_owned())
+    }
+
     /// One claim from `session` (`decideClusterWideAuthorityLocked`).
     fn decide(&mut self, session: &Arc<Session>, is_leader: bool) -> Decision {
         let denied = Decision {
@@ -161,16 +183,23 @@ impl Hub {
     /// holder never names a session no longer registered. Every other fence stays: this session
     /// leaving says nothing about whether the one it displaced may be trusted again.
     pub(crate) fn revoke_cluster_wide_authority_if_held_by(&self, session: &Arc<Session>) {
-        let mut claim = lock(&self.inner.authority.claim);
-        if claim
-            .holder
-            .as_ref()
-            .is_some_and(|holder| Arc::ptr_eq(holder, session))
-        {
-            claim.holder = None;
-            claim.streak = 0;
+        let held = {
+            let mut claim = lock(&self.inner.authority.claim);
+            let held = claim
+                .holder
+                .as_ref()
+                .is_some_and(|holder| Arc::ptr_eq(holder, session));
+            if held {
+                claim.holder = None;
+                claim.streak = 0;
+            }
+            claim.fenced.remove(session.session_id());
+            held
+        };
+        // The marks described this holder's inventory; nobody's describes the cluster now.
+        if held {
+            self.reset_inventory_mark();
         }
-        claim.fenced.remove(session.session_id());
     }
 
     /// Which part of the decision `snapshot` reaches (`clusterWideKindsStep`).
@@ -212,7 +241,7 @@ impl Hub {
         session: &Arc<Session>,
         snapshot: &Snapshot,
         scope: Scope,
-    ) -> Result<HashSet<String>, InventoryError> {
+    ) -> Result<ClusterWide, InventoryError> {
         let payload = &snapshot.payload;
         let agent_id = session.agent_id();
         let mut decision = Decision {
@@ -221,7 +250,17 @@ impl Hub {
         };
         let _applying = if scope.decide {
             let guard = self.inner.authority.apply.lock().await;
-            decision = lock(&self.inner.authority.claim).decide(session, payload.is_leader);
+            let changed;
+            {
+                let mut claim = lock(&self.inner.authority.claim);
+                let before = claim.holder_session_id();
+                decision = claim.decide(session, payload.is_leader);
+                changed = claim.holder_session_id() != before;
+            }
+            // A mark describes one holder's inventory; a new holder, or none, starts over.
+            if changed {
+                self.reset_inventory_mark();
+            }
             Some(guard)
         } else {
             None
@@ -284,7 +323,12 @@ impl Hub {
             .into_iter()
             .map(|service| service.service_id)
             .collect();
-        Ok(known)
+        Ok(ClusterWide {
+            known_service_ids: known,
+            complete: decision.prune
+                && snapshot.prunes(&InventoryKind::Service)
+                && snapshot.prunes(&InventoryKind::Task),
+        })
     }
 
     /// Removes every unfinished task the confirmed leader's complete task list omits and proves

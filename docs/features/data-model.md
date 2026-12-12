@@ -614,7 +614,7 @@ Introduced in v0.4a.
 | `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`; **planned:** `interrupted`, a run the controller's shutdown cut short. |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
-| `summary_json` | TEXT |  | JSON: per-resource outcome counts. |
+| `summary_json` | TEXT |  | JSON: per-resource outcome counts, and `notes` when the run could not place one of Runhold's own processes ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). |
 | `detail_json` | TEXT |  | JSON: per-resource detailed results. |
 
 Index: `CREATE UNIQUE INDEX ON ops_history(run_id)`.

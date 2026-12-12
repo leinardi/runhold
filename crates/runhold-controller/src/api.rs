@@ -287,6 +287,7 @@ impl Services {
                 registry_hosts: Vec::new(),
                 release_checker: None,
                 self_identity: runhold_protocol::selfid::SelfIdentity::Native,
+                readiness: None,
             });
         let scheduler = Arc::new(crate::maintenance::scheduler::Scheduler::new(
             jiff::tz::TimeZone::UTC,

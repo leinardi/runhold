@@ -519,7 +519,8 @@ At the start of each run the controller resolves its own targets from these iden
 inventory's container rows: the controller's service, the agents' services, and the Compose
 targets that hold an agent. The resolution is incomplete when a connected agent is `unknown` or
 `undetermined`, or its container is not in inventory yet. Then the ordering below covers only what
-was resolved, and the report says so.
+was resolved, and the run's report and its API answer carry a note (`notes`) naming each process
+it could not place.
 
 #### Compose self-exclusion
 
@@ -548,26 +549,30 @@ When a refresh was sent and answered `updated`:
 
 - **this rollout finished:** the stored version is above the baseline, the update state is
   `completed`, and the spec's digest is the requested one;
-- **its tasks were replaced, all of them:** every running task runs the requested digest and is
-  newer than the baseline, and there are as many as the service needs (its desired replicas, or for
-  a global service one on each node an affected agent was on, plus each other ready and active node
-  the service ran on at baseline);
+- **its tasks were replaced, all of them:** every running task runs the requested digest and was
+  not running at the baseline, and there are as many as the service needs (its desired replicas,
+  or for a global service one on each node an affected agent was on, plus each other ready and
+  active node the service ran on at baseline);
 - **the agents were replaced:** every affected agent reports, through a live session, a container
   ID other than its baseline one, and that container is one of the new tasks. A new connection from
   the same container proves nothing;
 - **inventory is fresh:** a mark newer than the baseline.
 
-When nothing was sent (the agent service was already current, or excluded by policy):
+When nothing was sent (the agent service was already current, excluded by policy, or left out by
+the job's selector, which still gates the controller's refresh):
 
-- no rollout is under way (the update state is neither `updating` nor `rollback_started`);
+- no rollout is under way (the update state is not `updating`, `paused`, `rollback_started` or
+  `rollback_paused`);
 - every running task runs the spec's digest, with the same coverage count;
 - every affected agent is connected and runs in one of those tasks;
 - inventory is fresh.
 
 A rollback state counts only once the version has passed the baseline; before that it belongs to an
 older update. The gate fails when the refresh failed or was not answered, when the rollout rolled
-back, or when the wait ran out. The run then stops refreshing Runhold: the agent's line says why,
-and the controller's line is `skipped`, naming the agent refresh that blocked it.
+back or paused on a failure, or when the wait ran out. The run then stops refreshing Runhold: the
+agent's line says why, and every Runhold line after it, the controller's included, is `skipped`,
+naming the agent refresh that blocked it, with a `refresh.skipped` audit row (reason
+`self-gate-unproven`). A dry run keeps the order but does not wait.
 
 **The inventory mark.** The controller counts the complete inventories it accepts from the manager
 that holds Swarm authority: one in which both the service list and the task list are complete, and

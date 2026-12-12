@@ -51,6 +51,7 @@ use crate::maintenance::testing::{
 mod compose;
 mod dispatching;
 mod prune;
+mod self_last;
 mod skip_audit;
 
 const BARE_ID: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

@@ -45,7 +45,7 @@ use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
 };
 use crate::maintenance::scan::{scan_line, scan_workloads};
-use crate::maintenance::self_targets::SelfTargets;
+use crate::maintenance::self_targets::{ControllerTarget, SelfTargets};
 use crate::maintenance::targets::filter_digest_refresh_targets;
 use runhold_protocol::wire::ComposeRefreshResult;
 
@@ -59,7 +59,7 @@ impl Runner {
     pub(super) async fn evaluate_refresh_targets(
         &self,
         run: &ActiveRun<'_>,
-    ) -> Result<(Vec<TargetResult>, RunSummary), String> {
+    ) -> Result<(Vec<TargetResult>, RunSummary, Vec<String>), String> {
         let job = run.job;
         let mut results = Vec::new();
         let mut summary = RunSummary::default();
@@ -80,23 +80,72 @@ impl Runner {
         } else {
             SelfTargets::default()
         };
+        // Runhold's own services are taken out first and refreshed after everything else
+        // (maintenance.md §10.14): refreshing them restarts the processes doing the work.
+        let mut own = Vec::new();
+        let mut gate_only = Vec::new();
         if job.job_type != JobType::DigestRefresh || job.targets.swarm_services.enabled {
             let services = list_services(&self.inner.db)
                 .await
                 .map_err(|error| format!("list services: {error}"))?;
-            let services = filter_digest_refresh_targets(services, job);
-            (results, summary) = self.evaluate_targets(run, services).await;
-        }
-        let (more, more_summary) = match job.job_type {
-            JobType::Scan => self.evaluate_scan_workloads().await?,
-            JobType::DigestRefresh if job.targets.compose_containers.enabled => {
-                self.evaluate_compose_targets(run, &self_targets).await?
+            // An agent service the selector leaves out still gates the controller's refresh: a
+            // rollout of it can be under way all the same.
+            let agent_rows: Vec<Service> = services
+                .iter()
+                .filter(|service| {
+                    self_targets
+                        .agent_services
+                        .iter()
+                        .any(|agent| agent.service_id == service.service_id)
+                })
+                .cloned()
+                .collect();
+            let (mine, others): (Vec<_>, Vec<_>) = filter_digest_refresh_targets(services, job)
+                .into_iter()
+                .partition(|service| {
+                    job.job_type == JobType::DigestRefresh
+                        && self_targets.is_swarm_self(&service.service_id)
+                });
+            own = mine;
+            let controller_targeted = own.iter().any(|service| {
+                self_targets.controller
+                    == Some(ControllerTarget::Service(service.service_id.clone()))
+            });
+            if controller_targeted {
+                gate_only = agent_rows
+                    .into_iter()
+                    .filter(|row| {
+                        !own.iter()
+                            .any(|service| service.service_id == row.service_id)
+                    })
+                    .collect();
             }
-            JobType::DigestRefresh | JobType::Prune => return Ok((results, summary)),
-        };
-        results.extend(more);
-        summary.merge(more_summary);
-        Ok((results, summary))
+            (results, summary) = self.evaluate_targets(run, others).await;
+        }
+        match job.job_type {
+            JobType::Scan => {
+                let (more, more_summary) = self.evaluate_scan_workloads().await?;
+                results.extend(more);
+                summary.merge(more_summary);
+            }
+            JobType::DigestRefresh if job.targets.compose_containers.enabled => {
+                let (more, more_summary) =
+                    self.evaluate_compose_targets(run, &self_targets).await?;
+                results.extend(more);
+                summary.merge(more_summary);
+            }
+            JobType::DigestRefresh | JobType::Prune => {}
+        }
+        if !own.is_empty() {
+            for line in self
+                .evaluate_self_targets(run, own, gate_only, &self_targets)
+                .await
+            {
+                summary.add(&line.result);
+                results.push(line);
+            }
+        }
+        Ok((results, summary, self_targets.notes))
     }
 
     /// The service half, at most `limit` at a time, sorted by service name (`evaluateTargets`).
@@ -124,7 +173,11 @@ impl Runner {
     /// One service's line (`evaluateTarget`), applied when it is eligible and the run is no dry
     /// run. No node: a service's tasks run wherever Swarm put them, and its agent is the manager
     /// that reported it; a skip row records the node empty, as a service action does.
-    async fn evaluate_target(&self, run: &ActiveRun<'_>, service: &Service) -> TargetResult {
+    pub(super) async fn evaluate_target(
+        &self,
+        run: &ActiveRun<'_>,
+        service: &Service,
+    ) -> TargetResult {
         let start = Instant::now();
         let target = TargetRef::service(service);
         let mut line = TargetResult::new(&target, &service.image_ref);

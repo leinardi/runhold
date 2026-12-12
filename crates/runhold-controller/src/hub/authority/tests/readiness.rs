@@ -1,0 +1,166 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! The inventory readiness signal (maintenance.md §10.14): only a complete service and task list
+//! from the confirmed authority, stored, advances it; a change of authority clears it.
+
+use runhold_protocol::wire::{InventoryKind, InventorySnapshotPayload};
+
+use super::{send_services, versioned};
+use crate::hub::authority::{InventoryReadiness, is_fresh};
+use crate::hub::inventory::test_support::{snapshot, write_snapshot};
+use crate::hub::testing::{Client, Fixture, Options, setup, sync_session, wait_session_gone};
+
+/// A leader's snapshot of complete service and task lists, one service in it.
+fn full(collected_at: &str, version: i64) -> InventorySnapshotPayload {
+    let mut payload = snapshot(
+        &[InventoryKind::Service, InventoryKind::Task],
+        collected_at,
+        true,
+    );
+    payload.services = Some(vec![versioned("svc-a", version, collected_at)]);
+    payload.tasks = Some(Vec::new());
+    payload
+}
+
+async fn send(
+    fixture: &Fixture,
+    client: &mut Client,
+    payload: &InventorySnapshotPayload,
+    id: &str,
+) {
+    write_snapshot(client, payload, id).await;
+    sync_session(&fixture.hub, client).await;
+}
+
+#[tokio::test]
+async fn only_a_confirmed_complete_service_and_task_list_advances_the_mark() {
+    let fixture = setup(Options::default()).await;
+    let baseline = fixture.hub.mark_baseline();
+    let mut client = fixture.dial(fixture.agent_id).await;
+
+    // The first claim is not confirmed yet: it may upsert, never prune, so it proves nothing.
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    assert_eq!(fixture.hub.current_mark(), None);
+
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    let mark = fixture
+        .hub
+        .current_mark()
+        .expect("a confirmed full list marks");
+    assert!(is_fresh(Some(&mark), baseline));
+
+    // A service-only list and a task-only list are each half the picture.
+    let after_full = fixture.hub.mark_baseline();
+    send_services(
+        &fixture,
+        &mut client,
+        "2026-01-01T00:03:00Z",
+        vec![versioned("svc-a", 3, "2026-01-01T00:03:00Z")],
+        "services-only",
+    )
+    .await;
+    let mut tasks_only = snapshot(&[InventoryKind::Task], "2026-01-01T00:04:00Z", true);
+    tasks_only.tasks = Some(Vec::new());
+    send(&fixture, &mut client, &tasks_only, "tasks-only").await;
+    assert!(
+        !is_fresh(fixture.hub.current_mark().as_ref(), after_full),
+        "a partial list advanced the mark"
+    );
+
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:05:00Z", 4),
+        "third",
+    )
+    .await;
+    assert!(is_fresh(fixture.hub.current_mark().as_ref(), after_full));
+}
+
+#[tokio::test]
+async fn losing_authority_clears_the_mark() {
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    assert!(fixture.hub.current_mark().is_some());
+
+    // Demoted: its own non-leader report ends its authority, and with it its marks.
+    let mut demoted = full("2026-01-01T00:03:00Z", 3);
+    demoted.is_leader = false;
+    send(&fixture, &mut client, &demoted, "demoted").await;
+    assert_eq!(fixture.hub.current_mark(), None);
+
+    // Back as leader and confirmed, then gone: the session's end clears it too.
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:04:00Z", 4),
+        "again-1",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:05:00Z", 5),
+        "again-2",
+    )
+    .await;
+    assert!(fixture.hub.current_mark().is_some());
+    drop(client);
+    wait_session_gone(&fixture.hub, fixture.agent_id).await;
+    assert_eq!(fixture.hub.current_mark(), None);
+}
+
+#[test]
+fn freshness_needs_a_mark_newer_than_the_baseline() {
+    use crate::hub::authority::InventoryMark;
+    let mark = InventoryMark {
+        session_id: "s".to_owned(),
+        seq: 5,
+    };
+    assert!(is_fresh(Some(&mark), 4));
+    assert!(!is_fresh(Some(&mark), 5));
+    assert!(!is_fresh(None, 0));
+}

@@ -34,6 +34,7 @@ mod bookkeeping;
 mod compose;
 mod evaluate;
 mod prune;
+mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
 mod tests;
@@ -62,6 +63,7 @@ use crate::audit::{Auditor, Trigger};
 use crate::db::repo::ops_history::{self, NewOpsRun, OpsRunError};
 use crate::dispatcher::{Caller, Origin};
 use crate::eventbus::{Bus, Event, EventType};
+use crate::hub::authority::InventoryReadiness;
 use crate::image::check::{publish_stale_image_checks, warn_unmatched_registry_hosts};
 use crate::inventory::consumers::SessionSource;
 
@@ -148,6 +150,9 @@ struct Inner {
     registry_hosts: Vec<String>,
     release_checker: Option<Arc<dyn ReleaseChecker>>,
     self_identity: SelfIdentity,
+    readiness: Option<Arc<dyn InventoryReadiness>>,
+    /// How long one agent service's gate waits: [`self_refresh::SELF_WAIT`] outside tests.
+    self_wait: std::time::Duration,
 }
 
 impl std::fmt::Debug for Runner {
@@ -190,6 +195,9 @@ pub struct RunnerParts {
     /// What the controller runs as, detected once at startup, so a digest refresh can find the
     /// controller's own service among its targets.
     pub self_identity: SelfIdentity,
+    /// The inventory readiness signal a gate on Runhold's own agents waits for; `None` never
+    /// proves one, so a run refreshes nothing after an agent service.
+    pub readiness: Option<Arc<dyn InventoryReadiness>>,
 }
 
 /// Who a run acts as (`runIdentity`).
@@ -240,8 +248,21 @@ impl Runner {
                 registry_hosts: parts.registry_hosts,
                 release_checker: parts.release_checker,
                 self_identity: parts.self_identity,
+                readiness: parts.readiness,
+                self_wait: self_refresh::SELF_WAIT,
             }),
         }
+    }
+
+    /// The runner with a gate that waits `wait` instead, so a test of a gate that never passes
+    /// ends at once; a paused clock cannot stand in, since it also expires the pool's timeouts.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_self_wait(mut self, wait: std::time::Duration) -> Self {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.self_wait = wait;
+        }
+        self
     }
 
     /// The database, for the target resolution beside the runner.
@@ -426,9 +447,10 @@ impl Runner {
         let work = async {
             if run.job.job_type == JobType::Prune {
                 let nodes = self.discover_prune_targets(run).await?;
-                Ok(self
+                let (targets, summary) = self
                     .evaluate_prune_targets(run, nodes, run.overrides())
-                    .await)
+                    .await;
+                Ok((targets, summary, Vec::new()))
             } else {
                 self.evaluate_refresh_targets(run).await
             }
@@ -440,7 +462,9 @@ impl Runner {
                 .await)
         } else {
             match work.await {
-                Ok((targets, summary)) => self.complete_run(run, targets, summary).await,
+                Ok((targets, summary, notes)) => {
+                    self.complete_run(run, targets, summary, notes).await
+                }
                 Err(cause) => Err(self.fail_run(run, cause).await),
             }
         };
@@ -461,6 +485,7 @@ impl Runner {
         run: &ActiveRun<'_>,
         targets: Vec<super::report::TargetResult>,
         summary: RunSummary,
+        notes: Vec<String>,
     ) -> Result<RunReport, RunError> {
         let status = super::report::run_status(&summary);
         let ended = self.inner.clock.now();
@@ -470,7 +495,7 @@ impl Runner {
         if run.options.persist
             && !cancelled
             && let Err(error) = self
-                .finish_run(run.run_id, status, ended, &summary, Some(&targets))
+                .finish_run(run.run_id, status, ended, &summary, &notes, Some(&targets))
                 .await
         {
             tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
@@ -495,6 +520,7 @@ impl Runner {
             ended: GoTime::utc(ended),
             summary,
             targets,
+            notes,
             skip_reason: String::new(),
             prune_policy: (run.job.job_type == JobType::Prune)
                 .then(|| PrunePolicySummary::new(&run.job.prune_policy)),
@@ -586,6 +612,7 @@ fn running_report(
         ended: GoTime::default(),
         summary: RunSummary::default(),
         targets: Vec::new(),
+        notes: Vec::new(),
         skip_reason: String::new(),
         prune_policy: None,
         notify: job.notify.clone(),

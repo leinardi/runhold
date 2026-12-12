@@ -470,5 +470,6 @@ pub(crate) fn runner_parts(
         registry_hosts: Vec::new(),
         release_checker: None,
         self_identity: runhold_protocol::selfid::SelfIdentity::Native,
+        readiness: None,
     }
 }

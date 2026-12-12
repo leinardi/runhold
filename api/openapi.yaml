@@ -2720,6 +2720,14 @@ components:
           description: Only populated on the single-run detail endpoint, never in list responses.
           items:
             $ref: "#/components/schemas/TargetResult"
+        notes:
+          type: array
+          description: >
+            What the run could not establish and an operator should know, such as Runhold's own
+            services not all being identified, so their ordering covered only those it could
+            name. Absent when there is nothing to say.
+          items:
+            type: string
         prunePolicy:
           oneOf:
             - $ref: "#/components/schemas/PrunePolicy"

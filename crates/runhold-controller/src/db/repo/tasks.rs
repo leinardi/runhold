@@ -91,6 +91,30 @@ pub async fn list_tasks(db: impl SqliteExecutor<'_>) -> Result<Vec<Task>, sqlx::
     .await
 }
 
+/// The tasks of `service_id` that run and are meant to (current and desired state `running`), by
+/// task ID: what a rollout gate counts as the service's current replicas.
+///
+/// # Errors
+///
+/// What SQLite answers.
+pub async fn list_running_tasks_by_service(
+    db: impl SqliteExecutor<'_>,
+    service_id: &str,
+) -> Result<Vec<Task>, sqlx::Error> {
+    sqlx::query_as!(
+        Task,
+        r#"SELECT id AS "id!", task_id, service_id, node_id, agent_id, slot, image_ref,
+                  image_digest, current_state, desired_state, error, exit_code, container_id,
+                  collected_at, created_at, started_at, finished_at, version
+           FROM tasks
+           WHERE service_id = ? AND current_state = 'running' AND desired_state = 'running'
+           ORDER BY task_id"#,
+        service_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The latest task of each slot of one service (`ListCurrentTasksByService`): per slot (a global
 /// service's task is its own slot) the task not shutting down first, then the latest collected;
 /// by slot, slotless last, then task ID.

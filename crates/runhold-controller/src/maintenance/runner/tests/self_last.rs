@@ -1,0 +1,307 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! A digest refresh that includes Runhold's own Swarm services (maintenance.md §10.14): they
+//! go last, an agent service gates the controller's, and an incomplete resolution is noted on
+//! the report.
+
+use std::sync::Arc;
+
+use runhold_protocol::selfid::SelfIdentity;
+use service_kit::tokio_util::sync::CancellationToken;
+
+use super::*;
+use crate::dispatcher::DispatchError;
+use crate::hub::authority::{InventoryMark, InventoryReadiness};
+use crate::maintenance::report::{RESULT_SKIPPED, RESULT_UPDATED, StoredSummary};
+use crate::maintenance::testing::{seed_task, success};
+
+const AGENT_CONTAINER: &str = "a000000000000000000000000000000000000000000000000000000000000001";
+const CONTROLLER_CONTAINER: &str =
+    "c000000000000000000000000000000000000000000000000000000000000002";
+
+/// A readiness signal that has always just published a complete inventory.
+struct AlwaysFresh;
+
+impl InventoryReadiness for AlwaysFresh {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        Some(InventoryMark {
+            session_id: "session-1".to_owned(),
+            seq: 2,
+        })
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+}
+
+/// A scheduled run that applies.
+fn applying() -> RunOptions {
+    RunOptions {
+        trigger: Trigger::Schedule,
+        actor: "scheduler".to_owned(),
+        dry_run: false,
+        persist: true,
+        override_protect: false,
+        caller: Caller::from_identity(None, ""),
+        cancel: CancellationToken::new(),
+    }
+}
+
+/// An app service named to sort after Runhold's, Runhold's agent service with `agent-1` in its
+/// one task, and the controller's service, the controller in its task.
+async fn seed_runhold(db: &SqlitePool) {
+    seed_service(db, "zeta-app", Some("agent-1"), None).await;
+    seed_service(db, "runhold_agent", Some("agent-1"), None).await;
+    seed_service(db, "runhold_controller", Some("agent-1"), None).await;
+    sqlx::query("UPDATE services SET replicas_desired = 1, version = 10")
+        .execute(db)
+        .await
+        .expect("set the replicas");
+    sqlx::query("UPDATE agents SET self_identity = ? WHERE agent_id = 'agent-1'")
+        .bind(format!("container:{AGENT_CONTAINER}"))
+        .execute(db)
+        .await
+        .expect("set the agent's identity");
+    seed_node(db, "node-1", Some(("agent-1", "online")), None).await;
+    for (container, service) in [
+        (AGENT_CONTAINER, "runhold_agent"),
+        (CONTROLLER_CONTAINER, "runhold_controller"),
+    ] {
+        seed_container(
+            db,
+            container,
+            Seeded {
+                image: "nginx:latest",
+                swarm_service: service,
+                node: "node-1",
+                ..Seeded::default()
+            },
+        )
+        .await;
+    }
+    seed_task(db, "t-agent", "runhold_agent", "node-1", "running").await;
+    sqlx::query("UPDATE tasks SET image_digest = 'sha256:old', container_id = ?, version = 3")
+        .bind(AGENT_CONTAINER)
+        .execute(db)
+        .await
+        .expect("place the agent in its task");
+}
+
+/// A runner over `db` that knows the controller runs in its container.
+fn self_aware(db: &SqlitePool, checker: FakeChecker, dispatch: Arc<dyn Dispatch>) -> Runner {
+    let mut parts = runner_parts(db, Arc::new(checker), dispatch, test_jobs(|_| {}));
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(AlwaysFresh));
+    Runner::new(parts)
+}
+
+fn stale(ids: &[&'static str]) -> FakeChecker {
+    FakeChecker::answering(
+        ids.iter()
+            .map(|id| (*id, check(STATE_UPDATE_AVAILABLE, "sha256:new"))),
+    )
+}
+
+/// Runhold goes last, whatever its names sort as and however many targets run at once: the app
+/// first, then the controller once the already-current agent has proved itself.
+#[tokio::test]
+async fn runhold_s_own_services_are_refreshed_last() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let report = self_aware(
+        &db,
+        stale(&["zeta-app", "runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let sent: Vec<String> = dispatch
+        .sent()
+        .into_iter()
+        .map(|sent| sent.target_id)
+        .collect();
+    assert_eq!(sent, ["zeta-app", "runhold_controller"]);
+    let lines: Vec<(&str, &str)> = report
+        .targets
+        .iter()
+        .map(|line| (line.target_id.as_str(), line.result.as_str()))
+        .collect();
+    assert_eq!(
+        lines.last(),
+        Some(&("runhold_controller", RESULT_UPDATED)),
+        "{lines:?}"
+    );
+    assert!(report.notes.is_empty(), "{:?}", report.notes);
+}
+
+/// An agent refresh that cannot be accounted for blocks the controller's: its line is skipped,
+/// naming the agent refresh, and nothing is sent to it.
+#[tokio::test]
+async fn a_failed_agent_gate_skips_the_controller() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::answering(|options| {
+        if options.target_id == "runhold_agent" {
+            Err(DispatchError::AgentTimeout)
+        } else {
+            Ok(success(None))
+        }
+    }));
+    let report = self_aware(
+        &db,
+        stale(&["zeta-app", "runhold_agent", "runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let sent: Vec<String> = dispatch
+        .sent()
+        .into_iter()
+        .map(|sent| sent.target_id)
+        .collect();
+    assert_eq!(sent, ["zeta-app", "runhold_agent"]);
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED);
+    assert!(
+        controller.detail.contains("runhold_agent"),
+        "{}",
+        controller.detail
+    );
+    let agent = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_agent")
+        .expect("the agent's line");
+    assert!(
+        agent.detail.contains("controller was not refreshed"),
+        "{}",
+        agent.detail
+    );
+}
+
+/// An agent service the job's selector leaves out is not refreshed, but its rollout still gates
+/// the controller's: one under way keeps the controller from being sent until the wait runs out.
+#[tokio::test]
+async fn an_agent_service_the_selector_excludes_still_gates_the_controller() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    sqlx::query(
+        "UPDATE services SET labels = '{\"runhold.scope\":\"skip\"}', update_state = 'updating' \
+         WHERE service_id = 'runhold_agent'",
+    )
+    .execute(&db)
+    .await
+    .expect("exclude the agent service");
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["zeta-app", "runhold_agent", "runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|config| {
+            config.digest_refresh.targets.swarm_services.exclude_labels =
+                std::collections::BTreeMap::from([("runhold.scope".to_owned(), "skip".to_owned())]);
+        }),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(AlwaysFresh));
+    // The agent service never settles here, so the gate's wait is cut to nothing.
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    let sent: Vec<String> = dispatch
+        .sent()
+        .into_iter()
+        .map(|sent| sent.target_id)
+        .collect();
+    assert_eq!(sent, ["zeta-app"]);
+    assert!(
+        report
+            .targets
+            .iter()
+            .all(|line| line.target_id != "runhold_agent"),
+        "an excluded service has no line of its own"
+    );
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED);
+    assert!(
+        controller.detail.contains("not proven within"),
+        "{}",
+        controller.detail
+    );
+    let skips: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM audit_events WHERE action = 'refresh.skipped' \
+         AND target_id = 'runhold_controller' AND outcome LIKE '%self-gate-unproven%'",
+    )
+    .fetch_one(&db)
+    .await
+    .expect("count the skip rows");
+    assert_eq!(skips, 1, "the blocked line records its skip");
+}
+
+/// An agent that never said what it runs as leaves the ordering incomplete, and the report, the
+/// stored run and its API answer all say so.
+#[tokio::test]
+async fn an_incomplete_resolution_is_noted_on_the_run() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    crate::maintenance::testing::seed_agent(&db, "agent-old", "online").await;
+    sqlx::query("UPDATE agents SET self_identity = NULL WHERE agent_id = 'agent-old'")
+        .execute(&db)
+        .await
+        .expect("forget the identity");
+    let report = self_aware(
+        &db,
+        FakeChecker::default(),
+        Arc::new(FakeDispatch::succeeding()),
+    )
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    assert!(
+        report.notes.iter().any(|note| note.contains("agent-old")),
+        "{:?}",
+        report.notes
+    );
+    let row = ops_history::get_ops_run_by_run_id(&db, &report.run_id)
+        .await
+        .expect("a query")
+        .expect("the row");
+    let stored: StoredSummary =
+        serde_json::from_str(row.summary_json.as_deref().expect("a summary")).expect("its JSON");
+    assert_eq!(stored.notes, report.notes);
+}

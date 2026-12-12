@@ -49,7 +49,9 @@ use crate::dispatcher::Caller;
 use crate::http::body::{self, json};
 use crate::maintenance::jobs::JobDefinition;
 use crate::maintenance::model::JobType;
-use crate::maintenance::report::{PrunePolicySummary, RunReport, RunSummary, TargetResult};
+use crate::maintenance::report::{
+    PrunePolicySummary, RunReport, RunSummary, StoredSummary, TargetResult,
+};
 use crate::maintenance::runner::{RunError, RunOptions, Runner};
 use crate::maintenance::scheduler::Scheduler;
 use crate::maintenance::targets::{JobTargets, TargetsError};
@@ -203,6 +205,8 @@ struct RunJson {
     summary: Option<RunSummary>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     targets: Vec<TargetResult>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     prune_policy: Option<PrunePolicySummary>,
 }
@@ -508,17 +512,20 @@ fn report_json(report: RunReport) -> RunJson {
         },
         summary: Some(report.summary),
         targets: report.targets,
+        notes: report.notes,
         prune_policy: report.prune_policy,
     }
 }
 
 /// A stored run as the API writes it (`opsHistoryToJSON`); its lines only when asked for.
 fn run_json(row: &OpsRun, with_targets: bool) -> Result<RunJson, DecodeError> {
-    let summary = match row.summary_json.as_deref() {
+    // The counts and the run's notes share the column (`StoredSummary`).
+    let (summary, notes) = match row.summary_json.as_deref() {
         Some(text) if !text.is_empty() => {
-            Some(serde_json::from_str(text).map_err(DecodeError::Summary)?)
+            let stored: StoredSummary = serde_json::from_str(text).map_err(DecodeError::Summary)?;
+            (Some(stored.summary), stored.notes)
         }
-        _ => None,
+        _ => (None, Vec::new()),
     };
     let targets = match row.detail_json.as_deref() {
         Some(text) if with_targets && !text.is_empty() => {
@@ -540,6 +547,7 @@ fn run_json(row: &OpsRun, with_targets: bool) -> Result<RunJson, DecodeError> {
         ended_at: row.ended_at.map(stamp::rfc3339),
         summary,
         targets,
+        notes,
         prune_policy: None,
     })
 }

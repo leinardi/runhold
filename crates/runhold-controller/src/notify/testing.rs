@@ -306,6 +306,7 @@ pub(crate) fn report(
         ended: GoTime::default(),
         summary,
         targets: Vec::<TargetResult>::new(),
+        notes: Vec::new(),
         skip_reason: String::new(),
         prune_policy: None,
         notify,

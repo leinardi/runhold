@@ -4991,6 +4991,8 @@ export interface components {
             summary?: components["schemas"]["RunSummary"];
             /** @description Only populated on the single-run detail endpoint, never in list responses. */
             targets?: components["schemas"]["TargetResult"][];
+            /** @description What the run could not establish and an operator should know, such as Runhold's own services not all being identified, so their ordering covered only those it could name. Absent when there is nothing to say. */
+            notes?: string[];
             /** @description Only populated on the live report returned by a manual dry-run trigger of the prune job — not persisted, so GetRun/ListRuns never include it. */
             prunePolicy?: components["schemas"]["PrunePolicy"] | null;
         };
