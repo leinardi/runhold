@@ -22,7 +22,7 @@
 
 use sqlx::SqlitePool;
 
-use super::{UpsertTask, upsert_task_rows};
+use super::{UpsertTask, prune_unfinished_tasks_not_in, upsert_task_rows};
 use crate::db::testing::memory;
 
 /// The source of the queries, so the plan test explains the very SQL
@@ -219,5 +219,82 @@ async fn list_recent_tasks_by_service_sorts_without_the_index() {
     assert!(
         plan.contains("TEMP B-TREE"),
         "without the index the plan should sort in a temp b-tree: {plan}"
+    );
+}
+
+async fn task_ids(db: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar("SELECT task_id FROM tasks ORDER BY task_id")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+async fn tombstoned_tasks(db: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT resource_id FROM resource_tombstones WHERE kind = 'task' ORDER BY resource_id",
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn prune_unfinished_tasks_not_in_removes_only_rows_the_list_version_proves_gone() {
+    let db = memory().await;
+    let at = "2026-01-01T00:00:00Z";
+    for row in [
+        write("task-listed", "running", "running", 9, at),
+        write("task-gone", "running", "running", 3, at),
+        write("task-gone-pending", "pending", "running", 4, at),
+        write("task-newer-than-list", "running", "running", 12, at),
+        write("task-same-version", "running", "running", 9, at),
+        write("task-unversioned", "running", "running", 0, at),
+        write("task-finished", "shutdown", "shutdown", 3, at),
+    ] {
+        upsert_task_rows(&db, &row).await.unwrap();
+    }
+
+    let mut removed = prune_unfinished_tasks_not_in(&db, &["task-listed".to_owned()], 9)
+        .await
+        .unwrap();
+
+    removed.sort();
+    assert_eq!(removed, ["task-gone", "task-gone-pending"]);
+    assert_eq!(
+        task_ids(&db).await,
+        [
+            "task-finished",
+            "task-listed",
+            "task-newer-than-list",
+            "task-same-version",
+            "task-unversioned"
+        ],
+        "finished history, and any task the list's version does not prove gone, must stay"
+    );
+    assert_eq!(
+        tombstoned_tasks(&db).await,
+        ["task-gone", "task-gone-pending"],
+        "every removed task is tombstoned with it"
+    );
+}
+
+#[tokio::test]
+async fn prune_unfinished_tasks_not_in_lifts_the_tombstone_of_a_listed_task() {
+    let db = memory().await;
+    upsert_task_rows(
+        &db,
+        &write("task-a", "running", "running", 3, "2026-01-01T00:00:00Z"),
+    )
+    .await
+    .unwrap();
+    prune_unfinished_tasks_not_in(&db, &[], 5).await.unwrap();
+    assert_eq!(tombstoned_tasks(&db).await, ["task-a"], "precondition");
+
+    prune_unfinished_tasks_not_in(&db, &["task-a".to_owned()], 6)
+        .await
+        .unwrap();
+    assert!(
+        tombstoned_tasks(&db).await.is_empty(),
+        "a confirmed leader list holding the task says it exists"
     );
 }

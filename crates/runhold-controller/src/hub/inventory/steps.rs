@@ -48,7 +48,7 @@ impl Hub {
         // Decided before any step runs, as Go's step builder did.
         let authority = Self::cluster_wide_authority_scope(snapshot);
 
-        let replicas_before = self.capture_service_replica_snapshot(payload).await?;
+        let replicas_before = self.capture_service_replica_snapshot(snapshot).await?;
 
         for record in payload.nodes.iter().flatten() {
             self.upsert_node(record).await?;
@@ -213,12 +213,24 @@ impl Hub {
 
     /// Each listed service's stored row before this snapshot's tasks are written
     /// (`captureServiceReplicaSnapshot`), for [`Self::publish_task_driven_service_replica_changes`].
-    /// Nothing when the snapshot carries no tasks, since then no count can change.
+    /// Every stored service when the task list may prune: the prune can take the last running task
+    /// of a service the payload does not list, and an empty list can take a service's last one.
+    /// Otherwise nothing when the snapshot carries no tasks, since then no count can change.
     async fn capture_service_replica_snapshot(
         &self,
-        payload: &InventorySnapshotPayload,
+        snapshot: &Snapshot,
     ) -> Result<BTreeMap<String, Service>, InventoryError> {
+        let payload = &snapshot.payload;
         let mut before = BTreeMap::new();
+        if snapshot.prunes(&InventoryKind::Task) {
+            let stored = services::list_services(self.db())
+                .await
+                .map_err(InventoryError::db("list services for replica snapshot"))?;
+            for service in stored {
+                before.insert(service.service_id.clone(), service);
+            }
+            return Ok(before);
+        }
         if payload.tasks.as_ref().is_none_or(Vec::is_empty) {
             return Ok(before);
         }

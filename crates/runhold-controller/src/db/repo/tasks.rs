@@ -24,7 +24,10 @@
 
 use std::collections::HashMap;
 
-use sqlx::SqliteExecutor;
+use sqlx::{SqliteExecutor, SqlitePool};
+
+use super::id_list;
+use super::resource_tombstones::{self, Candidate};
 
 #[cfg(test)]
 mod tests;
@@ -482,4 +485,62 @@ pub async fn delete_stale_tasks(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Removes and tombstones, in one transaction, the unfinished tasks (any state but `complete`,
+/// `failed`, `shutdown`, `rejected`, `orphaned` and `remove`) that `keep` omits and whose
+/// Swarm version is below `listed_version`, and lifts the tombstone of every task `keep` lists,
+/// returning the IDs removed. Tasks are cluster-wide, so this is not scoped by agent: the caller
+/// passes only a confirmed leader's complete task list and the highest Swarm version in it.
+///
+/// Swarm drops a task from its list once the task falls out of its history, and an upsert alone
+/// never notices: a task whose last state change the controller missed (a controller or agent
+/// restart in between) would stay running for good and be counted as a replica. A finished task
+/// is history, kept past Swarm's own until [`delete_stale_tasks`] ages it out.
+///
+/// An omission alone proves nothing: another manager may already have reported a task created
+/// after this list was taken, and the list may have waited behind others before it was applied.
+/// Swarm's versions settle it without any clock: every object's version is the index of the one
+/// cluster-wide store at its last change, and one list is read from one view of that store. A
+/// list holding a task at a higher version was read after the omitted task's last change, so the
+/// task would be in it unless Swarm had dropped it. A task with no version (0) is never removed.
+/// The tombstone keeps a follower's delayed list from inserting it back, and a confirmed leader
+/// list that still holds a task is Swarm's word that it exists, so its tombstone is lifted.
+///
+/// # Errors
+///
+/// What SQLite answers; on any error nothing is deleted.
+pub async fn prune_unfinished_tasks_not_in(
+    pool: &SqlitePool,
+    keep: &[String],
+    listed_version: i64,
+) -> Result<Vec<String>, sqlx::Error> {
+    let keep = id_list(keep)?;
+    let mut tx = pool.begin().await?;
+    resource_tombstones::lift_tombstones(&mut tx, "task", &keep).await?;
+    let gone = sqlx::query_as!(
+        Candidate,
+        r#"SELECT task_id AS "id!", version, collected_at FROM tasks
+           WHERE current_state NOT IN
+                 ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
+             AND task_id NOT IN (SELECT value FROM json_each(?))
+             AND version > 0 AND version < ?"#,
+        keep,
+        listed_version,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let removed: Vec<String> = gone.iter().map(|candidate| candidate.id.clone()).collect();
+    if !gone.is_empty() {
+        let ids = resource_tombstones::candidate_ids(&gone)?;
+        sqlx::query!(
+            "DELETE FROM tasks WHERE task_id IN (SELECT value FROM json_each(?))",
+            ids,
+        )
+        .execute(&mut *tx)
+        .await?;
+        resource_tombstones::tombstone_all(&mut tx, "task", gone).await?;
+    }
+    tx.commit().await?;
+    Ok(removed)
 }

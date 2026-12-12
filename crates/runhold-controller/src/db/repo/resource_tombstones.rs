@@ -30,7 +30,7 @@ use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 /// known values, kept for forensics only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceTombstone {
-    /// `service`, `config`, `secret` or `network`.
+    /// `service`, `config`, `secret`, `network` or `task`.
     pub kind: String,
     /// The resource's ID.
     pub resource_id: String,
@@ -212,6 +212,25 @@ pub(crate) async fn tombstone_all(
         )
         .await?;
     }
+    Ok(())
+}
+
+/// Lifts the tombstones of `kind` for every ID in `ids`, a `json_each` list, inside the caller's
+/// transaction: for a kind whose authoritative list can say an ID exists again after a wrong
+/// prune, which only tasks need.
+pub(crate) async fn lift_tombstones(
+    conn: &mut SqliteConnection,
+    kind: &str,
+    ids: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM resource_tombstones
+         WHERE kind = ? AND resource_id IN (SELECT value FROM json_each(?))",
+        kind,
+        ids,
+    )
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
