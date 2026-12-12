@@ -119,6 +119,20 @@ pub(super) fn refreshed(digest: &str) -> ComposeRefreshResult {
     }
 }
 
+/// The agent's own container, a full ID as the kernel names it.
+const AGENT_CONTAINER: &str = "a9e1000000000000000000000000000000000000000000000000000000000001";
+
+/// The Compose agent running as a second instance of the workload it would refresh.
+async fn run_the_agent_in_the_workload(db: &SqlitePool) {
+    compose::seed_instance(db, AGENT_CONTAINER, "running", IMAGE).await;
+    sqlx::query("UPDATE agents SET self_identity = ? WHERE agent_id = ?")
+        .bind(format!("container:{AGENT_CONTAINER}"))
+        .bind(AGENT)
+        .execute(db)
+        .await
+        .expect("name the agent's container");
+}
+
 /// The Compose agent as a build that predates `selfIdentity` leaves it.
 async fn forget_self_identity(db: &SqlitePool) {
     sqlx::query("UPDATE agents SET self_identity = NULL WHERE agent_id = ?")
@@ -211,6 +225,11 @@ async fn each_condition_decides_a_compose_target() {
             detail: "forced-termination",
             dispatched: true,
             ..Case::new("an outcome nobody can account for", "failed")
+        },
+        Case {
+            arrange: Some(|db| Box::pin(run_the_agent_in_the_workload(db))),
+            detail: "runs Runhold itself",
+            ..Case::new("a workload the agent itself runs in", "skipped")
         },
         Case {
             arrange: Some(|db| Box::pin(forget_self_identity(db))),

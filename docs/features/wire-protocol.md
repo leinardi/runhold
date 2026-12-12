@@ -845,7 +845,7 @@ those record different audit results while only the second quarantines the targe
 
 `determination` is one of `refreshed`, `unchanged`, `mixed`, `unevaluated`, `unauthorized-change`,
 `unknown` or `refused`; a refusal also carries `refusal` (the preflight's reason) and `detail`.
-The refusal `self_refresh` means one of the target's live containers is the agent's own, or the
+The refusal `self-refresh` means one of the target's live containers is the agent's own, or the
 agent runs in a container it could not identify: no refresh may replace the agent running it.
 `cause` is the closed vocabulary of why. `digest` is the digest *observed* afterwards — history is
 written from it, never from the digest the controller expected — and is empty when the instances do

@@ -557,6 +557,7 @@ fn services(
         body::DEADLINE,
     );
     let planner = runner.clone();
+    let self_identity = runner.self_identity().clone();
     // Taken here, as Go's newControllerStatus does: the moment the controller became able to
     // serve, which is what an uptime read off the status endpoint should mean.
     let controller_status = api::controller_status::Handler::new(
@@ -608,7 +609,9 @@ fn services(
             Some(Arc::new(hub.clone())),
             Arc::clone(clock),
         )
-        .with_refresh(dispatcher.clone(), refresher.clone()),
+        .with_refresh(dispatcher.clone(), refresher.clone())
+        .with_self_identity(self_identity)
+        .with_auditor(auditor.clone()),
         tasks: api::tasks::Handler::new(database.clone()),
         services: api::services::Handler::new(
             database.clone(),

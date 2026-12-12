@@ -51,6 +51,7 @@ use sqlx::SqlitePool;
 
 pub(crate) use self::evaluate::evaluation_line;
 pub use self::prune::NodePruneError;
+pub(crate) use self::skip_audit::ACTION_REFRESH_SKIPPED;
 use super::jobs::JobDefinition;
 use super::lock::{HolderInfo, LockManager};
 use super::model::JobType;
@@ -260,6 +261,12 @@ impl Runner {
             &self.inner.self_identity,
         )
         .await
+    }
+
+    /// What the controller runs as, detected at startup.
+    #[must_use]
+    pub fn self_identity(&self) -> &SelfIdentity {
+        &self.inner.self_identity
     }
 
     /// The configured jobs, by name (`Jobs`).

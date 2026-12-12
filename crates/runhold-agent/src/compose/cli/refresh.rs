@@ -38,6 +38,7 @@ use super::preflight::{
 use super::quiescence::Quiescence;
 use super::refusal::{Error, Reason, quoted, refuse, short};
 use super::resources::IDENTITY_FIELD_SEPARATOR;
+use crate::compose::probe::Environment;
 
 /// The outermost deadline the agent itself enforces on one refresh (`AgentBudget`).
 ///
@@ -218,8 +219,42 @@ async fn admit(cx: &CallContext, request: &Request) -> Result<(Admission, Before
         &facts,
     )
     .await?;
+    refuse_self(&request.options.environment, &admission)?;
     let before = freeze(&cx, request, &admission).await?;
     Ok((admission, before))
+}
+
+/// Refuses a refresh that could replace the agent running it (maintenance.md §10.14): `up` would
+/// stop this process halfway through the operation it is carrying out, and nothing would be
+/// left to report the outcome, so the target would be quarantined by a refresh that may have
+/// worked. Checked after the preflight froze the instances and before anything is pulled; the
+/// re-check before the command refuses if that set changes. A containerized agent that could not
+/// name its container cannot show the set excludes it, so it refuses too.
+pub(super) fn refuse_self(environment: &Environment, admission: &Admission) -> Result<(), Error> {
+    let own = environment.container_id.as_str();
+    if environment.containerized && own.is_empty() {
+        return Err(refuse(
+            Reason::SelfRefresh,
+            "the agent runs in a container it could not identify, so it cannot show this \
+             refresh would not replace it"
+                .to_owned(),
+        )
+        .into());
+    }
+    let is_own = |id: &String| {
+        !own.is_empty() && !id.is_empty() && (own.starts_with(id.as_str()) || id.starts_with(own))
+    };
+    if admission.container_ids.iter().any(is_own) {
+        return Err(refuse(
+            Reason::SelfRefresh,
+            format!(
+                "container {} is this agent's own; a refresh must not replace the agent running it",
+                short(own)
+            ),
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// Takes the before-image the postcondition is judged against, re-running the declared-resource

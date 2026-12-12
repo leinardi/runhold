@@ -499,6 +499,10 @@ These are still quarantined, by design:
 - a Swarm refresh whose fresh inventory does not arrive within the reconciliation window;
 - an intent written by a controller older than this change, which carries no requested digest.
 
+A controller that runs in a container it could not identify cannot name its own Compose
+container, so a Compose refresh of it is not refused; the run's notes say the resolution was
+incomplete.
+
 #### Self identity
 
 Each agent tells the controller what it runs as, in its `hello` and in every heartbeat's report
@@ -520,9 +524,11 @@ was resolved, and the report says so.
 #### Compose self-exclusion
 
 No Compose refresh may replace the agent running it. The agent enforces this itself: before it
-pulls anything, it refuses a refresh (code `self_refresh`) when one of the target's live containers
+pulls anything, it refuses a refresh (code `self-refresh`) when one of the target's live containers
 is its own, or when it runs in a container it could not identify. The controller skips a target it
-already knows holds an agent, with the same reason and a skip audit row, before dispatching.
+already knows holds a Runhold process, with the same reason and a skip audit row, before
+dispatching; the workload refresh route records the same row and answers `409` with the code
+`self_refresh`.
 
 The controller also never sends a Compose refresh to an agent whose identity is `unknown`: such an
 agent predates the refusal above, so the target is skipped with "agent too old to prove it is not

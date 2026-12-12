@@ -127,7 +127,7 @@ Decided (v0.6):
   §3.2](environments.md#32-docker-compose).
 - **A refresh never replaces the agent running it.** The agent refuses a refresh whose target
   holds its own container, or any Compose refresh while it runs in a container it could not identify
-  (`self_refresh`). Update an agent deployed with Compose through its own IaC.
+  (`self-refresh`). Update an agent deployed with Compose through its own IaC.
 - **A Compose refresh cannot be pinned to a digest.** `compose pull` and `up` resolve the tag
   when they run, so the digest the controller checked is not necessarily the one that lands; the
   outcome records the digest observed afterwards. For the same reason an interrupted digest refresh

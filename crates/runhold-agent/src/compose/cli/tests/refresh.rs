@@ -30,12 +30,16 @@ use std::time::Duration;
 use runhold_docker::{CallContext, ContainerHealth, ContainerInfo, NetworkInfo, VolumeInfo};
 use runhold_protocol::labels::compose;
 
+use super::super::preflight::Admission;
+use super::super::refresh::refuse_self;
+use super::super::refusal::Error;
 use super::super::{
     AGENT_BUDGET, Answer, AuditResult, CLI_BUDGET, Cause, Determination, Escalation, Facts,
     FailureKind, Gate, HistoryOutcome, Node, Outcome, Quiescence, REAP_WAIT, Reason, Request,
     TERMINATE_GRACE, Timings, refresh,
 };
 use super::{THE_HASH, World, labels, spawning, text};
+use crate::compose::probe::Environment;
 use crate::engine::Failure;
 
 /// The digest the instances run before the command (`digestOld`).
@@ -638,6 +642,76 @@ async fn refresh_refuses_an_unreadable_digest_before_running() {
         "a refusal quarantined the target"
     );
     assert!(!probe.ran(), "the command ran with no digest to compare");
+}
+
+/// A refresh whose instances include the agent's own container is refused before anything is
+/// pulled: `up` would stop the process carrying the refresh out, and the target would be
+/// quarantined for an outcome nobody was left to report. The environment names the container
+/// without the containerized flag only so the path proof, which needs mounts, stays out of the
+/// way; [`refuse_self`] reads the ID either way.
+#[tokio::test]
+async fn refresh_refuses_to_replace_the_agent_running_it() {
+    let _spawning = spawning().await;
+    let mut setup = Setup::new(World::new());
+    let own = setup.world.container_mut(0).container_id.clone();
+    setup.world.environment = Environment {
+        container_id: own,
+        ..Environment::default()
+    };
+    let (request, probe) = setup.request();
+
+    let outcome = run(request).await;
+
+    assert_eq!(outcome.refusal, Some(Reason::SelfRefresh));
+    assert!(
+        !outcome.state.quarantine,
+        "a refusal quarantined the target"
+    );
+    assert!(
+        !probe.ran(),
+        "the command ran against the agent's own container"
+    );
+}
+
+#[test]
+fn refuse_self_needs_the_agents_container_to_be_named() {
+    let own = "3f2b1c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809";
+    let admission = Admission {
+        container_ids: vec!["aaaa".to_owned(), own[..12].to_owned()],
+        ..Admission::default()
+    };
+    let refused = |environment: &Environment| match refuse_self(environment, &admission) {
+        Err(Error::Refused(refusal)) => Some(refusal.reason()),
+        Err(Error::Failed(text)) => panic!("not a refusal: {text}"),
+        Ok(()) => None,
+    };
+    // Its own container among the instances, by full ID or the short one inventory may carry.
+    assert_eq!(
+        refused(&Environment {
+            containerized: true,
+            container_id: own.to_owned(),
+            ..Environment::default()
+        }),
+        Some(Reason::SelfRefresh)
+    );
+    // In a container it could not name: nothing shows the set excludes it.
+    assert_eq!(
+        refused(&Environment {
+            containerized: true,
+            ..Environment::default()
+        }),
+        Some(Reason::SelfRefresh)
+    );
+    // Another container, or a native agent: nothing to refuse.
+    assert_eq!(
+        refused(&Environment {
+            containerized: true,
+            container_id: "b".repeat(64),
+            ..Environment::default()
+        }),
+        None
+    );
+    assert_eq!(refused(&Environment::default()), None);
 }
 
 /// Go: `TestRefreshRefusesAVolumeItCannotTellApartFromAReplacement`

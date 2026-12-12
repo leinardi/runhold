@@ -56,6 +56,10 @@ use crate::maintenance::report::{
 use crate::maintenance::scan::{ComposeTarget, compose_targets, node_of};
 use crate::maintenance::self_targets::SelfTargets;
 
+/// Why a Compose target that holds a Runhold process is passed over (maintenance.md §10.14).
+pub(crate) const SELF_REFRESH_DETAIL: &str = "skipped: this workload runs Runhold itself, and a refresh must not replace the process \
+     carrying it out";
+
 /// Everything the Compose half reads, once per run rather than per target (`composeInputs`).
 struct Inputs<'run> {
     containers: Vec<Container>,
@@ -200,6 +204,20 @@ impl Runner {
         inputs: &Inputs<'_>,
         target: &ComposeTarget<'_>,
     ) -> Result<Facts, (String, ReasonPhase, ReasonSlug)> {
+        // Refreshing a container that holds Runhold would stop the process carrying the run or
+        // the refresh out; the agent refuses it too, this says so without dispatching.
+        if inputs.self_targets.holds_compose_self(
+            target
+                .instances
+                .iter()
+                .map(|cont| cont.container_id.as_str()),
+        ) {
+            return Err((
+                SELF_REFRESH_DETAIL.to_owned(),
+                ReasonPhase::Preflight,
+                ReasonSlug::SelfRefresh,
+            ));
+        }
         if target.mixed {
             return Err((
                 "skipped: the instances run different images; there is no single digest to \

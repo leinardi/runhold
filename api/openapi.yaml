@@ -5057,7 +5057,10 @@ paths:
           description: >
             The refresh cannot run: the workload's instances disagree about their image, its node's
             agent is offline or cannot refresh the project, another operation holds the target, or
-            an unresolved earlier outcome has quarantined it.
+            an unresolved earlier outcome has quarantined it. The code `self_refresh` refuses a
+            workload that runs Runhold itself (the controller or an agent), or one whose agent is
+            too old to say what it runs as; that refusal is recorded as a `refresh.skipped` audit
+            event.
           content:
             application/json:
               schema:

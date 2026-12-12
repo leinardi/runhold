@@ -37,7 +37,9 @@ use serde::Serialize;
 
 use super::Handler;
 use crate::api::common::{self, Response};
-use crate::audit::TargetType;
+use crate::audit::{
+    AuditResult, Event as AuditEvent, Outcome, ReasonOutcome, ReasonPhase, ReasonSlug, TargetType,
+};
 use crate::auth::identity::Identity;
 use crate::compose_plan;
 use crate::db::repo::containers::Container;
@@ -47,6 +49,8 @@ use crate::dispatcher::{
 use crate::inventory::workload_id::{self, WorkloadId};
 use crate::maintenance::model::{ComposeSettlement, DispatchRecord, TargetRef, compose_outcome_of};
 use crate::maintenance::refresh::Refresher;
+use crate::maintenance::runner::ACTION_REFRESH_SKIPPED;
+use crate::maintenance::self_targets;
 use crate::projections::workloads::Snapshot;
 
 #[cfg(test)]
@@ -92,6 +96,8 @@ struct Plan {
     command: Vec<String>,
     /// One instance the refresh covers, which the re-check after it is built from.
     instance: Container,
+    /// Every instance the refresh covers, by container ID.
+    instance_ids: Vec<String>,
 }
 
 impl Handler {
@@ -119,6 +125,9 @@ impl Handler {
             Ok(plan) => plan,
             Err(refused) => return *refused,
         };
+        if let Err(refused) = self.refuse_self(identity, &plan).await {
+            return *refused;
+        }
         let actor = identity
             .map(|identity| identity.actor.clone())
             .filter(|actor| !actor.is_empty())
@@ -269,7 +278,84 @@ impl Handler {
             old_digest: instance.image_digest.clone().unwrap_or_default(),
             command,
             instance: instance.clone(),
+            instance_ids: instances
+                .iter()
+                .map(|cont| cont.container_id.clone())
+                .collect(),
         })
+    }
+}
+
+impl Handler {
+    /// Refuses a refresh of a workload that holds Runhold itself, or whose agent never said what
+    /// it runs as (maintenance.md §10.14): the agent would refuse the first too, and the
+    /// controller's own container is one only it can name. The refusal is recorded as the
+    /// runner's `refresh.skipped` row, so an attempt leaves a trace though nothing was claimed. A
+    /// failed resolution refuses rather than risk replacing the process that would settle it.
+    async fn refuse_self(
+        &self,
+        identity: Option<&Identity>,
+        plan: &Plan,
+    ) -> Result<(), Box<Response>> {
+        let resolved =
+            self_targets::resolve(&self.db, self.presence.as_deref(), &self.self_identity)
+                .await
+                .map_err(|error| {
+                    common::log_failure("resolve Runhold's own services", &error);
+                    Box::new(common::error(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "internal_error",
+                        "resolve Runhold's own services",
+                    ))
+                })?;
+        let message = if resolved.holds_compose_self(plan.instance_ids.iter().map(String::as_str)) {
+            "this workload runs Runhold itself, and a refresh must not replace the process \
+             carrying it out"
+        } else if resolved.unknown_agents.contains(&plan.agent_id) {
+            "agent too old to prove it is not refreshing itself"
+        } else {
+            return Ok(());
+        };
+        self.record_self_refusal(identity, plan, message).await;
+        Err(Box::new(common::error(
+            StatusCode::CONFLICT,
+            "self_refresh",
+            message,
+        )))
+    }
+
+    /// The `refresh.skipped` row of a refused self-refresh. A failed write is logged: the
+    /// refusal stands either way, and nothing was claimed or dispatched.
+    async fn record_self_refusal(&self, identity: Option<&Identity>, plan: &Plan, message: &str) {
+        let Some(auditor) = &self.auditor else {
+            return;
+        };
+        let caller = Caller::from_identity(identity, "");
+        let now = self.clock.now();
+        let mut event = AuditEvent {
+            operation_id: String::new(),
+            run_id: String::new(),
+            trigger: caller.trigger,
+            actor: caller.actor,
+            target_type: plan.target.target_type,
+            target_id: plan.target.id.clone(),
+            target_name: plan.target.name.clone(),
+            node_id: plan.node_id.clone(),
+            action: ACTION_REFRESH_SKIPPED.to_owned(),
+            prev_state: String::new(),
+            result: AuditResult::Success,
+            error_details: message.to_owned(),
+            started_at: now,
+            ended_at: Some(now),
+            outcome: Some(Outcome::Reason(ReasonOutcome {
+                phase: ReasonPhase::Preflight,
+                reason: ReasonSlug::SelfRefresh,
+                registry_host: String::new(),
+            })),
+        };
+        if let Err(error) = auditor.record(&mut event).await {
+            tracing::warn!(target_id = %plan.target.id, err = %error, "record refused self-refresh");
+        }
     }
 }
 
