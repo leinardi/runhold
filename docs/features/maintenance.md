@@ -488,10 +488,10 @@ deliberately narrow:
 3. A Swarm digest refresh interrupted by a restart is not quarantined when its outcome can be
    confirmed from the service's spec within the reconciliation window.
 
-Items 2 and 3, and the shutdown rules they depend on, are **planned**: the subsections that
-describe them say so. Until they ship, a controller restart during a run leaves the run to be
-marked `failed` at the next start, and the startup sweep settles an unanswered refresh as
-indeterminate and quarantines its target (see the [data model](data-model.md#action_intents)).
+Items 2 and 3 are **planned**: the subsections that describe them say so. Until they ship, a run
+the shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled
+run, and the startup sweep settles an unanswered refresh as indeterminate and quarantines its
+target (see the [data model](data-model.md#action_intents)).
 
 These are still quarantined, by design:
 
@@ -608,7 +608,7 @@ after its gate passed, can leave that rollout unfinished when the controller is 
 can accept the action before any inventory shows it. Avoid manual actions on Runhold's own services
 while a run is refreshing them.
 
-#### Shutdown (planned)
+#### Shutdown
 
 When the controller is asked to stop during a run:
 
@@ -625,7 +625,16 @@ When the controller is asked to stop during a run:
 - a final pass applies the same decision to every action still in flight, a refresh started from
   the API included, before the agents are disconnected;
 - the run waits up to 8 s for in-flight targets, keeps 2 s to store its report, and ends with the
-  status `interrupted`, which notifications count as a failure.
+  status `interrupted`, which notifications count as a failure;
+- a refresh that was sent records its history row even when its run was cut short, so the next run
+  and an operator see what it did. One never sent records nothing, and a handed-off one records
+  its row when the next start confirms it;
+- a prune run follows the same rules: no further node is pruned, and a cut prune reads
+  `not_started` or `unresolved`.
+
+A run's `not_started` targets count as skipped in its summary, and its `unresolved` ones as
+failed. The API answers `503` with the code `shutting_down` to a run, a node prune included,
+started once the shutdown has begun.
 
 The controller's shutdown takes up to 30 s, so the deployment must let it: see
 [`stop_grace_period`](deployment-example.md#stopping-the-controller).

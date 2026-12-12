@@ -117,7 +117,7 @@ export default [
           '/^resources\\.images\\.(?:failure|spread)\\./',
           '/^maintenance\\.group\\./',
           '/^maintenance\\.type\\./',
-          '/^maintenance\\.outcome\\.(?:ok|warn|skip|fail|would)$/',
+          '/^maintenance\\.outcome\\.(?:ok|warn|skip|fail|would|interrupted|notStarted|unresolved)$/',
           '/^maintenance\\.detail\\.policy\\.(?:containers|networks|images|buildCache|allImages|volumes)\\.(?:label|onGloss|offGloss)$/',
           '/^maintenance\\.detail\\.scopeNote\\./',
           '/^pickers\\.range\\.presets\\./',

@@ -44,7 +44,10 @@ use tokio::time::Instant;
 use super::model::TargetRef;
 use super::refresh::Dispatch;
 use super::refresh::run_until;
-use super::report::{PrunePolicySummary, RESULT_FAILED, RESULT_SKIPPED, TargetResult};
+use super::report::{
+    PrunePolicySummary, RESULT_FAILED, RESULT_NOT_STARTED, RESULT_SKIPPED, TargetResult,
+    shutdown_result,
+};
 use crate::audit::{Outcome, PruneOutcome, TargetType};
 use crate::config::PrunePolicy;
 use crate::db::repo::nodes::Node;
@@ -154,6 +157,11 @@ impl Pruner {
                 RESULT_SKIPPED.clone_into(&mut line.result);
                 line.detail = format!("skipped: {error}");
             }
+            // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
+            Err(error) if let Some(verdict) = shutdown_result(&error) => {
+                verdict.clone_into(&mut line.result);
+                line.detail = error.to_string();
+            }
             Err(error) => {
                 RESULT_FAILED.clone_into(&mut line.result);
                 line.detail = error.to_string();
@@ -167,8 +175,8 @@ impl Pruner {
             Ok(result) => fill_prune_outcome(&mut line, &result, dry_run),
         }
         line.duration_ms = i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX);
-        // A skipped line was never dispatched, so it is no prune run at all.
-        if line.result == RESULT_SKIPPED {
+        // A skipped or never-sent line was never dispatched, so it is no prune run at all.
+        if line.result == RESULT_SKIPPED || line.result == RESULT_NOT_STARTED {
             return line;
         }
         self.metrics.record_prune_run(line.result == RESULT_FAILED);

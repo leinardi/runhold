@@ -41,7 +41,7 @@ use crate::compose_plan::{self, Facts};
 use crate::db::repo::agents::list_agents;
 use crate::db::repo::containers::{Container, ListFilter, list_containers};
 use crate::db::repo::image_checks::{ImageCheck, list_image_checks};
-use crate::dispatcher::{COMPOSE_REFRESH_TIMEOUT, DispatchError, Options, OutcomeFn, StopReason};
+use crate::dispatcher::{COMPOSE_REFRESH_TIMEOUT, DispatchError, Options, OutcomeFn};
 use crate::image::checkmodel::STATE_UPDATE_AVAILABLE;
 use crate::image::state::{derive_for_target, resolved_ref_for_target, worst_check};
 use crate::maintenance::jobs::matches_labels;
@@ -52,6 +52,7 @@ use crate::maintenance::model::{
 use crate::maintenance::refresh::run_until;
 use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
+    shutdown_result,
 };
 use crate::maintenance::scan::{ComposeTarget, compose_targets, node_of};
 use crate::maintenance::self_targets::{CONTROLLER_UNIDENTIFIED, SelfTargets};
@@ -158,6 +159,9 @@ impl Runner {
         let mut line = TargetResult::new(&reference, &target.image_ref);
         line.node = target.backing_node();
         line.old_digest.clone_from(&target.image_digest);
+        if self.is_draining() {
+            return super::drain::not_started(line);
+        }
         let facts = match self.compose_refusal(inputs, target) {
             Ok(facts) => facts,
             Err((detail, phase, reason)) => {
@@ -377,6 +381,7 @@ impl Runner {
             _ => None,
         };
         let cause = compose.as_ref().map(|compose| compose.cause.clone());
+        let cut = answer.as_ref().err().and_then(cut_line);
         let settlement = ComposeSettlement {
             record: DispatchRecord {
                 target: target.target_ref(),
@@ -388,17 +393,9 @@ impl Runner {
             },
             instance: Some(instance.clone()),
         };
-        if run.options.cancel.is_cancelled() {
-            // Go's history insert fails on the cancelled context before the announcement, so a
-            // cancelled refresh records and announces nothing here.
-            tracing::warn!(target_id = %target.id, err = %StopReason::Canceled, "record compose refresh history");
-        } else if let Err(error) = self
-            .inner
-            .refresher
-            .settle_compose_refresh(&settlement)
-            .await
-        {
-            tracing::warn!(target_id = %target.id, err = %error, "record compose refresh history");
+        self.record_compose_history(&settlement).await;
+        if let Some((result, detail)) = cut {
+            return finish(line, result, detail, start);
         }
         if let Some((text, reason)) = blocked {
             // Blocked between resolution and dispatch: nothing was sent, so a skip, audited here
@@ -439,6 +436,34 @@ impl Runner {
             .and_then(|sessions| sessions.current_session_id(agent_id))
             .unwrap_or_default()
     }
+}
+
+impl Runner {
+    /// Records a Compose refresh's history row, even when the run was cancelled, once the
+    /// refresh was sent: it is how the next run and an operator learn what it did. One never sent
+    /// did nothing, so it records nothing.
+    async fn record_compose_history(&self, settlement: &ComposeSettlement) {
+        if matches!(settlement.record.answer, Err(DispatchError::NotSent)) {
+            return;
+        }
+        if let Err(error) = self
+            .inner
+            .refresher
+            .settle_compose_refresh(settlement)
+            .await
+        {
+            tracing::warn!(
+                target_id = %settlement.record.target.id,
+                err = %error,
+                "record compose refresh history"
+            );
+        }
+    }
+}
+
+/// The result and detail of a dispatch the controller's shutdown cut off, `None` for any other.
+fn cut_line(error: &DispatchError) -> Option<(&'static str, String)> {
+    shutdown_result(error).map(|result| (result, error.to_string()))
 }
 
 fn finish(mut line: TargetResult, result: &str, detail: String, start: Instant) -> TargetResult {

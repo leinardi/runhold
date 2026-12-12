@@ -37,3 +37,20 @@ fn format_bytes_matches_go() {
         assert_eq!(format_bytes(bytes), want, "{bytes}");
     }
 }
+/// A run the shutdown cut short notifies as a failure, naming what it left unfinished, even when
+/// what it did finish succeeded.
+#[test]
+fn an_interrupted_refresh_notifies_as_a_failure() {
+    let mut run = crate::notify::testing::refreshed(3, 1);
+    run.status = crate::maintenance::report::STATUS_INTERRUPTED;
+    run.notify.on_failure = true;
+    for (id, result) in [("a", "updated"), ("b", "not_started"), ("c", "unresolved")] {
+        let mut line = TargetResult::default();
+        id.clone_into(&mut line.target_id);
+        result.clone_into(&mut line.result);
+        run.targets.push(line);
+    }
+    let (event, summary) = classify_run_report(&run).expect("notified");
+    assert_eq!(event, EventName::DigestRefreshFailed);
+    assert!(summary.contains("2 of 3 targets not finished"), "{summary}");
+}

@@ -37,7 +37,7 @@ import { listJobs, maintenanceKeys, type Job } from '@/api/maintenance'
 export function jobNeedsAttention(job: Job): boolean {
   const status = job.lastRun?.status
 
-  return status === 'failed' || status === 'partial'
+  return status === 'failed' || status === 'partial' || status === 'interrupted'
 }
 
 // Whether a counted job is at error severity rather than warning. navigation.md: the badge is warn

@@ -1,0 +1,98 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! The cutoff's decisions, one gate at a time.
+
+use std::sync::Arc;
+
+use super::{Arbiter, Decision, Gate, Phase};
+
+fn live(arbiter: &Arbiter, id: &str, run_id: Option<&str>, hand_off: bool) -> Arc<Gate> {
+    let gate = Gate::new(run_id.map(str::to_owned), hand_off);
+    arbiter.register(id, &gate);
+    gate
+}
+
+#[test]
+fn a_leased_operation_cut_before_its_send_is_never_sent() {
+    let arbiter = Arbiter::default();
+    let gate = live(&arbiter, "op-1", Some("run-1"), true);
+    assert_eq!(arbiter.cut_all(), [("op-1".to_owned(), Decision::NotSent)]);
+    assert!(!gate.begin_send(false), "the send path finds it decided");
+}
+
+#[test]
+fn a_cut_flag_read_by_the_send_path_keeps_it_unsent() {
+    let arbiter = Arbiter::default();
+    let gate = live(&arbiter, "op-1", Some("run-1"), false);
+    arbiter.cut_runs(&["run-1".to_owned()]);
+    assert!(arbiter.is_cut(Some("run-1")));
+    assert!(!arbiter.is_cut(Some("run-2")));
+    assert!(!arbiter.is_cut(None));
+    assert!(!gate.begin_send(arbiter.is_cut(Some("run-1"))));
+}
+
+#[test]
+fn a_waiting_operation_is_handed_off_or_abandoned_by_its_kind() {
+    let arbiter = Arbiter::default();
+    let refresh = live(&arbiter, "op-refresh", None, true);
+    let restart = live(&arbiter, "op-restart", None, false);
+    assert!(refresh.begin_send(false));
+    assert!(restart.begin_send(false));
+    let mut decided = arbiter.cut_all();
+    decided.sort_by(|first, second| first.0.cmp(&second.0));
+    assert_eq!(
+        decided,
+        [
+            ("op-refresh".to_owned(), Decision::HandedOff),
+            ("op-restart".to_owned(), Decision::Abandoned),
+        ]
+    );
+    assert_eq!(
+        refresh.answered(),
+        Phase::HandedOff,
+        "a late answer does not undo it"
+    );
+    assert_eq!(restart.answered(), Phase::Abandoned);
+}
+
+#[test]
+fn an_answered_operation_keeps_its_answer_and_a_decision_is_taken_once() {
+    let arbiter = Arbiter::default();
+    let gate = live(&arbiter, "op-1", Some("run-1"), true);
+    assert!(gate.begin_send(false));
+    assert_eq!(gate.answered(), Phase::Answered);
+    assert_eq!(arbiter.cut_all(), [("op-1".to_owned(), Decision::Settled)]);
+    assert_eq!(arbiter.cut_all(), [("op-1".to_owned(), Decision::Settled)]);
+}
+
+#[test]
+fn a_run_s_cutoff_decides_only_its_own_operations() {
+    let arbiter = Arbiter::default();
+    let mine = live(&arbiter, "op-mine", Some("run-1"), true);
+    let other = live(&arbiter, "op-other", Some("run-2"), true);
+    assert_eq!(
+        arbiter.cut_runs(&["run-1".to_owned()]),
+        [("op-mine".to_owned(), Decision::NotSent)]
+    );
+    assert!(!mine.begin_send(false));
+    assert!(other.begin_send(arbiter.is_cut(Some("run-2"))));
+    arbiter.unregister("op-other");
+    assert!(arbiter.cut_all().iter().all(|(id, _)| id != "op-other"));
+}

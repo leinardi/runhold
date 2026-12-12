@@ -31,6 +31,8 @@ Forward migrations follow it:
 - `0005_action_intent_params.sql` adds `action_intents.params`: what a Swarm digest refresh asked
   for, written with its lease. An intent written before the migration stays NULL and is settled as
   before.
+- `0006_ops_history_interrupted.sql` rebuilds `ops_history` so its status check admits
+  `interrupted`; every row and index is kept.
 
 ---
 
@@ -614,7 +616,7 @@ Introduced in v0.4a.
 | `job_type` | TEXT | NOT NULL | `digest_refresh`, `prune`, `scan`. |
 | `trigger` | TEXT | NOT NULL | `schedule`, `manual`, `api_token`. |
 | `actor` | TEXT | NOT NULL |  |
-| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`; **planned:** `interrupted`, a run the controller's shutdown cut short. |
+| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`, `interrupted` (migration 0006: a run the controller's shutdown cut short). |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
 | `summary_json` | TEXT |  | JSON: per-resource outcome counts, and `notes` when the run could not place one of Runhold's own processes ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). |

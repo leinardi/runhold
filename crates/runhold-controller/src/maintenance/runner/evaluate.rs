@@ -43,6 +43,7 @@ use crate::maintenance::model::{
 use crate::maintenance::refresh::{self, Applied, Evaluation};
 use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
+    shutdown_result,
 };
 use crate::maintenance::scan::{scan_line, scan_workloads};
 use crate::maintenance::self_targets::{ControllerTarget, SelfTargets};
@@ -182,6 +183,9 @@ impl Runner {
         let target = TargetRef::service(service);
         let mut line = TargetResult::new(&target, &service.image_ref);
         line.old_digest = service.image_digest.clone().unwrap_or_default();
+        if self.is_draining() {
+            return super::drain::not_started(line);
+        }
         if service.agent_id.is_none() {
             RESULT_SKIPPED.clone_into(&mut line.result);
             "agent offline".clone_into(&mut line.detail);
@@ -370,6 +374,11 @@ pub(crate) fn evaluation_line(
 fn apply_line(applied: &Applied, line: &mut TargetResult) {
     let Applied { result, error } = applied;
     let (verdict, detail) = match error {
+        // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
+        Some(error) if shutdown_result(&error.source).is_some() => (
+            shutdown_result(&error.source).unwrap_or(RESULT_FAILED),
+            error.source.to_string(),
+        ),
         // Blocked between resolution and dispatch (a manual action won the lease, or an outcome
         // settled indeterminate): nothing was sent, so a skip, not a failure that pages someone.
         Some(error)

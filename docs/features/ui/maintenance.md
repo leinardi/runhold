@@ -106,12 +106,13 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
       run's audit entries in Activity. History is the record of runs; Activity is the audit log —
       the affordance links them, it does not duplicate them.
 
-**Interrupted and resumed runs (planned,
-[Maintenance §10.14](../maintenance.md#1014-runholds-own-services-and-interrupted-runs)).** A run
+**Interrupted and resumed runs
+([Maintenance §10.14](../maintenance.md#1014-runholds-own-services-and-interrupted-runs)).** A run
 the controller's shutdown cut short reads **Interrupted** (warn, icon + text, never colour alone) in
-the last-run line, the history and Recent runs. Its per-target results add two labels:
-*Not started* (never sent) and *Unresolved* (sent with no answer). A resumed run carries a
-"Resumed from" link to the run it continues. A
+the last-run line, the history and Recent runs, and counts toward the Maintenance badge as a
+partial run does. Its per-target results add two labels: *Not started* (never sent, skip tone) and
+*Unresolved* (sent with no answer, warn tone). **Planned:** a resumed run carries a "Resumed from"
+link to the run it continues. A
 target Runhold refused to refresh because it holds Runhold itself reads *Skipped* with that reason
 in Detail, like any other skip.
 

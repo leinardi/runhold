@@ -38,7 +38,8 @@ use crate::dispatcher::{Caller, Origin};
 use crate::maintenance::model::{JOB_NAME_PRUNE, TargetRef};
 use crate::maintenance::prune::{NodePrunePlan, RESULT_PRUNED, RESULT_WOULD_PRUNE};
 use crate::maintenance::report::{
-    PrunePolicySummary, RESULT_FAILED, RESULT_SKIPPED, RunReport, RunSummary, TargetResult,
+    PrunePolicySummary, RESULT_FAILED, RESULT_NOT_STARTED, RESULT_SKIPPED, RESULT_UNRESOLVED,
+    RunReport, RunSummary, TargetResult,
 };
 use crate::maintenance::targets::filter_prune_targets;
 
@@ -127,6 +128,10 @@ impl Runner {
         cancel: &CancellationToken,
     ) -> TargetResult {
         let start = Instant::now();
+        // The controller is stopping: no further node is pruned.
+        if self.is_draining() {
+            return super::drain::not_started(prune_line(node, RESULT_SKIPPED, "", start));
+        }
         let Some(agent_id) = node.agent_id.as_deref() else {
             return prune_line(node, RESULT_FAILED, "no agent enrolled for node", start);
         };
@@ -256,7 +261,8 @@ impl Runner {
         };
         let report = super::running_report(&run_id, &job, &options, started, dry_run);
         let runner = self.clone();
-        tokio::spawn(async move {
+        // On the runner's own tracker, so the shutdown waits for it as it does a scheduled run.
+        self.inner.drain.tasks.spawn(async move {
             let _guard = guard;
             let run = ActiveRun {
                 run_id: &run_id,
@@ -316,8 +322,8 @@ fn tally_prune(summary: &mut RunSummary, result: &str) {
     summary.scanned += 1;
     match result {
         RESULT_PRUNED | RESULT_WOULD_PRUNE => summary.updated += 1,
-        RESULT_SKIPPED => summary.skipped += 1,
-        RESULT_FAILED => summary.failed += 1,
+        RESULT_SKIPPED | RESULT_NOT_STARTED => summary.skipped += 1,
+        RESULT_FAILED | RESULT_UNRESOLVED => summary.failed += 1,
         _ => {}
     }
 }

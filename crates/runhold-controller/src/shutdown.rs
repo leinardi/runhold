@@ -29,7 +29,9 @@
 //! 3. the HTTP shutdown, cut [`Budgets::reserve`] before the drain deadline, so a hung one can
 //!    never use up the steps after it;
 //! 4. closing admission, which does not wait. It comes before the drain, so a handler still
-//!    running after an HTTP shutdown timeout cannot start a new operation;
+//!    running after an HTTP shutdown timeout cannot start a new operation; then the last handoff
+//!    pass, which decides every operation still waiting as a run's are (maintenance.md §10.14),
+//!    so a refresh started from the API is handed to the next start rather than quarantined;
 //! 5. always, even after an HTTP shutdown error, the agent-session drain: each session's teardown
 //!    finishes the actions still waiting on it as disconnected;
 //! 6. the wait for the operations the drain woke, so each settles its intent;
@@ -57,6 +59,14 @@ pub const TERMINAL: Duration = Duration::from_secs(16);
 
 /// What the HTTP shutdown always leaves for the steps after it (`shutdownReserve`).
 pub const RESERVE: Duration = Duration::from_secs(5);
+
+/// How long the maintenance step lets the runs' dispatches in flight finish before it cuts them
+/// off (maintenance.md §10.14): long enough for a refresh already answered to settle, short enough
+/// to leave the drain its share.
+pub const MAINTENANCE_IN_FLIGHT: Duration = Duration::from_secs(8);
+
+/// What the maintenance step keeps after the cutoff for the runs to store their reports.
+pub const MAINTENANCE_REPORT: Duration = Duration::from_secs(2);
 
 /// How long before a step's deadline a close that reports its own failure stops waiting: its
 /// report must land before the sequence cuts the step at the deadline itself, which would drop
@@ -101,6 +111,8 @@ pub trait Target: Sync {
     ) -> impl Future<Output = Result<(), StepError>> + Send;
     /// Refuses every later operation; returns at once.
     fn close_admission(&self);
+    /// Decides every operation still waiting, before the agents are disconnected; returns at once.
+    fn hand_off_operations(&self);
     /// Closes every agent session and waits for each teardown.
     fn drain_agent_sessions(
         &self,
@@ -202,6 +214,7 @@ pub async fn run<T: Target>(target: &T, budgets: Budgets) -> Result<(), Shutdown
     }
 
     target.close_admission();
+    target.hand_off_operations();
 
     if let Err(error) = cut(deadline, target.drain_agent_sessions(deadline)).await {
         failures.push((Step::Drain, error));

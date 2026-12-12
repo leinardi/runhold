@@ -42,6 +42,21 @@ const icon = computed(() => ({
   skip: MinusCircle,
   fail: XCircle,
   would: CircleDashed,
+  interrupted: AlertTriangle,
+  notStarted: MinusCircle,
+  unresolved: AlertTriangle,
+}[props.outcome]))
+
+// The shutdown's outcomes borrow an existing tone; only their labels are their own.
+const tone = computed(() => ({
+  ok: 'ok',
+  warn: 'warn',
+  skip: 'skip',
+  fail: 'fail',
+  would: 'would',
+  interrupted: 'warn',
+  notStarted: 'skip',
+  unresolved: 'warn',
 }[props.outcome]))
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -51,7 +66,7 @@ const defaultLabel = computed(() => t(`maintenance.outcome.${props.outcome}`))
 <template>
   <span
     class="run-outcome"
-    :class="outcome"
+    :class="tone"
   >
     <component
       :is="icon"

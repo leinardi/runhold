@@ -41,6 +41,10 @@ pub const RESULT_WOULD_REFRESH: &str = "would_refresh";
 pub const RESULT_SKIPPED: &str = "skipped";
 /// A target that failed.
 pub const RESULT_FAILED: &str = "failed";
+/// A target the controller's shutdown kept from being sent (maintenance.md §10.14).
+pub const RESULT_NOT_STARTED: &str = "not_started";
+/// A target sent but unanswered when the controller's shutdown cut it off.
+pub const RESULT_UNRESOLVED: &str = "unresolved";
 
 /// A run in progress (`ops_history.status`, maintenance.md §10.11).
 pub const STATUS_RUNNING: &str = "running";
@@ -52,6 +56,8 @@ pub const STATUS_FAILED: &str = "failed";
 pub const STATUS_PARTIAL: &str = "partial";
 /// A run a lock conflict refused.
 pub const STATUS_SKIPPED: &str = "skipped";
+/// A run the controller's shutdown cut short (maintenance.md §10.14).
+pub const STATUS_INTERRUPTED: &str = "interrupted";
 
 /// One target's line in a run (`TargetResult`, maintenance.md §10.7).
 ///
@@ -156,8 +162,10 @@ impl RunSummary {
         self.scanned += 1;
         match result {
             RESULT_UPDATED | RESULT_WOULD_REFRESH => self.updated += 1,
-            RESULT_SKIPPED => self.skipped += 1,
-            RESULT_FAILED => self.failed += 1,
+            // Never sent: passed over, as a skip is.
+            RESULT_SKIPPED | RESULT_NOT_STARTED => self.skipped += 1,
+            // Sent, with no known outcome: it needs looking at, as a failure does.
+            RESULT_FAILED | RESULT_UNRESOLVED => self.failed += 1,
             _ => {}
         }
     }
@@ -168,6 +176,27 @@ impl RunSummary {
         self.updated += other.updated;
         self.skipped += other.skipped;
         self.failed += other.failed;
+    }
+}
+
+/// The line a dispatch the controller's shutdown cut off reads as, `None` for any other error.
+#[must_use]
+pub const fn shutdown_result(error: &crate::dispatcher::DispatchError) -> Option<&'static str> {
+    match error {
+        crate::dispatcher::DispatchError::NotSent => Some(RESULT_NOT_STARTED),
+        crate::dispatcher::DispatchError::HandedOff { .. }
+        | crate::dispatcher::DispatchError::Abandoned { .. } => Some(RESULT_UNRESOLVED),
+        crate::dispatcher::DispatchError::AgentTimeout
+        | crate::dispatcher::DispatchError::Canceled(_)
+        | crate::dispatcher::DispatchError::AgentDisconnected { .. }
+        | crate::dispatcher::DispatchError::ShuttingDown
+        | crate::dispatcher::DispatchError::TargetBusy { .. }
+        | crate::dispatcher::DispatchError::TargetQuarantined { .. }
+        | crate::dispatcher::DispatchError::AuditIncomplete { .. }
+        | crate::dispatcher::DispatchError::Send { .. }
+        | crate::dispatcher::DispatchError::Encode { .. }
+        | crate::dispatcher::DispatchError::Store(_)
+        | crate::dispatcher::DispatchError::NoResult => None,
     }
 }
 

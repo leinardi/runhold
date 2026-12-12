@@ -32,6 +32,7 @@
 
 mod bookkeeping;
 mod compose;
+mod drain;
 mod evaluate;
 mod prune;
 mod self_refresh;
@@ -50,6 +51,7 @@ use runhold_protocol::selfid::SelfIdentity;
 use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
+pub use self::drain::{DrainBudget, RunCutoff, drain_maintenance};
 pub(crate) use self::evaluate::evaluation_line;
 pub use self::prune::NodePruneError;
 pub(crate) use self::skip_audit::ACTION_REFRESH_SKIPPED;
@@ -94,6 +96,9 @@ pub enum RunError {
     /// No job of that name is configured (`ErrUnknownJob`).
     #[error("unknown maintenance job: {}", runhold_protocol::go_text::quote(.0))]
     UnknownJob(String),
+    /// The controller is shutting down: no run starts (maintenance.md §10.14).
+    #[error("the controller is shutting down")]
+    ShuttingDown,
     /// A conflicting run holds the lock (`ErrJobLocked`); the refused run was recorded.
     #[error("maintenance job is locked by another run")]
     Locked(Box<RunReport>),
@@ -153,6 +158,8 @@ struct Inner {
     readiness: Option<Arc<dyn InventoryReadiness>>,
     /// How long one agent service's gate waits: [`self_refresh::SELF_WAIT`] outside tests.
     self_wait: std::time::Duration,
+    /// The shutdown's state.
+    drain: drain::Drain,
 }
 
 impl std::fmt::Debug for Runner {
@@ -250,6 +257,7 @@ impl Runner {
                 self_identity: parts.self_identity,
                 readiness: parts.readiness,
                 self_wait: self_refresh::SELF_WAIT,
+                drain: drain::Drain::default(),
             }),
         }
     }
@@ -355,7 +363,8 @@ impl Runner {
         let dry_run = effective_dry_run(&job, &options);
         let report = running_report(&run_id, &job, &options, started, dry_run);
         let runner = self.clone();
-        tokio::spawn(async move {
+        // On the runner's own tracker, so the shutdown waits for it as it does a scheduled run.
+        self.inner.drain.tasks.spawn(async move {
             let _guard = guard;
             let outcome = runner
                 .run_targets(&ActiveRun {
@@ -389,6 +398,9 @@ impl Runner {
         options: &RunOptions,
         dry_run: bool,
     ) -> Result<Begun, RunError> {
+        if self.is_draining() {
+            return Err(RunError::ShuttingDown);
+        }
         let run_id = uuid::Uuid::new_v4().to_string();
         let started = self.inner.clock.now();
         let holder = HolderInfo {
@@ -444,6 +456,7 @@ impl Runner {
     /// unmatched-host warning, in that order, after its own bookkeeping, as Go's deferred calls do,
     /// cancelled or not.
     async fn run_targets(&self, run: &ActiveRun<'_>) -> Result<RunReport, RunError> {
+        let _active = self.inner.drain.enter(run.run_id);
         let work = async {
             if run.job.job_type == JobType::Prune {
                 let nodes = self.discover_prune_targets(run).await?;
@@ -487,7 +500,16 @@ impl Runner {
         summary: RunSummary,
         notes: Vec<String>,
     ) -> Result<RunReport, RunError> {
-        let status = super::report::run_status(&summary);
+        // Cut short by the shutdown: a target it kept from being sent, or left without an answer.
+        let cut = targets.iter().any(|line| {
+            line.result == super::report::RESULT_NOT_STARTED
+                || line.result == super::report::RESULT_UNRESOLVED
+        });
+        let status = if cut && self.is_draining() {
+            super::report::STATUS_INTERRUPTED
+        } else {
+            super::report::run_status(&summary)
+        };
         let ended = self.inner.clock.now();
         let mut finish_error = None;
         // Go's row and audit writes fail on a cancelled context; its announcement below does not.

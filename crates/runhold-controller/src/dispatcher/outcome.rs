@@ -40,6 +40,19 @@ const UNRECOGNIZED_STATUS_DETAIL: &str = "agent reported an unrecognized action 
 /// An answer its outcome builder could not read (`malformedPayloadDetail`).
 const MALFORMED_PAYLOAD_DETAIL: &str = "agent payload could not be read";
 
+/// The detail of an operation the shutdown cut off before its send.
+const NOT_SENT_DETAIL: &str = "not performed: the controller stopped before sending it";
+
+/// The verdict on an operation the shutdown cut off before its send: a failure, since nothing
+/// happened, and never indeterminate, so nothing is quarantined.
+pub(super) fn not_sent() -> ActionOutcome {
+    ActionOutcome {
+        result: AuditResult::Failure,
+        error_details: NOT_SENT_DETAIL.to_owned(),
+        outcome: Some(Outcome::error(ErrorCode::Canceled)),
+    }
+}
+
 /// The audit row's verdict on one exchange (`actionOutcome`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ActionOutcome {

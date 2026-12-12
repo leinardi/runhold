@@ -401,6 +401,10 @@ impl Target for Recording {
         self.tracker.close_admission();
     }
 
+    fn hand_off_operations(&self) {
+        self.note("hand_off");
+    }
+
     async fn drain_agent_sessions(&self, deadline: Instant) -> Result<(), StepError> {
         self.note("drain");
         self.hub
@@ -455,7 +459,7 @@ async fn shutdown_settles_a_silent_agent_s_action() {
     .expect("the shutdown is clean");
     assert_eq!(
         *recording.steps.lock().unwrap(),
-        ["close_admission", "drain", "wait"]
+        ["close_admission", "hand_off", "drain", "wait"]
     );
     let waited = recording.wait.lock().unwrap().expect("the wait ran");
     assert!(

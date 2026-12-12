@@ -364,6 +364,11 @@ impl Target for Watched<'_> {
         self.controller.close_admission();
     }
 
+    fn hand_off_operations(&self) {
+        self.note("hand_off");
+        self.controller.hand_off_operations();
+    }
+
     async fn drain_agent_sessions(&self, deadline: Instant) -> Result<(), StepError> {
         self.note("drain");
         assert!(
@@ -416,6 +421,7 @@ async fn the_real_controller_shuts_down_in_order() {
             "notifications",
             "http",
             "close_admission",
+            "hand_off",
             "drain",
             "wait",
             "auditor"

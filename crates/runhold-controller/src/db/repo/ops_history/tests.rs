@@ -206,3 +206,35 @@ async fn the_latest_run_of_a_type_is_the_last_inserted() {
     assert_eq!(latest.run_id, "scan-2");
     assert_eq!(latest.status, "failed");
 }
+/// Migration 0006 rebuilds the table for the `interrupted` status and keeps every row.
+#[tokio::test]
+async fn migration_0006_keeps_the_runs_and_admits_interrupted() {
+    let db = testing::at_version(
+        5,
+        "INSERT INTO ops_history (run_id, job_name, job_type, trigger, actor, status, started_at, \
+         summary_json) VALUES ('run-old', 'digest-refresh', 'digest_refresh', 'schedule', \
+         'scheduler', 'partial', '2026-12-01T04:00:00Z', '{\"scanned\":2}');",
+    )
+    .await;
+    crate::db::migrate(&db)
+        .await
+        .expect("the migration applies");
+    let old = get_ops_run_by_run_id(&db, "run-old")
+        .await
+        .expect("a query")
+        .expect("the row survives");
+    assert_eq!(old.status, "partial");
+    assert_eq!(old.summary_json.as_deref(), Some("{\"scanned\":2}"));
+    insert_ops_run(
+        &db,
+        &started(
+            "run-cut",
+            "digest-refresh",
+            "digest_refresh",
+            "interrupted",
+            at(1_767_225_600),
+        ),
+    )
+    .await
+    .expect("interrupted is a status");
+}

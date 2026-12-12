@@ -21,6 +21,7 @@
 //! The dispatcher's tests (`dispatcher_test.go`) and the harness the split files share: a hub
 //! served on loopback, a fake agent on a WebSocket, and a dispatcher on the hub's database.
 
+mod cutoff;
 mod disconnect;
 mod lifecycle;
 mod outcome;

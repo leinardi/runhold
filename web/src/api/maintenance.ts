@@ -36,7 +36,7 @@ export interface JobListResponse {
 export interface ListMaintenanceRunsParams {
   jobName?: string
   jobType?: 'digest_refresh' | 'scan' | 'prune'
-  status?: 'running' | 'completed' | 'failed' | 'partial' | 'skipped'
+  status?: 'running' | 'completed' | 'failed' | 'partial' | 'skipped' | 'interrupted'
   limit?: number
   offset?: number
 }

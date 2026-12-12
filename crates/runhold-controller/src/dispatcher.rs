@@ -46,9 +46,13 @@ use tokio::sync::oneshot;
 
 use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
 use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams};
+
 use crate::hub::{Hub, SendError};
 use crate::metrics::Recorder;
+pub use arbiter::Decision;
+use arbiter::{Arbiter, Gate, Phase};
 
+mod arbiter;
 mod exchange;
 pub mod op;
 mod outcome;
@@ -289,6 +293,28 @@ pub enum DispatchError {
     /// The operation's task ended without an answer.
     #[error("the operation ended without a result")]
     NoResult,
+    /// The controller's shutdown cut the operation off before its request was sent: nothing was
+    /// performed, and its lease was released without a quarantine.
+    #[error("not sent: the controller stopped before sending it")]
+    NotSent,
+    /// The controller's shutdown cut a Swarm digest refresh off while it waited: the next start
+    /// confirms it from the service's spec.
+    #[error(
+        "unresolved: the controller stopped before the agent replied; the next start confirms it (operation {operation_id})"
+    )]
+    HandedOff {
+        /// The operation, whose intent stays.
+        operation_id: String,
+    },
+    /// The controller's shutdown cut an operation off while it waited: it settles when its
+    /// agent's session ends, indeterminate and quarantined if no answer comes first.
+    #[error(
+        "unresolved: the controller stopped before the agent replied (operation {operation_id})"
+    )]
+    Abandoned {
+        /// The operation.
+        operation_id: String,
+    },
 }
 
 fn operation_suffix(operation_id: Option<&str>) -> String {
@@ -324,6 +350,7 @@ struct Inner {
     metrics: Arc<dyn Recorder>,
     clock: Arc<dyn Clock>,
     before_wait: std::sync::OnceLock<WaitHook>,
+    arbiter: Arbiter,
 }
 
 impl fmt::Debug for Dispatcher {
@@ -341,6 +368,7 @@ pub struct PendingAction {
     /// The operation's ID, known before the agent answers.
     pub operation_id: String,
     done: oneshot::Receiver<Result<ActionResultPayload, DispatchError>>,
+    gate: Option<Arc<Gate>>,
 }
 
 impl PendingAction {
@@ -352,7 +380,18 @@ impl PendingAction {
     /// [`DispatchError`]: the budget, the agent's departure, a send failure, or a settle that
     /// could not be written.
     pub async fn wait(self) -> Result<ActionResultPayload, DispatchError> {
-        self.done.await.unwrap_or(Err(DispatchError::NoResult))
+        let Some(gate) = self.gate else {
+            return self.done.await.unwrap_or(Err(DispatchError::NoResult));
+        };
+        // An abandoned operation goes on waiting for its agent, but its caller is answered with
+        // the decision at once: the decision, not a later answer, is what the caller reports.
+        tokio::select! {
+            biased;
+            () = gate.reached(Phase::Abandoned) => Err(DispatchError::Abandoned {
+                operation_id: self.operation_id,
+            }),
+            answer = self.done => answer.unwrap_or(Err(DispatchError::NoResult)),
+        }
     }
 }
 
@@ -361,6 +400,8 @@ struct Dispatch {
     options: Options,
     op: Op,
     intent: ActionIntent,
+    /// A mutation's gate; a read has none.
+    gate: Option<Arc<Gate>>,
 }
 
 impl Dispatcher {
@@ -384,8 +425,24 @@ impl Dispatcher {
                 metrics,
                 clock,
                 before_wait: std::sync::OnceLock::new(),
+                arbiter: Arbiter::default(),
             }),
         }
+    }
+
+    /// Cuts off the operations of `run_ids` at the controller's shutdown (maintenance.md §10.14):
+    /// each live one is decided once, and any they lease later is never sent. A run derives its
+    /// report from these decisions, which its waits also return.
+    #[must_use]
+    pub fn cut_off_runs(&self, run_ids: &[String]) -> Vec<(String, Decision)> {
+        self.inner.arbiter.cut_runs(run_ids)
+    }
+
+    /// Cuts off every operation, the shutdown's last pass before the agents are disconnected: a
+    /// refresh started from the API is decided as a run's is.
+    #[must_use]
+    pub fn cut_off_all(&self) -> Vec<(String, Decision)> {
+        self.inner.arbiter.cut_all()
     }
 
     /// The tracker the operations run on.
@@ -465,6 +522,15 @@ impl Dispatcher {
             started_at,
             params: options.intent_params.clone(),
         };
+        // Only a Swarm digest refresh whose request is kept on its intent can be confirmed after
+        // a restart; every other mutation cut off while waiting settles as before.
+        let gate = (!options.read_only).then(|| {
+            Gate::new(
+                intent.run_id.clone(),
+                options.action == ActionType::ServiceDigestRefresh && intent.params.is_some(),
+            )
+        });
+        let pending_gate = gate.clone();
         let (begun, on_begun) = oneshot::channel();
         let (done, on_done) = oneshot::channel();
         let dispatcher = self.clone();
@@ -473,13 +539,19 @@ impl Dispatcher {
                 options,
                 op,
                 intent,
+                gate,
             };
             if let Err(refused) = dispatcher.lease(&dispatch).await {
                 let _ = begun.send(Err(refused));
                 return;
             }
+            let operation_id = &dispatch.intent.operation_id;
+            if let Some(gate) = &dispatch.gate {
+                dispatcher.inner.arbiter.register(operation_id, gate);
+            }
             let _ = begun.send(Ok(()));
             let answer = dispatcher.complete(&dispatch).await;
+            dispatcher.inner.arbiter.unregister(operation_id);
             let _ = done.send(answer);
             // The slot is released here, after the settle, as Go's deferred Cancel.
             drop(dispatch);
@@ -488,6 +560,7 @@ impl Dispatcher {
         Ok(PendingAction {
             operation_id,
             done: on_done,
+            gate: pending_gate,
         })
     }
 
@@ -496,6 +569,17 @@ impl Dispatcher {
         let options = &dispatch.options;
         let operation_id = &dispatch.intent.operation_id;
         let deadline = dispatch.op.deadline();
+        if let Some(gate) = &dispatch.gate
+            && !gate.begin_send(self.inner.arbiter.is_cut(dispatch.intent.run_id.as_deref()))
+        {
+            return self.release_unsent(dispatch).await;
+        }
+        let handed_off = async {
+            match &dispatch.gate {
+                Some(gate) => gate.reached(Phase::HandedOff).await,
+                None => std::future::pending().await,
+            }
+        };
         let exchanged = self
             .exchange(
                 exchange::Request {
@@ -509,11 +593,22 @@ impl Dispatcher {
                     timeout: options.timeout,
                 },
                 async move {
-                    tokio::time::sleep_until(deadline).await;
-                    StopReason::DeadlineExceeded
+                    tokio::select! {
+                        () = tokio::time::sleep_until(deadline) => StopReason::DeadlineExceeded,
+                        () = handed_off => StopReason::Canceled,
+                    }
                 },
             )
             .await;
+        // Handed off: whatever the exchange returned, the next start's reconciliation owns the
+        // intent, so this operation records nothing more.
+        if let Some(gate) = &dispatch.gate
+            && gate.answered() == Phase::HandedOff
+        {
+            return Err(DispatchError::HandedOff {
+                operation_id: operation_id.clone(),
+            });
+        }
         let classified = outcome::classify(exchanged.as_ref(), options);
         let settled = self.settle(dispatch, &classified).await;
         self.record_metric(&options.action, classified.result);

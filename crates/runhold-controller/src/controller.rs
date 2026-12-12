@@ -705,6 +705,10 @@ struct Controller {
     scheduler: Option<Arc<Scheduler>>,
     /// The notification engine, stopped after the maintenance.
     notifier: Option<Arc<crate::notify::Notifier>>,
+    /// The maintenance runner, whose runs the shutdown drains.
+    runner: Option<Runner>,
+    /// The dispatcher, whose waiting operations the shutdown decides.
+    dispatcher: Option<Dispatcher>,
 }
 
 impl Controller {
@@ -722,6 +726,8 @@ impl Controller {
         let auditor = services.auditor.clone();
         let terminal = services.terminal.manager().clone();
         let scheduler = Arc::clone(&services.scheduler);
+        let runner = services.runner.clone();
+        let dispatcher = services.dispatcher.clone();
         let http = listener.map(|listener| {
             let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
             let app = App::new(route_table(routes), checks, services);
@@ -735,6 +741,8 @@ impl Controller {
             auditor: Some(auditor),
             scheduler: Some(scheduler),
             notifier: Some(notifier),
+            runner: Some(runner),
+            dispatcher: Some(dispatcher),
         }
     }
 
@@ -766,13 +774,30 @@ impl Target for Controller {
     /// (`StopMaintenance`).
     fn stop_maintenance(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
         let scheduler = self.scheduler.clone();
+        let runner = self.runner.clone();
+        let dispatcher = self.dispatcher.clone();
         async move {
             let Some(scheduler) = scheduler else {
                 return;
             };
-            if let Err(error) = scheduler.stop(deadline).await {
-                tracing::error!(err = %error, "stop maintenance scheduler");
-            }
+            let (Some(runner), Some(dispatcher)) = (runner, dispatcher) else {
+                if let Err(error) = scheduler.stop(deadline).await {
+                    tracing::error!(err = %error, "stop maintenance scheduler");
+                }
+                return;
+            };
+            let budget = crate::maintenance::runner::DrainBudget {
+                in_flight: shutdown::MAINTENANCE_IN_FLIGHT,
+                report: shutdown::MAINTENANCE_REPORT,
+            };
+            crate::maintenance::runner::drain_maintenance(
+                &scheduler,
+                &runner,
+                &dispatcher,
+                deadline,
+                budget,
+            )
+            .await;
         }
     }
 
@@ -791,6 +816,20 @@ impl Target for Controller {
         match &self.http {
             Some(http) => http.shutdown(deadline).await,
             None => Ok(()),
+        }
+    }
+
+    /// Decides every operation still waiting (maintenance.md §10.14): a Swarm digest refresh is
+    /// handed to the next start, any other one settles when its agent's session ends.
+    fn hand_off_operations(&self) {
+        if let Some(dispatcher) = &self.dispatcher {
+            let decided = dispatcher.cut_off_all();
+            if !decided.is_empty() {
+                tracing::info!(
+                    operations = decided.len(),
+                    "shutdown: decided the operations still waiting"
+                );
+            }
         }
     }
 

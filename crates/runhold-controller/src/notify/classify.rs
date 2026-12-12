@@ -25,7 +25,9 @@
 use super::EventName;
 use crate::config::parse_byte_size;
 use crate::maintenance::model::JobType;
-use crate::maintenance::report::{RunReport, TargetResult};
+use crate::maintenance::report::{
+    RESULT_NOT_STARTED, RESULT_UNRESOLVED, RunReport, STATUS_INTERRUPTED, TargetResult,
+};
 
 /// The notification resource type of a maintenance job (`resourceTypeJob`).
 pub(super) const RESOURCE_TYPE_JOB: &str = "job";
@@ -43,6 +45,23 @@ pub(super) fn classify_run_report(report: &RunReport) -> Option<(EventName, Stri
 fn classify_digest_refresh(report: &RunReport) -> Option<(EventName, String)> {
     let summary = &report.summary;
     let policy = &report.notify;
+    // Cut short by the shutdown: a failure to look at, whatever it refreshed before the cut.
+    if report.status == STATUS_INTERRUPTED {
+        let unfinished = report
+            .targets
+            .iter()
+            .filter(|line| line.result == RESULT_NOT_STARTED || line.result == RESULT_UNRESOLVED)
+            .count();
+        return policy.on_failure.then(|| {
+            (
+                EventName::DigestRefreshFailed,
+                format!(
+                    "interrupted by a controller shutdown: {unfinished} of {} targets not finished",
+                    summary.scanned
+                ),
+            )
+        });
+    }
     if summary.failed > 0 {
         policy.on_failure.then(|| {
             (

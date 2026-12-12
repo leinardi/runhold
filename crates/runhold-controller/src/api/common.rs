@@ -579,7 +579,12 @@ pub fn dispatch_error_as(action: &str, error: &DispatchError, wrapped: &dyn Disp
         DispatchError::AgentDisconnected { operation_id } => {
             agent_disconnected(operation_id.as_deref())
         }
-        DispatchError::ShuttingDown => shutting_down(),
+        // The shutdown cut the operation off; what became of it is in its audit row, or, for a
+        // handed-off refresh, the next start's.
+        DispatchError::ShuttingDown
+        | DispatchError::NotSent
+        | DispatchError::HandedOff { .. }
+        | DispatchError::Abandoned { .. } => shutting_down(),
         DispatchError::Canceled(_)
         | DispatchError::Send { .. }
         | DispatchError::Encode { .. }

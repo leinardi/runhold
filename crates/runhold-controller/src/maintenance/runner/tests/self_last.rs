@@ -814,3 +814,72 @@ async fn a_listed_task_counts_whoever_wrote_its_row_last() {
         .expect("the controller's line");
     assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
 }
+
+/// A readiness signal with no inventory yet, that says when the gate first looks.
+struct Looked(tokio::sync::Notify);
+
+impl InventoryReadiness for Looked {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        self.0.notify_one();
+        None
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        0
+    }
+}
+
+/// The shutdown finds a run waiting in an agent gate that has no proof yet: the drain ends the
+/// wait, the controller is not started, and the run stores an `interrupted` report within the
+/// reserve rather than waiting out the gate.
+#[tokio::test]
+async fn the_drain_ends_a_gate_still_waiting() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let looked = Arc::new(Looked(tokio::sync::Notify::new()));
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::clone(&looked) as Arc<dyn InventoryReadiness>);
+    let runner = Runner::new(parts);
+    let started = runner
+        .run_async(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run starts");
+    looked.0.notified().await;
+    let cutoff = super::drain::Cutoff {
+        parked: None,
+        runs: std::sync::Mutex::default(),
+    };
+    let budget = super::drain::QUICK;
+    let began = tokio::time::Instant::now();
+    crate::maintenance::runner::drain_maintenance(
+        &super::drain::idle_scheduler(&runner),
+        &runner,
+        &cutoff,
+        began + std::time::Duration::from_secs(10),
+        budget,
+    )
+    .await;
+    assert!(began.elapsed() < budget.in_flight + budget.report);
+    let row = ops_history::get_ops_run_by_run_id(&db, &started.run_id)
+        .await
+        .expect("a query")
+        .expect("the row");
+    assert_eq!(row.status, "interrupted");
+    let lines: serde_json::Value =
+        serde_json::from_str(row.detail_json.as_deref().expect("the lines")).expect("their JSON");
+    let controller = lines
+        .as_array()
+        .expect("an array")
+        .iter()
+        .find(|line| line["targetId"] == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller["result"], "not_started", "{controller}");
+}

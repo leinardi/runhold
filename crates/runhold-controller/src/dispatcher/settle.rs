@@ -22,6 +22,7 @@
 //! and settled by the claim-append-delete transaction, after which the event is published.
 
 use jiff::Timestamp;
+use runhold_protocol::wire::ActionResultPayload;
 use tokio::time::timeout_at;
 
 use super::outcome::ActionOutcome;
@@ -176,6 +177,26 @@ impl Dispatcher {
             );
         }
         Ok(())
+    }
+
+    /// Settles an operation the shutdown cut off before its send (maintenance.md §10.14): its
+    /// row says nothing was performed, no quarantine is recorded, and the lease is released.
+    pub(super) async fn release_unsent(
+        &self,
+        dispatch: &Dispatch,
+    ) -> Result<ActionResultPayload, DispatchError> {
+        let outcome = super::outcome::not_sent();
+        if let Err(error) = self.settle(dispatch, &outcome).await {
+            tracing::error!(
+                operation_id = dispatch.intent.operation_id,
+                err = %error,
+                "dispatcher: releasing an unsent action failed"
+            );
+            return Err(DispatchError::AuditIncomplete {
+                operation_id: dispatch.intent.operation_id.clone(),
+            });
+        }
+        Err(DispatchError::NotSent)
     }
 
     /// Announces the settled event (`publish`).

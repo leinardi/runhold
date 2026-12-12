@@ -187,6 +187,12 @@ impl Refresher {
             )
         };
         let answer = run_until(self.inner.dispatch.as_ref(), origin, options, cancel).await;
+        // Never sent, or handed to the next start's reconciliation, which records what it finds:
+        // a row or an event now would report an outcome nobody knows yet.
+        let unrecorded = matches!(
+            answer,
+            Err(DispatchError::NotSent | DispatchError::HandedOff { .. })
+        );
         let outcome = outcome_of_dispatch(answer.as_ref());
         let attention = needs_attention(outcome);
         let failure_detail = if outcome == OUTCOME_APPLIED {
@@ -201,7 +207,9 @@ impl Refresher {
                     .unwrap_or_default(),
             }
         };
-        self.inner.metrics.record_digest_refresh(attention);
+        if !unrecorded {
+            self.inner.metrics.record_digest_refresh(attention);
+        }
         let failure_class = attention.then(|| {
             if evaluation.check.failure_class.is_empty() {
                 FAILURE_CLASS_REFRESH_ERROR.to_owned()
@@ -229,12 +237,14 @@ impl Refresher {
             started_at: started_at.as_second(),
             finished_at: Some(self.inner.clock.now().as_second()),
         };
-        if cancel.is_cancelled() {
-            tracing::warn!(service = %service.service_id, err = %StopReason::Canceled, "record refresh history");
-        } else if let Err(error) = insert_image_update_run(&self.inner.db, &row).await {
-            tracing::warn!(service = %service.service_id, err = %error, "record refresh history");
+        // Recorded even when the run was cancelled, once the refresh was sent: its history row is
+        // how the next run and an operator learn what it did.
+        if !unrecorded {
+            if let Err(error) = insert_image_update_run(&self.inner.db, &row).await {
+                tracing::warn!(service = %service.service_id, err = %error, "record refresh history");
+            }
+            self.publish_outcome(&target, &service.image_ref, outcome, actor);
         }
-        self.publish_outcome(&target, &service.image_ref, outcome, actor);
         let (result, error) = match answer {
             Ok(result) => (result, None),
             Err(source) => (
