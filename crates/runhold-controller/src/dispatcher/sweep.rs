@@ -48,12 +48,15 @@ impl Dispatcher {
     /// Starts the periodic sweep, every [`SWEEP_INTERVAL`] until `stop` fires
     /// (`StartIntentSweep`). The first run is one interval from now.
     pub fn start_intent_sweep(&self, stop: CancellationToken) {
+        self.start_intent_sweep_every(SWEEP_INTERVAL, stop);
+    }
+
+    /// [`Dispatcher::start_intent_sweep`] every `interval`.
+    pub(super) fn start_intent_sweep_every(&self, interval: Duration, stop: CancellationToken) {
         let dispatcher = self.clone();
         tokio::spawn(async move {
-            let mut ticks = tokio::time::interval_at(
-                tokio::time::Instant::now() + SWEEP_INTERVAL,
-                SWEEP_INTERVAL,
-            );
+            let mut ticks =
+                tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
             loop {
                 tokio::select! {
                     () = stop.cancelled() => return,
@@ -73,12 +76,6 @@ impl Dispatcher {
         self.sweep(now, cutoff).await;
     }
 
-    /// Settles every intent started before `now` (`SweepAllIntents`): at startup, before the
-    /// listener, no intent can belong to a live operation.
-    pub async fn sweep_all_intents(&self, now: Timestamp) {
-        self.sweep(now, now).await;
-    }
-
     async fn sweep(&self, now: Timestamp, cutoff: Timestamp) {
         let intents =
             match action_lifecycle::list_expired_action_intents(&self.inner.db, cutoff).await {
@@ -94,7 +91,7 @@ impl Dispatcher {
     }
 
     /// Settles one orphan, quarantining its target (`settleOrphan`).
-    async fn settle_orphan(&self, intent: &ActionIntent, now: Timestamp) {
+    pub(super) async fn settle_orphan(&self, intent: &ActionIntent, now: Timestamp) {
         let outcome = Outcome::error(ErrorCode::Orphaned);
         let stored = marshal_outcome(Some(&outcome));
         let row = orphan_row(intent, ORPHAN_DETAIL, stored.as_deref(), now);

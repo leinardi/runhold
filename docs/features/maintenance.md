@@ -488,10 +488,8 @@ deliberately narrow:
 3. A Swarm digest refresh interrupted by a restart is not quarantined when its outcome can be
    confirmed from the service's spec within the reconciliation window.
 
-Items 2 and 3 are **planned**: the subsections that describe them say so. Until they ship, a run
-the shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled
-run, and the startup sweep settles an unanswered refresh as indeterminate and quarantines its
-target (see the [data model](data-model.md#action_intents)).
+Item 2 is **planned**: the subsection that describes it says so. Until it ships, a run the
+shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled run.
 
 These are still quarantined, by design:
 
@@ -639,22 +637,25 @@ started once the shutdown has begun.
 The controller's shutdown takes up to 30 s, so the deployment must let it: see
 [`stop_grace_period`](deployment-example.md#stopping-the-controller).
 
-#### Reconciliation at startup (planned)
+#### Reconciliation at startup
 
 Each Swarm digest-refresh intent records the requested digest and the service's normalized image
 reference when it is leased. At the next start the controller holds every Swarm digest-refresh
 intent that has them, for up to 15 minutes, and settles every other intent as before. For each held
-intent, on every fresh inventory mark:
+intent, on every inventory mark, read only while the session that published it still holds Swarm
+authority:
 
 - the service's normalized reference equals the recorded one and its digest equals the requested
-  one, in the same inventory: the refresh **succeeded**. It is recorded as confirmed after a
-  controller restart, with a history row, and nothing is quarantined;
+  one, in the same inventory: the refresh **succeeded**. Its audit row is a success with the detail
+  "confirmed from the service's digest after a controller restart", a history row is written, and
+  nothing is quarantined;
 - the service is gone, or its reference differs (`app:stable@B` requested, `app:canary@B`
   observed): the request can no longer land, so it is settled as orphaned and quarantined at once;
 - anything else is not yet an answer: another manager can report a spec Docker has not updated
   yet. At the deadline the intent is settled as orphaned and quarantined.
 
-The periodic sweep starts only once the held intents are resolved, and a resume waits for them.
+The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
+controller stopped before then leaves the intents it still holds to its next start.
 
 #### Resuming an interrupted run (planned)
 

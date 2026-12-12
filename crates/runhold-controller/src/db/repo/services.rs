@@ -92,6 +92,18 @@ pub struct Service {
     pub secret_refs_json: Option<String>,
 }
 
+impl Service {
+    /// The reference the service's spec declares, the deployed one when the spec's was not
+    /// collected.
+    #[must_use]
+    pub fn spec_ref(&self) -> &str {
+        self.declared_image_ref
+            .as_deref()
+            .filter(|declared| !declared.is_empty())
+            .unwrap_or(&self.image_ref)
+    }
+}
+
 /// What [`upsert_service_rows`] writes (`UpsertServiceParams`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpsertService {

@@ -1,0 +1,462 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! Startup reconciliation (maintenance.md §10.14): the startup sweep holds the Swarm digest
+//! refreshes that kept their digest, and their owner confirms, rules out or, at its deadline,
+//! quarantines each one.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use sqlx::SqlitePool;
+use tokio::sync::{Notify, watch};
+
+use super::*;
+use crate::api::testing::{dispatcher, idle_hub};
+use crate::db::testing::memory;
+use crate::maintenance::testing::seed_service;
+
+const NEW: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/// The reference the refresh was sent for, normalized as the dispatch normalizes it.
+fn expected_ref() -> String {
+    base_ref_of("nginx:latest")
+}
+
+fn params() -> IntentParams {
+    IntentParams {
+        digest: NEW.to_owned(),
+        expected_ref: expected_ref(),
+    }
+}
+
+/// An intent of `action` on `target_type`/`target_id`, with `params`.
+fn intent(
+    operation_id: &str,
+    action: &ActionType,
+    target_type: TargetType,
+    target_id: &str,
+    params: Option<IntentParams>,
+) -> ActionIntent {
+    ActionIntent {
+        operation_id: operation_id.to_owned(),
+        trigger: "schedule".to_owned(),
+        actor: "scheduler".to_owned(),
+        target_type: target_type.as_str().to_owned(),
+        target_id: target_id.to_owned(),
+        target_name: Some(target_id.to_owned()),
+        node_id: None,
+        action: action.as_str().to_owned(),
+        prev_state: Some(
+            r#"{"name":"web","imageRef":"nginx:latest","imageDigest":"sha256:old"}"#.to_owned(),
+        ),
+        run_id: None,
+        started_at: jiff::Timestamp::from_second(1_800_000_000).expect("a time"),
+        params,
+    }
+}
+
+/// A Swarm digest refresh of `web` that kept its digest.
+fn held_refresh() -> ActionIntent {
+    intent(
+        "op-web",
+        &ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "web",
+        Some(params()),
+    )
+}
+
+async fn acquire(db: &SqlitePool, intent: &ActionIntent) {
+    action_lifecycle::acquire_action_intent(db, intent)
+        .await
+        .expect("lease the target");
+}
+
+async fn count(db: &SqlitePool, query: &'static str) -> i64 {
+    sqlx::query_scalar(query)
+        .fetch_one(db)
+        .await
+        .expect("count rows")
+}
+
+async fn set_digest(db: &SqlitePool, digest: &str) {
+    sqlx::query("UPDATE services SET image_digest = ? WHERE service_id = 'web'")
+        .bind(digest)
+        .execute(db)
+        .await
+        .expect("set the digest");
+}
+
+/// A readiness signal whose authority is `session`, saying each time the owner re-checks it.
+struct Authority {
+    session: Mutex<String>,
+    checked: Notify,
+}
+
+impl Authority {
+    fn new(session: &str) -> Arc<Self> {
+        Arc::new(Self {
+            session: Mutex::new(session.to_owned()),
+            checked: Notify::new(),
+        })
+    }
+}
+
+impl InventoryReadiness for Authority {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        self.checked.notify_one();
+        Some(mark(&self.session.lock().expect("lock"), 1))
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        0
+    }
+}
+
+fn mark(session: &str, seq: u64) -> InventoryMark {
+    InventoryMark {
+        session_id: session.to_owned(),
+        tasks: Arc::default(),
+        seq,
+    }
+}
+
+/// Runs the owner over `held` on its own task.
+fn spawn_owner(
+    dispatcher: &Dispatcher,
+    held: Vec<ActionIntent>,
+    authority: &Arc<Authority>,
+    marks: watch::Receiver<Option<InventoryMark>>,
+    deadline: Instant,
+    stop: &CancellationToken,
+) -> tokio::task::JoinHandle<()> {
+    let dispatcher = dispatcher.clone();
+    let authority = Arc::clone(authority);
+    let stop = stop.clone();
+    tokio::spawn(async move {
+        dispatcher
+            .reconcile(held, authority.as_ref(), marks, deadline, &stop)
+            .await;
+    })
+}
+
+fn service(reference: &str, digest: &str) -> Service {
+    Service {
+        service_id: "web".to_owned(),
+        image_ref: reference.to_owned(),
+        image_digest: Some(digest.to_owned()),
+        ..Service::default()
+    }
+}
+
+#[test]
+fn the_requested_digest_under_the_refreshed_reference_confirms() {
+    let found = judge(
+        &params(),
+        Some(&service(&format!("nginx:latest@{NEW}"), NEW)),
+    );
+    assert_eq!(found, Finding::Confirmed);
+}
+
+#[test]
+fn an_older_digest_is_not_an_answer_yet() {
+    let found = judge(&params(), Some(&service("nginx:latest", "sha256:old")));
+    assert_eq!(found, Finding::Pending);
+}
+
+#[test]
+fn the_same_digest_under_another_reference_is_ruled_out() {
+    let found = judge(
+        &params(),
+        Some(&service(&format!("nginx:canary@{NEW}"), NEW)),
+    );
+    assert!(matches!(found, Finding::RuledOut(_)), "{found:?}");
+}
+
+#[test]
+fn a_service_gone_is_ruled_out() {
+    assert!(matches!(judge(&params(), None), Finding::RuledOut(_)));
+}
+
+#[tokio::test]
+async fn the_startup_sweep_holds_only_swarm_refreshes_that_kept_their_digest() {
+    let db = memory().await;
+    let held = held_refresh();
+    acquire(&db, &held).await;
+    acquire(
+        &db,
+        &intent(
+            "op-old",
+            &ActionType::ServiceDigestRefresh,
+            TargetType::Service,
+            "api",
+            None,
+        ),
+    )
+    .await;
+    acquire(
+        &db,
+        &intent(
+            "op-restart",
+            &ActionType::ContainerRestart,
+            TargetType::Container,
+            "c-1",
+            None,
+        ),
+    )
+    .await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let now = jiff::Timestamp::from_second(1_800_000_100).expect("a time");
+    let returned = dispatcher.sweep_startup(now).await;
+    assert_eq!(returned, [held]);
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        2
+    );
+}
+
+/// Another manager can report a spec Docker has not updated yet: the owner keeps looking, and a
+/// later inventory that shows the digest confirms the refresh, with no quarantine and the
+/// history row the live refresh would have written.
+#[tokio::test]
+async fn a_stale_spec_keeps_the_owner_looking_and_a_later_match_confirms() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    acquire(&db, &held_refresh()).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let stop = CancellationToken::new();
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &stop,
+    );
+    marks.send_replace(Some(mark("s-1", 1)));
+    authority.checked.notified().await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    set_digest(&db, NEW).await;
+    marks.send_replace(Some(mark("s-1", 2)));
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+    let (result, details): (String, Option<String>) = sqlx::query_as(
+        "SELECT result, error_details FROM audit_events WHERE operation_id = 'op-web'",
+    )
+    .fetch_one(&db)
+    .await
+    .expect("the audit row");
+    assert_eq!(result, "success");
+    assert_eq!(details.as_deref(), Some(CONFIRMED_DETAIL));
+    let (outcome, new_digest): (String, Option<String>) =
+        sqlx::query_as("SELECT outcome, new_digest FROM image_update_history")
+            .fetch_one(&db)
+            .await
+            .expect("the history row");
+    assert_eq!(
+        (outcome.as_str(), new_digest.as_deref()),
+        ("applied", Some(NEW))
+    );
+}
+
+/// The requested digest under another tag is not this refresh landing: settled as orphaned and
+/// quarantined at once.
+#[tokio::test]
+async fn a_changed_reference_is_quarantined_at_once() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    sqlx::query("UPDATE services SET image_ref = 'nginx:canary', image_digest = ?")
+        .bind(NEW)
+        .execute(&db)
+        .await
+        .expect("move the tag");
+    acquire(&db, &held_refresh()).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let (marks, receiver) = watch::channel(Some(mark("s-1", 1)));
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &Authority::new("s-1"),
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    owner.await.expect("the owner ran");
+    drop(marks);
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        1
+    );
+}
+
+/// No inventory confirms the refresh within the window: orphaned and quarantined, the documented
+/// exception.
+#[tokio::test]
+async fn the_deadline_quarantines_what_is_still_held() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    acquire(&db, &held_refresh()).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let (_marks, receiver) = watch::channel(None);
+    spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &Authority::new("s-1"),
+        receiver,
+        Instant::now() + Duration::from_millis(50),
+        &CancellationToken::new(),
+    )
+    .await
+    .expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        1
+    );
+}
+
+/// Rows read while authority moved belong to no one inventory: nothing is judged from them, and
+/// a stop leaves the intent for the next start.
+#[tokio::test]
+async fn nothing_is_judged_when_authority_moved_and_a_stop_leaves_the_intent() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    acquire(&db, &held_refresh()).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-2");
+    let (marks, receiver) = watch::channel(None);
+    let stop = CancellationToken::new();
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &stop,
+    );
+    marks.send_replace(Some(mark("s-1", 1)));
+    authority.checked.notified().await;
+    stop.cancel();
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM audit_events").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+}
+
+/// A confirmed refresh whose settlement cannot be stored stays held: the next inventory settles
+/// it, rather than the periodic sweep quarantining a refresh that landed.
+#[tokio::test]
+async fn a_confirmation_that_could_not_be_stored_stays_held() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    acquire(&db, &held_refresh()).await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&db)
+    .await
+    .expect("make the audit append fail");
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    marks.send_replace(Some(mark("s-1", 1)));
+    authority.checked.notified().await;
+    // The owner judged and tried to settle; the refusal left the intent in place.
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    sqlx::query("DROP TRIGGER refuse_audit")
+        .execute(&db)
+        .await
+        .expect("let the audit append succeed");
+    marks.send_replace(Some(mark("s-1", 2)));
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE result = 'success'"
+        )
+        .await,
+        1
+    );
+}
+
+/// The periodic sweep never settles an intent the owner holds: it starts only once the owner's
+/// window is over, which settles what is still held exactly once.
+#[tokio::test]
+async fn the_periodic_sweep_waits_for_the_owner() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    let mut old = held_refresh();
+    // Older than the sweep's expiry, so a sweep running now would settle it.
+    old.started_at = "2026-11-18T08:00:00Z".parse().expect("a time");
+    acquire(&db, &old).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let (_marks, receiver) = watch::channel(None);
+    let stop = CancellationToken::new();
+    let sweep_interval = Duration::from_millis(10);
+    let owner = dispatcher.start_recovery_within(
+        vec![old],
+        Authority::new("s-1"),
+        receiver,
+        (Duration::from_millis(300), sweep_interval),
+        stop.clone(),
+    );
+    // A real elapsed window: many sweep intervals inside the owner's window.
+    tokio::time::sleep(sweep_interval * 10).await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+    owner.await.expect("the owner ran");
+    stop.cancel();
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM audit_events").await, 1);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        1
+    );
+}

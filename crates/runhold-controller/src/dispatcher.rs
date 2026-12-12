@@ -56,6 +56,7 @@ mod arbiter;
 mod exchange;
 pub mod op;
 mod outcome;
+mod reconcile;
 pub mod retry_after;
 pub mod route;
 mod settle;
@@ -65,6 +66,7 @@ mod sweep;
 mod tests;
 
 pub use op::{Caller, Op, ShuttingDown, Tracker};
+pub use reconcile::{CONFIRMED_DETAIL, RECONCILE_WINDOW};
 pub use route::{Presence, RouteError, Router, SharedRouter};
 pub use sweep::{INTENT_EXPIRY, SWEEP_INTERVAL};
 

@@ -261,10 +261,18 @@ async fn serve(
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
     // Also before the listener: every intent left is a previous process's, whose target no
-    // caller must see leased by a dead operation (`StartIntentSweep`).
-    dispatcher.sweep_all_intents(clock.now()).await;
+    // caller must see leased by a dead operation (`StartIntentSweep`), except the Swarm digest
+    // refreshes the next complete inventory can confirm (maintenance.md §10.14). Their owner
+    // starts the periodic sweep once it is done with them.
+    let held = dispatcher.sweep_startup(clock.now()).await;
     let background = CancellationToken::new();
-    dispatcher.start_intent_sweep(background.clone());
+    // Its task ends on its own, at the window's end or at `background`'s stop.
+    let _recovery = dispatcher.start_recovery(
+        held,
+        Arc::new(services.hub.clone()),
+        services.hub.subscribe_inventory_marks(),
+        background.clone(),
+    );
     // Before the startup sweep, whose stale-image event the bus does not replay to a later
     // subscriber (`StartNotifications`).
     notifier.start(&background);

@@ -103,16 +103,6 @@ pub(crate) async fn run_until(
     }
 }
 
-/// The service's reference as its spec declares it, the deployed one when the spec's was not
-/// collected.
-fn spec_ref(service: &Service) -> &str {
-    service
-        .declared_image_ref
-        .as_deref()
-        .filter(|declared| !declared.is_empty())
-        .unwrap_or(&service.image_ref)
-}
-
 /// The fields of a service a refresh's audit row records (`buildRefreshPrevState`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,7 +158,7 @@ impl Refresher {
             // confirm the refresh from the service's spec (maintenance.md §10.14).
             intent_params: Some(IntentParams {
                 digest: remote.clone(),
-                expected_ref: runhold_protocol::image::base_ref_of(spec_ref(service)),
+                expected_ref: runhold_protocol::image::base_ref_of(service.spec_ref()),
             }),
             // A Swarm refresh answers with a bare success, so what it did is what was asked: the
             // reference now resolves to the checked digest. The dispatcher discards it on a timeout

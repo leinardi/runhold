@@ -1,0 +1,354 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! Startup reconciliation (maintenance.md §10.14): a Swarm digest refresh the previous process
+//! sent but never saw answered is confirmed from the service's observed spec rather than
+//! quarantined. The startup sweep hands each such intent, the ones that kept their requested
+//! digest, to one owner, which judges them on every complete inventory from the Swarm authority
+//! until [`RECONCILE_WINDOW`] ends; only then does the periodic sweep start, so the two never
+//! settle the same intent.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use jiff::Timestamp;
+use runhold_protocol::image::{base_ref_of, digest_of};
+use runhold_protocol::wire::ActionType;
+use service_kit::tokio_util::sync::CancellationToken;
+use tokio::sync::watch;
+use tokio::time::Instant;
+
+use super::Dispatcher;
+use super::settle::orphan_row;
+use crate::audit::{
+    AuditResult, DigestChange, Event, Outcome, TargetType, Trigger, marshal_outcome,
+};
+use crate::db::repo::action_lifecycle::{self, ActionIntent, IntentParams};
+use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
+use crate::db::repo::services::{Service, get_service_by_id};
+use crate::hub::authority::{InventoryMark, InventoryReadiness};
+
+#[cfg(test)]
+mod tests;
+
+/// How long the owner keeps the intents it holds: as long as the periodic sweep would have let
+/// any intent live.
+pub const RECONCILE_WINDOW: Duration = super::sweep::INTENT_EXPIRY;
+
+/// The detail of a refresh confirmed after a restart.
+pub const CONFIRMED_DETAIL: &str = "confirmed from the service's digest after a controller restart";
+
+/// The history outcome of a refresh that landed (`maintenance::model::OUTCOME_APPLIED`).
+const HISTORY_APPLIED: &str = "applied";
+
+/// What one look decided about a held intent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Finding {
+    /// The service's spec carries the requested digest under the reference that was refreshed.
+    Confirmed,
+    /// The request can no longer land: why.
+    RuledOut(&'static str),
+    /// Not an answer yet: a manager can report a spec Docker has not updated.
+    Pending,
+}
+
+/// Judges one held intent against the service as one complete inventory reported it.
+pub(super) fn judge(params: &IntentParams, service: Option<&Service>) -> Finding {
+    let Some(service) = service else {
+        return Finding::RuledOut("the service is gone");
+    };
+    if base_ref_of(service.spec_ref()) != params.expected_ref {
+        return Finding::RuledOut("the service's image reference changed since the refresh");
+    }
+    let observed = digest_of(service.image_digest.as_deref().unwrap_or_default());
+    let wanted = digest_of(&params.digest);
+    if !wanted.is_empty() && observed == wanted {
+        Finding::Confirmed
+    } else {
+        Finding::Pending
+    }
+}
+
+/// Whether the startup sweep hands `intent` to the owner rather than settling it.
+pub(super) fn is_held(intent: &ActionIntent) -> bool {
+    intent.params.is_some()
+        && intent.target_type == TargetType::Service.as_str()
+        && intent.action == ActionType::ServiceDigestRefresh.as_str()
+}
+
+impl Dispatcher {
+    /// The startup sweep (`SweepAllIntents`): before the listener, no intent can belong to a live
+    /// operation, so every one the previous process left is settled as orphaned, except the Swarm
+    /// digest refreshes that kept their requested digest, which it returns for
+    /// [`Dispatcher::start_recovery`].
+    pub async fn sweep_startup(&self, now: Timestamp) -> Vec<ActionIntent> {
+        let intents = match action_lifecycle::list_expired_action_intents(&self.inner.db, now).await
+        {
+            Ok(intents) => intents,
+            Err(error) => {
+                tracing::warn!(err = %error, "intent sweep: listing intents at startup failed");
+                return Vec::new();
+            }
+        };
+        let (held, settled): (Vec<_>, Vec<_>) = intents.into_iter().partition(is_held);
+        for intent in &settled {
+            self.settle_orphan(intent, now).await;
+        }
+        held
+    }
+
+    /// Starts the owner of `held` on its own task, then the periodic sweep once it is done, so
+    /// the sweep never settles an intent the owner still holds. `stop` ends both; an intent still
+    /// held then stays for the next start.
+    pub fn start_recovery(
+        &self,
+        held: Vec<ActionIntent>,
+        readiness: Arc<dyn InventoryReadiness>,
+        marks: watch::Receiver<Option<InventoryMark>>,
+        stop: CancellationToken,
+    ) -> tokio::task::JoinHandle<()> {
+        self.start_recovery_within(
+            held,
+            readiness,
+            marks,
+            (RECONCILE_WINDOW, super::sweep::SWEEP_INTERVAL),
+            stop,
+        )
+    }
+
+    /// [`Dispatcher::start_recovery`] with its window and the sweep's interval given.
+    pub(super) fn start_recovery_within(
+        &self,
+        held: Vec<ActionIntent>,
+        readiness: Arc<dyn InventoryReadiness>,
+        marks: watch::Receiver<Option<InventoryMark>>,
+        (window, sweep_interval): (Duration, Duration),
+        stop: CancellationToken,
+    ) -> tokio::task::JoinHandle<()> {
+        let dispatcher = self.clone();
+        tokio::spawn(async move {
+            let deadline = Instant::now() + window;
+            dispatcher
+                .reconcile(held, readiness.as_ref(), marks, deadline, &stop)
+                .await;
+            if !stop.is_cancelled() {
+                dispatcher.start_intent_sweep_every(sweep_interval, stop);
+            }
+        })
+    }
+
+    /// Judges `held` on every new mark until each is settled or `deadline` passes, then settles
+    /// what is left as orphaned. A stop leaves what is held for the next start.
+    pub(super) async fn reconcile(
+        &self,
+        mut held: Vec<ActionIntent>,
+        readiness: &dyn InventoryReadiness,
+        mut marks: watch::Receiver<Option<InventoryMark>>,
+        deadline: Instant,
+        stop: &CancellationToken,
+    ) {
+        if held.is_empty() {
+            return;
+        }
+        tracing::info!(
+            intents = held.len(),
+            "startup reconciliation: confirming the digest refreshes the last process left"
+        );
+        // A mark already published counts as the first look.
+        marks.mark_changed();
+        let mut signal = true;
+        while !held.is_empty() {
+            tokio::select! {
+                () = stop.cancelled() => return,
+                () = tokio::time::sleep_until(deadline) => break,
+                changed = marks.changed(), if signal => {
+                    if changed.is_err() {
+                        // Nothing publishes marks any more: only the deadline is left.
+                        signal = false;
+                        continue;
+                    }
+                }
+            }
+            let mark = marks.borrow_and_update().clone();
+            if let Some(mark) = mark {
+                held = self.look(held, &mark, readiness).await;
+            }
+        }
+        let now = self.inner.clock.now();
+        for intent in &held {
+            self.settle_orphan(intent, now).await;
+        }
+    }
+
+    /// One look at every held intent's service, read after `mark` was published; nothing is
+    /// judged when authority moved while the rows were read. Returns what is still pending.
+    async fn look(
+        &self,
+        held: Vec<ActionIntent>,
+        mark: &InventoryMark,
+        readiness: &dyn InventoryReadiness,
+    ) -> Vec<ActionIntent> {
+        let services = match self.read_services(&held).await {
+            Ok(services) => services,
+            Err(error) => {
+                tracing::warn!(err = %error, "startup reconciliation: reading the services failed");
+                return held;
+            }
+        };
+        let still = readiness
+            .current_mark()
+            .is_some_and(|now| now.session_id == mark.session_id);
+        if !still {
+            return held;
+        }
+        let now = self.inner.clock.now();
+        let mut pending = Vec::new();
+        for (intent, service) in held.into_iter().zip(services) {
+            let Some(params) = &intent.params else {
+                continue;
+            };
+            match judge(params, service.as_ref()) {
+                Finding::Confirmed => {
+                    // A settlement that failed keeps the intent: the next mark or the deadline
+                    // takes it, never the periodic sweep, which would quarantine a refresh that
+                    // landed.
+                    if !self.settle_confirmed(&intent, params, now).await {
+                        pending.push(intent);
+                    }
+                }
+                Finding::RuledOut(why) => {
+                    tracing::info!(
+                        operation_id = intent.operation_id,
+                        why,
+                        "startup reconciliation: the refresh can no longer land"
+                    );
+                    self.settle_orphan(&intent, now).await;
+                }
+                Finding::Pending => pending.push(intent),
+            }
+        }
+        pending
+    }
+
+    /// Each held intent's service, in one read transaction.
+    async fn read_services(
+        &self,
+        held: &[ActionIntent],
+    ) -> Result<Vec<Option<Service>>, sqlx::Error> {
+        let mut snapshot = self.inner.db.begin().await?;
+        let mut services = Vec::with_capacity(held.len());
+        for intent in held {
+            services.push(get_service_by_id(&mut *snapshot, &intent.target_id).await?);
+        }
+        snapshot.commit().await?;
+        Ok(services)
+    }
+
+    /// Settles a refresh the service's spec confirms: a success, with no quarantine, and the
+    /// history row the live refresh would have written. `false` when the settlement could not be
+    /// stored; `true` once the intent is gone, settled here or by whoever won it.
+    async fn settle_confirmed(
+        &self,
+        intent: &ActionIntent,
+        params: &IntentParams,
+        now: Timestamp,
+    ) -> bool {
+        let before = prev_digest(intent.prev_state.as_deref());
+        let outcome =
+            Outcome::digest_refresh(DigestChange::Refreshed, &before, &params.digest, None);
+        let stored = marshal_outcome(Some(&outcome));
+        let mut row = orphan_row(intent, CONFIRMED_DETAIL, stored.as_deref(), now);
+        row.result = AuditResult::Success.as_str();
+        match action_lifecycle::settle_action(&self.inner.db, &row, None).await {
+            Err(error) => {
+                tracing::warn!(
+                    operation_id = intent.operation_id,
+                    err = %error,
+                    "startup reconciliation: settling a confirmed refresh failed"
+                );
+                return false;
+            }
+            Ok(false) => return true,
+            Ok(true) => {}
+        }
+        tracing::info!(
+            operation_id = intent.operation_id,
+            target = intent.target_id,
+            "startup reconciliation: confirmed a digest refresh from the service's spec"
+        );
+        let history = ImageUpdateHistory {
+            id: uuid::Uuid::new_v4().to_string(),
+            target_type: intent.target_type.clone(),
+            target_id: intent.target_id.clone(),
+            target_name: intent.target_name.clone(),
+            image_ref: prev_field(intent.prev_state.as_deref(), "imageRef"),
+            old_digest: Some(before.clone()).filter(|digest| !digest.is_empty()),
+            new_digest: Some(params.digest.clone()),
+            outcome: HISTORY_APPLIED.to_owned(),
+            failure_class: None,
+            failure_detail: None,
+            actor: intent.actor.clone(),
+            started_at: intent.started_at.as_second(),
+            finished_at: Some(now.as_second()),
+        };
+        if let Err(error) = insert_image_update_run(&self.inner.db, &history).await {
+            tracing::warn!(target = intent.target_id, err = %error, "record refresh history");
+        }
+        self.publish_confirmed(intent, outcome, now);
+        true
+    }
+
+    /// Announces a confirmed refresh. The stored row passed the table's checks, so its trigger is
+    /// in the vocabulary; one that is not is not announced.
+    fn publish_confirmed(&self, intent: &ActionIntent, outcome: Outcome, now: Timestamp) {
+        let Ok(trigger) = intent.trigger.parse::<Trigger>() else {
+            return;
+        };
+        self.inner.publisher.publish_audit(&Event {
+            operation_id: intent.operation_id.clone(),
+            run_id: intent.run_id.clone().unwrap_or_default(),
+            trigger,
+            actor: intent.actor.clone(),
+            target_type: TargetType::Service,
+            target_id: intent.target_id.clone(),
+            target_name: intent.target_name.clone().unwrap_or_default(),
+            node_id: intent.node_id.clone().unwrap_or_default(),
+            action: intent.action.clone(),
+            prev_state: intent.prev_state.clone().unwrap_or_default(),
+            result: AuditResult::Success,
+            error_details: CONFIRMED_DETAIL.to_owned(),
+            started_at: intent.started_at,
+            ended_at: Some(now),
+            outcome: Some(outcome),
+        });
+    }
+}
+
+/// The digest the service ran before the refresh, from the intent's before-state.
+fn prev_digest(prev_state: Option<&str>) -> String {
+    prev_field(prev_state, "imageDigest")
+}
+
+/// One string field of the intent's before-state, empty when absent.
+fn prev_field(prev_state: Option<&str>, field: &str) -> String {
+    prev_state
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .and_then(|state| state.get(field)?.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}

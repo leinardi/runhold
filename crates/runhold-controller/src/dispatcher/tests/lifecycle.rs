@@ -659,7 +659,8 @@ async fn the_startup_sweep_settles_every_intent() {
             .is_some(),
         "the periodic sweep leaves a fresh intent"
     );
-    harness.dispatcher.sweep_all_intents(now()).await;
+    let held = harness.dispatcher.sweep_startup(now()).await;
+    assert!(held.is_empty(), "a restart is never held");
     let row = require_row(db, TargetType::Container, "ctr-crashed").await;
     assert_eq!(row.result, "indeterminate");
     assert_eq!(row.operation_id, "op-before-crash");
