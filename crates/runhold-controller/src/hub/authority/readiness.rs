@@ -36,6 +36,8 @@ use super::CONFIRM_THRESHOLD;
 pub struct InventoryMark {
     /// The session that sent it.
     pub session_id: String,
+    /// The agent of that session: only its task rows come from the listing the mark stands for.
+    pub agent_id: String,
     /// Its place in the controller's count, unique across sessions.
     pub seq: u64,
 }
@@ -92,6 +94,7 @@ impl Hub {
         let seq = marks.seq.fetch_add(1, Ordering::SeqCst) + 1;
         marks.sender.send_replace(Some(InventoryMark {
             session_id: session.session_id().to_owned(),
+            agent_id: session.agent_id().to_owned(),
             seq,
         }));
     }

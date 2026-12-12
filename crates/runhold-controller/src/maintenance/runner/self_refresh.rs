@@ -29,7 +29,10 @@ use tokio::time::Instant;
 
 use super::skip_audit::RefreshSkip;
 use super::{ActiveRun, Runner};
-use crate::audit::{ReasonPhase, ReasonSlug};
+use crate::audit::{ReasonPhase, ReasonSlug, TargetType};
+use crate::db::repo::action_lifecycle::{
+    LifecycleError, get_action_intent_by_target, get_action_quarantine,
+};
 use crate::db::repo::agents::list_agent_self_identities;
 use crate::db::repo::nodes::list_nodes;
 use crate::db::repo::services::{Service, get_service_by_id};
@@ -78,8 +81,12 @@ pub(super) struct Observation {
     pub(super) agent_containers: BTreeMap<String, String>,
     /// The nodes that are ready and active now.
     pub(super) ready_nodes: HashSet<String>,
-    /// Whether a readiness mark newer than the baseline's has been published.
+    /// Whether a readiness mark newer than the baseline's was current throughout the look.
     pub(super) fresh: bool,
+    /// Whether another action on the service is in flight.
+    pub(super) busy: bool,
+    /// Why the service is quarantined, when it is.
+    pub(super) quarantined: Option<String>,
 }
 
 /// The gate's answer on one look.
@@ -109,6 +116,14 @@ pub(super) fn judge(baseline: &Baseline, requested: Option<&str>, seen: &Observa
     let Some(service) = &seen.service else {
         return Verdict::Fail("the service is gone".to_owned());
     };
+    // An action whose outcome nobody confirmed leaves the service in an unknown state, and one
+    // still in flight can replace its tasks again: neither proves the rollout settled.
+    if let Some(reason) = &seen.quarantined {
+        return Verdict::Fail(format!("the service is quarantined: {reason}"));
+    }
+    if seen.busy {
+        return Verdict::Wait("another action on the service is in flight".to_owned());
+    }
     let state = service.update_state.as_deref().unwrap_or_default();
     let advanced = service.version > baseline.version;
     // A rollback state belongs to this rollout only once the version moved past the baseline;
@@ -408,19 +423,35 @@ impl Runner {
         &self,
         service: &Service,
         baseline: &Baseline,
-    ) -> Result<Observation, sqlx::Error> {
+    ) -> Result<Observation, LifecycleError> {
         // The mark first: the hub publishes it only after its rows are stored, so a fresh mark
         // read now means every row read below includes that inventory.
-        let fresh = self.inner.readiness.as_ref().is_some_and(|readiness| {
-            crate::hub::authority::is_fresh(readiness.current_mark().as_ref(), baseline.mark)
-        });
+        let read_mark = || {
+            self.inner
+                .readiness
+                .as_ref()
+                .and_then(|readiness| readiness.current_mark())
+        };
+        let before = read_mark();
         // One read transaction, one snapshot: the service, its tasks and the agents are judged
         // as they stood together, never a service row from before an update beside the tasks
         // from after it.
         let mut snapshot = self.inner.db.begin().await?;
         let db = &mut *snapshot;
         let current = get_service_by_id(&mut *db, &service.service_id).await?;
-        let running = list_running_tasks_by_service(&mut *db, &service.service_id).await?;
+        let mut running = list_running_tasks_by_service(&mut *db, &service.service_id).await?;
+        // Only the authority's own listing is the complete one the mark stands for; a row another
+        // agent reported can outlive the task it describes.
+        if let Some(before) = &before {
+            running.retain(|task| task.agent_id.as_deref() == Some(before.agent_id.as_str()));
+        }
+        let target_type = TargetType::Service.as_str();
+        let busy = get_action_intent_by_target(&mut *db, target_type, &service.service_id)
+            .await?
+            .is_some();
+        let quarantined = get_action_quarantine(&mut *db, target_type, &service.service_id)
+            .await?
+            .map(|quarantine| quarantine.reason);
         let wanted: HashSet<&str> = baseline
             .agents
             .iter()
@@ -448,12 +479,21 @@ impl Runner {
             .map(|node| node.node_id)
             .collect();
         snapshot.commit().await?;
+        // Authority can move while the rows are read: the look counts only when the session the
+        // mark came from still holds it afterwards.
+        let after = read_mark();
+        let fresh = crate::hub::authority::is_fresh(before.as_ref(), baseline.mark)
+            && after
+                .zip(before.as_ref())
+                .is_some_and(|(after, before)| after.session_id == before.session_id);
         Ok(Observation {
             service: current,
             running,
             agent_containers,
             ready_nodes,
             fresh,
+            busy,
+            quarantined,
         })
     }
 }

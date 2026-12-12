@@ -80,6 +80,8 @@ fn look(service: Service, running: Vec<Task>, agent_container: &str) -> Observat
         agent_containers: BTreeMap::from([("agent-1".to_owned(), agent_container.to_owned())]),
         ready_nodes: HashSet::from(["node-1".to_owned()]),
         fresh: true,
+        busy: false,
+        quarantined: None,
     }
 }
 
@@ -297,5 +299,27 @@ fn an_unknown_digest_never_matches() {
     old.image_digest = None;
     let seen = look(service, vec![old], "old-container");
     let verdict = judge(&baseline(), None, &seen);
+    assert!(waits(&verdict), "{verdict:?}");
+}
+
+#[test]
+fn a_quarantined_service_fails() {
+    let seen = Observation {
+        quarantined: Some("indeterminate_outcome".to_owned()),
+        ..refreshed()
+    };
+    assert!(matches!(
+        judge(&baseline(), Some(NEW), &seen),
+        Verdict::Fail(_)
+    ));
+}
+
+#[test]
+fn another_action_in_flight_waits() {
+    let seen = Observation {
+        busy: true,
+        ..refreshed()
+    };
+    let verdict = judge(&baseline(), Some(NEW), &seen);
     assert!(waits(&verdict), "{verdict:?}");
 }

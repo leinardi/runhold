@@ -54,7 +54,7 @@ use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
 };
 use crate::maintenance::scan::{ComposeTarget, compose_targets, node_of};
-use crate::maintenance::self_targets::SelfTargets;
+use crate::maintenance::self_targets::{CONTROLLER_UNIDENTIFIED, SelfTargets};
 
 /// Why a Compose target that holds a Runhold process is passed over (maintenance.md §10.14).
 pub(crate) const SELF_REFRESH_DETAIL: &str = "skipped: this workload runs Runhold itself, and a refresh must not replace the process \
@@ -214,6 +214,13 @@ impl Runner {
         ) {
             return Err((
                 SELF_REFRESH_DETAIL.to_owned(),
+                ReasonPhase::Preflight,
+                ReasonSlug::SelfRefresh,
+            ));
+        }
+        if inputs.self_targets.controller_unidentified {
+            return Err((
+                format!("skipped: {CONTROLLER_UNIDENTIFIED}"),
                 ReasonPhase::Preflight,
                 ReasonSlug::SelfRefresh,
             ));

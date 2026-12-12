@@ -296,6 +296,12 @@ async fn the_compose_refresh_route_refuses_to_replace_runhold() {
             SelfIdentity::Native,
             "agent too old to prove it is not refreshing itself",
         ),
+        (
+            "the controller could not name its container",
+            Some("native".to_owned()),
+            SelfIdentity::Undetermined,
+            "the controller could not identify the container it runs in",
+        ),
     ] {
         let db = memory().await;
         seed_agent(&db, "online").await;

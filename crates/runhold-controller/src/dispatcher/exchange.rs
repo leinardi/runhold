@@ -36,7 +36,7 @@ use runhold_protocol::wire::{
 use tokio::time::Instant;
 
 use super::{DEFAULT_ACTION_TIMEOUT, DispatchError, Dispatcher, StopReason};
-use crate::hub::{Hub, PendingEntry, PendingOutcome, SendError};
+use crate::hub::{Hub, PendingEntry, PendingOutcome, Recipient, SendError};
 
 #[cfg(test)]
 mod tests;
@@ -143,8 +143,15 @@ impl Dispatcher {
             "dispatcher: sending action"
         );
         let hub = &self.inner.hub;
+        // A Compose refresh can replace the agent that runs it; only an agent that said what it
+        // runs as refuses that, so the frame goes only to a session whose hello said so.
+        let recipient = if request.compose_refresh.is_some() {
+            Recipient::NamesItself
+        } else {
+            Recipient::Any
+        };
         let entry = hub
-            .register_and_send(request.agent_id, envelope)
+            .register_and_send_to(request.agent_id, envelope, recipient)
             .map_err(Error::Send)?;
         let _release = Release {
             hub,

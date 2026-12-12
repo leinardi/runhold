@@ -95,6 +95,9 @@ pub struct Session {
     /// Set by a revocation under the agent's write lock; checked under it before anything the
     /// session says is acted on.
     revoked: AtomicBool,
+    /// Whether this connection's hello said what the agent runs as. Only such an agent refuses a
+    /// Compose refresh that would replace it, so only its session may be sent one.
+    names_itself: AtomicBool,
     state: Mutex<LoopState>,
 }
 
@@ -129,6 +132,7 @@ impl Session {
             started: Instant::now(),
             last_pong_at: AtomicI64::new(-1),
             revoked: AtomicBool::new(false),
+            names_itself: AtomicBool::new(false),
             state: Mutex::default(),
         });
         (session, receive)
@@ -144,6 +148,17 @@ impl Session {
     #[must_use]
     pub fn session_id(&self) -> &str {
         &self.id
+    }
+
+    /// Whether this connection's hello said what the agent runs as.
+    #[must_use]
+    pub fn names_itself(&self) -> bool {
+        self.names_itself.load(Ordering::SeqCst)
+    }
+
+    /// Records whether this connection's hello said what the agent runs as.
+    pub(crate) fn set_names_itself(&self, names_itself: bool) {
+        self.names_itself.store(names_itself, Ordering::SeqCst);
     }
 
     /// The read loop's own state.

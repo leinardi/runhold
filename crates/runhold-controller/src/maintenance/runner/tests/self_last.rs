@@ -43,6 +43,7 @@ impl InventoryReadiness for AlwaysFresh {
     fn current_mark(&self) -> Option<InventoryMark> {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
+            agent_id: "agent-1".to_owned(),
             seq: 2,
         })
     }
@@ -98,11 +99,14 @@ async fn seed_runhold(db: &SqlitePool) {
         .await;
     }
     seed_task(db, "t-agent", "runhold_agent", "node-1", "running").await;
-    sqlx::query("UPDATE tasks SET image_digest = 'sha256:old', container_id = ?, version = 3")
-        .bind(AGENT_CONTAINER)
-        .execute(db)
-        .await
-        .expect("place the agent in its task");
+    sqlx::query(
+        "UPDATE tasks SET image_digest = 'sha256:old', container_id = ?, version = 3, \
+         agent_id = 'agent-1'",
+    )
+    .bind(AGENT_CONTAINER)
+    .execute(db)
+    .await
+    .expect("place the agent in its task");
 }
 
 /// A runner over `db` that knows the controller runs in its container.
@@ -304,4 +308,126 @@ async fn an_incomplete_resolution_is_noted_on_the_run() {
     let stored: StoredSummary =
         serde_json::from_str(row.summary_json.as_deref().expect("a summary")).expect("its JSON");
     assert_eq!(stored.notes, report.notes);
+}
+
+/// Only the authority's own listing counts: a task row another agent left behind, on an old
+/// digest and one replica too many, does not keep the controller from its refresh.
+#[tokio::test]
+async fn a_task_row_from_another_reporter_does_not_decide_the_gate() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    crate::maintenance::testing::seed_agent(&db, "agent-2", "online").await;
+    sqlx::query("UPDATE agents SET self_identity = 'native' WHERE agent_id = 'agent-2'")
+        .execute(&db)
+        .await
+        .expect("name the second agent");
+    seed_task(&db, "t-ghost", "runhold_agent", "node-1", "running").await;
+    sqlx::query(
+        "UPDATE tasks SET image_digest = 'sha256:stale', agent_id = 'agent-2' \
+         WHERE task_id = 't-ghost'",
+    )
+    .execute(&db)
+    .await
+    .expect("report the ghost from the second agent");
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let report = self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .with_self_wait(std::time::Duration::ZERO)
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
+/// A quarantined agent service is in a state nobody confirmed: the controller is not refreshed.
+#[tokio::test]
+async fn a_quarantined_agent_service_blocks_the_controller() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    sqlx::query(
+        "INSERT INTO action_quarantines (target_type, target_id, operation_id, reason, \
+         created_at) VALUES ('service', 'runhold_agent', 'op-1', 'indeterminate_outcome', \
+         '2026-11-18T09:00:00Z')",
+    )
+    .execute(&db)
+    .await
+    .expect("quarantine the agent service");
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let report = self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED);
+    assert!(
+        controller.detail.contains("quarantined"),
+        "{}",
+        controller.detail
+    );
+}
+
+/// A readiness signal whose authority changes hands on every read.
+struct Moving(std::sync::atomic::AtomicU64);
+
+impl InventoryReadiness for Moving {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Some(InventoryMark {
+            session_id: format!("session-{n}"),
+            agent_id: "agent-1".to_owned(),
+            seq: 2,
+        })
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+}
+
+/// Rows read while authority moved belong to no one inventory: the look proves nothing, and the
+/// controller is not refreshed.
+#[tokio::test]
+async fn authority_that_moves_during_the_look_proves_nothing() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(Moving(std::sync::atomic::AtomicU64::new(0))));
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
 }

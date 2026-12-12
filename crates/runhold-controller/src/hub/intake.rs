@@ -344,6 +344,7 @@ impl Hub {
         let Ok(hello) = envelope.payload::<HelloPayload>() else {
             return;
         };
+        session.set_names_itself(hello.self_identity.is_some());
         let agent_id = session.agent_id();
         self.update_docker_health(session, hello.docker_available, &hello.docker_error)
             .await;

@@ -74,12 +74,19 @@ pub struct SelfTargets {
     /// Connected agents that said what they run as: the only ones a Compose refresh may go to,
     /// since an agent that connected after the resolution was never judged.
     pub known_agents: BTreeSet<String>,
+    /// Whether the controller runs in a container it could not name. It may then be a Compose
+    /// container on any node, so no Compose refresh can be proven not to replace it.
+    pub controller_unidentified: bool,
     /// Whether every connected agent and the controller were resolved. When not, the ordering
     /// covers only what was, and [`Self::notes`] say why.
     pub complete: bool,
     /// Why the resolution is incomplete, one sentence per process.
     pub notes: Vec<String>,
 }
+
+/// Why a Compose refresh is refused while [`SelfTargets::controller_unidentified`].
+pub const CONTROLLER_UNIDENTIFIED: &str = "the controller could not identify the container it \
+     runs in, so nothing proves this refresh would not replace it";
 
 impl SelfTargets {
     /// Whether `service_id` runs the controller or an agent.
@@ -194,6 +201,7 @@ fn assemble(
     match controller {
         SelfIdentity::Native => {}
         SelfIdentity::Undetermined | SelfIdentity::Unrecognized => {
+            targets.controller_unidentified = true;
             targets
                 .incomplete("the controller runs in a container it could not identify".to_owned());
         }

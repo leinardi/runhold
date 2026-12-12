@@ -311,7 +311,9 @@ impl Handler {
         let message = if resolved.holds_compose_self(plan.instance_ids.iter().map(String::as_str)) {
             "this workload runs Runhold itself, and a refresh must not replace the process \
              carrying it out"
-        } else if resolved.unknown_agents.contains(&plan.agent_id) {
+        } else if resolved.controller_unidentified {
+            self_targets::CONTROLLER_UNIDENTIFIED
+        } else if !resolved.known_agents.contains(&plan.agent_id) {
             "agent too old to prove it is not refreshing itself"
         } else {
             return Ok(());

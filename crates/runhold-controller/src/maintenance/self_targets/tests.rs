@@ -148,6 +148,11 @@ fn an_unproven_process_leaves_the_resolution_incomplete_and_says_why() {
     );
     // A container not yet in inventory is still never refreshed by Compose.
     assert!(targets.compose_self.contains(AGENT_A));
+    assert!(targets.controller_unidentified);
+    assert!(
+        !assemble(&[], &SelfIdentity::Native, &BTreeMap::new()).controller_unidentified,
+        "a native controller is identified"
+    );
     assert_eq!(
         targets.notes,
         [

@@ -515,7 +515,11 @@ Each agent tells the controller what it runs as, in its `hello` and in every hea
 An agent older than this field sends nothing, which the controller reads as `unknown`. The
 controller detects its own identity the same way when it starts. The process's cgroup names its
 container; a mount table that names another container (a process that joined another container's
-network carries that container's injected files) makes the identity `undetermined`.
+network carries that container's injected files) makes the identity `undetermined`. Where the
+cgroup names no container (cgroup v2 with a private cgroup namespace, Docker's default there), the
+mount table is the only evidence, so a Runhold process that shares another container's network
+there is taken for that container. That deployment is not supported
+([edge cases](edge-cases.md#1518-runhold-sharing-another-containers-network)).
 
 At the start of each run the controller resolves its own targets from these identities and the
 inventory's container rows: the controller's service, the agents' services, and the Compose
@@ -536,7 +540,13 @@ dispatching; the workload refresh route records the same row and answers `409` w
 The controller also never sends a Compose refresh to an agent whose identity is `unknown`, or to
 one the run's resolution did not include (it connected after the run started): such an agent may
 predate the refusal above, so the target is skipped with "agent too old to prove it is not
-refreshing itself".
+refreshing itself". The send itself checks the connection that receives the request: a Compose
+refresh goes only to a session whose `hello` carried `selfIdentity`, so an older build that
+reconnected after the check never receives one.
+
+A controller that runs in a container it could not identify may be a Compose container on any
+node, so while it is `undetermined` no Compose refresh is sent at all: each target is skipped, and
+the workload refresh route answers `409` `self_refresh`.
 
 #### Refreshing Runhold last
 
@@ -546,7 +556,8 @@ refreshed and gated in turn, and the controller's service is the last dispatch o
 
 Before each agent service, the run records a baseline: the service's Swarm version, the agents it
 runs and their container IDs, and the current inventory mark (below). A gate then waits, for at
-most 5 minutes, until one of these holds.
+most 5 minutes, until one of these holds. Either way the service must have no other action in
+flight, and a quarantined service fails the gate.
 
 When a refresh was sent and answered `updated`:
 
@@ -581,7 +592,9 @@ naming the agent refresh that blocked it, with a `refresh.skipped` audit row (re
 that holds Swarm authority: one in which both the service list and the task list are complete, and
 only after both are stored. A partial inventory does not count, and a change of authority clears
 the mark. Fresh inventory means a mark from the current authority, newer than the one taken at the
-baseline; the mark a controller starts with proves nothing.
+baseline, from a session that still holds authority once the gate has read its rows; the mark a
+controller starts with proves nothing. The gate counts only the task rows that authority's agent
+reported, since a row another agent left behind can outlive its task.
 
 #### Shutdown (planned)
 

@@ -67,7 +67,7 @@ pub mod terminal;
 pub(crate) mod testing;
 
 pub use connect::parse_bearer_token;
-pub use pending::{PendingEntry, PendingOutcome};
+pub use pending::{PendingEntry, PendingOutcome, Recipient};
 
 use session::Session;
 
@@ -137,6 +137,9 @@ pub enum SendError {
     /// The caller gave up before the frame was queued (`context.Canceled`).
     #[error("send to agent {}: context canceled", quote(.0))]
     Canceled(String),
+    /// The frame needs a session that said what the agent runs as, and this one did not.
+    #[error("send to agent {}: its session has not said what it runs as", quote(.0))]
+    Unidentified(String),
     /// The frame could not be encoded.
     #[error("send to agent {}: {reason}", quote(.agent_id))]
     Encode {

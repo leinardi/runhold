@@ -40,6 +40,15 @@ use super::{Hub, SendError, lock};
 #[cfg(test)]
 mod tests;
 
+/// Which session of an agent may receive a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recipient {
+    /// Whichever is live.
+    Any,
+    /// Only one whose hello said what the agent runs as.
+    NamesItself,
+}
+
 /// How a pending entry finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -206,10 +215,35 @@ impl Hub {
         agent_id: &str,
         envelope: Envelope,
     ) -> Result<Arc<PendingEntry>, SendError> {
+        self.register_and_send_to(agent_id, envelope, Recipient::Any)
+    }
+
+    /// [`Self::register_and_send`], to a session that meets `recipient`. The session is checked
+    /// under the same lock that picks it, so the frame never reaches a connection that replaced
+    /// the one a caller judged.
+    ///
+    /// # Errors
+    ///
+    /// [`SendError`] when the agent has no session, its session does not meet `recipient`, or it
+    /// refused the frame.
+    pub fn register_and_send_to(
+        &self,
+        agent_id: &str,
+        envelope: Envelope,
+        recipient: Recipient,
+    ) -> Result<Arc<PendingEntry>, SendError> {
         let registry = lock(&self.inner.registry);
         let Some(session) = registry.sessions.get(agent_id) else {
             return Err(SendError::NotConnected(agent_id.to_owned()));
         };
+        match recipient {
+            Recipient::Any => {}
+            Recipient::NamesItself => {
+                if !session.names_itself() {
+                    return Err(SendError::Unidentified(agent_id.to_owned()));
+                }
+            }
+        }
         let entry = PendingEntry::new(envelope.id.clone(), Some(Arc::clone(session)));
         self.inner.pending.insert(&entry);
         if let Some(hook) = self.inner.pending.before_enqueue.get() {
