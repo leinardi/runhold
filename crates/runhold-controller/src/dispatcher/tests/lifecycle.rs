@@ -675,3 +675,31 @@ async fn the_startup_sweep_settles_every_intent() {
         "the lease is released"
     );
 }
+/// A digest refresh's parameters ride on the intent the lease writes, so they exist for as long
+/// as the operation is unsettled.
+#[tokio::test]
+async fn the_lease_stores_a_digest_refresh_s_params() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let mut options = harness.options(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-params",
+        Duration::from_millis(300),
+    );
+    let params = action_lifecycle::IntentParams {
+        digest: "sha256:new".to_owned(),
+        expected_ref: "docker.io/library/nginx:latest".to_owned(),
+    };
+    options.intent_params = Some(params.clone());
+    let pending = {
+        let dispatcher = harness.dispatcher.clone();
+        tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
+    };
+    wait_for_intent(harness.db(), TargetType::Service, "svc-params").await;
+    let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
+        .await
+        .expect("the lease");
+    assert_eq!(intent.params, Some(params));
+    let _ = pending.await.expect("the dispatch ends");
+}

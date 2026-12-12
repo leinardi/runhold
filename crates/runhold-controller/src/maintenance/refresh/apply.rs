@@ -32,6 +32,7 @@ use service_kit::tokio_util::sync::CancellationToken;
 
 use super::{Dispatch, Evaluation, Refresher};
 use crate::audit::{DigestChange, Outcome, TargetType};
+use crate::db::repo::action_lifecycle::IntentParams;
 use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
 use crate::db::repo::services::Service;
 use crate::dispatcher::{DispatchError, Options, Origin, StopReason};
@@ -102,6 +103,16 @@ pub(crate) async fn run_until(
     }
 }
 
+/// The service's reference as its spec declares it, the deployed one when the spec's was not
+/// collected.
+fn spec_ref(service: &Service) -> &str {
+    service
+        .declared_image_ref
+        .as_deref()
+        .filter(|declared| !declared.is_empty())
+        .unwrap_or(&service.image_ref)
+}
+
 /// The fields of a service a refresh's audit row records (`buildRefreshPrevState`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,6 +164,12 @@ impl Refresher {
             target_name: service.name.clone(),
             prev_state: refresh_prev_state(service),
             params: BTreeMap::from([(PARAM_DIGEST.to_owned(), remote.clone())]),
+            // Kept with the lease, so a controller restart that loses the answer can still
+            // confirm the refresh from the service's spec (maintenance.md §10.14).
+            intent_params: Some(IntentParams {
+                digest: remote.clone(),
+                expected_ref: runhold_protocol::image::base_ref_of(spec_ref(service)),
+            }),
             // A Swarm refresh answers with a bare success, so what it did is what was asked: the
             // reference now resolves to the checked digest. The dispatcher discards it on a timeout
             // or a failure, where the move can no longer be claimed.

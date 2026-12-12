@@ -45,7 +45,7 @@ use sqlx::SqlitePool;
 use tokio::sync::oneshot;
 
 use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
-use crate::db::repo::action_lifecycle::ActionIntent;
+use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams};
 use crate::hub::{Hub, SendError};
 use crate::metrics::Recorder;
 
@@ -128,6 +128,8 @@ pub struct Options {
     pub outcome: Option<Outcome>,
     /// Reads the outcome from the agent's answer.
     pub outcome_fn: Option<OutcomeFn>,
+    /// What a Swarm digest refresh asked for, stored on its intent with the lease.
+    pub intent_params: Option<IntentParams>,
 }
 
 impl fmt::Debug for Options {
@@ -168,6 +170,7 @@ impl Options {
             read_only: false,
             outcome: None,
             outcome_fn: None,
+            intent_params: None,
         }
     }
 
@@ -460,6 +463,7 @@ impl Dispatcher {
             prev_state: present(&options.prev_state),
             run_id: present(&caller.run_id),
             started_at,
+            params: options.intent_params.clone(),
         };
         let (begun, on_begun) = oneshot::channel();
         let (done, on_done) = oneshot::channel();

@@ -24,6 +24,7 @@
 //! transaction that settles both, and the quarantine list and the acknowledgement's delete.
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::audit_events::{self, NewAuditEvent};
@@ -57,6 +58,50 @@ pub struct ActionIntent {
     pub run_id: Option<String>,
     /// When it started; stored to the second.
     pub started_at: Timestamp,
+    /// What a Swarm digest refresh asked for; `None` for every other action and for an intent
+    /// written before the column.
+    pub params: Option<IntentParams>,
+}
+
+/// What a Swarm digest refresh asked for, kept with its lease (migration 0005), so a restart
+/// that loses the agent's answer can confirm the refresh from the service's observed spec. An
+/// allowlist: a digest and a reference, never a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntentParams {
+    /// The digest the refresh re-pins.
+    pub digest: String,
+    /// The service's spec reference at dispatch, normalized without its digest
+    /// ([`runhold_protocol::image::base_ref_of`]).
+    pub expected_ref: String,
+}
+
+impl IntentParams {
+    /// The stored column.
+    #[must_use]
+    pub fn to_column(&self) -> String {
+        serde_json::json!({
+            "digest": self.digest,
+            "expected_ref": self.expected_ref,
+        })
+        .to_string()
+    }
+
+    /// A stored column read back. One that does not parse reads as absent, which settles the
+    /// intent as an intent without parameters would be: quarantined, the safe side.
+    #[must_use]
+    pub fn from_column(column: Option<&str>) -> Option<Self> {
+        let text = column?;
+        match serde_json::from_str::<Self>(text) {
+            Ok(params) if !params.digest.is_empty() && !params.expected_ref.is_empty() => {
+                Some(params)
+            }
+            Ok(_) => None,
+            Err(error) => {
+                tracing::warn!(err = %error, "action intent params do not parse; read as absent");
+                None
+            }
+        }
+    }
 }
 
 /// A target blocked from dispatch until an operator acknowledges it (`db.ActionQuarantine`).
@@ -156,11 +201,12 @@ pub async fn acquire_action_intent(
     intent: &ActionIntent,
 ) -> Result<(), AcquireError> {
     let started_at = stamp::rfc3339(intent.started_at);
+    let params = intent.params.as_ref().map(IntentParams::to_column);
     let inserted = sqlx::query!(
         "INSERT INTO action_intents (
              operation_id, trigger, actor, target_type, target_id, target_name, node_id,
-             action, prev_state, run_id, started_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             action, prev_state, run_id, started_at, params
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         intent.operation_id,
         intent.trigger,
         intent.actor,
@@ -172,6 +218,7 @@ pub async fn acquire_action_intent(
         intent.prev_state,
         intent.run_id,
         started_at,
+        params,
     )
     .execute(db)
     .await;
@@ -200,7 +247,7 @@ pub async fn get_action_intent_by_target(
 ) -> Result<Option<ActionIntent>, LifecycleError> {
     let row = sqlx::query!(
         r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
-                  target_name, node_id, action, prev_state, run_id, started_at
+                  target_name, node_id, action, prev_state, run_id, started_at, params
            FROM action_intents
            WHERE target_type = ? AND target_id = ?"#,
         target_type,
@@ -223,6 +270,7 @@ pub async fn get_action_intent_by_target(
         prev_state: row.prev_state,
         run_id: row.run_id,
         started_at: stamp::parse(&row.started_at)?,
+        params: IntentParams::from_column(row.params.as_deref()),
     }))
 }
 
@@ -239,7 +287,7 @@ pub async fn list_expired_action_intents(
     let before = stamp::rfc3339(before);
     let rows = sqlx::query!(
         r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
-                  target_name, node_id, action, prev_state, run_id, started_at
+                  target_name, node_id, action, prev_state, run_id, started_at, params
            FROM action_intents
            WHERE started_at < ?
            ORDER BY started_at ASC"#,
@@ -261,6 +309,7 @@ pub async fn list_expired_action_intents(
                 prev_state: row.prev_state,
                 run_id: row.run_id,
                 started_at: stamp::parse(&row.started_at)?,
+                params: IntentParams::from_column(row.params.as_deref()),
             })
         })
         .collect()

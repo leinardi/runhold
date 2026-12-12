@@ -305,6 +305,14 @@ async fn an_applied_refresh_records_and_announces_it() {
     assert_eq!(sent[0].action, DIGEST_REFRESH_ACTION);
     assert_eq!(sent[0].params["digest"], "sha256:new");
     assert_eq!(
+        sent[0].intent_params,
+        Some(crate::db::repo::action_lifecycle::IntentParams {
+            digest: "sha256:new".to_owned(),
+            expected_ref: "docker.io/library/nginx:latest".to_owned(),
+        }),
+        "the intent keeps what was asked, against the normalized spec reference"
+    );
+    assert_eq!(
         only_event(&mut events),
         crate::eventbus::EventType::DigestRefreshApplied
     );

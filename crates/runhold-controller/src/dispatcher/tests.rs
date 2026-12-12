@@ -328,6 +328,7 @@ pub(super) fn seeded_intent(
         prev_state: None,
         run_id: None,
         started_at,
+        params: None,
     }
 }
 

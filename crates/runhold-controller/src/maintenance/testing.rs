@@ -348,6 +348,8 @@ pub(crate) struct Sent {
     pub read_only: bool,
     /// The caller of a dispatch that started its own operation.
     pub caller: Option<Caller>,
+    /// What it asked the intent to keep.
+    pub intent_params: Option<crate::db::repo::action_lifecycle::IntentParams>,
     /// The outcome its `outcome_fn` read from the answer, as text.
     pub outcome: Option<Result<Option<crate::audit::Outcome>, String>>,
 }
@@ -409,6 +411,7 @@ impl Dispatch for FakeDispatch {
             target_id: options.target_id.clone(),
             params: options.params.clone(),
             read_only: options.read_only,
+            intent_params: options.intent_params.clone(),
             caller: match origin {
                 Origin::Caller(caller) => Some(caller),
                 Origin::Within(_) => None,
