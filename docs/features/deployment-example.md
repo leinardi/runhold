@@ -335,6 +335,14 @@ Kubernetes deployments express the same thing as `securityContext.fsGroup: 65532
 kubelet apply the group to the mounted volume; `runAsNonRoot: true` then holds, because the image's
 `USER` is numeric.
 
+## Rolling Back an Upgrade
+
+Database migrations are forward-only. A controller refuses at startup a database on which a newer
+release applied a migration it does not have, even when the change was only a new nullable column,
+so going back to an older image alone does not bring the controller back. Before upgrading, stop
+the controller and copy its `/data` volume. To roll back, start the older image on that copy:
+anything recorded after the copy (audit events, run history, pending actions) is not on it.
+
 ## Upgrading from a Go release
 
 The controller and agent of this release replace the Go binaries with no compatibility path: the

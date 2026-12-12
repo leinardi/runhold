@@ -22,6 +22,7 @@
 //! own agents waits for a mark newer than the one it took before, so it decides from tasks and
 //! services the leader listed after the replacement, never from rows a restart left behind.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -36,8 +37,9 @@ use super::CONFIRM_THRESHOLD;
 pub struct InventoryMark {
     /// The session that sent it.
     pub session_id: String,
-    /// The agent of that session: only its task rows come from the listing the mark stands for.
-    pub agent_id: String,
+    /// The task IDs that inventory listed: only those rows describe a task the authority still
+    /// lists, whichever session wrote a row last.
+    pub tasks: Arc<BTreeSet<String>>,
     /// Its place in the controller's count, unique across sessions.
     pub seq: u64,
 }
@@ -75,10 +77,15 @@ impl Default for Marks {
 }
 
 impl Hub {
-    /// Publishes a mark for `session`'s inventory, once its services and tasks are stored, when
+    /// Publishes a mark for `session`'s inventory, listing `tasks`, once its services and tasks
+    /// are stored, when
     /// the session still holds confirmed authority: a decision taken before the task upserts can
     /// have been overtaken by another claim since.
-    pub(in crate::hub) fn publish_inventory_mark(&self, session: &Arc<Session>) {
+    pub(in crate::hub) fn publish_inventory_mark(
+        &self,
+        session: &Arc<Session>,
+        tasks: BTreeSet<String>,
+    ) {
         let confirmed = {
             let claim = lock(&self.inner.authority.claim);
             claim
@@ -94,7 +101,7 @@ impl Hub {
         let seq = marks.seq.fetch_add(1, Ordering::SeqCst) + 1;
         marks.sender.send_replace(Some(InventoryMark {
             session_id: session.session_id().to_owned(),
-            agent_id: session.agent_id().to_owned(),
+            tasks: Arc::new(tasks),
             seq,
         }));
     }

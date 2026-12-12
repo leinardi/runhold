@@ -593,8 +593,8 @@ that holds Swarm authority: one in which both the service list and the task list
 only after both are stored. A partial inventory does not count, and a change of authority clears
 the mark. Fresh inventory means a mark from the current authority, newer than the one taken at the
 baseline, from a session that still holds authority once the gate has read its rows; the mark a
-controller starts with proves nothing. The gate counts only the task rows that authority's agent
-reported, since a row another agent left behind can outlive its task.
+controller starts with proves nothing. The gate counts only the tasks that authority's complete
+inventory listed, since a row no listing names can outlive its task.
 
 #### Shutdown (planned)
 

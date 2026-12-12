@@ -36,6 +36,11 @@ const AGENT_CONTAINER: &str = "a000000000000000000000000000000000000000000000000
 const CONTROLLER_CONTAINER: &str =
     "c000000000000000000000000000000000000000000000000000000000000002";
 
+/// The tasks the authority's inventory lists: the agent's own.
+fn listed() -> std::collections::BTreeSet<String> {
+    std::collections::BTreeSet::from(["t-agent".to_owned()])
+}
+
 /// A readiness signal that has always just published a complete inventory.
 struct AlwaysFresh;
 
@@ -43,7 +48,7 @@ impl InventoryReadiness for AlwaysFresh {
     fn current_mark(&self) -> Option<InventoryMark> {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
-            agent_id: "agent-1".to_owned(),
+            tasks: Arc::new(listed()),
             seq: 2,
         })
     }
@@ -310,10 +315,10 @@ async fn an_incomplete_resolution_is_noted_on_the_run() {
     assert_eq!(stored.notes, report.notes);
 }
 
-/// Only the authority's own listing counts: a task row another agent left behind, on an old
-/// digest and one replica too many, does not keep the controller from its refresh.
+/// Only the authority's listing counts: a task row it did not list, left behind on an old digest
+/// and one replica too many, does not keep the controller from its refresh.
 #[tokio::test]
-async fn a_task_row_from_another_reporter_does_not_decide_the_gate() {
+async fn a_task_row_the_authority_did_not_list_does_not_decide_the_gate() {
     let db = memory().await;
     seed_runhold(&db).await;
     crate::maintenance::testing::seed_agent(&db, "agent-2", "online").await;
@@ -391,7 +396,7 @@ impl InventoryReadiness for Moving {
         let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Some(InventoryMark {
             session_id: format!("session-{n}"),
-            agent_id: "agent-1".to_owned(),
+            tasks: Arc::new(listed()),
             seq: 2,
         })
     }
@@ -430,4 +435,36 @@ async fn authority_that_moves_during_the_look_proves_nothing() {
         .find(|line| line.target_id == "runhold_controller")
         .expect("the controller's line");
     assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
+}
+
+/// A task the authority listed counts whoever wrote its row last: another manager's older listing
+/// can win the row, and the task is still the one the authority named.
+#[tokio::test]
+async fn a_listed_task_counts_whoever_wrote_its_row_last() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    crate::maintenance::testing::seed_agent(&db, "agent-2", "online").await;
+    sqlx::query("UPDATE agents SET self_identity = 'native' WHERE agent_id = 'agent-2'")
+        .execute(&db)
+        .await
+        .expect("name the second agent");
+    sqlx::query("UPDATE tasks SET agent_id = 'agent-2' WHERE task_id = 't-agent'")
+        .execute(&db)
+        .await
+        .expect("let the second agent write the row last");
+    let report = self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::new(FakeDispatch::succeeding()),
+    )
+    .with_self_wait(std::time::Duration::ZERO)
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
 }

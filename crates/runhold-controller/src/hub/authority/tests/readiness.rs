@@ -158,7 +158,7 @@ fn freshness_needs_a_mark_newer_than_the_baseline() {
     use crate::hub::authority::InventoryMark;
     let mark = InventoryMark {
         session_id: "s".to_owned(),
-        agent_id: "a".to_owned(),
+        tasks: std::sync::Arc::default(),
         seq: 5,
     };
     assert!(is_fresh(Some(&mark), 4));

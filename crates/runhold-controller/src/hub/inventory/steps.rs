@@ -63,7 +63,13 @@ impl Hub {
         // Services, the task prune and the task upserts are all stored: what a waiter reads after
         // this mark is the leader's complete picture.
         if cluster_wide.complete {
-            self.publish_inventory_mark(session);
+            let listed = payload
+                .tasks
+                .iter()
+                .flatten()
+                .map(|task| task.task_id.clone())
+                .collect();
+            self.publish_inventory_mark(session, listed);
         }
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;

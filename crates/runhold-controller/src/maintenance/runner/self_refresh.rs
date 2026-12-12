@@ -440,10 +440,11 @@ impl Runner {
         let db = &mut *snapshot;
         let current = get_service_by_id(&mut *db, &service.service_id).await?;
         let mut running = list_running_tasks_by_service(&mut *db, &service.service_id).await?;
-        // Only the authority's own listing is the complete one the mark stands for; a row another
-        // agent reported can outlive the task it describes.
+        // Only a task the authority's complete listing named still exists: a row it did not list
+        // can outlive its task. Membership, not the row's last writer, decides it: an older
+        // listing from another manager can win the row and still describe a listed task.
         if let Some(before) = &before {
-            running.retain(|task| task.agent_id.as_deref() == Some(before.agent_id.as_str()));
+            running.retain(|task| before.tasks.contains(&task.task_id));
         }
         let target_type = TargetType::Service.as_str();
         let busy = get_action_intent_by_target(&mut *db, target_type, &service.service_id)
