@@ -125,6 +125,15 @@ Decided (v0.6):
 - Without an entry, image status stays informational-only and the refresh action is shown disabled
   with its reason, rather than guessed at or hidden. See [Environments
   §3.2](environments.md#32-docker-compose).
+- **A refresh never replaces the agent running it.** The agent refuses a refresh whose target
+  holds its own container, or any Compose refresh while it runs in a container it could not identify
+  (`self_refresh`). Update an agent deployed with Compose through its own IaC.
+- **A Compose refresh cannot be pinned to a digest.** `compose pull` and `up` resolve the tag
+  when they run, so the digest the controller checked is not necessarily the one that lands; the
+  outcome records the digest observed afterwards. For the same reason an interrupted digest refresh
+  never resumes a Compose target (planned, [Maintenance
+  §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)): it is left to the next
+  run.
 
 #### Known limitation: YAML anchors, aliases and merge keys
 

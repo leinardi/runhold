@@ -265,6 +265,20 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `config.remove`, `secret.remove`, `agentlogs.start`, `servicelogs.start` and
 `compose.image_digest_refresh`.
 
+**Planned: `service.image_digest_refresh_pinned`** ([Maintenance
+§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). A Swarm digest refresh
+that names what it expects as well as what it wants: params `digest` (the new digest),
+`expected_ref` (the service's image reference without a digest, normalized) and
+`expected_old_digest` (the digest the service carries now). The agent inspects the service and,
+unless both expected values match its spec, refuses with code `spec_changed` and sends nothing to
+Docker; the controller records that as a skip. An agent that understands the action lists
+`pinned_refresh` in its hello's `capabilities`, and the controller sends it only on a session that
+does: an older agent cannot decode an unknown action and drops the request, so the controller would
+only learn of it by a timeout. A session without the capability gets no pinned refresh, and the
+target fails with "agent too old for a pinned refresh". The audit action stays
+`service.image_digest_refresh`, the pinning is recorded in the outcome's detail, and an agent with
+this action still serves the plain `service.image_digest_refresh` of an older controller unchanged.
+
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
 action carrying the kind in a param would hide that in a string nobody validates. The agent
@@ -338,7 +352,9 @@ First message sent by the agent immediately after the WebSocket connection is es
     "swarmRole": "manager",
     "dockerAvailable": true,
     "dockerError": "",
-    "protocolVersion": 1
+    "protocolVersion": 1,
+    "selfIdentity": { "kind": "container", "id": "4f1c..." },
+    "capabilities": []
   }
 }
 ```
@@ -353,6 +369,18 @@ handling as `heartbeat` below). `arch` is the OCI spelling with its variant (`am
 `protocolVersion` is the protocol the agent speaks, `1`. A session starts only with a `hello` at
 that version, and a later `hello` at another version ends the session: see
 [Versioning](#versioning).
+
+`selfIdentity` says what the agent runs as: `{"kind": "native"}` for a process on the host,
+`{"kind": "container", "id": "<64-hex container ID>"}` for one in a container, and
+`{"kind": "undetermined"}` for one in a container it could not identify. The heartbeat's report
+repeats it. An agent that predates the field sends neither, and the controller reads that as
+`unknown`, so the protocol version is unchanged. The controller uses it to find its own services
+in a digest refresh
+([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)).
+
+`capabilities` lists the optional actions the agent understands, so the controller never sends one
+to an agent that would drop it. It is empty today; `pinned_refresh` is planned (see
+[`action.request`](#actionrequest)). A missing list reads as empty.
 
 #### `heartbeat`
 
@@ -378,6 +406,7 @@ and then on change.
     "report": {
       "version": 1,
       "selfNodeId": "...",
+      "selfIdentity": { "kind": "container", "id": "4f1c..." },
       "compose": { "...": "see Compose capability" },
       "disk": {
         "available": true,
@@ -816,6 +845,8 @@ those record different audit results while only the second quarantines the targe
 
 `determination` is one of `refreshed`, `unchanged`, `mixed`, `unevaluated`, `unauthorized-change`,
 `unknown` or `refused`; a refusal also carries `refusal` (the preflight's reason) and `detail`.
+The refusal `self_refresh` means one of the target's live containers is the agent's own, or the
+agent runs in a container it could not identify: no refresh may replace the agent running it.
 `cause` is the closed vocabulary of why. `digest` is the digest *observed* afterwards — history is
 written from it, never from the digest the controller expected — and is empty when the instances do
 not share one. Every field is a bounded, validated, derived value: the Compose CLI's own output

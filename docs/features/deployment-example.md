@@ -35,6 +35,9 @@ services:
       - runhold_audit_webhook_token    # optional: required if audit webhook is set
     networks:
       - runhold
+    # The controller's shutdown takes up to 30 s; Swarm's default 10 s would kill it first. See
+    # "Stopping the controller" below.
+    stop_grace_period: 35s
     deploy:
       placement:
         constraints:
@@ -264,6 +267,19 @@ plugin installed or replaced on the host is noticed on the next heartbeat. Two t
   and so the agent and the operator agree on which credentials are in play.
 
 ---
+
+## Stopping the Controller
+
+The controller's graceful shutdown takes up to 30 s: it closes terminals, stops the scheduler,
+waits for in-flight actions and maintenance runs, and settles what it can before disconnecting the
+agents. Swarm and Compose kill a container 10 s after asking it to stop unless
+`stop_grace_period` says otherwise, so set it above 30 s (`35s` above). Killed early, the controller
+leaves in-flight actions to the startup sweep, which settles them as indeterminate and quarantines
+their targets.
+
+This matters most when a digest refresh updates Runhold itself: the controller's own service is
+refreshed last, and the old controller is stopped while the run is still finishing ([Maintenance
+§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)).
 
 ## Default Ports
 
