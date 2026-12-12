@@ -114,13 +114,15 @@ impl InventoryError {
 
 /// The kinds whose prune reads their array as a keep list, and that array's payload field
 /// (`clusterWideArrayKeys`). Networks are here for their swarm-scoped half: a confirmed leader's
-/// list prunes and tombstones every swarm-scoped network it omits. Checked in this order, where
-/// Go's map order picked the kind a doubly malformed snapshot names.
-const CLUSTER_WIDE_ARRAY_KEYS: [(InventoryKind, &str); 4] = [
+/// list prunes and tombstones every swarm-scoped network it omits; tasks for the unfinished ones
+/// its task list omits. Checked in this order, where Go's map order picked the kind a doubly
+/// malformed snapshot names.
+const CLUSTER_WIDE_ARRAY_KEYS: [(InventoryKind, &str); 5] = [
     (InventoryKind::Service, "services"),
     (InventoryKind::Config, "configs"),
     (InventoryKind::Secret, "secrets"),
     (InventoryKind::Network, "networks"),
+    (InventoryKind::Task, "tasks"),
 ];
 
 /// A snapshot that passed its checks: the payload, the kinds it declares, and whether it carried

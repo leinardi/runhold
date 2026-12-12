@@ -30,7 +30,7 @@ use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 /// known values, kept for forensics only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceTombstone {
-    /// `service`, `config`, `secret` or `network`.
+    /// `service`, `config`, `secret`, `network` or `task`.
     pub kind: String,
     /// The resource's ID.
     pub resource_id: String,

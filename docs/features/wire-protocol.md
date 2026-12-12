@@ -593,6 +593,15 @@ regardless of what `kinds` claims: any non-empty `services`/`configs`/`secrets` 
 even if the corresponding kind is missing from `kinds`, since a real agent always keeps the two in
 sync and a mismatch is only ever useful as a bypass.
 
+A manager lists every task in the cluster, so the same confirmed leader's complete `tasks` list
+also removes, and tombstones, every stored task it omits that has not finished, unless that row
+was written at or after the list's `collectedAt`. Swarm drops a task once it falls out of its task
+history, and a running task whose last change the controller missed would otherwise be counted as
+a replica for good. Finished tasks stay as history until task retention removes them. A complete
+task list takes part in the authority decision even with no other kind beside it, and a snapshot
+that declares `task` without a `tasks` array is refused, as one missing any cluster-wide array
+is.
+
 An earlier design instead derived a prune cutoff from `info.Swarm.Cluster`'s own raft object
 version (a field this document used to call `clusterVersion`), on the assumption that it was a
 cluster-wide counter every Swarm object mutation — including deletions — advanced. It is not:

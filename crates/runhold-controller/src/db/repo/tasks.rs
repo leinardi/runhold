@@ -24,7 +24,10 @@
 
 use std::collections::HashMap;
 
-use sqlx::SqliteExecutor;
+use sqlx::{SqliteExecutor, SqlitePool};
+
+use super::id_list;
+use super::resource_tombstones::{self, Candidate};
 
 #[cfg(test)]
 mod tests;
@@ -482,4 +485,56 @@ pub async fn delete_stale_tasks(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Removes and tombstones the unfinished tasks (any state but `complete`, `failed`, `shutdown`,
+/// `rejected`, `orphaned` and `remove`) that `keep` omits and that were last written before
+/// `listed_at`, in one transaction, returning how many. Tasks are cluster-wide, so this is not
+/// scoped by agent: the caller passes only a confirmed leader's complete task list, and the time
+/// it was taken.
+///
+/// Swarm drops a task from its list once the task falls out of its history, and an upsert alone
+/// never notices: a task whose last state change the controller missed (a controller or agent
+/// restart in between) would stay running for good and be counted as a replica. A finished task
+/// is history, kept past Swarm's own until [`delete_stale_tasks`] ages it out. A row written at
+/// or after `listed_at` is one another manager listed after this list was taken, and stays. The
+/// times are compared as instants, since an agent's RFC 3339 text may carry a fraction, which
+/// sorts wrong as text; a time SQLite cannot read never matches, so its row stays. The tombstone
+/// keeps a follower's delayed list, taken before Swarm dropped the task, from inserting it back.
+///
+/// # Errors
+///
+/// What SQLite answers; on any error nothing is deleted.
+pub async fn prune_unfinished_tasks_not_in(
+    pool: &SqlitePool,
+    keep: &[String],
+    listed_at: &str,
+) -> Result<usize, sqlx::Error> {
+    let keep = id_list(keep)?;
+    let mut tx = pool.begin().await?;
+    let candidates = sqlx::query_as!(
+        Candidate,
+        r#"SELECT task_id AS "id!", version, collected_at FROM tasks
+           WHERE current_state NOT IN
+                 ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
+             AND task_id NOT IN (SELECT value FROM json_each(?))
+             AND julianday(collected_at) < julianday(?)"#,
+        keep,
+        listed_at,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let pruned = candidates.len();
+    if !candidates.is_empty() {
+        let ids = resource_tombstones::candidate_ids(&candidates)?;
+        sqlx::query!(
+            "DELETE FROM tasks WHERE task_id IN (SELECT value FROM json_each(?))",
+            ids,
+        )
+        .execute(&mut *tx)
+        .await?;
+        resource_tombstones::tombstone_all(&mut tx, "task", candidates).await?;
+    }
+    tx.commit().await?;
+    Ok(pruned)
 }

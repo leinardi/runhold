@@ -42,7 +42,7 @@ use runhold_protocol::wire::InventoryKind;
 use super::inventory::{InventoryError, Snapshot};
 use super::session::Session;
 use super::{Hub, lock};
-use crate::db::repo::{configs, networks, nodes, secrets, services};
+use crate::db::repo::{configs, networks, nodes, secrets, services, tasks};
 
 #[cfg(test)]
 mod tests;
@@ -180,7 +180,8 @@ impl Hub {
     /// network list decides too, a swarm-scoped network being one cluster-wide object only the
     /// confirmed leader's list can say is gone; a worker's list reaches the decision as a
     /// non-leader, which changes nothing. Every agent samples its leadership around a network-only
-    /// list, so that answer counts on its own.
+    /// list, so that answer counts on its own. A complete, declared task list decides for the same
+    /// reason: only the confirmed leader's says a task is gone, whatever kinds come with it.
     pub(super) fn cluster_wide_authority_scope(snapshot: &Snapshot) -> Scope {
         let payload = &snapshot.payload;
         let carries = |records: Option<usize>| records.is_some_and(|count| count > 0);
@@ -191,14 +192,15 @@ impl Hub {
             || carries(payload.configs.as_ref().map(Vec::len))
             || carries(payload.secrets.as_ref().map(Vec::len));
         let network = snapshot.prunes(&InventoryKind::Network);
+        let task = snapshot.prunes(&InventoryKind::Task);
         Scope {
-            decide: any_cluster_wide_kind || network,
+            decide: any_cluster_wide_kind || network || task,
             network,
         }
     }
 
-    /// Applies the envelope's services, configs and secrets, prunes swarm-scoped networks and
-    /// applies node membership, all under one decision held for the whole step
+    /// Applies the envelope's services, configs and secrets, prunes vanished tasks and
+    /// swarm-scoped networks and applies node membership, all under one decision held for the whole step
     /// (`runClusterWideKindsStep`). Returns the service IDs stored afterwards, read back rather
     /// than taken from the payload, for the task step's foreign-key scrub: a rejected service
     /// record is not known.
@@ -265,6 +267,10 @@ impl Hub {
                 .map_err(InventoryError::db("prune secrets"))?;
         }
 
+        if decision.prune && snapshot.prunes(&InventoryKind::Task) {
+            self.prune_vanished_tasks(snapshot).await?;
+        }
+
         if decision.prune && scope.network {
             self.prune_swarm_networks(snapshot).await?;
         }
@@ -279,6 +285,29 @@ impl Hub {
             .map(|service| service.service_id)
             .collect();
         Ok(known)
+    }
+
+    /// Removes every unfinished task the confirmed leader's complete task list omits: a manager
+    /// lists every task in the cluster, so only the leader's list can say one is gone. It runs
+    /// before the envelope's own task upserts; the keep list is the payload's, so the order does
+    /// not matter. No tombstone: a later list that still holds the task is Swarm's word that it
+    /// exists.
+    async fn prune_vanished_tasks(&self, snapshot: &Snapshot) -> Result<(), InventoryError> {
+        let keep: Vec<String> = snapshot
+            .payload
+            .tasks
+            .iter()
+            .flatten()
+            .map(|record| record.task_id.clone())
+            .collect();
+        let pruned =
+            tasks::prune_unfinished_tasks_not_in(self.db(), &keep, &snapshot.payload.collected_at)
+                .await
+                .map_err(InventoryError::db("prune vanished tasks"))?;
+        if pruned > 0 {
+            tracing::info!(pruned, "removed unfinished tasks Swarm no longer lists");
+        }
+        Ok(())
     }
 
     /// Removes and tombstones every swarm-scoped network the confirmed leader's complete list

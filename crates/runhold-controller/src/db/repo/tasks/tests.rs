@@ -22,7 +22,7 @@
 
 use sqlx::SqlitePool;
 
-use super::{UpsertTask, upsert_task_rows};
+use super::{UpsertTask, prune_unfinished_tasks_not_in, upsert_task_rows};
 use crate::db::testing::memory;
 
 /// The source of the queries, so the plan test explains the very SQL
@@ -219,5 +219,71 @@ async fn list_recent_tasks_by_service_sorts_without_the_index() {
     assert!(
         plan.contains("TEMP B-TREE"),
         "without the index the plan should sort in a temp b-tree: {plan}"
+    );
+}
+
+async fn task_ids(db: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar("SELECT task_id FROM tasks ORDER BY task_id")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn prune_unfinished_tasks_not_in_removes_only_vanished_unfinished_rows() {
+    let db = memory().await;
+    let old = "2026-01-01T00:00:00Z";
+    for row in [
+        write("task-listed", "running", "running", 3, old),
+        write("task-vanished-running", "running", "running", 3, old),
+        write("task-vanished-pending", "pending", "running", 3, old),
+        write("task-vanished-shutdown", "shutdown", "shutdown", 3, old),
+        write("task-vanished-failed", "failed", "shutdown", 3, old),
+        write(
+            "task-newer",
+            "running",
+            "running",
+            3,
+            "2026-01-01T00:05:00Z",
+        ),
+        // Newer than the cutoff, though it sorts before it as text.
+        write(
+            "task-newer-fraction",
+            "running",
+            "running",
+            3,
+            "2026-01-01T00:01:00.500Z",
+        ),
+    ] {
+        upsert_task_rows(&db, &row).await.unwrap();
+    }
+
+    let pruned =
+        prune_unfinished_tasks_not_in(&db, &["task-listed".to_owned()], "2026-01-01T00:01:00Z")
+            .await
+            .unwrap();
+
+    assert_eq!(pruned, 2);
+    assert_eq!(
+        task_ids(&db).await,
+        [
+            "task-listed",
+            "task-newer",
+            "task-newer-fraction",
+            "task-vanished-failed",
+            "task-vanished-shutdown"
+        ],
+        "finished history and a row written after the list was taken must stay"
+    );
+    let tombstoned: Vec<String> = sqlx::query_scalar(
+        "SELECT resource_id FROM resource_tombstones WHERE kind = 'task' ORDER BY resource_id",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(
+        tombstoned,
+        ["task-vanished-pending", "task-vanished-running"],
+        "every pruned task is tombstoned with it"
     );
 }

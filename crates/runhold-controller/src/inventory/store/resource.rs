@@ -49,7 +49,9 @@ impl SwarmObject {
 }
 
 impl Store {
-    /// Writes a Swarm task record reported by `agent_id` (`UpsertTask`).
+    /// Writes a Swarm task record reported by `agent_id` (`UpsertTask`), unless it is tombstoned:
+    /// the confirmed leader's list said Swarm no longer has it, and a follower's list taken before
+    /// that must not insert it back. The check and the write share one transaction.
     ///
     /// # Errors
     ///
@@ -74,10 +76,23 @@ impl Store {
             started_at: text(&record.started_at),
             finished_at: text(&record.finished_at),
         };
-        tasks::upsert_task_rows(&self.pool, &row)
+        let id = record.task_id.as_str();
+        let mut tx = self
+            .pool
+            .begin()
             .await
-            .map_err(StoreError::db("upsert task", &record.task_id))?;
-        Ok(())
+            .map_err(StoreError::db("begin task upsert transaction", id))?;
+        let blocked = resource_tombstones::resource_tombstone_blocks(&mut *tx, "task", id)
+            .await
+            .map_err(StoreError::db("check task tombstone", id))?;
+        if !blocked {
+            tasks::upsert_task_rows(&mut *tx, &row)
+                .await
+                .map_err(StoreError::db("upsert task", id))?;
+        }
+        tx.commit()
+            .await
+            .map_err(StoreError::db("commit task upsert", id))
     }
 
     /// Writes a network record reported by `agent_id`, unless it is tombstoned (`UpsertNetwork`):
