@@ -39,6 +39,8 @@ use crate::hub::testing::{
     Client, Fixture, Options, closed_within, setup, sync_session, wait_session_gone, write,
 };
 
+mod tasks;
+
 /// How long a force-close may take to reach the client (`assertConnDead`'s 2s).
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 

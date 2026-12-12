@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM resource_tombstones\n         WHERE kind = ? AND resource_id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "34d0df13661099894d46bc379add8665c876bc7b3794184ec7bf588c51b9513a"
+}
