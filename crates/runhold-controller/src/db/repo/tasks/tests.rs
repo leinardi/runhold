@@ -20,6 +20,8 @@
 
 //! `ListTasks` and `GetTaskByID` move with M5's handlers, so the rows are read back directly.
 
+use std::collections::HashSet;
+
 use sqlx::SqlitePool;
 
 use super::{UpsertTask, prune_unfinished_tasks_not_in, upsert_task_rows};
@@ -229,61 +231,82 @@ async fn task_ids(db: &SqlitePool) -> Vec<String> {
         .unwrap()
 }
 
+fn ids(values: &[&str]) -> HashSet<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+async fn tombstoned_tasks(db: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT resource_id FROM resource_tombstones WHERE kind = 'task' ORDER BY resource_id",
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
 #[tokio::test]
-async fn prune_unfinished_tasks_not_in_removes_only_vanished_unfinished_rows() {
+async fn prune_unfinished_tasks_not_in_removes_only_rows_omitted_twice() {
     let db = memory().await;
-    let old = "2026-01-01T00:00:00Z";
+    let at = "2026-01-01T00:00:00Z";
     for row in [
-        write("task-listed", "running", "running", 3, old),
-        write("task-vanished-running", "running", "running", 3, old),
-        write("task-vanished-pending", "pending", "running", 3, old),
-        write("task-vanished-shutdown", "shutdown", "shutdown", 3, old),
-        write("task-vanished-failed", "failed", "shutdown", 3, old),
-        write(
-            "task-newer",
-            "running",
-            "running",
-            3,
-            "2026-01-01T00:05:00Z",
-        ),
-        // Newer than the cutoff, though it sorts before it as text.
-        write(
-            "task-newer-fraction",
-            "running",
-            "running",
-            3,
-            "2026-01-01T00:01:00.500Z",
-        ),
+        write("task-listed", "running", "running", 3, at),
+        write("task-missed-twice", "running", "running", 3, at),
+        write("task-missed-twice-pending", "pending", "running", 3, at),
+        write("task-missed-once", "running", "running", 3, at),
+        write("task-finished", "shutdown", "shutdown", 3, at),
     ] {
         upsert_task_rows(&db, &row).await.unwrap();
     }
 
-    let pruned =
-        prune_unfinished_tasks_not_in(&db, &["task-listed".to_owned()], "2026-01-01T00:01:00Z")
-            .await
-            .unwrap();
-
-    assert_eq!(pruned, 2);
-    assert_eq!(
-        task_ids(&db).await,
-        [
-            "task-listed",
-            "task-newer",
-            "task-newer-fraction",
-            "task-vanished-failed",
-            "task-vanished-shutdown"
-        ],
-        "finished history and a row written after the list was taken must stay"
-    );
-    let tombstoned: Vec<String> = sqlx::query_scalar(
-        "SELECT resource_id FROM resource_tombstones WHERE kind = 'task' ORDER BY resource_id",
+    let outcome = prune_unfinished_tasks_not_in(
+        &db,
+        &["task-listed".to_owned()],
+        &ids(&[
+            "task-missed-twice",
+            "task-missed-twice-pending",
+            "task-finished",
+        ]),
     )
-    .fetch_all(&db)
     .await
     .unwrap();
+
+    let mut removed = outcome.removed.clone();
+    removed.sort();
+    assert_eq!(removed, ["task-missed-twice", "task-missed-twice-pending"]);
     assert_eq!(
-        tombstoned,
-        ["task-vanished-pending", "task-vanished-running"],
-        "every pruned task is tombstoned with it"
+        outcome.missing,
+        ids(&["task-missed-once"]),
+        "a first omission only marks the task"
+    );
+    assert_eq!(
+        task_ids(&db).await,
+        ["task-finished", "task-listed", "task-missed-once"],
+        "finished history and a task omitted once must stay"
+    );
+    assert_eq!(
+        tombstoned_tasks(&db).await,
+        ["task-missed-twice", "task-missed-twice-pending"],
+        "every removed task is tombstoned with it"
+    );
+}
+
+#[tokio::test]
+async fn prune_unfinished_tasks_not_in_lifts_the_tombstone_of_a_listed_task() {
+    let db = memory().await;
+    let at = "2026-01-01T00:00:00Z";
+    upsert_task_rows(&db, &write("task-a", "running", "running", 3, at))
+        .await
+        .unwrap();
+    prune_unfinished_tasks_not_in(&db, &[], &ids(&["task-a"]))
+        .await
+        .unwrap();
+    assert_eq!(tombstoned_tasks(&db).await, ["task-a"], "precondition");
+
+    prune_unfinished_tasks_not_in(&db, &["task-a".to_owned()], &HashSet::new())
+        .await
+        .unwrap();
+    assert!(
+        tombstoned_tasks(&db).await.is_empty(),
+        "a confirmed leader list holding the task says it exists"
     );
 }

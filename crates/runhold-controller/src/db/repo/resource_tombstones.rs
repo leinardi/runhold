@@ -215,6 +215,25 @@ pub(crate) async fn tombstone_all(
     Ok(())
 }
 
+/// Lifts the tombstones of `kind` for every ID in `ids`, a `json_each` list, inside the caller's
+/// transaction: for a kind whose authoritative list can say an ID exists again after a wrong
+/// prune, which only tasks need.
+pub(crate) async fn lift_tombstones(
+    conn: &mut SqliteConnection,
+    kind: &str,
+    ids: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM resource_tombstones
+         WHERE kind = ? AND resource_id IN (SELECT value FROM json_each(?))",
+        kind,
+        ids,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 /// The candidates' IDs as one `json_each` list.
 pub(crate) fn candidate_ids(candidates: &[Candidate]) -> Result<String, sqlx::Error> {
     let ids: Vec<String> = candidates

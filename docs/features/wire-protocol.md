@@ -593,14 +593,17 @@ regardless of what `kinds` claims: any non-empty `services`/`configs`/`secrets` 
 even if the corresponding kind is missing from `kinds`, since a real agent always keeps the two in
 sync and a mismatch is only ever useful as a bypass.
 
-A manager lists every task in the cluster, so the same confirmed leader's complete `tasks` list
-also removes, and tombstones, every stored task it omits that has not finished, unless that row
-was written at or after the list's `collectedAt`. Swarm drops a task once it falls out of its task
-history, and a running task whose last change the controller missed would otherwise be counted as
-a replica for good. Finished tasks stay as history until task retention removes them. A complete
-task list takes part in the authority decision even with no other kind beside it, and a snapshot
-that declares `task` without a `tasks` array is refused, as one missing any cluster-wide array
-is.
+A manager lists every task in the cluster, so the confirmed leader's complete `tasks` lists also
+remove, and tombstone, every stored task that has not finished and that two such lists in a row
+omit. Swarm drops a task once it falls out of its task history, and a running task whose last
+change the controller missed would otherwise be counted as a replica for good. One omission is not
+enough: another manager, its clock behind the leader's, may already have reported a task created
+after the list was taken, and no timestamp can say which came first, while the next confirmed list
+holds any task that still exists. Finished tasks stay as history until task retention removes them.
+A confirmed leader list that holds a tombstoned task lifts the tombstone, since only a stale list
+is kept out. A complete task list takes part in the authority decision even with no other kind
+beside it, and a snapshot that declares `task` without a `tasks` array is refused, as one missing
+any cluster-wide array is.
 
 An earlier design instead derived a prune cutoff from `info.Swarm.Cluster`'s own raft object
 version (a field this document used to call `clusterVersion`), on the assumption that it was a
