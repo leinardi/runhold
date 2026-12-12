@@ -287,3 +287,15 @@ fn no_fresh_inventory_waits() {
     let verdict = judge(&baseline(), Some(NEW), &seen);
     assert!(waits(&verdict), "{verdict:?}");
 }
+/// A tag-only spec records no digest: an empty service digest beside empty task digests is not
+/// proof the tasks run what the spec asks for.
+#[test]
+fn an_unknown_digest_never_matches() {
+    let mut service = service(10, None, OLD);
+    service.image_digest = None;
+    let mut old = task("t-old", "node-1", 3, OLD, "old-container");
+    old.image_digest = None;
+    let seen = look(service, vec![old], "old-container");
+    let verdict = judge(&baseline(), None, &seen);
+    assert!(waits(&verdict), "{verdict:?}");
+}

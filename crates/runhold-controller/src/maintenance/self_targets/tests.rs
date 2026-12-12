@@ -87,6 +87,10 @@ fn a_swarm_deployment_resolves_the_controller_and_each_agent_service() {
                     },
                 ],
             }],
+            known_agents: ["agent-a", "agent-b"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
             complete: true,
             ..SelfTargets::default()
         }
@@ -270,4 +274,23 @@ async fn resolve_reads_connected_agents_and_their_containers() {
     );
     assert_eq!(targets.agent_services.len(), 1);
     assert_eq!(targets.agent_services[0].service_id, "svc-agent");
+}
+/// Only an agent that said what it runs as may receive a Compose refresh: one that said nothing
+/// is not known, and one the resolution never saw is not in the set at all.
+#[test]
+fn only_agents_that_named_their_identity_are_known() {
+    let agents = [
+        agent("agent-native", Some("native")),
+        agent("agent-odd", Some("undetermined")),
+        agent("agent-old", None),
+    ];
+    let targets = assemble(&agents, &SelfIdentity::Native, &BTreeMap::new());
+    assert_eq!(
+        targets.known_agents,
+        ["agent-native", "agent-odd"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    );
+    assert!(!targets.known_agents.contains("agent-later"));
 }

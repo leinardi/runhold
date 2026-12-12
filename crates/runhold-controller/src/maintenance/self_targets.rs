@@ -71,6 +71,9 @@ pub struct SelfTargets {
     /// Connected agents that did not say what they run as: they predate the field, so they
     /// predate the agent's own refusal to replace itself.
     pub unknown_agents: BTreeSet<String>,
+    /// Connected agents that said what they run as: the only ones a Compose refresh may go to,
+    /// since an agent that connected after the resolution was never judged.
+    pub known_agents: BTreeSet<String>,
     /// Whether every connected agent and the controller were resolved. When not, the ordering
     /// covers only what was, and [`Self::notes`] say why.
     pub complete: bool,
@@ -147,6 +150,9 @@ fn assemble(
     let mut services: BTreeMap<String, Vec<SelfAgent>> = BTreeMap::new();
     for agent in agents {
         let who = format!("agent {}", agent.agent_id);
+        if agent.self_identity.is_some() {
+            targets.known_agents.insert(agent.agent_id.clone());
+        }
         match SelfIdentity::from_column(agent.self_identity.as_deref()) {
             None => {
                 targets.unknown_agents.insert(agent.agent_id.clone());

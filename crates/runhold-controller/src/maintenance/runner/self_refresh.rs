@@ -144,6 +144,10 @@ pub(super) fn judge(baseline: &Baseline, requested: Option<&str>, seen: &Observa
         }
         digest_of(service.image_digest.as_deref().unwrap_or_default())
     };
+    // A digest nobody recorded proves nothing: two empty ones are not a match.
+    if want.is_empty() {
+        return Verdict::Wait("the service's digest is not known".to_owned());
+    }
     if let Some(why) = coverage_gap(baseline, requested.is_some(), want, service, seen) {
         return Verdict::Wait(why);
     }
@@ -405,15 +409,24 @@ impl Runner {
         service: &Service,
         baseline: &Baseline,
     ) -> Result<Observation, sqlx::Error> {
-        let db = &self.inner.db;
-        let current = get_service_by_id(db, &service.service_id).await?;
-        let running = list_running_tasks_by_service(db, &service.service_id).await?;
+        // The mark first: the hub publishes it only after its rows are stored, so a fresh mark
+        // read now means every row read below includes that inventory.
+        let fresh = self.inner.readiness.as_ref().is_some_and(|readiness| {
+            crate::hub::authority::is_fresh(readiness.current_mark().as_ref(), baseline.mark)
+        });
+        // One read transaction, one snapshot: the service, its tasks and the agents are judged
+        // as they stood together, never a service row from before an update beside the tasks
+        // from after it.
+        let mut snapshot = self.inner.db.begin().await?;
+        let db = &mut *snapshot;
+        let current = get_service_by_id(&mut *db, &service.service_id).await?;
+        let running = list_running_tasks_by_service(&mut *db, &service.service_id).await?;
         let wanted: HashSet<&str> = baseline
             .agents
             .iter()
             .map(|agent| agent.agent_id.as_str())
             .collect();
-        let agent_containers = list_agent_self_identities(db)
+        let agent_containers = list_agent_self_identities(&mut *db)
             .await?
             .into_iter()
             .filter(|agent| wanted.contains(agent.agent_id.as_str()))
@@ -428,15 +441,13 @@ impl Runner {
                 Some((agent.agent_id, id))
             })
             .collect();
-        let ready_nodes = list_nodes(db)
+        let ready_nodes = list_nodes(&mut *db)
             .await?
             .into_iter()
             .filter(|node| node.status == "ready" && node.availability == "active")
             .map(|node| node.node_id)
             .collect();
-        let fresh = self.inner.readiness.as_ref().is_some_and(|readiness| {
-            crate::hub::authority::is_fresh(readiness.current_mark().as_ref(), baseline.mark)
-        });
+        snapshot.commit().await?;
         Ok(Observation {
             service: current,
             running,

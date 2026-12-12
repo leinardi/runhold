@@ -227,10 +227,17 @@ impl Evidence {
     /// (`DetectContainerID`); a caller refuses on empty rather than guessing.
     #[must_use]
     pub fn container_id(&self) -> String {
-        container_from_mountinfo(&self.mountinfo)
-            .or_else(|| container_from_cgroup(&self.cgroup))
-            .map(|id| String::from_utf8_lossy(id).into_owned())
-            .unwrap_or_default()
+        let mounted = container_from_mountinfo(&self.mountinfo);
+        let scoped = container_from_cgroup(&self.cgroup);
+        // A process sharing another container's network (`network_mode: service:…`) gets that
+        // container's injected files, so its mount table names the donor. The cgroup is the
+        // process's own; two sources that disagree name nothing a caller may trust.
+        match (mounted, scoped) {
+            (Some(mounted), Some(scoped)) if mounted != scoped => None,
+            (mounted, scoped) => scoped.or(mounted),
+        }
+        .map(|id| String::from_utf8_lossy(id).into_owned())
+        .unwrap_or_default()
     }
 
     /// What the evidence proves. A positive container signal wins over unreadable evidence, as in

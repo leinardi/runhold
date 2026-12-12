@@ -271,12 +271,10 @@ impl Runner {
             )
         })?;
         // An agent that did not say what it runs as predates its own refusal to replace itself,
-        // so nothing proves this refresh would not recreate the agent carrying it out.
-        if inputs
-            .self_targets
-            .unknown_agents
-            .contains(&target.agent_id)
-        {
+        // so nothing proves this refresh would not recreate the agent carrying it out; nor does
+        // anything for one the run's resolution never saw (it connected later), whose next
+        // session may be such an agent.
+        if !inputs.self_targets.known_agents.contains(&target.agent_id) {
             return Err((
                 "skipped: agent too old to prove it is not refreshing itself".to_owned(),
                 ReasonPhase::Preflight,

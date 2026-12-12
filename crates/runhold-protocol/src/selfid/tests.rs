@@ -165,3 +165,32 @@ fn a_hello_without_the_fields_or_with_a_new_kind_still_decodes() {
     assert!(!encoded.contains("selfIdentity"), "{encoded}");
     assert!(!encoded.contains("capabilities"), "{encoded}");
 }
+/// A process that joined another container's network carries that container's injected files,
+/// so its mount table names the donor: the cgroup, the process's own, decides, and two sources
+/// that disagree prove nothing.
+#[test]
+fn a_donor_s_injected_files_never_name_this_process() {
+    let donor = "d".repeat(64);
+    let donor_mounts = format!(
+        "665 657 254:1 /var/lib/docker/containers/{donor}/hosts /etc/hosts rw,relatime - ext4 \
+         /dev/sda1 rw\n"
+    )
+    .into_bytes();
+    let own_cgroup = Evidence {
+        mountinfo: donor_mounts.clone(),
+        cgroup: format!("0::/system.slice/docker-{ID}.scope\n").into_bytes(),
+        ..Evidence::default()
+    };
+    assert_eq!(own_cgroup.container_id(), "");
+    assert_eq!(own_cgroup.identity(), SelfIdentity::Undetermined);
+
+    let agreeing = Evidence {
+        mountinfo: resolv_line(),
+        cgroup: format!("0::/system.slice/docker-{ID}.scope\n").into_bytes(),
+        ..Evidence::default()
+    };
+    assert_eq!(
+        agreeing.identity(),
+        SelfIdentity::Container { id: ID.to_owned() }
+    );
+}

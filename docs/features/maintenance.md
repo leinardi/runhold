@@ -513,7 +513,9 @@ Each agent tells the controller what it runs as, in its `hello` and in every hea
 - `undetermined`: the agent runs in a container but could not prove which.
 
 An agent older than this field sends nothing, which the controller reads as `unknown`. The
-controller detects its own identity the same way when it starts.
+controller detects its own identity the same way when it starts. The process's cgroup names its
+container; a mount table that names another container (a process that joined another container's
+network carries that container's injected files) makes the identity `undetermined`.
 
 At the start of each run the controller resolves its own targets from these identities and the
 inventory's container rows: the controller's service, the agents' services, and the Compose
@@ -531,8 +533,9 @@ already knows holds a Runhold process, with the same reason and a skip audit row
 dispatching; the workload refresh route records the same row and answers `409` with the code
 `self_refresh`.
 
-The controller also never sends a Compose refresh to an agent whose identity is `unknown`: such an
-agent predates the refusal above, so the target is skipped with "agent too old to prove it is not
+The controller also never sends a Compose refresh to an agent whose identity is `unknown`, or to
+one the run's resolution did not include (it connected after the run started): such an agent may
+predate the refusal above, so the target is skipped with "agent too old to prove it is not
 refreshing itself".
 
 #### Refreshing Runhold last
