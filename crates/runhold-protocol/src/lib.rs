@@ -43,4 +43,5 @@ pub mod platform;
 pub mod redact;
 pub mod registry;
 pub mod removal;
+pub mod selfid;
 pub mod wire;

@@ -119,6 +119,15 @@ pub(super) fn refreshed(digest: &str) -> ComposeRefreshResult {
     }
 }
 
+/// The Compose agent as a build that predates `selfIdentity` leaves it.
+async fn forget_self_identity(db: &SqlitePool) {
+    sqlx::query("UPDATE agents SET self_identity = NULL WHERE agent_id = ?")
+        .bind(AGENT)
+        .execute(db)
+        .await
+        .expect("forget the agent's identity");
+}
+
 /// One case of `TestRunner_ComposeTargets`.
 struct Case {
     name: &'static str,
@@ -202,6 +211,11 @@ async fn each_condition_decides_a_compose_target() {
             detail: "forced-termination",
             dispatched: true,
             ..Case::new("an outcome nobody can account for", "failed")
+        },
+        Case {
+            arrange: Some(|db| Box::pin(forget_self_identity(db))),
+            detail: "skipped: agent too old to prove it is not refreshing itself",
+            ..Case::new("an agent that never said what it runs as", "skipped")
         },
         Case {
             arrange: Some(|db| {

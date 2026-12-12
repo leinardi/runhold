@@ -30,8 +30,9 @@ use super::{CONTAINER_ID, Fixture};
 use crate::compose::probe::environment::{ProcEvidence, detect_environment_with};
 use crate::compose::probe::{
     EnvironmentError, LookupFailure, Mount, MountLookup, ProbeError, detect_container_id,
-    detect_containerized, prove_path_identity,
+    detect_containerized, detect_self_identity, prove_path_identity,
 };
+use runhold_protocol::selfid::SelfIdentity;
 
 /// One fixture file: its path under the root and its content.
 type File<'text> = (&'text str, &'text str);
@@ -199,6 +200,48 @@ fn detect_container_id_reads_the_kernels_own_bookkeeping() {
         fixture.tree(&files);
 
         assert_eq!(detect_container_id(fixture.root()), want, "{name}");
+    }
+}
+
+/// The identity the agent reports judges the same evidence as the probe: a named container, a
+/// container it cannot name, and a host whose evidence all reads.
+#[test]
+fn detect_self_identity_judges_the_probes_evidence() {
+    let scope = format!("0::/system.slice/docker-{CONTAINER_ID}.scope\n");
+    let cases: [(&str, Files<'_>, SelfIdentity); 3] = [
+        (
+            "a container the cgroup names",
+            vec![
+                ("proc/self/mountinfo", OVERLAY_LINE),
+                ("proc/self/cgroup", &scope),
+            ],
+            SelfIdentity::Container {
+                id: CONTAINER_ID.to_owned(),
+            },
+        ),
+        (
+            "a container nothing names",
+            vec![
+                (".dockerenv", ""),
+                ("proc/self/mountinfo", CLEAN_MOUNTINFO),
+                ("proc/self/cgroup", CLEAN_CGROUP),
+            ],
+            SelfIdentity::Undetermined,
+        ),
+        (
+            "a host whose evidence all reads",
+            vec![
+                ("proc/self/mountinfo", CLEAN_MOUNTINFO),
+                ("proc/self/cgroup", CLEAN_CGROUP),
+            ],
+            SelfIdentity::Native,
+        ),
+    ];
+    for (name, files, want) in cases {
+        let fixture = Fixture::new();
+        fixture.tree(&files);
+
+        assert_eq!(detect_self_identity(fixture.root()), want, "{name}");
     }
 }
 

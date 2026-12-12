@@ -35,6 +35,7 @@ pub mod report;
 pub mod runner;
 pub mod scan;
 pub mod scheduler;
+pub mod self_targets;
 pub mod targets;
 #[cfg(test)]
 pub(crate) mod testing;

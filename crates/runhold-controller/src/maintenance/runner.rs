@@ -45,6 +45,7 @@ use clock::Clock;
 use jiff::Timestamp;
 use runhold_protocol::go_json::GoTime;
 use runhold_protocol::labels::Defaults;
+use runhold_protocol::selfid::SelfIdentity;
 use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
@@ -145,6 +146,7 @@ struct Inner {
     jobs: BTreeMap<&'static str, JobDefinition>,
     registry_hosts: Vec<String>,
     release_checker: Option<Arc<dyn ReleaseChecker>>,
+    self_identity: SelfIdentity,
 }
 
 impl std::fmt::Debug for Runner {
@@ -184,6 +186,9 @@ pub struct RunnerParts {
     pub registry_hosts: Vec<String>,
     /// The release pass a scan ends with; `None` skips it.
     pub release_checker: Option<Arc<dyn ReleaseChecker>>,
+    /// What the controller runs as, detected once at startup, so a digest refresh can find the
+    /// controller's own service among its targets.
+    pub self_identity: SelfIdentity,
 }
 
 /// Who a run acts as (`runIdentity`).
@@ -233,6 +238,7 @@ impl Runner {
                 jobs,
                 registry_hosts: parts.registry_hosts,
                 release_checker: parts.release_checker,
+                self_identity: parts.self_identity,
             }),
         }
     }
@@ -240,6 +246,20 @@ impl Runner {
     /// The database, for the target resolution beside the runner.
     pub(super) fn db(&self) -> &SqlitePool {
         &self.inner.db
+    }
+
+    /// Runhold's own services among the targets, resolved now (maintenance.md §10.14).
+    ///
+    /// # Errors
+    ///
+    /// A failed query.
+    pub async fn self_targets(&self) -> Result<super::self_targets::SelfTargets, sqlx::Error> {
+        super::self_targets::resolve(
+            &self.inner.db,
+            self.inner.sessions.as_deref(),
+            &self.inner.self_identity,
+        )
+        .await
     }
 
     /// The configured jobs, by name (`Jobs`).

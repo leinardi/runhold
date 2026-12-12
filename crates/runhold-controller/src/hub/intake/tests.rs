@@ -29,6 +29,7 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::go_json::GoTime;
+use runhold_protocol::selfid::SelfIdentity;
 use runhold_protocol::wire::{
     AGENT_REPORT_VERSION, AgentReport, COMPOSE_CAPABILITY_VERSION,
     COMPOSE_PROJECTS_SNAPSHOT_VERSION, ComposeCapability, ComposeProjectCapability,
@@ -740,6 +741,56 @@ async fn hello_persists_the_agent_version_and_a_versionless_reconnect_clears_it(
     let mut second = fixture.dial(fixture.agent_id).await;
     send(&mut second, MessageType::Hello, &hello()).await;
     wait_for_agent_version(&fixture.db, fixture.agent_id, "").await;
+}
+
+/// The hello records what the agent runs as, a heartbeat's repeat of it is written when it
+/// differs, and a reconnect from a build that does not say clears it to unknown.
+#[tokio::test]
+async fn hello_and_heartbeat_persist_the_self_identity_and_an_older_build_clears_it() {
+    let id = "3f2b1c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809";
+    let fixture = setup(Options::default()).await;
+    let mut first = fixture.dial(fixture.agent_id).await;
+    let identified = HelloPayload {
+        self_identity: Some(SelfIdentity::Container { id: id.to_owned() }),
+        ..hello()
+    };
+    send(&mut first, MessageType::Hello, &identified).await;
+    let container = format!("container:{id}");
+    wait_for_self_identity(&fixture.db, fixture.agent_id, Some(&container)).await;
+
+    let native = HeartbeatPayload {
+        docker_available: true,
+        report: AgentReport {
+            version: AGENT_REPORT_VERSION,
+            self_identity: Some(SelfIdentity::Native),
+            ..AgentReport::default()
+        },
+        ..HeartbeatPayload::default()
+    };
+    send(&mut first, MessageType::Heartbeat, &native).await;
+    wait_for_self_identity(&fixture.db, fixture.agent_id, Some("native")).await;
+    drop(first);
+
+    let mut second = fixture.dial(fixture.agent_id).await;
+    send(&mut second, MessageType::Hello, &hello()).await;
+    wait_for_self_identity(&fixture.db, fixture.agent_id, None).await;
+}
+
+async fn wait_for_self_identity(db: &SqlitePool, agent_id: &str, want: Option<&str>) {
+    eventually(
+        SESSION_WAIT,
+        &format!("the stored self identity to become {want:?}"),
+        || async {
+            let stored: Option<String> =
+                sqlx::query_scalar("SELECT self_identity FROM agents WHERE agent_id = ?")
+                    .bind(agent_id)
+                    .fetch_one(db)
+                    .await
+                    .expect("read the self identity");
+            (stored.as_deref() == want).then_some(())
+        },
+    )
+    .await;
 }
 
 async fn wait_for_agent_version(db: &SqlitePool, agent_id: &str, want: &str) {

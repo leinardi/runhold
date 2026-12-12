@@ -240,6 +240,7 @@ impl Beat {
             report: AgentReport {
                 version: AGENT_REPORT_VERSION,
                 self_node_id,
+                self_identity: self.hello.hello().self_identity.clone(),
                 compose,
                 disk,
             },

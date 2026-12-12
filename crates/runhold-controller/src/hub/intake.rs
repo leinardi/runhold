@@ -25,6 +25,7 @@ use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
 use runhold_protocol::go_json::{self, GoTime};
+use runhold_protocol::selfid::SelfIdentity;
 use runhold_protocol::wire::{
     ComposeCapability, ComposeProjectsSnapshot, DiskTelemetry, Envelope, HeartbeatPayload,
     HelloPayload,
@@ -153,7 +154,28 @@ impl Hub {
             .await;
         self.accept_disk_telemetry(session, heartbeat.report.disk.as_ref())
             .await;
+        self.accept_self_identity(session, heartbeat.report.self_identity.as_ref())
+            .await;
         Ok(())
+    }
+
+    /// Persists the identity a heartbeat repeats. An absent one writes nothing: the hello already
+    /// recorded what this session said, and an agent that predates the field never sends it.
+    async fn accept_self_identity(&self, session: &Arc<Session>, reported: Option<&SelfIdentity>) {
+        let Some(reported) = reported else {
+            return;
+        };
+        // A superseded session must not overwrite what the current one reported.
+        if !self.is_current(session) {
+            return;
+        }
+        let agent_id = session.agent_id();
+        let identity = reported.to_column();
+        if let Err(error) =
+            agents::set_agent_self_identity(self.db(), agent_id, Some(&identity)).await
+        {
+            tracing::warn!(agent_id, err = %error, "set agent self identity");
+        }
     }
 
     /// Persists one disk reading against its agent (`acceptDiskTelemetry`). No reading writes
@@ -336,6 +358,14 @@ impl Hub {
             agents::set_agent_version(self.db(), agent_id, agent_version_of(&hello)).await
         {
             tracing::warn!(agent_id, err = %error, "set agent version");
+        }
+        // Written on every hello, an absent one as unknown: an agent downgraded to a build that
+        // does not report it must not keep the identity its newer build claimed.
+        let identity = hello.self_identity.as_ref().map(SelfIdentity::to_column);
+        if let Err(error) =
+            agents::set_agent_self_identity(self.db(), agent_id, identity.as_deref()).await
+        {
+            tracing::warn!(agent_id, err = %error, "set agent self identity");
         }
         // Set once from the host's own name, never overwritten: a hello after a rename must not
         // undo a name someone chose.

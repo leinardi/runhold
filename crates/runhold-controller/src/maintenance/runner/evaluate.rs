@@ -45,6 +45,7 @@ use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
 };
 use crate::maintenance::scan::{scan_line, scan_workloads};
+use crate::maintenance::self_targets::SelfTargets;
 use crate::maintenance::targets::filter_digest_refresh_targets;
 use runhold_protocol::wire::ComposeRefreshResult;
 
@@ -62,6 +63,23 @@ impl Runner {
         let job = run.job;
         let mut results = Vec::new();
         let mut summary = RunSummary::default();
+        // Resolved once, at the start: who Runhold is must not change between the halves.
+        let self_targets = if job.job_type == JobType::DigestRefresh {
+            let resolved = self
+                .self_targets()
+                .await
+                .map_err(|error| format!("resolve Runhold's own services: {error}"))?;
+            for note in &resolved.notes {
+                tracing::warn!(
+                    run_id = run.run_id,
+                    note,
+                    "Runhold's own services not fully resolved"
+                );
+            }
+            resolved
+        } else {
+            SelfTargets::default()
+        };
         if job.job_type != JobType::DigestRefresh || job.targets.swarm_services.enabled {
             let services = list_services(&self.inner.db)
                 .await
@@ -72,7 +90,7 @@ impl Runner {
         let (more, more_summary) = match job.job_type {
             JobType::Scan => self.evaluate_scan_workloads().await?,
             JobType::DigestRefresh if job.targets.compose_containers.enabled => {
-                self.evaluate_compose_targets(run).await?
+                self.evaluate_compose_targets(run, &self_targets).await?
             }
             JobType::DigestRefresh | JobType::Prune => return Ok((results, summary)),
         };

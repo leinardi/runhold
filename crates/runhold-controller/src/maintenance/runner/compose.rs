@@ -54,17 +54,19 @@ use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
 };
 use crate::maintenance::scan::{ComposeTarget, compose_targets, node_of};
+use crate::maintenance::self_targets::SelfTargets;
 
 /// Everything the Compose half reads, once per run rather than per target (`composeInputs`).
-struct Inputs {
+struct Inputs<'run> {
     containers: Vec<Container>,
+    self_targets: &'run SelfTargets,
     capabilities: HashMap<String, Capability>,
     report_session: HashMap<String, String>,
     checks_by_ref: HashMap<String, Vec<ImageCheck>>,
     defaults: Defaults,
 }
 
-impl Inputs {
+impl Inputs<'_> {
     fn checks(&self, image_ref: &str) -> &[ImageCheck] {
         self.checks_by_ref.get(image_ref).map_or(&[], Vec::as_slice)
     }
@@ -78,8 +80,9 @@ impl Runner {
     pub(super) async fn evaluate_compose_targets(
         &self,
         run: &ActiveRun<'_>,
+        self_targets: &SelfTargets,
     ) -> Result<(Vec<TargetResult>, RunSummary), String> {
-        let inputs = self.compose_inputs().await?;
+        let inputs = self.compose_inputs(self_targets).await?;
         let selector = &run.job.targets.compose_containers;
         let mut results = Vec::new();
         let mut summary = RunSummary::default();
@@ -98,7 +101,10 @@ impl Runner {
         Ok((results, summary))
     }
 
-    async fn compose_inputs(&self) -> Result<Inputs, String> {
+    async fn compose_inputs<'run>(
+        &self,
+        self_targets: &'run SelfTargets,
+    ) -> Result<Inputs<'run>, String> {
         let db = &self.inner.db;
         let containers = list_containers(db, ListFilter::All)
             .await
@@ -128,6 +134,7 @@ impl Runner {
                 })
                 .collect(),
             containers,
+            self_targets,
             checks_by_ref,
             defaults: self.inner.defaults.clone(),
         })
@@ -139,7 +146,7 @@ impl Runner {
     async fn evaluate_compose_target(
         &self,
         run: &ActiveRun<'_>,
-        inputs: &Inputs,
+        inputs: &Inputs<'_>,
         target: &ComposeTarget<'_>,
     ) -> TargetResult {
         let start = Instant::now();
@@ -190,7 +197,7 @@ impl Runner {
     /// refreshed against.
     fn compose_refusal(
         &self,
-        inputs: &Inputs,
+        inputs: &Inputs<'_>,
         target: &ComposeTarget<'_>,
     ) -> Result<Facts, (String, ReasonPhase, ReasonSlug)> {
         if target.mixed {
@@ -245,6 +252,19 @@ impl Runner {
                 ReasonSlug::NoSinglePlatform,
             )
         })?;
+        // An agent that did not say what it runs as predates its own refusal to replace itself,
+        // so nothing proves this refresh would not recreate the agent carrying it out.
+        if inputs
+            .self_targets
+            .unknown_agents
+            .contains(&target.agent_id)
+        {
+            return Err((
+                "skipped: agent too old to prove it is not refreshing itself".to_owned(),
+                ReasonPhase::Preflight,
+                ReasonSlug::AgentIneligible,
+            ));
+        }
         let current_session = self.current_session(&target.agent_id);
         let (availability, reason) = cap::target_availability(
             &cap::Query {

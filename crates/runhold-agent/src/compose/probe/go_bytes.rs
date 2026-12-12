@@ -86,29 +86,4 @@ pub(crate) fn trim_space(value: &[u8]) -> &[u8] {
 }
 
 /// Go's `strings.Fields`: the runs between Unicode white space.
-pub(crate) fn fields(value: &[u8]) -> Vec<&[u8]> {
-    let mut found = Vec::new();
-    let mut start: Option<usize> = None;
-    let mut offset = 0;
-    for chunk in value.utf8_chunks() {
-        for (index, character) in chunk.valid().char_indices() {
-            let at = offset + index;
-            if character.is_whitespace() {
-                if let Some(begin) = start.take() {
-                    found.extend(value.get(begin..at));
-                }
-            } else if start.is_none() {
-                start = Some(at);
-            }
-        }
-        offset += chunk.valid().len();
-        if !chunk.invalid().is_empty() && start.is_none() {
-            start = Some(offset);
-        }
-        offset += chunk.invalid().len();
-    }
-    if let Some(begin) = start {
-        found.extend(value.get(begin..));
-    }
-    found
-}
+pub(crate) use runhold_protocol::go_text::fields;
