@@ -58,10 +58,6 @@ pub(crate) struct State {
     apply: tokio::sync::Mutex<()>,
     /// The holder, its streak and the fenced sessions; held only for a decision or a read.
     claim: Mutex<Claim>,
-    /// The unfinished tasks the last confirmed leader task list omitted, whichever session sent
-    /// it: confirmed lists follow one another in time, even across a change of leader. Written
-    /// only under `apply`. Lost on a restart, which only delays a removal by one list.
-    missing_tasks: Mutex<HashSet<String>>,
 }
 
 #[derive(Debug, Default)]
@@ -291,29 +287,27 @@ impl Hub {
         Ok(known)
     }
 
-    /// Removes every unfinished task the confirmed leader's complete task list omits for the
-    /// second list in a row: a manager lists every task in the cluster, so only the leader's list
-    /// can say one is gone. It runs before the envelope's own task upserts, so a task this list
-    /// holds has its tombstone lifted before its write; the keep list is the payload's.
+    /// Removes every unfinished task the confirmed leader's complete task list omits and proves
+    /// gone: a manager lists every task in the cluster, so only the leader's list can say one is
+    /// gone, and only a task listed at a higher Swarm version proves the list was read after the
+    /// omitted task's last change. An empty list proves nothing. It runs before the envelope's own
+    /// task upserts, so a task this list holds has its tombstone lifted before its write.
     async fn prune_vanished_tasks(&self, snapshot: &Snapshot) -> Result<(), InventoryError> {
-        let keep: Vec<String> = snapshot
-            .payload
-            .tasks
-            .iter()
-            .flatten()
+        let records = snapshot.payload.tasks.iter().flatten();
+        let keep: Vec<String> = records
+            .clone()
             .map(|record| record.task_id.clone())
             .collect();
-        let missing_before = lock(&self.inner.authority.missing_tasks).clone();
-        let outcome = tasks::prune_unfinished_tasks_not_in(self.db(), &keep, &missing_before)
+        let listed_version = records.map(|record| record.version).max().unwrap_or(0);
+        let removed = tasks::prune_unfinished_tasks_not_in(self.db(), &keep, listed_version)
             .await
             .map_err(InventoryError::db("prune vanished tasks"))?;
-        if !outcome.removed.is_empty() {
+        if !removed.is_empty() {
             tracing::info!(
-                pruned = outcome.removed.len(),
+                pruned = removed.len(),
                 "removed unfinished tasks Swarm no longer lists"
             );
         }
-        *lock(&self.inner.authority.missing_tasks) = outcome.missing;
         Ok(())
     }
 

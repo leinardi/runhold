@@ -22,8 +22,7 @@
 //! The upsert carries the services' version guard, and keeps the first start it observed: a task
 //! runs once, and a later snapshot's start is the time of a later status change.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::BuildHasher;
+use std::collections::HashMap;
 
 use sqlx::{SqliteExecutor, SqlitePool};
 
@@ -488,59 +487,49 @@ pub async fn delete_stale_tasks(
     Ok(())
 }
 
-/// What one confirmed leader's task list did to the unfinished tasks it omits
-/// ([`prune_unfinished_tasks_not_in`]).
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct TaskPrune {
-    /// The tasks removed and tombstoned: this list and the one before it both omitted them.
-    pub removed: Vec<String>,
-    /// The tasks this list omits for the first time, to be passed back as `missing_before` with
-    /// the next confirmed leader list.
-    pub missing: HashSet<String>,
-}
-
 /// Removes and tombstones, in one transaction, the unfinished tasks (any state but `complete`,
-/// `failed`, `shutdown`, `rejected`, `orphaned` and `remove`) that `keep` omits and that the
-/// previous confirmed leader list omitted too (`missing_before`), and lifts the tombstone of every
-/// task `keep` lists. Tasks are cluster-wide, so this is not scoped by agent: the caller passes
-/// only a confirmed leader's complete task list.
+/// `failed`, `shutdown`, `rejected`, `orphaned` and `remove`) that `keep` omits and whose
+/// Swarm version is below `listed_version`, and lifts the tombstone of every task `keep` lists,
+/// returning the IDs removed. Tasks are cluster-wide, so this is not scoped by agent: the caller
+/// passes only a confirmed leader's complete task list and the highest Swarm version in it.
 ///
 /// Swarm drops a task from its list once the task falls out of its history, and an upsert alone
 /// never notices: a task whose last state change the controller missed (a controller or agent
 /// restart in between) would stay running for good and be counted as a replica. A finished task
 /// is history, kept past Swarm's own until [`delete_stale_tasks`] ages it out.
 ///
-/// One omission is not enough, and no timestamp decides it: another manager may report a task
-/// created after this list was taken, and its clock may run behind the leader's. Confirmed leader
-/// lists are taken one after another, so a task that exists when the second is taken is in it;
-/// one that two lists in a row omit is gone. The tombstone keeps a follower's delayed list from
-/// inserting it back, and a confirmed leader list that still holds a task is Swarm's word that it
-/// exists, so its tombstone is lifted.
+/// An omission alone proves nothing: another manager may already have reported a task created
+/// after this list was taken, and the list may have waited behind others before it was applied.
+/// Swarm's versions settle it without any clock: every object's version is the index of the one
+/// cluster-wide store at its last change, and one list is read from one view of that store. A
+/// list holding a task at a higher version was read after the omitted task's last change, so the
+/// task would be in it unless Swarm had dropped it. A task with no version (0) is never removed.
+/// The tombstone keeps a follower's delayed list from inserting it back, and a confirmed leader
+/// list that still holds a task is Swarm's word that it exists, so its tombstone is lifted.
 ///
 /// # Errors
 ///
 /// What SQLite answers; on any error nothing is deleted.
-pub async fn prune_unfinished_tasks_not_in<S: BuildHasher>(
+pub async fn prune_unfinished_tasks_not_in(
     pool: &SqlitePool,
     keep: &[String],
-    missing_before: &HashSet<String, S>,
-) -> Result<TaskPrune, sqlx::Error> {
+    listed_version: i64,
+) -> Result<Vec<String>, sqlx::Error> {
     let keep = id_list(keep)?;
     let mut tx = pool.begin().await?;
     resource_tombstones::lift_tombstones(&mut tx, "task", &keep).await?;
-    let omitted = sqlx::query_as!(
+    let gone = sqlx::query_as!(
         Candidate,
         r#"SELECT task_id AS "id!", version, collected_at FROM tasks
            WHERE current_state NOT IN
                  ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
-             AND task_id NOT IN (SELECT value FROM json_each(?))"#,
+             AND task_id NOT IN (SELECT value FROM json_each(?))
+             AND version > 0 AND version < ?"#,
         keep,
+        listed_version,
     )
     .fetch_all(&mut *tx)
     .await?;
-    let (gone, first_missed): (Vec<Candidate>, Vec<Candidate>) = omitted
-        .into_iter()
-        .partition(|candidate| missing_before.contains(&candidate.id));
     let removed: Vec<String> = gone.iter().map(|candidate| candidate.id.clone()).collect();
     if !gone.is_empty() {
         let ids = resource_tombstones::candidate_ids(&gone)?;
@@ -553,11 +542,5 @@ pub async fn prune_unfinished_tasks_not_in<S: BuildHasher>(
         resource_tombstones::tombstone_all(&mut tx, "task", gone).await?;
     }
     tx.commit().await?;
-    Ok(TaskPrune {
-        removed,
-        missing: first_missed
-            .into_iter()
-            .map(|candidate| candidate.id)
-            .collect(),
-    })
+    Ok(removed)
 }

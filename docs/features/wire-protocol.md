@@ -593,15 +593,18 @@ regardless of what `kinds` claims: any non-empty `services`/`configs`/`secrets` 
 even if the corresponding kind is missing from `kinds`, since a real agent always keeps the two in
 sync and a mismatch is only ever useful as a bypass.
 
-A manager lists every task in the cluster, so the confirmed leader's complete `tasks` lists also
-remove, and tombstone, every stored task that has not finished and that two such lists in a row
-omit. Swarm drops a task once it falls out of its task history, and a running task whose last
-change the controller missed would otherwise be counted as a replica for good. One omission is not
-enough: another manager, its clock behind the leader's, may already have reported a task created
-after the list was taken, and no timestamp can say which came first, while the next confirmed list
-holds any task that still exists. Finished tasks stay as history until task retention removes them.
-A confirmed leader list that holds a tombstoned task lifts the tombstone, since only a stale list
-is kept out. A complete task list takes part in the authority decision even with no other kind
+A manager lists every task in the cluster, so the confirmed leader's complete `tasks` list also
+removes, and tombstones, every stored task that has not finished, that it omits, and whose Swarm
+`version` is below the highest `version` the list carries. Swarm drops a task once it falls out of
+its task history, and a running task whose last change the controller missed would otherwise be
+counted as a replica for good. An omission alone proves nothing: another manager may already have
+reported a task created after the list was taken, and the list may have waited behind others before
+it was applied. Every Swarm object's `version` is the index of the one cluster-wide store at its
+last change, and one list is read from one view of that store, so a list holding a task at a higher
+version was read after the omitted task's last change; no clock is compared. An empty list, or a
+task with no version, removes nothing. Finished tasks stay as history until task retention removes
+them. A confirmed leader list that holds a tombstoned task lifts the tombstone, since only a stale
+list is kept out. A complete task list takes part in the authority decision even with no other kind
 beside it, and a snapshot that declares `task` without a `tasks` array is refused, as one missing
 any cluster-wide array is.
 

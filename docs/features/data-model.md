@@ -274,13 +274,15 @@ Swarm task (service instance) inventory. Tasks are ephemeral; historical tasks a
 for the forensic panel (§7.3.1) but pruned after a configurable retention window (default: 7
 days for completed/failed tasks).
 
-A task that has not finished leaves when two confirmed Swarm leader task lists in a row omit it;
-the first omission is held in memory only, so a controller restart delays a removal by one list.
-No timestamp decides it, since agents' clocks need not agree. The removal tombstones the row in
-`resource_tombstones` (kind `task`) in the same transaction, and a task upsert checks that
-tombstone in its own, so a follower's delayed list cannot insert the task back; a confirmed leader
-list that holds the task lifts it. Without this, a running task whose last change the controller
-missed would be counted as a replica after Swarm had dropped it from its task history.
+A task that has not finished leaves when the confirmed Swarm leader's complete task list omits it
+and carries a task at a higher Swarm `version` than the row's: Swarm versions are indexes of one
+cluster-wide store, so that list was read after the task's last change. No timestamp decides it,
+since agents' clocks need not agree, and a row with `version` 0 never leaves this way. The removal
+tombstones the row in `resource_tombstones` (kind `task`) in the same transaction, and a task upsert
+checks that tombstone in its own, so a follower's delayed list cannot insert the task back; a
+confirmed leader list that holds the task lifts it. Without this, a running task whose last change
+the controller missed would be counted as a replica after Swarm had dropped it from its task
+history.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT task_id AS \"id!\", version, collected_at FROM tasks\n           WHERE current_state NOT IN\n                 ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')\n             AND task_id NOT IN (SELECT value FROM json_each(?))",
+  "query": "SELECT task_id AS \"id!\", version, collected_at FROM tasks\n           WHERE current_state NOT IN\n                 ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')\n             AND task_id NOT IN (SELECT value FROM json_each(?))\n             AND version > 0 AND version < ?",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "8f4af4f84028cfcdda230ead50bde88820732770521c6db79ab77fbbee8952f1"
+  "hash": "6372f16a8f2e011cc4ffe969af639cde3aa04749b6eb9d2c01cafbf4806a3e1c"
 }
