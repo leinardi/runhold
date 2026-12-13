@@ -29,8 +29,8 @@ Forward migrations follow it:
   as. A row written before the migration stays NULL, read as `unknown`, until the agent's next
   hello.
 - `0005_action_intent_params.sql` adds `action_intents.params`: what a Swarm digest refresh asked
-  for, written with its lease. An intent written before the migration stays NULL and is settled as
-  before.
+  for, written once its request has left. An intent written before the migration stays NULL and is
+  settled as before.
 - `0006_ops_history_interrupted.sql` rebuilds `ops_history` so its status check admits
   `interrupted`; every row and index is kept.
 
@@ -562,7 +562,7 @@ happen.
 | `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
 | `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
 | `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
-| `params` | TEXT |  | Migration 0005. A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`). Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
+| `params` | TEXT |  | Migration 0005. A JSON allowlist written once the request has left for the agent, never with the lease alone, so it is evidence of the send: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`). Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
 
 Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
 

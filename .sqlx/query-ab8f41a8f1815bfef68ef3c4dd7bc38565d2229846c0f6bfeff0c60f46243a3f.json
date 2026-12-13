@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE action_intents SET params = ? WHERE operation_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ab8f41a8f1815bfef68ef3c4dd7bc38565d2229846c0f6bfeff0c60f46243a3f"
+}

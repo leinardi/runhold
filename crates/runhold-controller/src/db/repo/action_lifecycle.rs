@@ -202,7 +202,8 @@ pub enum SettleError {
 }
 
 /// Records `intent` and, by doing so, takes the target's dispatch lease (`AcquireActionIntent`):
-/// the unique index on the target makes the insert the acquisition.
+/// the unique index on the target makes the insert the acquisition. Its `params` are not
+/// written here: [`record_intent_sent`] keeps them once the request has left.
 ///
 /// # Errors
 ///
@@ -213,15 +214,14 @@ pub async fn acquire_action_intent(
     intent: &ActionIntent,
 ) -> Result<(), AcquireError> {
     let started_at = stamp::rfc3339(intent.started_at);
-    let params = intent.params.as_ref().map(IntentParams::to_column);
     // The quarantine is checked by the insert itself: a quarantine committed between a caller's
     // earlier read and this lease (the startup recovery settling an older intent, say) still
     // refuses it.
     let inserted = sqlx::query!(
         "INSERT INTO action_intents (
              operation_id, trigger, actor, target_type, target_id, target_name, node_id,
-             action, prev_state, run_id, started_at, params
-         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             action, prev_state, run_id, started_at
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
          WHERE NOT EXISTS (
              SELECT 1 FROM action_quarantines WHERE target_type = ? AND target_id = ?
          )",
@@ -236,7 +236,6 @@ pub async fn acquire_action_intent(
         intent.prev_state,
         intent.run_id,
         started_at,
-        params,
         intent.target_type,
         intent.target_id,
     )
@@ -511,19 +510,23 @@ pub async fn list_action_quarantines(
         .collect()
 }
 
-/// Drops the requested digest from an intent whose request was never sent, so startup
-/// reconciliation does not take it for a refresh that may have landed: without it, the next start
-/// settles the intent as before, as orphaned. Reports whether the intent was there.
+/// Keeps what a Swarm digest refresh asked for on its intent, once its request has left: only an
+/// intent that carries it is confirmed from the service's spec after a restart, so a lease whose
+/// request may never have been sent is settled as orphaned instead, as before. Reports whether
+/// the intent was still there: an answer may have settled it first.
 ///
 /// # Errors
 ///
 /// The update's failure.
-pub async fn forget_intent_params(
+pub async fn record_intent_sent(
     db: impl SqliteExecutor<'_>,
     operation_id: &str,
+    params: &IntentParams,
 ) -> Result<bool, sqlx::Error> {
+    let params = params.to_column();
     let done = sqlx::query!(
-        "UPDATE action_intents SET params = NULL WHERE operation_id = ?",
+        "UPDATE action_intents SET params = ? WHERE operation_id = ?",
+        params,
         operation_id,
     )
     .execute(db)

@@ -652,6 +652,7 @@ impl Dispatcher {
                     timeout: options.timeout,
                     gate: dispatch.gate.as_deref(),
                     cut,
+                    sent_params: dispatch.intent.params.as_ref(),
                 },
                 async move {
                     tokio::select! {
@@ -730,6 +731,7 @@ impl Dispatcher {
                 timeout: options.timeout,
                 gate: None,
                 cut: false,
+                sent_params: None,
             },
             stop,
         )

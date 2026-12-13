@@ -83,10 +83,17 @@ fn held_refresh() -> ActionIntent {
     )
 }
 
+/// Leases the target and, for a refresh with params, records its request as sent, as the
+/// dispatcher does once the frame has left.
 async fn acquire(db: &SqlitePool, intent: &ActionIntent) {
     action_lifecycle::acquire_action_intent(db, intent)
         .await
         .expect("lease the target");
+    if let Some(params) = &intent.params {
+        action_lifecycle::record_intent_sent(db, &intent.operation_id, params)
+            .await
+            .expect("record the send");
+    }
 }
 
 async fn count(db: &SqlitePool, query: &'static str) -> i64 {

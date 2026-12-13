@@ -37,6 +37,7 @@ use tokio::time::Instant;
 
 use super::arbiter::Gate;
 use super::{DEFAULT_ACTION_TIMEOUT, DispatchError, Dispatcher, StopReason};
+use crate::db::repo::action_lifecycle::{self, IntentParams};
 use crate::hub::{Hub, PendingEntry, PendingOutcome, Recipient, SendError};
 
 #[cfg(test)]
@@ -57,6 +58,8 @@ pub(super) struct Request<'a> {
     pub(super) gate: Option<&'a Gate>,
     /// Whether the cutoff had already reached the operation's run when it was read.
     pub(super) cut: bool,
+    /// What a Swarm digest refresh asked for, kept on its intent once the request has left.
+    pub(super) sent_params: Option<&'a IntentParams>,
 }
 
 /// Why the exchange returned no answer.
@@ -119,6 +122,17 @@ impl Drop for Release<'_> {
 }
 
 impl Dispatcher {
+    /// Keeps a sent digest refresh's request on its intent, the evidence startup reconciliation
+    /// needs. A failure is logged and nothing more: the intent then reads as one whose request
+    /// may never have left, and the next start settles it as orphaned, as it did before.
+    async fn record_sent(&self, operation_id: &str, params: &IntentParams) {
+        if let Err(error) =
+            action_lifecycle::record_intent_sent(&self.inner.db, operation_id, params).await
+        {
+            tracing::warn!(operation_id, err = %error, "dispatcher: recording a sent request failed");
+        }
+    }
+
     /// Sends `request` and waits for its answer (`exchange`).
     pub(super) async fn exchange(
         &self,
@@ -182,6 +196,9 @@ impl Dispatcher {
             hub,
             entry: Arc::clone(&entry),
         };
+        if let Some(params) = request.sent_params {
+            self.record_sent(request.operation_id, params).await;
+        }
         let budget = Instant::now() + timeout;
         if let Some(hook) = self.inner.before_wait.get() {
             hook(request.operation_id).await;

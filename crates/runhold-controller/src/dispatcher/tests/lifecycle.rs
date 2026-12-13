@@ -687,8 +687,8 @@ async fn the_startup_sweep_settles_every_intent() {
         "the lease is released"
     );
 }
-/// A digest refresh's parameters ride on the intent the lease writes, so they exist for as long
-/// as the operation is unsettled.
+/// A sent digest refresh's parameters ride on its intent, so they exist for as long as the
+/// operation is unsettled.
 #[tokio::test]
 async fn the_lease_stores_a_digest_refresh_s_params() {
     let harness = harness().await;
@@ -709,9 +709,17 @@ async fn the_lease_stores_a_digest_refresh_s_params() {
         tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
     };
     wait_for_intent(harness.db(), TargetType::Service, "svc-params").await;
-    let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
-        .await
-        .expect("the lease");
+    // Written once the frame has left, so polled: the lease alone carries none.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    let intent = loop {
+        let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
+            .await
+            .expect("the lease");
+        if intent.params.is_some() || tokio::time::Instant::now() > deadline {
+            break intent;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
     assert_eq!(intent.params, Some(params));
     let _ = pending.await.expect("the dispatch ends");
 }

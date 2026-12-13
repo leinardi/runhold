@@ -651,11 +651,13 @@ The controller's shutdown takes up to 30 s, so the deployment must let it: see
 #### Reconciliation at startup
 
 Each Swarm digest-refresh intent records the requested digest and the service's normalized image
-reference when it is leased. At the next start the controller holds every Swarm digest-refresh
-intent that has them, for up to 15 minutes, and settles every other intent as before; a controller
-that cannot list them does not start. For each held intent, on every inventory mark, judged from
-the services that complete inventory itself listed, never from a stored row another report may
-have kept, and only while the session that published it still holds Swarm authority:
+reference once its request has left for the agent, never with the lease alone: a controller that
+stopped between the lease and the send leaves an intent without them. At the next start the
+controller holds every Swarm digest-refresh intent that has them, for up to 15 minutes, and settles
+every other intent as before; a controller that cannot list them does not start. For each held
+intent, on every inventory mark, judged from the services that complete inventory itself listed,
+never from a stored row another report may have kept, and only while the session that published it
+still holds Swarm authority:
 
 - the service's normalized reference equals the recorded one and its digest equals the requested
   one, in the same inventory: the refresh **succeeded**. Its audit row is a success with the detail
@@ -671,9 +673,10 @@ deadline, then on every periodic sweep, which never settles it as orphaned. Each
 again that the publishing session still holds the authority; once it does not, the rest wait for a
 mark from the new holder. A later partial snapshot from the same session does not withdraw the
 listing a complete one gave, and the owner takes one last look at the newest mark before the
-deadline settles anything. A refresh cut off before it was sent, whose release could not be
-stored, loses its requested digest, so the next start settles it as orphaned rather than confirm
-a change it never asked for.
+deadline settles anything. A refresh that was never sent, because the cutoff came first, its
+send failed, or the controller stopped before it, never recorded its requested digest, so the next
+start settles it as orphaned rather than confirm a change it never asked for; so does one sent
+just before a crash that left no time to record it.
 
 The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
 controller stopped before then leaves the intents it still holds to its next start.
