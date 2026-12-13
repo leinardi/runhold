@@ -36,7 +36,7 @@ use crate::image::check::testing::{
     StepClock, check_row, fetch_service, insert_node, insert_node_and_task, insert_service,
     insert_service_declared, insert_task, new_engine, new_engine_with, seed_check, upsert_check,
 };
-use crate::image::check::{CheckResult, Engine, Registry, policy_of};
+use crate::image::check::{CheckResult, Engine, Registry, SweepStops, Unchecked, policy_of};
 use crate::image::checkmodel::{self, CheckTarget, DecisionClass, TargetPlatform};
 use crate::image::registry::{self, Kind, RemoteDigest};
 
@@ -1271,8 +1271,15 @@ async fn check_targets_until_starts_no_check_after_the_stop() {
         })
         .collect();
     let stop = service_kit::tokio_util::sync::CancellationToken::new();
+    let never = service_kit::tokio_util::sync::CancellationToken::new();
 
-    let sweep = engine.check_targets_until(&targets, &stop);
+    let sweep = engine.check_targets_until(
+        &targets,
+        SweepStops {
+            admission: &stop,
+            cutoff: &never,
+        },
+    );
     let release = async {
         registry.entered.notified().await;
         stop.cancel();
@@ -1280,14 +1287,73 @@ async fn check_targets_until_starts_no_check_after_the_stop() {
     };
     let (checks, ()) = tokio::join!(sweep, release);
 
-    let started = checks.iter().filter(|check| check.is_some()).count();
+    let started = checks.iter().filter(|check| check.is_ok()).count();
     assert_eq!(
         started,
         crate::image::check::CHECK_CONCURRENCY,
         "{checks:?}"
     );
     assert!(
-        checks.last().expect("a last target").is_none(),
+        matches!(checks.last(), Some(Err(Unchecked::NotStarted))),
+        "{checks:?}"
+    );
+}
+
+/// The cutoff ends the checks still waiting on the registry, so a scan never holds its report
+/// past the shutdown's budget; each says it was cut off.
+#[tokio::test]
+async fn check_targets_until_ends_waiting_checks_at_the_cutoff() {
+    const DIGEST: &str = "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+    let db = memory().await;
+    // Never released: every check would wait for good.
+    let registry = BlockingRegistry::new(remote(DIGEST));
+    let engine = new_engine(
+        &db,
+        Arc::clone(&registry) as Arc<dyn Registry>,
+        &StepClock::new(),
+    );
+    let targets: Vec<CheckTarget> = (0..2)
+        .map(|index| CheckTarget {
+            id: format!("ctr-{index}"),
+            name: format!("ctr-{index}"),
+            image_ref: format!("ghcr.io/acme/cut{index}:latest"),
+            running_digest: RUNNING.to_owned(),
+            platforms: vec![TargetPlatform {
+                platform: Platform {
+                    os: "linux".to_owned(),
+                    arch: "amd64".to_owned(),
+                    variant: String::new(),
+                },
+                running_digest: RUNNING.to_owned(),
+            }],
+            platforms_complete: true,
+            ..CheckTarget::default()
+        })
+        .collect();
+    let never = service_kit::tokio_util::sync::CancellationToken::new();
+    let cutoff = service_kit::tokio_util::sync::CancellationToken::new();
+
+    let sweep = engine.check_targets_until(
+        &targets,
+        SweepStops {
+            admission: &never,
+            cutoff: &cutoff,
+        },
+    );
+    let cut = async {
+        registry.entered.notified().await;
+        cutoff.cancel();
+    };
+    let (checks, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::join!(sweep, cut)
+    })
+    .await
+    .expect("the cutoff ends the sweep");
+
+    assert!(
+        checks
+            .iter()
+            .all(|check| matches!(check, Err(Unchecked::Cut))),
         "{checks:?}"
     );
 }

@@ -619,8 +619,11 @@ When the controller is asked to stop during a run:
   - **handed off:** a Swarm digest refresh with no answer yet. The operation records nothing more,
     even if an answer arrives later: the next start confirms it (below). The line reads
     `unresolved`;
-  - **abandoned:** any other unanswered action, Compose included. It is settled as today, as
-    indeterminate and quarantined, and the line reads `unresolved`;
+  - **abandoned:** any other unanswered action, Compose included. The line reads `unresolved`,
+    what the run knew at the cutoff. The action keeps waiting until its agent is disconnected: an
+    answer that arrives before then settles it as that answer, and one that does not is settled as
+    today, as indeterminate and quarantined. An `unresolved` line therefore does not by itself
+    mean the target is quarantined;
   - an answer the controller had already accepted when the cutoff came is settled as that answer,
     whatever the action, and its caller is told that answer;
 - a final pass applies the same decision to every action still in flight, a refresh started from
@@ -664,7 +667,13 @@ have kept, and only while the session that published it still holds Swarm author
   yet. At the deadline the intent is settled as orphaned and quarantined.
 
 A confirmed refresh whose success cannot be stored is retried as a success: by the owner until its
-deadline, then on every periodic sweep, which never settles it as orphaned.
+deadline, then on every periodic sweep, which never settles it as orphaned. Each judgment checks
+again that the publishing session still holds the authority; once it does not, the rest wait for a
+mark from the new holder. A later partial snapshot from the same session does not withdraw the
+listing a complete one gave, and the owner takes one last look at the newest mark before the
+deadline settles anything. A refresh cut off before it was sent, whose release could not be
+stored, loses its requested digest, so the next start settles it as orphaned rather than confirm
+a change it never asked for.
 
 The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
 controller stopped before then leaves the intents it still holds to its next start.

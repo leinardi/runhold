@@ -88,6 +88,26 @@ fn require_pending(entry: &PendingEntry, why: &str) {
     );
 }
 
+/// The caller is handed the entry before the frame is enqueued: no answer can be accepted on an
+/// entry it has not seen.
+#[tokio::test]
+async fn register_and_send_with_hands_over_the_entry_before_the_frame_leaves() {
+    let (session, mut queue) = named_session("s-1");
+    let hub = pending_hub(&[&session]).await;
+    let mut seen = None;
+    let entry = hub
+        .register_and_send_with(AGENT, action("op-ordered"), Recipient::Any, |entry| {
+            assert!(
+                queue.try_recv().is_err(),
+                "the frame left before the entry was handed over"
+            );
+            seen = Some(Arc::clone(entry));
+        })
+        .expect("RegisterAndSend");
+    assert!(Arc::ptr_eq(&entry, &seen.expect("handed over")));
+    assert_eq!(queue.try_recv().expect("then enqueued").id, "op-ordered");
+}
+
 /// A result from a session the action was not sent on is not its owner's answer: the entry
 /// stays pending, and the owner's teardown then finishes it disconnected.
 /// Go: `TestCompletePending_ResultFromAnotherSessionIsDropped`

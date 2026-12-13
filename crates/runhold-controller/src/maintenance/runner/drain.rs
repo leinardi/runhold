@@ -33,7 +33,8 @@ use tokio::time::Instant;
 
 use super::Runner;
 use crate::dispatcher::Dispatcher;
-use crate::maintenance::report::{RESULT_NOT_STARTED, TargetResult};
+use crate::image::check::SweepStops;
+use crate::maintenance::report::{RESULT_NOT_STARTED, RESULT_UNRESOLVED, TargetResult};
 use crate::maintenance::scheduler::Scheduler;
 
 /// Why a target the shutdown kept from starting was not refreshed.
@@ -90,9 +91,12 @@ impl Runner {
         self.inner.drain.tasks.close();
     }
 
-    /// Cancelled once the shutdown begins: what starts no further piece of work after it.
-    pub(super) fn admission(&self) -> &CancellationToken {
-        &self.inner.drain.admission
+    /// What ends a sweep at the shutdown: its admission, then its cutoff.
+    pub(super) fn sweep_stops(&self) -> SweepStops<'_> {
+        SweepStops {
+            admission: &self.inner.drain.admission,
+            cutoff: &self.inner.drain.cutoff,
+        }
     }
 
     /// Cancelled at [`Runner::cut_off`]: what ends a wait no dispatch owns.
@@ -136,6 +140,16 @@ impl Runner {
     pub(super) async fn cut(&self) {
         self.inner.drain.cutoff.cancelled().await;
     }
+}
+
+/// Why a target the shutdown's cutoff ended has no answer.
+pub(crate) const CUT_DETAIL: &str = "cut off: the controller stopped before it answered";
+
+/// `line` as a target the shutdown's cutoff ended before it answered.
+pub(super) fn cut_short(mut line: TargetResult) -> TargetResult {
+    RESULT_UNRESOLVED.clone_into(&mut line.result);
+    CUT_DETAIL.clone_into(&mut line.detail);
+    line
 }
 
 /// `line` as a target the shutdown kept from starting.

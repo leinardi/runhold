@@ -153,12 +153,15 @@ impl Dispatcher {
         } else {
             Recipient::Any
         };
+        // The gate learns of the entry before the frame is enqueued, so the cutoff can never meet
+        // an answer the hub accepted on an entry the gate does not know.
         let entry = hub
-            .register_and_send_to(request.agent_id, envelope, recipient)
+            .register_and_send_with(request.agent_id, envelope, recipient, |entry| {
+                if let Some(gate) = request.gate {
+                    gate.attach(entry);
+                }
+            })
             .map_err(Error::Send)?;
-        if let Some(gate) = request.gate {
-            gate.attach(&entry);
-        }
         let _release = Release {
             hub,
             entry: Arc::clone(&entry),

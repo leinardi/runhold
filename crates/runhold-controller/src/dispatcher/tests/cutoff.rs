@@ -117,12 +117,12 @@ async fn a_cut_whose_release_cannot_be_recorded_keeps_its_lease() {
         matches!(error, DispatchError::NotSentUnreleased { .. }),
         "{error:?}"
     );
-    assert!(
-        intent_of(harness.db(), TargetType::Service, "svc-unreleased")
-            .await
-            .is_some(),
-        "the lease stays until the sweep settles it"
-    );
+    let intent = intent_of(harness.db(), TargetType::Service, "svc-unreleased")
+        .await
+        .expect("the lease stays until the sweep settles it");
+    // Never sent: the next start must orphan it, not confirm a change it never asked for.
+    assert_eq!(intent.params, None);
+    assert!(!crate::dispatcher::reconcile::is_held(&intent));
 }
 
 /// A Swarm digest refresh cut while it waits is handed off: its caller hears so at once, and the

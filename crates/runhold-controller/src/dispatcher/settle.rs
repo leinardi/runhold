@@ -200,6 +200,22 @@ impl Dispatcher {
                 err = %error,
                 "dispatcher: releasing an unsent action failed"
             );
+            // The lease stays, but its request was never sent: without its requested digest the
+            // next start orphans it as before, rather than confirm a change this operation never
+            // asked for. A database that refused the release may refuse this too; then the intent
+            // is held as a sent one would be.
+            if let Err(error) = action_lifecycle::forget_intent_params(
+                &self.inner.db,
+                &dispatch.intent.operation_id,
+            )
+            .await
+            {
+                tracing::error!(
+                    operation_id = dispatch.intent.operation_id,
+                    err = %error,
+                    "dispatcher: forgetting an unsent action's request failed"
+                );
+            }
             return Err(DispatchError::NotSentUnreleased {
                 operation_id: dispatch.intent.operation_id.clone(),
             });

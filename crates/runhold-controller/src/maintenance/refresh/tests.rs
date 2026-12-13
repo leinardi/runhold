@@ -212,7 +212,12 @@ async fn images_classify_as_services_do() {
             ..CheckTarget::default()
         })
         .collect();
-    let evaluations: Vec<_> = evaluate_images(&checker, &targets, &CancellationToken::new())
+    let never = service_kit::tokio_util::sync::CancellationToken::new();
+    let stops = crate::image::check::SweepStops {
+        admission: &never,
+        cutoff: &never,
+    };
+    let evaluations: Vec<_> = evaluate_images(&checker, &targets, stops)
         .await
         .into_iter()
         .map(|evaluation| evaluation.expect("nothing stops the sweep"))

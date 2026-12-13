@@ -511,6 +511,26 @@ pub async fn list_action_quarantines(
         .collect()
 }
 
+/// Drops the requested digest from an intent whose request was never sent, so startup
+/// reconciliation does not take it for a refresh that may have landed: without it, the next start
+/// settles the intent as before, as orphaned. Reports whether the intent was there.
+///
+/// # Errors
+///
+/// The update's failure.
+pub async fn forget_intent_params(
+    db: impl SqliteExecutor<'_>,
+    operation_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
+        "UPDATE action_intents SET params = NULL WHERE operation_id = ?",
+        operation_id,
+    )
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
 /// Clears a target's block (`DeleteActionQuarantine`), reporting whether one existed. Only an
 /// audited acknowledgement calls it, and its caller records that acknowledgement.
 ///

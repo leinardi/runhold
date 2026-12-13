@@ -26,7 +26,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use futures_util::future::BoxFuture;
 use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ActionType, OutputRef};
-use service_kit::tokio_util::sync::CancellationToken;
 
 use super::prune::Pruner;
 use super::refresh::{Checker, Dispatch, Refresher, RefresherParts, ReleaseChecker};
@@ -34,7 +33,9 @@ use crate::db::repo::services::Service;
 use crate::dispatcher::{Caller, DispatchError, Options, Origin};
 
 pub(crate) mod compose;
-use crate::image::check::{CheckError, CheckResult, ReleaseSummary, TargetCheck};
+use crate::image::check::{
+    CheckError, CheckResult, ReleaseSummary, SweepStops, TargetCheck, Unchecked,
+};
 use crate::image::checkmodel::{CheckTarget, STATE_CURRENT};
 
 /// A checker answering from a table keyed by target ID; an unknown target is current
@@ -58,6 +59,8 @@ pub(crate) struct FakeChecker {
     /// The runner whose shutdown begins once the sweep's first check has started: a shutdown
     /// arriving mid-sweep. Taken when used, so the cycle through the runner's checker ends.
     pub shutdown_on_first_check: Mutex<Option<super::runner::Runner>>,
+    /// Every check is still waiting on the registry when the shutdown's cutoff ends it.
+    pub cut_off: bool,
 }
 
 impl FakeChecker {
@@ -106,16 +109,19 @@ impl Checker for FakeChecker {
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-        stop: &'call CancellationToken,
-    ) -> BoxFuture<'call, Vec<Option<TargetCheck>>> {
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>> {
         Box::pin(async move {
             let mut asked = self.image_checks.lock().expect("lock poisoned");
             targets
                 .iter()
                 .map(|target| {
-                    // As the engine does: a check starts only while the stop is not cancelled.
-                    if stop.is_cancelled() {
-                        return None;
+                    // As the engine does: a check starts only while the shutdown has not begun.
+                    if stops.admission.is_cancelled() {
+                        return Err(Unchecked::NotStarted);
+                    }
+                    if self.cut_off {
+                        return Err(Unchecked::Cut);
                     }
                     asked.push(target.clone());
                     if let Some(runner) = self
@@ -126,7 +132,7 @@ impl Checker for FakeChecker {
                     {
                         runner.begin_shutdown();
                     }
-                    Some(TargetCheck {
+                    Ok(TargetCheck {
                         result: self.by_id.get(&target.id).cloned().unwrap_or_else(current),
                         error: self.target_errors.get(&target.id).cloned(),
                     })

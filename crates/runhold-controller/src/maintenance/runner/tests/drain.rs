@@ -338,6 +338,46 @@ async fn a_scan_the_shutdown_reaches_checks_no_workload() {
     assert_eq!(summary.updated, 0);
 }
 
+/// A check still waiting on the registry at the cutoff ends there: its workload reads unresolved,
+/// so the run ends interrupted rather than waiting past its report's time.
+#[tokio::test]
+async fn a_scan_check_the_cutoff_ends_reads_unresolved() {
+    let db = memory().await;
+    crate::maintenance::testing::seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    crate::maintenance::testing::seed_container(
+        &db,
+        "c-waiting",
+        crate::maintenance::testing::Seeded {
+            image: "nginx:latest",
+            node: "node-1",
+            ..crate::maintenance::testing::Seeded::default()
+        },
+    )
+    .await;
+    let runner = Runner::new(runner_parts(
+        &db,
+        Arc::new(FakeChecker {
+            cut_off: true,
+            ..FakeChecker::default()
+        }),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    ));
+
+    let (lines, summary) = runner
+        .evaluate_scan_workloads()
+        .await
+        .expect("the workloads");
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(
+        lines[0].result,
+        crate::maintenance::report::RESULT_UNRESOLVED,
+        "{lines:?}"
+    );
+    assert_eq!(summary.failed, 1);
+}
+
 /// A shutdown that begins once the scan's checks are under way starts no check still queued: the
 /// workload already checked keeps its line, and the rest read not started, so the run ends
 /// interrupted rather than completed.

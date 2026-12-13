@@ -178,7 +178,10 @@ impl Dispatcher {
         // again and never orphaned, since the spec already proved them.
         let mut confirmed: Vec<ActionIntent> = Vec::new();
         while !held.is_empty() || !confirmed.is_empty() {
+            // The deadline first: once it has passed, the last look below still reads the newest
+            // mark, so a mark published just before it is judged rather than lost to the race.
             tokio::select! {
+                biased;
                 () = stop.cancelled() => return,
                 () = tokio::time::sleep_until(deadline) => break,
                 changed = marks.changed(), if signal => {
@@ -196,6 +199,13 @@ impl Dispatcher {
                 held = pending;
                 confirmed.extend(unsettled);
             }
+        }
+        // One last look at the newest mark, which the deadline may have beaten to the loop.
+        let last = marks.borrow_and_update().clone();
+        if let Some(mark) = last {
+            let (pending, unsettled) = self.look(held, &mark, readiness).await;
+            held = pending;
+            confirmed.extend(unsettled);
         }
         let unsettled = self.retry_confirmed(confirmed).await;
         if !unsettled.is_empty() {
@@ -260,24 +270,25 @@ impl Dispatcher {
 
     /// One look at every held intent's service, as the complete inventory behind `mark` listed it:
     /// the verdict rests on that report alone, never on a stored row another report may have
-    /// kept. Nothing is judged once the session that published it no longer holds authority.
-    /// Returns what is still pending, and the refreshes it confirmed but could not settle.
+    /// kept. Nothing is judged once the session that published it no longer holds authority,
+    /// checked again before each judgment, since a settlement awaited for one intent leaves time
+    /// for the authority to move. Returns what is still pending, and the refreshes it confirmed
+    /// but could not settle.
     async fn look(
         &self,
         held: Vec<ActionIntent>,
         mark: &InventoryMark,
         readiness: &dyn InventoryReadiness,
     ) -> (Vec<ActionIntent>, Vec<ActionIntent>) {
-        let still = readiness
-            .current_mark()
-            .is_some_and(|now| now.session_id == mark.session_id);
-        if !still {
-            return (held, Vec::new());
-        }
         let now = self.inner.clock.now();
         let mut pending = Vec::new();
         let mut unsettled = Vec::new();
         for intent in held {
+            if !readiness.holds_authority(&mark.session_id) {
+                // Kept for a mark from whoever holds the authority now.
+                pending.push(intent);
+                continue;
+            }
             let Some(params) = &intent.params else {
                 continue;
             };

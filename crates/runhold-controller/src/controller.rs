@@ -277,7 +277,7 @@ async fn serve(
     let _recovery = dispatcher.start_recovery(
         held,
         Arc::new(services.hub.clone()),
-        services.hub.subscribe_inventory_marks(),
+        services.hub.subscribe_published_marks(),
         background.clone(),
     );
     // Before the startup sweep, whose stale-image event the bus does not replay to a later

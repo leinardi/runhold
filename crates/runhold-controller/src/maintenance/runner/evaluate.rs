@@ -32,6 +32,7 @@ use crate::db::repo::action_lifecycle::get_action_quarantine;
 use crate::db::repo::containers::{ListFilter, list_containers};
 use crate::db::repo::services::{Service, list_services};
 use crate::dispatcher::DispatchError;
+use crate::image::check::Unchecked;
 use crate::image::checkmodel::{
     REASON_LOCAL_IMAGE, STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_LOCAL_IMAGE,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED, STATE_SEMVER_PINNED,
@@ -295,16 +296,16 @@ impl Runner {
             .collect();
         let start = Instant::now();
         let evaluations =
-            refresh::evaluate_images(self.inner.refresher.checker(), &targets, self.admission())
+            refresh::evaluate_images(self.inner.refresher.checker(), &targets, self.sweep_stops())
                 .await;
         let elapsed = elapsed_ms(start);
         let mut evaluation_of = vec![None; workloads.len()];
-        // A check the shutdown kept from starting: its workload reads not started.
-        let mut cut = vec![false; workloads.len()];
+        // A check the shutdown kept from starting, or cut off: its workload says which.
+        let mut cut = vec![None; workloads.len()];
         for (index, evaluation) in checked.into_iter().zip(&evaluations) {
             match evaluation {
-                Some(evaluation) => evaluation_of[index] = Some(evaluation),
-                None => cut[index] = true,
+                Ok(evaluation) => evaluation_of[index] = Some(evaluation),
+                Err(why) => cut[index] = Some(*why),
             }
         }
         let mut summary = RunSummary::default();
@@ -314,10 +315,11 @@ impl Runner {
             .zip(cut)
             .map(|((workload, evaluation), cut)| {
                 let mut line = scan_line(workload, evaluation);
-                if cut {
-                    line = super::drain::not_started(line);
-                } else if evaluation.is_some() {
-                    line.duration_ms = elapsed;
+                match cut {
+                    Some(Unchecked::NotStarted) => line = super::drain::not_started(line),
+                    Some(Unchecked::Cut) => line = super::drain::cut_short(line),
+                    None if evaluation.is_some() => line.duration_ms = elapsed,
+                    None => {}
                 }
                 summary.add(&line.result);
                 line

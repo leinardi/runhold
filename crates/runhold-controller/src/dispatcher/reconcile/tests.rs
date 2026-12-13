@@ -112,6 +112,9 @@ struct Authority {
     /// An inventory is being stored: no look counts.
     writing: std::sync::atomic::AtomicBool,
     checked: Notify,
+    /// How many more authority checks pass, `None` for every one: the authority moving away
+    /// mid-look.
+    checks_left: Mutex<Option<usize>>,
 }
 
 impl Authority {
@@ -121,6 +124,7 @@ impl Authority {
             seq: std::sync::atomic::AtomicU64::new(1),
             writing: std::sync::atomic::AtomicBool::new(false),
             checked: Notify::new(),
+            checks_left: Mutex::new(None),
         })
     }
 
@@ -159,6 +163,17 @@ impl InventoryReadiness for Authority {
             &self.session.lock().expect("lock"),
             self.seq.load(std::sync::atomic::Ordering::SeqCst),
         ))
+    }
+
+    fn holds_authority(&self, session_id: &str) -> bool {
+        self.checked.notify_one();
+        if let Some(left) = self.checks_left.lock().expect("lock").as_mut() {
+            if *left == 0 {
+                return false;
+            }
+            *left -= 1;
+        }
+        *self.session.lock().expect("lock") == session_id
     }
 
     fn mark_baseline(&self) -> u64 {
@@ -566,6 +581,107 @@ async fn a_confirmed_refresh_unsettled_at_the_deadline_is_not_orphaned() {
         .await
         .expect("let the success append");
     dispatcher.sweep_expired_intents(later).await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE result = 'success'"
+        )
+        .await,
+        1
+    );
+}
+
+/// The authority can move while a look awaits one intent's settlement: the intents after it are
+/// not judged from the old publisher's report, and stay held for a mark from the new one.
+#[tokio::test]
+async fn a_look_judges_nothing_once_the_authority_has_moved() {
+    let db = memory().await;
+    let first = intent(
+        "op-a",
+        &ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-a",
+        Some(params()),
+    );
+    let second = intent(
+        "op-b",
+        &ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-b",
+        Some(params()),
+    );
+    acquire(&db, &first).await;
+    acquire(&db, &second).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    // The first judgment runs under the authority; it has moved by the second.
+    *authority.checks_left.lock().expect("lock") = Some(1);
+    let (marks, receiver) = watch::channel(None);
+    let stop = CancellationToken::new();
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![first, second],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &stop,
+    );
+    // Neither service is listed: each would be ruled out.
+    authority.publish_listing(&marks, "s-1", 1, std::collections::BTreeMap::new());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while count(&db, "SELECT COUNT(*) FROM action_quarantines").await == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "the first intent was never judged"
+        );
+        tokio::task::yield_now().await;
+    }
+    stop.cancel();
+    owner.await.expect("the owner ran");
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        1
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM action_intents WHERE operation_id = 'op-b'"
+        )
+        .await,
+        1,
+        "the second intent stays held"
+    );
+}
+
+/// A mark published as the deadline passes is still judged: the owner takes one last look before
+/// it settles what is left as orphaned.
+#[tokio::test]
+async fn the_deadline_judges_the_newest_mark_first() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    acquire(&db, &held_refresh()).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    authority.publish(&marks, "s-1", 1, &db).await;
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        // Well past, so the deadline is ready on the owner's first wait.
+        Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("an earlier instant"),
+        &CancellationToken::new(),
+    );
+    owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
         count(&db, "SELECT COUNT(*) FROM action_quarantines").await,

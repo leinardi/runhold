@@ -208,6 +208,25 @@ pub struct TargetCheck {
     pub error: Option<CheckError>,
 }
 
+/// Why a sweep's target has no answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unchecked {
+    /// The shutdown began before its check started.
+    NotStarted,
+    /// The shutdown's cutoff ended its check before the registry answered.
+    Cut,
+}
+
+/// What ends a sweep's checks at the controller's shutdown: `admission` keeps a check still
+/// queued from starting, `cutoff` ends one already waiting on the registry.
+#[derive(Debug, Clone, Copy)]
+pub struct SweepStops<'stop> {
+    /// Cancelled when the shutdown begins.
+    pub admission: &'stop service_kit::tokio_util::sync::CancellationToken,
+    /// Cancelled when the runs' in-flight time is over.
+    pub cutoff: &'stop service_kit::tokio_util::sync::CancellationToken,
+}
+
 /// An infrastructure failure of a check (the `error` Go's checks return): never a registry
 /// error, which is an answer recorded in the result.
 #[derive(Debug, Clone, thiserror::Error)]

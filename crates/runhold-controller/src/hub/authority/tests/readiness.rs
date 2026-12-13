@@ -276,6 +276,47 @@ async fn a_snapshot_that_fails_partway_leaves_no_mark() {
     assert_eq!(fixture.hub.current_mark(), None);
 }
 
+/// A partial list from the marking session clears the current mark, not the published one: what
+/// that complete inventory listed is still a true report of its moment for a reader that judges
+/// from the listing and checks the authority itself.
+#[tokio::test]
+async fn a_partial_list_keeps_the_published_mark() {
+    let fixture = setup(Options::default()).await;
+    let published = fixture.hub.subscribe_published_marks();
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    let mark = fixture
+        .hub
+        .current_mark()
+        .expect("a confirmed full list marks");
+
+    send_services(
+        &fixture,
+        &mut client,
+        "2026-01-01T00:03:00Z",
+        vec![versioned("svc-a", 3, "2026-01-01T00:03:00Z")],
+        "services-only",
+    )
+    .await;
+
+    assert_eq!(fixture.hub.current_mark(), None);
+    assert_eq!(published.borrow().as_ref(), Some(&mark));
+    assert!(fixture.hub.holds_authority(&mark.session_id));
+}
+
 /// A step after the services and tasks that fails does not hold back the mark: the services and
 /// tasks it vouches for are stored, and a container row says nothing about them.
 #[tokio::test]

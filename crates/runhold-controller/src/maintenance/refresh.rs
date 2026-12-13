@@ -38,7 +38,6 @@ use std::sync::Arc;
 use clock::Clock;
 use futures_util::future::BoxFuture;
 use runhold_protocol::wire::ActionResultPayload;
-use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
 pub use self::apply::{Applied, ApplyError, ApplyResult, DIGEST_REFRESH_ACTION};
@@ -46,7 +45,9 @@ use super::model::EligibilityClass;
 use crate::db::repo::services::Service;
 use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin};
 use crate::eventbus::Bus;
-use crate::image::check::{CheckError, CheckResult, Engine, ReleaseSummary, TargetCheck};
+use crate::image::check::{
+    CheckError, CheckResult, Engine, ReleaseSummary, SweepStops, TargetCheck, Unchecked,
+};
 use crate::image::checkmodel::{
     CheckTarget, FAILURE_CLASS_DIGEST_ONLY_PINNED, STATE_AUTH_FAILED, STATE_FORBIDDEN,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED,
@@ -60,14 +61,13 @@ pub trait Checker: Send + Sync {
     fn check<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
     /// A service's check with the policy gates bypassed (`CheckForce`).
     fn check_force<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
-    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`); no
-    /// check starts once `stop` is cancelled, and a target whose check had not started answers
-    /// `None`.
+    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`), ended
+    /// by `stops`: a target with no answer says why.
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-        stop: &'call CancellationToken,
-    ) -> BoxFuture<'call, Vec<Option<TargetCheck>>>;
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>>;
     /// Re-resolves a target after a refresh, keeping the last good check for any platform the
     /// registry fails for (`RecheckImage`).
     fn recheck_image<'call>(
@@ -88,9 +88,9 @@ impl Checker for Engine {
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-        stop: &'call CancellationToken,
-    ) -> BoxFuture<'call, Vec<Option<TargetCheck>>> {
-        Box::pin(Engine::check_targets_until(self, targets, stop))
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>> {
+        Box::pin(Engine::check_targets_until(self, targets, stops))
     }
 
     fn recheck_image<'call>(
@@ -265,27 +265,27 @@ pub async fn evaluate(
 }
 
 /// Targets that are not Swarm services, checked as one sweep and classified as a service is,
-/// without override (`Refresher.EvaluateImages`): one answer per target, in order, `None` for a
-/// target whose check had not started when `stop` was cancelled.
+/// without override (`Refresher.EvaluateImages`): one answer per target, in order, or why the
+/// shutdown left it unchecked.
 pub async fn evaluate_images(
     checker: &dyn Checker,
     targets: &[CheckTarget],
-    stop: &CancellationToken,
-) -> Vec<Option<Result<Evaluation, EvaluateError>>> {
-    let checks = checker.check_targets(targets, stop).await;
+    stops: SweepStops<'_>,
+) -> Vec<Result<Result<Evaluation, EvaluateError>, Unchecked>> {
+    let checks = checker.check_targets(targets, stops).await;
     checks
         .into_iter()
         .zip(targets)
         .map(|(answer, target)| {
             let answer = answer?;
             if let Some(source) = answer.error {
-                return Some(Err(EvaluateError {
+                return Ok(Err(EvaluateError {
                     image_ref: target.image_ref.clone(),
                     source,
                 }));
             }
             let class = classify_check(&answer.result, false);
-            Some(Ok(Evaluation {
+            Ok(Ok(Evaluation {
                 check: answer.result,
                 class,
             }))

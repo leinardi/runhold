@@ -28,6 +28,8 @@ use runhold_protocol::wire::{
     ActionResultPayload, ActionStatus, COMPOSE_REFRESH_RESULT_VERSION, ComposeRefreshResult,
 };
 
+use service_kit::tokio_util::sync::CancellationToken;
+
 use super::*;
 use crate::audit::DigestChange;
 use crate::db::repo::image_checks::{ImageCheck, list_image_checks_for_ref};

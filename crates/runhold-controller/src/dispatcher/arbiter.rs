@@ -92,9 +92,8 @@ impl Gate {
         })
     }
 
-    /// Ties the gate to the hub's entry for its request, as soon as the request is registered.
-    /// The agent's answer arrives over the network after the frame is written, so the entry is
-    /// attached long before the hub can accept one.
+    /// Ties the gate to the hub's entry for its request, before the request is enqueued, so no
+    /// answer can be accepted on an entry the gate does not know.
     pub(super) fn attach(&self, entry: &Arc<PendingEntry>) {
         // Set once per operation: a second send never happens on one gate.
         self.entry.get_or_init(|| Arc::clone(entry));
