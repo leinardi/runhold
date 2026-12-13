@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use runhold_protocol::wire::{ActionStatus, ActionType};
+use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::Notify;
 
 use super::{
@@ -250,6 +251,95 @@ async fn an_accepted_answer_is_settled(
         quarantine_of(harness.db(), target_type, target_id)
             .await
             .is_none()
+    );
+}
+
+/// A caller cancelled before its operation's request left hears what the operation did, never
+/// `Canceled`: a run must not record a timeout for a refresh that was never sent.
+#[tokio::test]
+async fn a_cancelled_caller_hears_an_unsent_operation_as_not_sent() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    // Every operation leased from now on is cut before its send.
+    assert!(harness.dispatcher.cut_off_all().is_empty());
+    let mut options = harness.options(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-cancelled",
+        Duration::from_secs(30),
+    );
+    options.intent_params = Some(params());
+    let pending = harness
+        .dispatcher
+        .begin(anonymous(), options)
+        .await
+        .expect("the lease");
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let error = pending
+        .wait_until(&cancel)
+        .await
+        .expect_err("nothing was sent");
+    assert!(matches!(error, DispatchError::NotSent), "{error:?}");
+}
+
+/// A caller cancelled after a send that failed hears the failure: nothing left, so nothing may be
+/// recorded as if the agent had not answered in time.
+#[tokio::test]
+async fn a_cancelled_caller_hears_a_failed_send_as_the_failure() {
+    let harness = harness().await;
+    // No agent is connected: the send fails.
+    let options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-unsendable",
+        Duration::from_secs(30),
+    );
+    let pending = harness
+        .dispatcher
+        .begin(anonymous(), options)
+        .await
+        .expect("the lease");
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let error = pending
+        .wait_until(&cancel)
+        .await
+        .expect_err("the send failed");
+    assert!(matches!(error, DispatchError::Send { .. }), "{error:?}");
+}
+
+/// A caller cancelled once its request has left stops waiting at once; the operation goes on to
+/// its settlement.
+#[tokio::test]
+async fn a_cancelled_caller_stops_waiting_once_the_request_has_left() {
+    let harness = harness().await;
+    let mut client = harness.dial().await;
+    let options = harness.options(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-sent",
+        Duration::from_secs(30),
+    );
+    let pending = harness
+        .dispatcher
+        .begin(anonymous(), options)
+        .await
+        .expect("the lease");
+    let request = read_action_request(&mut client).await;
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let error = tokio::time::timeout(Duration::from_secs(5), pending.wait_until(&cancel))
+        .await
+        .expect("answered at once")
+        .expect_err("cancelled");
+    assert!(matches!(error, DispatchError::Canceled(_)), "{error:?}");
+    assert!(
+        intent_of(harness.db(), TargetType::Container, "ctr-sent")
+            .await
+            .is_some(),
+        "the operation still waits for {}",
+        request.id
     );
 }
 

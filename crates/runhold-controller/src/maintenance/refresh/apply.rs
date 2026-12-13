@@ -35,7 +35,7 @@ use crate::audit::{DigestChange, Outcome, TargetType};
 use crate::db::repo::action_lifecycle::IntentParams;
 use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
 use crate::db::repo::services::Service;
-use crate::dispatcher::{DispatchError, Options, Origin, StopReason};
+use crate::dispatcher::{DispatchError, Options, Origin};
 use crate::eventbus::{Event, EventType};
 use crate::maintenance::model::{
     DispatchRecord, OUTCOME_APPLIED, OUTCOME_SKIPPED, TargetRef, needs_attention,
@@ -107,16 +107,8 @@ pub(crate) async fn run_until(
     options: Options,
     cancel: &CancellationToken,
 ) -> Result<ActionResultPayload, DispatchError> {
-    // Cancelled before the dispatch: nothing was sent, and nothing may be recorded as if it had
-    // timed out.
-    if cancel.is_cancelled() {
-        return Err(DispatchError::NotSent);
-    }
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
-        answer = dispatch.run(origin, options) => answer,
-    }
+    // A request that never left answers NotSent, which records nothing as if it had timed out.
+    dispatch.run_until(origin, options, cancel).await
 }
 
 /// The fields of a service a refresh's audit row records (`buildRefreshPrevState`).

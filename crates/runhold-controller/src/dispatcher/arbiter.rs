@@ -193,6 +193,19 @@ impl Gate {
         decision
     }
 
+    /// Resolves once the request has left, or is on its way, and its exchange is not over yet:
+    /// never for an operation that was not sent or whose send failed.
+    pub(super) async fn left(&self) {
+        let mut seen = self.phase.subscribe();
+        let left = seen
+            .wait_for(|now| matches!(now, Phase::Sent | Phase::HandedOff | Phase::Abandoned))
+            .await
+            .is_ok();
+        if !left {
+            std::future::pending::<()>().await;
+        }
+    }
+
     /// Resolves once the cutoff reaches `phase`; never otherwise.
     pub(super) async fn reached(&self, phase: Phase) {
         let mut seen = self.phase.subscribe();

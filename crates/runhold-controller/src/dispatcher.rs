@@ -394,17 +394,47 @@ impl PendingAction {
     /// [`DispatchError`]: the budget, the agent's departure, a send failure, or a settle that
     /// could not be written.
     pub async fn wait(self) -> Result<ActionResultPayload, DispatchError> {
+        self.wait_until(&service_kit::tokio_util::sync::CancellationToken::new())
+            .await
+    }
+
+    /// [`Self::wait`], given up once `cancel` fires and the request has left: the operation
+    /// goes on to its settlement, and the caller hears `Canceled`. Until the request has left,
+    /// what the operation does decides the answer, so a cancelled caller never takes a request
+    /// that was never sent for one that may have taken effect.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::wait`], and [`DispatchError::Canceled`] once `cancel` fired after the send.
+    pub async fn wait_until(
+        self,
+        cancel: &service_kit::tokio_util::sync::CancellationToken,
+    ) -> Result<ActionResultPayload, DispatchError> {
+        let mut done = self.done;
         let Some(gate) = self.gate else {
-            return self.done.await.unwrap_or(Err(DispatchError::NoResult));
+            // A read changes nothing: a cancelled caller just stops waiting.
+            return tokio::select! {
+                biased;
+                answer = &mut done => answer.unwrap_or(Err(DispatchError::NoResult)),
+                () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
+            };
         };
         // An abandoned operation goes on waiting for its agent, but its caller is answered with
         // the decision at once: the decision, not a later answer, is what the caller reports.
         tokio::select! {
             biased;
-            () = gate.reached(Phase::Abandoned) => Err(DispatchError::Abandoned {
-                operation_id: self.operation_id,
-            }),
-            answer = self.done => answer.unwrap_or(Err(DispatchError::NoResult)),
+            () = gate.reached(Phase::Abandoned) => {
+                return Err(DispatchError::Abandoned {
+                    operation_id: self.operation_id,
+                });
+            }
+            answer = &mut done => return answer.unwrap_or(Err(DispatchError::NoResult)),
+            () = cancel.cancelled() => {}
+        }
+        tokio::select! {
+            biased;
+            answer = &mut done => answer.unwrap_or(Err(DispatchError::NoResult)),
+            () = gate.left() => Err(DispatchError::Canceled(StopReason::Canceled)),
         }
     }
 }

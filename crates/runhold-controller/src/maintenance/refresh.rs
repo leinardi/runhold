@@ -38,12 +38,13 @@ use std::sync::Arc;
 use clock::Clock;
 use futures_util::future::BoxFuture;
 use runhold_protocol::wire::ActionResultPayload;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
 pub use self::apply::{Applied, ApplyError, ApplyResult, DIGEST_REFRESH_ACTION};
 use super::model::EligibilityClass;
 use crate::db::repo::services::Service;
-use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin};
+use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin, StopReason};
 use crate::eventbus::Bus;
 use crate::image::check::{
     CheckError, CheckResult, Engine, ReleaseSummary, SweepStops, TargetCheck, Unchecked,
@@ -110,6 +111,28 @@ pub trait Dispatch: Send + Sync {
         origin: Origin<'call>,
         options: Options,
     ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>>;
+
+    /// [`Dispatch::run`], given up once `cancel` fires (Go's dispatch on a cancelled context):
+    /// [`DispatchError::NotSent`] when nothing was sent, [`DispatchError::Canceled`] once the
+    /// request has left, whose operation goes on settling. A stand-in without a send of its own
+    /// to watch stops waiting as soon as `cancel` fires.
+    fn run_until<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+        cancel: &'call CancellationToken,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        Box::pin(async move {
+            if cancel.is_cancelled() {
+                return Err(DispatchError::NotSent);
+            }
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
+                answer = self.run(origin, options) => answer,
+            }
+        })
+    }
 }
 
 impl Dispatch for Dispatcher {
@@ -119,6 +142,23 @@ impl Dispatch for Dispatcher {
         options: Options,
     ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
         Box::pin(Dispatcher::run(self, origin, options))
+    }
+
+    fn run_until<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+        cancel: &'call CancellationToken,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        Box::pin(async move {
+            // Cancelled before the dispatch: nothing is sent.
+            if cancel.is_cancelled() {
+                return Err(DispatchError::NotSent);
+            }
+            // The lease is taken whatever `cancel` does meanwhile, so the operation, not a race
+            // with the cancellation, says whether its request left.
+            self.begin(origin, options).await?.wait_until(cancel).await
+        })
     }
 }
 
