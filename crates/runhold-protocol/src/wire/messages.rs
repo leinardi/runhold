@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ErrorCode;
 use crate::go_json::{GoTime, is_zero};
+use crate::selfid::SelfIdentity;
 
 /// The [`AgentReport`] schema version this build's agent populates. Reset to 1 with the protocol
 /// (difference 9): every agent the controller accepts populates every field, so nothing reads it.
@@ -63,6 +64,14 @@ pub struct HelloPayload {
     /// The Runhold build of this agent binary.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub version: String,
+    /// What this agent runs as; absent from an agent that predates the field, which the
+    /// controller reads as unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_identity: Option<SelfIdentity>,
+    /// The optional actions this agent understands, so the controller never sends one to an agent
+    /// that would drop it; absent reads as none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<String>,
 }
 
 /// The agent's engine health and its report, sent periodically (`wire.HeartbeatPayload`).
@@ -87,6 +96,9 @@ pub struct AgentReport {
     /// This agent's own Swarm node ID.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub self_node_id: String,
+    /// What this agent runs as, as its hello said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_identity: Option<SelfIdentity>,
     /// The Compose refresh capability, absent until reported.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compose: Option<ComposeCapability>,

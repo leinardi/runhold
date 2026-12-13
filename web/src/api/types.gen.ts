@@ -2287,7 +2287,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description The refresh cannot run: the workload's instances disagree about their image, its node's agent is offline or cannot refresh the project, another operation holds the target, or an unresolved earlier outcome has quarantined it. */
+                /** @description The refresh cannot run: the workload's instances disagree about their image, its node's agent is offline or cannot refresh the project, another operation holds the target, or an unresolved earlier outcome has quarantined it. The code `self_refresh` refuses a workload that runs Runhold itself (the controller or an agent), or one whose agent is too old to say what it runs as; that refusal is recorded as a `refresh.skipped` audit event. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4991,6 +4991,8 @@ export interface components {
             summary?: components["schemas"]["RunSummary"];
             /** @description Only populated on the single-run detail endpoint, never in list responses. */
             targets?: components["schemas"]["TargetResult"][];
+            /** @description What the run could not establish and an operator should know, such as Runhold's own services not all being identified, so their ordering covered only those it could name. Absent when there is nothing to say. */
+            notes?: string[];
             /** @description Only populated on the live report returned by a manual dry-run trigger of the prune job — not persisted, so GetRun/ListRuns never include it. */
             prunePolicy?: components["schemas"]["PrunePolicy"] | null;
         };

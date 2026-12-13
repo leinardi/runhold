@@ -26,7 +26,6 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::PermissionsExt as _;
 
@@ -160,9 +159,4 @@ fn find_executable(path: &[u8]) -> bool {
         }
         Err(_) => false,
     }
-}
-
-/// Go's `os.Stat` on a byte path: symlinks followed.
-pub(super) fn stat(path: &[u8]) -> io::Result<fs::Metadata> {
-    fs::metadata(os_path(path))
 }

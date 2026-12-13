@@ -186,6 +186,7 @@ fn steady_heartbeat(node_id: &str, cli_version: &str, used_bytes: i64) -> Heartb
         report: AgentReport {
             version: AGENT_REPORT_VERSION,
             self_node_id: node_id.to_owned(),
+            self_identity: None,
             compose: Some(ComposeCapability {
                 version: COMPOSE_CAPABILITY_VERSION,
                 cli_version: cli_version.to_owned(),

@@ -54,17 +54,23 @@ use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
 };
 use crate::maintenance::scan::{ComposeTarget, compose_targets, node_of};
+use crate::maintenance::self_targets::{CONTROLLER_UNIDENTIFIED, SelfTargets};
+
+/// Why a Compose target that holds a Runhold process is passed over (maintenance.md §10.14).
+pub(crate) const SELF_REFRESH_DETAIL: &str = "skipped: this workload runs Runhold itself, and a refresh must not replace the process \
+     carrying it out";
 
 /// Everything the Compose half reads, once per run rather than per target (`composeInputs`).
-struct Inputs {
+struct Inputs<'run> {
     containers: Vec<Container>,
+    self_targets: &'run SelfTargets,
     capabilities: HashMap<String, Capability>,
     report_session: HashMap<String, String>,
     checks_by_ref: HashMap<String, Vec<ImageCheck>>,
     defaults: Defaults,
 }
 
-impl Inputs {
+impl Inputs<'_> {
     fn checks(&self, image_ref: &str) -> &[ImageCheck] {
         self.checks_by_ref.get(image_ref).map_or(&[], Vec::as_slice)
     }
@@ -78,8 +84,9 @@ impl Runner {
     pub(super) async fn evaluate_compose_targets(
         &self,
         run: &ActiveRun<'_>,
+        self_targets: &SelfTargets,
     ) -> Result<(Vec<TargetResult>, RunSummary), String> {
-        let inputs = self.compose_inputs().await?;
+        let inputs = self.compose_inputs(self_targets).await?;
         let selector = &run.job.targets.compose_containers;
         let mut results = Vec::new();
         let mut summary = RunSummary::default();
@@ -98,7 +105,10 @@ impl Runner {
         Ok((results, summary))
     }
 
-    async fn compose_inputs(&self) -> Result<Inputs, String> {
+    async fn compose_inputs<'run>(
+        &self,
+        self_targets: &'run SelfTargets,
+    ) -> Result<Inputs<'run>, String> {
         let db = &self.inner.db;
         let containers = list_containers(db, ListFilter::All)
             .await
@@ -128,6 +138,7 @@ impl Runner {
                 })
                 .collect(),
             containers,
+            self_targets,
             checks_by_ref,
             defaults: self.inner.defaults.clone(),
         })
@@ -139,7 +150,7 @@ impl Runner {
     async fn evaluate_compose_target(
         &self,
         run: &ActiveRun<'_>,
-        inputs: &Inputs,
+        inputs: &Inputs<'_>,
         target: &ComposeTarget<'_>,
     ) -> TargetResult {
         let start = Instant::now();
@@ -190,9 +201,30 @@ impl Runner {
     /// refreshed against.
     fn compose_refusal(
         &self,
-        inputs: &Inputs,
+        inputs: &Inputs<'_>,
         target: &ComposeTarget<'_>,
     ) -> Result<Facts, (String, ReasonPhase, ReasonSlug)> {
+        // Refreshing a container that holds Runhold would stop the process carrying the run or
+        // the refresh out; the agent refuses it too, this says so without dispatching.
+        if inputs.self_targets.holds_compose_self(
+            target
+                .instances
+                .iter()
+                .map(|cont| cont.container_id.as_str()),
+        ) {
+            return Err((
+                SELF_REFRESH_DETAIL.to_owned(),
+                ReasonPhase::Preflight,
+                ReasonSlug::SelfRefresh,
+            ));
+        }
+        if inputs.self_targets.controller_unidentified {
+            return Err((
+                format!("skipped: {CONTROLLER_UNIDENTIFIED}"),
+                ReasonPhase::Preflight,
+                ReasonSlug::SelfRefresh,
+            ));
+        }
         if target.mixed {
             return Err((
                 "skipped: the instances run different images; there is no single digest to \
@@ -245,6 +277,17 @@ impl Runner {
                 ReasonSlug::NoSinglePlatform,
             )
         })?;
+        // An agent that did not say what it runs as predates its own refusal to replace itself,
+        // so nothing proves this refresh would not recreate the agent carrying it out; nor does
+        // anything for one the run's resolution never saw (it connected later), whose next
+        // session may be such an agent.
+        if !inputs.self_targets.known_agents.contains(&target.agent_id) {
+            return Err((
+                "skipped: agent too old to prove it is not refreshing itself".to_owned(),
+                ReasonPhase::Preflight,
+                ReasonSlug::AgentIneligible,
+            ));
+        }
         let current_session = self.current_session(&target.agent_id);
         let (availability, reason) = cap::target_availability(
             &cap::Query {

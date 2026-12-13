@@ -291,7 +291,10 @@ impl Runner {
             .await;
         let mut summary = RunSummary::default();
         tally_prune(&mut summary, &target.result);
-        if let Err(error) = self.complete_run(run, vec![target], summary).await {
+        if let Err(error) = self
+            .complete_run(run, vec![target], summary, Vec::new())
+            .await
+        {
             tracing::error!(run_id = run.run_id, err = %error, "finish node prune run");
         }
     }

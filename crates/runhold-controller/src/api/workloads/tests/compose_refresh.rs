@@ -21,6 +21,7 @@
 //! `TestComposeRefreshAvailability` and `TestComposeRefreshCommandIsTheOneThatWillRun`).
 
 use runhold_protocol::labels;
+use runhold_protocol::selfid::SelfIdentity;
 
 use super::*;
 use crate::compose_plan::cap::{Capability, Invocation, Project};
@@ -266,6 +267,109 @@ async fn an_unknown_running_digest_blocks_the_compose_refresh() {
         );
     }
 }
+/// The refresh route refuses a workload that holds Runhold itself, or one whose agent never said
+/// what it runs as, before anything is claimed, and records the refusal as a skip (maintenance.md
+/// §10.14).
+#[tokio::test]
+async fn the_compose_refresh_route_refuses_to_replace_runhold() {
+    use crate::api::testing::{dispatcher, idle_hub};
+    use crate::image::check::CheckResult;
+    use crate::maintenance::testing::{FakeChecker, FakeDispatch, refresher};
+
+    const OWN: &str = "c0de000000000000000000000000000000000000000000000000000000000001";
+    for (name, agent_identity, controller, message) in [
+        (
+            "the agent runs in the workload",
+            Some(format!("container:{OWN}")),
+            SelfIdentity::Native,
+            "runs Runhold itself",
+        ),
+        (
+            "the controller runs in the workload",
+            Some("native".to_owned()),
+            SelfIdentity::Container { id: OWN.to_owned() },
+            "runs Runhold itself",
+        ),
+        (
+            "the agent never said what it runs as",
+            None,
+            SelfIdentity::Native,
+            "agent too old to prove it is not refreshing itself",
+        ),
+        (
+            "the controller could not name its container",
+            Some("native".to_owned()),
+            SelfIdentity::Undetermined,
+            "the controller could not identify the container it runs in",
+        ),
+    ] {
+        let db = memory().await;
+        seed_agent(&db, "online").await;
+        sqlx::query("UPDATE agents SET self_identity = ? WHERE agent_id = 'agent-1'")
+            .bind(agent_identity)
+            .execute(&db)
+            .await
+            .expect("set the agent's identity");
+        seed_capability(&db, Some(&eligible()), "session-1").await;
+        seed_container(
+            &db,
+            &ContainerSeed {
+                image_digest: "sha256:old",
+                platform: Some(("linux", "amd64")),
+                ..web(OWN)
+            },
+        )
+        .await;
+        sqlx::query(
+            "INSERT INTO image_checks (image_ref, platform, remote_digest, last_check_at, \
+             last_success_at) VALUES ('nginx:1', 'linux/amd64', 'sha256:new', 100, 100)",
+        )
+        .execute(&db)
+        .await
+        .expect("seed the check");
+        let sessions = Arc::new(FakeSessions::default());
+        sessions.set("agent-1", "session-1");
+        let unused = FakeChecker::answering([("unused", CheckResult::default())]);
+        let handler = handler_with(&db, None, Some(sessions))
+            .with_refresh(
+                dispatcher(&db, idle_hub(&db)),
+                refresher(&db, Arc::new(unused), Arc::new(FakeDispatch::succeeding())),
+            )
+            .with_self_identity(controller)
+            .with_auditor(crate::audit::Auditor::new(db.clone(), None, None));
+        let answer = read(
+            handler
+                .refresh_digest(None, &workload_id::compose("agent-1", "media", "web"))
+                .await,
+        )
+        .await;
+        let audited: Vec<(String, Option<String>)> =
+            sqlx::query_as("SELECT action, outcome FROM audit_events")
+                .fetch_all(&db)
+                .await
+                .expect("read audit rows");
+        assert_eq!(answer.status, 409, "{name}: {}", answer.body);
+        assert_eq!(answer.code(), "self_refresh", "{name}");
+        assert!(
+            answer.json()["message"]
+                .as_str()
+                .is_some_and(|text| text.contains(message)),
+            "{name}: {}",
+            answer.body
+        );
+        // Nothing was claimed or dispatched, and the refusal is the one row: the runner's skip.
+        assert_eq!(audited.len(), 1, "{name}: {audited:?}");
+        assert_eq!(audited[0].0, "refresh.skipped", "{name}");
+        assert!(
+            audited[0]
+                .1
+                .as_deref()
+                .is_some_and(|outcome| outcome.contains("self-refresh")),
+            "{name}: {audited:?}"
+        );
+    }
+}
+
 /// QA-172 (Q-1): the refresh route refuses a Compose workload whose running digest could not be
 /// read with the workload's own blocked reason, before anything is claimed or dispatched: no audit
 /// row, no history row. The same workload on a known older digest goes past the refusal and

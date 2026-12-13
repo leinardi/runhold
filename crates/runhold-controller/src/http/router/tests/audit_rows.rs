@@ -193,6 +193,8 @@ async fn seeded_on(live: Live, adjust: impl FnOnce(&mut Seeding)) -> (Live, Stri
         docker_available: true,
         self_node_id: NODE.to_owned(),
         protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
+        // A current agent says what it runs as; one that does not gets no Compose refresh.
+        self_identity: Some(runhold_protocol::selfid::SelfIdentity::Native),
         ..HelloPayload::default()
     };
     let collected_at = stamp::rfc3339(live.services.clock.now());

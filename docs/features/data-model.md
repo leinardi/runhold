@@ -25,6 +25,9 @@ Forward migrations follow it:
   Swarm job's current-run tasks that completed (`ServiceStatus.CompletedTasks`), 0 for a service
   that is not a job. The stored tasks also keep an earlier run's, so they cannot answer it. A row
   written before the migration stays NULL until the service is collected again.
+- `0004_agent_self_identity.sql` adds `agents.self_identity`: what the agent last said it runs
+  as. A row written before the migration stays NULL, read as `unknown`, until the agent's next
+  hello.
 
 ---
 
@@ -49,6 +52,7 @@ column: the link to the node ID reported by the Docker Engine lives in `agent_no
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
 | `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
 | `agent_version` | TEXT | NOT NULL DEFAULT `''` | Migration 039. The Runhold build the agent reported in its last hello (`runhold_protocol::buildinfo`), shown in Settings → Agents and compared with the controller's own build. Written on every hello, an empty version included, so a build that no longer reports one clears what an earlier build said. Empty means the agent did not say, and the API answers null. |
+| `self_identity` | TEXT |  | Migration 0004. What the agent runs as, from its last hello or heartbeat: `native`, `container:<64-hex ID>`, `undetermined` (also for a container ID that is not 64 lowercase hex characters) or `unrecognized` (a kind from a newer build). NULL, read as `unknown`, for an agent that predates the field; the hello of such an agent writes NULL, so a downgrade does not leave a stale identity behind. Used to find Runhold's own services in a digest refresh ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). |
 | `revoked_at` | TEXT |  | Migration 041. When an admin withdrew this agent's credential (`POST /api/agents/{agentId}/revoke`), NULL while it is enrolled. Revocation also overwrites `token_hash` with a sentinel that no SHA-256 hex digest can equal, so no token can verify against it even if a reader forgot to check this column. The row is kept rather than deleted: audit, history and inventory all reference `agent_id`. |
 
 Indexes: `CREATE UNIQUE INDEX ON agents(agent_id)`, `CREATE UNIQUE INDEX ON agents(hostname)`
@@ -553,6 +557,7 @@ happen.
 | `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
 | `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
 | `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
+| `params` | TEXT |  | **Planned.** A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and normalized `expected_ref`, and later `expected_old_digest`. Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
 
 Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
 
@@ -606,15 +611,22 @@ Introduced in v0.4a.
 | `job_type` | TEXT | NOT NULL | `digest_refresh`, `prune`, `scan`. |
 | `trigger` | TEXT | NOT NULL | `schedule`, `manual`, `api_token`. |
 | `actor` | TEXT | NOT NULL |  |
-| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`. |
+| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`; **planned:** `interrupted`, a run the controller's shutdown cut short. |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
-| `summary_json` | TEXT |  | JSON: per-resource outcome counts. |
+| `summary_json` | TEXT |  | JSON: per-resource outcome counts, and `notes` when the run could not place one of Runhold's own processes ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). |
 | `detail_json` | TEXT |  | JSON: per-resource detailed results. |
 
 Index: `CREATE UNIQUE INDEX ON ops_history(run_id)`.
 Index: `CREATE INDEX ON ops_history(started_at)`.
 Index: `CREATE INDEX ON ops_history(job_type)`.
+
+**Planned** for a resumable digest refresh ([Maintenance
+§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)): `recovery` (`none`,
+`eligible`, `claimed`, `done`, `expired`, `exhausted`), `resumed_from` and `attempts` on this
+table, and a table `ops_run_targets` holding each run's workset: the target's type, ID, name and
+order, its planned reference and old and new digests, its state (`pending`, `dispatched`, `done`,
+`skipped`), result and operation ID, and an agent service's gate baseline and state.
 
 ---
 

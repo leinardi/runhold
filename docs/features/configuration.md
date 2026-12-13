@@ -178,6 +178,7 @@ controller loads, and setting one stops the controller, since an unknown key is 
 | `auth.oidc.*` | **Planned.** `auth.mode` accepts `none`, `local_admin`, `api_tokens` and `reverse_proxy`; OIDC is a future mode with no configuration surface yet. Until then, put an identity provider in front of the controller and use `reverse_proxy`. |
 | `agents.mode` | **Planned.** There is one connectivity model today — the agent dials the controller — so there is nothing to choose. `agents` carries only `ping_interval` and `ping_timeout` (§13.6). |
 | `agents.auth` (`mtls`) | **Deferred, not decided.** [Open items](README.md#open-items) revisits mTLS as an alternative agent authentication at v0.8 — that is when the question is reopened, not when it ships. Agents authenticate with tokens today: a bootstrap token at enrollment, then a persistent token hashed at rest. |
+| `maintenance.digest_refresh.resume_window` | **Planned.** How long after it started an interrupted digest refresh may still be resumed: a duration, default `1h`, and `0` turns resuming off ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). Until it ships the key is unknown, and setting it stops the controller. |
 | `server.public_url`, `server.timezone` | **Not read.** No release has declared them. The zone of the maintenance schedules is `maintenance.timezone` ([Maintenance §10.2](maintenance.md#102-scheduler-requirements)). |
 
 Every YAML key and every `RUNHOLD_*` variable the configuration does not declare is a config

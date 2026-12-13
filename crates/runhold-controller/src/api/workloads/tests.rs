@@ -132,7 +132,8 @@ pub(super) async fn seed_named_agent(
 ) {
     sqlx::query(
         "INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, status, \
-         enrolled_at) VALUES (?, 'h', ?, 'linux', 'amd64', '27.0.0', ?, '2026-01-01T00:00:00Z')",
+         enrolled_at, self_identity) VALUES (?, 'h', ?, 'linux', 'amd64', '27.0.0', ?, \
+         '2026-01-01T00:00:00Z', 'native')",
     )
     .bind(agent_id)
     .bind(hostname)

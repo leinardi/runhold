@@ -251,6 +251,11 @@ closed_enum! {
         RefreshInFlight => "refresh-in-flight",
         /// The daemon endpoint is not supported.
         DaemonEndpointUnsupported => "daemon-endpoint-unsupported",
+        /// The target holds a Runhold process; no refresh may replace it.
+        SelfRefresh => "self-refresh",
+        /// A refresh of Runhold's own agents did not prove itself, so the Runhold services after
+        /// it wait for the next run.
+        SelfGateUnproven => "self-gate-unproven",
         /// The image is current.
         Current => "current",
         /// An update is available.

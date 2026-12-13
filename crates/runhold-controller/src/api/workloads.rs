@@ -21,6 +21,7 @@
 //! services and standalone containers, one consistent snapshot per request, filtered, counted
 //! and sorted. The digest refresh comes with a later M5 phase.
 
+use runhold_protocol::selfid::SelfIdentity;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -65,6 +66,10 @@ pub struct Handler {
     presence: Option<Arc<dyn SessionSource>>,
     /// The Compose refresh's dispatch and its completion; `None` refuses every refresh.
     refresh: Option<refresh::Refresh>,
+    /// What the controller runs as, so a refresh that would replace it is refused.
+    self_identity: SelfIdentity,
+    /// Records a refresh refused because it would replace Runhold; `None` records nothing.
+    auditor: Option<crate::audit::Auditor>,
     clock: Arc<dyn Clock>,
 }
 
@@ -191,8 +196,25 @@ impl Handler {
             projector,
             presence,
             refresh: None,
+            self_identity: SelfIdentity::Native,
+            auditor: None,
             clock,
         }
+    }
+
+    /// The handlers recording a refused self-refresh with `auditor`.
+    #[must_use]
+    pub fn with_auditor(mut self, auditor: crate::audit::Auditor) -> Self {
+        self.auditor = Some(auditor);
+        self
+    }
+
+    /// What the controller runs as (detected at startup); a native controller, the default, is
+    /// in no workload a refresh could replace.
+    #[must_use]
+    pub fn with_self_identity(mut self, self_identity: SelfIdentity) -> Self {
+        self.self_identity = self_identity;
+        self
     }
 
     /// The handlers refreshing Compose digests through `dispatcher`, settled by `refresher`

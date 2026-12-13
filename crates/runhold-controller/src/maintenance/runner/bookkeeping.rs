@@ -20,6 +20,7 @@
 //! A run's bookkeeping (`bookkeeping.go` and `runner_audit.go`): its `ops_history` row, its
 //! audit event and its announcement, for a run that completed, failed or was refused.
 
+use crate::maintenance::report::StoredSummary;
 use jiff::Timestamp;
 use runhold_protocol::go_json::{self, GoTime};
 
@@ -60,6 +61,7 @@ impl Runner {
                     STATUS_FAILED,
                     ended,
                     &RunSummary::default(),
+                    &[],
                     None,
                 )
                 .await
@@ -99,6 +101,7 @@ impl Runner {
                 ..RunSummary::default()
             },
             targets: Vec::new(),
+            notes: Vec::new(),
             skip_reason: String::new(),
             prune_policy: None,
             notify: run.job.notify.clone(),
@@ -118,9 +121,14 @@ impl Runner {
         status: &str,
         ended: Timestamp,
         summary: &RunSummary,
+        notes: &[String],
         targets: Option<&[TargetResult]>,
     ) -> Result<(), FinishError> {
-        let summary_json = go_json::to_string(summary).unwrap_or_else(|error| {
+        let stored = StoredSummary {
+            summary: *summary,
+            notes: notes.to_vec(),
+        };
+        let summary_json = go_json::to_string(&stored).unwrap_or_else(|error| {
             tracing::warn!(run_id, err = %error, "marshal run summary");
             String::new()
         });
@@ -195,6 +203,7 @@ impl Runner {
             ended: GoTime::utc(ended),
             summary: RunSummary::default(),
             targets: Vec::new(),
+            notes: Vec::new(),
             skip_reason: reason,
             prune_policy: None,
             notify: job.notify.clone(),
@@ -249,6 +258,7 @@ impl Runner {
                 STATUS_SKIPPED,
                 ended,
                 &RunSummary::default(),
+                &[],
                 Some(&[line]),
             )
             .await

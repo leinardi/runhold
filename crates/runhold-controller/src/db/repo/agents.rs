@@ -638,6 +638,57 @@ pub async fn set_agent_version(
     Ok(())
 }
 
+/// Records what the agent says it runs as, in its stored form
+/// ([`runhold_protocol::selfid::SelfIdentity::to_column`]); `None` clears it to unknown. A
+/// value equal to the stored one writes nothing, since every heartbeat repeats it.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn set_agent_self_identity(
+    db: impl SqliteExecutor<'_>,
+    agent_id: &str,
+    self_identity: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE agents SET self_identity = ? WHERE agent_id = ? AND self_identity IS NOT ?",
+        self_identity,
+        agent_id,
+        self_identity,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// One enrolled agent's stored identity, for resolving Runhold's own services.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentSelfIdentity {
+    /// The agent.
+    pub agent_id: String,
+    /// Its status: `online`, `degraded` or `offline`.
+    pub status: String,
+    /// What it last said it runs as, in its stored form; `None` is unknown.
+    pub self_identity: Option<String>,
+}
+
+/// Every agent that is not revoked, with its stored identity, by agent ID.
+///
+/// # Errors
+///
+/// When the query fails.
+pub async fn list_agent_self_identities(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<AgentSelfIdentity>, sqlx::Error> {
+    sqlx::query_as!(
+        AgentSelfIdentity,
+        r#"SELECT agent_id AS "agent_id!", status, self_identity FROM agents
+         WHERE revoked_at IS NULL ORDER BY agent_id"#
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// Drops the capability a previous session reported, on every connect and disconnect.
 ///
 /// # Errors

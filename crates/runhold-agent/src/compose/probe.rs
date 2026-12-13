@@ -40,7 +40,7 @@ mod tests;
 
 pub use environment::{
     Detection, EnvironmentError, LookupFailure, MountLookup, detect_container_id,
-    detect_containerized, detect_environment,
+    detect_containerized, detect_environment, detect_self_identity,
 };
 pub use error::ProbeError;
 pub use identity::{

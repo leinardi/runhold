@@ -23,7 +23,7 @@
 
 use std::ffi::OsString;
 use std::io::{self, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -149,7 +149,10 @@ async fn run(config: AgentConfig, ring: Ring, clock: Arc<dyn Clock>) -> Result<(
     // enrolls and connects, so the console can show the agent as degraded.
     let probe = Probe::new(Arc::clone(&docker) as Arc<dyn EngineInfoSource>);
     let engine = docker.info(&cx).await.map_err(|error| error.to_string());
-    let hello = build_hello(&engine, hostname);
+    let mut hello = build_hello(&engine, hostname);
+    // Read once: a process does not move between containers, and the controller needs the answer
+    // from the first hello to find Runhold's own services in a digest refresh.
+    hello.self_identity = Some(compose_probe::detect_self_identity(Path::new("/")));
     // Built once, so enrollment and the WebSocket honour the same controller.tls.
     let tls = tls::client_config(&config.controller.tls)
         .map_err(|error| format!("build TLS config: {error}"))?;

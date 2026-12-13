@@ -192,12 +192,17 @@ pub(crate) async fn seed_agent(db: &sqlx::SqlitePool, agent_id: &str, status: &s
     if enrolled == 0 {
         crate::hub::testing::enroll(db, agent_id, &format!("{agent_id}.local")).await;
     }
-    sqlx::query("UPDATE agents SET status = ? WHERE agent_id = ?")
-        .bind(status)
-        .bind(agent_id)
-        .execute(db)
-        .await
-        .expect("set the agent status");
+    // Native unless a test says otherwise: an agent that never said what it runs as gets no
+    // Compose refresh at all.
+    sqlx::query(
+        "UPDATE agents SET status = ?, self_identity = COALESCE(self_identity, 'native') \
+         WHERE agent_id = ?",
+    )
+    .bind(status)
+    .bind(agent_id)
+    .execute(db)
+    .await
+    .expect("set the agent status");
 }
 
 /// Seeds a replicated service on `nginx:latest` at `sha256:old` (`insertTestService`), its agent
@@ -263,6 +268,8 @@ pub(crate) struct Seeded<'spec> {
     pub status: &'spec str,
     /// The reporting agent; `agent-1` when empty.
     pub agent: &'spec str,
+    /// The Swarm service whose task it is.
+    pub swarm_service: &'spec str,
 }
 
 /// Seeds a container on linux/amd64 (`seedScanContainer`), of `agent-1` and running unless the
@@ -275,7 +282,7 @@ pub(crate) async fn seed_container(db: &sqlx::SqlitePool, container_id: &str, sp
     sqlx::query(
         "INSERT INTO containers (container_id, agent_id, node_id, name, image_ref, image_id, \
          image_digest, status, restart_count, compose_project, compose_service, swarm_task_id, \
-         platform_os, platform_arch, labels, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'linux', 'amd64', ?, '2026-11-18T10:00:00Z')",
+         swarm_service_id, platform_os, platform_arch, labels, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'linux', 'amd64', ?, '2026-11-18T10:00:00Z')",
     )
     .bind(container_id)
     .bind(or(spec.agent, "agent-1"))
@@ -288,6 +295,7 @@ pub(crate) async fn seed_container(db: &sqlx::SqlitePool, container_id: &str, sp
     .bind(some(spec.project))
     .bind(some(spec.service))
     .bind(some(spec.task_id))
+    .bind(some(spec.swarm_service))
     .bind(some(spec.labels))
     .execute(db)
     .await
@@ -461,5 +469,7 @@ pub(crate) fn runner_parts(
         jobs,
         registry_hosts: Vec::new(),
         release_checker: None,
+        self_identity: runhold_protocol::selfid::SelfIdentity::Native,
+        readiness: None,
     }
 }

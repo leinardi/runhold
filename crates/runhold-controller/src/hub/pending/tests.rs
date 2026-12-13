@@ -33,7 +33,7 @@ use super::super::testing::{
     self, Options, SESSION_WAIT, envelope, read, setup, sync_session, wait_session_gone, write,
 };
 use super::super::{Hub, PingConfig, SendError};
-use super::{PendingEntry, PendingOutcome};
+use super::{PendingEntry, PendingOutcome, Recipient};
 use crate::metrics::Noop;
 
 /// The one agent these tests' sessions belong to (`testAgentID`).
@@ -469,4 +469,18 @@ async fn send_wait_canceled_caller_with_room_is_not_accepted() {
         queue.try_recv().is_err(),
         "a frame was queued for a caller that had already gone away"
     );
+}
+
+/// A frame for a session that said what the agent runs as never reaches one that did not, a
+/// replacement that connected after the caller judged the agent included; nothing is registered.
+#[tokio::test]
+async fn register_and_send_to_an_unidentified_session_registers_nothing() {
+    let (session, _queue) = named_session("session-old-build");
+    let hub = pending_hub(&[&session]).await;
+    let sent = hub.register_and_send_to(AGENT, action("op-1"), Recipient::NamesItself);
+    assert_eq!(sent.err(), Some(SendError::Unidentified(AGENT.to_owned())));
+    assert_eq!(hub.pending_count_for_test(), 0);
+    session.set_names_itself(true);
+    hub.register_and_send_to(AGENT, action("op-2"), Recipient::NamesItself)
+        .expect("a session that named itself gets the frame");
 }

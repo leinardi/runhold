@@ -119,6 +119,29 @@ pub(super) fn refreshed(digest: &str) -> ComposeRefreshResult {
     }
 }
 
+/// The agent's own container, a full ID as the kernel names it.
+const AGENT_CONTAINER: &str = "a9e1000000000000000000000000000000000000000000000000000000000001";
+
+/// The Compose agent running as a second instance of the workload it would refresh.
+async fn run_the_agent_in_the_workload(db: &SqlitePool) {
+    compose::seed_instance(db, AGENT_CONTAINER, "running", IMAGE).await;
+    sqlx::query("UPDATE agents SET self_identity = ? WHERE agent_id = ?")
+        .bind(format!("container:{AGENT_CONTAINER}"))
+        .bind(AGENT)
+        .execute(db)
+        .await
+        .expect("name the agent's container");
+}
+
+/// The Compose agent as a build that predates `selfIdentity` leaves it.
+async fn forget_self_identity(db: &SqlitePool) {
+    sqlx::query("UPDATE agents SET self_identity = NULL WHERE agent_id = ?")
+        .bind(AGENT)
+        .execute(db)
+        .await
+        .expect("forget the agent's identity");
+}
+
 /// One case of `TestRunner_ComposeTargets`.
 struct Case {
     name: &'static str,
@@ -202,6 +225,16 @@ async fn each_condition_decides_a_compose_target() {
             detail: "forced-termination",
             dispatched: true,
             ..Case::new("an outcome nobody can account for", "failed")
+        },
+        Case {
+            arrange: Some(|db| Box::pin(run_the_agent_in_the_workload(db))),
+            detail: "runs Runhold itself",
+            ..Case::new("a workload the agent itself runs in", "skipped")
+        },
+        Case {
+            arrange: Some(|db| Box::pin(forget_self_identity(db))),
+            detail: "skipped: agent too old to prove it is not refreshing itself",
+            ..Case::new("an agent that never said what it runs as", "skipped")
         },
         Case {
             arrange: Some(|db| {
@@ -432,4 +465,85 @@ async fn a_scheduled_compose_refresh_settles_as_the_manual_one() {
             platform.platform
         );
     }
+}
+
+/// The Compose agent's session as the hub sees it: absent when the run resolves its own
+/// targets, live from then on, as an agent that connects mid-run is.
+struct ConnectsAfterResolution(std::sync::atomic::AtomicBool);
+
+impl crate::inventory::consumers::SessionSource for ConnectsAfterResolution {
+    fn current_session_id(&self, agent_id: &str) -> Option<String> {
+        let seen = self.0.swap(true, std::sync::atomic::Ordering::SeqCst);
+        (seen && agent_id == AGENT).then(|| "session-1".to_owned())
+    }
+
+    fn cluster_authority_agent_id(&self) -> Option<String> {
+        None
+    }
+}
+
+/// An agent the run never judged is never sent a Compose refresh, even one whose stored row
+/// names what it runs as: it connected after the resolution, so this run cannot know that the
+/// session is the build that wrote that row.
+#[tokio::test]
+async fn an_agent_that_connected_after_the_resolution_is_not_sent_a_refresh() {
+    let db = memory().await;
+    seed_workload(&db).await;
+    seed_capability(&db, &capability(true), "session-1").await;
+    let dispatch = Arc::new(answering(None, None));
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(FakeChecker::default()) as Arc<dyn Checker>,
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        compose_jobs(false, true),
+    );
+    parts.sessions = Some(Arc::new(ConnectsAfterResolution(
+        std::sync::atomic::AtomicBool::new(false),
+    )));
+    let report = Runner::new(parts)
+        .run(JOB_NAME_DIGEST_REFRESH, scheduled(false))
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let line = &report.targets[0];
+    assert_eq!(line.result, "skipped", "{}", line.detail);
+    assert!(
+        line.detail
+            .contains("agent too old to prove it is not refreshing itself"),
+        "{}",
+        line.detail
+    );
+}
+
+/// A controller that could not name its container may be a Compose container on this node: no
+/// Compose refresh is sent while it cannot prove which one it is.
+#[tokio::test]
+async fn a_controller_that_cannot_name_its_container_refreshes_no_compose_workload() {
+    let db = memory().await;
+    seed_workload(&db).await;
+    seed_capability(&db, &capability(true), "session-1").await;
+    let dispatch = Arc::new(answering(None, None));
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(FakeChecker::default()) as Arc<dyn Checker>,
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        compose_jobs(false, true),
+    );
+    let sessions = FakeSessions::default();
+    sessions.set(AGENT, "session-1");
+    parts.sessions = Some(Arc::new(sessions));
+    parts.self_identity = runhold_protocol::selfid::SelfIdentity::Undetermined;
+    let report = Runner::new(parts)
+        .run(JOB_NAME_DIGEST_REFRESH, scheduled(false))
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let line = &report.targets[0];
+    assert_eq!(line.result, "skipped", "{}", line.detail);
+    assert!(
+        line.detail
+            .contains("could not identify the container it runs in"),
+        "{}",
+        line.detail
+    );
 }

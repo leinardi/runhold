@@ -35,6 +35,9 @@ services:
       - runhold_audit_webhook_token    # optional: required if audit webhook is set
     networks:
       - runhold
+    # The controller's shutdown takes up to 30 s; Swarm's default 10 s would kill it first. See
+    # "Stopping the controller" below.
+    stop_grace_period: 35s
     deploy:
       placement:
         constraints:
@@ -265,6 +268,19 @@ plugin installed or replaced on the host is noticed on the next heartbeat. Two t
 
 ---
 
+## Stopping the Controller
+
+The controller's graceful shutdown takes up to 30 s: it closes terminals, stops the scheduler,
+waits for in-flight actions and maintenance runs, and settles what it can before disconnecting the
+agents. Swarm and Compose kill a container 10 s after asking it to stop unless
+`stop_grace_period` says otherwise, so set it above 30 s (`35s` above). Killed early, the controller
+leaves in-flight actions to the startup sweep, which settles them as indeterminate and quarantines
+their targets.
+
+This matters most when a digest refresh updates Runhold itself: the controller's own service is
+refreshed last, and the old controller is stopped while the run is still finishing ([Maintenance
+§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)).
+
 ## Default Ports
 
 | Service | Port | Purpose |
@@ -318,6 +334,60 @@ sudo chown -R 65532:65532 /srv/runhold/data
 Kubernetes deployments express the same thing as `securityContext.fsGroup: 65532`, which makes the
 kubelet apply the group to the mounted volume; `runAsNonRoot: true` then holds, because the image's
 `USER` is numeric.
+
+## Rolling Back an Upgrade
+
+Database migrations are forward-only. A controller refuses at startup a database on which a newer
+release applied a migration it does not have, even when the change was only a new nullable column,
+so going back to an older image alone does not bring the controller back. Before upgrading, stop
+the controller and copy its database: the file `RUNHOLD_DB__PATH` names, `/data/runhold.db`
+unless it was moved, together with its `-wal` and `-shm` files.
+
+Rolling back starts the older image on that copy, and the copy knows nothing that happened after
+it: revocations, enrollments, quarantines and actions still unsettled are all missing, along with
+the audit events and run history, which are lost. So:
+
+1. **Stop the newer controller first**, so nothing more is dispatched, and note the time the copy
+   was taken, in UTC.
+2. **Read what changed since the copy from the newer, stopped database** (`sqlite3 -readonly` on
+   its file, with `<copy>` the copy's time as `YYYY-MM-DDTHH:MM:SSZ`):
+
+   ```sql
+   -- every target an action was sent to, settled or not, and every quarantine
+   SELECT target_type, target_id, action FROM audit_events WHERE started_at >= '<copy>';
+   SELECT target_type, target_id, action FROM action_intents;
+   SELECT target_type, target_id, reason FROM action_quarantines;
+   -- agents revoked since the copy, re-enrolled since or not, and agents enrolled since it that
+   -- are still active
+   SELECT target_id, target_name FROM audit_events
+     WHERE action = 'agent.revoke' AND started_at >= '<copy>';
+   SELECT agent_id, hostname FROM agents WHERE enrolled_at >= '<copy>' AND revoked_at IS NULL;
+   ```
+
+3. **Keep agents away from the restored controller.** Stop every agent, and keep the controller
+   reachable only from your browser (no published port or network the agents can reach) until the
+   revocations are back: the copy still accepts a revoked agent's token.
+4. **Disable maintenance in the older controller's configuration**, so no scheduled run starts
+   before the checks:
+
+   ```yaml
+   maintenance:
+     digest_refresh:
+       enabled: false
+     prune:
+       enabled: false
+   ```
+
+5. **Start the older image on the copy, and revoke again** every agent revoked since the copy that
+   the copy knows. One enrolled and revoked after it has no row there and nothing to revoke: leave
+   its host without an agent.
+6. **Re-enroll only the agents still active in the newer database that the copy does not accept:**
+   those enrolled since the copy, and those revoked again in step 5 that were re-enrolled since it.
+   An agent keeps retrying with a token the copy refuses instead of enrolling again: remove its
+   stored state and give it the bootstrap token, as for a new agent.
+7. **Check every target from step 2 in Docker** and settle it by hand: the copy holds neither its
+   quarantine nor the action that caused it, so the older controller would act on it again.
+8. **Then open the controller to the agents, start them, and restore the maintenance keys.**
 
 ## Upgrading from a Go release
 

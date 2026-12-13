@@ -125,6 +125,15 @@ Decided (v0.6):
 - Without an entry, image status stays informational-only and the refresh action is shown disabled
   with its reason, rather than guessed at or hidden. See [Environments
   §3.2](environments.md#32-docker-compose).
+- **A refresh never replaces the agent running it.** The agent refuses a refresh whose target
+  holds its own container, or any Compose refresh while it runs in a container it could not identify
+  (`self-refresh`). Update an agent deployed with Compose through its own IaC.
+- **A Compose refresh cannot be pinned to a digest.** `compose pull` and `up` resolve the tag
+  when they run, so the digest the controller checked is not necessarily the one that lands; the
+  outcome records the digest observed afterwards. For the same reason an interrupted digest refresh
+  never resumes a Compose target (planned, [Maintenance
+  §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)): it is left to the next
+  run.
 
 #### Known limitation: YAML anchors, aliases and merge keys
 
@@ -333,6 +342,22 @@ than hidden:
   sum can count the same usage more than once.
 - Nothing is refused, logged or stored: the warning travels with the reading and lasts as long as
   the page polls.
+
+### 15.18 Runhold Sharing Another Container's Network
+
+Runhold finds the container it runs in from its own cgroup, and failing that from the mount table,
+whose injected files (`/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`) Docker binds out of the
+container's own directory. A container that shares another container's network
+(`network_mode: container:<name>`, or Compose's `service:<name>`) gets that other container's
+files instead. With cgroup v1, or cgroup v2 without a private cgroup namespace, the cgroup still
+names the right container, and a mount table that disagrees makes the identity `undetermined`. With
+cgroup v2 and a private cgroup namespace (Docker's default there) the cgroup names nothing, and the
+mount table is the only evidence: the process is taken for the container whose network it shares.
+
+Running the controller or an agent that way is not supported. Its own container would not be
+recognized, so neither the order of a digest refresh nor the Compose self-exclusion
+([maintenance](maintenance.md#1014-runholds-own-services-and-interrupted-runs)) would protect it.
+Give each Runhold container its own network.
 
 ## Related
 

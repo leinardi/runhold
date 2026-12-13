@@ -94,6 +94,9 @@ pub enum Reason {
     /// only); falling back to the default socket would mutate another engine than the one
     /// Runhold inspected.
     DaemonEndpointUnsupported,
+    /// One of the target's instances is the agent's own container, or the agent runs in a
+    /// container it could not identify: no refresh may replace the agent running it.
+    SelfRefresh,
 }
 
 impl Reason {
@@ -124,6 +127,7 @@ impl Reason {
             Self::CliFailed => "compose-cli-failed",
             Self::RefreshInFlight => "refresh-in-flight",
             Self::DaemonEndpointUnsupported => "daemon-endpoint-unsupported",
+            Self::SelfRefresh => "self-refresh",
         }
     }
 }

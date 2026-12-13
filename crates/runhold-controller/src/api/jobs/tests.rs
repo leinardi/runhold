@@ -130,6 +130,7 @@ fn report(run_id: &str, status: &'static str, dry_run: bool) -> RunReport {
         ended: GoTime::default(),
         summary: RunSummary::default(),
         targets: Vec::new(),
+        notes: Vec::new(),
         skip_reason: String::new(),
         prune_policy: None,
         notify: crate::maintenance::jobs::NotifyPolicy::default(),

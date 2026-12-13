@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE agents SET self_identity = ? WHERE agent_id = ? AND self_identity IS NOT ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "80b2393282509b5ffab27f38cc7896f85f2797be9f18e16a8c4f9303c932fdd1"
+}

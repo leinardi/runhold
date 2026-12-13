@@ -209,3 +209,33 @@ async fn call_disconnected_returns_promptly() {
         "the disconnect did not end the read's wait"
     );
 }
+
+/// A Compose refresh goes only to a session whose hello said what the agent runs as: an agent
+/// build that predates the field, which would not refuse replacing itself, is never sent one,
+/// even when it connected after the caller judged the agent.
+#[tokio::test]
+async fn a_compose_refresh_never_reaches_a_session_that_did_not_name_itself() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let mut options = harness.options(
+        ActionType::ComposeDigestRefresh,
+        TargetType::Container,
+        "app/web",
+        BUDGET,
+    );
+    options.compose_refresh = Some(runhold_protocol::wire::ComposeRefreshRequest {
+        version: runhold_protocol::wire::COMPOSE_REFRESH_REQUEST_VERSION,
+        project: "app".to_owned(),
+        service: "web".to_owned(),
+        binding: runhold_protocol::wire::ComposeRefreshBinding::default(),
+    });
+    let error = harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect_err("an old agent build is refused");
+    assert!(
+        error.to_string().contains("has not said what it runs as"),
+        "{error}"
+    );
+}

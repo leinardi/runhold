@@ -45,8 +45,22 @@ impl Hub {
     ) -> Result<(), InventoryError> {
         let payload = &snapshot.payload;
         let agent_id = session.agent_id();
+        // Every row below is stored on its own: a reader that must not mix two inventories checks
+        // that no write overlapped its look.
+        let _writing = self.begin_inventory_write();
         // Decided before any step runs, as Go's step builder did.
         let authority = Self::cluster_wide_authority_scope(snapshot);
+
+        // Cleared before the first row: a write that fails partway, complete or not, must not
+        // leave the session's old mark standing over the newer rows it stored. A complete
+        // inventory publishes a new mark once its services and tasks are stored.
+        if payload.services.iter().flatten().next().is_some()
+            || payload.tasks.iter().flatten().next().is_some()
+            || snapshot.kinds.contains(&InventoryKind::Service)
+            || snapshot.kinds.contains(&InventoryKind::Task)
+        {
+            self.invalidate_inventory_mark_from(session);
+        }
 
         let replicas_before = self.capture_service_replica_snapshot(snapshot).await?;
 
@@ -54,12 +68,23 @@ impl Hub {
             self.upsert_node(record).await?;
         }
 
-        let known_service_ids = self
+        let cluster_wide = self
             .apply_cluster_wide_kinds(session, snapshot, authority)
             .await?;
 
-        self.upsert_tasks(agent_id, payload, &known_service_ids)
+        self.upsert_tasks(agent_id, payload, &cluster_wide.known_service_ids)
             .await?;
+        // Services, the task prune and the task upserts are all stored: what a waiter reads after
+        // this mark is the leader's complete picture.
+        if cluster_wide.complete {
+            let listed = payload
+                .tasks
+                .iter()
+                .flatten()
+                .map(|task| (task.task_id.clone(), task.node_id.clone()))
+                .collect();
+            self.publish_inventory_mark(session, listed);
+        }
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;
 

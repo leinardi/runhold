@@ -416,6 +416,8 @@ fn maintenance(
         registry_hosts: images::registry_hosts(config),
         // Its own seam, apart from the checker: a refresh evaluation must never wait on a tag list.
         release_checker: Some(Arc::clone(engine) as Arc<dyn ReleaseChecker>),
+        self_identity: self_identity(),
+        readiness: Some(Arc::new(core.hub.clone())),
     });
     let scheduler = Arc::new(Scheduler::new(
         zone,
@@ -426,6 +428,13 @@ fn maintenance(
         tracing::error!(err = %error, "register maintenance jobs");
     }
     (runner, scheduler, refresher)
+}
+
+/// What this controller runs as, read once: a process does not move between containers.
+fn self_identity() -> runhold_protocol::selfid::SelfIdentity {
+    let identity = runhold_protocol::selfid::detect(std::path::Path::new("/"));
+    tracing::info!(self_identity = ?identity, "controller identity detected");
+    identity
 }
 
 /// The digest refresh and node prune engines (`NewRefresher`, `NewPruner`), dispatching through
@@ -549,6 +558,7 @@ fn services(
         body::DEADLINE,
     );
     let planner = runner.clone();
+    let self_identity = runner.self_identity().clone();
     // Taken here, as Go's newControllerStatus does: the moment the controller became able to
     // serve, which is what an uptime read off the status endpoint should mean.
     let controller_status = api::controller_status::Handler::new(
@@ -600,7 +610,9 @@ fn services(
             Some(Arc::new(hub.clone())),
             Arc::clone(clock),
         )
-        .with_refresh(dispatcher.clone(), refresher.clone()),
+        .with_refresh(dispatcher.clone(), refresher.clone())
+        .with_self_identity(self_identity)
+        .with_auditor(auditor.clone()),
         tasks: api::tasks::Handler::new(database.clone()),
         services: api::services::Handler::new(
             database.clone(),

@@ -34,6 +34,36 @@ use std::fmt::Write as _;
 pub use self::duration::format_duration;
 pub use self::parse::{BoolError, DurationError, parse_bool, parse_duration};
 
+/// Go's `strings.Fields` over bytes: the runs between Unicode white space, an invalid byte
+/// counting as a character of its own.
+#[must_use]
+pub fn fields(value: &[u8]) -> Vec<&[u8]> {
+    let mut found = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut offset = 0;
+    for chunk in value.utf8_chunks() {
+        for (index, character) in chunk.valid().char_indices() {
+            let at = offset + index;
+            if character.is_whitespace() {
+                if let Some(begin) = start.take() {
+                    found.extend(value.get(begin..at));
+                }
+            } else if start.is_none() {
+                start = Some(at);
+            }
+        }
+        offset += chunk.valid().len();
+        if !chunk.invalid().is_empty() && start.is_none() {
+            start = Some(offset);
+        }
+        offset += chunk.invalid().len();
+    }
+    if let Some(begin) = start {
+        found.extend(value.get(begin..));
+    }
+    found
+}
+
 /// Go's `strconv.Quote`: `text` in double quotes, with Go's escapes.
 #[must_use]
 pub fn quote(text: &str) -> String {

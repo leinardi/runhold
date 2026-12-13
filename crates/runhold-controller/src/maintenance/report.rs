@@ -183,6 +183,18 @@ pub const fn run_status(summary: &RunSummary) -> &'static str {
     }
 }
 
+/// A run's tally as `ops_history.summary_json` stores it: the counts, and the run's notes beside
+/// them, so a reader of the counts alone reads what it always read.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredSummary {
+    /// The counts.
+    #[serde(flatten)]
+    pub summary: RunSummary,
+    /// The run's notes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
 /// A whole run (`RunReport`), also the payload of `job.run_completed` and `job.run_skipped`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -212,6 +224,10 @@ pub struct RunReport {
     /// Its lines.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<TargetResult>,
+    /// What the run could not establish and an operator should know, such as Runhold's own
+    /// services not all being identified (maintenance.md §10.14).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     /// Why a refused run never started.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub skip_reason: String,
