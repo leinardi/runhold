@@ -111,6 +111,13 @@ impl Fake {
 }
 
 impl Target for Fake {
+    fn close_maintenance_admission(&self) {
+        self.steps
+            .lock()
+            .expect("lock")
+            .push(("maintenance_admission", Duration::ZERO));
+    }
+
     async fn stop_terminal(&self, deadline: Instant) {
         self.record("terminal", deadline);
     }
@@ -166,7 +173,8 @@ impl Target for Fake {
     }
 }
 
-const ORDER: [&str; 9] = [
+const ORDER: [&str; 10] = [
+    "maintenance_admission",
     "terminal",
     "maintenance",
     "notifications",

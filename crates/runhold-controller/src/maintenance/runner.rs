@@ -356,6 +356,9 @@ impl Runner {
         job_name: &str,
         options: RunOptions,
     ) -> Result<RunReport, RunError> {
+        // The tracker slot comes before the draining check: a shutdown that begins after it waits
+        // for this run, and one that began before it is seen by the check.
+        let slot = self.inner.drain.tasks.token();
         let (job, run_id, started, guard) = match self.begin(job_name, &options).await? {
             Begun::Running(begun) => begun,
             Begun::Skipped(report) => return Err(RunError::Locked(Box::new(report))),
@@ -365,6 +368,7 @@ impl Runner {
         let runner = self.clone();
         // On the runner's own tracker, so the shutdown waits for it as it does a scheduled run.
         self.inner.drain.tasks.spawn(async move {
+            let _slot = slot;
             let _guard = guard;
             let outcome = runner
                 .run_targets(&ActiveRun {

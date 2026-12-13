@@ -46,21 +46,10 @@ fn classify_digest_refresh(report: &RunReport) -> Option<(EventName, String)> {
     let summary = &report.summary;
     let policy = &report.notify;
     // Cut short by the shutdown: a failure to look at, whatever it refreshed before the cut.
-    if report.status == STATUS_INTERRUPTED {
-        let unfinished = report
-            .targets
-            .iter()
-            .filter(|line| line.result == RESULT_NOT_STARTED || line.result == RESULT_UNRESOLVED)
-            .count();
-        return policy.on_failure.then(|| {
-            (
-                EventName::DigestRefreshFailed,
-                format!(
-                    "interrupted by a controller shutdown: {unfinished} of {} targets not finished",
-                    summary.scanned
-                ),
-            )
-        });
+    if let Some(text) = interrupted(report) {
+        return policy
+            .on_failure
+            .then_some((EventName::DigestRefreshFailed, text));
     }
     if summary.failed > 0 {
         policy.on_failure.then(|| {
@@ -93,6 +82,12 @@ fn classify_digest_refresh(report: &RunReport) -> Option<(EventName, String)> {
 /// it, as it never silences `digest_refresh.failed` (`classifyScan`).
 fn classify_scan(report: &RunReport) -> Option<(EventName, String)> {
     let summary = &report.summary;
+    if let Some(text) = interrupted(report) {
+        return report
+            .notify
+            .on_failure
+            .then_some((EventName::ImageScanFailed, text));
+    }
     if summary.failed > 0 {
         return report.notify.on_failure.then(|| {
             (
@@ -115,6 +110,12 @@ fn classify_scan(report: &RunReport) -> Option<(EventName, String)> {
 fn classify_prune(report: &RunReport) -> Option<(EventName, String)> {
     let summary = &report.summary;
     let reclaimed = sum_reclaimed(&report.targets);
+    if let Some(text) = interrupted(report) {
+        return report
+            .notify
+            .on_failure
+            .then_some((EventName::PruneFailed, text));
+    }
     if summary.failed > 0 {
         report.notify.on_failure.then(|| {
             (
@@ -143,6 +144,23 @@ fn classify_prune(report: &RunReport) -> Option<(EventName, String)> {
             )
         })
     }
+}
+
+/// The summary of a run the controller's shutdown cut short, `None` for any other: a failure to
+/// look at for every job type, even when the cut left nothing counted as failed.
+fn interrupted(report: &RunReport) -> Option<String> {
+    if report.status != STATUS_INTERRUPTED {
+        return None;
+    }
+    let unfinished = report
+        .targets
+        .iter()
+        .filter(|line| line.result == RESULT_NOT_STARTED || line.result == RESULT_UNRESOLVED)
+        .count();
+    Some(format!(
+        "interrupted by a controller shutdown: {unfinished} of {} targets not finished",
+        report.summary.scanned
+    ))
 }
 
 /// Every category's reclaimed bytes across every target (`sumReclaimed`); Go's unsigned sum

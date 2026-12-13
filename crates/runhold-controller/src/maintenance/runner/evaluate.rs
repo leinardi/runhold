@@ -259,11 +259,33 @@ impl Runner {
 
     /// The workloads the service half does not reach, checked as one sweep
     /// (`evaluateScanWorkloads`); a checked line carries the sweep's duration.
-    async fn evaluate_scan_workloads(&self) -> Result<(Vec<TargetResult>, RunSummary), String> {
+    pub(super) async fn evaluate_scan_workloads(
+        &self,
+    ) -> Result<(Vec<TargetResult>, RunSummary), String> {
         let containers = list_containers(&self.inner.db, ListFilter::All)
             .await
             .map_err(|error| format!("list containers: {error}"))?;
         let workloads = scan_workloads(&containers);
+        // The shutdown began during discovery: nothing more is checked, and each workload that
+        // would have been reads not started, so the run ends interrupted rather than completed.
+        if self.is_draining() {
+            let mut summary = RunSummary::default();
+            let mut results: Vec<TargetResult> = workloads
+                .iter()
+                .map(|workload| {
+                    let line = scan_line(workload, None);
+                    let line = if workload.skip.is_empty() {
+                        super::drain::not_started(line)
+                    } else {
+                        line
+                    };
+                    summary.add(&line.result);
+                    line
+                })
+                .collect();
+            results.sort_by(|first, second| first.target_name.cmp(&second.target_name));
+            return Ok((results, summary));
+        }
         let checked: Vec<usize> = (0..workloads.len())
             .filter(|&index| workloads[index].skip.is_empty())
             .collect();

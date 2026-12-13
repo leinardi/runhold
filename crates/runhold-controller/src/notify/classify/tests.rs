@@ -54,3 +54,28 @@ fn an_interrupted_refresh_notifies_as_a_failure() {
     assert_eq!(event, EventName::DigestRefreshFailed);
     assert!(summary.contains("2 of 3 targets not finished"), "{summary}");
 }
+
+/// A scan or a prune the shutdown cut short notifies as a failure too, even when nothing it
+/// counted failed: an interrupted prune whose next node never started has no failed line.
+#[test]
+fn an_interrupted_scan_or_prune_notifies_as_a_failure() {
+    for (job_type, want) in [
+        (JobType::Scan, EventName::ImageScanFailed),
+        (JobType::Prune, EventName::PruneFailed),
+    ] {
+        let mut run = crate::notify::testing::refreshed(2, 0);
+        run.job_type = job_type;
+        run.status = crate::maintenance::report::STATUS_INTERRUPTED;
+        run.notify.on_failure = true;
+        run.summary.failed = 0;
+        for (id, result) in [("a", "pruned"), ("b", "not_started")] {
+            let mut line = TargetResult::default();
+            id.clone_into(&mut line.target_id);
+            result.clone_into(&mut line.result);
+            run.targets.push(line);
+        }
+        let (event, summary) = classify_run_report(&run).expect("notified");
+        assert_eq!(event, want);
+        assert!(summary.contains("1 of 2 targets not finished"), "{summary}");
+    }
+}

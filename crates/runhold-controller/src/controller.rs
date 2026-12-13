@@ -764,6 +764,17 @@ impl Controller {
 }
 
 impl Target for Controller {
+    /// Closes maintenance at the stop signal (maintenance.md §10.14): no run starts and no
+    /// running one starts another target, while the terminals are still being closed.
+    fn close_maintenance_admission(&self) {
+        if let Some(runner) = &self.runner {
+            runner.begin_shutdown();
+        }
+        if let Some(scheduler) = &self.scheduler {
+            scheduler.stop_admitting();
+        }
+    }
+
     /// Ends every terminal session and drains their records (`StopTerminal`), first, so every
     /// agent is asked to stop its sessions while its socket is still open.
     fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send {

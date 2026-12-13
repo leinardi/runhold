@@ -179,7 +179,10 @@ impl Pruner {
         if line.result == RESULT_SKIPPED || line.result == RESULT_NOT_STARTED {
             return line;
         }
-        self.metrics.record_prune_run(line.result == RESULT_FAILED);
+        // Sent and left unanswered by the shutdown counts as the run's report counts it: failed.
+        self.metrics.record_prune_run(
+            line.result == RESULT_FAILED || line.result == super::report::RESULT_UNRESOLVED,
+        );
         // Only a real run reclaims anything: a dry run's figure is the estimate.
         if line.result == RESULT_PRUNED
             && let Some(prune) = &line.prune

@@ -302,3 +302,38 @@ async fn the_drain_cuts_off_a_run_in_flight_and_its_report_is_stored() {
         .collect();
     assert_eq!(results, [RESULT_UNRESOLVED, RESULT_NOT_STARTED]);
 }
+
+/// A shutdown that begins while a scan discovers its workloads checks none of them: each that
+/// would have been checked reads not started, so the run ends interrupted, not completed.
+#[tokio::test]
+async fn a_scan_the_shutdown_reaches_checks_no_workload() {
+    let db = memory().await;
+    crate::maintenance::testing::seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    crate::maintenance::testing::seed_container(
+        &db,
+        "c-standalone",
+        crate::maintenance::testing::Seeded {
+            image: "nginx:latest",
+            node: "node-1",
+            ..crate::maintenance::testing::Seeded::default()
+        },
+    )
+    .await;
+    let runner = Runner::new(runner_parts(
+        &db,
+        Arc::new(FakeChecker::default()),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    ));
+    runner.begin_shutdown();
+    let (lines, summary) = runner
+        .evaluate_scan_workloads()
+        .await
+        .expect("the workloads");
+    assert!(!lines.is_empty(), "the standalone container is a workload");
+    assert!(
+        lines.iter().all(|line| line.result == RESULT_NOT_STARTED),
+        "{lines:?}"
+    );
+    assert_eq!(summary.updated, 0);
+}

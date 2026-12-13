@@ -377,6 +377,8 @@ impl Recording {
 }
 
 impl Target for Recording {
+    fn close_maintenance_admission(&self) {}
+
     fn stop_terminal(&self, _deadline: Instant) -> impl Future<Output = ()> + Send {
         std::future::ready(())
     }

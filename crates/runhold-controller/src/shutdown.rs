@@ -98,6 +98,9 @@ impl Default for Budgets {
 /// What [`run`] needs from the controller (`ShutdownTarget`), so the order and the budgets can
 /// be tested on a fake. Each step is handed its deadline; [`run`] also cuts it there.
 pub trait Target: Sync {
+    /// Refuses every later maintenance run and every next target of a running one; returns at
+    /// once. First, so nothing new starts while the terminals are closed.
+    fn close_maintenance_admission(&self);
     /// Ends every live terminal session and records it.
     fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send;
     /// Halts the maintenance scheduler, waiting for an in-flight run.
@@ -202,6 +205,7 @@ fn lines(failures: &[(Step, StepError)]) -> String {
 pub async fn run<T: Target>(target: &T, budgets: Budgets) -> Result<(), ShutdownError> {
     let deadline = Instant::now() + budgets.grace;
 
+    target.close_maintenance_admission();
     let terminal_deadline = deadline.min(Instant::now() + budgets.terminal);
     let _ = timeout_at(terminal_deadline, target.stop_terminal(terminal_deadline)).await;
     let _ = timeout_at(deadline, target.stop_maintenance(deadline)).await;

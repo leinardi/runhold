@@ -3579,6 +3579,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ShuttingDown"
 
   # ---------- Services ----------
 

@@ -610,14 +610,16 @@ while a run is refreshing them.
 
 When the controller is asked to stop during a run:
 
-- no run, manual, scheduled or resumed, starts, and no running run starts another target;
+- from the stop signal on, before any other step, no run, manual, scheduled or resumed, starts,
+  and no running run starts another target, a scan's workload check included;
 - each in-flight target is decided once, and the report uses that decision:
   - **not started:** the target was leased but not yet sent. Nothing is sent, the lease is released
     without a quarantine, and the line reads `not_started`;
   - **settled:** the agent's answer or the timeout arrived first; the line uses that outcome;
   - **handed off:** a Swarm digest refresh with no answer yet. The operation records nothing more,
     even if an answer arrives later: the next start confirms it (below). The line reads
-    `unresolved`;
+    `unresolved`. An answer the controller had already accepted when the cutoff came is still
+    settled as that answer;
   - **abandoned:** any other unanswered action, Compose included. It is settled as today, as
     indeterminate and quarantined, and the line reads `unresolved`;
 - a final pass applies the same decision to every action still in flight, a refresh started from
@@ -631,8 +633,10 @@ When the controller is asked to stop during a run:
   `not_started` or `unresolved`.
 
 A run's `not_started` targets count as skipped in its summary, and its `unresolved` ones as
-failed. The API answers `503` with the code `shutting_down` to a run, a node prune included,
-started once the shutdown has begun.
+failed, in the prune failure metric too. The API answers `503` with the code `shutting_down` to
+a run, a node prune included, started once the shutdown has begun, and to an action that was not
+sent; an action that was sent and then cut off answers `502` `agent_disconnected` naming its
+operation, since it may have taken effect.
 
 The controller's shutdown takes up to 30 s, so the deployment must let it: see
 [`stop_grace_period`](deployment-example.md#stopping-the-controller).
