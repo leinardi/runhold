@@ -37,6 +37,7 @@ fn run(job: &str, status: &str, summary: &str) -> OpsRun {
         ended_at: None,
         summary_json: text(summary),
         detail_json: None,
+        resumed_from: None,
     }
 }
 

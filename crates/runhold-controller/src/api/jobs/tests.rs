@@ -712,6 +712,41 @@ async fn a_run_carries_its_lines_with_their_identity_recovered() {
     assert_eq!(line["targetName"], "svc");
 }
 
+/// A resumed run names the run it continues, in the list and alone; any other run omits it.
+#[tokio::test]
+async fn a_resumed_run_names_its_root() {
+    let db = memory().await;
+    let started: Timestamp = "2026-11-18T10:00:00Z".parse().expect("a timestamp");
+    insert_run(
+        &db,
+        "root",
+        JOB_NAME_DIGEST_REFRESH,
+        "digest_refresh",
+        started,
+    )
+    .await;
+    insert_run(
+        &db,
+        "child",
+        JOB_NAME_DIGEST_REFRESH,
+        "digest_refresh",
+        started + Duration::from_secs(1),
+    )
+    .await;
+    sqlx::query("UPDATE ops_history SET resumed_from = 'root' WHERE run_id = 'child'")
+        .execute(&db)
+        .await
+        .expect("link the child");
+    let handler = handler(&db, FakeJobs::default(), FakeNextRuns::default());
+    let body = read(handler.get_run("child").await).await.json();
+    assert_eq!(body["resumedFrom"], "root");
+    let body = read(handler.get_run("root").await).await.json();
+    assert!(body.get("resumedFrom").is_none(), "{body}");
+    let body = read(handler.list_runs(None).await).await.json();
+    assert_eq!(body["items"][0]["resumedFrom"], "root");
+    assert!(body["items"][1].get("resumedFrom").is_none());
+}
+
 /// Go: `TestGetRun_BackfillsTargetIdentityByJobType`
 #[tokio::test]
 async fn a_prune_line_is_recovered_as_a_node() {

@@ -4995,6 +4995,11 @@ export interface components {
             notes?: string[];
             /** @description Only populated on the live report returned by a manual dry-run trigger of the prune job — not persisted, so GetRun/ListRuns never include it. */
             prunePolicy?: components["schemas"]["PrunePolicy"] | null;
+            /**
+             * Format: uuid
+             * @description The run this one resumed: a digest refresh a restart cut short, whose remaining targets this run continued. Absent on a run that resumed nothing.
+             */
+            resumedFrom?: string;
         };
         MaintenanceRunList: {
             items: components["schemas"]["MaintenanceRun"][];

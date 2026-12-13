@@ -111,8 +111,8 @@ page**, *not* the legacy `.detail-grid` (`1fr 320px`) two-column layout:
 the controller's shutdown cut short reads **Interrupted** (warn, icon + text, never colour alone) in
 the last-run line, the history and Recent runs, and counts toward the Maintenance badge as a
 partial run does. Its per-target results add two labels: *Not started* (never sent, skip tone) and
-*Unresolved* (sent with no answer, warn tone). **Planned:** a resumed run carries a "Resumed from"
-link to the run it continues. A
+*Unresolved* (sent with no answer, warn tone). A resumed run's expanded history row carries a
+"Resumed from an interrupted run" link that opens the run it continues. A
 target Runhold refused to refresh because it holds Runhold itself reads *Skipped* with that reason
 in Detail, like any other skip.
 

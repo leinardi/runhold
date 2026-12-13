@@ -2735,6 +2735,12 @@ components:
           description: >
             Only populated on the live report returned by a manual dry-run trigger of the prune
             job — not persisted, so GetRun/ListRuns never include it.
+        resumedFrom:
+          type: string
+          format: uuid
+          description: >
+            The run this one resumed: a digest refresh a restart cut short, whose remaining
+            targets this run continued. Absent on a run that resumed nothing.
 
     MaintenanceRunList:
       type: object

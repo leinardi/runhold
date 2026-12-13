@@ -96,7 +96,8 @@
       "empty": "No runs yet.",
       "expandAriaLabel": "Expand per-target results for the run at {when}",
       "collapseAriaLabel": "Collapse per-target results for the run at {when}",
-      "auditAriaLabel": "View audit entries for the run at {when}"
+      "auditAriaLabel": "View audit entries for the run at {when}",
+      "resumedFrom": "Resumed from an interrupted run"
     },
     "dryRun": {
       "title": "Dry run · {name}",
