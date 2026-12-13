@@ -225,3 +225,52 @@ async fn a_partial_list_from_the_marking_session_clears_the_mark() {
     send(&fixture, &mut client, &partial, "partial").await;
     assert_eq!(fixture.hub.current_mark(), None);
 }
+
+/// A snapshot from the marking session that fails after storing a service row leaves no mark over
+/// that row: the clear runs before the first write, so a gate waits for the next complete
+/// inventory rather than pair the newer service with the older task listing.
+#[tokio::test]
+async fn a_snapshot_that_fails_partway_leaves_no_mark() {
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    assert!(
+        fixture.hub.current_mark().is_some(),
+        "a confirmed full list marks"
+    );
+
+    // The service row is stored, then the task step fails.
+    sqlx::query(
+        "CREATE TRIGGER refuse_tasks BEFORE INSERT ON tasks BEGIN \
+         SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&fixture.db)
+    .await
+    .expect("refuse task rows");
+    let mut failing = full("2026-01-01T00:03:00Z", 3);
+    failing.tasks = Some(vec![runhold_protocol::wire::TaskRecord {
+        task_id: "t-new".to_owned(),
+        service_id: "svc-a".to_owned(),
+        ..Default::default()
+    }]);
+    send(&fixture, &mut client, &failing, "failing").await;
+    let stored: i64 = sqlx::query_scalar("SELECT version FROM services WHERE service_id = 'svc-a'")
+        .fetch_one(&fixture.db)
+        .await
+        .expect("the service row");
+    assert_eq!(stored, 3, "the service row was stored before the failure");
+    assert_eq!(fixture.hub.current_mark(), None);
+}
