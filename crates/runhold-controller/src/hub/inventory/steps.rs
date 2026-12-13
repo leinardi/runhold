@@ -34,6 +34,7 @@ use crate::db::repo::services::{self, Service};
 use crate::db::repo::{containers, networks, nodes, volumes};
 use crate::db::stamp;
 use crate::hub::Hub;
+use crate::hub::authority::ListedService;
 use crate::hub::session::Session;
 
 impl Hub {
@@ -47,7 +48,7 @@ impl Hub {
         let agent_id = session.agent_id();
         // Every row below is stored on its own: a reader that must not mix two inventories checks
         // that no write overlapped its look.
-        let _writing = self.begin_inventory_write();
+        let writing = self.begin_inventory_write();
         // Decided before any step runs, as Go's step builder did.
         let authority = Self::cluster_wide_authority_scope(snapshot);
 
@@ -75,16 +76,36 @@ impl Hub {
         self.upsert_tasks(agent_id, payload, &cluster_wide.known_service_ids)
             .await?;
         // Services, the task prune and the task upserts are all stored: what a waiter reads after
-        // this mark is the leader's complete picture.
-        if cluster_wide.complete {
-            let listed = payload
+        // this mark is the leader's complete picture. Published once the write has ended, below,
+        // so a reader woken by it finds no write under way.
+        let mark = cluster_wide.complete.then(|| {
+            let tasks = payload
                 .tasks
                 .iter()
                 .flatten()
                 .map(|task| (task.task_id.clone(), task.node_id.clone()))
                 .collect();
-            self.publish_inventory_mark(session, listed);
-        }
+            let services = payload
+                .services
+                .iter()
+                .flatten()
+                .map(|service| {
+                    let spec_ref = if service.declared_image_ref.is_empty() {
+                        service.image_ref.clone()
+                    } else {
+                        service.declared_image_ref.clone()
+                    };
+                    (
+                        service.service_id.clone(),
+                        ListedService {
+                            spec_ref,
+                            digest: service.image_digest.clone(),
+                        },
+                    )
+                })
+                .collect();
+            (tasks, services)
+        });
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;
 
@@ -125,6 +146,10 @@ impl Hub {
         }
 
         self.mark_mounted_volumes_used(agent_id, payload).await;
+        drop(writing);
+        if let Some((tasks, services)) = mark {
+            self.publish_inventory_mark(session, tasks, services);
+        }
         Ok(())
     }
 

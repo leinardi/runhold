@@ -49,6 +49,7 @@ impl InventoryReadiness for AlwaysFresh {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: 2,
         })
     }
@@ -402,6 +403,7 @@ impl InventoryReadiness for Moving {
         Some(InventoryMark {
             session_id: format!("session-{}", n.saturating_sub(1)),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: 2,
         })
     }
@@ -456,6 +458,7 @@ impl InventoryReadiness for Advancing {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: n.max(1) + 1,
         })
     }
@@ -652,12 +655,14 @@ impl InventoryReadiness for ReplacedOnce {
                     "t-gone".to_owned(),
                     "node-1".to_owned(),
                 )])),
+                services: Arc::default(),
                 seq: 2,
             }
         } else {
             InventoryMark {
                 session_id: "session-1".to_owned(),
                 tasks: Arc::new(listed()),
+                services: Arc::default(),
                 seq: 3,
             }
         })
@@ -834,6 +839,7 @@ impl InventoryReadiness for Looked {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: 0,
         })
     }

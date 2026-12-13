@@ -190,6 +190,10 @@ pub enum RunError {
     /// The registry client cannot be built.
     #[error(transparent)]
     Registry(#[from] images::RegistryError),
+    /// The previous process's intents could not be listed: starting anyway would let the periodic
+    /// sweep quarantine refreshes the startup reconciliation should have confirmed.
+    #[error("list the previous process's action intents: {0}")]
+    IntentSweep(#[source] crate::db::repo::action_lifecycle::LifecycleError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
     Shutdown(#[from] ShutdownError),
@@ -264,7 +268,10 @@ async fn serve(
     // caller must see leased by a dead operation (`StartIntentSweep`), except the Swarm digest
     // refreshes the next complete inventory can confirm (maintenance.md §10.14). Their owner
     // starts the periodic sweep once it is done with them.
-    let held = dispatcher.sweep_startup(clock.now()).await;
+    let held = dispatcher
+        .sweep_startup(clock.now())
+        .await
+        .map_err(RunError::IntentSweep)?;
     let background = CancellationToken::new();
     // Its task ends on its own, at the window's end or at `background`'s stop.
     let _recovery = dispatcher.start_recovery(

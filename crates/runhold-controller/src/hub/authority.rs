@@ -48,7 +48,7 @@ mod readiness;
 #[cfg(test)]
 mod tests;
 
-pub use self::readiness::{InventoryMark, InventoryReadiness, is_fresh};
+pub use self::readiness::{InventoryMark, InventoryReadiness, ListedService, is_fresh};
 
 /// How many consecutive cluster-wide claims the same session must make before its prunes are
 /// trusted (`clusterAuthorityConfirmThreshold`).

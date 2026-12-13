@@ -645,9 +645,10 @@ The controller's shutdown takes up to 30 s, so the deployment must let it: see
 
 Each Swarm digest-refresh intent records the requested digest and the service's normalized image
 reference when it is leased. At the next start the controller holds every Swarm digest-refresh
-intent that has them, for up to 15 minutes, and settles every other intent as before. For each held
-intent, on every inventory mark, read only while the session that published it still holds Swarm
-authority:
+intent that has them, for up to 15 minutes, and settles every other intent as before; a controller
+that cannot list them does not start. For each held intent, on every inventory mark, judged from
+the services that complete inventory itself listed, never from a stored row another report may
+have kept, and only while the session that published it still holds Swarm authority:
 
 - the service's normalized reference equals the recorded one and its digest equals the requested
   one, in the same inventory: the refresh **succeeded**. Its audit row is a success with the detail

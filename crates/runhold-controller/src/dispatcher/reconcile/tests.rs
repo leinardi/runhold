@@ -124,10 +124,31 @@ impl Authority {
         })
     }
 
-    /// Makes `seq` the current mark, then announces it to the owner.
-    fn publish(&self, marks: &watch::Sender<Option<InventoryMark>>, session: &str, seq: u64) {
+    /// Makes `seq` the current mark, listing the services `db` holds now, then announces it to
+    /// the owner.
+    async fn publish(
+        &self,
+        marks: &watch::Sender<Option<InventoryMark>>,
+        session: &str,
+        seq: u64,
+        db: &sqlx::SqlitePool,
+    ) {
+        self.publish_listing(marks, session, seq, listed(db).await);
+    }
+
+    /// Makes `seq` the current mark, listing `services`, then announces it to the owner.
+    fn publish_listing(
+        &self,
+        marks: &watch::Sender<Option<InventoryMark>>,
+        session: &str,
+        seq: u64,
+        services: std::collections::BTreeMap<String, ListedService>,
+    ) {
         self.seq.store(seq, std::sync::atomic::Ordering::SeqCst);
-        marks.send_replace(Some(mark(session, seq)));
+        marks.send_replace(Some(InventoryMark {
+            services: Arc::new(services),
+            ..mark(session, seq)
+        }));
     }
 }
 
@@ -153,8 +174,25 @@ fn mark(session: &str, seq: u64) -> InventoryMark {
     InventoryMark {
         session_id: session.to_owned(),
         tasks: Arc::default(),
+        services: Arc::default(),
         seq,
     }
+}
+
+/// The services stored in `db`, as a complete inventory would list them.
+async fn listed(db: &sqlx::SqlitePool) -> std::collections::BTreeMap<String, ListedService> {
+    crate::db::repo::services::list_services(db)
+        .await
+        .expect("the services")
+        .into_iter()
+        .map(|service| {
+            let listed = ListedService {
+                spec_ref: service.spec_ref().to_owned(),
+                digest: service.image_digest.clone().unwrap_or_default(),
+            };
+            (service.service_id, listed)
+        })
+        .collect()
 }
 
 /// Runs the owner over `held` on its own task.
@@ -176,12 +214,10 @@ fn spawn_owner(
     })
 }
 
-fn service(reference: &str, digest: &str) -> Service {
-    Service {
-        service_id: "web".to_owned(),
-        image_ref: reference.to_owned(),
-        image_digest: Some(digest.to_owned()),
-        ..Service::default()
+fn service(reference: &str, digest: &str) -> ListedService {
+    ListedService {
+        spec_ref: reference.to_owned(),
+        digest: digest.to_owned(),
     }
 }
 
@@ -243,7 +279,7 @@ async fn the_startup_sweep_holds_only_swarm_refreshes_that_kept_their_digest() {
     .await;
     let dispatcher = dispatcher(&db, idle_hub(&db));
     let now = jiff::Timestamp::from_second(1_800_000_100).expect("a time");
-    let returned = dispatcher.sweep_startup(now).await;
+    let returned = dispatcher.sweep_startup(now).await.expect("the listing");
     assert_eq!(returned, [held]);
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     assert_eq!(
@@ -272,11 +308,11 @@ async fn a_stale_spec_keeps_the_owner_looking_and_a_later_match_confirms() {
         Instant::now() + Duration::from_secs(60),
         &stop,
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     authority.checked.notified().await;
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     set_digest(&db, NEW).await;
-    authority.publish(&marks, "s-1", 2);
+    authority.publish(&marks, "s-1", 2, &db).await;
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
@@ -379,7 +415,7 @@ async fn nothing_is_judged_when_authority_moved_and_a_stop_leaves_the_intent() {
         Instant::now() + Duration::from_secs(60),
         &stop,
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     authority.checked.notified().await;
     stop.cancel();
     owner.await.expect("the owner ran");
@@ -417,7 +453,7 @@ async fn a_confirmation_that_could_not_be_stored_stays_held() {
         Instant::now() + Duration::from_secs(60),
         &CancellationToken::new(),
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     authority.checked.notified().await;
     // The owner judged and tried to settle; the refusal left the intent in place.
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
@@ -425,7 +461,7 @@ async fn a_confirmation_that_could_not_be_stored_stays_held() {
         .execute(&db)
         .await
         .expect("let the audit append succeed");
-    authority.publish(&marks, "s-1", 2);
+    authority.publish(&marks, "s-1", 2, &db).await;
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
@@ -480,45 +516,6 @@ async fn the_periodic_sweep_waits_for_the_owner() {
     );
 }
 
-/// Rows read while an inventory is being stored can mix two inventories, so a look that
-/// overlaps a write judges nothing: the matching digest waits for the next mark, which confirms
-/// it.
-#[tokio::test]
-async fn a_look_during_an_inventory_write_waits_for_the_next_mark() {
-    let db = memory().await;
-    seed_service(&db, "web", Some("agent-1"), None).await;
-    acquire(&db, &held_refresh()).await;
-    set_digest(&db, NEW).await;
-    let dispatcher = dispatcher(&db, idle_hub(&db));
-    let authority = Authority::new("s-1");
-    authority
-        .writing
-        .store(true, std::sync::atomic::Ordering::SeqCst);
-    let (marks, receiver) = watch::channel(None);
-    let stop = CancellationToken::new();
-    let owner = spawn_owner(
-        &dispatcher,
-        vec![held_refresh()],
-        &authority,
-        receiver,
-        Instant::now() + Duration::from_secs(60),
-        &stop,
-    );
-    authority.publish(&marks, "s-1", 1);
-    authority.checked.notified().await;
-    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
-    authority
-        .writing
-        .store(false, std::sync::atomic::Ordering::SeqCst);
-    authority.publish(&marks, "s-1", 2);
-    owner.await.expect("the owner ran");
-    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
-    assert_eq!(
-        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
-        0
-    );
-}
-
 /// A confirmed refresh still unsettled at the deadline is not orphaned: the spec proved it, so it
 /// is never quarantined as unknown; the sweep settles it once storage recovers.
 #[tokio::test]
@@ -545,7 +542,7 @@ async fn a_confirmed_refresh_unsettled_at_the_deadline_is_not_orphaned() {
         Instant::now() + Duration::from_millis(300),
         &CancellationToken::new(),
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     assert_eq!(
@@ -579,14 +576,14 @@ async fn a_ruled_out_refresh_that_could_not_be_settled_stays_held() {
         Instant::now() + Duration::from_secs(60),
         &CancellationToken::new(),
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     authority.checked.notified().await;
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     sqlx::query("DROP TRIGGER refuse_quarantine")
         .execute(&db)
         .await
         .expect("let the quarantine succeed");
-    authority.publish(&marks, "s-1", 2);
+    authority.publish(&marks, "s-1", 2, &db).await;
     tokio::time::timeout(Duration::from_secs(5), owner)
         .await
         .expect("settled before the deadline")
@@ -624,7 +621,7 @@ async fn a_confirmation_keeps_its_history_with_its_settlement() {
         Instant::now() + Duration::from_secs(60),
         &CancellationToken::new(),
     );
-    authority.publish(&marks, "s-1", 1);
+    authority.publish(&marks, "s-1", 1, &db).await;
     authority.checked.notified().await;
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     assert_eq!(count(&db, "SELECT COUNT(*) FROM audit_events").await, 0);
@@ -632,7 +629,7 @@ async fn a_confirmation_keeps_its_history_with_its_settlement() {
         .execute(&db)
         .await
         .expect("let the history insert succeed");
-    authority.publish(&marks, "s-1", 2);
+    authority.publish(&marks, "s-1", 2, &db).await;
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
@@ -651,6 +648,46 @@ async fn the_startup_sweep_takes_an_intent_from_the_same_second() {
     let mut intent = held_refresh();
     intent.started_at = dispatcher.clock().now();
     acquire(&db, &intent).await;
-    let held = dispatcher.sweep_startup(intent.started_at).await;
+    let held = dispatcher
+        .sweep_startup(intent.started_at)
+        .await
+        .expect("the listing");
     assert_eq!(held.len(), 1, "the refresh is held for reconciliation");
+}
+
+/// The verdict rests on the marked report, not on the stored row: a row another report kept with
+/// the requested digest does not confirm a refresh the marked inventory still lists at the old
+/// one, and a later report listing the digest does.
+#[tokio::test]
+async fn the_verdict_rests_on_the_marked_report_not_the_stored_row() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    acquire(&db, &held_refresh()).await;
+    let stale = listed(&db).await;
+    set_digest(&db, NEW).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    authority.publish_listing(&marks, "s-1", 1, stale);
+    authority.checked.notified().await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    authority.publish(&marks, "s-1", 2, &db).await;
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE result = 'success'"
+        )
+        .await,
+        1
+    );
 }

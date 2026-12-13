@@ -41,8 +41,7 @@ use crate::audit::{
 };
 use crate::db::repo::action_lifecycle::{self, ActionIntent, IntentParams};
 use crate::db::repo::image_update_history::ImageUpdateHistory;
-use crate::db::repo::services::{Service, get_service_by_id};
-use crate::hub::authority::{InventoryMark, InventoryReadiness};
+use crate::hub::authority::{InventoryMark, InventoryReadiness, ListedService};
 
 #[cfg(test)]
 mod tests;
@@ -69,14 +68,14 @@ pub(super) enum Finding {
 }
 
 /// Judges one held intent against the service as one complete inventory reported it.
-pub(super) fn judge(params: &IntentParams, service: Option<&Service>) -> Finding {
+pub(super) fn judge(params: &IntentParams, service: Option<&ListedService>) -> Finding {
     let Some(service) = service else {
         return Finding::RuledOut("the service is gone");
     };
-    if base_ref_of(service.spec_ref()) != params.expected_ref {
+    if base_ref_of(&service.spec_ref) != params.expected_ref {
         return Finding::RuledOut("the service's image reference changed since the refresh");
     }
-    let observed = digest_of(service.image_digest.as_deref().unwrap_or_default());
+    let observed = digest_of(&service.digest);
     let wanted = digest_of(&params.digest);
     if !wanted.is_empty() && observed == wanted {
         Finding::Confirmed
@@ -97,19 +96,21 @@ impl Dispatcher {
     /// operation, so every one the previous process left is settled as orphaned, except the Swarm
     /// digest refreshes that kept their requested digest, which it returns for
     /// [`Dispatcher::start_recovery`].
-    pub async fn sweep_startup(&self, now: Timestamp) -> Vec<ActionIntent> {
-        let intents = match action_lifecycle::list_action_intents(&self.inner.db).await {
-            Ok(intents) => intents,
-            Err(error) => {
-                tracing::warn!(err = %error, "intent sweep: listing intents at startup failed");
-                return Vec::new();
-            }
-        };
+    ///
+    /// # Errors
+    ///
+    /// [`action_lifecycle::LifecycleError`] when the intents cannot be listed: the controller must not start, since
+    /// the periodic sweep would later quarantine the refreshes this listing should have held.
+    pub async fn sweep_startup(
+        &self,
+        now: Timestamp,
+    ) -> Result<Vec<ActionIntent>, action_lifecycle::LifecycleError> {
+        let intents = action_lifecycle::list_action_intents(&self.inner.db).await?;
         let (held, settled): (Vec<_>, Vec<_>) = intents.into_iter().partition(is_held);
         for intent in &settled {
             self.settle_orphan(intent, now).await;
         }
-        held
+        Ok(held)
     }
 
     /// Starts the owner of `held` on its own task, then the periodic sweep once it is done, so
@@ -222,41 +223,30 @@ impl Dispatcher {
         unsettled
     }
 
-    /// One look at every held intent's service, read after `mark` was published; nothing is
-    /// judged when authority moved while the rows were read. Returns what is still pending, and
-    /// the refreshes it confirmed but could not settle.
+    /// One look at every held intent's service, as the complete inventory behind `mark` listed it:
+    /// the verdict rests on that report alone, never on a stored row another report may have
+    /// kept. Nothing is judged once the session that published it no longer holds authority.
+    /// Returns what is still pending, and the refreshes it confirmed but could not settle.
     async fn look(
         &self,
         held: Vec<ActionIntent>,
         mark: &InventoryMark,
         readiness: &dyn InventoryReadiness,
     ) -> (Vec<ActionIntent>, Vec<ActionIntent>) {
-        let writes = readiness.settled_writes();
-        let services = match self.read_services(&held).await {
-            Ok(services) => services,
-            Err(error) => {
-                tracing::warn!(err = %error, "startup reconciliation: reading the services failed");
-                return (held, Vec::new());
-            }
-        };
-        // The rows stand for the marked inventory only if it is still the current one and no
-        // inventory was being stored while they were read; otherwise the next mark looks again.
         let still = readiness
             .current_mark()
-            .is_some_and(|now| now.session_id == mark.session_id && now.seq == mark.seq)
-            && writes.is_some()
-            && readiness.settled_writes() == writes;
+            .is_some_and(|now| now.session_id == mark.session_id);
         if !still {
             return (held, Vec::new());
         }
         let now = self.inner.clock.now();
         let mut pending = Vec::new();
         let mut unsettled = Vec::new();
-        for (intent, service) in held.into_iter().zip(services) {
+        for intent in held {
             let Some(params) = &intent.params else {
                 continue;
             };
-            match judge(params, service.as_ref()) {
+            match judge(params, mark.services.get(&intent.target_id)) {
                 Finding::Confirmed => {
                     // A settlement that failed keeps the intent as confirmed: it is retried, and
                     // never orphaned at the deadline, which would quarantine a refresh that
@@ -281,20 +271,6 @@ impl Dispatcher {
             }
         }
         (pending, unsettled)
-    }
-
-    /// Each held intent's service, in one read transaction.
-    async fn read_services(
-        &self,
-        held: &[ActionIntent],
-    ) -> Result<Vec<Option<Service>>, sqlx::Error> {
-        let mut snapshot = self.inner.db.begin().await?;
-        let mut services = Vec::with_capacity(held.len());
-        for intent in held {
-            services.push(get_service_by_id(&mut *snapshot, &intent.target_id).await?);
-        }
-        snapshot.commit().await?;
-        Ok(services)
     }
 
     /// Settles a refresh the service's spec confirms: a success, with no quarantine, and the

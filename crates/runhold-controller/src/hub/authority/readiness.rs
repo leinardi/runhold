@@ -41,8 +41,20 @@ pub struct InventoryMark {
     /// none): only those rows describe a task the authority still lists, whichever session wrote
     /// a row last, and the listing, not the row, says where each one runs.
     pub tasks: Arc<BTreeMap<String, String>>,
+    /// The services that inventory listed, as it listed them: what is judged from the mark is
+    /// judged from the report itself, never from a stored row another report may have kept.
+    pub services: Arc<BTreeMap<String, ListedService>>,
     /// Its place in the controller's count, unique across sessions.
     pub seq: u64,
+}
+
+/// One service as a complete inventory listed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedService {
+    /// The reference its spec declares, the deployed one when the spec's was not collected.
+    pub spec_ref: String,
+    /// The digest it runs.
+    pub digest: String,
 }
 
 /// What a waiter reads the signal through; the hub in production.
@@ -108,6 +120,7 @@ impl Hub {
         &self,
         session: &Arc<Session>,
         tasks: BTreeMap<String, String>,
+        services: BTreeMap<String, ListedService>,
     ) {
         let confirmed = {
             let claim = lock(&self.inner.authority.claim);
@@ -125,6 +138,7 @@ impl Hub {
         marks.sender.send_replace(Some(InventoryMark {
             session_id: session.session_id().to_owned(),
             tasks: Arc::new(tasks),
+            services: Arc::new(services),
             seq,
         }));
     }
