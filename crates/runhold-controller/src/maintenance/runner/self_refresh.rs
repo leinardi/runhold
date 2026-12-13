@@ -366,13 +366,28 @@ impl Runner {
         service: &Service,
         agents: Vec<SelfAgent>,
     ) -> Result<Baseline, sqlx::Error> {
+        let listing = self
+            .inner
+            .readiness
+            .as_ref()
+            .and_then(|readiness| readiness.current_mark())
+            .map(|mark| mark.tasks);
         let row = get_service_by_id(&self.inner.db, &service.service_id).await?;
         let running = list_running_tasks_by_service(&self.inner.db, &service.service_id).await?;
         Ok(Baseline {
             version: row.map_or(service.version, |row| row.version),
             agents,
+            // The nodes a global service must come back on, from the tasks the authority's
+            // listing named: a row it did not list, left by another reporter, must not add a node
+            // no rollout will ever cover. With no listing yet, every row counts, which can only
+            // make the gate stricter.
             nodes: running
                 .iter()
+                .filter(|task| {
+                    listing
+                        .as_ref()
+                        .is_none_or(|listed| listed.contains(&task.task_id))
+                })
                 .filter_map(|task| task.node_id.clone())
                 .collect(),
             tasks: running.into_iter().map(|task| task.task_id).collect(),

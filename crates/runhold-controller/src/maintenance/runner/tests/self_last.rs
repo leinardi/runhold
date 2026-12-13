@@ -547,6 +547,41 @@ async fn a_look_during_an_inventory_write_proves_nothing() {
     assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
 }
 
+/// A global agent service's baseline counts only the nodes of tasks the authority listed: a stray
+/// running row on another ready node, which no listing names, must not add a node the rollout
+/// will never cover and skip the controller for good.
+#[tokio::test]
+async fn an_unlisted_task_row_adds_no_node_to_a_global_baseline() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    sqlx::query("UPDATE services SET mode = 'global' WHERE service_id = 'runhold_agent'")
+        .execute(&db)
+        .await
+        .expect("make the agent service global");
+    crate::maintenance::testing::seed_node(&db, "node-2", None, None).await;
+    seed_task(&db, "t-stray", "runhold_agent", "node-2", "running").await;
+    sqlx::query("UPDATE tasks SET image_digest = 'sha256:old' WHERE task_id = 't-stray'")
+        .execute(&db)
+        .await
+        .expect("run the stray task on the same digest");
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let report = self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .with_self_wait(std::time::Duration::ZERO)
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
 /// A task the authority listed counts whoever wrote its row last: another manager's older listing
 /// can win the row, and the task is still the one the authority named.
 #[tokio::test]
