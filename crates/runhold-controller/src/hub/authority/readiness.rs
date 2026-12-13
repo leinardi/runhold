@@ -22,7 +22,7 @@
 //! own agents waits for a mark newer than the one it took before, so it decides from tasks and
 //! services the leader listed after the replacement, never from rows a restart left behind.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -37,9 +37,10 @@ use super::CONFIRM_THRESHOLD;
 pub struct InventoryMark {
     /// The session that sent it.
     pub session_id: String,
-    /// The task IDs that inventory listed: only those rows describe a task the authority still
-    /// lists, whichever session wrote a row last.
-    pub tasks: Arc<BTreeSet<String>>,
+    /// The task IDs that inventory listed, each with the node it named (empty when it named
+    /// none): only those rows describe a task the authority still lists, whichever session wrote
+    /// a row last, and the listing, not the row, says where each one runs.
+    pub tasks: Arc<BTreeMap<String, String>>,
     /// Its place in the controller's count, unique across sessions.
     pub seq: u64,
 }
@@ -106,7 +107,7 @@ impl Hub {
     pub(in crate::hub) fn publish_inventory_mark(
         &self,
         session: &Arc<Session>,
-        tasks: BTreeSet<String>,
+        tasks: BTreeMap<String, String>,
     ) {
         let confirmed = {
             let claim = lock(&self.inner.authority.claim);

@@ -312,6 +312,13 @@ impl Runner {
                 results.push(self.evaluate_target(run, service).await);
                 continue;
             };
+            if run.dry_run {
+                // A preview keeps the order but neither waits for a baseline nor gates.
+                if *selected {
+                    results.push(self.evaluate_target(run, service).await);
+                }
+                continue;
+            }
             let baseline = match self.baseline(run, service, affected).await {
                 Ok(baseline) => baseline,
                 Err(error) => {
@@ -329,10 +336,6 @@ impl Runner {
             } else {
                 None
             };
-            if run.dry_run {
-                results.extend(line);
-                continue;
-            }
             let gate = match line.as_ref().map_or(Ok(None), requested_digest) {
                 Ok(requested) => self.wait_for_gate(run, service, &baseline, requested).await,
                 Err(why) => Err(why),
@@ -432,16 +435,17 @@ impl Runner {
             version: row.map_or(service.version, |row| row.version),
             agents,
             // The nodes a global service must come back on, from the tasks the authority's
-            // listing named: a row it did not list, left by another reporter, must not add a node
-            // no rollout will ever cover.
+            // listing named and the nodes it named for them: a row it did not list, or a node
+            // another reporter wrote over a listed one, must not add a node no rollout will cover.
             nodes: running
                 .iter()
-                .filter(|task| {
-                    listing
-                        .as_ref()
-                        .is_none_or(|listed| listed.contains(&task.task_id))
+                .filter_map(|task| match &listing {
+                    Some(listed) => listed
+                        .get(&task.task_id)
+                        .filter(|node| !node.is_empty())
+                        .cloned(),
+                    None => task.node_id.clone(),
                 })
-                .filter_map(|task| task.node_id.clone())
                 .collect(),
             tasks: running.into_iter().map(|task| task.task_id).collect(),
             mark: readiness.map_or(0, crate::hub::authority::InventoryReadiness::mark_baseline),
@@ -515,7 +519,13 @@ impl Runner {
         // can outlive its task. Membership, not the row's last writer, decides it: an older
         // listing from another manager can win the row and still describe a listed task.
         if let Some(before) = &before {
-            running.retain(|task| before.tasks.contains(&task.task_id));
+            running.retain_mut(|task| {
+                let Some(node) = before.tasks.get(&task.task_id) else {
+                    return false;
+                };
+                task.node_id = (!node.is_empty()).then(|| node.clone());
+                true
+            });
         }
         let target_type = TargetType::Service.as_str();
         let busy = get_action_intent_by_target(&mut *db, target_type, &service.service_id)

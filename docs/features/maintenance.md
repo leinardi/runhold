@@ -599,7 +599,8 @@ newer than the one taken at the baseline, and still the current mark once the ga
 rows: when authority moves, or the same authority stores a newer inventory during the look, the gate
 waits for the next one. An inventory is stored row by row, so a look that overlaps any inventory
 being stored waits too. The mark a controller starts with proves nothing. The gate counts only the
-tasks that authority's complete inventory listed, since a row no listing names can outlive its task.
+tasks that authority's complete inventory listed, since a row no listing names can outlive its task,
+and places each on the node that listing named, whoever wrote its row last.
 
 A gate proves a dependency from the inventory it reads, at the moment it passes; nothing holds it
 afterwards. An administrator who restarts or updates an agent service while the run is gating, or

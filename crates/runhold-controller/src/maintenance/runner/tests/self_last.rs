@@ -37,8 +37,8 @@ const CONTROLLER_CONTAINER: &str =
     "c000000000000000000000000000000000000000000000000000000000000002";
 
 /// The tasks the authority's inventory lists: the agent's own.
-fn listed() -> std::collections::BTreeSet<String> {
-    std::collections::BTreeSet::from(["t-agent".to_owned()])
+fn listed() -> std::collections::BTreeMap<String, String> {
+    std::collections::BTreeMap::from([("t-agent".to_owned(), "node-1".to_owned())])
 }
 
 /// A readiness signal that has always just published a complete inventory.
@@ -648,7 +648,10 @@ impl InventoryReadiness for ReplacedOnce {
         Some(if n == 0 {
             InventoryMark {
                 session_id: "session-1".to_owned(),
-                tasks: Arc::new(std::collections::BTreeSet::from(["t-gone".to_owned()])),
+                tasks: Arc::new(std::collections::BTreeMap::from([(
+                    "t-gone".to_owned(),
+                    "node-1".to_owned(),
+                )])),
                 seq: 2,
             }
         } else {
@@ -702,6 +705,82 @@ async fn a_baseline_read_across_two_inventories_is_read_again() {
         .find(|line| line.target_id == "runhold_controller")
         .expect("the controller's line");
     assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
+/// Where a listed task runs is what the authority's listing says, not what its row says: another
+/// reporter that wrote the row with another ready node must not move that node into a global
+/// agent service's baseline, nor out of its coverage.
+#[tokio::test]
+async fn a_listed_task_runs_where_the_listing_says() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    sqlx::query("UPDATE services SET mode = 'global' WHERE service_id = 'runhold_agent'")
+        .execute(&db)
+        .await
+        .expect("make the agent service global");
+    crate::maintenance::testing::seed_node(&db, "node-2", None, None).await;
+    sqlx::query("UPDATE tasks SET node_id = 'node-2' WHERE task_id = 't-agent'")
+        .execute(&db)
+        .await
+        .expect("let another reporter move the row");
+    let report = self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::new(FakeDispatch::succeeding()),
+    )
+    .with_self_wait(std::time::Duration::ZERO)
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
+/// A dry run keeps the order but does not wait: not even for a baseline, which an applying run
+/// would refuse without.
+#[tokio::test]
+async fn a_dry_run_does_not_wait_for_a_baseline() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_agent", "runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(NeverSettled));
+    let mut options = applying();
+    options.dry_run = true;
+    let report = Runner::new(parts)
+        .run(JOB_NAME_DIGEST_REFRESH, options)
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "a dry run sends nothing");
+    let lines: Vec<&str> = report
+        .targets
+        .iter()
+        .map(|line| line.target_id.as_str())
+        .collect();
+    assert!(
+        lines.ends_with(&["runhold_agent", "runhold_controller"]),
+        "{lines:?}"
+    );
+    for line in report
+        .targets
+        .iter()
+        .filter(|line| line.target_id.starts_with("runhold_"))
+    {
+        assert!(!line.detail.contains("baseline"), "{}", line.detail);
+        assert_ne!(line.result, RESULT_SKIPPED, "{}", line.detail);
+    }
 }
 
 /// A task the authority listed counts whoever wrote its row last: another manager's older listing

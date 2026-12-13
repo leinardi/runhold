@@ -81,7 +81,7 @@ impl Hub {
                 .tasks
                 .iter()
                 .flatten()
-                .map(|task| task.task_id.clone())
+                .map(|task| (task.task_id.clone(), task.node_id.clone()))
                 .collect();
             self.publish_inventory_mark(session, listed);
         }
