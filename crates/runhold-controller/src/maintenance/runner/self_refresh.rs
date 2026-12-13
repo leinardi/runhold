@@ -480,13 +480,14 @@ impl Runner {
             .map(|node| node.node_id)
             .collect();
         snapshot.commit().await?;
-        // Authority can move while the rows are read: the look counts only when the session the
-        // mark came from still holds it afterwards.
+        // The rows count only as the one inventory the mark stood for: when authority moves, or
+        // the same authority stores a newer inventory while the rows are read, the task filter
+        // above judged them against the wrong listing, so the look waits for the next one.
         let after = read_mark();
         let fresh = crate::hub::authority::is_fresh(before.as_ref(), baseline.mark)
-            && after
-                .zip(before.as_ref())
-                .is_some_and(|(after, before)| after.session_id == before.session_id);
+            && after.zip(before.as_ref()).is_some_and(|(after, before)| {
+                after.session_id == before.session_id && after.seq == before.seq
+            });
         Ok(Observation {
             service: current,
             running,

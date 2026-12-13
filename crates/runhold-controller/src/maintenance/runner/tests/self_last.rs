@@ -437,6 +437,56 @@ async fn authority_that_moves_during_the_look_proves_nothing() {
     assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
 }
 
+/// A readiness signal whose authority stays put but stores a newer inventory on every read.
+struct Advancing(std::sync::atomic::AtomicU64);
+
+impl InventoryReadiness for Advancing {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Some(InventoryMark {
+            session_id: "session-1".to_owned(),
+            tasks: Arc::new(listed()),
+            seq: n + 2,
+        })
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+}
+
+/// A newer inventory stored while the rows are read was not the listing the task filter used:
+/// the look proves nothing even though authority never moved, and the controller is not
+/// refreshed.
+#[tokio::test]
+async fn an_inventory_stored_during_the_look_proves_nothing() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(Advancing(std::sync::atomic::AtomicU64::new(0))));
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
+}
+
 /// A task the authority listed counts whoever wrote its row last: another manager's older listing
 /// can win the row, and the task is still the one the authority named.
 #[tokio::test]

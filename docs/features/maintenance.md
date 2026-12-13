@@ -592,9 +592,15 @@ naming the agent refresh that blocked it, with a `refresh.skipped` audit row (re
 that holds Swarm authority: one in which both the service list and the task list are complete, and
 only after both are stored. A partial inventory does not count, and a change of authority clears
 the mark. Fresh inventory means a mark from the current authority, newer than the one taken at the
-baseline, from a session that still holds authority once the gate has read its rows; the mark a
+baseline, and still the current mark once the gate has read its rows: when authority moves, or the
+same authority stores a newer inventory during the look, the gate waits for the next one. The mark a
 controller starts with proves nothing. The gate counts only the tasks that authority's complete
 inventory listed, since a row no listing names can outlive its task.
+
+A gate proves a dependency at the moment it passes; nothing holds it afterwards. An administrator
+who restarts or updates an agent service that has already passed, while the run gates a later one,
+can leave that rollout unfinished when the controller is refreshed. Avoid manual actions on
+Runhold's own services while a run is refreshing them.
 
 #### Shutdown (planned)
 

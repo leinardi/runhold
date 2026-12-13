@@ -340,8 +340,19 @@ kubelet apply the group to the mounted volume; `runAsNonRoot: true` then holds, 
 Database migrations are forward-only. A controller refuses at startup a database on which a newer
 release applied a migration it does not have, even when the change was only a new nullable column,
 so going back to an older image alone does not bring the controller back. Before upgrading, stop
-the controller and copy its `/data` volume. To roll back, start the older image on that copy:
-anything recorded after the copy (audit events, run history, pending actions) is not on it.
+the controller and copy its database: the file `RUNHOLD_DB__PATH` names, `/data/runhold.db`
+unless it was moved, together with its `-wal` and `-shm` files. To roll back, start the older
+image on that copy. Anything recorded after the copy is not on it, so before the older controller
+takes agent traffic or runs maintenance again:
+
+1. **Revoke again every agent revoked since the copy.** The copy holds the token each one had
+   before, and the older controller accepts it.
+2. **Check every target quarantined since the copy.** The copy holds neither the quarantine nor
+   the action that caused it, so the older controller would act on that target again. Note them
+   in the newer console before stopping it, confirm each one's state in Docker, and keep
+   maintenance paused until they are settled.
+
+Audit events and run history recorded since the copy are lost.
 
 ## Upgrading from a Go release
 
