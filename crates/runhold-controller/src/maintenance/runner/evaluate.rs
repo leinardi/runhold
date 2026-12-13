@@ -294,19 +294,29 @@ impl Runner {
             .map(|&index| workloads[index].check.clone())
             .collect();
         let start = Instant::now();
-        let evaluations = refresh::evaluate_images(self.inner.refresher.checker(), &targets).await;
+        let evaluations =
+            refresh::evaluate_images(self.inner.refresher.checker(), &targets, self.admission())
+                .await;
         let elapsed = elapsed_ms(start);
         let mut evaluation_of = vec![None; workloads.len()];
+        // A check the shutdown kept from starting: its workload reads not started.
+        let mut cut = vec![false; workloads.len()];
         for (index, evaluation) in checked.into_iter().zip(&evaluations) {
-            evaluation_of[index] = Some(evaluation);
+            match evaluation {
+                Some(evaluation) => evaluation_of[index] = Some(evaluation),
+                None => cut[index] = true,
+            }
         }
         let mut summary = RunSummary::default();
         let mut results: Vec<TargetResult> = workloads
             .iter()
             .zip(evaluation_of)
-            .map(|(workload, evaluation)| {
+            .zip(cut)
+            .map(|((workload, evaluation), cut)| {
                 let mut line = scan_line(workload, evaluation);
-                if evaluation.is_some() {
+                if cut {
+                    line = super::drain::not_started(line);
+                } else if evaluation.is_some() {
                     line.duration_ms = elapsed;
                 }
                 summary.add(&line.result);

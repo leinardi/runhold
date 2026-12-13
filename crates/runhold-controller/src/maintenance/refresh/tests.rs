@@ -212,7 +212,11 @@ async fn images_classify_as_services_do() {
             ..CheckTarget::default()
         })
         .collect();
-    let evaluations = evaluate_images(&checker, &targets).await;
+    let evaluations: Vec<_> = evaluate_images(&checker, &targets, &CancellationToken::new())
+        .await
+        .into_iter()
+        .map(|evaluation| evaluation.expect("nothing stops the sweep"))
+        .collect();
     let classes: Vec<Option<EligibilityClass>> = evaluations
         .iter()
         .map(|evaluation| evaluation.as_ref().ok().map(|evaluation| evaluation.class))

@@ -52,7 +52,9 @@ const MOVED: &str = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
 /// The seeded workload and a refresher checking through the real engine against `registry`
 /// (`settleWorldWithBus`).
-async fn world(registry: Arc<FakeRegistry>) -> (sqlx::SqlitePool, Refresher, Bus) {
+async fn world<R: crate::image::check::Registry + 'static>(
+    registry: Arc<R>,
+) -> (sqlx::SqlitePool, Refresher, Bus) {
     let db = crate::db::testing::memory().await;
     seed_workload(&db).await;
     let bus = Bus::new();
@@ -108,24 +110,64 @@ fn refreshed(digest: &str) -> ActionResultPayload {
 
 /// Settles `answer` for the seeded workload (`settle`).
 async fn settle(db: &sqlx::SqlitePool, refresher: &Refresher, answer: ActionResultPayload) {
+    settle_until(db, refresher, answer, &CancellationToken::new()).await;
+}
+
+/// [`settle`], its re-check ended by `stop`.
+async fn settle_until(
+    db: &sqlx::SqlitePool,
+    refresher: &Refresher,
+    answer: ActionResultPayload,
+    stop: &CancellationToken,
+) {
     refresher
-        .settle_compose_refresh(&ComposeSettlement {
-            record: DispatchRecord {
-                target: TargetRef {
-                    target_type: crate::audit::TargetType::ComposeService,
-                    id: workload(),
-                    name: format!("{PROJECT}/{SERVICE}"),
+        .settle_compose_refresh(
+            &ComposeSettlement {
+                record: DispatchRecord {
+                    target: TargetRef {
+                        target_type: crate::audit::TargetType::ComposeService,
+                        id: workload(),
+                        name: format!("{PROJECT}/{SERVICE}"),
+                    },
+                    image_ref: IMAGE.to_owned(),
+                    old_digest: "nginx@sha256:old".to_owned(),
+                    actor: "roberto".to_owned(),
+                    started_at: crate::hub::testing::test_clock().now(),
+                    answer: Ok(answer),
                 },
-                image_ref: IMAGE.to_owned(),
-                old_digest: "nginx@sha256:old".to_owned(),
-                actor: "roberto".to_owned(),
-                started_at: crate::hub::testing::test_clock().now(),
-                answer: Ok(answer),
+                instance: Some(instance_row(db).await),
             },
-            instance: Some(instance_row(db).await),
-        })
+            stop,
+        )
         .await
         .expect("settle the refresh");
+}
+
+/// The shutdown's cutoff ends a re-check the registry never answers, never the history row: a
+/// run cut off at shutdown must store its report within its reserve.
+#[tokio::test]
+async fn the_cutoff_ends_a_recheck_but_keeps_the_history() {
+    // Never released: the re-check would wait for the whole of its minute.
+    let registry = crate::image::check::testing::BlockingRegistry::new(RemoteDigest {
+        digest: LANDED.to_owned(),
+        ..RemoteDigest::default()
+    });
+    let (db, refresher, _) = world(Arc::clone(&registry)).await;
+    let stop = CancellationToken::new();
+    let settled = settle_until(&db, &refresher, refreshed(LANDED), &stop);
+    let cut = async {
+        registry.entered.notified().await;
+        stop.cancel();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::join!(settled, cut)
+    })
+    .await
+    .expect("the cutoff ends the re-check");
+    assert_eq!(
+        only_history_row(&db).await.new_digest.as_deref(),
+        Some(LANDED)
+    );
 }
 
 /// The one history row (`onlyHistoryRow`).

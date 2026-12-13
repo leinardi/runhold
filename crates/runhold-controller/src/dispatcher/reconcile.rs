@@ -24,7 +24,8 @@
 //! until [`RECONCILE_WINDOW`] ends; only then does the periodic sweep start, so the two never
 //! settle the same intent.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -196,16 +197,50 @@ impl Dispatcher {
                 confirmed.extend(unsettled);
             }
         }
-        for intent in self.retry_confirmed(confirmed).await {
+        let unsettled = self.retry_confirmed(confirmed).await;
+        if !unsettled.is_empty() {
             tracing::warn!(
-                operation_id = intent.operation_id,
-                "startup reconciliation: a confirmed refresh could still not be settled; the sweep takes it"
+                intents = unsettled.len(),
+                "startup reconciliation: confirmed refreshes could still not be settled; the sweep retries them"
             );
+            self.hold_confirmed(unsettled);
         }
         let now = self.inner.clock.now();
         for intent in &held {
             self.settle_orphan(intent, now).await;
         }
+    }
+
+    /// Hands confirmed refreshes still unsettled to the periodic sweep, which retries them as
+    /// successes and never settles them as orphans.
+    fn hold_confirmed(&self, intents: Vec<ActionIntent>) {
+        self.inner
+            .confirmed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(intents);
+    }
+
+    /// Retries the confirmed refreshes the sweep holds; the operation IDs of those still
+    /// unsettled, which the sweep must not orphan.
+    pub(super) async fn retry_held_confirmed(&self) -> HashSet<String> {
+        let held = std::mem::take(
+            &mut *self
+                .inner
+                .confirmed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        if held.is_empty() {
+            return HashSet::new();
+        }
+        let unsettled = self.retry_confirmed(held).await;
+        let ids = unsettled
+            .iter()
+            .map(|intent| intent.operation_id.clone())
+            .collect();
+        self.hold_confirmed(unsettled);
+        ids
     }
 
     /// Settles again each confirmed refresh whose settlement failed; what still fails is returned.

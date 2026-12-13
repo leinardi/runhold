@@ -452,7 +452,7 @@ impl Runner {
         if let Err(error) = self
             .inner
             .refresher
-            .settle_compose_refresh(settlement)
+            .settle_compose_refresh(settlement, self.cutoff())
             .await
         {
             tracing::warn!(

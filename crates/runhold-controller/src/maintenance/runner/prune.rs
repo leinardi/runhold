@@ -146,10 +146,20 @@ impl Runner {
                 start,
             );
         }
-        self.inner
-            .pruner
-            .prune_until(origin, node, policy, dry_run, override_protect, cancel)
-            .await
+        let prune =
+            self.inner
+                .pruner
+                .prune_until(origin, node, policy, dry_run, override_protect, cancel);
+        if !dry_run {
+            // The dispatcher's cutoff decides a prune that mutates, through its gate.
+            return prune.await;
+        }
+        // A preview leases nothing, so no gate ends it: the cutoff does, or the run would hold
+        // its report past the budget waiting for an answer that changes nothing.
+        tokio::select! {
+            line = prune => line,
+            () = self.cut() => prune_line(node, RESULT_UNRESOLVED, PREVIEW_CUT_DETAIL, start),
+        }
     }
 
     /// The nodes a prune job selects (`discoverPruneTargets`).
@@ -332,6 +342,10 @@ fn tally_prune(summary: &mut RunSummary, result: &str) {
         _ => {}
     }
 }
+
+/// Why a preview the shutdown's cutoff ended has no line of its own.
+const PREVIEW_CUT_DETAIL: &str =
+    "the controller stopped before the preview answered; a preview prunes nothing";
 
 /// A prune line that never reached the node (`pruneTargetResult`).
 fn prune_line(node: &Node, result: &str, detail: &str, start: Instant) -> TargetResult {

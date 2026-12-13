@@ -362,6 +362,9 @@ struct Inner {
     clock: Arc<dyn Clock>,
     before_wait: std::sync::OnceLock<WaitHook>,
     arbiter: Arbiter,
+    /// Refreshes startup reconciliation confirmed but could not settle by its deadline: the
+    /// periodic sweep retries them as successes and never orphans them.
+    confirmed: std::sync::Mutex<Vec<ActionIntent>>,
 }
 
 impl fmt::Debug for Dispatcher {
@@ -437,6 +440,7 @@ impl Dispatcher {
                 clock,
                 before_wait: std::sync::OnceLock::new(),
                 arbiter: Arbiter::default(),
+                confirmed: std::sync::Mutex::default(),
             }),
         }
     }
@@ -602,6 +606,7 @@ impl Dispatcher {
                     params: &options.params,
                     compose_refresh: options.compose_refresh.as_ref(),
                     timeout: options.timeout,
+                    gate: dispatch.gate.as_deref(),
                 },
                 async move {
                     tokio::select! {
@@ -674,6 +679,7 @@ impl Dispatcher {
                 params: &options.params,
                 compose_refresh: None,
                 timeout: options.timeout,
+                gate: None,
             },
             stop,
         )

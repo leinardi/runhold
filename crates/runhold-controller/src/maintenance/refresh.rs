@@ -38,6 +38,7 @@ use std::sync::Arc;
 use clock::Clock;
 use futures_util::future::BoxFuture;
 use runhold_protocol::wire::ActionResultPayload;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
 pub use self::apply::{Applied, ApplyError, ApplyResult, DIGEST_REFRESH_ACTION};
@@ -59,11 +60,14 @@ pub trait Checker: Send + Sync {
     fn check<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
     /// A service's check with the policy gates bypassed (`CheckForce`).
     fn check_force<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
-    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`).
+    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`); no
+    /// check starts once `stop` is cancelled, and a target whose check had not started answers
+    /// `None`.
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-    ) -> BoxFuture<'call, Vec<TargetCheck>>;
+        stop: &'call CancellationToken,
+    ) -> BoxFuture<'call, Vec<Option<TargetCheck>>>;
     /// Re-resolves a target after a refresh, keeping the last good check for any platform the
     /// registry fails for (`RecheckImage`).
     fn recheck_image<'call>(
@@ -84,8 +88,9 @@ impl Checker for Engine {
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-    ) -> BoxFuture<'call, Vec<TargetCheck>> {
-        Box::pin(Engine::check_targets(self, targets))
+        stop: &'call CancellationToken,
+    ) -> BoxFuture<'call, Vec<Option<TargetCheck>>> {
+        Box::pin(Engine::check_targets_until(self, targets, stop))
     }
 
     fn recheck_image<'call>(
@@ -260,27 +265,30 @@ pub async fn evaluate(
 }
 
 /// Targets that are not Swarm services, checked as one sweep and classified as a service is,
-/// without override (`Refresher.EvaluateImages`): one answer per target, in order.
+/// without override (`Refresher.EvaluateImages`): one answer per target, in order, `None` for a
+/// target whose check had not started when `stop` was cancelled.
 pub async fn evaluate_images(
     checker: &dyn Checker,
     targets: &[CheckTarget],
-) -> Vec<Result<Evaluation, EvaluateError>> {
-    let checks = checker.check_targets(targets).await;
+    stop: &CancellationToken,
+) -> Vec<Option<Result<Evaluation, EvaluateError>>> {
+    let checks = checker.check_targets(targets, stop).await;
     checks
         .into_iter()
         .zip(targets)
         .map(|(answer, target)| {
+            let answer = answer?;
             if let Some(source) = answer.error {
-                return Err(EvaluateError {
+                return Some(Err(EvaluateError {
                     image_ref: target.image_ref.clone(),
                     source,
-                });
+                }));
             }
             let class = classify_check(&answer.result, false);
-            Ok(Evaluation {
+            Some(Ok(Evaluation {
                 check: answer.result,
                 class,
-            })
+            }))
         })
         .collect()
 }

@@ -106,7 +106,30 @@ impl Hub {
                 .collect();
             (tasks, services)
         });
-        self.publish_task_driven_service_replica_changes(&replicas_before)
+        // The steps after the services and tasks are kept apart: one that fails still ends the
+        // write and publishes the mark, since the mark vouches for the services and tasks alone,
+        // and a container, network or volume row that could not be stored says nothing about them.
+        let rest = self
+            .apply_local_kinds(session, snapshot, &replicas_before)
+            .await;
+        drop(writing);
+        if let Some((tasks, services)) = mark {
+            self.publish_inventory_mark(session, tasks, services);
+        }
+        rest
+    }
+
+    /// The snapshot's steps after its services and tasks: the replica changes they made, then
+    /// the node's containers, networks and volumes.
+    async fn apply_local_kinds(
+        &self,
+        session: &Arc<Session>,
+        snapshot: &Snapshot,
+        replicas_before: &BTreeMap<String, Service>,
+    ) -> Result<(), InventoryError> {
+        let payload = &snapshot.payload;
+        let agent_id = session.agent_id();
+        self.publish_task_driven_service_replica_changes(replicas_before)
             .await?;
 
         let store = self.store();
@@ -146,10 +169,6 @@ impl Hub {
         }
 
         self.mark_mounted_volumes_used(agent_id, payload).await;
-        drop(writing);
-        if let Some((tasks, services)) = mark {
-            self.publish_inventory_mark(session, tasks, services);
-        }
         Ok(())
     }
 

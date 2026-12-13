@@ -43,6 +43,8 @@ pub(crate) const NOT_STARTED_DETAIL: &str = "not started: the controller is stop
 #[derive(Debug, Default)]
 pub(super) struct Drain {
     draining: AtomicBool,
+    /// Cancelled with [`Self::draining`], for the waits that start work one piece at a time.
+    admission: CancellationToken,
     cutoff: CancellationToken,
     /// The runs started from the API, which nothing else waits for.
     pub(super) tasks: TaskTracker,
@@ -84,7 +86,18 @@ impl Runner {
     /// target.
     pub fn begin_shutdown(&self) {
         self.inner.drain.draining.store(true, Ordering::SeqCst);
+        self.inner.drain.admission.cancel();
         self.inner.drain.tasks.close();
+    }
+
+    /// Cancelled once the shutdown begins: what starts no further piece of work after it.
+    pub(super) fn admission(&self) -> &CancellationToken {
+        &self.inner.drain.admission
+    }
+
+    /// Cancelled at [`Runner::cut_off`]: what ends a wait no dispatch owns.
+    pub(super) fn cutoff(&self) -> &CancellationToken {
+        &self.inner.drain.cutoff
     }
 
     /// Whether the shutdown has begun.

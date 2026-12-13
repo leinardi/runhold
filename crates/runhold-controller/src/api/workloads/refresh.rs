@@ -34,6 +34,7 @@ use runhold_protocol::wire::{
     ActionResultPayload, ActionType, COMPOSE_REFRESH_REQUEST_VERSION, ComposeRefreshRequest,
 };
 use serde::Serialize;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::Handler;
 use crate::api::common::{self, Response};
@@ -182,7 +183,9 @@ impl Handler {
                 },
                 instance: Some(plan.instance.clone()),
             };
-            if let Err(error) = refresher.settle_compose_refresh(&settlement).await {
+            // Nothing cuts a refresh from the API short: the shutdown waits for its operation.
+            let never = CancellationToken::new();
+            if let Err(error) = refresher.settle_compose_refresh(&settlement, &never).await {
                 tracing::warn!(
                     target_id = %plan.target.id,
                     err = %error,

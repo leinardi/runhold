@@ -549,6 +549,36 @@ async fn a_confirmed_refresh_unsettled_at_the_deadline_is_not_orphaned() {
         count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
         0
     );
+
+    // The periodic sweep, long past the intent's expiry, still does not orphan it while its
+    // success cannot be stored.
+    let later = Timestamp::MAX;
+    dispatcher.sweep_expired_intents(later).await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+
+    // Once storage recovers, the next tick settles it as the success it is.
+    sqlx::query("DROP TRIGGER refuse_success")
+        .execute(&db)
+        .await
+        .expect("let the success append");
+    dispatcher.sweep_expired_intents(later).await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE result = 'success'"
+        )
+        .await,
+        1
+    );
 }
 
 /// A refresh ruled out whose orphan settlement cannot be stored stays held, so a later look

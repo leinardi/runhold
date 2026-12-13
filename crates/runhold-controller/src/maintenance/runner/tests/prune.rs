@@ -581,6 +581,29 @@ async fn a_node_prune_is_an_active_run_while_it_dispatches() {
     );
 }
 
+/// A preview leases nothing, so no dispatcher gate ends its wait: the shutdown's cutoff does, and
+/// the run stores its report as interrupted instead of waiting for an agent that went quiet.
+#[tokio::test]
+async fn the_cutoff_ends_a_node_prune_preview() {
+    let db = memory().await;
+    seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    let dispatch = Arc::new(FakeDispatch::hanging());
+    let runner = default_prune_runner(&db, Arc::clone(&dispatch));
+    let report = runner
+        .run_node_prune("node-1", options(Trigger::Manual, true, true, false))
+        .await
+        .expect("the node prune");
+    crate::hub::testing::wait_for(Duration::from_secs(3), "the preview to be sent", || {
+        !dispatch.sent().is_empty()
+    })
+    .await;
+    runner.begin_shutdown();
+    runner.cut_off();
+    let run = wait_for_run(&db, &report.run_id).await;
+    assert_eq!(run.status, crate::maintenance::report::STATUS_INTERRUPTED);
+    assert!(dispatch.sent()[0].read_only, "a preview");
+}
+
 /// Go: `TestRunner_RunNodePrune_OfflineAgentIsRefused`
 #[tokio::test]
 async fn a_node_prune_refuses_an_offline_agent() {

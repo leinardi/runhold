@@ -28,9 +28,11 @@
 //! never disagree with what the operation does after it.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use tokio::sync::watch;
+
+use crate::hub::{PendingEntry, PendingOutcome};
 
 #[cfg(test)]
 mod tests;
@@ -73,6 +75,9 @@ pub(super) struct Gate {
     run_id: Option<String>,
     hand_off: bool,
     phase: watch::Sender<Phase>,
+    /// The hub's entry for the request once it is sent: an answer it accepted is the outcome,
+    /// even while the operation has not yet moved past its wait.
+    entry: OnceLock<Arc<PendingEntry>>,
 }
 
 impl Gate {
@@ -83,7 +88,23 @@ impl Gate {
             run_id,
             hand_off,
             phase: watch::channel(Phase::Leased).0,
+            entry: OnceLock::new(),
         })
+    }
+
+    /// Ties the gate to the hub's entry for its request, as soon as the request is registered.
+    /// The agent's answer arrives over the network after the frame is written, so the entry is
+    /// attached long before the hub can accept one.
+    pub(super) fn attach(&self, entry: &Arc<PendingEntry>) {
+        // Set once per operation: a second send never happens on one gate.
+        self.entry.get_or_init(|| Arc::clone(entry));
+    }
+
+    /// Whether the hub has accepted the agent's answer.
+    fn accepted(&self) -> bool {
+        self.entry
+            .get()
+            .is_some_and(|entry| entry.current_outcome() == PendingOutcome::Result)
     }
 
     /// Moves the operation to sent, unless `cut` or a cutoff already decided it; whether it
@@ -125,6 +146,9 @@ impl Gate {
         self.phase.send_if_modified(|phase| {
             let next = match *phase {
                 Phase::Leased | Phase::NotSent => Phase::NotSent,
+                // Answered, though the operation has not moved past its wait yet: the answer
+                // settles it, whatever the action, so the caller is told the outcome.
+                Phase::Sent if self.accepted() => Phase::Answered,
                 Phase::Sent if hand_off => Phase::HandedOff,
                 Phase::Sent | Phase::Abandoned => Phase::Abandoned,
                 Phase::HandedOff => Phase::HandedOff,

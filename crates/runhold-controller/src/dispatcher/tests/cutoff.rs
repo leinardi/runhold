@@ -175,6 +175,34 @@ async fn a_waiting_digest_refresh_is_handed_off_and_records_nothing() {
 /// settled, not handed off, so the failure is recorded and no intent is left for reconciliation.
 #[tokio::test]
 async fn an_answer_accepted_before_the_cutoff_is_settled() {
+    an_accepted_answer_is_settled(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-answered",
+    )
+    .await;
+}
+
+/// The same holds for an action the cutoff would abandon: its caller hears the accepted answer,
+/// not that the agent went away.
+#[tokio::test]
+async fn an_answer_accepted_before_the_cutoff_is_settled_for_a_restart() {
+    an_accepted_answer_is_settled(
+        ActionType::ContainerRestart,
+        TargetType::Container,
+        "ctr-answered",
+    )
+    .await;
+}
+
+/// Answers `action` on `target_id` with a failure the hub accepts while the operation is still
+/// parked before its wait, then cuts it off: the cutoff decides it settled, and the caller gets
+/// the answer.
+async fn an_accepted_answer_is_settled(
+    action: ActionType,
+    target_type: TargetType,
+    target_id: &str,
+) {
     let harness = harness().await;
     let mut client = harness.dial().await;
     let proceed = Arc::new(Notify::new());
@@ -183,14 +211,12 @@ async fn an_answer_accepted_before_the_cutoff_is_settled() {
         let parked = Arc::clone(&parked);
         async move { parked.notified().await }
     });
-    let mut options = harness.options(
-        ActionType::ServiceDigestRefresh,
-        TargetType::Service,
-        "svc-answered",
-        Duration::from_secs(30),
-    );
+    let hand_off = action == ActionType::ServiceDigestRefresh;
+    let mut options = harness.options(action, target_type, target_id, Duration::from_secs(30));
     options.quarantine_on_indeterminate = true;
-    options.intent_params = Some(params());
+    if hand_off {
+        options.intent_params = Some(params());
+    }
     let pending = {
         let dispatcher = harness.dispatcher.clone();
         tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
@@ -204,7 +230,7 @@ async fn an_answer_accepted_before_the_cutoff_is_settled() {
     .await;
     sync_session(&harness.fixture.hub, &mut client).await;
     let decided = harness.dispatcher.cut_off_all();
-    assert_eq!(decided, [(request.id.clone(), Decision::HandedOff)]);
+    assert_eq!(decided, [(request.id.clone(), Decision::Settled)]);
     proceed.notify_one();
     let result = tokio::time::timeout(Duration::from_secs(5), pending)
         .await
@@ -213,13 +239,18 @@ async fn an_answer_accepted_before_the_cutoff_is_settled() {
         .expect("the accepted answer");
     assert_eq!(result.status, ActionStatus::Failure);
     assert!(
-        intent_of(harness.db(), TargetType::Service, "svc-answered")
+        intent_of(harness.db(), target_type, target_id)
             .await
             .is_none()
     );
-    let rows = rows_for(harness.db(), TargetType::Service, "svc-answered").await;
+    let rows = rows_for(harness.db(), target_type, target_id).await;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].result, AuditResult::Failure.as_str());
+    assert!(
+        quarantine_of(harness.db(), target_type, target_id)
+            .await
+            .is_none()
+    );
 }
 
 /// Any other operation cut while it waits is abandoned: its caller hears so at once, and the

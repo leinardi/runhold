@@ -337,3 +337,51 @@ async fn a_scan_the_shutdown_reaches_checks_no_workload() {
     );
     assert_eq!(summary.updated, 0);
 }
+
+/// A shutdown that begins once the scan's checks are under way starts no check still queued: the
+/// workload already checked keeps its line, and the rest read not started, so the run ends
+/// interrupted rather than completed.
+#[tokio::test]
+async fn a_shutdown_during_the_scan_starts_no_queued_check() {
+    let db = memory().await;
+    crate::maintenance::testing::seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    for (id, image) in [("c-first", "nginx:latest"), ("c-second", "redis:7")] {
+        crate::maintenance::testing::seed_container(
+            &db,
+            id,
+            crate::maintenance::testing::Seeded {
+                image,
+                node: "node-1",
+                ..crate::maintenance::testing::Seeded::default()
+            },
+        )
+        .await;
+    }
+    let checker = Arc::new(FakeChecker::default());
+    let runner = Runner::new(runner_parts(
+        &db,
+        Arc::clone(&checker) as Arc<dyn crate::maintenance::refresh::Checker>,
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    ));
+    *checker
+        .shutdown_on_first_check
+        .lock()
+        .expect("lock poisoned") = Some(runner.clone());
+
+    let (lines, _) = runner
+        .evaluate_scan_workloads()
+        .await
+        .expect("the workloads");
+
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    let not_started = lines
+        .iter()
+        .filter(|line| line.result == RESULT_NOT_STARTED)
+        .count();
+    assert_eq!(
+        not_started, 1,
+        "only the queued check was kept from starting: {lines:?}"
+    );
+    assert_eq!(checker.image_checks.lock().expect("lock").len(), 1);
+}

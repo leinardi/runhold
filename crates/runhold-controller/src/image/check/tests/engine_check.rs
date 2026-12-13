@@ -1239,6 +1239,59 @@ async fn check_targets_asks_each_question_once() {
     assert_eq!(registry.calls(), 2);
 }
 
+/// A stop starts no check still queued behind the sweep's concurrency: the checks already running
+/// finish and answer, and each one that had not started answers `None`.
+#[tokio::test]
+async fn check_targets_until_starts_no_check_after_the_stop() {
+    const DIGEST: &str = "sha256:abababababababababababababababababababababababababababababababab";
+    let db = memory().await;
+    let registry = BlockingRegistry::new(remote(DIGEST));
+    let engine = new_engine(
+        &db,
+        Arc::clone(&registry) as Arc<dyn Registry>,
+        &StepClock::new(),
+    );
+    // One more distinct question than the sweep runs at once.
+    let targets: Vec<CheckTarget> = (0..=crate::image::check::CHECK_CONCURRENCY)
+        .map(|index| CheckTarget {
+            id: format!("ctr-{index}"),
+            name: format!("ctr-{index}"),
+            image_ref: format!("ghcr.io/acme/app{index}:latest"),
+            running_digest: RUNNING.to_owned(),
+            platforms: vec![TargetPlatform {
+                platform: Platform {
+                    os: "linux".to_owned(),
+                    arch: "amd64".to_owned(),
+                    variant: String::new(),
+                },
+                running_digest: RUNNING.to_owned(),
+            }],
+            platforms_complete: true,
+            ..CheckTarget::default()
+        })
+        .collect();
+    let stop = service_kit::tokio_util::sync::CancellationToken::new();
+
+    let sweep = engine.check_targets_until(&targets, &stop);
+    let release = async {
+        registry.entered.notified().await;
+        stop.cancel();
+        registry.release.add_permits(targets.len());
+    };
+    let (checks, ()) = tokio::join!(sweep, release);
+
+    let started = checks.iter().filter(|check| check.is_some()).count();
+    assert_eq!(
+        started,
+        crate::image::check::CHECK_CONCURRENCY,
+        "{checks:?}"
+    );
+    assert!(
+        checks.last().expect("a last target").is_none(),
+        "{checks:?}"
+    );
+}
+
 /// Go: `TestCheckTargets_LeavesOtherPlatformsRowsAlone`
 /// A partial sweep reconciles nothing: a service's row on a platform none of its targets runs
 /// survives.

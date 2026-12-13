@@ -618,10 +618,11 @@ When the controller is asked to stop during a run:
   - **settled:** the agent's answer or the timeout arrived first; the line uses that outcome;
   - **handed off:** a Swarm digest refresh with no answer yet. The operation records nothing more,
     even if an answer arrives later: the next start confirms it (below). The line reads
-    `unresolved`. An answer the controller had already accepted when the cutoff came is still
-    settled as that answer;
+    `unresolved`;
   - **abandoned:** any other unanswered action, Compose included. It is settled as today, as
     indeterminate and quarantined, and the line reads `unresolved`;
+  - an answer the controller had already accepted when the cutoff came is settled as that answer,
+    whatever the action, and its caller is told that answer;
 - a final pass applies the same decision to every action still in flight, a refresh started from
   the API included, before the agents are disconnected;
 - the run waits up to 8 s for in-flight targets, keeps 2 s to store its report, and ends with the
@@ -630,7 +631,10 @@ When the controller is asked to stop during a run:
   and an operator see what it did. One never sent records nothing, and a handed-off one records
   its row when the next start confirms it;
 - a prune run follows the same rules: no further node is pruned, and a cut prune reads
-  `not_started` or `unresolved`.
+  `not_started` or `unresolved`. A node's prune preview, which changes nothing, is not waited for
+  past the cutoff: its line reads `unresolved`;
+- the registry re-check after a Compose refresh ends at the cutoff; the refresh's history row is
+  still written, and the last good check stands.
 
 A run's `not_started` targets count as skipped in its summary, and its `unresolved` ones as
 failed, in the prune failure metric too. The API answers `503` with the code `shutting_down` to
@@ -658,6 +662,9 @@ have kept, and only while the session that published it still holds Swarm author
   observed): the request can no longer land, so it is settled as orphaned and quarantined at once;
 - anything else is not yet an answer: another manager can report a spec Docker has not updated
   yet. At the deadline the intent is settled as orphaned and quarantined.
+
+A confirmed refresh whose success cannot be stored is retried as a success: by the owner until its
+deadline, then on every periodic sweep, which never settles it as orphaned.
 
 The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
 controller stopped before then leaves the intents it still holds to its next start.

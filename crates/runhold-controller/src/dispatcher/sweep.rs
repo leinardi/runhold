@@ -77,6 +77,9 @@ impl Dispatcher {
     }
 
     async fn sweep(&self, now: Timestamp, cutoff: Timestamp) {
+        // A refresh reconciliation confirmed is a success whose record failed: retried as one,
+        // never settled here as unknown, which would quarantine a target the spec proved.
+        let confirmed = self.retry_held_confirmed().await;
         let intents =
             match action_lifecycle::list_expired_action_intents(&self.inner.db, cutoff).await {
                 Ok(intents) => intents,
@@ -85,7 +88,10 @@ impl Dispatcher {
                     return;
                 }
             };
-        for intent in &intents {
+        for intent in intents
+            .iter()
+            .filter(|intent| !confirmed.contains(&intent.operation_id))
+        {
             self.settle_orphan(intent, now).await;
         }
     }

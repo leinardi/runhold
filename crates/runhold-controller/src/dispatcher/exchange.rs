@@ -35,6 +35,7 @@ use runhold_protocol::wire::{
 };
 use tokio::time::Instant;
 
+use super::arbiter::Gate;
 use super::{DEFAULT_ACTION_TIMEOUT, DispatchError, Dispatcher, StopReason};
 use crate::hub::{Hub, PendingEntry, PendingOutcome, Recipient, SendError};
 
@@ -51,6 +52,8 @@ pub(super) struct Request<'a> {
     pub(super) params: &'a BTreeMap<String, String>,
     pub(super) compose_refresh: Option<&'a ComposeRefreshRequest>,
     pub(super) timeout: Duration,
+    /// A mutation's gate, told of the request's entry so the cutoff can see an accepted answer.
+    pub(super) gate: Option<&'a Gate>,
 }
 
 /// Why the exchange returned no answer.
@@ -153,6 +156,9 @@ impl Dispatcher {
         let entry = hub
             .register_and_send_to(request.agent_id, envelope, recipient)
             .map_err(Error::Send)?;
+        if let Some(gate) = request.gate {
+            gate.attach(&entry);
+        }
         let _release = Release {
             hub,
             entry: Arc::clone(&entry),

@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use runhold_protocol::compose_outcome::{AuditResult, terminal_state_of_result};
 use runhold_protocol::image::digest_of;
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::Refresher;
 use crate::image::checkmodel::CheckTarget;
@@ -41,7 +42,8 @@ impl Refresher {
     /// Two facts stay apart: what the refresh did is the digest the agent observed afterwards,
     /// which the history row carries; what the registry says now is the re-check's, which never
     /// feeds that record. A re-check that fails is logged and changes nothing: the last good
-    /// check row is kept.
+    /// check row is kept. `stop` ends the re-check, never the history write: a run the
+    /// controller's shutdown cuts off must not spend its report's time on the registry.
     ///
     /// # Errors
     ///
@@ -49,12 +51,21 @@ impl Refresher {
     pub async fn settle_compose_refresh(
         &self,
         settlement: &ComposeSettlement,
+        stop: &CancellationToken,
     ) -> Result<(), sqlx::Error> {
         let recorded = self.record_dispatch(&settlement.record).await;
         if compose_refresh_ran(&settlement.record)
             && let Some(instance) = &settlement.instance
         {
-            self.recheck_compose(settlement, instance).await;
+            tokio::select! {
+                () = self.recheck_compose(settlement, instance) => {}
+                () = stop.cancelled() => {
+                    tracing::info!(
+                        target_id = %settlement.record.target.id,
+                        "re-check after compose refresh stopped by the shutdown; the last check stands"
+                    );
+                }
+            }
         }
         recorded
     }
