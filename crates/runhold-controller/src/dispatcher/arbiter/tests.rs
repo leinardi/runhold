@@ -63,6 +63,34 @@ fn a_cutoff_during_a_send_that_fails_finds_the_exchange_over() {
     assert_eq!(gate.answered(), Phase::Answered);
 }
 
+/// While the frame is enqueued the operation reads as not yet sent, and a send that then fails
+/// never reads as sent at all: a cancelled caller waiting for the request to leave is never
+/// released by a frame that did not.
+#[tokio::test]
+async fn an_operation_whose_enqueue_fails_never_reads_as_left() {
+    let gate = Gate::new(None, false);
+    let mut during = None;
+    let sent = gate.send(false, || {
+        during = Some(*gate.phase.borrow());
+        Err::<(), &str>("the session refused the frame")
+    });
+    assert_eq!(sent, Some(Err("the session refused the frame")));
+    assert_eq!(
+        during,
+        Some(Phase::Leased),
+        "nothing had left during the enqueue"
+    );
+    assert_eq!(*gate.phase.borrow(), Phase::Answered);
+    // Negative assertion: a real elapsed window in which the gate must not report the request as
+    // having left.
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(50), gate.left())
+            .await
+            .is_err(),
+        "a frame that never left released the caller"
+    );
+}
+
 #[test]
 fn a_cut_flag_read_by_the_send_path_keeps_it_unsent() {
     let arbiter = Arbiter::default();

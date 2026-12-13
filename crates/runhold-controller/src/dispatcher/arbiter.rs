@@ -98,22 +98,40 @@ impl Gate {
     }
 
     /// Sends through `send` unless `cut` or a cutoff already decided the operation: `None` when
-    /// it may not send. The permission and the enqueue are one step to the cutoff, and a send
-    /// that fails ends the exchange before the cutoff can see it waiting, so an operation whose
-    /// frame never left is never handed off or abandoned.
+    /// it may not send. The permission and the enqueue are one step to the cutoff, and the phase
+    /// moves only once the enqueue's result is known: to sent when the frame left, to answered
+    /// when it did not. No observer, the cutoff or a cancelled caller, ever sees an operation as
+    /// sent whose frame then fails to leave.
     pub(super) fn send<T, E>(
         &self,
         cut: bool,
         send: impl FnOnce() -> Result<T, E>,
     ) -> Option<Result<T, E>> {
         let _sending = self.sending.lock().unwrap_or_else(PoisonError::into_inner);
-        if !self.begin_send(cut) {
+        let mut admitted = false;
+        self.phase.send_if_modified(|phase| {
+            if *phase != Phase::Leased {
+                return false;
+            }
+            if cut {
+                *phase = Phase::NotSent;
+                return true;
+            }
+            // Still leased while the frame is enqueued: nothing has left yet.
+            admitted = true;
+            false
+        });
+        if !admitted {
             return None;
         }
         let outcome = send();
-        if outcome.is_err() {
-            self.answered();
-        }
+        let next = if outcome.is_ok() {
+            Phase::Sent
+        } else {
+            // The exchange is over before it began: the send's failure is its outcome.
+            Phase::Answered
+        };
+        self.phase.send_replace(next);
         Some(outcome)
     }
 
@@ -131,23 +149,10 @@ impl Gate {
             .is_some_and(|entry| entry.current_outcome() == PendingOutcome::Result)
     }
 
-    /// Moves the operation to sent, unless `cut` or a cutoff already decided it; whether it
-    /// may send.
+    /// [`Self::send`] with a send that always leaves; whether it was allowed to.
+    #[cfg(test)]
     pub(super) fn begin_send(&self, cut: bool) -> bool {
-        let mut send = false;
-        self.phase.send_if_modified(|phase| {
-            if *phase != Phase::Leased {
-                return false;
-            }
-            if cut {
-                *phase = Phase::NotSent;
-            } else {
-                *phase = Phase::Sent;
-                send = true;
-            }
-            true
-        });
-        send
+        self.send(cut, || Ok::<(), ()>(())).is_some()
     }
 
     /// Records that the exchange ended, unless a cutoff decided first; the phase that holds.
@@ -165,7 +170,7 @@ impl Gate {
 
     /// The cutoff's decision, taken once: a later call returns the same one.
     fn decide(&self) -> Decision {
-        // Never between the permission to send and the enqueue.
+        // Never between the permission to send and the enqueue's result.
         let _sending = self.sending.lock().unwrap_or_else(PoisonError::into_inner);
         let mut decision = Decision::Settled;
         let hand_off = self.hand_off;
