@@ -174,7 +174,7 @@ impl Dispatcher {
             entry: Arc::clone(&entry),
         };
         // The budget runs from the send. The request is recorded beside the wait, on the
-        // dispatcher's tracker, never in front of it: a slow write must not hold the operation
+        // tracker the shutdown waits for, never in front of it: a slow write must not hold the operation
         // past its answer, its budget or its stop, and a write dropped half-way would hold up the
         // settlement's. A record that lands after the settlement finds no intent and does nothing.
         let budget = Instant::now() + timeout;
@@ -182,7 +182,7 @@ impl Dispatcher {
             let dispatcher = self.clone();
             let operation_id = request.operation_id.to_owned();
             let params = params.clone();
-            self.inner.tracker.spawn(async move {
+            self.inner.tracker.spawn_marker(async move {
                 dispatcher.record_sent(&operation_id, &params).await;
                 tracing::debug!(operation_id, "dispatcher: request sent and recorded");
             });

@@ -139,3 +139,20 @@ fn a_pending_target_has_no_resumed_gate() {
         );
     }
 }
+
+/// A target with no gate recorded, an application's, is no agent dependency: it neither passes nor
+/// blocks anything once done.
+#[test]
+fn a_target_with_no_gate_has_no_resumed_gate() {
+    assert!(
+        resumed_gate(
+            &target(
+                ops_workset::STATE_DONE,
+                Some("success"),
+                ops_workset::GATE_NONE
+            ),
+            1
+        )
+        .is_none()
+    );
+}

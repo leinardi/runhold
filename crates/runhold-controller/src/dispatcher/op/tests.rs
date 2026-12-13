@@ -234,3 +234,27 @@ fn registration_paused_across_close_is_refused() {
     assert_eq!(registering.join().unwrap(), Err(ShuttingDown));
     assert!(tracker.open_operations().is_empty());
 }
+
+/// The shutdown's wait also waits for a write an operation left running beside it, so a sent
+/// request's record is not cut off by the database closing.
+#[tokio::test]
+async fn the_wait_lets_a_left_write_finish() {
+    let tracker = Tracker::new();
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let marked = Arc::clone(&finished);
+    tracker.spawn_marker(async move {
+        let _ = released.await;
+        marked.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let waiting = tokio::spawn({
+        let tracker = tracker.clone();
+        async move { tracker.wait(deadline).await }
+    });
+    tokio::task::yield_now().await;
+    assert!(!waiting.is_finished());
+    let _ = release.send(());
+    waiting.await.expect("the wait").expect("nothing left open");
+    assert!(finished.load(std::sync::atomic::Ordering::SeqCst));
+}

@@ -409,7 +409,10 @@ impl Runner {
 /// gate the resumed run judges afresh.
 fn resumed_gate(target: &Target, mark: u64) -> Option<ResumedGate> {
     // Never sent: whatever a gate says of it describes no refresh, and the resumed run sends it.
-    if target.state == ops_workset::STATE_PENDING {
+    // And a target with no gate recorded at all is no agent dependency: an application's.
+    if target.state == ops_workset::STATE_PENDING
+        || (target.gate_state == ops_workset::GATE_NONE && target.gate_baseline.is_none())
+    {
         return None;
     }
     match target.gate_state.as_str() {
