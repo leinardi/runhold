@@ -52,6 +52,12 @@ pub trait InventoryReadiness: Send + Sync {
 
     /// The highest sequence issued so far: a baseline that only a later mark exceeds.
     fn mark_baseline(&self) -> u64;
+
+    /// How many inventory writes have finished, while none is under way; `None` while one is.
+    /// A snapshot is stored row by row, not in one transaction, so a reader between two marks
+    /// can meet half of the next inventory: rows read between two equal readings were written by
+    /// stored inventories only.
+    fn settled_writes(&self) -> Option<u64>;
 }
 
 /// Whether `current` was published after `baseline` was taken.
@@ -65,6 +71,20 @@ pub fn is_fresh(current: Option<&InventoryMark>, baseline: u64) -> bool {
 pub(crate) struct Marks {
     sender: watch::Sender<Option<InventoryMark>>,
     seq: AtomicU64,
+    /// Inventory writes begun and finished: equal when none is under way.
+    writes_started: AtomicU64,
+    writes_finished: AtomicU64,
+}
+
+/// One snapshot's rows being stored. Dropping it ends the write, a failed step included, so an
+/// error never leaves the signal reading "under way" for good.
+#[derive(Debug)]
+pub(in crate::hub) struct InventoryWrite<'hub>(&'hub Marks);
+
+impl Drop for InventoryWrite<'_> {
+    fn drop(&mut self) {
+        self.0.writes_finished.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 impl Default for Marks {
@@ -72,6 +92,8 @@ impl Default for Marks {
         Self {
             sender: watch::channel(None).0,
             seq: AtomicU64::new(0),
+            writes_started: AtomicU64::new(0),
+            writes_finished: AtomicU64::new(0),
         }
     }
 }
@@ -106,6 +128,13 @@ impl Hub {
         }));
     }
 
+    /// Begins storing one snapshot's rows; the write lasts until the guard is dropped.
+    pub(in crate::hub) fn begin_inventory_write(&self) -> InventoryWrite<'_> {
+        let marks = &self.inner.authority.marks;
+        marks.writes_started.fetch_add(1, Ordering::SeqCst);
+        InventoryWrite(marks)
+    }
+
     /// Clears the signal: the authority it described is gone or changed hands.
     pub(in crate::hub) fn reset_inventory_mark(&self) {
         self.inner.authority.marks.sender.send_replace(None);
@@ -130,5 +159,14 @@ impl InventoryReadiness for Hub {
 
     fn mark_baseline(&self) -> u64 {
         self.inner.authority.marks.seq.load(Ordering::SeqCst)
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        let marks = &self.inner.authority.marks;
+        // Started first: a write that begins after this load is caught by the caller's second
+        // reading, and one that began before it is still counted as under way here.
+        let started = marks.writes_started.load(Ordering::SeqCst);
+        let finished = marks.writes_finished.load(Ordering::SeqCst);
+        (started == finished).then_some(finished)
     }
 }

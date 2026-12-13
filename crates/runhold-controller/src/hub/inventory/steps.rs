@@ -45,6 +45,9 @@ impl Hub {
     ) -> Result<(), InventoryError> {
         let payload = &snapshot.payload;
         let agent_id = session.agent_id();
+        // Every row below is stored on its own: a reader that must not mix two inventories checks
+        // that no write overlapped its look.
+        let _writing = self.begin_inventory_write();
         // Decided before any step runs, as Go's step builder did.
         let authority = Self::cluster_wide_authority_scope(snapshot);
 

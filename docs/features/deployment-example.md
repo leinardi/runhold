@@ -341,18 +341,36 @@ Database migrations are forward-only. A controller refuses at startup a database
 release applied a migration it does not have, even when the change was only a new nullable column,
 so going back to an older image alone does not bring the controller back. Before upgrading, stop
 the controller and copy its database: the file `RUNHOLD_DB__PATH` names, `/data/runhold.db`
-unless it was moved, together with its `-wal` and `-shm` files. To roll back, start the older
-image on that copy. Anything recorded after the copy is not on it, so before the older controller
-takes agent traffic or runs maintenance again:
+unless it was moved, together with its `-wal` and `-shm` files.
 
-1. **Revoke again every agent revoked since the copy.** The copy holds the token each one had
-   before, and the older controller accepts it.
-2. **Check every target quarantined since the copy.** The copy holds neither the quarantine nor
-   the action that caused it, so the older controller would act on that target again. Note them
-   in the newer console before stopping it, confirm each one's state in Docker, and keep
-   maintenance paused until they are settled.
+Rolling back starts the older image on that copy, and the copy knows nothing that happened after
+it: revocations, enrollments, quarantines and actions still unsettled are all missing, along with
+the audit events and run history, which are lost. So:
 
-Audit events and run history recorded since the copy are lost.
+1. **Before stopping the newer controller, write down what changed since the copy:** the agents
+   revoked and the agents enrolled, and every target an action was sent to (the audit log since
+   the copy's time), quarantined or still pending.
+2. **Keep agents away from the restored controller.** Stop every agent, and keep the controller
+   reachable only from your browser (no published port or network the agents can reach) until the
+   revocations are back: the copy still accepts a revoked agent's token.
+3. **Disable maintenance in the older controller's configuration**, so no scheduled run starts
+   before the checks:
+
+   ```yaml
+   maintenance:
+     digest_refresh:
+       enabled: false
+     prune:
+       enabled: false
+   ```
+
+4. **Start the older image on the copy, and revoke again** every agent from step 1.
+5. **Re-enroll every agent enrolled since the copy:** the copy does not know its token, and the
+   agent keeps retrying instead of enrolling again. Remove its stored state and give it the
+   bootstrap token, as for a new agent.
+6. **Check every target from step 1 in Docker** and settle it by hand: the copy holds neither its
+   quarantine nor the action that caused it, so the older controller would act on it again.
+7. **Then open the controller to the agents, start them, and restore the maintenance keys.**
 
 ## Upgrading from a Go release
 

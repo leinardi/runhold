@@ -432,7 +432,14 @@ impl Runner {
                 .as_ref()
                 .and_then(|readiness| readiness.current_mark())
         };
+        let read_writes = || {
+            self.inner
+                .readiness
+                .as_ref()
+                .and_then(|readiness| readiness.settled_writes())
+        };
         let before = read_mark();
+        let writes_before = read_writes();
         // One read transaction, one snapshot: the service, its tasks and the agents are judged
         // as they stood together, never a service row from before an update beside the tasks
         // from after it.
@@ -482,12 +489,17 @@ impl Runner {
         snapshot.commit().await?;
         // The rows count only as the one inventory the mark stood for: when authority moves, or
         // the same authority stores a newer inventory while the rows are read, the task filter
-        // above judged them against the wrong listing, so the look waits for the next one.
+        // above judged them against the wrong listing, so the look waits for the next one. A
+        // snapshot is stored row by row, so a write under way at either reading, or begun
+        // between them, can have mixed the next inventory's rows into this look: it waits too.
         let after = read_mark();
+        let writes_after = read_writes();
         let fresh = crate::hub::authority::is_fresh(before.as_ref(), baseline.mark)
             && after.zip(before.as_ref()).is_some_and(|(after, before)| {
                 after.session_id == before.session_id && after.seq == before.seq
-            });
+            })
+            && writes_before.is_some()
+            && writes_before == writes_after;
         Ok(Observation {
             service: current,
             running,

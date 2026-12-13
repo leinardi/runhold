@@ -165,3 +165,31 @@ fn freshness_needs_a_mark_newer_than_the_baseline() {
     assert!(!is_fresh(Some(&mark), 5));
     assert!(!is_fresh(None, 0));
 }
+
+/// A write under way reads as unsettled, and one that has ended, failed or not, counts once: a
+/// reader comparing two readings sees any write that overlapped its look.
+#[tokio::test]
+async fn an_inventory_write_under_way_is_not_settled() {
+    let fixture = setup(Options::default()).await;
+    let before = fixture.hub.settled_writes().expect("no write at rest");
+    let writing = fixture.hub.begin_inventory_write();
+    assert_eq!(fixture.hub.settled_writes(), None);
+    drop(writing);
+    assert_eq!(fixture.hub.settled_writes(), Some(before + 1));
+}
+
+/// Storing a snapshot is one inventory write: the steps hold it from the first row to the last.
+#[tokio::test]
+async fn a_stored_snapshot_counts_as_one_inventory_write() {
+    let fixture = setup(Options::default()).await;
+    let before = fixture.hub.settled_writes().expect("no write at rest");
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    assert_eq!(fixture.hub.settled_writes(), Some(before + 1));
+}

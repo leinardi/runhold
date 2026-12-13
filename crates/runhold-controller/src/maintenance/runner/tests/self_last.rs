@@ -56,6 +56,10 @@ impl InventoryReadiness for AlwaysFresh {
     fn mark_baseline(&self) -> u64 {
         1
     }
+
+    fn settled_writes(&self) -> Option<u64> {
+        Some(0)
+    }
 }
 
 /// A scheduled run that applies.
@@ -404,6 +408,10 @@ impl InventoryReadiness for Moving {
     fn mark_baseline(&self) -> u64 {
         1
     }
+
+    fn settled_writes(&self) -> Option<u64> {
+        Some(0)
+    }
 }
 
 /// Rows read while authority moved belong to no one inventory: the look proves nothing, and the
@@ -453,6 +461,10 @@ impl InventoryReadiness for Advancing {
     fn mark_baseline(&self) -> u64 {
         1
     }
+
+    fn settled_writes(&self) -> Option<u64> {
+        Some(0)
+    }
 }
 
 /// A newer inventory stored while the rows are read was not the listing the task filter used:
@@ -473,6 +485,54 @@ async fn an_inventory_stored_during_the_look_proves_nothing() {
         id: CONTROLLER_CONTAINER.to_owned(),
     };
     parts.readiness = Some(Arc::new(Advancing(std::sync::atomic::AtomicU64::new(0))));
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
+}
+
+/// A readiness signal whose mark is fresh while a snapshot is always being stored.
+struct Writing;
+
+impl InventoryReadiness for Writing {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        AlwaysFresh.current_mark()
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        None
+    }
+}
+
+/// Rows read while a snapshot is being stored can mix two inventories: the look proves nothing
+/// even under an unchanged mark, and the controller is not refreshed.
+#[tokio::test]
+async fn a_look_during_an_inventory_write_proves_nothing() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(Writing));
     let report = Runner::new(parts)
         .with_self_wait(std::time::Duration::ZERO)
         .run(JOB_NAME_DIGEST_REFRESH, applying())
