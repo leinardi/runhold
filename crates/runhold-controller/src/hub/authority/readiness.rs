@@ -133,14 +133,14 @@ impl Hub {
         tasks: BTreeMap<String, String>,
         services: BTreeMap<String, ListedService>,
     ) {
-        let confirmed = {
-            let claim = lock(&self.inner.authority.claim);
-            claim
-                .holder
-                .as_ref()
-                .is_some_and(|holder| Arc::ptr_eq(holder, session))
-                && claim.streak >= CONFIRM_THRESHOLD
-        };
+        // Checked and published under the claim lock, which every change of holder takes: a
+        // session displaced in between can never publish over its successor's mark.
+        let claim = lock(&self.inner.authority.claim);
+        let confirmed = claim
+            .holder
+            .as_ref()
+            .is_some_and(|holder| Arc::ptr_eq(holder, session))
+            && claim.streak >= CONFIRM_THRESHOLD;
         if !confirmed {
             return;
         }
@@ -154,6 +154,7 @@ impl Hub {
         };
         marks.published.send_replace(Some(mark.clone()));
         marks.sender.send_replace(Some(mark));
+        drop(claim);
     }
 
     /// Clears the mark when `session` sent it: that session has since stored services or tasks

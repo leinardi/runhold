@@ -183,23 +183,20 @@ impl Hub {
     /// holder never names a session no longer registered. Every other fence stays: this session
     /// leaving says nothing about whether the one it displaced may be trusted again.
     pub(crate) fn revoke_cluster_wide_authority_if_held_by(&self, session: &Arc<Session>) {
-        let held = {
-            let mut claim = lock(&self.inner.authority.claim);
-            let held = claim
-                .holder
-                .as_ref()
-                .is_some_and(|holder| Arc::ptr_eq(holder, session));
-            if held {
-                claim.holder = None;
-                claim.streak = 0;
-            }
-            claim.fenced.remove(session.session_id());
-            held
-        };
-        // The marks described this holder's inventory; nobody's describes the cluster now.
+        let mut claim = lock(&self.inner.authority.claim);
+        let held = claim
+            .holder
+            .as_ref()
+            .is_some_and(|holder| Arc::ptr_eq(holder, session));
         if held {
+            claim.holder = None;
+            claim.streak = 0;
+            // The marks described this holder's inventory; nobody's describes the cluster now.
+            // Cleared under the claim lock, which a publication also holds, so no mark published
+            // by the next holder is cleared by this change.
             self.reset_inventory_mark();
         }
+        claim.fenced.remove(session.session_id());
     }
 
     /// Which part of the decision `snapshot` reaches (`clusterWideKindsStep`).
@@ -250,16 +247,16 @@ impl Hub {
         };
         let _applying = if scope.decide {
             let guard = self.inner.authority.apply.lock().await;
-            let changed;
             {
                 let mut claim = lock(&self.inner.authority.claim);
                 let before = claim.holder_session_id();
                 decision = claim.decide(session, payload.is_leader);
-                changed = claim.holder_session_id() != before;
-            }
-            // A mark describes one holder's inventory; a new holder, or none, starts over.
-            if changed {
-                self.reset_inventory_mark();
+                // A mark describes one holder's inventory; a new holder, or none, starts over.
+                // Cleared under the claim lock, which a publication also holds, so neither the
+                // displaced holder's late mark survives nor the new holder's first one is lost.
+                if claim.holder_session_id() != before {
+                    self.reset_inventory_mark();
+                }
             }
             Some(guard)
         } else {

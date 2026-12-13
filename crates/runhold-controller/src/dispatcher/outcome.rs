@@ -83,6 +83,8 @@ pub(super) fn classify(
             error_details: format!("send to agent: {}", error.send_text()),
             outcome: Some(Outcome::error(ErrorCode::SendFailed)),
         },
+        // Released before any classification; the same verdict if one were asked for.
+        Err(exchange::Error::NotSent) => not_sent(),
         Ok(result) => settled(result, options),
     }
 }

@@ -204,17 +204,26 @@ impl Dispatcher {
             // next start orphans it as before, rather than confirm a change this operation never
             // asked for. A database that refused the release may refuse this too; then the intent
             // is held as a sent one would be.
-            if let Err(error) = action_lifecycle::forget_intent_params(
-                &self.inner.db,
-                &dispatch.intent.operation_id,
+            // Bounded by the operation's deadline, as the settlement was: its caller is waiting.
+            let forgotten = timeout_at(
+                dispatch.op.deadline(),
+                action_lifecycle::forget_intent_params(
+                    &self.inner.db,
+                    &dispatch.intent.operation_id,
+                ),
             )
-            .await
-            {
-                tracing::error!(
+            .await;
+            match forgotten {
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => tracing::error!(
                     operation_id = dispatch.intent.operation_id,
                     err = %error,
                     "dispatcher: forgetting an unsent action's request failed"
-                );
+                ),
+                Err(_) => tracing::error!(
+                    operation_id = dispatch.intent.operation_id,
+                    "dispatcher: forgetting an unsent action's request ran out of time"
+                ),
             }
             return Err(DispatchError::NotSentUnreleased {
                 operation_id: dispatch.intent.operation_id.clone(),

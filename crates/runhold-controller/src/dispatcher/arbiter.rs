@@ -78,6 +78,10 @@ pub(super) struct Gate {
     /// The hub's entry for the request once it is sent: an answer it accepted is the outcome,
     /// even while the operation has not yet moved past its wait.
     entry: OnceLock<Arc<PendingEntry>>,
+    /// Held from the permission to send until the frame is enqueued or refused, and by the
+    /// cutoff's decision: the cutoff never finds an operation allowed to send whose frame may
+    /// still fail to leave.
+    sending: Mutex<()>,
 }
 
 impl Gate {
@@ -89,7 +93,28 @@ impl Gate {
             hand_off,
             phase: watch::channel(Phase::Leased).0,
             entry: OnceLock::new(),
+            sending: Mutex::new(()),
         })
+    }
+
+    /// Sends through `send` unless `cut` or a cutoff already decided the operation: `None` when
+    /// it may not send. The permission and the enqueue are one step to the cutoff, and a send
+    /// that fails ends the exchange before the cutoff can see it waiting, so an operation whose
+    /// frame never left is never handed off or abandoned.
+    pub(super) fn send<T, E>(
+        &self,
+        cut: bool,
+        send: impl FnOnce() -> Result<T, E>,
+    ) -> Option<Result<T, E>> {
+        let _sending = self.sending.lock().unwrap_or_else(PoisonError::into_inner);
+        if !self.begin_send(cut) {
+            return None;
+        }
+        let outcome = send();
+        if outcome.is_err() {
+            self.answered();
+        }
+        Some(outcome)
     }
 
     /// Ties the gate to the hub's entry for its request, before the request is enqueued, so no
@@ -140,6 +165,8 @@ impl Gate {
 
     /// The cutoff's decision, taken once: a later call returns the same one.
     fn decide(&self) -> Decision {
+        // Never between the permission to send and the enqueue.
+        let _sending = self.sending.lock().unwrap_or_else(PoisonError::into_inner);
         let mut decision = Decision::Settled;
         let hand_off = self.hand_off;
         self.phase.send_if_modified(|phase| {

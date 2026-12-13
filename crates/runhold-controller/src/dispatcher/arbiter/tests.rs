@@ -37,6 +37,32 @@ fn a_leased_operation_cut_before_its_send_is_never_sent() {
     assert!(!gate.begin_send(false), "the send path finds it decided");
 }
 
+/// The cutoff waits out a send in progress: one whose frame then fails to leave is over before the
+/// cutoff sees it, so it is settled as the failure it is, never handed off as if it had gone out.
+#[test]
+fn a_cutoff_during_a_send_that_fails_finds_the_exchange_over() {
+    let arbiter = Arc::new(Arbiter::default());
+    let gate = live(&arbiter, "op-1", Some("run-1"), true);
+    let decided = std::sync::Mutex::new(None);
+    let sent = std::thread::scope(|scope| {
+        gate.send(false, || {
+            scope.spawn(|| {
+                *decided.lock().expect("lock") = Some(arbiter.cut_all());
+            });
+            // Ordering barrier: the cutoff's thread reaches the gate while the send is under
+            // way; a real elapsed window, since the thread has nothing to signal before it blocks.
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            Err::<(), &str>("the session refused the frame")
+        })
+    });
+    assert_eq!(sent, Some(Err("the session refused the frame")));
+    assert_eq!(
+        decided.into_inner().expect("lock"),
+        Some(vec![("op-1".to_owned(), Decision::Settled)])
+    );
+    assert_eq!(gate.answered(), Phase::Answered);
+}
+
 #[test]
 fn a_cut_flag_read_by_the_send_path_keeps_it_unsent() {
     let arbiter = Arbiter::default();

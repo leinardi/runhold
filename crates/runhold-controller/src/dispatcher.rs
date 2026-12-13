@@ -584,11 +584,8 @@ impl Dispatcher {
         let options = &dispatch.options;
         let operation_id = &dispatch.intent.operation_id;
         let deadline = dispatch.op.deadline();
-        if let Some(gate) = &dispatch.gate
-            && !gate.begin_send(self.inner.arbiter.is_cut(dispatch.intent.run_id.as_deref()))
-        {
-            return self.release_unsent(dispatch).await;
-        }
+        let cut =
+            dispatch.gate.is_some() && self.inner.arbiter.is_cut(dispatch.intent.run_id.as_deref());
         let handed_off = async {
             match &dispatch.gate {
                 Some(gate) => gate.reached(Phase::HandedOff).await,
@@ -607,6 +604,7 @@ impl Dispatcher {
                     compose_refresh: options.compose_refresh.as_ref(),
                     timeout: options.timeout,
                     gate: dispatch.gate.as_deref(),
+                    cut,
                 },
                 async move {
                     tokio::select! {
@@ -616,6 +614,10 @@ impl Dispatcher {
                 },
             )
             .await;
+        // The cutoff decided it before its frame left: the lease is released, nothing sent.
+        if matches!(exchanged, Err(exchange::Error::NotSent)) {
+            return self.release_unsent(dispatch).await;
+        }
         // Handed off with no answer: the next start's reconciliation owns the intent, so this
         // operation records nothing more. An answer the hub had already accepted when the cutoff
         // won is still this operation's to settle: it is the outcome, and reconciliation would
@@ -680,6 +682,7 @@ impl Dispatcher {
                 compose_refresh: None,
                 timeout: options.timeout,
                 gate: None,
+                cut: false,
             },
             stop,
         )
