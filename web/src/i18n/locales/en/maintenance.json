@@ -39,7 +39,10 @@
       "fail": "Failed",
       "would": "Would refresh",
       "wouldPrune": "Would delete",
-      "running": "Running…"
+      "running": "Running…",
+      "interrupted": "Interrupted",
+      "notStarted": "Not started",
+      "unresolved": "Unresolved"
     },
     "row": {
       "enabled": "Enabled",

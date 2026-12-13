@@ -331,6 +331,11 @@ impl Watched<'_> {
 }
 
 impl Target for Watched<'_> {
+    fn close_maintenance_admission(&self) {
+        self.note("maintenance_admission");
+        self.controller.close_maintenance_admission();
+    }
+
     fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
         self.note("terminal");
         self.controller.stop_terminal(deadline)
@@ -362,6 +367,11 @@ impl Target for Watched<'_> {
             "admission closed before its step"
         );
         self.controller.close_admission();
+    }
+
+    fn hand_off_operations(&self) {
+        self.note("hand_off");
+        self.controller.hand_off_operations();
     }
 
     async fn drain_agent_sessions(&self, deadline: Instant) -> Result<(), StepError> {
@@ -411,11 +421,13 @@ async fn the_real_controller_shuts_down_in_order() {
     assert_eq!(
         *watched.steps.lock().expect("lock poisoned"),
         [
+            "maintenance_admission",
             "terminal",
             "maintenance",
             "notifications",
             "http",
             "close_admission",
+            "hand_off",
             "drain",
             "wait",
             "auditor"

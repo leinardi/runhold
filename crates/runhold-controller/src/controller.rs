@@ -190,6 +190,10 @@ pub enum RunError {
     /// The registry client cannot be built.
     #[error(transparent)]
     Registry(#[from] images::RegistryError),
+    /// The previous process's intents could not be listed: starting anyway would let the periodic
+    /// sweep quarantine refreshes the startup reconciliation should have confirmed.
+    #[error("list the previous process's action intents: {0}")]
+    IntentSweep(#[source] crate::db::repo::action_lifecycle::LifecycleError),
     /// The shutdown sequence did not finish cleanly.
     #[error("shutdown: {0}")]
     Shutdown(#[from] ShutdownError),
@@ -261,10 +265,21 @@ async fn serve(
     // Before the listener, while no agent session can exist (`startBackgroundWork`).
     reconcile_agent_liveness(database, clock.as_ref()).await;
     // Also before the listener: every intent left is a previous process's, whose target no
-    // caller must see leased by a dead operation (`StartIntentSweep`).
-    dispatcher.sweep_all_intents(clock.now()).await;
+    // caller must see leased by a dead operation (`StartIntentSweep`), except the Swarm digest
+    // refreshes the next complete inventory can confirm (maintenance.md §10.14). Their owner
+    // starts the periodic sweep once it is done with them.
+    let held = dispatcher
+        .sweep_startup(clock.now())
+        .await
+        .map_err(RunError::IntentSweep)?;
     let background = CancellationToken::new();
-    dispatcher.start_intent_sweep(background.clone());
+    // Its task ends on its own, at the window's end or at `background`'s stop.
+    let _recovery = dispatcher.start_recovery(
+        held,
+        Arc::new(services.hub.clone()),
+        services.hub.subscribe_published_marks(),
+        background.clone(),
+    );
     // Before the startup sweep, whose stale-image event the bus does not replay to a later
     // subscriber (`StartNotifications`).
     notifier.start(&background);
@@ -705,6 +720,10 @@ struct Controller {
     scheduler: Option<Arc<Scheduler>>,
     /// The notification engine, stopped after the maintenance.
     notifier: Option<Arc<crate::notify::Notifier>>,
+    /// The maintenance runner, whose runs the shutdown drains.
+    runner: Option<Runner>,
+    /// The dispatcher, whose waiting operations the shutdown decides.
+    dispatcher: Option<Dispatcher>,
 }
 
 impl Controller {
@@ -722,6 +741,8 @@ impl Controller {
         let auditor = services.auditor.clone();
         let terminal = services.terminal.manager().clone();
         let scheduler = Arc::clone(&services.scheduler);
+        let runner = services.runner.clone();
+        let dispatcher = services.dispatcher.clone();
         let http = listener.map(|listener| {
             let drain = shutdown::GRACE.saturating_sub(shutdown::RESERVE);
             let app = App::new(route_table(routes), checks, services);
@@ -735,6 +756,8 @@ impl Controller {
             auditor: Some(auditor),
             scheduler: Some(scheduler),
             notifier: Some(notifier),
+            runner: Some(runner),
+            dispatcher: Some(dispatcher),
         }
     }
 
@@ -748,6 +771,17 @@ impl Controller {
 }
 
 impl Target for Controller {
+    /// Closes maintenance at the stop signal (maintenance.md §10.14): no run starts and no
+    /// running one starts another target, while the terminals are still being closed.
+    fn close_maintenance_admission(&self) {
+        if let Some(runner) = &self.runner {
+            runner.begin_shutdown();
+        }
+        if let Some(scheduler) = &self.scheduler {
+            scheduler.stop_admitting();
+        }
+    }
+
     /// Ends every terminal session and drains their records (`StopTerminal`), first, so every
     /// agent is asked to stop its sessions while its socket is still open.
     fn stop_terminal(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
@@ -766,13 +800,30 @@ impl Target for Controller {
     /// (`StopMaintenance`).
     fn stop_maintenance(&self, deadline: Instant) -> impl Future<Output = ()> + Send {
         let scheduler = self.scheduler.clone();
+        let runner = self.runner.clone();
+        let dispatcher = self.dispatcher.clone();
         async move {
             let Some(scheduler) = scheduler else {
                 return;
             };
-            if let Err(error) = scheduler.stop(deadline).await {
-                tracing::error!(err = %error, "stop maintenance scheduler");
-            }
+            let (Some(runner), Some(dispatcher)) = (runner, dispatcher) else {
+                if let Err(error) = scheduler.stop(deadline).await {
+                    tracing::error!(err = %error, "stop maintenance scheduler");
+                }
+                return;
+            };
+            let budget = crate::maintenance::runner::DrainBudget {
+                in_flight: shutdown::MAINTENANCE_IN_FLIGHT,
+                report: shutdown::MAINTENANCE_REPORT,
+            };
+            crate::maintenance::runner::drain_maintenance(
+                &scheduler,
+                &runner,
+                &dispatcher,
+                deadline,
+                budget,
+            )
+            .await;
         }
     }
 
@@ -791,6 +842,20 @@ impl Target for Controller {
         match &self.http {
             Some(http) => http.shutdown(deadline).await,
             None => Ok(()),
+        }
+    }
+
+    /// Decides every operation still waiting (maintenance.md §10.14): a Swarm digest refresh is
+    /// handed to the next start, any other one settles when its agent's session ends.
+    fn hand_off_operations(&self) {
+        if let Some(dispatcher) = &self.dispatcher {
+            let decided = dispatcher.cut_off_all();
+            if !decided.is_empty() {
+                tracing::info!(
+                    operations = decided.len(),
+                    "shutdown: decided the operations still waiting"
+                );
+            }
         }
     }
 

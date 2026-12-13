@@ -35,6 +35,7 @@ use runhold_protocol::wire::{
 };
 use tokio::time::Instant;
 
+use super::arbiter::Gate;
 use super::{DEFAULT_ACTION_TIMEOUT, DispatchError, Dispatcher, StopReason};
 use crate::hub::{Hub, PendingEntry, PendingOutcome, Recipient, SendError};
 
@@ -51,6 +52,11 @@ pub(super) struct Request<'a> {
     pub(super) params: &'a BTreeMap<String, String>,
     pub(super) compose_refresh: Option<&'a ComposeRefreshRequest>,
     pub(super) timeout: Duration,
+    /// A mutation's gate, through which the request is sent, and told of the request's entry
+    /// so the cutoff can see an accepted answer.
+    pub(super) gate: Option<&'a Gate>,
+    /// Whether the cutoff had already reached the operation's run when it was read.
+    pub(super) cut: bool,
 }
 
 /// Why the exchange returned no answer.
@@ -66,6 +72,8 @@ pub(super) enum Error {
     Send(SendError),
     /// The request could not be encoded.
     Encode(String),
+    /// The cutoff decided the operation before its request was sent; nothing left.
+    NotSent,
 }
 
 impl Error {
@@ -84,6 +92,7 @@ impl Error {
                 agent_id: agent_id.to_owned(),
                 reason,
             },
+            Self::NotSent => DispatchError::NotSent,
         }
     }
 
@@ -92,7 +101,7 @@ impl Error {
         match self {
             Self::Send(source) => source.to_string(),
             Self::Encode(reason) => format!("marshal action request: {reason}"),
-            Self::Timeout | Self::Canceled(_) | Self::Disconnected => String::new(),
+            Self::Timeout | Self::Canceled(_) | Self::Disconnected | Self::NotSent => String::new(),
         }
     }
 }
@@ -150,9 +159,21 @@ impl Dispatcher {
         } else {
             Recipient::Any
         };
-        let entry = hub
-            .register_and_send_to(request.agent_id, envelope, recipient)
-            .map_err(Error::Send)?;
+        let entry = match request.gate {
+            None => hub
+                .register_and_send_to(request.agent_id, envelope, recipient)
+                .map_err(Error::Send)?,
+            // The gate learns of the entry before the frame is enqueued, so the cutoff can never
+            // meet an answer the hub accepted on an entry the gate does not know.
+            Some(gate) => gate
+                .send(request.cut, || {
+                    hub.register_and_send_with(request.agent_id, envelope, recipient, |entry| {
+                        gate.attach(entry);
+                    })
+                })
+                .ok_or(Error::NotSent)?
+                .map_err(Error::Send)?,
+        };
         let _release = Release {
             hub,
             entry: Arc::clone(&entry),

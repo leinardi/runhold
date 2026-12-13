@@ -37,8 +37,8 @@ use crate::maintenance::lock::HolderInfo;
 use crate::maintenance::model::JobType;
 use crate::maintenance::prune::prune_outcome_of;
 use crate::maintenance::report::{
-    RESULT_SKIPPED, RunReport, RunSummary, STATUS_FAILED, STATUS_PARTIAL, STATUS_SKIPPED,
-    TargetResult,
+    RESULT_SKIPPED, RunReport, RunSummary, STATUS_FAILED, STATUS_INTERRUPTED, STATUS_PARTIAL,
+    STATUS_SKIPPED, TargetResult,
 };
 use crate::maintenance::runner::{RunError, RunOptions, effective_dry_run};
 
@@ -285,7 +285,8 @@ impl Runner {
         };
         action.clone_into(&mut event.action);
         event.result = match status {
-            STATUS_FAILED => AuditResult::Failure,
+            // Cut short by the shutdown: what it left undone needs looking at, as a failure does.
+            STATUS_FAILED | STATUS_INTERRUPTED => AuditResult::Failure,
             STATUS_PARTIAL => AuditResult::Partial,
             _ => AuditResult::Success,
         };

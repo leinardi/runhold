@@ -488,10 +488,8 @@ deliberately narrow:
 3. A Swarm digest refresh interrupted by a restart is not quarantined when its outcome can be
    confirmed from the service's spec within the reconciliation window.
 
-Items 2 and 3, and the shutdown rules they depend on, are **planned**: the subsections that
-describe them say so. Until they ship, a controller restart during a run leaves the run to be
-marked `failed` at the next start, and the startup sweep settles an unanswered refresh as
-indeterminate and quarantines its target (see the [data model](data-model.md#action_intents)).
+Item 2 is **planned**: the subsection that describes it says so. Until it ships, a run the
+shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled run.
 
 These are still quarantined, by design:
 
@@ -608,11 +606,12 @@ after its gate passed, can leave that rollout unfinished when the controller is 
 can accept the action before any inventory shows it. Avoid manual actions on Runhold's own services
 while a run is refreshing them.
 
-#### Shutdown (planned)
+#### Shutdown
 
 When the controller is asked to stop during a run:
 
-- no run, manual, scheduled or resumed, starts, and no running run starts another target;
+- from the stop signal on, before any other step, no run, manual, scheduled or resumed, starts,
+  and no running run starts another target, a scan's workload check included;
 - each in-flight target is decided once, and the report uses that decision:
   - **not started:** the target was leased but not yet sent. Nothing is sent, the lease is released
     without a quarantine, and the line reads `not_started`;
@@ -620,32 +619,64 @@ When the controller is asked to stop during a run:
   - **handed off:** a Swarm digest refresh with no answer yet. The operation records nothing more,
     even if an answer arrives later: the next start confirms it (below). The line reads
     `unresolved`;
-  - **abandoned:** any other unanswered action, Compose included. It is settled as today, as
-    indeterminate and quarantined, and the line reads `unresolved`;
+  - **abandoned:** any other unanswered action, Compose included. The line reads `unresolved`,
+    what the run knew at the cutoff. The action keeps waiting until its agent is disconnected: an
+    answer that arrives before then settles it as that answer, and one that does not is settled as
+    today, as indeterminate and quarantined. An `unresolved` line therefore does not by itself
+    mean the target is quarantined;
+  - an answer the controller had already accepted when the cutoff came is settled as that answer,
+    whatever the action, and its caller is told that answer;
 - a final pass applies the same decision to every action still in flight, a refresh started from
   the API included, before the agents are disconnected;
 - the run waits up to 8 s for in-flight targets, keeps 2 s to store its report, and ends with the
-  status `interrupted`, which notifications count as a failure.
+  status `interrupted`, which notifications count as a failure;
+- a refresh that was sent records its history row even when its run was cut short, so the next run
+  and an operator see what it did. One never sent records nothing, and a handed-off one records
+  its row when the next start confirms it;
+- a prune run follows the same rules: no further node is pruned, and a cut prune reads
+  `not_started` or `unresolved`. A node's prune preview, which changes nothing, is not waited for
+  past the cutoff: its line reads `unresolved`;
+- the registry re-check after a Compose refresh ends at the cutoff; the refresh's history row is
+  still written, and the last good check stands.
+
+A run's `not_started` targets count as skipped in its summary, and its `unresolved` ones as
+failed, in the prune failure metric too. The API answers `503` with the code `shutting_down` to
+a run, a node prune included, started once the shutdown has begun, and to an action that was not
+sent; an action that was sent and then cut off answers `502` `agent_disconnected` naming its
+operation, since it may have taken effect.
 
 The controller's shutdown takes up to 30 s, so the deployment must let it: see
 [`stop_grace_period`](deployment-example.md#stopping-the-controller).
 
-#### Reconciliation at startup (planned)
+#### Reconciliation at startup
 
 Each Swarm digest-refresh intent records the requested digest and the service's normalized image
 reference when it is leased. At the next start the controller holds every Swarm digest-refresh
-intent that has them, for up to 15 minutes, and settles every other intent as before. For each held
-intent, on every fresh inventory mark:
+intent that has them, for up to 15 minutes, and settles every other intent as before; a controller
+that cannot list them does not start. For each held intent, on every inventory mark, judged from
+the services that complete inventory itself listed, never from a stored row another report may
+have kept, and only while the session that published it still holds Swarm authority:
 
 - the service's normalized reference equals the recorded one and its digest equals the requested
-  one, in the same inventory: the refresh **succeeded**. It is recorded as confirmed after a
-  controller restart, with a history row, and nothing is quarantined;
+  one, in the same inventory: the refresh **succeeded**. Its audit row is a success with the detail
+  "confirmed from the service's digest after a controller restart", a history row is written, and
+  nothing is quarantined;
 - the service is gone, or its reference differs (`app:stable@B` requested, `app:canary@B`
   observed): the request can no longer land, so it is settled as orphaned and quarantined at once;
 - anything else is not yet an answer: another manager can report a spec Docker has not updated
   yet. At the deadline the intent is settled as orphaned and quarantined.
 
-The periodic sweep starts only once the held intents are resolved, and a resume waits for them.
+A confirmed refresh whose success cannot be stored is retried as a success: by the owner until its
+deadline, then on every periodic sweep, which never settles it as orphaned. Each judgment checks
+again that the publishing session still holds the authority; once it does not, the rest wait for a
+mark from the new holder. A later partial snapshot from the same session does not withdraw the
+listing a complete one gave, and the owner takes one last look at the newest mark before the
+deadline settles anything. A refresh cut off before it was sent, whose release could not be
+stored, loses its requested digest, so the next start settles it as orphaned rather than confirm
+a change it never asked for.
+
+The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
+controller stopped before then leaves the intents it still holds to its next start.
 
 #### Resuming an interrupted run (planned)
 

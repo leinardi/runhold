@@ -39,7 +39,10 @@
       "fail": "Non riuscito",
       "would": "Da aggiornare",
       "wouldPrune": "Da eliminare",
-      "running": "In esecuzione…"
+      "running": "In esecuzione…",
+      "interrupted": "Interrotta",
+      "notStarted": "Non avviato",
+      "unresolved": "Non risolto"
     },
     "row": {
       "enabled": "Abilitato",

@@ -42,6 +42,7 @@ fn intent(operation_id: &str, started_at: Timestamp) -> ActionIntent {
         prev_state: None,
         run_id: None,
         started_at,
+        params: None,
     }
 }
 
@@ -154,10 +155,21 @@ async fn settle_claims_the_intent_exactly_once() {
         .unwrap();
     assert_eq!(blocked, Some(quarantine("op-1")));
 
-    // A later operation's quarantine does not replace the earliest unresolved one.
-    acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T11:00:00Z")))
-        .await
-        .unwrap();
+    // A quarantined target takes no new lease.
+    assert!(matches!(
+        acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T11:00:00Z"))).await,
+        Err(AcquireError::Quarantined)
+    ));
+    // A later operation's quarantine does not replace the earliest unresolved one: an intent
+    // that held its lease before the quarantine, seeded directly, settles into it.
+    sqlx::query(
+        "INSERT INTO action_intents (operation_id, trigger, actor, target_type, target_id, \
+         action, started_at) VALUES ('op-2', 'manual', 'roberto', 'service', 'svc-1', \
+         'service.restart', '2026-03-01T11:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert!(
         settle_action(&pool, &settled("op-2"), Some(&quarantine("op-2")))
             .await
@@ -192,4 +204,77 @@ async fn a_failed_append_keeps_the_intent() {
             .unwrap()
             .is_some()
     );
+}
+/// A digest refresh's parameters are stored with its lease and read back; an intent without
+/// them, and a column that does not parse, read as absent.
+#[tokio::test]
+async fn an_intent_keeps_its_params() {
+    let pool = memory().await;
+    let params = IntentParams {
+        digest: "sha256:new".to_owned(),
+        expected_ref: "docker.io/library/nginx:latest".to_owned(),
+    };
+    let with = ActionIntent {
+        params: Some(params.clone()),
+        ..intent("op-1", at("2026-03-01T10:00:00Z"))
+    };
+    acquire_action_intent(&pool, &with).await.unwrap();
+    let read = get_action_intent_by_target(&pool, "service", "svc-1")
+        .await
+        .unwrap()
+        .expect("the intent");
+    assert_eq!(read.params, Some(params.clone()));
+    let expired = list_expired_action_intents(&pool, at("2026-03-01T11:00:00Z"))
+        .await
+        .unwrap();
+    assert_eq!(expired[0].params, Some(params));
+    sqlx::query("UPDATE action_intents SET params = '{not json'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let read = get_action_intent_by_target(&pool, "service", "svc-1")
+        .await
+        .unwrap()
+        .expect("the intent");
+    assert_eq!(read.params, None, "a malformed column reads as absent");
+}
+
+#[test]
+fn params_without_a_digest_or_a_reference_read_as_absent() {
+    assert_eq!(IntentParams::from_column(None), None);
+    assert_eq!(
+        IntentParams::from_column(Some(r#"{"digest":"","expected_ref":"x"}"#)),
+        None
+    );
+    assert_eq!(
+        IntentParams::from_column(Some(r#"{"digest":"sha256:a"}"#)),
+        None
+    );
+    let params = IntentParams {
+        digest: "sha256:a".to_owned(),
+        expected_ref: "docker.io/library/nginx:1".to_owned(),
+    };
+    assert_eq!(
+        IntentParams::from_column(Some(&params.to_column())),
+        Some(params)
+    );
+}
+/// An intent written before migration 0005 has no params, so it is settled as before.
+#[tokio::test]
+async fn an_intent_written_before_the_params_column_has_none() {
+    let db = crate::db::testing::at_version(
+        4,
+        "INSERT INTO action_intents (operation_id, trigger, actor, target_type, target_id, \
+         action, started_at) VALUES ('op-old', 'schedule', 'scheduler', 'service', 'svc-1', \
+         'service.image_digest_refresh', '2026-03-01T10:00:00Z');",
+    )
+    .await;
+    crate::db::migrate(&db)
+        .await
+        .expect("the migration applies");
+    let read = get_action_intent_by_target(&db, "service", "svc-1")
+        .await
+        .unwrap()
+        .expect("the intent survives");
+    assert_eq!(read.params, None);
 }

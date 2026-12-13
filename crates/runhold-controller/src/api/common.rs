@@ -579,7 +579,25 @@ pub fn dispatch_error_as(action: &str, error: &DispatchError, wrapped: &dyn Disp
         DispatchError::AgentDisconnected { operation_id } => {
             agent_disconnected(operation_id.as_deref())
         }
-        DispatchError::ShuttingDown => shutting_down(),
+        // Cut off before anything was sent: safe to retry.
+        DispatchError::ShuttingDown | DispatchError::NotSent => shutting_down(),
+        // Nothing was sent either, but the lease is still held until the sweep settles it.
+        DispatchError::NotSentUnreleased { .. } => {
+            let mut response = self::error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                CODE_SHUTTING_DOWN,
+                &wrapped.to_string(),
+            );
+            response
+                .headers_mut()
+                .insert(RETRY_AFTER, SHUTTING_DOWN_RETRY_AFTER);
+            response
+        }
+        // Sent, then cut off before the agent replied: it may have taken effect, so the answer
+        // names the operation and promises nothing about a retry.
+        DispatchError::HandedOff { operation_id } | DispatchError::Abandoned { operation_id } => {
+            agent_disconnected(Some(operation_id))
+        }
         DispatchError::Canceled(_)
         | DispatchError::Send { .. }
         | DispatchError::Encode { .. }

@@ -38,14 +38,17 @@ use std::sync::Arc;
 use clock::Clock;
 use futures_util::future::BoxFuture;
 use runhold_protocol::wire::ActionResultPayload;
+use service_kit::tokio_util::sync::CancellationToken;
 use sqlx::SqlitePool;
 
 pub use self::apply::{Applied, ApplyError, ApplyResult, DIGEST_REFRESH_ACTION};
 use super::model::EligibilityClass;
 use crate::db::repo::services::Service;
-use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin};
+use crate::dispatcher::{DispatchError, Dispatcher, Options, Origin, StopReason};
 use crate::eventbus::Bus;
-use crate::image::check::{CheckError, CheckResult, Engine, ReleaseSummary, TargetCheck};
+use crate::image::check::{
+    CheckError, CheckResult, Engine, ReleaseSummary, SweepStops, TargetCheck, Unchecked,
+};
 use crate::image::checkmodel::{
     CheckTarget, FAILURE_CLASS_DIGEST_ONLY_PINNED, STATE_AUTH_FAILED, STATE_FORBIDDEN,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED,
@@ -59,11 +62,13 @@ pub trait Checker: Send + Sync {
     fn check<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
     /// A service's check with the policy gates bypassed (`CheckForce`).
     fn check_force<'call>(&'call self, service: &'call Service) -> BoxFuture<'call, TargetCheck>;
-    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`).
+    /// Targets of any kind as one sweep, one answer per target in order (`CheckTargets`), ended
+    /// by `stops`: a target with no answer says why.
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-    ) -> BoxFuture<'call, Vec<TargetCheck>>;
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>>;
     /// Re-resolves a target after a refresh, keeping the last good check for any platform the
     /// registry fails for (`RecheckImage`).
     fn recheck_image<'call>(
@@ -84,8 +89,9 @@ impl Checker for Engine {
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-    ) -> BoxFuture<'call, Vec<TargetCheck>> {
-        Box::pin(Engine::check_targets(self, targets))
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>> {
+        Box::pin(Engine::check_targets_until(self, targets, stops))
     }
 
     fn recheck_image<'call>(
@@ -105,6 +111,28 @@ pub trait Dispatch: Send + Sync {
         origin: Origin<'call>,
         options: Options,
     ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>>;
+
+    /// [`Dispatch::run`], given up once `cancel` fires (Go's dispatch on a cancelled context):
+    /// [`DispatchError::NotSent`] when nothing was sent, [`DispatchError::Canceled`] once the
+    /// request has left, whose operation goes on settling. A stand-in without a send of its own
+    /// to watch stops waiting as soon as `cancel` fires.
+    fn run_until<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+        cancel: &'call CancellationToken,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        Box::pin(async move {
+            if cancel.is_cancelled() {
+                return Err(DispatchError::NotSent);
+            }
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
+                answer = self.run(origin, options) => answer,
+            }
+        })
+    }
 }
 
 impl Dispatch for Dispatcher {
@@ -114,6 +142,23 @@ impl Dispatch for Dispatcher {
         options: Options,
     ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
         Box::pin(Dispatcher::run(self, origin, options))
+    }
+
+    fn run_until<'call>(
+        &'call self,
+        origin: Origin<'call>,
+        options: Options,
+        cancel: &'call CancellationToken,
+    ) -> BoxFuture<'call, Result<ActionResultPayload, DispatchError>> {
+        Box::pin(async move {
+            // Cancelled before the dispatch: nothing is sent.
+            if cancel.is_cancelled() {
+                return Err(DispatchError::NotSent);
+            }
+            // The lease is taken whatever `cancel` does meanwhile, so the operation, not a race
+            // with the cancellation, says whether its request left.
+            self.begin(origin, options).await?.wait_until(cancel).await
+        })
     }
 }
 
@@ -260,27 +305,30 @@ pub async fn evaluate(
 }
 
 /// Targets that are not Swarm services, checked as one sweep and classified as a service is,
-/// without override (`Refresher.EvaluateImages`): one answer per target, in order.
+/// without override (`Refresher.EvaluateImages`): one answer per target, in order, or why the
+/// shutdown left it unchecked.
 pub async fn evaluate_images(
     checker: &dyn Checker,
     targets: &[CheckTarget],
-) -> Vec<Result<Evaluation, EvaluateError>> {
-    let checks = checker.check_targets(targets).await;
+    stops: SweepStops<'_>,
+) -> Vec<Result<Result<Evaluation, EvaluateError>, Unchecked>> {
+    let checks = checker.check_targets(targets, stops).await;
     checks
         .into_iter()
         .zip(targets)
         .map(|(answer, target)| {
+            let answer = answer?;
             if let Some(source) = answer.error {
-                return Err(EvaluateError {
+                return Ok(Err(EvaluateError {
                     image_ref: target.image_ref.clone(),
                     source,
-                });
+                }));
             }
             let class = classify_check(&answer.result, false);
-            Ok(Evaluation {
+            Ok(Ok(Evaluation {
                 check: answer.result,
                 class,
-            })
+            }))
         })
         .collect()
 }

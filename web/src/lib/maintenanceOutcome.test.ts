@@ -19,7 +19,12 @@
 
 import { describe, expect, it } from 'vitest'
 import type { JobTargetNode } from '@/api/maintenance'
-import { allTargetNodesUnreachable, unreachableTargetNodes } from './maintenanceOutcome'
+import {
+  allTargetNodesUnreachable,
+  runStatusToOutcome,
+  targetResultToOutcome,
+  unreachableTargetNodes,
+} from './maintenanceOutcome'
 
 const online: JobTargetNode = { nodeId: 'n1', hostname: 'castor', agentState: 'online' }
 const offline: JobTargetNode = { nodeId: 'n2', hostname: 'helios', agentState: 'offline' }
@@ -43,5 +48,16 @@ describe('target node reachability', () => {
   it('reads an empty target list as not blocked', () => {
     expect(allTargetNodesUnreachable({ type: 'prune', targetNodes: [] })).toBe(false)
     expect(unreachableTargetNodes(undefined)).toEqual([])
+  })
+})
+
+describe('maintenance outcomes of a run the shutdown cut short', () => {
+  it('shows an interrupted run as its own outcome', () => {
+    expect(runStatusToOutcome('interrupted')).toBe('interrupted')
+  })
+
+  it('names a target never sent and one left unanswered as themselves', () => {
+    expect(targetResultToOutcome('not_started')).toBe('notStarted')
+    expect(targetResultToOutcome('unresolved')).toBe('unresolved')
   })
 })

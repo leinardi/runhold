@@ -443,9 +443,16 @@ async fn read_only_action_ignores_lease_and_quarantine() {
     .await
     .expect("the quarantine is seeded");
     assert!(claimed, "the seeded intent is claimed");
-    action_lifecycle::acquire_action_intent(db, &intent("op-holding-lease"))
-        .await
-        .expect("the in-flight intent is seeded");
+    // Seeded directly: a lease is no longer granted on a quarantined target, and this test needs
+    // both at once to show a read ignores them.
+    sqlx::query(
+        "INSERT INTO action_intents (operation_id, trigger, actor, target_type, target_id, \
+         action, started_at) VALUES ('op-holding-lease', 'manual', 'roberto', 'node', \
+         'node-previewed', 'node.prune', '2026-01-01T00:00:00Z')",
+    )
+    .execute(db)
+    .await
+    .expect("the in-flight intent is seeded");
     let _replied = reply_with(client, answer_with(ActionStatus::Success));
     let mut options = harness.options(
         ActionType::NodePrune,
@@ -659,7 +666,12 @@ async fn the_startup_sweep_settles_every_intent() {
             .is_some(),
         "the periodic sweep leaves a fresh intent"
     );
-    harness.dispatcher.sweep_all_intents(now()).await;
+    let held = harness
+        .dispatcher
+        .sweep_startup(now())
+        .await
+        .expect("the listing");
+    assert!(held.is_empty(), "a restart is never held");
     let row = require_row(db, TargetType::Container, "ctr-crashed").await;
     assert_eq!(row.result, "indeterminate");
     assert_eq!(row.operation_id, "op-before-crash");
@@ -674,4 +686,32 @@ async fn the_startup_sweep_settles_every_intent() {
             .is_none(),
         "the lease is released"
     );
+}
+/// A digest refresh's parameters ride on the intent the lease writes, so they exist for as long
+/// as the operation is unsettled.
+#[tokio::test]
+async fn the_lease_stores_a_digest_refresh_s_params() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    let mut options = harness.options(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-params",
+        Duration::from_millis(300),
+    );
+    let params = action_lifecycle::IntentParams {
+        digest: "sha256:new".to_owned(),
+        expected_ref: "docker.io/library/nginx:latest".to_owned(),
+    };
+    options.intent_params = Some(params.clone());
+    let pending = {
+        let dispatcher = harness.dispatcher.clone();
+        tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
+    };
+    wait_for_intent(harness.db(), TargetType::Service, "svc-params").await;
+    let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
+        .await
+        .expect("the lease");
+    assert_eq!(intent.params, Some(params));
+    let _ = pending.await.expect("the dispatch ends");
 }

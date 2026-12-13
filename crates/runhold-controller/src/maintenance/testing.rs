@@ -33,7 +33,9 @@ use crate::db::repo::services::Service;
 use crate::dispatcher::{Caller, DispatchError, Options, Origin};
 
 pub(crate) mod compose;
-use crate::image::check::{CheckError, CheckResult, ReleaseSummary, TargetCheck};
+use crate::image::check::{
+    CheckError, CheckResult, ReleaseSummary, SweepStops, TargetCheck, Unchecked,
+};
 use crate::image::checkmodel::{CheckTarget, STATE_CURRENT};
 
 /// A checker answering from a table keyed by target ID; an unknown target is current
@@ -54,6 +56,11 @@ pub(crate) struct FakeChecker {
     pub image_checks: Mutex<Vec<CheckTarget>>,
     /// The targets re-checked after a refresh, in order (`rechecks`).
     pub rechecks: Mutex<Vec<CheckTarget>>,
+    /// The runner whose shutdown begins once the sweep's first check has started: a shutdown
+    /// arriving mid-sweep. Taken when used, so the cycle through the runner's checker ends.
+    pub shutdown_on_first_check: Mutex<Option<super::runner::Runner>>,
+    /// Every check is still waiting on the registry when the shutdown's cutoff ends it.
+    pub cut_off: bool,
 }
 
 impl FakeChecker {
@@ -102,17 +109,33 @@ impl Checker for FakeChecker {
     fn check_targets<'call>(
         &'call self,
         targets: &'call [CheckTarget],
-    ) -> BoxFuture<'call, Vec<TargetCheck>> {
+        stops: SweepStops<'call>,
+    ) -> BoxFuture<'call, Vec<Result<TargetCheck, Unchecked>>> {
         Box::pin(async move {
             let mut asked = self.image_checks.lock().expect("lock poisoned");
             targets
                 .iter()
                 .map(|target| {
+                    // As the engine does: a check starts only while the shutdown has not begun.
+                    if stops.admission.is_cancelled() {
+                        return Err(Unchecked::NotStarted);
+                    }
+                    if self.cut_off {
+                        return Err(Unchecked::Cut);
+                    }
                     asked.push(target.clone());
-                    TargetCheck {
+                    if let Some(runner) = self
+                        .shutdown_on_first_check
+                        .lock()
+                        .expect("lock poisoned")
+                        .take()
+                    {
+                        runner.begin_shutdown();
+                    }
+                    Ok(TargetCheck {
                         result: self.by_id.get(&target.id).cloned().unwrap_or_else(current),
                         error: self.target_errors.get(&target.id).cloned(),
-                    }
+                    })
                 })
                 .collect()
         })
@@ -348,6 +371,8 @@ pub(crate) struct Sent {
     pub read_only: bool,
     /// The caller of a dispatch that started its own operation.
     pub caller: Option<Caller>,
+    /// What it asked the intent to keep.
+    pub intent_params: Option<crate::db::repo::action_lifecycle::IntentParams>,
     /// The outcome its `outcome_fn` read from the answer, as text.
     pub outcome: Option<Result<Option<crate::audit::Outcome>, String>>,
 }
@@ -360,6 +385,8 @@ pub(crate) type Answer =
 pub(crate) struct FakeDispatch {
     answer: Answer,
     sent: Mutex<Vec<Sent>>,
+    /// Never answers: an agent that went quiet.
+    hang: bool,
 }
 
 impl std::fmt::Debug for FakeDispatch {
@@ -378,6 +405,15 @@ impl FakeDispatch {
         Self {
             answer: Box::new(answer),
             sent: Mutex::new(Vec::new()),
+            hang: false,
+        }
+    }
+
+    /// A dispatcher recording every dispatch and answering none.
+    pub fn hanging() -> Self {
+        Self {
+            hang: true,
+            ..Self::succeeding()
         }
     }
 
@@ -409,12 +445,16 @@ impl Dispatch for FakeDispatch {
             target_id: options.target_id.clone(),
             params: options.params.clone(),
             read_only: options.read_only,
+            intent_params: options.intent_params.clone(),
             caller: match origin {
                 Origin::Caller(caller) => Some(caller),
                 Origin::Within(_) => None,
             },
             outcome,
         });
+        if self.hang {
+            return Box::pin(std::future::pending());
+        }
         Box::pin(std::future::ready(answer))
     }
 }

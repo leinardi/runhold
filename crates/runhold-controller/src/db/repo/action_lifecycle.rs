@@ -24,6 +24,7 @@
 //! transaction that settles both, and the quarantine list and the acknowledgement's delete.
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::audit_events::{self, NewAuditEvent};
@@ -57,6 +58,50 @@ pub struct ActionIntent {
     pub run_id: Option<String>,
     /// When it started; stored to the second.
     pub started_at: Timestamp,
+    /// What a Swarm digest refresh asked for; `None` for every other action and for an intent
+    /// written before the column.
+    pub params: Option<IntentParams>,
+}
+
+/// What a Swarm digest refresh asked for, kept with its lease (migration 0005), so a restart
+/// that loses the agent's answer can confirm the refresh from the service's observed spec. An
+/// allowlist: a digest and a reference, never a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntentParams {
+    /// The digest the refresh re-pins.
+    pub digest: String,
+    /// The service's spec reference at dispatch, normalized without its digest
+    /// ([`runhold_protocol::image::base_ref_of`]).
+    pub expected_ref: String,
+}
+
+impl IntentParams {
+    /// The stored column.
+    #[must_use]
+    pub fn to_column(&self) -> String {
+        serde_json::json!({
+            "digest": self.digest,
+            "expected_ref": self.expected_ref,
+        })
+        .to_string()
+    }
+
+    /// A stored column read back. One that does not parse reads as absent, which settles the
+    /// intent as an intent without parameters would be: quarantined, the safe side.
+    #[must_use]
+    pub fn from_column(column: Option<&str>) -> Option<Self> {
+        let text = column?;
+        match serde_json::from_str::<Self>(text) {
+            Ok(params) if !params.digest.is_empty() && !params.expected_ref.is_empty() => {
+                Some(params)
+            }
+            Ok(_) => None,
+            Err(error) => {
+                tracing::warn!(err = %error, "action intent params do not parse; read as absent");
+                None
+            }
+        }
+    }
 }
 
 /// A target blocked from dispatch until an operator acknowledges it (`db.ActionQuarantine`).
@@ -80,6 +125,9 @@ pub enum AcquireError {
     /// Another operation already holds the target's lease (`ErrTargetBusy`).
     #[error("target already has an action in flight")]
     Busy,
+    /// The target is quarantined (`ErrTargetQuarantined`).
+    #[error("target is quarantined pending acknowledgement")]
+    Quarantined,
     /// The insert failed otherwise.
     #[error("acquire action intent for {target_type}/{target_id}: {source}")]
     Query {
@@ -139,6 +187,15 @@ pub enum SettleError {
         #[source]
         source: sqlx::Error,
     },
+    /// The history row could not be recorded.
+    #[error("record refresh history for {target_id}: {source}")]
+    History {
+        /// The target.
+        target_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
     /// The transaction could not commit.
     #[error("commit settle transaction: {0}")]
     Commit(#[source] sqlx::Error),
@@ -156,11 +213,18 @@ pub async fn acquire_action_intent(
     intent: &ActionIntent,
 ) -> Result<(), AcquireError> {
     let started_at = stamp::rfc3339(intent.started_at);
+    let params = intent.params.as_ref().map(IntentParams::to_column);
+    // The quarantine is checked by the insert itself: a quarantine committed between a caller's
+    // earlier read and this lease (the startup recovery settling an older intent, say) still
+    // refuses it.
     let inserted = sqlx::query!(
         "INSERT INTO action_intents (
              operation_id, trigger, actor, target_type, target_id, target_name, node_id,
-             action, prev_state, run_id, started_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             action, prev_state, run_id, started_at, params
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE NOT EXISTS (
+             SELECT 1 FROM action_quarantines WHERE target_type = ? AND target_id = ?
+         )",
         intent.operation_id,
         intent.trigger,
         intent.actor,
@@ -172,10 +236,14 @@ pub async fn acquire_action_intent(
         intent.prev_state,
         intent.run_id,
         started_at,
+        params,
+        intent.target_type,
+        intent.target_id,
     )
     .execute(db)
     .await;
     match inserted {
+        Ok(done) if done.rows_affected() == 0 => Err(AcquireError::Quarantined),
         Ok(_) => Ok(()),
         Err(sqlx::Error::Database(database)) if database.is_unique_violation() => {
             Err(AcquireError::Busy)
@@ -200,7 +268,7 @@ pub async fn get_action_intent_by_target(
 ) -> Result<Option<ActionIntent>, LifecycleError> {
     let row = sqlx::query!(
         r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
-                  target_name, node_id, action, prev_state, run_id, started_at
+                  target_name, node_id, action, prev_state, run_id, started_at, params
            FROM action_intents
            WHERE target_type = ? AND target_id = ?"#,
         target_type,
@@ -223,7 +291,46 @@ pub async fn get_action_intent_by_target(
         prev_state: row.prev_state,
         run_id: row.run_id,
         started_at: stamp::parse(&row.started_at)?,
+        params: IntentParams::from_column(row.params.as_deref()),
     }))
+}
+
+/// Every intent, oldest first: the startup sweep's input. Before the listener opens, every intent
+/// belongs to the previous process, whatever its stamp says: one started in the same second, or
+/// before a backward clock step, is still the previous process's.
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or a stored stamp does not parse.
+pub async fn list_action_intents(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<ActionIntent>, LifecycleError> {
+    let rows = sqlx::query!(
+        r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
+                  target_name, node_id, action, prev_state, run_id, started_at, params
+           FROM action_intents
+           ORDER BY started_at ASC"#,
+    )
+    .fetch_all(db)
+    .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(ActionIntent {
+                operation_id: row.operation_id,
+                trigger: row.trigger,
+                actor: row.actor,
+                target_type: row.target_type,
+                target_id: row.target_id,
+                target_name: row.target_name,
+                node_id: row.node_id,
+                action: row.action,
+                prev_state: row.prev_state,
+                run_id: row.run_id,
+                started_at: stamp::parse(&row.started_at)?,
+                params: IntentParams::from_column(row.params.as_deref()),
+            })
+        })
+        .collect()
 }
 
 /// The intents started before `before`, oldest first: the sweep's input
@@ -239,7 +346,7 @@ pub async fn list_expired_action_intents(
     let before = stamp::rfc3339(before);
     let rows = sqlx::query!(
         r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
-                  target_name, node_id, action, prev_state, run_id, started_at
+                  target_name, node_id, action, prev_state, run_id, started_at, params
            FROM action_intents
            WHERE started_at < ?
            ORDER BY started_at ASC"#,
@@ -261,6 +368,7 @@ pub async fn list_expired_action_intents(
                 prev_state: row.prev_state,
                 run_id: row.run_id,
                 started_at: stamp::parse(&row.started_at)?,
+                params: IntentParams::from_column(row.params.as_deref()),
             })
         })
         .collect()
@@ -314,6 +422,22 @@ pub async fn settle_action(
     event: &NewAuditEvent<'_>,
     quarantine: Option<&ActionQuarantine>,
 ) -> Result<bool, SettleError> {
+    settle_action_with(db, event, quarantine, None).await
+}
+
+/// [`settle_action`] that also records `history` in the same transaction: a refresh confirmed
+/// after a restart keeps its history row exactly when its settlement commits, and a failed history
+/// insert leaves the intent for a retry.
+///
+/// # Errors
+///
+/// [`SettleError`] naming the step that failed; the transaction is rolled back.
+pub async fn settle_action_with(
+    db: &SqlitePool,
+    event: &NewAuditEvent<'_>,
+    quarantine: Option<&ActionQuarantine>,
+    history: Option<&super::image_update_history::ImageUpdateHistory>,
+) -> Result<bool, SettleError> {
     let mut transaction = db.begin().await.map_err(SettleError::Begin)?;
     let claimed = sqlx::query!(
         "DELETE FROM action_intents WHERE operation_id = ?",
@@ -343,6 +467,14 @@ pub async fn settle_action(
             .map_err(|source| SettleError::Quarantine {
                 target_type: quarantine.target_type.clone(),
                 target_id: quarantine.target_id.clone(),
+                source,
+            })?;
+    }
+    if let Some(history) = history {
+        super::image_update_history::insert_image_update_run(&mut *transaction, history)
+            .await
+            .map_err(|source| SettleError::History {
+                target_id: history.target_id.clone(),
                 source,
             })?;
     }
@@ -377,6 +509,26 @@ pub async fn list_action_quarantines(
             })
         })
         .collect()
+}
+
+/// Drops the requested digest from an intent whose request was never sent, so startup
+/// reconciliation does not take it for a refresh that may have landed: without it, the next start
+/// settles the intent as before, as orphaned. Reports whether the intent was there.
+///
+/// # Errors
+///
+/// The update's failure.
+pub async fn forget_intent_params(
+    db: impl SqliteExecutor<'_>,
+    operation_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
+        "UPDATE action_intents SET params = NULL WHERE operation_id = ?",
+        operation_id,
+    )
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Clears a target's block (`DeleteActionQuarantine`), reporting whether one existed. Only an

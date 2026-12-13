@@ -49,6 +49,9 @@ mod tests;
 /// targets nobody else is refreshing.
 pub(crate) const SELF_WAIT: Duration = Duration::from_mins(5);
 
+/// Why a gate the shutdown ended did not pass; the Runhold lines after it read not started.
+const GATE_CUT: &str = "the controller stopped before the proof arrived";
+
 /// How often the gate looks again while it waits.
 const GATE_POLL: Duration = Duration::from_secs(2);
 
@@ -67,6 +70,8 @@ pub(super) enum BaselineError {
     Unsettled,
     #[error("the run was cancelled")]
     Cancelled,
+    #[error("{GATE_CUT}")]
+    Cut,
 }
 
 /// What an agent service looked like just before its refresh.
@@ -296,6 +301,16 @@ impl Runner {
             if run.options.cancel.is_cancelled() {
                 break;
             }
+            // The shutdown began: nothing more of Runhold's is refreshed, whatever a gate said.
+            if self.is_draining() {
+                if *selected {
+                    let mut line =
+                        TargetResult::new(&TargetRef::service(service), &service.image_ref);
+                    line.old_digest = service.image_digest.clone().unwrap_or_default();
+                    results.push(super::drain::not_started(line));
+                }
+                continue;
+            }
             if let Some(reason) = &blocked {
                 if *selected {
                     results.push(self.blocked_line(run, service, reason).await);
@@ -428,6 +443,7 @@ impl Runner {
             };
             tokio::select! {
                 () = run.options.cancel.cancelled() => return Err(BaselineError::Cancelled),
+                () = self.cut() => return Err(BaselineError::Cut),
                 () = tokio::time::sleep(pause) => {}
             }
         };
@@ -481,6 +497,7 @@ impl Runner {
             }
             tokio::select! {
                 () = run.options.cancel.cancelled() => return Err("the run was cancelled".to_owned()),
+                () = self.cut() => return Err(GATE_CUT.to_owned()),
                 () = tokio::time::sleep(GATE_POLL) => {}
             }
         }

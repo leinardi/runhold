@@ -22,7 +22,9 @@ import { elapsedClock } from '@/lib/duration'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
 // icon+label always, never color alone (docs/features/ui/maintenance.md).
-export type Outcome = 'ok' | 'warn' | 'skip' | 'fail' | 'would'
+// A run the controller's shutdown cut short, and its targets never sent or left unanswered, each
+// named as itself (docs/features/ui/maintenance.md, Interrupted and resumed runs).
+export type Outcome = 'ok' | 'warn' | 'skip' | 'fail' | 'would' | 'interrupted' | 'notStarted' | 'unresolved'
 
 /**
  * Whether Run now asks first. A refresh or a prune changes nodes, so it confirms; a scan reads
@@ -40,6 +42,7 @@ export function runStatusToOutcome(status: Exclude<MaintenanceRun['status'], 'ru
     case 'partial': return 'warn'
     case 'skipped': return 'skip'
     case 'failed': return 'fail'
+    case 'interrupted': return 'interrupted'
   }
 }
 
@@ -52,6 +55,8 @@ export function targetResultToOutcome(result: TargetResult['result']): Outcome {
     case 'would_prune': return 'would'
     case 'skipped': return 'skip'
     case 'failed': return 'fail'
+    case 'not_started': return 'notStarted'
+    case 'unresolved': return 'unresolved'
   }
 }
 

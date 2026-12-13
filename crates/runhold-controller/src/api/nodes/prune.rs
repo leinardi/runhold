@@ -130,7 +130,7 @@ impl Handler {
 }
 
 /// A node prune's refusal (`writeNodePruneError`).
-fn node_prune_error(error: &NodePruneError) -> Response {
+pub(super) fn node_prune_error(error: &NodePruneError) -> Response {
     match error {
         NodePruneError::NodeNotFound(_) => common::not_found(),
         // No policy to apply: a 404 on the node would be a lie about the node.
@@ -144,6 +144,7 @@ fn node_prune_error(error: &NodePruneError) -> Response {
             "agent_offline",
             "the node's agent is offline, so a prune cannot be dispatched to it",
         ),
+        NodePruneError::Run(RunError::ShuttingDown) => common::shutting_down(),
         NodePruneError::Run(RunError::Locked(_)) => common::error(
             StatusCode::CONFLICT,
             "job_locked",

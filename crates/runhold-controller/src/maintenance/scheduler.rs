@@ -108,6 +108,9 @@ pub struct Scheduler {
     entries: Mutex<HashMap<String, Entry>>,
     jitters: Mutex<HashMap<String, Duration>>,
     cancel: CancellationToken,
+    /// The token the scheduled runs carry: the shutdown cuts them off through the runner and the
+    /// dispatcher instead, so this ends only a run still going when the stop's deadline passes.
+    runs: CancellationToken,
     tasks: TaskTracker,
 }
 
@@ -140,6 +143,7 @@ impl Scheduler {
             entries: Mutex::new(HashMap::new()),
             jitters: Mutex::new(HashMap::new()),
             cancel: CancellationToken::new(),
+            runs: CancellationToken::new(),
             tasks: TaskTracker::new(),
         }
     }
@@ -248,8 +252,9 @@ impl Scheduler {
                 trigger: Trigger::Schedule,
                 run_id: String::new(),
             },
-            // Shutdown cancels the run in flight, as Go's scheduler context does.
-            cancel: self.cancel.clone(),
+            // Not the scheduler's own token: the shutdown lets a run in flight finish what it can
+            // and store its report (maintenance.md §10.14) before anything cancels it.
+            cancel: self.runs.clone(),
         };
         match self.runner.run(job_name, options).await {
             Ok(_) | Err(RunError::Locked(_)) => {}
@@ -264,11 +269,35 @@ impl Scheduler {
     ///
     /// [`StopError`] when a run was still going at `deadline`.
     pub async fn stop(&self, deadline: Instant) -> Result<(), StopError> {
+        self.stop_admitting();
+        self.wait(deadline).await
+    }
+
+    /// Stops every entry, so no further run starts; a run in flight goes on.
+    pub fn stop_admitting(&self) {
         self.cancel.cancel();
         self.tasks.close();
+    }
+
+    /// Waits for the runs in flight up to `deadline`, then cancels any still going.
+    ///
+    /// # Errors
+    ///
+    /// [`StopError`] when a run was still going at `deadline`.
+    pub async fn wait(&self, deadline: Instant) -> Result<(), StopError> {
+        let waited = tokio::time::timeout_at(deadline, self.tasks.wait()).await;
+        if waited.is_err() {
+            self.runs.cancel();
+        }
+        waited.map_err(|_| StopError)
+    }
+
+    /// Waits for the runs in flight up to `deadline`, cancelling nothing; whether they all
+    /// ended.
+    pub async fn settle(&self, deadline: Instant) -> bool {
         tokio::time::timeout_at(deadline, self.tasks.wait())
             .await
-            .map_err(|_| StopError)
+            .is_ok()
     }
 
     /// A job's next fire time (`NextRun`): `None` for a job with no entry (unknown or disabled),

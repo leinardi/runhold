@@ -111,6 +111,13 @@ impl Fake {
 }
 
 impl Target for Fake {
+    fn close_maintenance_admission(&self) {
+        self.steps
+            .lock()
+            .expect("lock")
+            .push(("maintenance_admission", Duration::ZERO));
+    }
+
     async fn stop_terminal(&self, deadline: Instant) {
         self.record("terminal", deadline);
     }
@@ -137,6 +144,13 @@ impl Target for Fake {
             .push(("close_admission", Duration::ZERO));
     }
 
+    fn hand_off_operations(&self) {
+        self.steps
+            .lock()
+            .expect("lock")
+            .push(("hand_off", Duration::ZERO));
+    }
+
     fn drain_agent_sessions(
         &self,
         deadline: Instant,
@@ -159,12 +173,14 @@ impl Target for Fake {
     }
 }
 
-const ORDER: [&str; 8] = [
+const ORDER: [&str; 10] = [
+    "maintenance_admission",
     "terminal",
     "maintenance",
     "notifications",
     "http",
     "close_admission",
+    "hand_off",
     "drain",
     "wait",
     "auditor",

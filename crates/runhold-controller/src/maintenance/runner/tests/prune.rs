@@ -551,6 +551,59 @@ async fn a_node_prune_is_a_prune_job_run() {
     assert_eq!(param(&dispatch, "node-1", "dry_run"), "false");
 }
 
+/// A node prune is among the active runs while its dispatch waits, so the shutdown's cutoff
+/// decides that dispatch and the drain waits for its report, as for a scheduled prune.
+#[tokio::test]
+async fn a_node_prune_is_an_active_run_while_it_dispatches() {
+    let db = memory().await;
+    seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    let slot: Arc<std::sync::Mutex<Option<Runner>>> = Arc::default();
+    let seen: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let dispatch = {
+        let slot = Arc::clone(&slot);
+        let seen = Arc::clone(&seen);
+        Arc::new(FakeDispatch::answering(move |_| {
+            let runner = slot.lock().expect("lock").clone().expect("the runner");
+            seen.lock().expect("lock").extend(runner.active_run_ids());
+            Ok(success(None))
+        }))
+    };
+    let runner = default_prune_runner(&db, dispatch);
+    *slot.lock().expect("lock") = Some(runner.clone());
+    let report = runner
+        .run_node_prune("node-1", options(Trigger::Manual, false, true, false))
+        .await
+        .expect("the node prune");
+    wait_for_run(&db, &report.run_id).await;
+    assert_eq!(
+        *seen.lock().expect("lock"),
+        std::slice::from_ref(&report.run_id)
+    );
+}
+
+/// A preview leases nothing, so no dispatcher gate ends its wait: the shutdown's cutoff does, and
+/// the run stores its report as interrupted instead of waiting for an agent that went quiet.
+#[tokio::test]
+async fn the_cutoff_ends_a_node_prune_preview() {
+    let db = memory().await;
+    seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    let dispatch = Arc::new(FakeDispatch::hanging());
+    let runner = default_prune_runner(&db, Arc::clone(&dispatch));
+    let report = runner
+        .run_node_prune("node-1", options(Trigger::Manual, true, true, false))
+        .await
+        .expect("the node prune");
+    crate::hub::testing::wait_for(Duration::from_secs(3), "the preview to be sent", || {
+        !dispatch.sent().is_empty()
+    })
+    .await;
+    runner.begin_shutdown();
+    runner.cut_off();
+    let run = wait_for_run(&db, &report.run_id).await;
+    assert_eq!(run.status, crate::maintenance::report::STATUS_INTERRUPTED);
+    assert!(dispatch.sent()[0].read_only, "a preview");
+}
+
 /// Go: `TestRunner_RunNodePrune_OfflineAgentIsRefused`
 #[tokio::test]
 async fn a_node_prune_refuses_an_offline_agent() {
@@ -639,4 +692,41 @@ async fn a_node_prune_honours_the_job_s_dry_run() {
     assert!(report.dry_run);
     assert!(wait_for_run(&db, &report.run_id).await.dry_run);
     assert_eq!(param(&dispatch, "node-1", "dry_run"), "true");
+}
+
+/// The shutdown begins while the first node prunes, whose dispatch the cutoff abandons: no
+/// further node is pruned, and the run ends `interrupted` with the cut line unresolved.
+#[tokio::test]
+async fn a_prune_run_the_shutdown_cuts_starts_no_further_node() {
+    let db = memory().await;
+    seed_node(&db, "node-1", Some(("agent-1", "online")), None).await;
+    seed_node(&db, "node-2", Some(("agent-2", "online")), None).await;
+    let slot: Arc<std::sync::Mutex<Option<Runner>>> = Arc::default();
+    let seen = Arc::clone(&slot);
+    let dispatch = Arc::new(FakeDispatch::answering(move |options| {
+        let runner = seen.lock().expect("lock").clone().expect("the runner");
+        runner.begin_shutdown();
+        Err(crate::dispatcher::DispatchError::Abandoned {
+            operation_id: format!("op-{}", options.target_id),
+        })
+    }));
+    let runner = default_prune_runner(&db, Arc::clone(&dispatch));
+    *slot.lock().expect("lock") = Some(runner.clone());
+    let report = runner
+        .run(
+            JOB_NAME_PRUNE,
+            options(Trigger::Schedule, false, true, false),
+        )
+        .await
+        .expect("the run");
+    assert_eq!(dispatch.sent().len(), 1, "one node was pruned");
+    let mut results: Vec<&str> = report
+        .targets
+        .iter()
+        .map(|line| line.result.as_str())
+        .collect();
+    results.sort_unstable();
+    assert_eq!(results, ["not_started", "unresolved"]);
+    assert_eq!(report.status, "interrupted");
+    assert_eq!((report.summary.failed, report.summary.skipped), (1, 1));
 }

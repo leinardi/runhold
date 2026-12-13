@@ -49,6 +49,7 @@ impl InventoryReadiness for AlwaysFresh {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: 2,
         })
     }
@@ -402,6 +403,7 @@ impl InventoryReadiness for Moving {
         Some(InventoryMark {
             session_id: format!("session-{}", n.saturating_sub(1)),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: 2,
         })
     }
@@ -456,6 +458,7 @@ impl InventoryReadiness for Advancing {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
+            services: Arc::default(),
             seq: n.max(1) + 1,
         })
     }
@@ -652,12 +655,14 @@ impl InventoryReadiness for ReplacedOnce {
                     "t-gone".to_owned(),
                     "node-1".to_owned(),
                 )])),
+                services: Arc::default(),
                 seq: 2,
             }
         } else {
             InventoryMark {
                 session_id: "session-1".to_owned(),
                 tasks: Arc::new(listed()),
+                services: Arc::default(),
                 seq: 3,
             }
         })
@@ -719,6 +724,11 @@ async fn a_listed_task_runs_where_the_listing_says() {
         .await
         .expect("make the agent service global");
     crate::maintenance::testing::seed_node(&db, "node-2", None, None).await;
+    // Not ready: with the row's node read in both places, the expected set would be empty.
+    sqlx::query("UPDATE nodes SET status = 'down' WHERE node_id = 'node-2'")
+        .execute(&db)
+        .await
+        .expect("take the row's node down");
     sqlx::query("UPDATE tasks SET node_id = 'node-2' WHERE task_id = 't-agent'")
         .execute(&db)
         .await
@@ -813,4 +823,102 @@ async fn a_listed_task_counts_whoever_wrote_its_row_last() {
         .find(|line| line.target_id == "runhold_controller")
         .expect("the controller's line");
     assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
+/// A readiness signal that says when it is first read. Settled, it holds one steady mark that is
+/// never fresh, so the baseline is read and the gate waits for proof; unsettled, a write is always
+/// under way, so the baseline itself waits.
+struct Looked {
+    read: tokio::sync::Notify,
+    settled: bool,
+}
+
+impl InventoryReadiness for Looked {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        self.read.notify_one();
+        Some(InventoryMark {
+            session_id: "session-1".to_owned(),
+            tasks: Arc::new(listed()),
+            services: Arc::default(),
+            seq: 0,
+        })
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        0
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        self.settled.then_some(0)
+    }
+}
+
+/// The shutdown finds a run waiting in an agent gate that has no proof yet: the drain ends the
+/// wait, the controller is not started, and the run stores an `interrupted` report within the
+/// reserve rather than waiting out the gate.
+#[tokio::test]
+async fn the_drain_ends_a_gate_still_waiting() {
+    drain_ends_the_wait(true).await;
+}
+
+/// The same for a run still waiting for a settled inventory to read its baseline from.
+#[tokio::test]
+async fn the_drain_ends_a_baseline_still_waiting() {
+    drain_ends_the_wait(false).await;
+}
+
+/// Drains a run that waits in its agent gate (`settled`) or for its baseline, and checks that the
+/// wait ends within the budget and the controller reads not started.
+async fn drain_ends_the_wait(settled: bool) {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let looked = Arc::new(Looked {
+        read: tokio::sync::Notify::new(),
+        settled,
+    });
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::new(FakeDispatch::succeeding()),
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::clone(&looked) as Arc<dyn InventoryReadiness>);
+    let runner = Runner::new(parts);
+    let started = runner
+        .run_async(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run starts");
+    looked.read.notified().await;
+    let cutoff = super::drain::Cutoff {
+        parked: None,
+        runs: std::sync::Mutex::default(),
+    };
+    let budget = super::drain::QUICK;
+    let began = tokio::time::Instant::now();
+    crate::maintenance::runner::drain_maintenance(
+        &super::drain::idle_scheduler(&runner),
+        &runner,
+        &cutoff,
+        began + std::time::Duration::from_secs(10),
+        budget,
+    )
+    .await;
+    assert!(began.elapsed() < budget.in_flight + budget.report);
+    let row = ops_history::get_ops_run_by_run_id(&db, &started.run_id)
+        .await
+        .expect("a query")
+        .expect("the row");
+    assert_eq!(row.status, "interrupted");
+    let lines: serde_json::Value =
+        serde_json::from_str(row.detail_json.as_deref().expect("the lines")).expect("their JSON");
+    let controller = lines
+        .as_array()
+        .expect("an array")
+        .iter()
+        .find(|line| line["targetId"] == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller["result"], "not_started", "{controller}");
 }

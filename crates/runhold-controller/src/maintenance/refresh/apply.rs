@@ -32,9 +32,10 @@ use service_kit::tokio_util::sync::CancellationToken;
 
 use super::{Dispatch, Evaluation, Refresher};
 use crate::audit::{DigestChange, Outcome, TargetType};
+use crate::db::repo::action_lifecycle::IntentParams;
 use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
 use crate::db::repo::services::Service;
-use crate::dispatcher::{DispatchError, Options, Origin, StopReason};
+use crate::dispatcher::{DispatchError, Options, Origin};
 use crate::eventbus::{Event, EventType};
 use crate::maintenance::model::{
     DispatchRecord, OUTCOME_APPLIED, OUTCOME_SKIPPED, TargetRef, needs_attention,
@@ -85,6 +86,17 @@ pub struct Applied {
     pub error: Option<ApplyError>,
 }
 
+/// Whether `answer` leaves nothing to record now: never sent, or handed to the next start's
+/// reconciliation, which records what it finds.
+const fn unrecorded(answer: &Result<ActionResultPayload, DispatchError>) -> bool {
+    matches!(
+        answer,
+        Err(DispatchError::NotSent
+            | DispatchError::NotSentUnreleased { .. }
+            | DispatchError::HandedOff { .. })
+    )
+}
+
 /// `dispatch`'s answer, or `context canceled` once `cancel` fires (Go's dispatch on a cancelled
 /// context). Checked first, so a run cancelled before it dispatches sends nothing; a dispatch
 /// already sent goes on settling in the dispatcher's own operation, which a dropped wait never
@@ -95,11 +107,8 @@ pub(crate) async fn run_until(
     options: Options,
     cancel: &CancellationToken,
 ) -> Result<ActionResultPayload, DispatchError> {
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
-        answer = dispatch.run(origin, options) => answer,
-    }
+    // A request that never left answers NotSent, which records nothing as if it had timed out.
+    dispatch.run_until(origin, options, cancel).await
 }
 
 /// The fields of a service a refresh's audit row records (`buildRefreshPrevState`).
@@ -153,6 +162,12 @@ impl Refresher {
             target_name: service.name.clone(),
             prev_state: refresh_prev_state(service),
             params: BTreeMap::from([(PARAM_DIGEST.to_owned(), remote.clone())]),
+            // Kept with the lease, so a controller restart that loses the answer can still
+            // confirm the refresh from the service's spec (maintenance.md §10.14).
+            intent_params: Some(IntentParams {
+                digest: remote.clone(),
+                expected_ref: runhold_protocol::image::base_ref_of(service.spec_ref()),
+            }),
             // A Swarm refresh answers with a bare success, so what it did is what was asked: the
             // reference now resolves to the checked digest. The dispatcher discards it on a timeout
             // or a failure, where the move can no longer be claimed.
@@ -170,6 +185,9 @@ impl Refresher {
             )
         };
         let answer = run_until(self.inner.dispatch.as_ref(), origin, options, cancel).await;
+        // Never sent, or handed to the next start's reconciliation, which records what it finds:
+        // a row or an event now would report an outcome nobody knows yet.
+        let unrecorded = unrecorded(&answer);
         let outcome = outcome_of_dispatch(answer.as_ref());
         let attention = needs_attention(outcome);
         let failure_detail = if outcome == OUTCOME_APPLIED {
@@ -184,7 +202,9 @@ impl Refresher {
                     .unwrap_or_default(),
             }
         };
-        self.inner.metrics.record_digest_refresh(attention);
+        if !unrecorded {
+            self.inner.metrics.record_digest_refresh(attention);
+        }
         let failure_class = attention.then(|| {
             if evaluation.check.failure_class.is_empty() {
                 FAILURE_CLASS_REFRESH_ERROR.to_owned()
@@ -212,12 +232,14 @@ impl Refresher {
             started_at: started_at.as_second(),
             finished_at: Some(self.inner.clock.now().as_second()),
         };
-        if cancel.is_cancelled() {
-            tracing::warn!(service = %service.service_id, err = %StopReason::Canceled, "record refresh history");
-        } else if let Err(error) = insert_image_update_run(&self.inner.db, &row).await {
-            tracing::warn!(service = %service.service_id, err = %error, "record refresh history");
+        // Recorded even when the run was cancelled, once the refresh was sent: its history row is
+        // how the next run and an operator learn what it did.
+        if !unrecorded {
+            if let Err(error) = insert_image_update_run(&self.inner.db, &row).await {
+                tracing::warn!(service = %service.service_id, err = %error, "record refresh history");
+            }
+            self.publish_outcome(&target, &service.image_ref, outcome, actor);
         }
-        self.publish_outcome(&target, &service.image_ref, outcome, actor);
         let (result, error) = match answer {
             Ok(result) => (result, None),
             Err(source) => (

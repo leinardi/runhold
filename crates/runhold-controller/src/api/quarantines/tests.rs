@@ -212,6 +212,7 @@ pub(crate) async fn acknowledge_through_the_router_records_the_clearing() {
         prev_state: None,
         run_id: None,
         started_at: seeded_at,
+        params: None,
     };
     action_lifecycle::acquire_action_intent(&db, &intent)
         .await

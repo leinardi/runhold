@@ -38,7 +38,8 @@ use crate::dispatcher::{Caller, Origin};
 use crate::maintenance::model::{JOB_NAME_PRUNE, TargetRef};
 use crate::maintenance::prune::{NodePrunePlan, RESULT_PRUNED, RESULT_WOULD_PRUNE};
 use crate::maintenance::report::{
-    PrunePolicySummary, RESULT_FAILED, RESULT_SKIPPED, RunReport, RunSummary, TargetResult,
+    PrunePolicySummary, RESULT_FAILED, RESULT_NOT_STARTED, RESULT_SKIPPED, RESULT_UNRESOLVED,
+    RunReport, RunSummary, TargetResult,
 };
 use crate::maintenance::targets::filter_prune_targets;
 
@@ -127,6 +128,10 @@ impl Runner {
         cancel: &CancellationToken,
     ) -> TargetResult {
         let start = Instant::now();
+        // The controller is stopping: no further node is pruned.
+        if self.is_draining() {
+            return super::drain::not_started(prune_line(node, RESULT_SKIPPED, "", start));
+        }
         let Some(agent_id) = node.agent_id.as_deref() else {
             return prune_line(node, RESULT_FAILED, "no agent enrolled for node", start);
         };
@@ -141,10 +146,20 @@ impl Runner {
                 start,
             );
         }
-        self.inner
-            .pruner
-            .prune_until(origin, node, policy, dry_run, override_protect, cancel)
-            .await
+        let prune =
+            self.inner
+                .pruner
+                .prune_until(origin, node, policy, dry_run, override_protect, cancel);
+        if !dry_run {
+            // The dispatcher's cutoff decides a prune that mutates, through its gate.
+            return prune.await;
+        }
+        // A preview leases nothing, so no gate ends it: the cutoff does, or the run would hold
+        // its report past the budget waiting for an answer that changes nothing.
+        tokio::select! {
+            line = prune => line,
+            () = self.cut() => prune_line(node, RESULT_UNRESOLVED, PREVIEW_CUT_DETAIL, start),
+        }
     }
 
     /// The nodes a prune job selects (`discoverPruneTargets`).
@@ -250,13 +265,17 @@ impl Runner {
             persist: true,
             ..options
         };
+        // Taken before the draining check, as for a run started from the API.
+        let slot = self.inner.drain.tasks.token();
         let (job, run_id, started, guard) = match self.begin_job(job, &options, dry_run).await? {
             Begun::Running(begun) => begun,
             Begun::Skipped(report) => return Err(RunError::Locked(Box::new(report)).into()),
         };
         let report = super::running_report(&run_id, &job, &options, started, dry_run);
         let runner = self.clone();
-        tokio::spawn(async move {
+        // On the runner's own tracker, so the shutdown waits for it as it does a scheduled run.
+        self.inner.drain.tasks.spawn(async move {
+            let _slot = slot;
             let _guard = guard;
             let run = ActiveRun {
                 run_id: &run_id,
@@ -278,6 +297,8 @@ impl Runner {
         node: &Node,
         statuses: &HashMap<String, String>,
     ) {
+        // Among the active runs, so the shutdown's cutoff decides its dispatch too.
+        let _active = self.inner.drain.enter(run.run_id);
         let override_protect = run.overrides();
         let target = self
             .evaluate_prune_target(
@@ -316,11 +337,15 @@ fn tally_prune(summary: &mut RunSummary, result: &str) {
     summary.scanned += 1;
     match result {
         RESULT_PRUNED | RESULT_WOULD_PRUNE => summary.updated += 1,
-        RESULT_SKIPPED => summary.skipped += 1,
-        RESULT_FAILED => summary.failed += 1,
+        RESULT_SKIPPED | RESULT_NOT_STARTED => summary.skipped += 1,
+        RESULT_FAILED | RESULT_UNRESOLVED => summary.failed += 1,
         _ => {}
     }
 }
+
+/// Why a preview the shutdown's cutoff ended has no line of its own.
+const PREVIEW_CUT_DETAIL: &str =
+    "the controller stopped before the preview answered; a preview prunes nothing";
 
 /// A prune line that never reached the node (`pruneTargetResult`).
 fn prune_line(node: &Node, result: &str, detail: &str, start: Instant) -> TargetResult {

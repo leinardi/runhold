@@ -41,8 +41,20 @@ pub struct InventoryMark {
     /// none): only those rows describe a task the authority still lists, whichever session wrote
     /// a row last, and the listing, not the row, says where each one runs.
     pub tasks: Arc<BTreeMap<String, String>>,
+    /// The services that inventory listed, as it listed them: what is judged from the mark is
+    /// judged from the report itself, never from a stored row another report may have kept.
+    pub services: Arc<BTreeMap<String, ListedService>>,
     /// Its place in the controller's count, unique across sessions.
     pub seq: u64,
+}
+
+/// One service as a complete inventory listed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedService {
+    /// The reference its spec declares, the deployed one when the spec's was not collected.
+    pub spec_ref: String,
+    /// The digest it runs.
+    pub digest: String,
 }
 
 /// What a waiter reads the signal through; the hub in production.
@@ -53,6 +65,12 @@ pub trait InventoryReadiness: Send + Sync {
 
     /// The highest sequence issued so far: a baseline that only a later mark exceeds.
     fn mark_baseline(&self) -> u64;
+
+    /// Whether `session_id` holds confirmed Swarm authority now, whatever its mark.
+    fn holds_authority(&self, session_id: &str) -> bool {
+        self.current_mark()
+            .is_some_and(|mark| mark.session_id == session_id)
+    }
 
     /// How many inventory writes have finished, while none is under way; `None` while one is.
     /// A snapshot is stored row by row, not in one transaction, so a reader between two marks
@@ -71,6 +89,10 @@ pub fn is_fresh(current: Option<&InventoryMark>, baseline: u64) -> bool {
 #[derive(Debug)]
 pub(crate) struct Marks {
     sender: watch::Sender<Option<InventoryMark>>,
+    /// The last mark published, kept when its session's later rows clear [`Self::sender`]:
+    /// what that complete inventory listed stays a true report of its moment, so a reader that
+    /// judges from the listing alone still sees it. Cleared only with the authority.
+    published: watch::Sender<Option<InventoryMark>>,
     seq: AtomicU64,
     /// Inventory writes begun and finished: equal when none is under way.
     writes_started: AtomicU64,
@@ -92,6 +114,7 @@ impl Default for Marks {
     fn default() -> Self {
         Self {
             sender: watch::channel(None).0,
+            published: watch::channel(None).0,
             seq: AtomicU64::new(0),
             writes_started: AtomicU64::new(0),
             writes_finished: AtomicU64::new(0),
@@ -108,25 +131,30 @@ impl Hub {
         &self,
         session: &Arc<Session>,
         tasks: BTreeMap<String, String>,
+        services: BTreeMap<String, ListedService>,
     ) {
-        let confirmed = {
-            let claim = lock(&self.inner.authority.claim);
-            claim
-                .holder
-                .as_ref()
-                .is_some_and(|holder| Arc::ptr_eq(holder, session))
-                && claim.streak >= CONFIRM_THRESHOLD
-        };
+        // Checked and published under the claim lock, which every change of holder takes: a
+        // session displaced in between can never publish over its successor's mark.
+        let claim = lock(&self.inner.authority.claim);
+        let confirmed = claim
+            .holder
+            .as_ref()
+            .is_some_and(|holder| Arc::ptr_eq(holder, session))
+            && claim.streak >= CONFIRM_THRESHOLD;
         if !confirmed {
             return;
         }
         let marks = &self.inner.authority.marks;
         let seq = marks.seq.fetch_add(1, Ordering::SeqCst) + 1;
-        marks.sender.send_replace(Some(InventoryMark {
+        let mark = InventoryMark {
             session_id: session.session_id().to_owned(),
             tasks: Arc::new(tasks),
+            services: Arc::new(services),
             seq,
-        }));
+        };
+        marks.published.send_replace(Some(mark.clone()));
+        marks.sender.send_replace(Some(mark));
+        drop(claim);
     }
 
     /// Clears the mark when `session` sent it: that session has since stored services or tasks
@@ -154,13 +182,23 @@ impl Hub {
 
     /// Clears the signal: the authority it described is gone or changed hands.
     pub(in crate::hub) fn reset_inventory_mark(&self) {
-        self.inner.authority.marks.sender.send_replace(None);
+        let marks = &self.inner.authority.marks;
+        marks.published.send_replace(None);
+        marks.sender.send_replace(None);
     }
 
     /// A receiver of every mark and reset, for a waiter that would rather be woken than poll.
     #[must_use]
     pub fn subscribe_inventory_marks(&self) -> watch::Receiver<Option<InventoryMark>> {
         self.inner.authority.marks.sender.subscribe()
+    }
+
+    /// A receiver of every mark published, which a later partial snapshot from the same session
+    /// does not clear: for a reader that judges from the marked listing alone, and checks the
+    /// authority itself through [`InventoryReadiness::holds_authority`].
+    #[must_use]
+    pub fn subscribe_published_marks(&self) -> watch::Receiver<Option<InventoryMark>> {
+        self.inner.authority.marks.published.subscribe()
     }
 }
 
@@ -172,6 +210,13 @@ impl InventoryReadiness for Hub {
             holder.session_id() == mark.session_id && claim.streak >= CONFIRM_THRESHOLD
         });
         current.then_some(mark)
+    }
+
+    fn holds_authority(&self, session_id: &str) -> bool {
+        let claim = lock(&self.inner.authority.claim);
+        claim.holder.as_ref().is_some_and(|holder| {
+            holder.session_id() == session_id && claim.streak >= CONFIRM_THRESHOLD
+        })
     }
 
     fn mark_baseline(&self) -> u64 {

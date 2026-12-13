@@ -189,9 +189,16 @@ pub fn outcome_of_dispatch(answer: Result<&ActionResultPayload, &DispatchError>)
             DispatchError::AgentTimeout
             | DispatchError::Canceled(_)
             | DispatchError::AgentDisconnected { .. }
-            | DispatchError::AuditIncomplete { .. },
+            | DispatchError::AuditIncomplete { .. }
+            | DispatchError::HandedOff { .. }
+            | DispatchError::Abandoned { .. },
         ) => return OUTCOME_TIMEOUT,
-        Err(DispatchError::TargetBusy { .. } | DispatchError::TargetQuarantined { .. }) => {
+        Err(
+            DispatchError::TargetBusy { .. }
+            | DispatchError::TargetQuarantined { .. }
+            | DispatchError::NotSent
+            | DispatchError::NotSentUnreleased { .. },
+        ) => {
             return OUTCOME_SKIPPED;
         }
         Err(

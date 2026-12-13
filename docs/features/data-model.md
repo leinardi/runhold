@@ -28,6 +28,11 @@ Forward migrations follow it:
 - `0004_agent_self_identity.sql` adds `agents.self_identity`: what the agent last said it runs
   as. A row written before the migration stays NULL, read as `unknown`, until the agent's next
   hello.
+- `0005_action_intent_params.sql` adds `action_intents.params`: what a Swarm digest refresh asked
+  for, written with its lease. An intent written before the migration stays NULL and is settled as
+  before.
+- `0006_ops_history_interrupted.sql` rebuilds `ops_history` so its status check admits
+  `interrupted`; every row and index is kept.
 
 ---
 
@@ -557,7 +562,7 @@ happen.
 | `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
 | `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
 | `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
-| `params` | TEXT |  | **Planned.** A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and normalized `expected_ref`, and later `expected_old_digest`. Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
+| `params` | TEXT |  | Migration 0005. A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`); **planned:** `expected_old_digest`. Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
 
 Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
 
@@ -611,7 +616,7 @@ Introduced in v0.4a.
 | `job_type` | TEXT | NOT NULL | `digest_refresh`, `prune`, `scan`. |
 | `trigger` | TEXT | NOT NULL | `schedule`, `manual`, `api_token`. |
 | `actor` | TEXT | NOT NULL |  |
-| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`; **planned:** `interrupted`, a run the controller's shutdown cut short. |
+| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`, `interrupted` (migration 0006: a run the controller's shutdown cut short). |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
 | `summary_json` | TEXT |  | JSON: per-resource outcome counts, and `notes` when the run could not place one of Runhold's own processes ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). |

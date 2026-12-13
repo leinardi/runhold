@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT operation_id AS \"operation_id!\", trigger, actor, target_type, target_id,\n                  target_name, node_id, action, prev_state, run_id, started_at\n           FROM action_intents\n           WHERE started_at < ?\n           ORDER BY started_at ASC",
+  "query": "SELECT operation_id AS \"operation_id!\", trigger, actor, target_type, target_id,\n                  target_name, node_id, action, prev_state, run_id, started_at, params\n           FROM action_intents\n           ORDER BY started_at ASC",
   "describe": {
     "columns": [
       {
@@ -123,10 +123,21 @@
             "name": "started_at"
           }
         }
+      },
+      {
+        "name": "params",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "action_intents",
+            "name": "params"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -139,8 +150,9 @@
       false,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ced07a85fdc8922cfc997e0d09285f8fb9a2f70bd758169370b003b0d565a584"
+  "hash": "361b4faa17d77f3d71538ab3be3b730fc6b93c724a0989861de5f323dd5b6cfb"
 }

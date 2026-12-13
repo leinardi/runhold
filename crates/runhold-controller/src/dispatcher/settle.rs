@@ -22,6 +22,7 @@
 //! and settled by the claim-append-delete transaction, after which the event is published.
 
 use jiff::Timestamp;
+use runhold_protocol::wire::ActionResultPayload;
 use tokio::time::timeout_at;
 
 use super::outcome::ActionOutcome;
@@ -55,6 +56,14 @@ impl Dispatcher {
         self.check_quarantine(&dispatch.options).await?;
         match action_lifecycle::acquire_action_intent(&self.inner.db, &dispatch.intent).await {
             Ok(()) => Ok(()),
+            // Quarantined since the read above: the insert's own check refused the lease.
+            Err(AcquireError::Quarantined) => {
+                self.check_quarantine(&dispatch.options).await?;
+                Err(DispatchError::TargetQuarantined {
+                    operation_id: String::new(),
+                    reason: "quarantined while the lease was taken".to_owned(),
+                })
+            }
             Err(error) => Err(self.describe_busy(&dispatch.options, error).await),
         }
     }
@@ -176,6 +185,51 @@ impl Dispatcher {
             );
         }
         Ok(())
+    }
+
+    /// Settles an operation the shutdown cut off before its send (maintenance.md §10.14): its
+    /// row says nothing was performed, no quarantine is recorded, and the lease is released.
+    pub(super) async fn release_unsent(
+        &self,
+        dispatch: &Dispatch,
+    ) -> Result<ActionResultPayload, DispatchError> {
+        let outcome = super::outcome::not_sent();
+        if let Err(error) = self.settle(dispatch, &outcome).await {
+            tracing::error!(
+                operation_id = dispatch.intent.operation_id,
+                err = %error,
+                "dispatcher: releasing an unsent action failed"
+            );
+            // The lease stays, but its request was never sent: without its requested digest the
+            // next start orphans it as before, rather than confirm a change this operation never
+            // asked for. A database that refused the release may refuse this too; then the intent
+            // is held as a sent one would be.
+            // Bounded by the operation's deadline, as the settlement was: its caller is waiting.
+            let forgotten = timeout_at(
+                dispatch.op.deadline(),
+                action_lifecycle::forget_intent_params(
+                    &self.inner.db,
+                    &dispatch.intent.operation_id,
+                ),
+            )
+            .await;
+            match forgotten {
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => tracing::error!(
+                    operation_id = dispatch.intent.operation_id,
+                    err = %error,
+                    "dispatcher: forgetting an unsent action's request failed"
+                ),
+                Err(_) => tracing::error!(
+                    operation_id = dispatch.intent.operation_id,
+                    "dispatcher: forgetting an unsent action's request ran out of time"
+                ),
+            }
+            return Err(DispatchError::NotSentUnreleased {
+                operation_id: dispatch.intent.operation_id.clone(),
+            });
+        }
+        Err(DispatchError::NotSent)
     }
 
     /// Announces the settled event (`publish`).

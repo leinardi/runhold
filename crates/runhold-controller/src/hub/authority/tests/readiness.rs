@@ -159,6 +159,7 @@ fn freshness_needs_a_mark_newer_than_the_baseline() {
     let mark = InventoryMark {
         session_id: "s".to_owned(),
         tasks: std::sync::Arc::default(),
+        services: std::sync::Arc::default(),
         seq: 5,
     };
     assert!(is_fresh(Some(&mark), 4));
@@ -273,4 +274,92 @@ async fn a_snapshot_that_fails_partway_leaves_no_mark() {
         .expect("the service row");
     assert_eq!(stored, 3, "the service row was stored before the failure");
     assert_eq!(fixture.hub.current_mark(), None);
+}
+
+/// A partial list from the marking session clears the current mark, not the published one: what
+/// that complete inventory listed is still a true report of its moment for a reader that judges
+/// from the listing and checks the authority itself.
+#[tokio::test]
+async fn a_partial_list_keeps_the_published_mark() {
+    let fixture = setup(Options::default()).await;
+    let published = fixture.hub.subscribe_published_marks();
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    let mark = fixture
+        .hub
+        .current_mark()
+        .expect("a confirmed full list marks");
+
+    send_services(
+        &fixture,
+        &mut client,
+        "2026-01-01T00:03:00Z",
+        vec![versioned("svc-a", 3, "2026-01-01T00:03:00Z")],
+        "services-only",
+    )
+    .await;
+
+    assert_eq!(fixture.hub.current_mark(), None);
+    assert_eq!(published.borrow().as_ref(), Some(&mark));
+    assert!(fixture.hub.holds_authority(&mark.session_id));
+}
+
+/// A step after the services and tasks that fails does not hold back the mark: the services and
+/// tasks it vouches for are stored, and a container row says nothing about them.
+#[tokio::test]
+async fn a_failed_container_row_still_marks_the_stored_services_and_tasks() {
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    let baseline = fixture.hub.mark_baseline();
+
+    sqlx::query(
+        "CREATE TRIGGER refuse_containers BEFORE INSERT ON containers BEGIN \
+         SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&fixture.db)
+    .await
+    .expect("refuse container rows");
+    let mut failing = full("2026-01-01T00:03:00Z", 3);
+    failing.containers = Some(vec![runhold_protocol::wire::ContainerRecord {
+        container_id: "c-new".to_owned(),
+        ..Default::default()
+    }]);
+    send(&fixture, &mut client, &failing, "failing").await;
+
+    let containers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM containers")
+        .fetch_one(&fixture.db)
+        .await
+        .expect("the containers");
+    assert_eq!(containers, 0, "the container step failed");
+    assert!(
+        is_fresh(fixture.hub.current_mark().as_ref(), baseline),
+        "the stored services and tasks marked"
+    );
 }

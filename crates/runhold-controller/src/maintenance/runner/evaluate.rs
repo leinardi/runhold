@@ -32,6 +32,7 @@ use crate::db::repo::action_lifecycle::get_action_quarantine;
 use crate::db::repo::containers::{ListFilter, list_containers};
 use crate::db::repo::services::{Service, list_services};
 use crate::dispatcher::DispatchError;
+use crate::image::check::Unchecked;
 use crate::image::checkmodel::{
     REASON_LOCAL_IMAGE, STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_LOCAL_IMAGE,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED, STATE_SEMVER_PINNED,
@@ -43,6 +44,7 @@ use crate::maintenance::model::{
 use crate::maintenance::refresh::{self, Applied, Evaluation};
 use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
+    shutdown_result,
 };
 use crate::maintenance::scan::{scan_line, scan_workloads};
 use crate::maintenance::self_targets::{ControllerTarget, SelfTargets};
@@ -182,6 +184,9 @@ impl Runner {
         let target = TargetRef::service(service);
         let mut line = TargetResult::new(&target, &service.image_ref);
         line.old_digest = service.image_digest.clone().unwrap_or_default();
+        if self.is_draining() {
+            return super::drain::not_started(line);
+        }
         if service.agent_id.is_none() {
             RESULT_SKIPPED.clone_into(&mut line.result);
             "agent offline".clone_into(&mut line.detail);
@@ -255,11 +260,33 @@ impl Runner {
 
     /// The workloads the service half does not reach, checked as one sweep
     /// (`evaluateScanWorkloads`); a checked line carries the sweep's duration.
-    async fn evaluate_scan_workloads(&self) -> Result<(Vec<TargetResult>, RunSummary), String> {
+    pub(super) async fn evaluate_scan_workloads(
+        &self,
+    ) -> Result<(Vec<TargetResult>, RunSummary), String> {
         let containers = list_containers(&self.inner.db, ListFilter::All)
             .await
             .map_err(|error| format!("list containers: {error}"))?;
         let workloads = scan_workloads(&containers);
+        // The shutdown began during discovery: nothing more is checked, and each workload that
+        // would have been reads not started, so the run ends interrupted rather than completed.
+        if self.is_draining() {
+            let mut summary = RunSummary::default();
+            let mut results: Vec<TargetResult> = workloads
+                .iter()
+                .map(|workload| {
+                    let line = scan_line(workload, None);
+                    let line = if workload.skip.is_empty() {
+                        super::drain::not_started(line)
+                    } else {
+                        line
+                    };
+                    summary.add(&line.result);
+                    line
+                })
+                .collect();
+            results.sort_by(|first, second| first.target_name.cmp(&second.target_name));
+            return Ok((results, summary));
+        }
         let checked: Vec<usize> = (0..workloads.len())
             .filter(|&index| workloads[index].skip.is_empty())
             .collect();
@@ -268,20 +295,31 @@ impl Runner {
             .map(|&index| workloads[index].check.clone())
             .collect();
         let start = Instant::now();
-        let evaluations = refresh::evaluate_images(self.inner.refresher.checker(), &targets).await;
+        let evaluations =
+            refresh::evaluate_images(self.inner.refresher.checker(), &targets, self.sweep_stops())
+                .await;
         let elapsed = elapsed_ms(start);
         let mut evaluation_of = vec![None; workloads.len()];
+        // A check the shutdown kept from starting, or cut off: its workload says which.
+        let mut cut = vec![None; workloads.len()];
         for (index, evaluation) in checked.into_iter().zip(&evaluations) {
-            evaluation_of[index] = Some(evaluation);
+            match evaluation {
+                Ok(evaluation) => evaluation_of[index] = Some(evaluation),
+                Err(why) => cut[index] = Some(*why),
+            }
         }
         let mut summary = RunSummary::default();
         let mut results: Vec<TargetResult> = workloads
             .iter()
             .zip(evaluation_of)
-            .map(|(workload, evaluation)| {
+            .zip(cut)
+            .map(|((workload, evaluation), cut)| {
                 let mut line = scan_line(workload, evaluation);
-                if evaluation.is_some() {
-                    line.duration_ms = elapsed;
+                match cut {
+                    Some(Unchecked::NotStarted) => line = super::drain::not_started(line),
+                    Some(Unchecked::Cut) => line = super::drain::cut_short(line),
+                    None if evaluation.is_some() => line.duration_ms = elapsed,
+                    None => {}
                 }
                 summary.add(&line.result);
                 line
@@ -370,6 +408,11 @@ pub(crate) fn evaluation_line(
 fn apply_line(applied: &Applied, line: &mut TargetResult) {
     let Applied { result, error } = applied;
     let (verdict, detail) = match error {
+        // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
+        Some(error) if shutdown_result(&error.source).is_some() => (
+            shutdown_result(&error.source).unwrap_or(RESULT_FAILED),
+            error.source.to_string(),
+        ),
         // Blocked between resolution and dispatch (a manual action won the lease, or an outcome
         // settled indeterminate): nothing was sent, so a skip, not a failure that pages someone.
         Some(error)

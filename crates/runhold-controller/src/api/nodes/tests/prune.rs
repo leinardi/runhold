@@ -227,3 +227,14 @@ async fn a_malformed_body_is_refused() {
     assert_eq!(answer.status, 400, "{}", answer.body);
     assert!(dispatch.sent().is_empty());
 }
+
+/// A node prune refused because the controller is stopping answers `503 shutting_down`, as the
+/// job route does, never a 500.
+#[test]
+fn a_node_prune_refused_by_the_shutdown_is_a_503() {
+    let answer =
+        super::super::prune::node_prune_error(&crate::maintenance::runner::NodePruneError::Run(
+            crate::maintenance::runner::RunError::ShuttingDown,
+        ));
+    assert_eq!(answer.status(), http::StatusCode::SERVICE_UNAVAILABLE);
+}

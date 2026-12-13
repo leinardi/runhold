@@ -303,6 +303,33 @@ async fn each_dispatch_outcome_has_its_answer() {
             StatusCode::SERVICE_UNAVAILABLE,
             CODE_SHUTTING_DOWN,
         ),
+        (
+            DispatchError::NotSent,
+            StatusCode::SERVICE_UNAVAILABLE,
+            CODE_SHUTTING_DOWN,
+        ),
+        (
+            DispatchError::NotSentUnreleased {
+                operation_id: "op-4".to_owned(),
+            },
+            StatusCode::SERVICE_UNAVAILABLE,
+            CODE_SHUTTING_DOWN,
+        ),
+        // Sent, then cut off: it may have taken effect, so it is never "safe to retry".
+        (
+            DispatchError::HandedOff {
+                operation_id: "op-5".to_owned(),
+            },
+            StatusCode::BAD_GATEWAY,
+            CODE_AGENT_DISCONNECTED,
+        ),
+        (
+            DispatchError::Abandoned {
+                operation_id: "op-6".to_owned(),
+            },
+            StatusCode::BAD_GATEWAY,
+            CODE_AGENT_DISCONNECTED,
+        ),
     ];
     for (error, want_status, want_code) in cases {
         let (status, headers, body) = parts(dispatch_error("dispatch", &error)).await;

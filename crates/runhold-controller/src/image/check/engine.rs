@@ -26,12 +26,13 @@ use futures_util::StreamExt as _;
 use futures_util::stream;
 use runhold_protocol::image::{self, Ref};
 use runhold_protocol::labels::{PolicySource, UpdatePolicy};
+use service_kit::tokio_util::sync::CancellationToken;
 
 use super::platform::{PlatformPass, platform_strings};
 use super::target::{container_targets, question_key};
 use super::{
-    CHECK_CONCURRENCY, CheckError, CheckResult, Engine, Summary, TargetCheck, default_platform,
-    policy_of,
+    CHECK_CONCURRENCY, CheckError, CheckResult, Engine, Summary, SweepStops, TargetCheck,
+    Unchecked, default_platform, policy_of,
 };
 use crate::db::repo::services::{self, Service};
 use crate::image::checkmodel::{self, CheckTarget, DecisionClass};
@@ -120,6 +121,29 @@ impl Engine {
     /// (`CheckTargets`): targets asking the same question are checked once, and nothing is
     /// reconciled.
     pub async fn check_targets(&self, targets: &[CheckTarget]) -> Vec<TargetCheck> {
+        // Never stopped, so every target is checked.
+        let never = CancellationToken::new();
+        self.check_targets_until(
+            targets,
+            SweepStops {
+                admission: &never,
+                cutoff: &never,
+            },
+        )
+        .await
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// [`Engine::check_targets`], ended by `stops`: no check starts once the admission is
+    /// cancelled, and one still waiting at the cutoff ends; each answers why it has no result,
+    /// and every check that finished keeps its answer.
+    pub async fn check_targets_until(
+        &self,
+        targets: &[CheckTarget],
+        stops: SweepStops<'_>,
+    ) -> Vec<Result<TargetCheck, Unchecked>> {
         let mut unique: Vec<CheckTarget> = Vec::new();
         let mut by_key: HashMap<String, usize> = HashMap::with_capacity(targets.len());
         let mut index = Vec::with_capacity(targets.len());
@@ -131,18 +155,19 @@ impl Engine {
             });
             index.push(first);
         }
-        let (results, errors) = self.sweep(&unique, false).await;
+        let done = self.sweep_until(&unique, Some(stops)).await;
         targets
             .iter()
             .zip(index)
             .map(|(target, first)| {
-                let mut result = results[first].clone();
+                let (result, _, error) = done[first].as_ref().map_err(|why| *why)?;
+                let mut result = result.clone();
                 result.service_id.clone_from(&target.id);
                 result.service_name.clone_from(&target.name);
-                TargetCheck {
+                Ok(TargetCheck {
                     result,
-                    error: errors[first].clone(),
-                }
+                    error: error.clone(),
+                })
             })
             .collect()
     }
@@ -334,24 +359,12 @@ impl Engine {
     ) -> (Vec<CheckResult>, Vec<Option<CheckError>>) {
         // Captured before any check runs: only rows last written before the sweep began may go.
         let sweep_start = self.now().as_second();
-        let checks: Vec<_> = targets
-            .iter()
-            .map(|target| async move {
-                let checked = self.check_target(target, CheckOptions::default()).await;
-                if let Some(error) = &checked.2 {
-                    tracing::warn!("target" = %target.id, err = %error, "image check failed");
-                }
-                checked
-            })
-            .collect();
-        let mut done: Vec<_> = stream::iter(checks)
-            .buffered(CHECK_CONCURRENCY)
-            .collect()
-            .await;
+        // Never stopped, so every target is checked.
+        let done = self.sweep_until(targets, None).await;
         let mut results = Vec::with_capacity(done.len());
         let mut errors = Vec::with_capacity(done.len());
         let mut outcomes = Vec::with_capacity(done.len());
-        for (result, outcome, error) in done.drain(..) {
+        for (result, outcome, error) in done.into_iter().flatten() {
             results.push(result);
             outcomes.push(outcome);
             errors.push(error);
@@ -363,6 +376,42 @@ impl Engine {
             }
         }
         (results, errors)
+    }
+
+    /// Checks `targets` concurrently, in order, ended by `stops`: the admission is read as each
+    /// target leaves the queue, so a shutdown reaches the targets still waiting for a slot, and a
+    /// check still waiting at the cutoff is dropped there, so the run can store its report.
+    async fn sweep_until(
+        &self,
+        targets: &[CheckTarget],
+        stops: Option<SweepStops<'_>>,
+    ) -> Vec<Result<(CheckResult, CheckOutcome, Option<CheckError>), Unchecked>> {
+        let checks: Vec<_> = targets
+            .iter()
+            .map(|target| async move {
+                let check = self.check_target(target, CheckOptions::default());
+                let checked = match stops {
+                    None => check.await,
+                    Some(stops) => {
+                        if stops.admission.is_cancelled() {
+                            return Err(Unchecked::NotStarted);
+                        }
+                        tokio::select! {
+                            checked = check => checked,
+                            () = stops.cutoff.cancelled() => return Err(Unchecked::Cut),
+                        }
+                    }
+                };
+                if let Some(error) = &checked.2 {
+                    tracing::warn!("target" = %target.id, err = %error, "image check failed");
+                }
+                Ok(checked)
+            })
+            .collect();
+        stream::iter(checks)
+            .buffered(CHECK_CONCURRENCY)
+            .collect()
+            .await
     }
 
     /// A result naming the target, checked now, before anything is known.

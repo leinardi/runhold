@@ -232,6 +232,22 @@ impl Hub {
         envelope: Envelope,
         recipient: Recipient,
     ) -> Result<Arc<PendingEntry>, SendError> {
+        self.register_and_send_with(agent_id, envelope, recipient, |_| {})
+    }
+
+    /// [`Self::register_and_send_to`], handing the entry to `registered` before the frame is
+    /// enqueued: no answer can reach the entry before `registered` has run.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::register_and_send_to`].
+    pub fn register_and_send_with(
+        &self,
+        agent_id: &str,
+        envelope: Envelope,
+        recipient: Recipient,
+        registered: impl FnOnce(&Arc<PendingEntry>),
+    ) -> Result<Arc<PendingEntry>, SendError> {
         let registry = lock(&self.inner.registry);
         let Some(session) = registry.sessions.get(agent_id) else {
             return Err(SendError::NotConnected(agent_id.to_owned()));
@@ -246,6 +262,7 @@ impl Hub {
         }
         let entry = PendingEntry::new(envelope.id.clone(), Some(Arc::clone(session)));
         self.inner.pending.insert(&entry);
+        registered(&entry);
         if let Some(hook) = self.inner.pending.before_enqueue.get() {
             hook();
         }

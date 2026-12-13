@@ -4682,7 +4682,7 @@ export interface components {
             oldDigest?: string;
             newDigest?: string;
             /** @enum {string} */
-            result: "updated" | "would_refresh" | "pruned" | "would_prune" | "skipped" | "failed";
+            result: "updated" | "would_refresh" | "pruned" | "would_prune" | "skipped" | "failed" | "not_started" | "unresolved";
             detail?: string;
             /** Format: int64 */
             durationMs: number;
@@ -4982,7 +4982,7 @@ export interface components {
             trigger: "manual" | "schedule" | "api_token";
             actor: string;
             /** @enum {string} */
-            status: "running" | "completed" | "failed" | "partial" | "skipped";
+            status: "running" | "completed" | "failed" | "partial" | "skipped" | "interrupted";
             dryRun: boolean;
             /** Format: date-time */
             startedAt: string;
@@ -5284,6 +5284,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ShuttingDown"];
         };
     };
     listJobs: {
@@ -5349,6 +5350,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ShuttingDown"];
         };
     };
     listMaintenanceRuns: {
@@ -5356,7 +5358,7 @@ export interface operations {
             query?: {
                 jobName?: string;
                 jobType?: "digest_refresh" | "scan" | "prune";
-                status?: "running" | "completed" | "failed" | "partial" | "skipped";
+                status?: "running" | "completed" | "failed" | "partial" | "skipped" | "interrupted";
                 /** @description Maximum number of rows to return. The server clamps a larger value to 500, and falls back to the default for one it cannot read as a positive integer. */
                 limit?: components["parameters"]["Limit"];
                 /** @description Number of rows to skip before the first returned row. A value the server cannot read as a non-negative integer is treated as zero. */

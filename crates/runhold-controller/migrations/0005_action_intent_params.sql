@@ -1,0 +1,23 @@
+-- This file is part of Runhold.
+--
+-- Copyright (c) 2026 Roberto Leinardi
+--
+-- Runhold is free software: you can redistribute it and/or modify
+-- it under the terms of the GNU General Public License as published by
+-- the Free Software Foundation, either version 3 of the License, or
+-- (at your option) any later version.
+--
+-- Runhold is distributed in the hope that it will be useful,
+-- but WITHOUT ANY WARRANTY; without even the implied warranty of
+-- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-- GNU General Public License for more details.
+--
+-- You should have received a copy of the GNU General Public License
+-- along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+
+-- What a Swarm digest refresh asked for, written with its lease: a JSON allowlist of the requested
+-- digest and the service's normalized spec reference (db::repo::action_lifecycle::IntentParams).
+-- A controller restart that cuts the answer off can then confirm the refresh from the service's
+-- observed spec instead of quarantining it. Every other intent, and every intent written before
+-- this, stays NULL and is settled as before.
+ALTER TABLE action_intents ADD COLUMN params TEXT;

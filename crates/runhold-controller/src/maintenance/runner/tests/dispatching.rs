@@ -447,8 +447,9 @@ fn drained(events: &mut Subscription) -> Vec<Event> {
 
 /// A run cancelled while its refresh is under way announces what Go's cancelled context still
 /// announces (finding 181): the refresh, cut short, as `digest_refresh.failed` with a `timeout`
-/// outcome, and `job.run_completed` with the line; and writes nothing Go's cancelled writes would
-/// fail to: no history row, no audit row, the run's row left `running`.
+/// outcome, and `job.run_completed` with the line. Unlike Go, it records the refresh's history
+/// row, since the refresh was dispatched (maintenance.md §10.14); it writes no audit row and
+/// leaves the run's row `running`.
 #[tokio::test]
 async fn a_cancelled_run_still_announces_its_refresh_and_its_end() {
     let db = memory().await;
@@ -495,7 +496,11 @@ async fn a_cancelled_run_still_announces_its_refresh_and_its_end() {
     let history = list_image_update_runs_by_target(&db, "service", "svc-eligible")
         .await
         .expect("the history");
-    assert!(history.is_empty(), "{history:?}");
+    assert_eq!(history.len(), 1, "{history:?}");
+    assert_eq!(
+        history[0].outcome,
+        crate::maintenance::model::OUTCOME_TIMEOUT
+    );
     let audit: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM audit_events WHERE target_type = 'job'")
             .fetch_one(&db)

@@ -477,6 +477,7 @@ fn label_selector(selector: &TargetSelector) -> Option<LabelSelectorJson<'_>> {
 fn run_error(error: &RunError) -> Response {
     match error {
         RunError::UnknownJob(_) => common::not_found(),
+        RunError::ShuttingDown => common::shutting_down(),
         RunError::Locked(_) => common::error(
             StatusCode::CONFLICT,
             "job_locked",
