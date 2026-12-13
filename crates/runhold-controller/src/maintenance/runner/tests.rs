@@ -52,6 +52,7 @@ mod compose;
 mod dispatching;
 mod drain;
 mod prune;
+mod resume;
 mod self_last;
 mod skip_audit;
 

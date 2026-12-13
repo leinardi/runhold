@@ -102,29 +102,32 @@ impl Runner {
                 })
                 .cloned()
                 .collect();
-            let (mine, others): (Vec<_>, Vec<_>) = filter_digest_refresh_targets(services, job)
-                .into_iter()
-                .partition(|service| {
-                    job.job_type == JobType::DigestRefresh
-                        && self_targets.is_swarm_self(&service.service_id)
-                });
-            own = mine;
-            let controller_targeted = own.iter().any(|service| {
-                self_targets.controller
-                    == Some(ControllerTarget::Service(service.service_id.clone()))
+            let (services, pending) = match run.plan {
+                Some(plan) => super::resume::pending_services(plan, services),
+                None => (services, Vec::new()),
+            };
+            let present: Vec<String> = services
+                .iter()
+                .map(|service| service.service_id.clone())
+                .collect();
+            let selected = filter_digest_refresh_targets(services, job);
+            let passed_over = self.passed_over(run, &pending, &present, &selected).await;
+            let (mine, others): (Vec<_>, Vec<_>) = selected.into_iter().partition(|service| {
+                job.job_type == JobType::DigestRefresh
+                    && self_targets.is_swarm_self(&service.service_id)
             });
-            if controller_targeted {
-                gate_only = agent_rows
-                    .into_iter()
-                    .filter(|row| {
-                        !own.iter()
-                            .any(|service| service.service_id == row.service_id)
-                    })
-                    .collect();
-            }
+            own = mine;
+            gate_only = gate_only_agents(agent_rows, &own, &self_targets);
             // Recorded before anything is dispatched: a run cut short resumes over exactly this.
-            self.record_workset(run, &others, &own, &self_targets).await;
+            // A resumed run continues its root's.
+            if run.plan.is_none() {
+                self.record_workset(run, &others, &own, &self_targets).await;
+            }
             (results, summary) = self.evaluate_targets(run, others).await;
+            for line in passed_over {
+                summary.add(&line.result);
+                results.push(line);
+            }
         }
         match job.job_type {
             JobType::Scan => {
@@ -132,7 +135,11 @@ impl Runner {
                 results.extend(more);
                 summary.merge(more_summary);
             }
-            JobType::DigestRefresh if job.targets.compose_containers.enabled => {
+            // A resumed run never refreshes Compose: a pull by tag cannot be pinned to the digest
+            // its run planned, so its Compose targets are left to the next run.
+            JobType::DigestRefresh
+                if job.targets.compose_containers.enabled && run.plan.is_none() =>
+            {
                 let (more, more_summary) =
                     self.evaluate_compose_targets(run, &self_targets).await?;
                 results.extend(more);
@@ -141,8 +148,12 @@ impl Runner {
             JobType::DigestRefresh | JobType::Prune => {}
         }
         if !own.is_empty() {
+            let resumed = run
+                .plan
+                .map(|plan| self.resumed_gates(plan))
+                .unwrap_or_default();
             for line in self
-                .evaluate_self_targets(run, own, gate_only, &self_targets)
+                .evaluate_self_targets(run, own, gate_only, &self_targets, &resumed)
                 .await
             {
                 summary.add(&line.result);
@@ -217,7 +228,29 @@ impl Runner {
             self.note_refresh_skip(run, &target, "", skip).await;
             return line;
         }
+        // A resumed run refreshes a target only toward what its run planned.
+        let planned = run.plan.and_then(|plan| plan.get(&service.service_id));
+        if let Some(detail) =
+            planned.and_then(|planned| super::resume::revalidate(planned, service))
+        {
+            RESULT_SKIPPED.clone_into(&mut line.result);
+            detail.clone_into(&mut line.detail);
+            line.duration_ms = elapsed_ms(start);
+            return line;
+        }
         match self.inner.refresher.evaluate(service, false).await {
+            Ok(evaluation)
+                if evaluation.class == EligibilityClass::Eligible
+                    && planned.is_some_and(|planned| {
+                        planned
+                            .planned_new_digest
+                            .as_deref()
+                            .is_some_and(|digest| digest != evaluation.check.remote_digest)
+                    }) =>
+            {
+                RESULT_SKIPPED.clone_into(&mut line.result);
+                super::resume::TAG_MOVED.clone_into(&mut line.detail);
+            }
             Ok(evaluation) if evaluation.class == EligibilityClass::Eligible && !run.dry_run => {
                 evaluation
                     .check
@@ -550,4 +583,26 @@ pub(super) fn quarantine_skip_detail(reason: &str) -> String {
     format!(
         "skipped: quarantined after an unresolved outcome ({reason}); acknowledge it to unblock"
     )
+}
+
+/// The agent services the selector left out that still gate the controller's refresh: only
+/// when the controller itself is among the run's own targets.
+fn gate_only_agents(
+    agent_rows: Vec<Service>,
+    own: &[Service],
+    self_targets: &SelfTargets,
+) -> Vec<Service> {
+    let controller_targeted = own.iter().any(|service| {
+        self_targets.controller == Some(ControllerTarget::Service(service.service_id.clone()))
+    });
+    if !controller_targeted {
+        return Vec::new();
+    }
+    agent_rows
+        .into_iter()
+        .filter(|row| {
+            !own.iter()
+                .any(|service| service.service_id == row.service_id)
+        })
+        .collect()
 }

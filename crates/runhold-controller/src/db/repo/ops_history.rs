@@ -374,7 +374,8 @@ pub async fn latest_ops_run_by_job_type(
     row.map(OpsRun::try_from).transpose()
 }
 
-/// Fails every run a previous process left `running` (`MarkOrphanedOpsRuns`).
+/// Fails every run a previous process left `running` (`MarkOrphanedOpsRuns`), except a
+/// resumed run, which reads `interrupted` so the next start reopens it (maintenance.md §10.14).
 ///
 /// # Errors
 ///
@@ -385,7 +386,10 @@ pub async fn mark_orphaned_ops_runs(
 ) -> Result<(), sqlx::Error> {
     let ended_at = stamp::rfc3339(ended_at);
     sqlx::query!(
-        "UPDATE ops_history SET status = 'failed', ended_at = ? WHERE status = 'running'",
+        "UPDATE ops_history
+         SET status = CASE WHEN resumed_from IS NULL THEN 'failed' ELSE 'interrupted' END,
+             ended_at = ?
+         WHERE status = 'running'",
         ended_at,
     )
     .execute(db)

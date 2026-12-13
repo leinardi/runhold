@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_history SET attempts = attempts + 1\n         WHERE run_id = ? AND recovery = 'claimed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "c7554b127419aa58fea64baa4287859ac57eefd834fd02951ef8bd84d2ef4260"
+}

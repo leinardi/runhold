@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_history\n         SET status = CASE WHEN resumed_from IS NULL THEN 'failed' ELSE 'interrupted' END,\n             ended_at = ?\n         WHERE status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "0abe71dc2d83f8e599190b1b741eb9c712a21b35515d9b9b72813c4977875fa6"
+}

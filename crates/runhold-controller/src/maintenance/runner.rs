@@ -35,6 +35,7 @@ mod compose;
 mod drain;
 mod evaluate;
 mod prune;
+mod resume;
 mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
@@ -64,6 +65,7 @@ use super::refresh::{Refresher, ReleaseChecker};
 use super::report::{PrunePolicySummary, RunReport, RunSummary, STATUS_RUNNING};
 use crate::audit::{Auditor, Trigger};
 use crate::db::repo::ops_history::{self, NewOpsRun, OpsRunError};
+use crate::db::repo::ops_recovery;
 use crate::dispatcher::{Caller, Origin};
 use crate::eventbus::{Bus, Event, EventType};
 use crate::hub::authority::InventoryReadiness;
@@ -216,6 +218,8 @@ struct ActiveRun<'run> {
     options: &'run RunOptions,
     started: Timestamp,
     dry_run: bool,
+    /// A resumed run's workset, by service ID: it acts only on these, as they were planned.
+    plan: Option<&'run resume::Plan>,
 }
 
 impl ActiveRun<'_> {
@@ -317,7 +321,15 @@ impl Runner {
     ///
     /// The update's failure.
     pub async fn recover_orphans(&self) -> Result<(), OpsRunError> {
+        let running = ops_recovery::list_running(&self.inner.db).await?;
         ops_history::mark_orphaned_ops_runs(&self.inner.db, self.inner.clock.now()).await?;
+        // A digest refresh the crash cut short may be resumed over what it left (maintenance.md
+        // §10.14); the rest only fail.
+        for run_id in running {
+            if let Err(error) = ops_recovery::mark_eligible(&self.inner.db, &run_id).await {
+                tracing::warn!(run_id, err = %error, "mark a crashed run resumable");
+            }
+        }
         Ok(())
     }
 
@@ -339,6 +351,7 @@ impl Runner {
                 options: &options,
                 started,
                 dry_run: effective_dry_run(&job, &options),
+                plan: None,
             })
             .await;
         drop(guard);
@@ -378,6 +391,7 @@ impl Runner {
                     options: &options,
                     started,
                     dry_run,
+                    plan: None,
                 })
                 .await;
             if let Err(error) = outcome {
@@ -527,6 +541,14 @@ impl Runner {
         {
             tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
             finish_error = Some(error.to_string());
+        }
+        if status == super::report::STATUS_INTERRUPTED
+            && run.plan.is_none()
+            && Self::tracks_workset(run)
+            && !cancelled
+            && let Err(error) = ops_recovery::mark_eligible(&self.inner.db, run.run_id).await
+        {
+            tracing::warn!(run_id = run.run_id, err = %error, "mark an interrupted run resumable");
         }
         if !cancelled {
             self.record_run_audit(run, ended, status, &summary, &targets)

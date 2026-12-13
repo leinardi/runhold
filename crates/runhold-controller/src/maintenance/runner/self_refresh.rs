@@ -21,12 +21,13 @@
 //! turn, gated on proof that its new tasks run and its agents came back in them, then the
 //! controller's service as the run's last dispatch.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use runhold_protocol::selfid::SelfIdentity;
 use tokio::time::Instant;
 
+use super::resume::ResumedGate;
 use super::skip_audit::RefreshSkip;
 use super::{ActiveRun, Runner};
 use crate::audit::{ReasonPhase, ReasonSlug, TargetType};
@@ -305,6 +306,7 @@ impl Runner {
         own: Vec<Service>,
         gate_only: Vec<Service>,
         targets: &SelfTargets,
+        resumed: &HashMap<String, ResumedGate>,
     ) -> Vec<TargetResult> {
         let (controller, selected): (Vec<Service>, Vec<Service>) =
             own.into_iter().partition(|service| {
@@ -341,6 +343,12 @@ impl Runner {
                 if *selected {
                     results.push(self.blocked_line(run, service, reason).await);
                 }
+                continue;
+            }
+            // An agent service its resumed run's root already refreshed or judged: its gate is
+            // finished, not sent again.
+            if let Some(gate) = resumed.get(&service.service_id) {
+                blocked = self.finish_resumed_gate(run, service, gate).await;
                 continue;
             }
             let affected = targets
@@ -403,6 +411,32 @@ impl Runner {
             results.extend(line);
         }
         results
+    }
+
+    /// Finishes the gate of an agent service a resumed run's root already refreshed: the reason it
+    /// blocks the controller's refresh, `None` when it passed.
+    async fn finish_resumed_gate(
+        &self,
+        run: &ActiveRun<'_>,
+        service: &Service,
+        gate: &ResumedGate,
+    ) -> Option<String> {
+        let verdict = match gate {
+            ResumedGate::Passed => return None,
+            ResumedGate::Failed(why) => Err(why.clone()),
+            ResumedGate::Waiting {
+                baseline,
+                requested,
+            } => {
+                let verdict = self
+                    .wait_for_gate(run, service, baseline, Some(requested))
+                    .await;
+                self.record_gate(run, &service.service_id, verdict.is_ok())
+                    .await;
+                verdict
+            }
+        };
+        verdict.err().map(|why| format!("{}: {why}", service.name))
     }
 
     /// The line of a Runhold service not refreshed because an agent refresh before it did not

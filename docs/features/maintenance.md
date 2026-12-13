@@ -82,6 +82,7 @@ maintenance:
           runhold.update: "digest-refresh"
     concurrency: 1
     dry_run: false
+    resume_window: 1h      # 0 turns resuming an interrupted run off
     notify:
       on_success: false    # emits: digest_refresh.skipped (suppressed)
       on_change: true      # emits: digest_refresh.applied
@@ -488,8 +489,8 @@ deliberately narrow:
 3. A Swarm digest refresh interrupted by a restart is not quarantined when its outcome can be
    confirmed from the service's spec within the reconciliation window.
 
-Item 2 is **planned**: the subsection that describes it says so. Until it ships, a run the
-shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled run.
+Item 2 covers Swarm services only, and only within `resume_window`; past it, or for Compose, the
+remaining targets wait for the next scheduled run.
 
 These are still quarantined, by design:
 
@@ -691,19 +692,20 @@ checks what it declares now. The controller sends a pinned refresh only to an ag
 it ([wire protocol](wire-protocol.md#actionrequest)); an older agent gets none, and the target
 fails with "agent too old for a pinned refresh" until the agent is upgraded.
 
-#### Resuming an interrupted run (planned)
+#### Resuming an interrupted run
 
-**The workset.** A digest refresh records its targets when it resolves them, before dispatching
-anything: each target's identity, order, image reference, current digest and planned digest, and
-its progress. Progress moves in the same transaction as the action's settlement, so a crash after a
-successful refresh never loses it. An agent service also records its gate's baseline, and the gate
-is marked waiting when the refresh is leased.
+**The workset.** A digest refresh records its Swarm targets when it resolves them, before
+dispatching anything: each target's identity, order, image reference, current digest and planned
+digest, and its progress. Compose targets are not recorded: a Compose refresh pulls by tag and
+cannot be pinned to a digest, so a run cut short leaves them to the next scheduled run. Progress
+moves in the same transaction as the action's settlement, so a crash after a successful refresh
+never loses it. An agent service also records its gate's baseline, and the gate is marked waiting
+when the refresh is leased.
 
 **Eligibility.** A run is eligible to resume when it ends `interrupted`, or when a crashed digest
 refresh is found `running` at startup. It stays eligible across restarts until it is resumed,
 finished, or `maintenance.digest_refresh.resume_window` has passed since it started (default 1h;
-`0` turns resuming off, see
-[Configuration](configuration.md#keys-that-are-planned-not-read)).
+`0` turns resuming off).
 
 **The claim.** The next start claims an eligible run and creates its child run (linked by
 `resumedFrom`) in one transaction, so two contenders cannot both resume it. A child left
@@ -711,20 +713,22 @@ finished, or `maintenance.digest_refresh.resume_window` has passed since it star
 The root then reads `done`, `expired` (the window ended) or `exhausted` (the attempts ran out);
 the last two close the child as `failed` with the reason in its report.
 
-**The resumed run** keeps the original actor and trigger and never discovers new targets. Each
-pending target, in order and Runhold last, is checked again:
+**The resumed run** waits until the startup reconciliation is done and an inventory mark from
+the current Swarm authority has arrived, and for the job's lock, retrying every 5 s up to every
+60 s until its window ends. It keeps the original actor and trigger, never discovers new targets
+and never refreshes Compose. Each pending target, in order and Runhold last, is checked again, and
+skipped, left to the next scheduled run, when:
 
-- it must still be selected by the job and allowed by policy, its reference must still be the
-  planned one, and the registry must still resolve the tag to the planned digest;
-- already at the planned digest: done, "already at the planned digest";
-- still at the recorded digest: refreshed, pinned to the planned digest;
-- otherwise skipped, naming why ("no longer selected", "policy changed", "tag moved since the run",
-  "changed since the run"), and left to the next scheduled run.
+- it no longer exists: "no longer exists";
+- the job no longer selects it: "no longer selected";
+- its reference or its current digest is no longer the recorded one: "changed since the run";
+- it is already at the planned digest: "already at the planned digest";
+- the registry now resolves its tag to another digest than the planned one: "tag moved since the
+  run".
 
-A Compose target is never resumed: a Compose refresh pulls by tag and cannot be pinned to a digest,
-so it is skipped with "Compose cannot pin a digest; left for the next run". A pending agent gate is
-finished from its recorded baseline without refreshing the agent again; a failed one skips the
-controller.
+Otherwise it goes through the policy as in any run, and is refreshed pinned to the planned digest.
+A target already done, or skipped, is never touched again. A pending agent gate is finished from
+its recorded baseline without refreshing the agent again; a failed one skips the controller.
 
 ## Related
 

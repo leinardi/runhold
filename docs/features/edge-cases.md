@@ -131,7 +131,7 @@ Decided (v0.6):
 - **A Compose refresh cannot be pinned to a digest.** `compose pull` and `up` resolve the tag
   when they run, so the digest the controller checked is not necessarily the one that lands; the
   outcome records the digest observed afterwards. For the same reason an interrupted digest refresh
-  never resumes a Compose target (planned, [Maintenance
+  never resumes a Compose target ([Maintenance
   §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)): it is left to the next
   run.
 

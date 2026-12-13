@@ -955,3 +955,78 @@ async fn the_workset_keeps_runhold_last_and_its_gate() {
     assert!(agent.gate_baseline.is_some(), "{agent:?}");
     assert_eq!(agent.gate_state, ops_workset::GATE_PASSED);
 }
+
+/// A resumed run whose root's agent refresh failed before the restart does not refresh the
+/// controller: the gate it left is failed, so the controller's line names it, and nothing is sent.
+#[tokio::test]
+async fn a_resumed_run_keeps_the_controller_behind_a_failed_agent_refresh() {
+    use crate::db::repo::{ops_recovery, ops_workset};
+    let db = memory().await;
+    seed_runhold(&db).await;
+    ops_history::insert_ops_run(
+        &db,
+        &ops_history::NewOpsRun {
+            run_id: "root",
+            job_name: JOB_NAME_DIGEST_REFRESH,
+            job_type: "digest_refresh",
+            trigger: "schedule",
+            actor: "scheduler",
+            status: "interrupted",
+            dry_run: false,
+            started_at: "2026-11-18T09:30:00Z".parse().expect("a stamp"),
+        },
+    )
+    .await
+    .expect("the root");
+    let targets: Vec<ops_workset::NewTarget<'_>> =
+        ["zeta-app", "runhold_agent", "runhold_controller"]
+            .into_iter()
+            .zip(0_i64..)
+            .map(|(service, ordinal)| ops_workset::NewTarget {
+                ordinal,
+                target_type: "service",
+                target_id: service,
+                target_name: service,
+                planned_ref: "docker.io/library/nginx:latest",
+                planned_old_digest: "sha256:old",
+            })
+            .collect();
+    ops_workset::insert_workset(&db, "root", &targets)
+        .await
+        .expect("the workset");
+    sqlx::query(
+        "UPDATE ops_run_targets SET state = 'done', result = 'success' WHERE target_id = 'zeta-app'",
+    )
+    .execute(&db)
+    .await
+    .expect("the app");
+    sqlx::query(
+        "UPDATE ops_run_targets SET state = 'done', result = 'failure', gate_baseline = '{}', \
+         planned_new_digest = 'sha256:new' WHERE target_id = 'runhold_agent'",
+    )
+    .execute(&db)
+    .await
+    .expect("the agent");
+    assert!(
+        ops_recovery::mark_eligible(&db, "root")
+            .await
+            .expect("eligible")
+    );
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .resume_interrupted(&CancellationToken::new())
+    .await;
+    assert!(dispatch.sent().is_empty(), "{:?}", dispatch.sent());
+    let detail: Option<String> =
+        sqlx::query_scalar("SELECT detail_json FROM ops_history WHERE resumed_from = 'root'")
+            .fetch_one(&db)
+            .await
+            .expect("the resumed run");
+    let detail = detail.expect("its lines");
+    assert!(detail.contains("runhold_controller"), "{detail}");
+    assert!(detail.contains("did not succeed"), "{detail}");
+}

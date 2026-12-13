@@ -208,6 +208,8 @@ fn maintenance(walker: &mut Walker<'_>, root: Parent<'_>, config: &mut Controlle
     job.schedule = walker.text(digest, &format!("{path}.schedule"), &job.schedule);
     job.concurrency = walker.integer(digest, &format!("{path}.concurrency"), 1);
     job.dry_run = walker.boolean(digest, &format!("{path}.dry_run"), false);
+    job.resume_window =
+        walker.duration(digest, &format!("{path}.resume_window"), job.resume_window);
     let targets = walker.section(
         digest,
         &format!("{path}.targets"),

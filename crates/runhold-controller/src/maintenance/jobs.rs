@@ -93,6 +93,9 @@ pub struct JobDefinition {
     pub notify: NotifyPolicy,
     /// The scan's `image_check.stale` threshold; zero disables it.
     pub stale_after: Duration,
+    /// How long after it started an interrupted digest refresh may still be resumed; zero for
+    /// the others, and when resuming is off.
+    pub resume_window: Duration,
 }
 
 /// `maintenance.timezone` names no zone (`JobsFromConfig`'s `LoadLocation` failure).
@@ -163,6 +166,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
                 on_reclaimed_space_over: String::new(),
             },
             stale_after: Duration::ZERO,
+            resume_window: duration(refresh.resume_window),
         },
         JobDefinition {
             name: JOB_NAME_IMAGE_SCAN,
@@ -184,6 +188,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
                 ..NotifyPolicy::default()
             },
             stale_after: duration(scan.stale_after),
+            resume_window: Duration::ZERO,
         },
         JobDefinition {
             name: JOB_NAME_PRUNE,
@@ -206,6 +211,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
                 ..NotifyPolicy::default()
             },
             stale_after: Duration::ZERO,
+            resume_window: Duration::ZERO,
         },
     ])
 }

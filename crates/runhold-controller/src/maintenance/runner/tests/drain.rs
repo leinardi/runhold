@@ -135,6 +135,21 @@ async fn a_running_run_starts_no_further_target_and_ends_interrupted() {
         .expect("a query")
         .expect("the row");
     assert_eq!(row.status, "interrupted");
+    // What it left is resumable at the next start: the target it never started is still pending.
+    let recovery: String = sqlx::query_scalar("SELECT recovery FROM ops_history WHERE run_id = ?")
+        .bind(&report.run_id)
+        .fetch_one(&db)
+        .await
+        .expect("the recovery");
+    assert_eq!(recovery, crate::db::repo::ops_recovery::RECOVERY_ELIGIBLE);
+    let workset = crate::db::repo::ops_workset::list_workset(&db, &report.run_id)
+        .await
+        .expect("the workset");
+    let left = workset
+        .iter()
+        .find(|target| target.target_id == "svc-b")
+        .expect("svc-b");
+    assert_eq!(left.state, crate::db::repo::ops_workset::STATE_PENDING);
 }
 
 /// A dispatch the cutoff decided reads as the decision: handed off or abandoned is unresolved,

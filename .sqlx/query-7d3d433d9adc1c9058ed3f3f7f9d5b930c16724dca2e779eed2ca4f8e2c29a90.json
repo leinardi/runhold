@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_history SET recovery = ? WHERE run_id = ? AND recovery IN ('eligible', 'claimed')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7d3d433d9adc1c9058ed3f3f7f9d5b930c16724dca2e779eed2ca4f8e2c29a90"
+}
