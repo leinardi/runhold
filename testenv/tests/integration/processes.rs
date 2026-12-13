@@ -69,6 +69,9 @@ pub struct ControllerOpts {
     /// The database file, for a test that restarts a controller on the state an earlier one
     /// left; `None` opens a fresh one.
     pub db_path: Option<PathBuf>,
+    /// The port, for a test that restarts a controller where its agents still dial the first
+    /// one; `None` takes a free one.
+    pub port: Option<u16>,
 }
 
 impl Default for ControllerOpts {
@@ -79,6 +82,7 @@ impl Default for ControllerOpts {
             debug_endpoints: false,
             extra_config: String::new(),
             db_path: None,
+            port: None,
         }
     }
 }
@@ -130,6 +134,7 @@ pub async fn start_controller_process(
         debug_endpoints: opts.debug_endpoints,
         extra_config: opts.extra_config.clone(),
         db_path: opts.db_path.clone(),
+        port: opts.port,
         options: Options::default(),
     };
     let controller = launch

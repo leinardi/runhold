@@ -198,6 +198,10 @@ impl Dispatcher {
         };
         if let Some(params) = request.sent_params {
             self.record_sent(request.operation_id, params).await;
+            tracing::debug!(
+                operation_id = request.operation_id,
+                "dispatcher: request sent and recorded"
+            );
         }
         let budget = Instant::now() + timeout;
         if let Some(hook) = self.inner.before_wait.get() {

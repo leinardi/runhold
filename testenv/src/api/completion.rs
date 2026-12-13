@@ -131,6 +131,8 @@ pub enum RunStatus {
     Partial,
     /// It did not run (a lock held it off).
     Skipped,
+    /// A controller shutdown cut it short.
+    Interrupted,
 }
 
 /// A maintenance run as `GET /api/maintenance/runs/{runId}` returns it; `raw` is the whole body
