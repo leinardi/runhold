@@ -183,7 +183,8 @@ impl RunSummary {
 #[must_use]
 pub const fn shutdown_result(error: &crate::dispatcher::DispatchError) -> Option<&'static str> {
     match error {
-        crate::dispatcher::DispatchError::NotSent => Some(RESULT_NOT_STARTED),
+        crate::dispatcher::DispatchError::NotSent
+        | crate::dispatcher::DispatchError::NotSentUnreleased { .. } => Some(RESULT_NOT_STARTED),
         crate::dispatcher::DispatchError::HandedOff { .. }
         | crate::dispatcher::DispatchError::Abandoned { .. } => Some(RESULT_UNRESOLVED),
         crate::dispatcher::DispatchError::AgentTimeout

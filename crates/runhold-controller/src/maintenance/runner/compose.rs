@@ -443,7 +443,10 @@ impl Runner {
     /// refresh was sent: it is how the next run and an operator learn what it did. One never sent
     /// did nothing, so it records nothing.
     async fn record_compose_history(&self, settlement: &ComposeSettlement) {
-        if matches!(settlement.record.answer, Err(DispatchError::NotSent)) {
+        if matches!(
+            settlement.record.answer,
+            Err(DispatchError::NotSent | DispatchError::NotSentUnreleased { .. })
+        ) {
             return;
         }
         if let Err(error) = self

@@ -192,7 +192,7 @@ impl Dispatcher {
                 err = %error,
                 "dispatcher: releasing an unsent action failed"
             );
-            return Err(DispatchError::AuditIncomplete {
+            return Err(DispatchError::NotSentUnreleased {
                 operation_id: dispatch.intent.operation_id.clone(),
             });
         }

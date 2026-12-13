@@ -299,6 +299,15 @@ pub enum DispatchError {
     /// performed, and its lease was released without a quarantine.
     #[error("not sent: the controller stopped before sending it")]
     NotSent,
+    /// Cut off before its send like [`DispatchError::NotSent`], but the row saying so could not
+    /// be written: nothing was performed, and the lease stays until the sweep settles it.
+    #[error(
+        "not sent: the controller stopped before sending it, and its lease could not be released (operation {operation_id})"
+    )]
+    NotSentUnreleased {
+        /// The operation whose intent still holds the target.
+        operation_id: String,
+    },
     /// The controller's shutdown cut a Swarm digest refresh off while it waited: the next start
     /// confirms it from the service's spec.
     #[error(
@@ -602,10 +611,13 @@ impl Dispatcher {
                 },
             )
             .await;
-        // Handed off: whatever the exchange returned, the next start's reconciliation owns the
-        // intent, so this operation records nothing more.
+        // Handed off with no answer: the next start's reconciliation owns the intent, so this
+        // operation records nothing more. An answer the hub had already accepted when the cutoff
+        // won is still this operation's to settle: it is the outcome, and reconciliation would
+        // only find the intent gone.
         if let Some(gate) = &dispatch.gate
             && gate.answered() == Phase::HandedOff
+            && exchanged.is_err()
         {
             return Err(DispatchError::HandedOff {
                 operation_id: operation_id.clone(),

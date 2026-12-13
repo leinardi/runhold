@@ -196,7 +196,8 @@ pub fn outcome_of_dispatch(answer: Result<&ActionResultPayload, &DispatchError>)
         Err(
             DispatchError::TargetBusy { .. }
             | DispatchError::TargetQuarantined { .. }
-            | DispatchError::NotSent,
+            | DispatchError::NotSent
+            | DispatchError::NotSentUnreleased { .. },
         ) => {
             return OUTCOME_SKIPPED;
         }

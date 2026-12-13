@@ -86,6 +86,17 @@ pub struct Applied {
     pub error: Option<ApplyError>,
 }
 
+/// Whether `answer` leaves nothing to record now: never sent, or handed to the next start's
+/// reconciliation, which records what it finds.
+const fn unrecorded(answer: &Result<ActionResultPayload, DispatchError>) -> bool {
+    matches!(
+        answer,
+        Err(DispatchError::NotSent
+            | DispatchError::NotSentUnreleased { .. }
+            | DispatchError::HandedOff { .. })
+    )
+}
+
 /// `dispatch`'s answer, or `context canceled` once `cancel` fires (Go's dispatch on a cancelled
 /// context). Checked first, so a run cancelled before it dispatches sends nothing; a dispatch
 /// already sent goes on settling in the dispatcher's own operation, which a dropped wait never
@@ -96,6 +107,11 @@ pub(crate) async fn run_until(
     options: Options,
     cancel: &CancellationToken,
 ) -> Result<ActionResultPayload, DispatchError> {
+    // Cancelled before the dispatch: nothing was sent, and nothing may be recorded as if it had
+    // timed out.
+    if cancel.is_cancelled() {
+        return Err(DispatchError::NotSent);
+    }
     tokio::select! {
         biased;
         () = cancel.cancelled() => Err(DispatchError::Canceled(StopReason::Canceled)),
@@ -179,10 +195,7 @@ impl Refresher {
         let answer = run_until(self.inner.dispatch.as_ref(), origin, options, cancel).await;
         // Never sent, or handed to the next start's reconciliation, which records what it finds:
         // a row or an event now would report an outcome nobody knows yet.
-        let unrecorded = matches!(
-            answer,
-            Err(DispatchError::NotSent | DispatchError::HandedOff { .. })
-        );
+        let unrecorded = unrecorded(&answer);
         let outcome = outcome_of_dispatch(answer.as_ref());
         let attention = needs_attention(outcome);
         let failure_detail = if outcome == OUTCOME_APPLIED {

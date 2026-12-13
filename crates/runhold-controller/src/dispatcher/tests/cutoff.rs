@@ -20,14 +20,20 @@
 //! The shutdown's cutoff (maintenance.md §10.14): each operation is decided once, and what it
 //! records afterwards follows the decision.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use runhold_protocol::wire::ActionType;
+use runhold_protocol::wire::{ActionStatus, ActionType};
+use tokio::sync::Notify;
 
-use super::{anonymous, harness, intent_of, quarantine_of, read_action_request, rows_for};
+use super::{
+    anonymous, answer, answer_with, harness, intent_of, quarantine_of, read_action_request,
+    rows_for,
+};
 use crate::audit::{AuditResult, TargetType};
 use crate::db::repo::action_lifecycle::IntentParams;
 use crate::dispatcher::{Decision, DispatchError};
+use crate::hub::testing::sync_session;
 
 fn params() -> IntentParams {
     IntentParams {
@@ -80,6 +86,45 @@ async fn an_operation_cut_before_its_send_is_never_sent() {
     );
 }
 
+/// Cut before the send when the row saying so cannot be written: still nothing was performed,
+/// and the answer says so rather than "performed but unrecorded"; the lease stays for the sweep.
+#[tokio::test]
+async fn a_cut_whose_release_cannot_be_recorded_keeps_its_lease() {
+    let harness = harness().await;
+    let _client = harness.dial().await;
+    assert!(harness.dispatcher.cut_off_all().is_empty());
+    sqlx::query(
+        "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events BEGIN \
+         SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(harness.db())
+    .await
+    .expect("refuse audit rows");
+    let mut options = harness.options(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-unreleased",
+        Duration::from_secs(2),
+    );
+    options.quarantine_on_indeterminate = true;
+    options.intent_params = Some(params());
+    let error = harness
+        .dispatcher
+        .run(anonymous(), options)
+        .await
+        .expect_err("cut off");
+    assert!(
+        matches!(error, DispatchError::NotSentUnreleased { .. }),
+        "{error:?}"
+    );
+    assert!(
+        intent_of(harness.db(), TargetType::Service, "svc-unreleased")
+            .await
+            .is_some(),
+        "the lease stays until the sweep settles it"
+    );
+}
+
 /// A Swarm digest refresh cut while it waits is handed off: its caller hears so at once, and the
 /// operation records nothing, leaving its intent for the next start's reconciliation.
 #[tokio::test]
@@ -124,6 +169,57 @@ async fn a_waiting_digest_refresh_is_handed_off_and_records_nothing() {
             .await
             .is_none()
     );
+}
+
+/// An answer the hub accepted before the cutoff decided is the operation's outcome: it is
+/// settled, not handed off, so the failure is recorded and no intent is left for reconciliation.
+#[tokio::test]
+async fn an_answer_accepted_before_the_cutoff_is_settled() {
+    let harness = harness().await;
+    let mut client = harness.dial().await;
+    let proceed = Arc::new(Notify::new());
+    let parked = Arc::clone(&proceed);
+    harness.dispatcher.set_wait_hook_for_test(move |_| {
+        let parked = Arc::clone(&parked);
+        async move { parked.notified().await }
+    });
+    let mut options = harness.options(
+        ActionType::ServiceDigestRefresh,
+        TargetType::Service,
+        "svc-answered",
+        Duration::from_secs(30),
+    );
+    options.quarantine_on_indeterminate = true;
+    options.intent_params = Some(params());
+    let pending = {
+        let dispatcher = harness.dispatcher.clone();
+        tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
+    };
+    let request = read_action_request(&mut client).await;
+    answer(
+        &mut client,
+        &request.id,
+        &answer_with(ActionStatus::Failure),
+    )
+    .await;
+    sync_session(&harness.fixture.hub, &mut client).await;
+    let decided = harness.dispatcher.cut_off_all();
+    assert_eq!(decided, [(request.id.clone(), Decision::HandedOff)]);
+    proceed.notify_one();
+    let result = tokio::time::timeout(Duration::from_secs(5), pending)
+        .await
+        .expect("answered at once")
+        .expect("the dispatch ends")
+        .expect("the accepted answer");
+    assert_eq!(result.status, ActionStatus::Failure);
+    assert!(
+        intent_of(harness.db(), TargetType::Service, "svc-answered")
+            .await
+            .is_none()
+    );
+    let rows = rows_for(harness.db(), TargetType::Service, "svc-answered").await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].result, AuditResult::Failure.as_str());
 }
 
 /// Any other operation cut while it waits is abandoned: its caller hears so at once, and the

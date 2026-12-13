@@ -418,6 +418,43 @@ async fn an_agent_timeout_is_a_timeout_with_no_digest() {
     assert_eq!(runs[0].new_digest, None, "no digest for an unknown outcome");
 }
 
+/// A run cancelled before its refresh is dispatched sends nothing and records nothing: no
+/// `timeout` row for a refresh that never left, which the problems list would show.
+#[tokio::test]
+async fn a_refresh_cancelled_before_its_dispatch_records_nothing() {
+    let (db, refresher, dispatch) = applying(
+        crate::maintenance::testing::FakeDispatch::succeeding(),
+        None,
+    )
+    .await;
+    let cancel = service_kit::tokio_util::sync::CancellationToken::new();
+    cancel.cancel();
+    let applied = refresher
+        .apply_until(
+            roberto(),
+            &service("svc-1", Some("agent-1")),
+            &eligible(),
+            "roberto",
+            &cancel,
+        )
+        .await;
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    assert!(
+        matches!(
+            applied.error.as_ref().map(|error| &error.source),
+            Some(crate::dispatcher::DispatchError::NotSent)
+        ),
+        "{:?}",
+        applied.error
+    );
+    let runs = crate::db::repo::image_update_history::list_image_update_runs_by_target(
+        &db, "service", "svc-1",
+    )
+    .await
+    .expect("the history");
+    assert!(runs.is_empty(), "{runs:?}");
+}
+
 /// A dispatcher answering a Compose result of `determination`, `status` and `exit_code`.
 fn compose_answer(
     status: runhold_protocol::wire::ActionStatus,
