@@ -104,9 +104,13 @@ async fn set_digest(db: &SqlitePool, digest: &str) {
         .expect("set the digest");
 }
 
-/// A readiness signal whose authority is `session`, saying each time the owner re-checks it.
+/// A readiness signal whose authority is `session` and whose current mark is the last one
+/// published through it, saying each time the owner re-checks it.
 struct Authority {
     session: Mutex<String>,
+    seq: std::sync::atomic::AtomicU64,
+    /// An inventory is being stored: no look counts.
+    writing: std::sync::atomic::AtomicBool,
     checked: Notify,
 }
 
@@ -114,19 +118,34 @@ impl Authority {
     fn new(session: &str) -> Arc<Self> {
         Arc::new(Self {
             session: Mutex::new(session.to_owned()),
+            seq: std::sync::atomic::AtomicU64::new(1),
+            writing: std::sync::atomic::AtomicBool::new(false),
             checked: Notify::new(),
         })
+    }
+
+    /// Makes `seq` the current mark, then announces it to the owner.
+    fn publish(&self, marks: &watch::Sender<Option<InventoryMark>>, session: &str, seq: u64) {
+        self.seq.store(seq, std::sync::atomic::Ordering::SeqCst);
+        marks.send_replace(Some(mark(session, seq)));
     }
 }
 
 impl InventoryReadiness for Authority {
     fn current_mark(&self) -> Option<InventoryMark> {
         self.checked.notify_one();
-        Some(mark(&self.session.lock().expect("lock"), 1))
+        Some(mark(
+            &self.session.lock().expect("lock"),
+            self.seq.load(std::sync::atomic::Ordering::SeqCst),
+        ))
     }
 
     fn mark_baseline(&self) -> u64 {
         0
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        (!self.writing.load(std::sync::atomic::Ordering::SeqCst)).then_some(0)
     }
 }
 
@@ -253,11 +272,11 @@ async fn a_stale_spec_keeps_the_owner_looking_and_a_later_match_confirms() {
         Instant::now() + Duration::from_secs(60),
         &stop,
     );
-    marks.send_replace(Some(mark("s-1", 1)));
+    authority.publish(&marks, "s-1", 1);
     authority.checked.notified().await;
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
     set_digest(&db, NEW).await;
-    marks.send_replace(Some(mark("s-1", 2)));
+    authority.publish(&marks, "s-1", 2);
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
@@ -360,7 +379,7 @@ async fn nothing_is_judged_when_authority_moved_and_a_stop_leaves_the_intent() {
         Instant::now() + Duration::from_secs(60),
         &stop,
     );
-    marks.send_replace(Some(mark("s-1", 1)));
+    authority.publish(&marks, "s-1", 1);
     authority.checked.notified().await;
     stop.cancel();
     owner.await.expect("the owner ran");
@@ -398,7 +417,7 @@ async fn a_confirmation_that_could_not_be_stored_stays_held() {
         Instant::now() + Duration::from_secs(60),
         &CancellationToken::new(),
     );
-    marks.send_replace(Some(mark("s-1", 1)));
+    authority.publish(&marks, "s-1", 1);
     authority.checked.notified().await;
     // The owner judged and tried to settle; the refusal left the intent in place.
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
@@ -406,7 +425,7 @@ async fn a_confirmation_that_could_not_be_stored_stays_held() {
         .execute(&db)
         .await
         .expect("let the audit append succeed");
-    marks.send_replace(Some(mark("s-1", 2)));
+    authority.publish(&marks, "s-1", 2);
     owner.await.expect("the owner ran");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
     assert_eq!(
@@ -458,5 +477,44 @@ async fn the_periodic_sweep_waits_for_the_owner() {
     assert_eq!(
         count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
         1
+    );
+}
+
+/// Rows read while an inventory is being stored can mix two inventories, so a look that
+/// overlaps a write judges nothing: the matching digest waits for the next mark, which confirms
+/// it.
+#[tokio::test]
+async fn a_look_during_an_inventory_write_waits_for_the_next_mark() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    acquire(&db, &held_refresh()).await;
+    set_digest(&db, NEW).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    authority
+        .writing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let (marks, receiver) = watch::channel(None);
+    let stop = CancellationToken::new();
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &stop,
+    );
+    authority.publish(&marks, "s-1", 1);
+    authority.checked.notified().await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    authority
+        .writing
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    authority.publish(&marks, "s-1", 2);
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
     );
 }

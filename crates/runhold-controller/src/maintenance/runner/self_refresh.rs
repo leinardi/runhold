@@ -70,6 +70,8 @@ pub(super) enum BaselineError {
     Unsettled,
     #[error("the run was cancelled")]
     Cancelled,
+    #[error("{GATE_CUT}")]
+    Cut,
 }
 
 /// What an agent service looked like just before its refresh.
@@ -441,6 +443,7 @@ impl Runner {
             };
             tokio::select! {
                 () = run.options.cancel.cancelled() => return Err(BaselineError::Cancelled),
+                () = self.cut() => return Err(BaselineError::Cut),
                 () = tokio::time::sleep(pause) => {}
             }
         };

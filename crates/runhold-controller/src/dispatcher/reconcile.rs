@@ -204,6 +204,7 @@ impl Dispatcher {
         mark: &InventoryMark,
         readiness: &dyn InventoryReadiness,
     ) -> Vec<ActionIntent> {
+        let writes = readiness.settled_writes();
         let services = match self.read_services(&held).await {
             Ok(services) => services,
             Err(error) => {
@@ -211,9 +212,13 @@ impl Dispatcher {
                 return held;
             }
         };
+        // The rows stand for the marked inventory only if it is still the current one and no
+        // inventory was being stored while they were read; otherwise the next mark looks again.
         let still = readiness
             .current_mark()
-            .is_some_and(|now| now.session_id == mark.session_id);
+            .is_some_and(|now| now.session_id == mark.session_id && now.seq == mark.seq)
+            && writes.is_some()
+            && readiness.settled_writes() == writes;
         if !still {
             return held;
         }

@@ -719,6 +719,11 @@ async fn a_listed_task_runs_where_the_listing_says() {
         .await
         .expect("make the agent service global");
     crate::maintenance::testing::seed_node(&db, "node-2", None, None).await;
+    // Not ready: with the row's node read in both places, the expected set would be empty.
+    sqlx::query("UPDATE nodes SET status = 'down' WHERE node_id = 'node-2'")
+        .execute(&db)
+        .await
+        .expect("take the row's node down");
     sqlx::query("UPDATE tasks SET node_id = 'node-2' WHERE task_id = 't-agent'")
         .execute(&db)
         .await
@@ -815,17 +820,30 @@ async fn a_listed_task_counts_whoever_wrote_its_row_last() {
     assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
 }
 
-/// A readiness signal with no inventory yet, that says when the gate first looks.
-struct Looked(tokio::sync::Notify);
+/// A readiness signal that says when it is first read. Settled, it holds one steady mark that is
+/// never fresh, so the baseline is read and the gate waits for proof; unsettled, a write is always
+/// under way, so the baseline itself waits.
+struct Looked {
+    read: tokio::sync::Notify,
+    settled: bool,
+}
 
 impl InventoryReadiness for Looked {
     fn current_mark(&self) -> Option<InventoryMark> {
-        self.0.notify_one();
-        None
+        self.read.notify_one();
+        Some(InventoryMark {
+            session_id: "session-1".to_owned(),
+            tasks: Arc::new(listed()),
+            seq: 0,
+        })
     }
 
     fn mark_baseline(&self) -> u64 {
         0
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        self.settled.then_some(0)
     }
 }
 
@@ -834,9 +852,24 @@ impl InventoryReadiness for Looked {
 /// reserve rather than waiting out the gate.
 #[tokio::test]
 async fn the_drain_ends_a_gate_still_waiting() {
+    drain_ends_the_wait(true).await;
+}
+
+/// The same for a run still waiting for a settled inventory to read its baseline from.
+#[tokio::test]
+async fn the_drain_ends_a_baseline_still_waiting() {
+    drain_ends_the_wait(false).await;
+}
+
+/// Drains a run that waits in its agent gate (`settled`) or for its baseline, and checks that the
+/// wait ends within the budget and the controller reads not started.
+async fn drain_ends_the_wait(settled: bool) {
     let db = memory().await;
     seed_runhold(&db).await;
-    let looked = Arc::new(Looked(tokio::sync::Notify::new()));
+    let looked = Arc::new(Looked {
+        read: tokio::sync::Notify::new(),
+        settled,
+    });
     let mut parts = runner_parts(
         &db,
         Arc::new(stale(&["runhold_controller"])),
@@ -852,7 +885,7 @@ async fn the_drain_ends_a_gate_still_waiting() {
         .run_async(JOB_NAME_DIGEST_REFRESH, applying())
         .await
         .expect("the run starts");
-    looked.0.notified().await;
+    looked.read.notified().await;
     let cutoff = super::drain::Cutoff {
         parked: None,
         runs: std::sync::Mutex::default(),
