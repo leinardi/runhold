@@ -31,7 +31,7 @@ use std::time::Duration;
 use clock::{Clock, SystemClock};
 use jiff::SignedDuration;
 use runhold_docker::{CallContext, Client, EngineInfo};
-use runhold_protocol::wire::{HelloPayload, PROTOCOL_VERSION};
+use runhold_protocol::wire::{CAPABILITY_PINNED_REFRESH, HelloPayload, PROTOCOL_VERSION};
 
 use crate::cli::{self, CliError, Parsed};
 use crate::collector::Collector;
@@ -359,6 +359,7 @@ fn build_hello(
         swarm_role: "none".to_owned(),
         protocol_version: PROTOCOL_VERSION,
         version: buildinfo::version().to_owned(),
+        capabilities: vec![CAPABILITY_PINNED_REFRESH.to_owned()],
         ..HelloPayload::default()
     };
     match engine {

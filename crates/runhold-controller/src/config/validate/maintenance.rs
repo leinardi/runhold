@@ -77,6 +77,11 @@ pub(super) fn validate(report: &mut Report<'_>) {
         );
         report.push("maintenance.image_scan.mode", &[], message);
     }
+    let window = maintenance.digest_refresh.resume_window;
+    if window.is_negative() {
+        let message = format!("must be >= 0, got {}", duration(window));
+        report.push("maintenance.digest_refresh.resume_window", &[], message);
+    }
     // Only zero means disabled; a negative window has no meaning.
     if scan.stale_after.is_negative() {
         let message = format!("must be >= 0, got {}", duration(scan.stale_after));

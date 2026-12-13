@@ -45,7 +45,7 @@ use sqlx::SqlitePool;
 use tokio::sync::oneshot;
 
 use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
-use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams};
+use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams, Progress};
 
 use crate::hub::{Hub, SendError};
 use crate::metrics::Recorder;
@@ -561,7 +561,7 @@ impl Dispatcher {
             target_id: options.target_id.clone(),
             target_name: present(&options.target_name),
             node_id: present(&options.node_id),
-            action: options.action.as_str().to_owned(),
+            action: audited_action(&options.action).as_str().to_owned(),
             prev_state: present(&options.prev_state),
             run_id: present(&caller.run_id),
             started_at,
@@ -572,7 +572,8 @@ impl Dispatcher {
         let gate = (!options.read_only).then(|| {
             Gate::new(
                 intent.run_id.clone(),
-                options.action == ActionType::ServiceDigestRefresh && intent.params.is_some(),
+                audited_action(&options.action) == ActionType::ServiceDigestRefresh
+                    && intent.params.is_some(),
             )
         });
         let pending_gate = gate.clone();
@@ -586,6 +587,24 @@ impl Dispatcher {
                 intent,
                 gate,
             };
+            // Checked before the lease: an agent that predates the pinned refresh would answer it
+            // as unknown, so it gets nothing, and no intent or audit row is left behind. The send
+            // checks the exact session again, for one that reconnected older in between. An agent
+            // with no session is not called old: it takes the ordinary path, which refuses it as
+            // not connected.
+            let incapable = dispatcher
+                .inner
+                .hub
+                .current_session(&dispatch.options.agent_id)
+                .is_some_and(|session| !session.pins_refreshes());
+            if dispatch.options.action == ActionType::ServiceDigestRefreshPinned && incapable {
+                let agent_id = dispatch.options.agent_id.clone();
+                let _ = begun.send(Err(DispatchError::Send {
+                    source: SendError::NoPinnedRefresh(agent_id.clone()),
+                    agent_id,
+                }));
+                return;
+            }
             if let Err(refused) = dispatcher.lease(&dispatch).await {
                 let _ = begun.send(Err(refused));
                 return;
@@ -635,6 +654,7 @@ impl Dispatcher {
                     timeout: options.timeout,
                     gate: dispatch.gate.as_deref(),
                     cut,
+                    sent_params: dispatch.intent.params.as_ref(),
                 },
                 async move {
                     tokio::select! {
@@ -661,8 +681,8 @@ impl Dispatcher {
             });
         }
         let classified = outcome::classify(exchanged.as_ref(), options);
-        let settled = self.settle(dispatch, &classified).await;
-        self.record_metric(&options.action, classified.result);
+        let settled = self.settle(dispatch, &classified, Progress::Settled).await;
+        self.record_metric(&audited_action(&options.action), classified.result);
         if let Err(error) = settled {
             tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");
             return Err(DispatchError::AuditIncomplete {
@@ -713,6 +733,7 @@ impl Dispatcher {
                 timeout: options.timeout,
                 gate: None,
                 cut: false,
+                sent_params: None,
             },
             stop,
         )
@@ -735,6 +756,17 @@ impl Dispatcher {
 }
 
 /// `text`, or `None` when it is empty.
+/// The action an operation is audited, leased and counted under. A pinned digest refresh is the
+/// same mutation as an unpinned one, only refused when the spec moved, so its audit rows, metrics
+/// and the public audit vocabulary stay those of the digest refresh; only the wire action differs.
+fn audited_action(action: &ActionType) -> ActionType {
+    if *action == ActionType::ServiceDigestRefreshPinned {
+        ActionType::ServiceDigestRefresh
+    } else {
+        action.clone()
+    }
+}
+
 fn present(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }

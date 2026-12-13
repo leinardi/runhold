@@ -96,7 +96,8 @@
       "empty": "Nessuna esecuzione.",
       "expandAriaLabel": "Espandi i risultati per target dell'esecuzione del {when}",
       "collapseAriaLabel": "Comprimi i risultati per target dell'esecuzione del {when}",
-      "auditAriaLabel": "Visualizza le voci di audit dell'esecuzione del {when}"
+      "auditAriaLabel": "Visualizza le voci di audit dell'esecuzione del {when}",
+      "resumedFrom": "Ripresa da un'esecuzione interrotta"
     },
     "dryRun": {
       "title": "Simulazione · {name}",

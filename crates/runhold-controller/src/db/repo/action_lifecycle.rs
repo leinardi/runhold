@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::audit_events::{self, NewAuditEvent};
+use super::ops_workset;
 use crate::db::stamp::{self, StampError};
 
 #[cfg(test)]
@@ -196,13 +197,23 @@ pub enum SettleError {
         #[source]
         source: sqlx::Error,
     },
+    /// The target's workset progress could not be moved.
+    #[error("record run progress for {operation_id:?}: {source}")]
+    Progress {
+        /// The operation.
+        operation_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
     /// The transaction could not commit.
     #[error("commit settle transaction: {0}")]
     Commit(#[source] sqlx::Error),
 }
 
 /// Records `intent` and, by doing so, takes the target's dispatch lease (`AcquireActionIntent`):
-/// the unique index on the target makes the insert the acquisition.
+/// the unique index on the target makes the insert the acquisition. Its `params` are not
+/// written here: [`record_intent_sent`] keeps them once the request has left.
 ///
 /// # Errors
 ///
@@ -213,15 +224,14 @@ pub async fn acquire_action_intent(
     intent: &ActionIntent,
 ) -> Result<(), AcquireError> {
     let started_at = stamp::rfc3339(intent.started_at);
-    let params = intent.params.as_ref().map(IntentParams::to_column);
     // The quarantine is checked by the insert itself: a quarantine committed between a caller's
     // earlier read and this lease (the startup recovery settling an older intent, say) still
     // refuses it.
     let inserted = sqlx::query!(
         "INSERT INTO action_intents (
              operation_id, trigger, actor, target_type, target_id, target_name, node_id,
-             action, prev_state, run_id, started_at, params
-         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             action, prev_state, run_id, started_at
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
          WHERE NOT EXISTS (
              SELECT 1 FROM action_quarantines WHERE target_type = ? AND target_id = ?
          )",
@@ -236,7 +246,6 @@ pub async fn acquire_action_intent(
         intent.prev_state,
         intent.run_id,
         started_at,
-        params,
         intent.target_type,
         intent.target_id,
     )
@@ -254,6 +263,41 @@ pub async fn acquire_action_intent(
             source,
         }),
     }
+}
+
+/// [`acquire_action_intent`], and the target's workset row in the intent's run marked dispatched
+/// under the operation, in one transaction: a lease never exists without its progress, nor the
+/// progress without its lease. `planned_digest` is the digest a refresh asks for.
+///
+/// # Errors
+///
+/// As [`acquire_action_intent`]; a failed progress update is a [`AcquireError::Query`], and
+/// nothing is kept.
+pub async fn lease_action_intent(
+    db: &SqlitePool,
+    intent: &ActionIntent,
+    planned_digest: Option<&str>,
+) -> Result<(), AcquireError> {
+    let failed = |source| AcquireError::Query {
+        target_type: intent.target_type.clone(),
+        target_id: intent.target_id.clone(),
+        source,
+    };
+    let mut transaction = db.begin().await.map_err(failed)?;
+    acquire_action_intent(&mut *transaction, intent).await?;
+    if let Some(run_id) = &intent.run_id {
+        ops_workset::mark_dispatched(
+            &mut *transaction,
+            run_id,
+            &intent.target_type,
+            &intent.target_id,
+            &intent.operation_id,
+            planned_digest,
+        )
+        .await
+        .map_err(failed)?;
+    }
+    transaction.commit().await.map_err(failed)
 }
 
 /// The intent holding a target's lease (`GetActionIntentByTarget`); `None` when it is free.
@@ -438,6 +482,31 @@ pub async fn settle_action_with(
     quarantine: Option<&ActionQuarantine>,
     history: Option<&super::image_update_history::ImageUpdateHistory>,
 ) -> Result<bool, SettleError> {
+    settle_action_as(db, event, quarantine, history, Progress::Settled).await
+}
+
+/// How a settlement moves its target's workset progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progress {
+    /// The action ran or may have: its target is done, with the row's result.
+    Settled,
+    /// The action was never sent: its target is pending again, so a resume can still send it.
+    Released,
+}
+
+/// [`settle_action_with`], moving the target's workset progress as `progress` says, in the
+/// same transaction: a crash can never keep the settlement and lose the progress, or the reverse.
+///
+/// # Errors
+///
+/// As [`settle_action_with`].
+pub async fn settle_action_as(
+    db: &SqlitePool,
+    event: &NewAuditEvent<'_>,
+    quarantine: Option<&ActionQuarantine>,
+    history: Option<&super::image_update_history::ImageUpdateHistory>,
+    progress: Progress,
+) -> Result<bool, SettleError> {
     let mut transaction = db.begin().await.map_err(SettleError::Begin)?;
     let claimed = sqlx::query!(
         "DELETE FROM action_intents WHERE operation_id = ?",
@@ -478,6 +547,18 @@ pub async fn settle_action_with(
                 source,
             })?;
     }
+    let progressed = match progress {
+        Progress::Settled => {
+            ops_workset::mark_settled(&mut *transaction, event.operation_id, event.result).await
+        }
+        Progress::Released => {
+            ops_workset::mark_released(&mut *transaction, event.operation_id).await
+        }
+    };
+    progressed.map_err(|source| SettleError::Progress {
+        operation_id: event.operation_id.to_owned(),
+        source,
+    })?;
     transaction.commit().await.map_err(SettleError::Commit)?;
     Ok(true)
 }
@@ -511,19 +592,23 @@ pub async fn list_action_quarantines(
         .collect()
 }
 
-/// Drops the requested digest from an intent whose request was never sent, so startup
-/// reconciliation does not take it for a refresh that may have landed: without it, the next start
-/// settles the intent as before, as orphaned. Reports whether the intent was there.
+/// Keeps what a Swarm digest refresh asked for on its intent, once its request has left: only an
+/// intent that carries it is confirmed from the service's spec after a restart, so a lease whose
+/// request may never have been sent is settled as orphaned instead, as before. Reports whether
+/// the intent was still there: an answer may have settled it first.
 ///
 /// # Errors
 ///
 /// The update's failure.
-pub async fn forget_intent_params(
+pub async fn record_intent_sent(
     db: impl SqliteExecutor<'_>,
     operation_id: &str,
+    params: &IntentParams,
 ) -> Result<bool, sqlx::Error> {
+    let params = params.to_column();
     let done = sqlx::query!(
-        "UPDATE action_intents SET params = NULL WHERE operation_id = ?",
+        "UPDATE action_intents SET params = ? WHERE operation_id = ?",
+        params,
         operation_id,
     )
     .execute(db)

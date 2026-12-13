@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO ops_run_targets (\n                 run_id, ordinal, target_type, target_id, target_name, planned_ref,\n                 planned_old_digest\n             ) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "1fd5b6c949c627ea7dc677b2ea3dd9faf78a48a8dab3dfe82e93c52240d1154e"
+}

@@ -84,6 +84,16 @@ struct LegacyNetworkTarget {
     _target: String,
 }
 
+/// What a pinned digest refresh expects the service to declare: the reference and the digest its
+/// caller checked, so a spec redeployed since then is refused rather than re-pinned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExpectedImage<'expected> {
+    /// The spec's reference without its digest ([`image::base_ref`]).
+    pub reference: &'expected str,
+    /// The digest the spec pinned; empty when it pinned none.
+    pub digest: &'expected str,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 struct VolumeFacts {
@@ -176,11 +186,13 @@ impl Client {
     /// does not parse (`parse spec image "<image>": …`) or that pins a digest with no tag, which
     /// has no mutable tag to re-resolve; nothing is sent for any of them. `inspect service
     /// "<id>": …` and `update service "<id>": …` when the engine refuses.
+    /// [`ErrorKind::SpecChanged`] when `expected` is given and the spec no longer declares it.
     pub async fn refresh_service_image_digest(
         &self,
         cx: &CallContext,
         id: &str,
         new_digest: &str,
+        expected: Option<ExpectedImage<'_>>,
     ) -> Result<(), Error> {
         let inspect = format!("inspect service {}", quote(id));
         let service = self.inspect_service_raw(cx, &inspect, id).await?;
@@ -202,6 +214,10 @@ impl Client {
                 format!("parse spec image {}: {error}", quote(&current)),
             )
         })?;
+        // First: a spec redeployed since the check is a skip, whatever shape it has now.
+        if let Some(expected) = expected {
+            refuse_changed_image(&current, &reference, expected)?;
+        }
         // A digest with no tag is immutable intent; a tag@digest is the ordinary update case.
         if reference.has_digest && !reference.has_tag {
             return Err(Error::new(
@@ -360,6 +376,40 @@ pub(crate) fn refuse_legacy_networks(service: &Value) -> Result<(), Error> {
         ));
     }
     Ok(())
+}
+
+/// A spec that no longer declares what a pinned refresh's caller checked: another reference, or
+/// another digest, means someone redeployed it since, and re-pinning it would overwrite that.
+fn refuse_changed_image(
+    current: &str,
+    reference: &image::Ref,
+    expected: ExpectedImage<'_>,
+) -> Result<(), Error> {
+    let digest = if reference.has_digest {
+        reference.digest.as_str()
+    } else {
+        ""
+    };
+    if image::base_ref(reference) == expected.reference && digest == expected.digest {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::SpecChanged,
+        format!(
+            "spec image {} is no longer the checked {}; refusing to re-pin it",
+            quote(current),
+            quote(&checked_image(expected)),
+        ),
+    ))
+}
+
+/// The image a pinned refresh's caller checked, as one reference.
+fn checked_image(expected: ExpectedImage<'_>) -> String {
+    if expected.digest.is_empty() {
+        expected.reference.to_owned()
+    } else {
+        format!("{}@{}", expected.reference, expected.digest)
+    }
 }
 
 /// moby's `validateServiceSpec`, on the members its typed spec would hold.

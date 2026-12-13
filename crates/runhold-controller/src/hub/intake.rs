@@ -345,6 +345,7 @@ impl Hub {
             return;
         };
         session.set_names_itself(hello.self_identity.is_some());
+        session.set_capabilities(&hello.capabilities);
         let agent_id = session.agent_id();
         self.update_docker_health(session, hello.docker_available, &hello.docker_error)
             .await;

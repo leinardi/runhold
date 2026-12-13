@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT run_id AS \"run_id!\" FROM ops_history\n           WHERE resumed_from = ? AND status IN ('interrupted', 'running')\n           ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "run_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "run_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "70bef29562d66e6430e4c46e6ba0ba0e7f7ae52d7cd05840a1724ee39f04f763"
+}

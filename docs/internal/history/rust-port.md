@@ -369,6 +369,7 @@ integration test asserts internals" fallback was not taken.
 | (Rust-only: the `container.*` coverage rows) | `TestActions_ContainerLifecycle` (`actions.rs` `container_lifecycle`) | in |
 | (Rust-only: the `*.remove` resource coverage rows) | `TestActions_ResourceRemoval` (`resource_removal.rs` `resource_removal`) | in |
 | (Rust-only: QA-133, the health route against a real failing probe) | `TestContainerHealth_AnswersRedactedCappedProbes` (`container_health.rs` `answers_redacted_capped_probes`) | in |
+| (Rust-only: difference 51, a crashed or stopped digest refresh resumed) | `TestMaintenance_InterruptedRunsResume` (`resume.rs` `interrupted_runs_resume`) | in |
 
 ## Cleanup ledger
 

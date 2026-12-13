@@ -283,6 +283,7 @@ impl Runner {
                 options: &options,
                 started,
                 dry_run,
+                plan: None,
             };
             runner.run_node_prune_target(&run, &node, &statuses).await;
         });

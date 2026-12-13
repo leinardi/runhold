@@ -326,3 +326,46 @@ async fn a_pinned_service_keeps_its_answers() {
         assert!(dispatch.sent().is_empty(), "{state}");
     }
 }
+
+/// A service redeployed since its check is refused by the agent's pin: a 409 naming it, never a
+/// 500, since nothing was sent to the engine.
+#[tokio::test]
+async fn a_service_redeployed_since_its_check_is_a_conflict() {
+    let db = memory().await;
+    seed(
+        &db,
+        "agent-refresh-moved",
+        "svc-refresh-moved",
+        "sha256:old",
+    )
+    .await;
+    let (fixture, mut clients) = served(&db, &["agent-refresh-moved"]).await;
+    let _refused = crate::api::testing::fail_once(
+        clients.remove(0),
+        runhold_protocol::wire::ErrorCode::SpecChanged,
+        "spec image changed",
+    );
+    let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
+    let handler = Handler::new(
+        db.clone(),
+        Defaults::default(),
+        reader(&db, fixture.hub.clone(), FakePresence::no_sessions()),
+        test_clock(),
+    )
+    .with_refresher(refresher(
+        &db,
+        answering(
+            "svc-refresh-moved",
+            check(STATE_UPDATE_AVAILABLE, "sha256:new"),
+        ),
+        Arc::new(dispatcher),
+    ));
+    let answer = read(
+        handler
+            .refresh_digest(honoring(&admin()), "svc-refresh-moved")
+            .await,
+    )
+    .await;
+    assert_eq!(answer.status, 409, "{}", answer.body);
+    assert!(answer.body.contains("spec_changed"), "{}", answer.body);
+}

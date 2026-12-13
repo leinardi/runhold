@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets SET state = 'skipped', result = ?\n         WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)\n           AND target_type = ? AND target_id = ? AND state = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "ab8349dc7e0fb7cfcd0918a732703a22158501324f592e3881f875c8fcb38132"
+}

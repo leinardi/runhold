@@ -261,6 +261,7 @@ fn the_controller_config_carries_auth_and_ping() {
         debug_endpoints: false,
         extra_config: String::new(),
         db_path: None,
+        port: None,
         options: Options::default(),
     };
     let addr = local_addr(8080);

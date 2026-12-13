@@ -119,6 +119,7 @@ fn scan_run(ended_at: Timestamp) -> OpsRun {
         ended_at: Some(ended_at),
         summary_json: None,
         detail_json: None,
+        resumed_from: None,
     }
 }
 

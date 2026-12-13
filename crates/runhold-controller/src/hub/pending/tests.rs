@@ -504,3 +504,22 @@ async fn register_and_send_to_an_unidentified_session_registers_nothing() {
     hub.register_and_send_to(AGENT, action("op-2"), Recipient::NamesItself)
         .expect("a session that named itself gets the frame");
 }
+
+/// A pinned refresh never reaches a session whose hello did not list it: an older agent would
+/// answer it as unknown. Nothing is registered for the refused frame.
+#[tokio::test]
+async fn register_and_send_to_a_session_without_the_pinned_refresh_registers_nothing() {
+    let (session, _queue) = named_session("session-old-agent");
+    let hub = pending_hub(&[&session]).await;
+    let sent = hub.register_and_send_to(AGENT, action("op-1"), Recipient::PinsRefreshes);
+    assert_eq!(
+        sent.err(),
+        Some(SendError::NoPinnedRefresh(AGENT.to_owned()))
+    );
+    assert_eq!(hub.pending_count_for_test(), 0);
+    assert!(!hub.pins_refreshes(AGENT));
+    session.set_capabilities(&[runhold_protocol::wire::CAPABILITY_PINNED_REFRESH.to_owned()]);
+    assert!(hub.pins_refreshes(AGENT));
+    hub.register_and_send_to(AGENT, action("op-2"), Recipient::PinsRefreshes)
+        .expect("a session that executes it gets the frame");
+}

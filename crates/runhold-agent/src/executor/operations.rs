@@ -22,7 +22,9 @@
 //! IaC-reviewed operations; nothing here builds a request.
 
 use futures_util::future::BoxFuture;
-use runhold_docker::{CallContext, Client, ContainerStats, PrunePolicy, PruneResult};
+use runhold_docker::{
+    CallContext, Client, ContainerStats, ExpectedImage, PrunePolicy, PruneResult,
+};
 
 use crate::engine::Failure;
 
@@ -52,12 +54,14 @@ pub trait Operations: Send + Sync {
     fn remove_config<'call>(&'call self, cx: &'call CallContext, id: &'call str) -> Done<'call>;
     /// Removes a secret.
     fn remove_secret<'call>(&'call self, cx: &'call CallContext, id: &'call str) -> Done<'call>;
-    /// Re-pins a service's image to `digest`, its tag unchanged.
+    /// Re-pins a service's image to `digest`, its tag unchanged; with `expected`, only while the
+    /// service still declares it.
     fn refresh_service_image_digest<'call>(
         &'call self,
         cx: &'call CallContext,
         id: &'call str,
         digest: &'call str,
+        expected: Option<ExpectedImage<'call>>,
     ) -> Done<'call>;
     /// A container's inspect document.
     fn inspect_container_json<'call>(
@@ -150,8 +154,11 @@ impl Operations for Client {
         cx: &'call CallContext,
         id: &'call str,
         digest: &'call str,
+        expected: Option<ExpectedImage<'call>>,
     ) -> Done<'call> {
-        Box::pin(async move { Ok(Self::refresh_service_image_digest(self, cx, id, digest).await?) })
+        Box::pin(async move {
+            Ok(Self::refresh_service_image_digest(self, cx, id, digest, expected).await?)
+        })
     }
 
     fn engine_inspect<'call>(&'call self, cx: &'call CallContext) -> Document<'call> {

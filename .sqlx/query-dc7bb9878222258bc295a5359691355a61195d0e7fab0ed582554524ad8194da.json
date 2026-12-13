@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT run_id AS \"run_id!\", job_name, trigger, actor, started_at, recovery,\n                  attempts AS \"attempts!: i64\"\n           FROM ops_history\n           WHERE recovery IN ('eligible', 'claimed') AND resumed_from IS NULL\n           ORDER BY started_at, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "run_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "run_id"
+          }
+        }
+      },
+      {
+        "name": "job_name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "job_name"
+          }
+        }
+      },
+      {
+        "name": "trigger",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "trigger"
+          }
+        }
+      },
+      {
+        "name": "actor",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "actor"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "recovery",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "recovery"
+          }
+        }
+      },
+      {
+        "name": "attempts!: i64",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dc7bb9878222258bc295a5359691355a61195d0e7fab0ed582554524ad8194da"
+}

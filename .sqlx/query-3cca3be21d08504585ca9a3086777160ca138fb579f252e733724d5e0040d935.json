@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO action_intents (\n             operation_id, trigger, actor, target_type, target_id, target_name, node_id,\n             action, prev_state, run_id, started_at\n         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?\n         WHERE NOT EXISTS (\n             SELECT 1 FROM action_quarantines WHERE target_type = ? AND target_id = ?\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 13
+    },
+    "nullable": []
+  },
+  "hash": "3cca3be21d08504585ca9a3086777160ca138fb579f252e733724d5e0040d935"
+}

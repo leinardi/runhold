@@ -21,12 +21,13 @@
 //! turn, gated on proof that its new tasks run and its agents came back in them, then the
 //! controller's service as the run's last dispatch.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use runhold_protocol::selfid::SelfIdentity;
 use tokio::time::Instant;
 
+use super::resume::ResumedGate;
 use super::skip_audit::RefreshSkip;
 use super::{ActiveRun, Runner};
 use crate::audit::{ReasonPhase, ReasonSlug, TargetType};
@@ -50,7 +51,7 @@ mod tests;
 pub(crate) const SELF_WAIT: Duration = Duration::from_mins(5);
 
 /// Why a gate the shutdown ended did not pass; the Runhold lines after it read not started.
-const GATE_CUT: &str = "the controller stopped before the proof arrived";
+pub(super) const GATE_CUT: &str = "the controller stopped before the proof arrived";
 
 /// How often the gate looks again while it waits.
 const GATE_POLL: Duration = Duration::from_secs(2);
@@ -74,8 +75,33 @@ pub(super) enum BaselineError {
     Cut,
 }
 
-/// What an agent service looked like just before its refresh.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Runhold's own services in the order a run refreshes them: agent services by name, then the
+/// controller's.
+pub(super) fn self_targets_order<'service>(
+    own: &'service [Service],
+    targets: &SelfTargets,
+) -> Vec<&'service Service> {
+    let is_controller = |service: &Service| {
+        targets.controller == Some(ControllerTarget::Service(service.service_id.clone()))
+    };
+    let mut agents: Vec<&Service> = own
+        .iter()
+        .filter(|service| !is_controller(service))
+        .collect();
+    agents.sort_by(|first, second| first.name.cmp(&second.name));
+    let mut controller: Vec<&Service> = own
+        .iter()
+        .filter(|service| is_controller(service))
+        .collect();
+    controller.sort_by(|first, second| first.name.cmp(&second.name));
+    agents.extend(controller);
+    agents
+}
+
+/// What an agent service looked like just before its refresh. Kept on its workset row, so a
+/// resumed run can finish the gate; the mark is not, as a readiness count means nothing to
+/// another process.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Baseline {
     /// The service's Swarm version.
     pub(super) version: i64,
@@ -89,6 +115,7 @@ pub(super) struct Baseline {
     /// past the service's own.
     pub(super) tasks: HashSet<String>,
     /// The readiness count when the baseline was taken; only a later mark is fresh.
+    #[serde(skip)]
     pub(super) mark: u64,
 }
 
@@ -279,27 +306,20 @@ impl Runner {
         own: Vec<Service>,
         gate_only: Vec<Service>,
         targets: &SelfTargets,
+        resumed: &HashMap<String, ResumedGate>,
     ) -> Vec<TargetResult> {
-        let (controller, selected): (Vec<Service>, Vec<Service>) =
-            own.into_iter().partition(|service| {
-                targets.controller == Some(ControllerTarget::Service(service.service_id.clone()))
-            });
-        let mut agents: Vec<(Service, bool)> = selected
-            .into_iter()
-            .map(|service| (service, true))
-            .chain(gate_only.into_iter().map(|service| (service, false)))
-            .collect();
-        agents.sort_by(|first, second| first.0.name.cmp(&second.0.name));
-        let mut controller: Vec<(Service, bool)> = controller
-            .into_iter()
-            .map(|service| (service, true))
-            .collect();
-        controller.sort_by(|first, second| first.0.name.cmp(&second.0.name));
+        let (agents, controller) = ordered_self(own, gate_only, targets);
         let mut results = Vec::new();
         let mut blocked: Option<String> = None;
+        let mut unresolved = unresolved_gate(&agents, resumed);
         for (service, selected) in agents.iter().chain(&controller) {
             if run.options.cancel.is_cancelled() {
                 break;
+            }
+            let is_controller =
+                targets.controller == Some(ControllerTarget::Service(service.service_id.clone()));
+            if is_controller && blocked.is_none() {
+                blocked = unresolved.take();
             }
             // The shutdown began: nothing more of Runhold's is refreshed, whatever a gate said.
             if self.is_draining() {
@@ -315,6 +335,12 @@ impl Runner {
                 if *selected {
                     results.push(self.blocked_line(run, service, reason).await);
                 }
+                continue;
+            }
+            // An agent service its resumed run's root already refreshed or judged: its gate is
+            // finished, not sent again.
+            if let Some(gate) = resumed.get(&service.service_id) {
+                blocked = self.finish_resumed_gate(run, service, gate).await;
                 continue;
             }
             let affected = targets
@@ -346,6 +372,16 @@ impl Runner {
                     continue;
                 }
             };
+            if *selected
+                && let Err(error) = self
+                    .record_gate_baseline(run, &service.service_id, &baseline)
+                    .await
+            {
+                let reason = format!("{}: could not {error}", service.name);
+                results.push(self.blocked_line(run, service, &reason).await);
+                blocked = Some(reason);
+                continue;
+            }
             let mut line = if *selected {
                 Some(self.evaluate_target(run, service).await)
             } else {
@@ -355,6 +391,14 @@ impl Runner {
                 Ok(requested) => self.wait_for_gate(run, service, &baseline, requested).await,
                 Err(why) => Err(why),
             };
+            // A refresh the shutdown kept from being sent has no gate to judge: it stays pending,
+            // and a resumed run sends it.
+            let sent = line
+                .as_ref()
+                .is_some_and(|line| line.result != super::super::report::RESULT_NOT_STARTED);
+            if sent {
+                self.record_gate(run, &service.service_id, &gate).await;
+            }
             if let Err(why) = gate {
                 if let Some(line) = &mut line {
                     if !line.detail.is_empty() {
@@ -369,6 +413,31 @@ impl Runner {
             results.extend(line);
         }
         results
+    }
+
+    /// Finishes the gate of an agent service a resumed run's root already refreshed: the reason it
+    /// blocks the controller's refresh, `None` when it passed.
+    async fn finish_resumed_gate(
+        &self,
+        run: &ActiveRun<'_>,
+        service: &Service,
+        gate: &ResumedGate,
+    ) -> Option<String> {
+        let verdict = match gate {
+            ResumedGate::Passed => return None,
+            ResumedGate::Failed(why) => Err(why.clone()),
+            ResumedGate::Waiting {
+                baseline,
+                requested,
+            } => {
+                let verdict = self
+                    .wait_for_gate(run, service, baseline, Some(requested))
+                    .await;
+                self.record_gate(run, &service.service_id, &verdict).await;
+                verdict
+            }
+        };
+        verdict.err().map(|why| format!("{}: {why}", service.name))
     }
 
     /// The line of a Runhold service not refreshed because an agent refresh before it did not
@@ -391,6 +460,7 @@ impl Runner {
             ..RefreshSkip::new(ReasonPhase::Blocked, ReasonSlug::SelfGateUnproven)
         };
         self.note_refresh_skip(run, &target, "", skip).await;
+        self.record_line(run, &line).await;
         line
     }
 
@@ -611,4 +681,51 @@ fn requested_digest(line: &TargetResult) -> Result<Option<&str>, String> {
         RESULT_FAILED => Err(format!("its refresh failed: {}", line.detail)),
         _ => Ok(None),
     }
+}
+
+/// Services in refresh order, each marked whether the job selected it.
+type Ordered = Vec<(Service, bool)>;
+
+/// Runhold's own services in refresh order: the agent services by name, each marked whether the
+/// job selected it (a gate-only one is waited on, never refreshed), then the controller's.
+fn ordered_self(
+    own: Vec<Service>,
+    gate_only: Vec<Service>,
+    targets: &SelfTargets,
+) -> (Ordered, Ordered) {
+    let (controller, selected): (Vec<Service>, Vec<Service>) =
+        own.into_iter().partition(|service| {
+            targets.controller == Some(ControllerTarget::Service(service.service_id.clone()))
+        });
+    let mut agents: Vec<(Service, bool)> = selected
+        .into_iter()
+        .map(|service| (service, true))
+        .chain(gate_only.into_iter().map(|service| (service, false)))
+        .collect();
+    agents.sort_by(|first, second| first.0.name.cmp(&second.0.name));
+    let mut controller: Vec<(Service, bool)> = controller
+        .into_iter()
+        .map(|service| (service, true))
+        .collect();
+    controller.sort_by(|first, second| first.0.name.cmp(&second.0.name));
+    (agents, controller)
+}
+
+/// Why a gate the resumed run's root recorded holds the controller back: one for an agent service
+/// this run no longer resolves (its agents are gone, say) cannot be finished. `None` when every
+/// recorded gate is resolved or passed.
+fn unresolved_gate(
+    agents: &[(Service, bool)],
+    resumed: &HashMap<String, ResumedGate>,
+) -> Option<String> {
+    resumed
+        .iter()
+        .filter(|(id, gate)| {
+            !agents.iter().any(|(service, _)| service.service_id == **id)
+                && !matches!(gate, ResumedGate::Passed)
+        })
+        .map(|(id, _)| {
+            format!("{id}: its recorded gate cannot be checked while its agents are unresolved")
+        })
+        .min()
 }

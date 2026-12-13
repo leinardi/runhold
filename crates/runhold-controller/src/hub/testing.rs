@@ -34,7 +34,9 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use http::Request;
 use jiff::Timestamp;
 use runhold_protocol::go_json::GoTime;
-use runhold_protocol::wire::{Envelope, HelloPayload, MessageType, PROTOCOL_VERSION};
+use runhold_protocol::wire::{
+    CAPABILITY_PINNED_REFRESH, Envelope, HelloPayload, MessageType, PROTOCOL_VERSION,
+};
 use sha2::{Digest as _, Sha256};
 use sqlx::SqlitePool;
 use tokio::net::TcpStream;
@@ -285,7 +287,8 @@ pub(crate) async fn write(client: &mut Client, envelope: &Envelope) {
         .expect("the envelope is written");
 }
 
-/// A hello at `protocol_version` from an agent whose engine answers.
+/// A hello at `protocol_version` from an agent whose engine answers, of this build, so it
+/// executes a pinned refresh.
 pub(crate) fn hello(protocol_version: i64) -> Envelope {
     envelope(
         MessageType::Hello,
@@ -293,6 +296,7 @@ pub(crate) fn hello(protocol_version: i64) -> Envelope {
         &HelloPayload {
             docker_available: true,
             protocol_version,
+            capabilities: vec![CAPABILITY_PINNED_REFRESH.to_owned()],
             ..HelloPayload::default()
         },
     )

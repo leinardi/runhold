@@ -185,6 +185,8 @@ closed_enum! {
         RemovalUnsupported => "removal_unsupported",
         /// A service update that would change what the service declares.
         ServiceUpdateUnsupported => "service_update_unsupported",
+        /// A pinned digest refresh found the service redeployed since it was checked.
+        SpecChanged => "spec_changed",
         /// The caller gave up before the agent answered.
         Canceled => "canceled",
         /// The agent's session ended before it answered.

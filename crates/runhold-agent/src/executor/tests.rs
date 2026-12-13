@@ -27,7 +27,8 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use runhold_docker::{
-    CallContext, ContainerStats, ErrorKind, PruneCategoryResult, PrunePolicy, PruneResult,
+    CallContext, ContainerStats, ErrorKind, ExpectedImage, PruneCategoryResult, PrunePolicy,
+    PruneResult,
 };
 use runhold_protocol::go_json;
 use runhold_protocol::wire::{
@@ -127,10 +128,16 @@ impl Operations for FakeOps {
         _cx: &'call CallContext,
         id: &'call str,
         digest: &'call str,
+        expected: Option<ExpectedImage<'call>>,
     ) -> Done<'call> {
-        Box::pin(
-            async move { self.change("refresh_service_image_digest", &format!("{id}@{digest}")) },
-        )
+        let target = match expected {
+            None => format!("{id}@{digest}"),
+            Some(expected) => format!(
+                "{id}@{digest} if {}@{}",
+                expected.reference, expected.digest
+            ),
+        };
+        Box::pin(async move { self.change("refresh_service_image_digest", &target) })
     }
 
     fn engine_inspect<'call>(&'call self, _cx: &'call CallContext) -> Document<'call> {
@@ -836,6 +843,48 @@ async fn executor_service_update_unsupported_is_its_own_error_code() {
             );
         }
     }
+}
+
+/// A pinned refresh hands the checked reference and digest to the engine call, and a spec
+/// redeployed since is its own code, never a generic failure.
+#[tokio::test]
+async fn a_pinned_refresh_passes_the_checked_image_and_reports_a_changed_spec() {
+    let params = [
+        ("digest", "sha256:new"),
+        ("expected_ref", "registry.example/app:1"),
+        ("expected_old_digest", "sha256:old"),
+    ];
+    let (pinning, ops) = executor(FakeOps::default());
+    let refresh = with_params(
+        request(ActionType::ServiceDigestRefreshPinned, "svc-1"),
+        &params,
+    );
+    let result = execute(&pinning, &refresh).await;
+    assert_eq!(result.status, ActionStatus::Success);
+    assert_eq!(
+        ops.calls(),
+        ["refresh_service_image_digest:svc-1@sha256:new if registry.example/app:1@sha256:old"]
+    );
+
+    let changed = Failure::new(ErrorKind::SpecChanged, "spec image changed");
+    let (refusing, _) = executor(FakeOps::failing("refresh_service_image_digest", changed));
+    let result = execute(&refusing, &refresh).await;
+    assert_eq!(result.status, ActionStatus::Failure);
+    assert_eq!(code(&result), Some(ErrorCode::SpecChanged));
+}
+
+/// A pinned refresh that names no reference is refused before the engine is asked.
+#[tokio::test]
+async fn a_pinned_refresh_without_a_reference_is_refused() {
+    let (executor, ops) = executor(FakeOps::default());
+    let refresh = with_params(
+        request(ActionType::ServiceDigestRefreshPinned, "svc-1"),
+        &[("digest", "sha256:new")],
+    );
+    let result = execute(&executor, &refresh).await;
+    assert_eq!(result.status, ActionStatus::Failure);
+    assert_eq!(code(&result), Some(ErrorCode::Internal));
+    assert!(ops.calls().is_empty());
 }
 
 /// Go: `TestExecutor_ResourceRemoval_DaemonRefusalIsAFailure`

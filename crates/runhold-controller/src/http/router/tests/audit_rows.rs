@@ -195,6 +195,8 @@ async fn seeded_on(live: Live, adjust: impl FnOnce(&mut Seeding)) -> (Live, Stri
         protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
         // A current agent says what it runs as; one that does not gets no Compose refresh.
         self_identity: Some(runhold_protocol::selfid::SelfIdentity::Native),
+        // ...and, of this build, that it executes a pinned digest refresh.
+        capabilities: vec![runhold_protocol::wire::CAPABILITY_PINNED_REFRESH.to_owned()],
         ..HelloPayload::default()
     };
     let collected_at = stamp::rfc3339(live.services.clock.now());

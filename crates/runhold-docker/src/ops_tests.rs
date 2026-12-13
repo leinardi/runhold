@@ -28,6 +28,7 @@ use docker_client::test_util::{Reply, Request};
 use serde_json::Value;
 
 use crate::error::ErrorKind;
+use crate::ops::ExpectedImage;
 use crate::test_support::Engine;
 
 const CONTAINER: &str = "c1c1c1c1c1c1";
@@ -274,7 +275,7 @@ async fn wire_pin_service_refresh() {
     let engine = service_engine(SERVICE, &inspect);
     engine
         .client()
-        .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW)
+        .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, None)
         .await
         .unwrap();
     let want = spec_after(&inspect, |spec| {
@@ -287,6 +288,91 @@ async fn wire_pin_service_refresh() {
         format!("/v1.47/services/{SERVICE}/update?version=42")
     );
     assert_eq!(body, want);
+}
+
+/// A pinned refresh of the spec its caller checked re-pins it exactly as an unpinned one does.
+#[tokio::test]
+async fn a_pinned_refresh_of_the_checked_spec_re_pins_it() {
+    let inspect = pin_service_inspect();
+    let engine = service_engine(SERVICE, &inspect);
+    let expected = ExpectedImage {
+        reference: "registry.example/shop/web:1.2",
+        digest: DIGEST_OLD,
+    };
+    engine
+        .client()
+        .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, Some(expected))
+        .await
+        .unwrap();
+    let want = spec_after(&inspect, |spec| {
+        spec["TaskTemplate"]["ContainerSpec"]["Image"] =
+            Value::from(format!("registry.example/shop/web:1.2@{DIGEST_NEW}"));
+    });
+    assert_eq!(update_of(&engine).1, want);
+}
+
+/// A spec redeployed since the check, under another tag or another digest, is refused before any
+/// update is sent.
+#[tokio::test]
+async fn a_pinned_refresh_of_a_changed_spec_sends_nothing() {
+    let other_digest = "sha256:3333333333333333333333333333333333333333333333333333333333333333";
+    for expected in [
+        ExpectedImage {
+            reference: "registry.example/shop/web:1.3",
+            digest: DIGEST_OLD,
+        },
+        ExpectedImage {
+            reference: "registry.example/shop/web:1.2",
+            digest: other_digest,
+        },
+        ExpectedImage {
+            reference: "registry.example/shop/web:1.2",
+            digest: "",
+        },
+    ] {
+        let engine = service_engine(SERVICE, &pin_service_inspect());
+        let error = engine
+            .client()
+            .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, Some(expected))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.kind(),
+            ErrorKind::SpecChanged,
+            "{expected:?}: {error}"
+        );
+        assert_eq!(
+            engine.sent(),
+            [format!("GET /v1.47/services/{SERVICE}")],
+            "{expected:?}"
+        );
+    }
+}
+
+/// A spec redeployed as a digest-only pin since the check is a change, not a refused shape: the
+/// caller skips it as changed rather than failing it.
+#[tokio::test]
+async fn a_pinned_refresh_of_a_spec_now_digest_only_reads_as_changed() {
+    let inspect = format!(
+        r#"{{"ID": "svc1", "Version": {{"Index": 1}},
+            "Spec": {{"TaskTemplate": {{"ContainerSpec": {{"Image": "registry.example/shop/web@{DIGEST_NEW}"}}}}}}}}"#
+    );
+    let engine = service_engine(SERVICE, &inspect);
+    let error = engine
+        .client()
+        .refresh_service_image_digest(
+            &engine.cx(),
+            SERVICE,
+            DIGEST_NEW,
+            Some(ExpectedImage {
+                reference: "registry.example/shop/web:1.2",
+                digest: DIGEST_OLD,
+            }),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::SpecChanged, "{error}");
+    assert_eq!(engine.sent(), [format!("GET /v1.47/services/{SERVICE}")]);
 }
 
 /// Go: `TestWirePin_ResourceRemovals`
@@ -533,7 +619,7 @@ async fn legacy_networks_update_is_never_sent() {
             "restart" => client.restart_service(&cx, SERVICE).await,
             _ => {
                 client
-                    .refresh_service_image_digest(&cx, SERVICE, DIGEST_NEW)
+                    .refresh_service_image_digest(&cx, SERVICE, DIGEST_NEW, None)
                     .await
             }
         }
@@ -581,7 +667,7 @@ async fn refresh_digest_only_pin_guard() {
         let engine = service_engine(SERVICE, &inspect);
         let result = engine
             .client()
-            .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW)
+            .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, None)
             .await;
         assert_eq!(result.is_err(), refused, "{name}: {result:?}");
         if refused {
@@ -695,7 +781,7 @@ async fn service_spec_round_trip_container_refresh() {
     let engine = service_engine("svc1", KITCHEN_SINK);
     engine
         .client()
-        .refresh_service_image_digest(&engine.cx(), "svc1", DIGEST_NEW)
+        .refresh_service_image_digest(&engine.cx(), "svc1", DIGEST_NEW, None)
         .await
         .unwrap();
     let want = spec_after(KITCHEN_SINK, |spec| {

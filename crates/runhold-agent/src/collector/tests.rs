@@ -259,6 +259,7 @@ pub(super) fn shared(
         clock: Arc::new(clock::SystemClock),
         statfs: super::telemetry::statfs,
         resync_interval: Duration::from_secs(3600),
+        confirm_resync: Duration::from_secs(3600),
         baseline_backoff: Duration::from_millis(1),
         refresh: tokio::sync::Notify::new(),
         generation: std::sync::atomic::AtomicI64::new(0),
@@ -287,6 +288,11 @@ struct RunHarness {
 
 impl RunHarness {
     async fn start(docker: FakeDocker, resync: Duration) -> Self {
+        Self::start_confirming(docker, resync, Duration::from_secs(3600)).await
+    }
+
+    /// [`RunHarness::start`] with the first resync at `confirm`.
+    async fn start_confirming(docker: FakeDocker, resync: Duration, confirm: Duration) -> Self {
         let docker = Arc::new(docker);
         let probe = Probe::new(Switchable::new(EngineInfo {
             engine_id: "engine".to_owned(),
@@ -300,6 +306,7 @@ impl RunHarness {
             probe,
         );
         parts.resync_interval = resync;
+        parts.confirm_resync = confirm;
         let collector = Collector::from_shared(parts);
         let sent: Arc<Mutex<Vec<MessageType>>> = Arc::default();
         let outbound = {
@@ -345,6 +352,23 @@ fn index_of(calls: &[String], call: &str) -> Option<usize> {
 
 fn last_index(calls: &[String], call: &str) -> Option<usize> {
     calls.iter().rposition(|found| found == call)
+}
+
+/// A second full snapshot follows the baseline soon, long before the periodic resync: the
+/// controller trusts a session's complete lists only from its second claim.
+#[tokio::test]
+async fn run_sends_a_second_snapshot_soon_after_the_baseline() {
+    let harness = RunHarness::start_confirming(
+        FakeDocker::default(),
+        Duration::from_secs(3600),
+        Duration::from_millis(50),
+    )
+    .await;
+    wait_for("the confirming snapshot", || {
+        harness.sent_count(&MessageType::InventorySnapshot) >= 2
+    })
+    .await;
+    harness.stop().await;
 }
 
 /// Go: `TestRunSubscribesBeforeTheSnapshot`

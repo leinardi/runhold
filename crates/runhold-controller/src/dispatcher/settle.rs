@@ -28,7 +28,9 @@ use tokio::time::timeout_at;
 use super::outcome::ActionOutcome;
 use super::{Dispatch, DispatchError, Dispatcher, Options};
 use crate::audit::{self, AuditResult, Event, marshal_outcome};
-use crate::db::repo::action_lifecycle::{self, AcquireError, ActionIntent, ActionQuarantine};
+use crate::db::repo::action_lifecycle::{
+    self, AcquireError, ActionIntent, ActionQuarantine, Progress,
+};
 use crate::db::repo::audit_events::{self, NewAuditEvent};
 use crate::db::stamp;
 
@@ -54,7 +56,13 @@ impl Dispatcher {
             return Ok(());
         }
         self.check_quarantine(&dispatch.options).await?;
-        match action_lifecycle::acquire_action_intent(&self.inner.db, &dispatch.intent).await {
+        let planned = dispatch
+            .intent
+            .params
+            .as_ref()
+            .map(|params| params.digest.as_str());
+        match action_lifecycle::lease_action_intent(&self.inner.db, &dispatch.intent, planned).await
+        {
             Ok(()) => Ok(()),
             // Quarantined since the read above: the insert's own check refused the lease.
             Err(AcquireError::Quarantined) => {
@@ -119,6 +127,7 @@ impl Dispatcher {
         &self,
         dispatch: &Dispatch,
         outcome: &ActionOutcome,
+        progress: Progress,
     ) -> Result<(), SettleError> {
         let intent = &dispatch.intent;
         let options = &dispatch.options;
@@ -172,7 +181,13 @@ impl Dispatcher {
             });
         let claimed = timeout_at(
             deadline,
-            action_lifecycle::settle_action(&self.inner.db, &row, quarantine.as_ref()),
+            action_lifecycle::settle_action_as(
+                &self.inner.db,
+                &row,
+                quarantine.as_ref(),
+                None,
+                progress,
+            ),
         )
         .await
         .map_err(|_| SettleError::DeadlineExceeded)??;
@@ -194,37 +209,15 @@ impl Dispatcher {
         dispatch: &Dispatch,
     ) -> Result<ActionResultPayload, DispatchError> {
         let outcome = super::outcome::not_sent();
-        if let Err(error) = self.settle(dispatch, &outcome).await {
+        if let Err(error) = self.settle(dispatch, &outcome, Progress::Released).await {
             tracing::error!(
                 operation_id = dispatch.intent.operation_id,
                 err = %error,
                 "dispatcher: releasing an unsent action failed"
             );
-            // The lease stays, but its request was never sent: without its requested digest the
-            // next start orphans it as before, rather than confirm a change this operation never
-            // asked for. A database that refused the release may refuse this too; then the intent
-            // is held as a sent one would be.
-            // Bounded by the operation's deadline, as the settlement was: its caller is waiting.
-            let forgotten = timeout_at(
-                dispatch.op.deadline(),
-                action_lifecycle::forget_intent_params(
-                    &self.inner.db,
-                    &dispatch.intent.operation_id,
-                ),
-            )
-            .await;
-            match forgotten {
-                Ok(Ok(_)) => {}
-                Ok(Err(error)) => tracing::error!(
-                    operation_id = dispatch.intent.operation_id,
-                    err = %error,
-                    "dispatcher: forgetting an unsent action's request failed"
-                ),
-                Err(_) => tracing::error!(
-                    operation_id = dispatch.intent.operation_id,
-                    "dispatcher: forgetting an unsent action's request ran out of time"
-                ),
-            }
+            // The lease stays, but its request was never sent, so its intent never received the
+            // requested digest: the next start settles it as orphaned, rather than confirm a
+            // change this operation never asked for.
             return Err(DispatchError::NotSentUnreleased {
                 operation_id: dispatch.intent.operation_id.clone(),
             });

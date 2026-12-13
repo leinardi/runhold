@@ -274,7 +274,7 @@ async fn serve(
         .map_err(RunError::IntentSweep)?;
     let background = CancellationToken::new();
     // Its task ends on its own, at the window's end or at `background`'s stop.
-    let _recovery = dispatcher.start_recovery(
+    let recovery = dispatcher.start_recovery(
         held,
         Arc::new(services.hub.clone()),
         services.hub.subscribe_published_marks(),
@@ -311,6 +311,9 @@ async fn serve(
         tracing::error!(err = %error, "recover orphaned maintenance runs");
     }
     services.scheduler.start();
+    // A digest refresh a stop or a crash cut short resumes once its intents are reconciled
+    // (maintenance.md §10.14).
+    services.runner.start_resume(recovery, background.clone());
     retention::start_notification_retention(database, &clock, &config.notifications, &background);
     tracing::info!(addr = %config.server.addr, "listening");
     let (listener, failure) = match server::listen(&config.server.addr).await {

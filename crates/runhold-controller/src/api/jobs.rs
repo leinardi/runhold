@@ -209,6 +209,8 @@ struct RunJson {
     notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     prune_policy: Option<PrunePolicySummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resumed_from: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -515,6 +517,8 @@ fn report_json(report: RunReport) -> RunJson {
         targets: report.targets,
         notes: report.notes,
         prune_policy: report.prune_policy,
+        // A live report answers a manual trigger, which never resumes a run.
+        resumed_from: None,
     }
 }
 
@@ -550,6 +554,7 @@ fn run_json(row: &OpsRun, with_targets: bool) -> Result<RunJson, DecodeError> {
         targets,
         notes,
         prune_policy: None,
+        resumed_from: row.resumed_from.clone(),
     })
 }
 

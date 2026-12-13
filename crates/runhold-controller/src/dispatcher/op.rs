@@ -176,6 +176,9 @@ struct Inner {
     zero: Notify,
     next_id: AtomicU64,
     tasks: TaskTracker,
+    /// The writes an operation leaves running beside it (a sent request's record), which
+    /// [`Tracker::wait`] lets finish before the database closes.
+    markers: TaskTracker,
     /// A test's pause before the lock is taken (`WithAdmissionHook`).
     before_admit: Option<Box<dyn Fn() + Send + Sync>>,
 }
@@ -255,18 +258,42 @@ impl Tracker {
         self.inner.tasks.spawn(operation);
     }
 
+    /// Runs `write` beside the operation that started it, and makes [`Self::wait`] wait for it.
+    pub(crate) fn spawn_marker<F>(&self, write: F)
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        self.inner.markers.spawn(write);
+    }
+
     /// Refuses every later registration; returns at once (`CloseAdmission`).
     pub fn close_admission(&self) {
         lock(&self.inner.state).closed = true;
     }
 
-    /// Waits until no operation is open, or `deadline` passes (`Wait`).
+    /// Waits until no operation is open and every write they left running has finished, or
+    /// `deadline` passes (`Wait`).
     ///
     /// # Errors
     ///
     /// [`OperationsOpen`] naming each operation still open at the deadline; its intent stays for
     /// the startup sweep.
     pub async fn wait(&self, deadline: Instant) -> Result<(), OperationsOpen> {
+        self.wait_open(deadline).await?;
+        self.inner.markers.close();
+        if tokio::time::timeout_at(deadline, self.inner.markers.wait())
+            .await
+            .is_err()
+        {
+            return Err(OperationsOpen(vec![
+                "the record of a sent request".to_owned(),
+            ]));
+        }
+        Ok(())
+    }
+
+    /// Waits until no operation is open, or `deadline` passes.
+    async fn wait_open(&self, deadline: Instant) -> Result<(), OperationsOpen> {
         loop {
             let emptied = self.inner.zero.notified();
             tokio::pin!(emptied);

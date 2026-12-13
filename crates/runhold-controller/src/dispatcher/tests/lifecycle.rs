@@ -687,8 +687,8 @@ async fn the_startup_sweep_settles_every_intent() {
         "the lease is released"
     );
 }
-/// A digest refresh's parameters ride on the intent the lease writes, so they exist for as long
-/// as the operation is unsettled.
+/// A sent digest refresh's parameters ride on its intent, so they exist for as long as the
+/// operation is unsettled.
 #[tokio::test]
 async fn the_lease_stores_a_digest_refresh_s_params() {
     let harness = harness().await;
@@ -709,9 +709,158 @@ async fn the_lease_stores_a_digest_refresh_s_params() {
         tokio::spawn(async move { dispatcher.run(anonymous(), options).await })
     };
     wait_for_intent(harness.db(), TargetType::Service, "svc-params").await;
-    let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
-        .await
-        .expect("the lease");
+    // Written once the frame has left, so polled: the lease alone carries none.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    let intent = loop {
+        let intent = intent_of(harness.db(), TargetType::Service, "svc-params")
+            .await
+            .expect("the lease");
+        if intent.params.is_some() || tokio::time::Instant::now() > deadline {
+            break intent;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
     assert_eq!(intent.params, Some(params));
     let _ = pending.await.expect("the dispatch ends");
+}
+
+/// An agent whose hello does not list the pinned refresh is refused before the lease: it would
+/// answer the action as unknown, so nothing is sent, and no intent or audit row is left.
+#[tokio::test]
+async fn a_pinned_refresh_to_an_agent_that_predates_it_is_refused_before_the_lease() {
+    let harness = harness().await;
+    let _client = dial_old_agent(&harness).await;
+    let refused = harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ServiceDigestRefreshPinned,
+                TargetType::Service,
+                "svc-old-agent",
+                Duration::from_secs(3),
+            ),
+        )
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            DispatchError::Send {
+                source: crate::hub::SendError::NoPinnedRefresh(_),
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+    assert!(
+        intent_of(harness.db(), TargetType::Service, "svc-old-agent")
+            .await
+            .is_none()
+    );
+    assert!(
+        rows_for(harness.db(), TargetType::Service, "svc-old-agent")
+            .await
+            .is_empty()
+    );
+}
+
+/// An agent with no session is not called too old: the refresh is refused as not connected, as
+/// any other action would be.
+#[tokio::test]
+async fn a_pinned_refresh_to_an_absent_agent_is_refused_as_not_connected() {
+    let harness = harness().await;
+    let refused = harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ServiceDigestRefreshPinned,
+                TargetType::Service,
+                "svc-absent-agent",
+                Duration::from_secs(3),
+            ),
+        )
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            DispatchError::Send {
+                source: crate::hub::SendError::NotConnected(_),
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
+/// A pinned refresh is the digest refresh to everything but the wire: its intent and its audit
+/// row carry the public action, so the audit vocabulary and the startup reconciliation are
+/// unchanged.
+#[tokio::test]
+async fn a_pinned_refresh_is_audited_as_the_digest_refresh() {
+    let harness = harness().await;
+    let client = harness.dial().await;
+    let _replied = reply_with(client, answer_with(ActionStatus::Success));
+    harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ServiceDigestRefreshPinned,
+                TargetType::Service,
+                "svc-pinned",
+                Duration::from_secs(3),
+            ),
+        )
+        .await
+        .expect("the refresh succeeds");
+    let rows = rows_for(harness.db(), TargetType::Service, "svc-pinned").await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].action, ActionType::ServiceDigestRefresh.as_str());
+}
+
+/// The send checks the exact session too, so a pinned frame cannot reach an older agent that
+/// reconnected after the check before the lease.
+#[tokio::test]
+async fn a_pinned_frame_never_reaches_a_session_without_the_capability() {
+    let harness = harness().await;
+    let _client = dial_old_agent(&harness).await;
+    let refused = harness
+        .dispatcher
+        .call(&super::call_options(
+            &harness,
+            ActionType::ServiceDigestRefreshPinned,
+            Duration::from_secs(3),
+        ))
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            DispatchError::Send {
+                source: crate::hub::SendError::NoPinnedRefresh(_),
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
+/// Connects the agent with the hello of a build that predates the pinned refresh.
+async fn dial_old_agent(harness: &super::Harness) -> crate::hub::testing::Client {
+    let mut client = harness.fixture.dial_silent(harness.agent_id()).await;
+    let old = crate::hub::testing::envelope(
+        runhold_protocol::wire::MessageType::Hello,
+        "hello-old",
+        &runhold_protocol::wire::HelloPayload {
+            docker_available: true,
+            protocol_version: runhold_protocol::wire::PROTOCOL_VERSION,
+            ..runhold_protocol::wire::HelloPayload::default()
+        },
+    );
+    crate::hub::testing::write(&mut client, &old).await;
+    harness.fixture.wait_for_session(harness.agent_id()).await;
+    client
 }

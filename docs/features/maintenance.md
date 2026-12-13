@@ -82,6 +82,7 @@ maintenance:
           runhold.update: "digest-refresh"
     concurrency: 1
     dry_run: false
+    resume_window: 1h      # 0 turns resuming an interrupted run off
     notify:
       on_success: false    # emits: digest_refresh.skipped (suppressed)
       on_change: true      # emits: digest_refresh.applied
@@ -488,8 +489,8 @@ deliberately narrow:
 3. A Swarm digest refresh interrupted by a restart is not quarantined when its outcome can be
    confirmed from the service's spec within the reconciliation window.
 
-Item 2 is **planned**: the subsection that describes it says so. Until it ships, a run the
-shutdown cut short ends `interrupted` and its remaining targets wait for the next scheduled run.
+Item 2 covers Swarm services only, and only within `resume_window`; past it, or for Compose, the
+remaining targets wait for the next scheduled run.
 
 These are still quarantined, by design:
 
@@ -651,11 +652,13 @@ The controller's shutdown takes up to 30 s, so the deployment must let it: see
 #### Reconciliation at startup
 
 Each Swarm digest-refresh intent records the requested digest and the service's normalized image
-reference when it is leased. At the next start the controller holds every Swarm digest-refresh
-intent that has them, for up to 15 minutes, and settles every other intent as before; a controller
-that cannot list them does not start. For each held intent, on every inventory mark, judged from
-the services that complete inventory itself listed, never from a stored row another report may
-have kept, and only while the session that published it still holds Swarm authority:
+reference once its request has left for the agent, never with the lease alone: a controller that
+stopped between the lease and the send leaves an intent without them. At the next start the
+controller holds every Swarm digest-refresh intent that has them, for up to 15 minutes, and settles
+every other intent as before; a controller that cannot list them does not start. For each held
+intent, on every inventory mark, judged from the services that complete inventory itself listed,
+never from a stored row another report may have kept, and only while the session that published it
+still holds Swarm authority:
 
 - the service's normalized reference equals the recorded one and its digest equals the requested
   one, in the same inventory: the refresh **succeeded**. Its audit row is a success with the detail
@@ -671,26 +674,41 @@ deadline, then on every periodic sweep, which never settles it as orphaned. Each
 again that the publishing session still holds the authority; once it does not, the rest wait for a
 mark from the new holder. A later partial snapshot from the same session does not withdraw the
 listing a complete one gave, and the owner takes one last look at the newest mark before the
-deadline settles anything. A refresh cut off before it was sent, whose release could not be
-stored, loses its requested digest, so the next start settles it as orphaned rather than confirm
-a change it never asked for.
+deadline settles anything. A refresh that was never sent, because the cutoff came first, its
+send failed, or the controller stopped before it, never recorded its requested digest, so the next
+start settles it as orphaned rather than confirm a change it never asked for; so does one sent
+just before a crash that left no time to record it.
 
 The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
 controller stopped before then leaves the intents it still holds to its next start.
 
-#### Resuming an interrupted run (planned)
+#### Pinning a Swarm refresh
 
-**The workset.** A digest refresh records its targets when it resolves them, before dispatching
-anything: each target's identity, order, image reference, current digest and planned digest, and
-its progress. Progress moves in the same transaction as the action's settlement, so a crash after a
-successful refresh never loses it. An agent service also records its gate's baseline, and the gate
-is marked waiting when the refresh is leased.
+Every Swarm digest refresh, scheduled or manual, names the reference and the digest the service's
+spec declared when it was checked, as well as the new digest. The agent refuses (`spec_changed`) if
+the service no longer declares them, because someone redeployed it since, and sends nothing to
+Docker; the run reports the target `skipped`, "changed since the run checked it", and the next run
+checks what it declares now. The controller sends a pinned refresh only to an agent that advertises
+it ([wire protocol](wire-protocol.md#actionrequest)); an older agent gets none, and the target
+fails with "agent too old for a pinned refresh" until the agent is upgraded.
+
+#### Resuming an interrupted run
+
+**The workset.** A digest refresh records its Swarm targets when it resolves them, before
+dispatching anything: each target's identity, order, image reference and current digest, and its
+progress; the digest a target's refresh asks for is added when that refresh is leased. Compose
+targets are not recorded: a Compose refresh pulls by tag and cannot be pinned to a digest, so a run
+cut short leaves them to the next scheduled run. Progress moves in the same transaction as the
+action's settlement, so a crash after a successful refresh never loses it. An agent service also
+records its gate's baseline, and the gate is marked waiting when the refresh is leased; a refresh
+whose baseline cannot be recorded is not sent. A gate the shutdown cut off keeps waiting, for the
+resumed run to finish from its baseline, and a gate recorded for an agent service the resumed run
+can no longer resolve holds the controller's refresh back.
 
 **Eligibility.** A run is eligible to resume when it ends `interrupted`, or when a crashed digest
 refresh is found `running` at startup. It stays eligible across restarts until it is resumed,
 finished, or `maintenance.digest_refresh.resume_window` has passed since it started (default 1h;
-`0` turns resuming off, see
-[Configuration](configuration.md#keys-that-are-planned-not-read)).
+`0` turns resuming off).
 
 **The claim.** The next start claims an eligible run and creates its child run (linked by
 `resumedFrom`) in one transaction, so two contenders cannot both resume it. A child left
@@ -698,26 +716,26 @@ finished, or `maintenance.digest_refresh.resume_window` has passed since it star
 The root then reads `done`, `expired` (the window ended) or `exhausted` (the attempts ran out);
 the last two close the child as `failed` with the reason in its report.
 
-**The resumed run** keeps the original actor and trigger and never discovers new targets. Each
-pending target, in order and Runhold last, is checked again:
+**The resumed run** waits until the startup reconciliation is done and an inventory mark from
+the current Swarm authority has arrived, and for the job's lock, retrying every 5 s up to every
+60 s until its window ends. It keeps the original actor and trigger, never discovers new targets
+and never refreshes Compose. Each pending target, in order and Runhold last, is checked again, and
+skipped, left to the next scheduled run, when:
 
-- it must still be selected by the job and allowed by policy, its reference must still be the
-  planned one, and the registry must still resolve the tag to the planned digest;
-- already at the planned digest: done, "already at the planned digest";
-- still at the recorded digest: refreshed, pinned to the planned digest;
-- otherwise skipped, naming why ("no longer selected", "policy changed", "tag moved since the run",
-  "changed since the run"), and left to the next scheduled run.
+- it no longer exists: "no longer exists";
+- the job no longer selects it: "no longer selected";
+- its reference or its current digest is no longer the recorded one: "changed since the run";
+- its refresh was leased before, and it is already at the digest that refresh asked for: "already
+  at the planned digest";
+- its refresh was leased before, and the registry now resolves its tag to another digest: "tag
+  moved since the run".
 
-A Compose target is never resumed: a Compose refresh pulls by tag and cannot be pinned to a digest,
-so it is skipped with "Compose cannot pin a digest; left for the next run". A pending agent gate is
-finished from its recorded baseline without refreshing the agent again; a failed one skips the
-controller.
-
-**Pinning.** A resumed Swarm refresh, and every Swarm refresh a controller with this change sends,
-names the reference and the current digest it expects as well as the new one. The agent refuses
-(`spec_changed`) if the service no longer matches, and sends nothing to Docker. The controller sends
-a pinned refresh only to an agent that advertises it; an older agent gets none, and the target fails
-with "agent too old for a pinned refresh".
+Otherwise it goes through the policy as in any run, and is refreshed pinned to the digest its
+refresh asked for, or, for a target the run never reached, to the one its tag resolves to now, as
+the next scheduled run would. A run whose job is configured as a dry run is not resumed while it is
+one.
+A target already done, or skipped, is never touched again. A pending agent gate is finished from
+its recorded baseline without refreshing the agent again; a failed one skips the controller.
 
 ## Related
 

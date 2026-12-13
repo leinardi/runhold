@@ -124,18 +124,7 @@ impl Runner {
         notes: &[String],
         targets: Option<&[TargetResult]>,
     ) -> Result<(), FinishError> {
-        let stored = StoredSummary {
-            summary: *summary,
-            notes: notes.to_vec(),
-        };
-        let summary_json = go_json::to_string(&stored).unwrap_or_else(|error| {
-            tracing::warn!(run_id, err = %error, "marshal run summary");
-            String::new()
-        });
-        let detail_json = go_json::to_string(&targets).unwrap_or_else(|error| {
-            tracing::warn!(run_id, err = %error, "marshal run detail");
-            String::new()
-        });
+        let (summary_json, detail_json) = finished_json(run_id, summary, notes, targets);
         ops_history::finish_ops_run(
             &self.inner.db,
             &FinishedOpsRun {
@@ -148,6 +137,36 @@ impl Runner {
         )
         .await
         .map_err(|source| FinishError {
+            run_id: run_id.to_owned(),
+            source,
+        })
+    }
+
+    /// Finishes an interrupted run's row and makes it resumable in one transaction: a stop
+    /// between the two would leave it `interrupted` with nothing to resume it.
+    pub(super) async fn finish_resumable(
+        &self,
+        run_id: &str,
+        ended: Timestamp,
+        summary: &RunSummary,
+        notes: &[String],
+        targets: &[TargetResult],
+    ) -> Result<(), FinishError> {
+        let (summary_json, detail_json) = finished_json(run_id, summary, notes, Some(targets));
+        let row = FinishedOpsRun {
+            run_id,
+            status: super::super::report::STATUS_INTERRUPTED,
+            ended_at: ended,
+            summary_json: &summary_json,
+            detail_json: &detail_json,
+        };
+        let written = async {
+            let mut tx = self.inner.db.begin().await?;
+            ops_history::finish_ops_run(&mut *tx, &row).await?;
+            crate::db::repo::ops_recovery::mark_eligible(&mut *tx, run_id).await?;
+            tx.commit().await
+        };
+        written.await.map_err(|source| FinishError {
             run_id: run_id.to_owned(),
             source,
         })
@@ -408,4 +427,27 @@ fn job_event(
 pub(super) struct FinishError {
     run_id: String,
     source: sqlx::Error,
+}
+
+/// A finished run's summary and lines as their columns store them; a value that cannot be written
+/// is logged and stored empty.
+fn finished_json(
+    run_id: &str,
+    summary: &RunSummary,
+    notes: &[String],
+    targets: Option<&[TargetResult]>,
+) -> (String, String) {
+    let stored = StoredSummary {
+        summary: *summary,
+        notes: notes.to_vec(),
+    };
+    let summary_json = go_json::to_string(&stored).unwrap_or_else(|error| {
+        tracing::warn!(run_id, err = %error, "marshal run summary");
+        String::new()
+    });
+    let detail_json = go_json::to_string(&targets).unwrap_or_else(|error| {
+        tracing::warn!(run_id, err = %error, "marshal run detail");
+        String::new()
+    });
+    (summary_json, detail_json)
 }

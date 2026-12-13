@@ -452,6 +452,23 @@ impl Process {
 }
 
 impl Process {
+    /// Freezes the child (SIGSTOP), as a host that stopped scheduling it would: its sockets stay
+    /// open and nothing it was sent is read. [`Process::kill`] and the stop on drop still end it.
+    pub fn suspend(&self) {
+        self.signal(Signal::STOP);
+    }
+
+    /// Thaws a child [`Process::suspend`] froze (SIGCONT).
+    pub fn thaw(&self) {
+        self.signal(Signal::CONT);
+    }
+
+    /// Kills the child (SIGKILL) and waits for it to exit: a crash, with no shutdown at all.
+    pub async fn kill(&self) {
+        self.signal(Signal::KILL);
+        self.wait_exit().await;
+    }
+
     /// Sends `signal` unless the child has been reaped.
     fn signal(&self, signal: Signal) {
         if self.reaped.load(Ordering::SeqCst) {
@@ -635,6 +652,9 @@ pub struct ControllerLaunch<'binary> {
     /// restarts a controller on the state an earlier one left (its audit trail, say) names the
     /// same file both times.
     pub db_path: Option<PathBuf>,
+    /// The port to listen on instead of a free one: a test that restarts a controller where its
+    /// agents still dial the first one names that one's port.
+    pub port: Option<u16>,
     /// The launcher's settings.
     pub options: Options,
 }
@@ -698,7 +718,10 @@ impl ControllerLaunch<'_> {
             .map_err(|error| Error::new(format!("controller directory: {error}")))?;
         let mut base_url = String::new();
         let launched = launch(ctx, self.options, |attempt| {
-            let port = free_port()?;
+            let port = match self.port {
+                Some(port) => port,
+                None => free_port()?,
+            };
             let addr = local_addr(port);
             let config = dir.path().join(format!("controller-{attempt}.yaml"));
             let db = self

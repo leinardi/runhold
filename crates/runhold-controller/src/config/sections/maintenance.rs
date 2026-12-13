@@ -69,6 +69,9 @@ pub struct DigestRefresh {
     pub dry_run: bool,
     /// The run notifications.
     pub notify: DigestRefreshNotify,
+    /// How long after it started an interrupted run may still be resumed; zero turns resuming
+    /// off.
+    pub resume_window: SignedDuration,
 }
 
 /// `maintenance.image_scan.notify.*`.
@@ -204,6 +207,7 @@ impl Default for Maintenance {
                     on_change: true,
                     on_failure: true,
                 },
+                resume_window: minutes(60),
                 ..DigestRefresh::default()
             },
             image_scan: ImageScan {

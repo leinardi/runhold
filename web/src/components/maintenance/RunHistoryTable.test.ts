@@ -88,6 +88,37 @@ describe('RunHistoryTable', () => {
     expect(getMaintenanceRunMock).toHaveBeenCalledWith('r2')
   })
 
+  // A resumed run links the run it continues; one that resumed nothing shows no link.
+  it('links a resumed run to the run it continues', async () => {
+    getMaintenanceRunMock.mockImplementation((id: string) =>
+      Promise.resolve(makeRun({ runId: id, targets: [], resumedFrom: id === 'child' ? 'root' : undefined })),
+    )
+    // Back to the shared stand-in for the tests after this one.
+    onTestFinished(() => { getMaintenanceRunMock.mockReset() })
+    const wrapper = mountTable({
+      runs: [
+        makeRun({ runId: 'child', endedAt }),
+        makeRun({ runId: 'root', endedAt }),
+        makeRun({ runId: 'plain', endedAt }),
+      ],
+      focusRunId: 'child',
+    })
+    await flushPromises()
+
+    const link = wrapper.get('.rh-resumed')
+    expect(link.attributes('href')).toContain('runId=root')
+    expect(link.text()).toBe('Resumed from an interrupted run')
+
+    // Followed, it opens the run it continues here, whatever the URL already named.
+    await link.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-run-id="root"]').attributes('aria-expanded')).toBe('true')
+
+    await wrapper.get('[data-run-id="plain"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.rh-resumed').exists()).toBe(false)
+  })
+
   it('pinnedRunId marks the row as pinned', async () => {
     const wrapper = mountTable({ runs: [makeRun({ runId: 'r1', endedAt })], pinnedRunId: 'r1' })
     await flushPromises()

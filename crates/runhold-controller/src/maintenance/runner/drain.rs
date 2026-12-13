@@ -99,6 +99,11 @@ impl Runner {
         }
     }
 
+    /// Cancelled once the shutdown began: nothing new may start.
+    pub(super) fn admission(&self) -> &CancellationToken {
+        &self.inner.drain.admission
+    }
+
     /// Cancelled at [`Runner::cut_off`]: what ends a wait no dispatch owns.
     pub(super) fn cutoff(&self) -> &CancellationToken {
         &self.inner.drain.cutoff

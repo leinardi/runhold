@@ -35,10 +35,12 @@ mod compose;
 mod drain;
 mod evaluate;
 mod prune;
+mod resume;
 mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
 mod tests;
+mod workset;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -63,6 +65,7 @@ use super::refresh::{Refresher, ReleaseChecker};
 use super::report::{PrunePolicySummary, RunReport, RunSummary, STATUS_RUNNING};
 use crate::audit::{Auditor, Trigger};
 use crate::db::repo::ops_history::{self, NewOpsRun, OpsRunError};
+use crate::db::repo::ops_recovery;
 use crate::dispatcher::{Caller, Origin};
 use crate::eventbus::{Bus, Event, EventType};
 use crate::hub::authority::InventoryReadiness;
@@ -215,6 +218,8 @@ struct ActiveRun<'run> {
     options: &'run RunOptions,
     started: Timestamp,
     dry_run: bool,
+    /// A resumed run's workset, by service ID: it acts only on these, as they were planned.
+    plan: Option<&'run resume::Plan>,
 }
 
 impl ActiveRun<'_> {
@@ -316,7 +321,16 @@ impl Runner {
     ///
     /// The update's failure.
     pub async fn recover_orphans(&self) -> Result<(), OpsRunError> {
-        ops_history::mark_orphaned_ops_runs(&self.inner.db, self.inner.clock.now()).await?;
+        // A digest refresh the crash cut short may be resumed over what it left (maintenance.md
+        // §10.14); the rest only fail. One transaction, so no crashed run ends failed without
+        // being made resumable.
+        let mut tx = self.inner.db.begin().await?;
+        let running = ops_recovery::list_running(&mut *tx).await?;
+        ops_history::mark_orphaned_ops_runs(&mut *tx, self.inner.clock.now()).await?;
+        for run_id in running {
+            ops_recovery::mark_eligible(&mut *tx, &run_id).await?;
+        }
+        tx.commit().await?;
         Ok(())
     }
 
@@ -338,6 +352,7 @@ impl Runner {
                 options: &options,
                 started,
                 dry_run: effective_dry_run(&job, &options),
+                plan: None,
             })
             .await;
         drop(guard);
@@ -377,6 +392,7 @@ impl Runner {
                     options: &options,
                     started,
                     dry_run,
+                    plan: None,
                 })
                 .await;
             if let Err(error) = outcome {
@@ -518,14 +534,23 @@ impl Runner {
         let mut finish_error = None;
         // Go's row and audit writes fail on a cancelled context; its announcement below does not.
         let cancelled = run.options.cancel.is_cancelled();
-        if run.options.persist
-            && !cancelled
-            && let Err(error) = self
-                .finish_run(run.run_id, status, ended, &summary, &notes, Some(&targets))
-                .await
-        {
-            tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
-            finish_error = Some(error.to_string());
+        // A first run the shutdown cut short may be resumed over what it left (maintenance.md
+        // §10.14); a resumed one is reopened from its root instead.
+        let resumable = status == super::report::STATUS_INTERRUPTED
+            && run.plan.is_none()
+            && Self::tracks_workset(run);
+        if run.options.persist && !cancelled {
+            let finished = if resumable {
+                self.finish_resumable(run.run_id, ended, &summary, &notes, &targets)
+                    .await
+            } else {
+                self.finish_run(run.run_id, status, ended, &summary, &notes, Some(&targets))
+                    .await
+            };
+            if let Err(error) = finished {
+                tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
+                finish_error = Some(error.to_string());
+            }
         }
         if !cancelled {
             self.record_run_audit(run, ended, status, &summary, &targets)

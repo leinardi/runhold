@@ -265,19 +265,24 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `config.remove`, `secret.remove`, `agentlogs.start`, `servicelogs.start` and
 `compose.image_digest_refresh`.
 
-**Planned: `service.image_digest_refresh_pinned`** ([Maintenance
+**`service.image_digest_refresh_pinned`** ([Maintenance
 §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). A Swarm digest refresh
 that names what it expects as well as what it wants: params `digest` (the new digest),
 `expected_ref` (the service's image reference without a digest, normalized) and
-`expected_old_digest` (the digest the service carries now). The agent inspects the service and,
-unless both expected values match its spec, refuses with code `spec_changed` and sends nothing to
-Docker; the controller records that as a skip. An agent that understands the action lists
-`pinned_refresh` in its hello's `capabilities`, and the controller sends it only on a session that
-does: an older agent cannot decode an unknown action and drops the request, so the controller would
-only learn of it by a timeout. A session without the capability gets no pinned refresh, and the
-target fails with "agent too old for a pinned refresh". The audit action stays
-`service.image_digest_refresh`, the pinning is recorded in the outcome's detail, and an agent with
-this action still serves the plain `service.image_digest_refresh` of an older controller unchanged.
+`expected_old_digest` (the digest the service's spec pins now, empty when it pins none). The
+agent inspects the service and, unless both expected values match its spec, refuses with code
+`spec_changed` and sends nothing to Docker; the controller records that as a skip, and the manual
+refresh answers 409 `spec_changed`. A request without `expected_ref` is refused as `internal`.
+Every Swarm digest refresh this controller sends, scheduled or manual, is this action.
+
+An agent that executes it lists `pinned_refresh` in its hello's `capabilities`, and the controller
+sends it only to such a session: an older agent would answer it as an unknown action. The
+controller checks the agent's live session before it takes the lease, so a refusal leaves no intent
+and no audit row, and checks the exact session again when it sends the frame. The target fails with
+"agent too old for a pinned refresh", and the manual refresh answers 409 `agent_too_old`. The
+audit action, the lease and the metrics stay those of `service.image_digest_refresh`, and an agent
+of this build still serves the plain `service.image_digest_refresh` of an older controller
+unchanged.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -379,7 +384,7 @@ in a digest refresh
 ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)).
 
 `capabilities` lists the optional actions the agent understands, so the controller never sends one
-to an agent that would drop it. It is empty today; `pinned_refresh` is planned (see
+to an agent that would not execute it. It holds `pinned_refresh` (see
 [`action.request`](#actionrequest)). A missing list reads as empty.
 
 #### `heartbeat`
@@ -519,9 +524,13 @@ an empty `sentAt` — silence is counted as a miss, and the `id` is what correla
 
 Sent by the agent: on connect (after `hello`, all kinds); on any explicit `action.request` with
 `action: inventory.refresh` (all kinds); on a periodic resync ticker, default every 5 minutes, all
-kinds (the agent's `collector` module, `DEFAULT_RESYNC_INTERVAL`); and kind-scoped — carrying only
-the affected kind — whenever a Docker event reports a non-removal change to that kind (a container
-started, a service updated, etc.; removals go through `inventory.delta` instead, see below).
+kinds (the agent's `collector` module, `DEFAULT_RESYNC_INTERVAL`), whose first tick comes 10 s after
+the connect snapshot (`CONFIRM_RESYNC`); and kind-scoped — carrying only the affected kind —
+whenever a Docker event reports a non-removal change to that kind (a container started, a service
+updated, etc.; removals go through `inventory.delta` instead, see below). The early first resync
+is there because the controller trusts a session's complete lists, for prunes and for the
+inventory readiness maintenance waits on, only from its second leadership claim: without it, a
+reconnected manager would hold both off until the first periodic resync.
 
 The agent subscribes to Docker events **before** it takes the connect snapshot, so an event raised
 while the snapshot is built waits in the stream and is handled after it, rather than falling

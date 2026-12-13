@@ -73,6 +73,7 @@ mod prune;
 mod release;
 mod resource_consumers;
 mod resource_removal;
+mod resume;
 mod stats;
 // Suite: terminal.
 mod terminal;
@@ -323,6 +324,10 @@ const TESTS: &[Test] = &[
     Test {
         name: "TestMaintenance_Jobs",
         run: |test| Box::pin(maintenance::jobs(test)),
+    },
+    Test {
+        name: "TestMaintenance_InterruptedRunsResume",
+        run: |test| Box::pin(resume::interrupted_runs_resume(test)),
     },
     Test {
         name: "TestPrune_ScheduledJob",

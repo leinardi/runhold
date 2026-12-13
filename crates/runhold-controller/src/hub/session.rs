@@ -24,7 +24,7 @@
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use runhold_protocol::wire::Envelope;
+use runhold_protocol::wire::{CAPABILITY_PINNED_REFRESH, Envelope};
 use service_kit::tokio_util::sync::CancellationToken;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -98,6 +98,9 @@ pub struct Session {
     /// Whether this connection's hello said what the agent runs as. Only such an agent refuses a
     /// Compose refresh that would replace it, so only its session may be sent one.
     names_itself: AtomicBool,
+    /// Whether this connection's hello listed [`CAPABILITY_PINNED_REFRESH`]. An older agent
+    /// answers a pinned refresh as an unknown action, so only such a session may be sent one.
+    pins_refreshes: AtomicBool,
     state: Mutex<LoopState>,
 }
 
@@ -133,6 +136,7 @@ impl Session {
             last_pong_at: AtomicI64::new(-1),
             revoked: AtomicBool::new(false),
             names_itself: AtomicBool::new(false),
+            pins_refreshes: AtomicBool::new(false),
             state: Mutex::default(),
         });
         (session, receive)
@@ -159,6 +163,20 @@ impl Session {
     /// Records whether this connection's hello said what the agent runs as.
     pub(crate) fn set_names_itself(&self, names_itself: bool) {
         self.names_itself.store(names_itself, Ordering::SeqCst);
+    }
+
+    /// Whether this connection's hello said the agent executes a pinned digest refresh.
+    #[must_use]
+    pub fn pins_refreshes(&self) -> bool {
+        self.pins_refreshes.load(Ordering::SeqCst)
+    }
+
+    /// Records the actions this connection's hello said the agent understands.
+    pub(crate) fn set_capabilities(&self, capabilities: &[String]) {
+        let pins = capabilities
+            .iter()
+            .any(|capability| capability == CAPABILITY_PINNED_REFRESH);
+        self.pins_refreshes.store(pins, Ordering::SeqCst);
     }
 
     /// The read loop's own state.

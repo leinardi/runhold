@@ -89,7 +89,7 @@ fn corpus_round_trips_byte_for_byte() {
             count += 1;
         }
     }
-    assert_eq!(count, 18 + 27 + 3);
+    assert_eq!(count, 18 + 28 + 3);
 }
 
 /// The index lists exactly the enum variants, in both directions.
@@ -120,7 +120,7 @@ fn index_lists_exactly_the_variants() {
     assert_eq!(actions, listed("actionTypes"));
     assert_eq!(statuses, listed("actionStatuses"));
     assert_eq!(MessageType::KNOWN.len(), 18);
-    assert_eq!(ActionType::KNOWN.len(), 27);
+    assert_eq!(ActionType::KNOWN.len(), 28);
     assert_eq!(ActionStatus::KNOWN.len(), 3);
     for known in MessageType::KNOWN {
         assert_eq!(&MessageType::from_text(known.as_str()), known);

@@ -205,8 +205,8 @@ async fn a_failed_append_keeps_the_intent() {
             .is_some()
     );
 }
-/// A digest refresh's parameters are stored with its lease and read back; an intent without
-/// them, and a column that does not parse, read as absent.
+/// A digest refresh's parameters are kept only once its request was sent, not with its lease,
+/// and read back; an intent without them, and a column that does not parse, read as absent.
 #[tokio::test]
 async fn an_intent_keeps_its_params() {
     let pool = memory().await;
@@ -219,6 +219,15 @@ async fn an_intent_keeps_its_params() {
         ..intent("op-1", at("2026-03-01T10:00:00Z"))
     };
     acquire_action_intent(&pool, &with).await.unwrap();
+    let leased = get_action_intent_by_target(&pool, "service", "svc-1")
+        .await
+        .unwrap()
+        .expect("the intent");
+    assert_eq!(
+        leased.params, None,
+        "a lease alone is no evidence of a send"
+    );
+    assert!(record_intent_sent(&pool, "op-1", &params).await.unwrap());
     let read = get_action_intent_by_target(&pool, "service", "svc-1")
         .await
         .unwrap()

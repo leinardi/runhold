@@ -249,7 +249,10 @@ async fn a_service_update_refusal_is_kept_everywhere_it_belongs() {
         .expect("the run");
     for (name, asked) in [("refused", refused), ("applied", applied)] {
         let asked = asked.await.expect("the agent answered");
-        assert_eq!(asked.action, "service.image_digest_refresh", "{name}");
+        assert_eq!(
+            asked.action, "service.image_digest_refresh_pinned",
+            "{name}"
+        );
     }
     assert_eq!((report.summary.updated, report.summary.failed), (1, 1));
     let legacy = report
@@ -556,4 +559,97 @@ async fn a_run_cancelled_before_discovery_announces_a_failed_end() {
         dispatch.sent().is_empty(),
         "nothing dispatched after the cancellation"
     );
+}
+
+/// A service redeployed between the run's check and its dispatch is refused by the agent's pin:
+/// a skip in the report and the history, never a failure that pages someone, and the audit row
+/// keeps the agent's code.
+#[tokio::test]
+async fn a_service_redeployed_since_the_check_is_skipped() {
+    const MOVED: &str = "spec image \"app:2\" is no longer the checked \"app:1\"";
+    let db = memory().await;
+    let (fixture, mut clients) = crate::api::testing::served(&db, &["agent-moved"]).await;
+    seed_service(&db, "svc-moved", Some("agent-moved"), None).await;
+    let refused = crate::api::testing::fail_once(clients.remove(0), ErrorCode::SpecChanged, MOVED);
+    let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
+    let report = runner_with(&db, stale(&["svc-moved"]), Arc::new(dispatcher))
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
+        .await
+        .expect("the run");
+    refused.await.expect("the agent answered");
+    assert_eq!(
+        (report.summary.skipped, report.summary.failed),
+        (1, 0),
+        "{:?}",
+        report.targets
+    );
+    assert!(
+        report.targets[0].detail.contains(MOVED),
+        "{}",
+        report.targets[0].detail
+    );
+    let runs = list_image_update_runs_by_target(&db, "service", "svc-moved")
+        .await
+        .expect("the history");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].outcome, crate::maintenance::model::OUTCOME_SKIPPED);
+    let (outcome,): (Option<String>,) =
+        sqlx::query_as("SELECT outcome FROM audit_events WHERE target_id = 'svc-moved'")
+            .fetch_one(&db)
+            .await
+            .expect("the refusal's row");
+    let outcome: Value = serde_json::from_str(&outcome.expect("an outcome")).expect("JSON");
+    assert_eq!(outcome["error"]["code"], "spec_changed", "{outcome}");
+}
+
+/// A refresh records its workset before dispatching: each service in its order, a refreshed one
+/// done by its settlement with the digest it asked for, one passed over without a dispatch
+/// skipped with its line.
+#[tokio::test]
+async fn a_run_records_its_workset_and_its_progress() {
+    use crate::db::repo::ops_workset;
+    let db = memory().await;
+    let (fixture, mut clients) = crate::api::testing::served(&db, &["agent-ok"]).await;
+    seed_service(&db, "svc-ok", Some("agent-ok"), None).await;
+    seed_service(&db, "svc-gone", None, None).await;
+    let applied = crate::api::testing::answer_once(clients.remove(0), Vec::new());
+    let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
+    let report = runner_with(&db, stale(&["svc-ok", "svc-gone"]), Arc::new(dispatcher))
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
+        .await
+        .expect("the run");
+    applied.await.expect("the agent answered");
+    let workset = ops_workset::list_workset(&db, &report.run_id)
+        .await
+        .expect("the workset");
+    let order: Vec<&str> = workset
+        .iter()
+        .map(|target| target.target_id.as_str())
+        .collect();
+    assert_eq!(order, ["svc-gone", "svc-ok"]);
+    let gone = &workset[0];
+    assert_eq!(gone.state, ops_workset::STATE_SKIPPED);
+    assert_eq!(gone.result.as_deref(), Some("skipped"));
+    let ok = &workset[1];
+    assert_eq!(ok.state, ops_workset::STATE_DONE);
+    assert_eq!(ok.result.as_deref(), Some("success"));
+    assert_eq!(ok.planned_new_digest.as_deref(), Some("sha256:new"));
+    assert_eq!(ok.planned_ref, "docker.io/library/nginx:latest");
+}
+
+/// A preview, or a run that keeps no row, records no workset: there is nothing to resume.
+#[tokio::test]
+async fn an_unpersisted_run_records_no_workset() {
+    let db = memory().await;
+    seed_service(&db, "svc-eligible", Some("agent-1"), None).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    runner_with(&db, stale(&["svc-eligible"]), dispatch)
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Manual, false))
+        .await
+        .expect("the run");
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ops_run_targets")
+        .fetch_one(&db)
+        .await
+        .expect("the count");
+    assert_eq!(rows, 0);
 }

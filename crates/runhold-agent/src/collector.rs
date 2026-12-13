@@ -51,6 +51,13 @@ mod updates;
 
 const DEFAULT_RESYNC_INTERVAL: Duration = Duration::from_mins(5);
 
+/// When a session's second full snapshot goes, the first resync. The controller trusts a new
+/// session's complete lists, for prunes and for the inventory readiness its maintenance waits on,
+/// only from that session's second leadership claim (`CONFIRM_THRESHOLD`); left to the periodic
+/// resync, a reconnected manager would hold both off for minutes, longer than the wait for an
+/// upgraded agent.
+const CONFIRM_RESYNC: Duration = Duration::from_secs(10);
+
 /// The wait after a failed baseline, doubling to the maximum: an engine that answers `Info` but
 /// fails a list would otherwise be asked for a full snapshot in a tight loop.
 const BASELINE_BACKOFF_MIN: Duration = Duration::from_secs(1);
@@ -205,6 +212,8 @@ struct Shared {
     clock: Arc<dyn Clock>,
     statfs: Statfs,
     resync_interval: Duration,
+    /// The first resync, sooner than [`Shared::resync_interval`] ([`CONFIRM_RESYNC`]).
+    confirm_resync: Duration,
     baseline_backoff: Duration,
     refresh: Notify,
     /// The per-session snapshot counter: reset at each `run`, one up per snapshot sent.
@@ -225,6 +234,7 @@ impl Collector {
             clock,
             statfs: telemetry::statfs,
             resync_interval: DEFAULT_RESYNC_INTERVAL,
+            confirm_resync: CONFIRM_RESYNC,
             baseline_backoff: BASELINE_BACKOFF_MIN,
             refresh: Notify::new(),
             generation: AtomicI64::new(0),
@@ -243,6 +253,7 @@ impl Collector {
             clock,
             statfs: telemetry::statfs,
             resync_interval: DEFAULT_RESYNC_INTERVAL,
+            confirm_resync: CONFIRM_RESYNC,
             baseline_backoff: BASELINE_BACKOFF_MIN,
             refresh: Notify::new(),
             generation: AtomicI64::new(0),
@@ -339,7 +350,8 @@ impl Collector {
         outbound: &Outbound,
     ) {
         let resync = self.shared.resync_interval;
-        let mut ticker = tokio::time::interval_at(Instant::now() + resync, resync);
+        let first = resync.min(self.shared.confirm_resync);
+        let mut ticker = tokio::time::interval_at(Instant::now() + first, resync);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
         loop {
             tokio::select! {

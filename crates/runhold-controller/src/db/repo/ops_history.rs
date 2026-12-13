@@ -43,7 +43,7 @@ pub struct OpsRun {
     pub trigger: String,
     /// Who started it.
     pub actor: String,
-    /// `running`, `completed`, `failed`, `partial` or `skipped`.
+    /// `running`, `completed`, `failed`, `partial`, `skipped` or `interrupted`.
     pub status: String,
     /// Whether it changed nothing on purpose.
     pub dry_run: bool,
@@ -55,6 +55,8 @@ pub struct OpsRun {
     pub summary_json: Option<String>,
     /// The per-target lines, JSON.
     pub detail_json: Option<String>,
+    /// A resumed run's root: the run whose workset it continues.
+    pub resumed_from: Option<String>,
 }
 
 /// A run started (`InsertOpsRunParams`).
@@ -145,6 +147,7 @@ struct Row {
     ended_at: Option<String>,
     summary_json: Option<String>,
     detail_json: Option<String>,
+    resumed_from: Option<String>,
 }
 
 impl TryFrom<Row> for OpsRun {
@@ -178,6 +181,7 @@ impl TryFrom<Row> for OpsRun {
             ended_at,
             summary_json: row.summary_json,
             detail_json: row.detail_json,
+            resumed_from: row.resumed_from,
         })
     }
 }
@@ -254,7 +258,7 @@ pub async fn get_ops_run_by_run_id(
     let row = sqlx::query_as!(
         Row,
         r#"SELECT id AS "id!", run_id, job_name, job_type, trigger, actor, status, dry_run,
-                  started_at, ended_at, summary_json, detail_json
+                  started_at, ended_at, summary_json, detail_json, resumed_from
            FROM ops_history
            WHERE run_id = ?
            LIMIT 1"#,
@@ -281,7 +285,7 @@ pub async fn list_ops_runs(
     let found = sqlx::query_as!(
         Row,
         r#"SELECT id AS "id!", run_id, job_name, job_type, trigger, actor, status, dry_run,
-                  started_at, ended_at, summary_json, detail_json
+                  started_at, ended_at, summary_json, detail_json, resumed_from
            FROM ops_history
            WHERE (?1 IS NULL OR job_name = ?1)
              AND (?2 IS NULL OR job_type = ?2)
@@ -340,7 +344,7 @@ pub async fn latest_ops_run_per_job(
     let found = sqlx::query_as!(
         Row,
         r#"SELECT id AS "id!", run_id, job_name, job_type, trigger, actor, status, dry_run,
-                  started_at, ended_at, summary_json, detail_json
+                  started_at, ended_at, summary_json, detail_json, resumed_from
            FROM ops_history o
            WHERE o.id = (SELECT MAX(id) FROM ops_history WHERE job_name = o.job_name)"#,
     )
@@ -362,7 +366,7 @@ pub async fn latest_ops_run_by_job_type(
     let row = sqlx::query_as!(
         Row,
         r#"SELECT id AS "id!", run_id, job_name, job_type, trigger, actor, status, dry_run,
-                  started_at, ended_at, summary_json, detail_json
+                  started_at, ended_at, summary_json, detail_json, resumed_from
            FROM ops_history
            WHERE job_type = ?
            ORDER BY id DESC
@@ -374,7 +378,8 @@ pub async fn latest_ops_run_by_job_type(
     row.map(OpsRun::try_from).transpose()
 }
 
-/// Fails every run a previous process left `running` (`MarkOrphanedOpsRuns`).
+/// Fails every run a previous process left `running` (`MarkOrphanedOpsRuns`), except a
+/// resumed run, which reads `interrupted` so the next start reopens it (maintenance.md §10.14).
 ///
 /// # Errors
 ///
@@ -385,7 +390,10 @@ pub async fn mark_orphaned_ops_runs(
 ) -> Result<(), sqlx::Error> {
     let ended_at = stamp::rfc3339(ended_at);
     sqlx::query!(
-        "UPDATE ops_history SET status = 'failed', ended_at = ? WHERE status = 'running'",
+        "UPDATE ops_history
+         SET status = CASE WHEN resumed_from IS NULL THEN 'failed' ELSE 'interrupted' END,
+             ended_at = ?
+         WHERE status = 'running'",
         ended_at,
     )
     .execute(db)

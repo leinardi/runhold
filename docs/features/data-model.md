@@ -29,10 +29,13 @@ Forward migrations follow it:
   as. A row written before the migration stays NULL, read as `unknown`, until the agent's next
   hello.
 - `0005_action_intent_params.sql` adds `action_intents.params`: what a Swarm digest refresh asked
-  for, written with its lease. An intent written before the migration stays NULL and is settled as
-  before.
+  for, written once its request has left. An intent written before the migration stays NULL and is
+  settled as before.
 - `0006_ops_history_interrupted.sql` rebuilds `ops_history` so its status check admits
   `interrupted`; every row and index is kept.
+- `0007_ops_run_workset.sql` adds `ops_run_targets`, a digest refresh's workset, and
+  `ops_history.recovery`, `resumed_from` and `attempts`. An existing run reads `none`: it was
+  never eligible to resume.
 
 ---
 
@@ -562,7 +565,7 @@ happen.
 | `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
 | `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
 | `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
-| `params` | TEXT |  | Migration 0005. A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`); **planned:** `expected_old_digest`. Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
+| `params` | TEXT |  | Migration 0005. A JSON allowlist written once the request has left for the agent, never with the lease alone, so it is evidence of the send: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`). Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
 
 Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
 
@@ -626,12 +629,48 @@ Index: `CREATE UNIQUE INDEX ON ops_history(run_id)`.
 Index: `CREATE INDEX ON ops_history(started_at)`.
 Index: `CREATE INDEX ON ops_history(job_type)`.
 
-**Planned** for a resumable digest refresh ([Maintenance
-§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)): `recovery` (`none`,
-`eligible`, `claimed`, `done`, `expired`, `exhausted`), `resumed_from` and `attempts` on this
-table, and a table `ops_run_targets` holding each run's workset: the target's type, ID, name and
-order, its planned reference and old and new digests, its state (`pending`, `dispatched`, `done`,
-`skipped`), result and operation ID, and an agent service's gate baseline and state.
+Migration 0007 adds the columns a resumable digest refresh needs ([Maintenance
+§10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)):
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `recovery` | TEXT | NOT NULL DEFAULT `none` | `none`, `eligible`, `claimed`, `done`, `expired` or `exhausted`: whether the run may still be resumed, and how its resumption ended. |
+| `resumed_from` | TEXT |  | A resumed run's root: the run whose workset it continues. |
+| `attempts` | INTEGER | NOT NULL DEFAULT 0 | How many times the root was resumed or reopened. |
+
+---
+
+## ops_run_targets
+
+A digest refresh's workset (migration 0007): the Swarm services the run resolved, in the order it
+refreshes them, recorded before anything is dispatched, and how far each got. Keyed by the root
+run, so a resumed run's progress lands on the rows of the run it continues; deleted with the run.
+Compose targets are not recorded: a Compose refresh pulls by tag and cannot be resumed toward a
+planned digest.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `run_id` | TEXT | NOT NULL, FK `ops_history(run_id)` ON DELETE CASCADE | The root run. |
+| `ordinal` | INTEGER | NOT NULL | Its place in the run's order; Runhold's own services last. |
+| `target_type` | TEXT | NOT NULL | As its intent names it: `service`. |
+| `target_id` | TEXT | NOT NULL | The Swarm service ID. |
+| `target_name` | TEXT | NOT NULL |  |
+| `planned_ref` | TEXT | NOT NULL | Its spec reference when the run resolved it, normalized without a digest. |
+| `planned_old_digest` | TEXT | NOT NULL | The digest its spec pinned then; empty when none. |
+| `planned_new_digest` | TEXT |  | The digest its refresh asked for, written with the lease. |
+| `state` | TEXT | NOT NULL | `pending` (not dispatched, or released unsent), `dispatched` (leased: its intent decides it), `done` (its action settled) or `skipped` (decided without a dispatch). |
+| `result` | TEXT |  | The audit result of a `done` target, or the line of a `skipped` one. |
+| `operation_id` | TEXT |  | The operation that leased it. |
+| `gate_baseline` | TEXT |  | An agent service's gate baseline, JSON, recorded just before its lease. |
+| `gate_state` | TEXT | NOT NULL DEFAULT `none` | `none`, `waiting` (its refresh was leased), `passed` or `failed`. |
+
+Primary key: `(run_id, target_type, target_id)`. Index: `CREATE INDEX ON
+ops_run_targets(operation_id)`.
+
+The lease marks a target `dispatched` in the transaction that inserts its intent, the settlement
+marks it `done` in the transaction that deletes it, and a release of a request never sent returns
+it to `pending` in the transaction that records the release: a target's progress never disagrees
+with its intent.
 
 ---
 

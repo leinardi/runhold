@@ -87,7 +87,7 @@ async fn bare_service(test: &TestHandle, base: &str, reference: &str) -> Result<
 
 /// The same, running `digest` on `reference`'s tag as a stack deploy leaves it, so it can be
 /// refreshed: a running digest nobody can read never is (QA-172).
-async fn running_service(
+pub async fn running_service(
     test: &TestHandle,
     base: &str,
     reference: &str,

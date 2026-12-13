@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", run_id, job_name, job_type, trigger, actor, status, dry_run,\n                  started_at, ended_at, summary_json, detail_json\n           FROM ops_history\n           WHERE run_id = ?\n           LIMIT 1",
+  "query": "SELECT id AS \"id!\", run_id, job_name, job_type, trigger, actor, status, dry_run,\n                  started_at, ended_at, summary_json, detail_json, resumed_from\n           FROM ops_history\n           WHERE run_id = ?\n           LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -134,6 +134,17 @@
             "name": "detail_json"
           }
         }
+      },
+      {
+        "name": "resumed_from",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_history",
+            "name": "resumed_from"
+          }
+        }
       }
     ],
     "parameters": {
@@ -151,8 +162,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "6f026a40c05baecf08543d3e17696d845a566b3049174eab9053ca10303211f5"
+  "hash": "6ef986a1d73ff958b01e4cc4d2f7a448ae783be5b62eab3d9bc2fa09e45b18c2"
 }

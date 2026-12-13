@@ -188,10 +188,23 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
               />
               {{ t('common.loading') }}
             </div>
-            <TargetResultsTable
-              v-else
-              :rows="expandedTargets"
-            />
+            <template v-else>
+              <!-- Same job, so the link reuses this page's run deep link (?runId=); it also opens
+                   the run here, since a URL that already names it changes nothing. -->
+              <router-link
+                v-if="detailRun?.resumedFrom"
+                :to="{ query: { runId: detailRun.resumedFrom } }"
+                class="rh-resumed"
+                @click="expandedRunId = detailRun.resumedFrom"
+              >
+                <ArrowUpRight
+                  :size="13"
+                  aria-hidden="true"
+                />
+                {{ t('maintenance.history.resumedFrom') }}
+              </router-link>
+              <TargetResultsTable :rows="expandedTargets" />
+            </template>
           </td>
         </tr>
       </template>
@@ -266,6 +279,20 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
   padding: var(--space-4);
   font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+.rh-resumed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) 0;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.rh-resumed:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .running-badge {
