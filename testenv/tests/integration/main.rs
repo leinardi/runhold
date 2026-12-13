@@ -326,8 +326,8 @@ const TESTS: &[Test] = &[
         run: |test| Box::pin(maintenance::jobs(test)),
     },
     Test {
-        name: "TestMaintenance_CrashResumes",
-        run: |test| Box::pin(resume::crash_resumes(test)),
+        name: "TestMaintenance_InterruptedRunsResume",
+        run: |test| Box::pin(resume::interrupted_runs_resume(test)),
     },
     Test {
         name: "TestPrune_ScheduledJob",

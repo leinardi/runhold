@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! A digest refresh cut short by a controller crash, resumed at the next start over the targets
+//! A digest refresh cut short by a controller crash or stop, resumed at the next start over the targets
 //! it had not finished (maintenance.md §10.14). The services run on the harness registry on host
 //! loopback, which no `DinD` node can reach, so a refresh is a spec-only update.
 
@@ -143,11 +143,40 @@ async fn resumed_run(test: &TestHandle, api: &Api, root: &str) -> Result<Value, 
         .or_fatal(test)
 }
 
-/// A digest refresh whose controller is killed while its first refresh waits for an answer: the
-/// next start confirms that refresh from the service's spec, without quarantining it, and resumes
-/// the run over the service it never reached.
-pub async fn crash_resumes(test: TestHandle) -> TestResult {
+/// How the first controller goes while the run's first refresh waits for its answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    /// SIGKILL: the run is left running, and the next start finds it crashed.
+    Crash,
+    /// SIGTERM: the shutdown hands the unanswered refresh to the next start and records the run
+    /// interrupted.
+    Graceful,
+}
+
+/// A digest refresh whose controller stops while its first refresh waits for an answer, by a
+/// crash and by a graceful stop: the next start confirms that refresh from the service's spec,
+/// without quarantining it, and resumes the run over the service it never reached.
+pub async fn interrupted_runs_resume(test: TestHandle) -> TestResult {
     let registry = Registry::start().await.or_fatal(&test)?;
+    test.run("a_crashed_run", async |sub| {
+        Box::pin(resume_after(&sub, &registry, "crash", Stop::Crash)).await
+    })
+    .await;
+    test.run("a_gracefully_stopped_run", async |sub| {
+        Box::pin(resume_after(&sub, &registry, "graceful", Stop::Graceful)).await
+    })
+    .await;
+    Ok(())
+}
+
+/// One controller stopped by `stop` mid-run on its own database, services and agent, then
+/// restarted, and the run resumed.
+async fn resume_after(
+    test: &TestHandle,
+    registry: &Registry,
+    prefix: &str,
+    stop: Stop,
+) -> TestResult {
     // The database outlives the first controller; the directory goes after every controller.
     let dir = test.temp_dir()?;
     let opts = ControllerOpts {
@@ -155,34 +184,44 @@ pub async fn crash_resumes(test: TestHandle) -> TestResult {
         db_path: Some(dir.join("runhold.db")),
         ..ControllerOpts::default()
     };
-    let (api, controller) = start_controller_process(&test, &opts).await?;
+    let (api, controller) = start_controller_process(test, &opts).await?;
     // Named so the run reaches `first` before `second`.
-    let first = moved_service(&test, &registry, "test/resume-a", "resume-a").await?;
-    let second = moved_service(&test, &registry, "test/resume-b", "resume-b").await?;
-    let agent = start_agent(&test, &api, &cluster().manager).await?;
-    wait_services_listed(&test, &api, &[&first.service_id, &second.service_id]).await?;
+    let first = moved_service(
+        test,
+        registry,
+        &format!("test/{prefix}-a"),
+        &format!("{prefix}-a"),
+    )
+    .await?;
+    let second = moved_service(
+        test,
+        registry,
+        &format!("test/{prefix}-b"),
+        &format!("{prefix}-b"),
+    )
+    .await?;
+    let agent = start_agent(test, &api, &cluster().manager).await?;
+    wait_services_listed(test, &api, &[&first.service_id, &second.service_id]).await?;
 
     // Frozen, the agent reads nothing: the first request waits in its socket, unanswered.
     agent.suspend();
-    let root = trigger(&test, &api, "digest-refresh").await?.run_id;
-    eventually(
-        &test,
-        INVENTORY_WAIT,
-        "the first refresh sent",
-        async || {
-            if controller.output().contains(SENT_LINE) {
-                Ok(())
-            } else {
-                Err("not yet".to_owned())
-            }
-        },
-    )
+    let root = trigger(test, &api, "digest-refresh").await?.run_id;
+    eventually(test, INVENTORY_WAIT, "the first refresh sent", async || {
+        if controller.output().contains(SENT_LINE) {
+            Ok(())
+        } else {
+            Err("not yet".to_owned())
+        }
+    })
     .await?;
-    controller.kill().await;
+    match stop {
+        Stop::Crash => controller.kill().await,
+        Stop::Graceful => controller.stop(test.ctx()).await.or_fatal(test)?,
+    }
     // The refresh landed, but its answer never reached a controller.
     let landed = format!("{}@{}", first.reference, first.to);
     // Boxed: bollard's update future is too large to hold inline in this one.
-    Box::pin(set_spec_image(&test, &first.service_id, &landed)).await?;
+    Box::pin(set_spec_image(test, &first.service_id, &landed)).await?;
     // Thawed, the agent finds its session gone and dials again, the restarted controller this
     // time: on the same port, as a restarted service keeps its address.
     agent.thaw();
@@ -196,8 +235,25 @@ pub async fn crash_resumes(test: TestHandle) -> TestResult {
         port: Some(port),
         ..opts
     };
-    let (api, _restarted) = start_controller_process(&test, &restarted).await?;
-    let child = resumed_run(&test, &api, &root).await?;
+    let (api, _restarted) = start_controller_process(test, &restarted).await?;
+    check_resumed(test, &api, &root, &first.service_id, &second).await?;
+    let want = match stop {
+        Stop::Crash => "failed",
+        Stop::Graceful => "interrupted",
+    };
+    check_confirmed(test, &api, &root, &first.service_id, want).await
+}
+
+/// The run resumed from `root` completed, refreshed `second` to its new digest, and left
+/// `first_id`, already confirmed, alone.
+async fn check_resumed(
+    test: &TestHandle,
+    api: &Api,
+    root: &str,
+    first_id: &str,
+    second: &Moved,
+) -> TestResult {
+    let child = resumed_run(test, api, root).await?;
     if child["status"] != "completed" {
         test.error(format!("resumed run {child}, want completed"));
     }
@@ -214,17 +270,17 @@ pub async fn crash_resumes(test: TestHandle) -> TestResult {
             "resumed line for the second service {other:?}, want updated"
         )),
     }
-    if let Some(target) = line(&first.service_id) {
+    if let Some(target) = line(first_id) {
         test.error(format!(
             "the resumed run touched the confirmed service again: {target}"
         ));
     }
     eventually(
-        &test,
+        test,
         INVENTORY_WAIT,
         "the second service on its new digest",
         async || {
-            let image = spec_image(&test, &second.service_id).await?;
+            let image = spec_image(test, &second.service_id).await?;
             if image.contains(&second.to) {
                 Ok(())
             } else {
@@ -232,14 +288,18 @@ pub async fn crash_resumes(test: TestHandle) -> TestResult {
             }
         },
     )
-    .await?;
-
-    check_confirmed(&test, &api, &root, &first.service_id).await
+    .await
 }
 
-/// The crashed run reads failed, and its first refresh was confirmed rather than quarantined: one
+/// The stopped run reads `want`, and its first refresh was confirmed rather than quarantined: one
 /// successful audit row.
-async fn check_confirmed(test: &TestHandle, api: &Api, root: &str, service_id: &str) -> TestResult {
+async fn check_confirmed(
+    test: &TestHandle,
+    api: &Api,
+    root: &str,
+    service_id: &str,
+    want: &str,
+) -> TestResult {
     // The first refresh was confirmed, not quarantined: its audit row is a success.
     let audit: Value = api
         .get_json(
@@ -258,8 +318,8 @@ async fn check_confirmed(test: &TestHandle, api: &Api, root: &str, service_id: &
         .get_json(test.ctx(), &format!("/api/maintenance/runs/{root}"))
         .await
         .or_fatal(test)?;
-    if root_run["status"] != "failed" {
-        test.error(format!("crashed run {root_run}, want failed"));
+    if root_run["status"] != want {
+        test.error(format!("stopped run {root_run}, want {want}"));
     }
     Ok(())
 }
