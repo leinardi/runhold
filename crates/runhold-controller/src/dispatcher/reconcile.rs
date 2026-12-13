@@ -40,7 +40,7 @@ use crate::audit::{
     AuditResult, DigestChange, Event, Outcome, TargetType, Trigger, marshal_outcome,
 };
 use crate::db::repo::action_lifecycle::{self, ActionIntent, IntentParams};
-use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
+use crate::db::repo::image_update_history::ImageUpdateHistory;
 use crate::db::repo::services::{Service, get_service_by_id};
 use crate::hub::authority::{InventoryMark, InventoryReadiness};
 
@@ -98,8 +98,7 @@ impl Dispatcher {
     /// digest refreshes that kept their requested digest, which it returns for
     /// [`Dispatcher::start_recovery`].
     pub async fn sweep_startup(&self, now: Timestamp) -> Vec<ActionIntent> {
-        let intents = match action_lifecycle::list_expired_action_intents(&self.inner.db, now).await
-        {
+        let intents = match action_lifecycle::list_action_intents(&self.inner.db).await {
             Ok(intents) => intents,
             Err(error) => {
                 tracing::warn!(err = %error, "intent sweep: listing intents at startup failed");
@@ -173,7 +172,10 @@ impl Dispatcher {
         // A mark already published counts as the first look.
         marks.mark_changed();
         let mut signal = true;
-        while !held.is_empty() {
+        // Confirmed refreshes whose settlement could not be stored yet: retried, never judged
+        // again and never orphaned, since the spec already proved them.
+        let mut confirmed: Vec<ActionIntent> = Vec::new();
+        while !held.is_empty() || !confirmed.is_empty() {
             tokio::select! {
                 () = stop.cancelled() => return,
                 () = tokio::time::sleep_until(deadline) => break,
@@ -185,10 +187,19 @@ impl Dispatcher {
                     }
                 }
             }
+            confirmed = self.retry_confirmed(confirmed).await;
             let mark = marks.borrow_and_update().clone();
             if let Some(mark) = mark {
-                held = self.look(held, &mark, readiness).await;
+                let (pending, unsettled) = self.look(held, &mark, readiness).await;
+                held = pending;
+                confirmed.extend(unsettled);
             }
+        }
+        for intent in self.retry_confirmed(confirmed).await {
+            tracing::warn!(
+                operation_id = intent.operation_id,
+                "startup reconciliation: a confirmed refresh could still not be settled; the sweep takes it"
+            );
         }
         let now = self.inner.clock.now();
         for intent in &held {
@@ -196,20 +207,36 @@ impl Dispatcher {
         }
     }
 
+    /// Settles again each confirmed refresh whose settlement failed; what still fails is returned.
+    async fn retry_confirmed(&self, confirmed: Vec<ActionIntent>) -> Vec<ActionIntent> {
+        let now = self.inner.clock.now();
+        let mut unsettled = Vec::new();
+        for intent in confirmed {
+            let Some(params) = &intent.params else {
+                continue;
+            };
+            if !self.settle_confirmed(&intent, params, now).await {
+                unsettled.push(intent);
+            }
+        }
+        unsettled
+    }
+
     /// One look at every held intent's service, read after `mark` was published; nothing is
-    /// judged when authority moved while the rows were read. Returns what is still pending.
+    /// judged when authority moved while the rows were read. Returns what is still pending, and
+    /// the refreshes it confirmed but could not settle.
     async fn look(
         &self,
         held: Vec<ActionIntent>,
         mark: &InventoryMark,
         readiness: &dyn InventoryReadiness,
-    ) -> Vec<ActionIntent> {
+    ) -> (Vec<ActionIntent>, Vec<ActionIntent>) {
         let writes = readiness.settled_writes();
         let services = match self.read_services(&held).await {
             Ok(services) => services,
             Err(error) => {
                 tracing::warn!(err = %error, "startup reconciliation: reading the services failed");
-                return held;
+                return (held, Vec::new());
             }
         };
         // The rows stand for the marked inventory only if it is still the current one and no
@@ -220,21 +247,22 @@ impl Dispatcher {
             && writes.is_some()
             && readiness.settled_writes() == writes;
         if !still {
-            return held;
+            return (held, Vec::new());
         }
         let now = self.inner.clock.now();
         let mut pending = Vec::new();
+        let mut unsettled = Vec::new();
         for (intent, service) in held.into_iter().zip(services) {
             let Some(params) = &intent.params else {
                 continue;
             };
             match judge(params, service.as_ref()) {
                 Finding::Confirmed => {
-                    // A settlement that failed keeps the intent: the next mark or the deadline
-                    // takes it, never the periodic sweep, which would quarantine a refresh that
+                    // A settlement that failed keeps the intent as confirmed: it is retried, and
+                    // never orphaned at the deadline, which would quarantine a refresh that
                     // landed.
                     if !self.settle_confirmed(&intent, params, now).await {
-                        pending.push(intent);
+                        unsettled.push(intent);
                     }
                 }
                 Finding::RuledOut(why) => {
@@ -243,12 +271,16 @@ impl Dispatcher {
                         why,
                         "startup reconciliation: the refresh can no longer land"
                     );
-                    self.settle_orphan(&intent, now).await;
+                    // Kept when the settlement failed, so a later look settles it rather than
+                    // leaving its lease to hold the target for the rest of the window.
+                    if !self.settle_orphan(&intent, now).await {
+                        pending.push(intent);
+                    }
                 }
                 Finding::Pending => pending.push(intent),
             }
         }
-        pending
+        (pending, unsettled)
     }
 
     /// Each held intent's service, in one read transaction.
@@ -280,7 +312,24 @@ impl Dispatcher {
         let stored = marshal_outcome(Some(&outcome));
         let mut row = orphan_row(intent, CONFIRMED_DETAIL, stored.as_deref(), now);
         row.result = AuditResult::Success.as_str();
-        match action_lifecycle::settle_action(&self.inner.db, &row, None).await {
+        let history = ImageUpdateHistory {
+            id: uuid::Uuid::new_v4().to_string(),
+            target_type: intent.target_type.clone(),
+            target_id: intent.target_id.clone(),
+            target_name: intent.target_name.clone(),
+            image_ref: prev_field(intent.prev_state.as_deref(), "imageRef"),
+            old_digest: Some(before.clone()).filter(|digest| !digest.is_empty()),
+            new_digest: Some(params.digest.clone()),
+            outcome: HISTORY_APPLIED.to_owned(),
+            failure_class: None,
+            failure_detail: None,
+            actor: intent.actor.clone(),
+            started_at: intent.started_at.as_second(),
+            finished_at: Some(now.as_second()),
+        };
+        // The history row commits with the settlement, so a confirmed refresh never loses it.
+        match action_lifecycle::settle_action_with(&self.inner.db, &row, None, Some(&history)).await
+        {
             Err(error) => {
                 tracing::warn!(
                     operation_id = intent.operation_id,
@@ -297,24 +346,6 @@ impl Dispatcher {
             target = intent.target_id,
             "startup reconciliation: confirmed a digest refresh from the service's spec"
         );
-        let history = ImageUpdateHistory {
-            id: uuid::Uuid::new_v4().to_string(),
-            target_type: intent.target_type.clone(),
-            target_id: intent.target_id.clone(),
-            target_name: intent.target_name.clone(),
-            image_ref: prev_field(intent.prev_state.as_deref(), "imageRef"),
-            old_digest: Some(before.clone()).filter(|digest| !digest.is_empty()),
-            new_digest: Some(params.digest.clone()),
-            outcome: HISTORY_APPLIED.to_owned(),
-            failure_class: None,
-            failure_detail: None,
-            actor: intent.actor.clone(),
-            started_at: intent.started_at.as_second(),
-            finished_at: Some(now.as_second()),
-        };
-        if let Err(error) = insert_image_update_run(&self.inner.db, &history).await {
-            tracing::warn!(target = intent.target_id, err = %error, "record refresh history");
-        }
         self.publish_confirmed(intent, outcome, now);
         true
     }

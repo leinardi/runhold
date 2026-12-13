@@ -155,10 +155,21 @@ async fn settle_claims_the_intent_exactly_once() {
         .unwrap();
     assert_eq!(blocked, Some(quarantine("op-1")));
 
-    // A later operation's quarantine does not replace the earliest unresolved one.
-    acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T11:00:00Z")))
-        .await
-        .unwrap();
+    // A quarantined target takes no new lease.
+    assert!(matches!(
+        acquire_action_intent(&pool, &intent("op-2", at("2026-03-01T11:00:00Z"))).await,
+        Err(AcquireError::Quarantined)
+    ));
+    // A later operation's quarantine does not replace the earliest unresolved one: an intent
+    // that held its lease before the quarantine, seeded directly, settles into it.
+    sqlx::query(
+        "INSERT INTO action_intents (operation_id, trigger, actor, target_type, target_id, \
+         action, started_at) VALUES ('op-2', 'manual', 'roberto', 'service', 'svc-1', \
+         'service.restart', '2026-03-01T11:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert!(
         settle_action(&pool, &settled("op-2"), Some(&quarantine("op-2")))
             .await

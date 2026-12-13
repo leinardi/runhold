@@ -56,6 +56,14 @@ impl Dispatcher {
         self.check_quarantine(&dispatch.options).await?;
         match action_lifecycle::acquire_action_intent(&self.inner.db, &dispatch.intent).await {
             Ok(()) => Ok(()),
+            // Quarantined since the read above: the insert's own check refused the lease.
+            Err(AcquireError::Quarantined) => {
+                self.check_quarantine(&dispatch.options).await?;
+                Err(DispatchError::TargetQuarantined {
+                    operation_id: String::new(),
+                    reason: "quarantined while the lease was taken".to_owned(),
+                })
+            }
             Err(error) => Err(self.describe_busy(&dispatch.options, error).await),
         }
     }

@@ -443,9 +443,16 @@ async fn read_only_action_ignores_lease_and_quarantine() {
     .await
     .expect("the quarantine is seeded");
     assert!(claimed, "the seeded intent is claimed");
-    action_lifecycle::acquire_action_intent(db, &intent("op-holding-lease"))
-        .await
-        .expect("the in-flight intent is seeded");
+    // Seeded directly: a lease is no longer granted on a quarantined target, and this test needs
+    // both at once to show a read ignores them.
+    sqlx::query(
+        "INSERT INTO action_intents (operation_id, trigger, actor, target_type, target_id, \
+         action, started_at) VALUES ('op-holding-lease', 'manual', 'roberto', 'node', \
+         'node-previewed', 'node.prune', '2026-01-01T00:00:00Z')",
+    )
+    .execute(db)
+    .await
+    .expect("the in-flight intent is seeded");
     let _replied = reply_with(client, answer_with(ActionStatus::Success));
     let mut options = harness.options(
         ActionType::NodePrune,

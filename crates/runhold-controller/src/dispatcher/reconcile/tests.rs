@@ -518,3 +518,139 @@ async fn a_look_during_an_inventory_write_waits_for_the_next_mark() {
         0
     );
 }
+
+/// A confirmed refresh still unsettled at the deadline is not orphaned: the spec proved it, so it
+/// is never quarantined as unknown; the sweep settles it once storage recovers.
+#[tokio::test]
+async fn a_confirmed_refresh_unsettled_at_the_deadline_is_not_orphaned() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    acquire(&db, &held_refresh()).await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_success BEFORE INSERT ON audit_events \
+         WHEN NEW.result = 'success' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&db)
+    .await
+    .expect("make the success append fail");
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_millis(300),
+        &CancellationToken::new(),
+    );
+    authority.publish(&marks, "s-1", 1);
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        0
+    );
+}
+
+/// A refresh ruled out whose orphan settlement cannot be stored stays held, so a later look
+/// settles it rather than leave its lease holding the target for the rest of the window.
+#[tokio::test]
+async fn a_ruled_out_refresh_that_could_not_be_settled_stays_held() {
+    let db = memory().await;
+    // No service row: the refresh can no longer land.
+    acquire(&db, &held_refresh()).await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_quarantine BEFORE INSERT ON action_quarantines \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&db)
+    .await
+    .expect("make the quarantine fail");
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    authority.publish(&marks, "s-1", 1);
+    authority.checked.notified().await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    sqlx::query("DROP TRIGGER refuse_quarantine")
+        .execute(&db)
+        .await
+        .expect("let the quarantine succeed");
+    authority.publish(&marks, "s-1", 2);
+    tokio::time::timeout(Duration::from_secs(5), owner)
+        .await
+        .expect("settled before the deadline")
+        .expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM action_quarantines").await,
+        1
+    );
+}
+
+/// A confirmed refresh's history row commits with its settlement: when the row cannot be
+/// written, nothing is settled and the intent stays for the next look.
+#[tokio::test]
+async fn a_confirmation_keeps_its_history_with_its_settlement() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    acquire(&db, &held_refresh()).await;
+    sqlx::query(
+        "CREATE TRIGGER refuse_history BEFORE INSERT ON image_update_history \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(&db)
+    .await
+    .expect("make the history insert fail");
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![held_refresh()],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    authority.publish(&marks, "s-1", 1);
+    authority.checked.notified().await;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 1);
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM audit_events").await, 0);
+    sqlx::query("DROP TRIGGER refuse_history")
+        .execute(&db)
+        .await
+        .expect("let the history insert succeed");
+    authority.publish(&marks, "s-1", 2);
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM image_update_history").await,
+        1
+    );
+}
+
+/// The startup sweep takes every intent the previous process left, one stamped in this same
+/// second included: before the listener opens, none can be the new process's.
+#[tokio::test]
+async fn the_startup_sweep_takes_an_intent_from_the_same_second() {
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let mut intent = held_refresh();
+    intent.started_at = dispatcher.clock().now();
+    acquire(&db, &intent).await;
+    let held = dispatcher.sweep_startup(intent.started_at).await;
+    assert_eq!(held.len(), 1, "the refresh is held for reconciliation");
+}

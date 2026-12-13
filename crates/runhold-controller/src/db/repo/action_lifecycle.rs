@@ -125,6 +125,9 @@ pub enum AcquireError {
     /// Another operation already holds the target's lease (`ErrTargetBusy`).
     #[error("target already has an action in flight")]
     Busy,
+    /// The target is quarantined (`ErrTargetQuarantined`).
+    #[error("target is quarantined pending acknowledgement")]
+    Quarantined,
     /// The insert failed otherwise.
     #[error("acquire action intent for {target_type}/{target_id}: {source}")]
     Query {
@@ -184,6 +187,15 @@ pub enum SettleError {
         #[source]
         source: sqlx::Error,
     },
+    /// The history row could not be recorded.
+    #[error("record refresh history for {target_id}: {source}")]
+    History {
+        /// The target.
+        target_id: String,
+        /// The failure.
+        #[source]
+        source: sqlx::Error,
+    },
     /// The transaction could not commit.
     #[error("commit settle transaction: {0}")]
     Commit(#[source] sqlx::Error),
@@ -202,11 +214,17 @@ pub async fn acquire_action_intent(
 ) -> Result<(), AcquireError> {
     let started_at = stamp::rfc3339(intent.started_at);
     let params = intent.params.as_ref().map(IntentParams::to_column);
+    // The quarantine is checked by the insert itself: a quarantine committed between a caller's
+    // earlier read and this lease (the startup recovery settling an older intent, say) still
+    // refuses it.
     let inserted = sqlx::query!(
         "INSERT INTO action_intents (
              operation_id, trigger, actor, target_type, target_id, target_name, node_id,
              action, prev_state, run_id, started_at, params
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE NOT EXISTS (
+             SELECT 1 FROM action_quarantines WHERE target_type = ? AND target_id = ?
+         )",
         intent.operation_id,
         intent.trigger,
         intent.actor,
@@ -219,10 +237,13 @@ pub async fn acquire_action_intent(
         intent.run_id,
         started_at,
         params,
+        intent.target_type,
+        intent.target_id,
     )
     .execute(db)
     .await;
     match inserted {
+        Ok(done) if done.rows_affected() == 0 => Err(AcquireError::Quarantined),
         Ok(_) => Ok(()),
         Err(sqlx::Error::Database(database)) if database.is_unique_violation() => {
             Err(AcquireError::Busy)
@@ -272,6 +293,44 @@ pub async fn get_action_intent_by_target(
         started_at: stamp::parse(&row.started_at)?,
         params: IntentParams::from_column(row.params.as_deref()),
     }))
+}
+
+/// Every intent, oldest first: the startup sweep's input. Before the listener opens, every intent
+/// belongs to the previous process, whatever its stamp says: one started in the same second, or
+/// before a backward clock step, is still the previous process's.
+///
+/// # Errors
+///
+/// [`LifecycleError`] when the query fails or a stored stamp does not parse.
+pub async fn list_action_intents(
+    db: impl SqliteExecutor<'_>,
+) -> Result<Vec<ActionIntent>, LifecycleError> {
+    let rows = sqlx::query!(
+        r#"SELECT operation_id AS "operation_id!", trigger, actor, target_type, target_id,
+                  target_name, node_id, action, prev_state, run_id, started_at, params
+           FROM action_intents
+           ORDER BY started_at ASC"#,
+    )
+    .fetch_all(db)
+    .await?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(ActionIntent {
+                operation_id: row.operation_id,
+                trigger: row.trigger,
+                actor: row.actor,
+                target_type: row.target_type,
+                target_id: row.target_id,
+                target_name: row.target_name,
+                node_id: row.node_id,
+                action: row.action,
+                prev_state: row.prev_state,
+                run_id: row.run_id,
+                started_at: stamp::parse(&row.started_at)?,
+                params: IntentParams::from_column(row.params.as_deref()),
+            })
+        })
+        .collect()
 }
 
 /// The intents started before `before`, oldest first: the sweep's input
@@ -363,6 +422,22 @@ pub async fn settle_action(
     event: &NewAuditEvent<'_>,
     quarantine: Option<&ActionQuarantine>,
 ) -> Result<bool, SettleError> {
+    settle_action_with(db, event, quarantine, None).await
+}
+
+/// [`settle_action`] that also records `history` in the same transaction: a refresh confirmed
+/// after a restart keeps its history row exactly when its settlement commits, and a failed history
+/// insert leaves the intent for a retry.
+///
+/// # Errors
+///
+/// [`SettleError`] naming the step that failed; the transaction is rolled back.
+pub async fn settle_action_with(
+    db: &SqlitePool,
+    event: &NewAuditEvent<'_>,
+    quarantine: Option<&ActionQuarantine>,
+    history: Option<&super::image_update_history::ImageUpdateHistory>,
+) -> Result<bool, SettleError> {
     let mut transaction = db.begin().await.map_err(SettleError::Begin)?;
     let claimed = sqlx::query!(
         "DELETE FROM action_intents WHERE operation_id = ?",
@@ -392,6 +467,14 @@ pub async fn settle_action(
             .map_err(|source| SettleError::Quarantine {
                 target_type: quarantine.target_type.clone(),
                 target_id: quarantine.target_id.clone(),
+                source,
+            })?;
+    }
+    if let Some(history) = history {
+        super::image_update_history::insert_image_update_run(&mut *transaction, history)
+            .await
+            .map_err(|source| SettleError::History {
+                target_id: history.target_id.clone(),
                 source,
             })?;
     }

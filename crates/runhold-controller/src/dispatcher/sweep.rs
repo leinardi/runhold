@@ -90,8 +90,10 @@ impl Dispatcher {
         }
     }
 
-    /// Settles one orphan, quarantining its target (`settleOrphan`).
-    pub(super) async fn settle_orphan(&self, intent: &ActionIntent, now: Timestamp) {
+    /// Settles one orphan, quarantining its target (`settleOrphan`); `false` when the
+    /// settlement could not be stored, `true` once the intent is gone, settled here or by
+    /// whoever won it.
+    pub(super) async fn settle_orphan(&self, intent: &ActionIntent, now: Timestamp) -> bool {
         let outcome = Outcome::error(ErrorCode::Orphaned);
         let stored = marshal_outcome(Some(&outcome));
         let row = orphan_row(intent, ORPHAN_DETAIL, stored.as_deref(), now);
@@ -109,8 +111,9 @@ impl Dispatcher {
                     err = %error,
                     "intent sweep: settling orphaned intent failed"
                 );
+                false
             }
-            Ok(false) => {}
+            Ok(false) => true,
             Ok(true) => {
                 tracing::warn!(
                     operation_id = intent.operation_id,
@@ -119,6 +122,7 @@ impl Dispatcher {
                     "intent sweep: settled orphaned action as indeterminate"
                 );
                 self.publish_orphan(intent, outcome, now);
+                true
             }
         }
     }
