@@ -48,6 +48,7 @@ pub mod networks;
 pub mod nodes;
 pub mod notification_dispatches;
 pub mod ops_history;
+pub mod ops_workset;
 pub mod registry_host_backoff;
 pub mod resource_tombstones;
 pub mod secrets;

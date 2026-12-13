@@ -39,6 +39,7 @@ mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
 mod tests;
+mod workset;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

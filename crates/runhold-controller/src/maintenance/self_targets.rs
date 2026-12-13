@@ -41,7 +41,7 @@ pub enum ControllerTarget {
 }
 
 /// One agent a service runs, as it was when the run resolved it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SelfAgent {
     /// The agent.
     pub agent_id: String,

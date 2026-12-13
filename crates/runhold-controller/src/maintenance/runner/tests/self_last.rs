@@ -922,3 +922,36 @@ async fn drain_ends_the_wait(settled: bool) {
         .expect("the controller's line");
     assert_eq!(controller["result"], "not_started", "{controller}");
 }
+
+/// The workset puts Runhold last in the same order the run refreshes it, and keeps an agent
+/// service's gate: its baseline before the refresh, and the verdict after it.
+#[tokio::test]
+async fn the_workset_keeps_runhold_last_and_its_gate() {
+    use crate::db::repo::ops_workset;
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let report = self_aware(
+        &db,
+        stale(&["zeta-app", "runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .run(JOB_NAME_DIGEST_REFRESH, applying())
+    .await
+    .expect("the run");
+    let workset = ops_workset::list_workset(&db, &report.run_id)
+        .await
+        .expect("the workset");
+    let order: Vec<&str> = workset
+        .iter()
+        .map(|target| target.target_name.as_str())
+        .collect();
+    assert_eq!(order.last(), Some(&"runhold_controller"), "{order:?}");
+    assert_eq!(order.first(), Some(&"zeta-app"), "{order:?}");
+    let agent = workset
+        .iter()
+        .find(|target| target.target_name == "runhold_agent")
+        .expect("the agent service");
+    assert!(agent.gate_baseline.is_some(), "{agent:?}");
+    assert_eq!(agent.gate_state, ops_workset::GATE_PASSED);
+}

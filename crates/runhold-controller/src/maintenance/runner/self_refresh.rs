@@ -74,8 +74,33 @@ pub(super) enum BaselineError {
     Cut,
 }
 
-/// What an agent service looked like just before its refresh.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Runhold's own services in the order a run refreshes them: agent services by name, then the
+/// controller's.
+pub(super) fn self_targets_order<'service>(
+    own: &'service [Service],
+    targets: &SelfTargets,
+) -> Vec<&'service Service> {
+    let is_controller = |service: &Service| {
+        targets.controller == Some(ControllerTarget::Service(service.service_id.clone()))
+    };
+    let mut agents: Vec<&Service> = own
+        .iter()
+        .filter(|service| !is_controller(service))
+        .collect();
+    agents.sort_by(|first, second| first.name.cmp(&second.name));
+    let mut controller: Vec<&Service> = own
+        .iter()
+        .filter(|service| is_controller(service))
+        .collect();
+    controller.sort_by(|first, second| first.name.cmp(&second.name));
+    agents.extend(controller);
+    agents
+}
+
+/// What an agent service looked like just before its refresh. Kept on its workset row, so a
+/// resumed run can finish the gate; the mark is not, as a readiness count means nothing to
+/// another process.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Baseline {
     /// The service's Swarm version.
     pub(super) version: i64,
@@ -89,6 +114,7 @@ pub(super) struct Baseline {
     /// past the service's own.
     pub(super) tasks: HashSet<String>,
     /// The readiness count when the baseline was taken; only a later mark is fresh.
+    #[serde(skip)]
     pub(super) mark: u64,
 }
 
@@ -346,6 +372,10 @@ impl Runner {
                     continue;
                 }
             };
+            if *selected {
+                self.record_gate_baseline(run, &service.service_id, &baseline)
+                    .await;
+            }
             let mut line = if *selected {
                 Some(self.evaluate_target(run, service).await)
             } else {
@@ -355,6 +385,10 @@ impl Runner {
                 Ok(requested) => self.wait_for_gate(run, service, &baseline, requested).await,
                 Err(why) => Err(why),
             };
+            if *selected {
+                self.record_gate(run, &service.service_id, gate.is_ok())
+                    .await;
+            }
             if let Err(why) = gate {
                 if let Some(line) = &mut line {
                     if !line.detail.is_empty() {
@@ -391,6 +425,7 @@ impl Runner {
             ..RefreshSkip::new(ReasonPhase::Blocked, ReasonSlug::SelfGateUnproven)
         };
         self.note_refresh_skip(run, &target, "", skip).await;
+        self.record_line(run, &line).await;
         line
     }
 

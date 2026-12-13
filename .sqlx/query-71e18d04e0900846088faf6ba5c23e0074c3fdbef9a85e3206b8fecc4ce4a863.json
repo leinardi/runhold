@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets SET gate_state = ?\n         WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)\n           AND target_type = 'service' AND target_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "71e18d04e0900846088faf6ba5c23e0074c3fdbef9a85e3206b8fecc4ce4a863"
+}

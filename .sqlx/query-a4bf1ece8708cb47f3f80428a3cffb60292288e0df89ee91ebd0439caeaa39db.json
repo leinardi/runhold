@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets SET state = 'done', result = ?\n         WHERE operation_id = ? AND state = 'dispatched'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a4bf1ece8708cb47f3f80428a3cffb60292288e0df89ee91ebd0439caeaa39db"
+}

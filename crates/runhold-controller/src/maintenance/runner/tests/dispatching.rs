@@ -601,3 +601,55 @@ async fn a_service_redeployed_since_the_check_is_skipped() {
     let outcome: Value = serde_json::from_str(&outcome.expect("an outcome")).expect("JSON");
     assert_eq!(outcome["error"]["code"], "spec_changed", "{outcome}");
 }
+
+/// A refresh records its workset before dispatching: each service in its order, a refreshed one
+/// done by its settlement with the digest it asked for, one passed over without a dispatch
+/// skipped with its line.
+#[tokio::test]
+async fn a_run_records_its_workset_and_its_progress() {
+    use crate::db::repo::ops_workset;
+    let db = memory().await;
+    let (fixture, mut clients) = crate::api::testing::served(&db, &["agent-ok"]).await;
+    seed_service(&db, "svc-ok", Some("agent-ok"), None).await;
+    seed_service(&db, "svc-gone", None, None).await;
+    let applied = crate::api::testing::answer_once(clients.remove(0), Vec::new());
+    let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
+    let report = runner_with(&db, stale(&["svc-ok", "svc-gone"]), Arc::new(dispatcher))
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
+        .await
+        .expect("the run");
+    applied.await.expect("the agent answered");
+    let workset = ops_workset::list_workset(&db, &report.run_id)
+        .await
+        .expect("the workset");
+    let order: Vec<&str> = workset
+        .iter()
+        .map(|target| target.target_id.as_str())
+        .collect();
+    assert_eq!(order, ["svc-gone", "svc-ok"]);
+    let gone = &workset[0];
+    assert_eq!(gone.state, ops_workset::STATE_SKIPPED);
+    assert_eq!(gone.result.as_deref(), Some("skipped"));
+    let ok = &workset[1];
+    assert_eq!(ok.state, ops_workset::STATE_DONE);
+    assert_eq!(ok.result.as_deref(), Some("success"));
+    assert_eq!(ok.planned_new_digest.as_deref(), Some("sha256:new"));
+    assert_eq!(ok.planned_ref, "docker.io/library/nginx:latest");
+}
+
+/// A preview, or a run that keeps no row, records no workset: there is nothing to resume.
+#[tokio::test]
+async fn an_unpersisted_run_records_no_workset() {
+    let db = memory().await;
+    seed_service(&db, "svc-eligible", Some("agent-1"), None).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    runner_with(&db, stale(&["svc-eligible"]), dispatch)
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Manual, false))
+        .await
+        .expect("the run");
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ops_run_targets")
+        .fetch_one(&db)
+        .await
+        .expect("the count");
+    assert_eq!(rows, 0);
+}

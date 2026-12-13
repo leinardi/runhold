@@ -45,7 +45,7 @@ use sqlx::SqlitePool;
 use tokio::sync::oneshot;
 
 use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
-use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams};
+use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams, Progress};
 
 use crate::hub::{Hub, SendError};
 use crate::metrics::Recorder;
@@ -679,7 +679,7 @@ impl Dispatcher {
             });
         }
         let classified = outcome::classify(exchanged.as_ref(), options);
-        let settled = self.settle(dispatch, &classified).await;
+        let settled = self.settle(dispatch, &classified, Progress::Settled).await;
         self.record_metric(&audited_action(&options.action), classified.result);
         if let Err(error) = settled {
             tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");

@@ -122,6 +122,8 @@ impl Runner {
                     })
                     .collect();
             }
+            // Recorded before anything is dispatched: a run cut short resumes over exactly this.
+            self.record_workset(run, &others, &own, &self_targets).await;
             (results, summary) = self.evaluate_targets(run, others).await;
         }
         match job.job_type {
@@ -180,6 +182,13 @@ impl Runner {
         run: &ActiveRun<'_>,
         service: &Service,
     ) -> TargetResult {
+        let line = self.decide_target(run, service).await;
+        self.record_line(run, &line).await;
+        line
+    }
+
+    /// [`Self::evaluate_target`]'s line, before the workset records it.
+    async fn decide_target(&self, run: &ActiveRun<'_>, service: &Service) -> TargetResult {
         let start = Instant::now();
         let target = TargetRef::service(service);
         let mut line = TargetResult::new(&target, &service.image_ref);
