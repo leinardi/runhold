@@ -347,13 +347,25 @@ Rolling back starts the older image on that copy, and the copy knows nothing tha
 it: revocations, enrollments, quarantines and actions still unsettled are all missing, along with
 the audit events and run history, which are lost. So:
 
-1. **Before stopping the newer controller, write down what changed since the copy:** the agents
-   revoked and the agents enrolled, and every target an action was sent to (the audit log since
-   the copy's time), quarantined or still pending.
-2. **Keep agents away from the restored controller.** Stop every agent, and keep the controller
+1. **Stop the newer controller first**, so nothing more is dispatched, and note the time the copy
+   was taken, in UTC.
+2. **Read what changed since the copy from the newer, stopped database** (`sqlite3 -readonly` on
+   its file, with `<copy>` the copy's time as `YYYY-MM-DDTHH:MM:SSZ`):
+
+   ```sql
+   -- every target an action was sent to, settled or not, and every quarantine
+   SELECT target_type, target_id, action FROM audit_events WHERE started_at >= '<copy>';
+   SELECT target_type, target_id, action FROM action_intents;
+   SELECT target_type, target_id, reason FROM action_quarantines;
+   -- agents revoked since the copy, and agents enrolled since it that are still active
+   SELECT agent_id, hostname FROM agents WHERE revoked_at >= '<copy>';
+   SELECT agent_id, hostname FROM agents WHERE enrolled_at >= '<copy>' AND revoked_at IS NULL;
+   ```
+
+3. **Keep agents away from the restored controller.** Stop every agent, and keep the controller
    reachable only from your browser (no published port or network the agents can reach) until the
    revocations are back: the copy still accepts a revoked agent's token.
-3. **Disable maintenance in the older controller's configuration**, so no scheduled run starts
+4. **Disable maintenance in the older controller's configuration**, so no scheduled run starts
    before the checks:
 
    ```yaml
@@ -364,13 +376,15 @@ the audit events and run history, which are lost. So:
        enabled: false
    ```
 
-4. **Start the older image on the copy, and revoke again** every agent from step 1.
-5. **Re-enroll every agent enrolled since the copy:** the copy does not know its token, and the
-   agent keeps retrying instead of enrolling again. Remove its stored state and give it the
-   bootstrap token, as for a new agent.
-6. **Check every target from step 1 in Docker** and settle it by hand: the copy holds neither its
+5. **Start the older image on the copy, and revoke again** every agent revoked since the copy that
+   the copy knows. One enrolled and revoked after it has no row there and nothing to revoke: leave
+   its host without an agent.
+6. **Re-enroll only the agents enrolled since the copy and still active:** the copy does not know
+   their tokens, and an agent keeps retrying instead of enrolling again. Remove its stored state and
+   give it the bootstrap token, as for a new agent.
+7. **Check every target from step 2 in Docker** and settle it by hand: the copy holds neither its
    quarantine nor the action that caused it, so the older controller would act on it again.
-7. **Then open the controller to the agents, start them, and restore the maintenance keys.**
+8. **Then open the controller to the agents, start them, and restore the maintenance keys.**
 
 ## Upgrading from a Go release
 

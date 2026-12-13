@@ -590,13 +590,14 @@ naming the agent refresh that blocked it, with a `refresh.skipped` audit row (re
 
 **The inventory mark.** The controller counts the complete inventories it accepts from the manager
 that holds Swarm authority: one in which both the service list and the task list are complete, and
-only after both are stored. A partial inventory does not count, and a change of authority clears
-the mark. Fresh inventory means a mark from the current authority, newer than the one taken at the
-baseline, and still the current mark once the gate has read its rows: when authority moves, or the
-same authority stores a newer inventory during the look, the gate waits for the next one. An
-inventory is stored row by row, so a look that overlaps any inventory being stored waits too. The
-mark a controller starts with proves nothing. The gate counts only the tasks that authority's
-complete inventory listed, since a row no listing names can outlive its task.
+only after both are stored. A partial inventory does not count, and a partial service or task list
+from the session that published the mark clears it, as a change of authority does: its rows no
+longer stand for the marked inventory. Fresh inventory means a mark from the current authority,
+newer than the one taken at the baseline, and still the current mark once the gate has read its
+rows: when authority moves, or the same authority stores a newer inventory during the look, the gate
+waits for the next one. An inventory is stored row by row, so a look that overlaps any inventory
+being stored waits too. The mark a controller starts with proves nothing. The gate counts only the
+tasks that authority's complete inventory listed, since a row no listing names can outlive its task.
 
 A gate proves a dependency from the inventory it reads, at the moment it passes; nothing holds it
 afterwards. An administrator who restarts or updates an agent service while the run is gating, or

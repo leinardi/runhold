@@ -128,6 +128,22 @@ impl Hub {
         }));
     }
 
+    /// Clears the mark when `session` sent it: that session has since stored services or tasks
+    /// outside a complete inventory, so the rows no longer stand for the one inventory the mark
+    /// names. Another session's rows leave it alone: only the holder writes services, and any
+    /// manager's task rows are already judged by whether the marked listing named them.
+    pub(in crate::hub) fn invalidate_inventory_mark_from(&self, session: &Session) {
+        self.inner.authority.marks.sender.send_if_modified(|mark| {
+            let sent_it = mark
+                .as_ref()
+                .is_some_and(|mark| mark.session_id == session.session_id());
+            if sent_it {
+                *mark = None;
+            }
+            sent_it
+        });
+    }
+
     /// Begins storing one snapshot's rows; the write lasts until the guard is dropped.
     pub(in crate::hub) fn begin_inventory_write(&self) -> InventoryWrite<'_> {
         let marks = &self.inner.authority.marks;

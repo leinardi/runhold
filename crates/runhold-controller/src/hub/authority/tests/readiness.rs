@@ -193,3 +193,35 @@ async fn a_stored_snapshot_counts_as_one_inventory_write() {
     .await;
     assert_eq!(fixture.hub.settled_writes(), Some(before + 1));
 }
+
+/// A partial service list from the session that published the mark changes the rows the mark
+/// stood for, so it clears the mark: the gate never pairs that newer service state with the
+/// older complete task view.
+#[tokio::test]
+async fn a_partial_list_from_the_marking_session_clears_the_mark() {
+    let fixture = setup(Options::default()).await;
+    let mut client = fixture.dial(fixture.agent_id).await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:01:00Z", 1),
+        "first",
+    )
+    .await;
+    send(
+        &fixture,
+        &mut client,
+        &full("2026-01-01T00:02:00Z", 2),
+        "second",
+    )
+    .await;
+    assert!(
+        fixture.hub.current_mark().is_some(),
+        "a confirmed full list marks"
+    );
+
+    let mut partial = snapshot(&[InventoryKind::Service], "2026-01-01T00:03:00Z", true);
+    partial.services = Some(vec![versioned("svc-a", 3, "2026-01-01T00:03:00Z")]);
+    send(&fixture, &mut client, &partial, "partial").await;
+    assert_eq!(fixture.hub.current_mark(), None);
+}

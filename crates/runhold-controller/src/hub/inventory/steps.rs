@@ -73,6 +73,12 @@ impl Hub {
                 .map(|task| task.task_id.clone())
                 .collect();
             self.publish_inventory_mark(session, listed);
+        } else if payload.services.iter().flatten().next().is_some()
+            || payload.tasks.iter().flatten().next().is_some()
+        {
+            // A partial list from the session that published the mark changed the rows it stood
+            // for: the gate would pair this newer service state with the older task view.
+            self.invalidate_inventory_mark_from(session);
         }
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;
