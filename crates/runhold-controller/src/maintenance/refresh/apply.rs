@@ -26,7 +26,10 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::image::digest_of;
-use runhold_protocol::wire::{ActionResultPayload, ActionType};
+use runhold_protocol::wire::{
+    ActionResultPayload, ActionType, REFRESH_PARAM_DIGEST, REFRESH_PARAM_EXPECTED_OLD_DIGEST,
+    REFRESH_PARAM_EXPECTED_REF,
+};
 use serde::Serialize;
 use service_kit::tokio_util::sync::CancellationToken;
 
@@ -42,12 +45,26 @@ use crate::maintenance::model::{
     outcome_of_dispatch,
 };
 
-/// The action a Swarm digest refresh dispatches (`DigestRefreshAction`), named by the route that
-/// reports on it so the two cannot drift.
+/// The action a Swarm digest refresh is audited under (`DigestRefreshAction`), named by the route
+/// that reports on it so the two cannot drift. It is sent as
+/// [`ActionType::ServiceDigestRefreshPinned`], which the dispatcher audits under this name.
 pub const DIGEST_REFRESH_ACTION: ActionType = ActionType::ServiceDigestRefresh;
+/// A Swarm refresh's parameters, pinned to the spec its evaluation checked: a service redeployed
+/// since, under another tag or digest, is refused by the agent rather than re-pinned.
+fn pinned_params(service: &Service, remote: &str, old_digest: &str) -> BTreeMap<String, String> {
+    BTreeMap::from([
+        (REFRESH_PARAM_DIGEST.to_owned(), remote.to_owned()),
+        (
+            REFRESH_PARAM_EXPECTED_REF.to_owned(),
+            runhold_protocol::image::base_ref_of(service.spec_ref()),
+        ),
+        (
+            REFRESH_PARAM_EXPECTED_OLD_DIGEST.to_owned(),
+            old_digest.to_owned(),
+        ),
+    ])
+}
 
-/// The parameter carrying the digest to re-pin (`paramDigest`).
-const PARAM_DIGEST: &str = "digest";
 /// The failure class of a skip the registry caused (`failureClassNoRemoteDigest`).
 const FAILURE_CLASS_NO_REMOTE_DIGEST: &str = "no_remote_digest";
 /// The failure class of a refresh that needs attention and names none (`failureClassRefreshError`).
@@ -161,7 +178,7 @@ impl Refresher {
         let options = Options {
             target_name: service.name.clone(),
             prev_state: refresh_prev_state(service),
-            params: BTreeMap::from([(PARAM_DIGEST.to_owned(), remote.clone())]),
+            params: pinned_params(service, remote, &old_digest),
             // Kept with the lease, so a controller restart that loses the answer can still
             // confirm the refresh from the service's spec (maintenance.md §10.14).
             intent_params: Some(IntentParams {
@@ -179,7 +196,7 @@ impl Refresher {
             )),
             ..Options::new(
                 service.agent_id.as_deref().unwrap_or_default(),
-                DIGEST_REFRESH_ACTION,
+                ActionType::ServiceDigestRefreshPinned,
                 TargetType::Service,
                 &service.service_id,
             )

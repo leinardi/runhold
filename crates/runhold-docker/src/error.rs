@@ -52,6 +52,9 @@ pub enum ErrorKind {
     /// A service Runhold cannot update without changing what it declares; nothing was sent
     /// (`ErrServiceUpdateUnsupported`).
     ServiceUpdateUnsupported,
+    /// A pinned digest refresh found the service declaring another reference or digest than the
+    /// one its caller checked; nothing was sent.
+    SpecChanged,
     /// Anything else: another engine answer, an answer that does not decode, a setting refused.
     Other,
 }
@@ -115,6 +118,7 @@ impl Error {
             | ErrorKind::Timeout
             | ErrorKind::Unavailable
             | ErrorKind::Cancelled
+            | ErrorKind::SpecChanged
             | ErrorKind::Other => "",
         };
         Self::new(kind, format!("{sentinel}: {detail}"))

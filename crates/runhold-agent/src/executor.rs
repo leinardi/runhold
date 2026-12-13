@@ -29,12 +29,13 @@ mod prune;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use runhold_docker::{CallContext, ErrorKind};
+use runhold_docker::{CallContext, ErrorKind, ExpectedImage};
 use runhold_protocol::go_json;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::wire::{
     ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ComposeRefreshRequest,
-    ComposeRefreshResult, ErrorCode, ErrorPayload, OutputRef,
+    ComposeRefreshResult, ErrorCode, ErrorPayload, OutputRef, REFRESH_PARAM_DIGEST,
+    REFRESH_PARAM_EXPECTED_OLD_DIGEST, REFRESH_PARAM_EXPECTED_REF,
 };
 use tokio::sync::Mutex;
 
@@ -155,10 +156,30 @@ impl ActionExecutor {
                 done(ops.remove_service(cx, target).await, "remove service")
             }
             ActionType::ServiceDigestRefresh => {
-                let digest = request.params.get("digest").map_or("", String::as_str);
+                let digest = param(request, REFRESH_PARAM_DIGEST);
                 service_update(
-                    ops.refresh_service_image_digest(cx, target, digest).await,
+                    ops.refresh_service_image_digest(cx, target, digest, None)
+                        .await,
                     "refresh service image digest",
+                )
+            }
+            ActionType::ServiceDigestRefreshPinned => {
+                let expected = ExpectedImage {
+                    reference: param(request, REFRESH_PARAM_EXPECTED_REF),
+                    digest: param(request, REFRESH_PARAM_EXPECTED_OLD_DIGEST),
+                };
+                // A pin with no reference could match nothing; refusing it beats re-pinning
+                // whatever the service declares now.
+                if expected.reference.is_empty() {
+                    return Ok(failure(
+                        ErrorCode::Internal,
+                        format!("pinned refresh without {REFRESH_PARAM_EXPECTED_REF}"),
+                    ));
+                }
+                let digest = param(request, REFRESH_PARAM_DIGEST);
+                pinned_update(
+                    ops.refresh_service_image_digest(cx, target, digest, Some(expected))
+                        .await,
                 )
             }
             ActionType::ComposeDigestRefresh => self.compose_refresh(cx, request).await,
@@ -365,6 +386,22 @@ fn service_update(
         ErrorKind::ServiceUpdateUnsupported,
         ErrorCode::ServiceUpdateUnsupported,
     )
+}
+
+/// A pinned digest refresh: a spec redeployed since the controller checked it is its own code,
+/// so the controller reads it as a skip rather than a failure.
+fn pinned_update(outcome: Result<(), Failure>) -> Result<ActionResultPayload, String> {
+    match outcome {
+        Err(error) if error.kind() == ErrorKind::SpecChanged => {
+            Ok(failure(ErrorCode::SpecChanged, error.to_string()))
+        }
+        outcome => service_update(outcome, "refresh service image digest"),
+    }
+}
+
+/// A request parameter, empty when absent.
+fn param<'request>(request: &'request ActionRequestPayload, key: &str) -> &'request str {
+    request.params.get(key).map_or("", String::as_str)
 }
 
 fn refusable(

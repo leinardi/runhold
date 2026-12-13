@@ -424,13 +424,17 @@ pub fn action_accepted(operation_id: &str, message: &str) -> Response {
 }
 
 /// Reports an action the agent ran and refused, with the agent's own code and message
-/// (`WriteActionFailure`): 409 for a service update refused before the engine was touched, 500
-/// for anything else, and `action_failed` when the agent said nothing.
+/// (`WriteActionFailure`): 409 for a service update refused before the engine was touched, or a
+/// pinned refresh of a service redeployed since its check, 500 for anything else, and
+/// `action_failed` when the agent said nothing.
 #[must_use]
 pub fn action_failure(result: &ActionResultPayload) -> Response {
     match &result.error {
         Some(failure) => {
-            let status = if failure.code == ErrorCode::ServiceUpdateUnsupported {
+            let status = if matches!(
+                failure.code,
+                ErrorCode::ServiceUpdateUnsupported | ErrorCode::SpecChanged
+            ) {
                 StatusCode::CONFLICT
             } else {
                 StatusCode::INTERNAL_SERVER_ERROR

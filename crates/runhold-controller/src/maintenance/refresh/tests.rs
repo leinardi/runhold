@@ -311,8 +311,19 @@ async fn an_applied_refresh_records_and_announces_it() {
     assert_eq!(applied.result.new_digest, "sha256:new");
     let sent = dispatch.sent();
     assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].action, DIGEST_REFRESH_ACTION);
+    assert_eq!(
+        sent[0].action,
+        runhold_protocol::wire::ActionType::ServiceDigestRefreshPinned
+    );
     assert_eq!(sent[0].params["digest"], "sha256:new");
+    assert_eq!(
+        sent[0].params["expected_ref"], "docker.io/library/nginx:latest",
+        "pinned to the reference the evaluation checked"
+    );
+    assert_eq!(
+        sent[0].params["expected_old_digest"], "",
+        "a spec that pinned no digest is expected to pin none"
+    );
     assert_eq!(
         sent[0].intent_params,
         Some(crate::db::repo::action_lifecycle::IntentParams {

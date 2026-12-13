@@ -895,7 +895,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description Not eligible for a refresh; `no_remote_digest` when the registry could not be resolved; `running_digest_unknown` when the service's running digest could not be read, so nothing was compared, with or without `X-Runhold-Override`; `target_busy` when another operation holds the service; `target_quarantined` when an unresolved earlier outcome has quarantined it; or `service_update_unsupported` when the service's spec attaches networks through the deprecated top-level field, and nothing was sent to the engine. */
+                /** @description Not eligible for a refresh; `no_remote_digest` when the registry could not be resolved; `running_digest_unknown` when the service's running digest could not be read, so nothing was compared, with or without `X-Runhold-Override`; `target_busy` when another operation holds the service; `target_quarantined` when an unresolved earlier outcome has quarantined it; `service_update_unsupported` when the service's spec attaches networks through the deprecated top-level field; `spec_changed` when the service was redeployed under another reference or digest since it was checked; or `agent_too_old` when the service's agent predates the pinned digest refresh. Nothing was sent to the engine. */
                 409: {
                     headers: {
                         [name: string]: unknown;

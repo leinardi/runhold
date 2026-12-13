@@ -73,6 +73,7 @@ pub use logs::{LogDriver, ServiceLogInfo};
 pub use logstream::{LogStreamError, LogStreamOptions};
 pub use networks::NetworkInfo;
 pub use nodes::NodeInfo;
+pub use ops::ExpectedImage;
 pub use prune::{PruneCategoryResult, PrunePolicy, PruneResult};
 pub use refs::{MountRef, ObjectRef};
 /// The removal verdicts the removals re-check, shared with the controller's answers.

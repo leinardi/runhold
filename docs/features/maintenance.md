@@ -678,6 +678,16 @@ a change it never asked for.
 The periodic sweep starts only once the held intents are resolved, and a resume waits for them. A
 controller stopped before then leaves the intents it still holds to its next start.
 
+#### Pinning a Swarm refresh
+
+Every Swarm digest refresh, scheduled or manual, names the reference and the digest the service's
+spec declared when it was checked, as well as the new digest. The agent refuses (`spec_changed`) if
+the service no longer declares them, because someone redeployed it since, and sends nothing to
+Docker; the run reports the target `skipped`, "changed since the run checked it", and the next run
+checks what it declares now. The controller sends a pinned refresh only to an agent that advertises
+it ([wire protocol](wire-protocol.md#actionrequest)); an older agent gets none, and the target
+fails with "agent too old for a pinned refresh" until the agent is upgraded.
+
 #### Resuming an interrupted run (planned)
 
 **The workset.** A digest refresh records its targets when it resolves them, before dispatching
@@ -712,12 +722,6 @@ A Compose target is never resumed: a Compose refresh pulls by tag and cannot be 
 so it is skipped with "Compose cannot pin a digest; left for the next run". A pending agent gate is
 finished from its recorded baseline without refreshing the agent again; a failed one skips the
 controller.
-
-**Pinning.** A resumed Swarm refresh, and every Swarm refresh a controller with this change sends,
-names the reference and the current digest it expects as well as the new one. The agent refuses
-(`spec_changed`) if the service no longer matches, and sends nothing to Docker. The controller sends
-a pinned refresh only to an agent that advertises it; an older agent gets none, and the target fails
-with "agent too old for a pinned refresh".
 
 ## Related
 

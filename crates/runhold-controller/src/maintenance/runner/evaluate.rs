@@ -430,7 +430,15 @@ fn apply_line(applied: &Applied, line: &mut TargetResult) {
         // Already current, or refused by the agent: the report says which.
         _ if result.outcome == OUTCOME_SKIPPED => (
             RESULT_SKIPPED,
-            compose_skip_detail(result.result.compose_refresh.as_ref()),
+            result.result.error.as_ref().map_or_else(
+                || compose_skip_detail(result.result.compose_refresh.as_ref()),
+                |refusal| {
+                    format!(
+                        "skipped: changed since the run checked it: {}",
+                        refusal.message
+                    )
+                },
+            ),
         ),
         // Unreachable today: every error maps to an outcome above. Kept so a future one cannot
         // fall through to the success branch.

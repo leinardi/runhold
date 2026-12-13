@@ -35,6 +35,7 @@ use super::Handler;
 use crate::api::common::{self, Mutation, Response};
 use crate::db::repo::services::{self, Service};
 use crate::dispatcher::{Caller, DispatchError, Origin};
+use crate::hub::SendError;
 use crate::image::checkmodel::STATE_SEMVER_PINNED;
 use crate::maintenance::model::EligibilityClass;
 use crate::maintenance::refresh::{DIGEST_REFRESH_ACTION, Evaluation, Refresher};
@@ -116,6 +117,9 @@ impl Handler {
     }
 }
 
+/// The 409 code of a refresh whose agent cannot execute a pinned refresh.
+const CODE_AGENT_TOO_OLD: &str = "agent_too_old";
+
 /// The refresh within its operation, and its answer.
 async fn refresh(
     refresher: &Refresher,
@@ -138,6 +142,19 @@ async fn refresh(
     let applied = refresher.apply(origin, service, evaluation, actor).await;
     let action = format!("dispatch {DIGEST_REFRESH_ACTION}");
     if let Some(error) = &applied.error {
+        // Refused before the lease: nothing was sent and nothing recorded, and only an agent
+        // upgrade changes the answer.
+        if let DispatchError::Send {
+            source: SendError::NoPinnedRefresh(_),
+            ..
+        } = &error.source
+        {
+            return common::error(
+                StatusCode::CONFLICT,
+                CODE_AGENT_TOO_OLD,
+                "the service's agent predates the pinned digest refresh; upgrade the agent",
+            );
+        }
         return common::dispatch_error_as(&action, &error.source, error);
     }
     let result = &applied.result.result;

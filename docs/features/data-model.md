@@ -562,7 +562,7 @@ happen.
 | `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
 | `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
 | `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
-| `params` | TEXT |  | Migration 0005. A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`); **planned:** `expected_old_digest`. Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
+| `params` | TEXT |  | Migration 0005. A JSON allowlist written with the lease: a Swarm digest refresh's requested `digest` and its spec reference without the digest, normalized (`expected_ref`). Startup reconciliation confirms the refresh from it ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)); an intent without it is settled and quarantined as before. Never a secret. |
 
 Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
 

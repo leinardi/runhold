@@ -209,6 +209,12 @@ impl Hub {
                 return;
             }
         };
+        // Read before the session is registered: a pinned refresh that finds the session must
+        // already know what its hello said the agent executes, or it would be refused for the
+        // moment between registration and the hello's handling.
+        if let Ok(payload) = hello.payload::<HelloPayload>() {
+            session.set_capabilities(&payload.capabilities);
+        }
         if !self.become_online(session).await {
             return;
         }

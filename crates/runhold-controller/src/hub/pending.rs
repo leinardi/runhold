@@ -47,6 +47,8 @@ pub enum Recipient {
     Any,
     /// Only one whose hello said what the agent runs as.
     NamesItself,
+    /// Only one whose hello said the agent executes a pinned digest refresh.
+    PinsRefreshes,
 }
 
 /// How a pending entry finished.
@@ -257,6 +259,11 @@ impl Hub {
             Recipient::NamesItself => {
                 if !session.names_itself() {
                     return Err(SendError::Unidentified(agent_id.to_owned()));
+                }
+            }
+            Recipient::PinsRefreshes => {
+                if !session.pins_refreshes() {
+                    return Err(SendError::NoPinnedRefresh(agent_id.to_owned()));
                 }
             }
         }

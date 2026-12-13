@@ -25,6 +25,7 @@
     "node.prune": "action.request/node.prune.json",
     "secret.remove": "action.request/secret.remove.json",
     "service.image_digest_refresh": "action.request/service.image_digest_refresh.json",
+    "service.image_digest_refresh_pinned": "action.request/service.image_digest_refresh_pinned.json",
     "service.remove": "action.request/service.remove.json",
     "service.restart": "action.request/service.restart.json",
     "servicelogs.start": "action.request/servicelogs.start.json",

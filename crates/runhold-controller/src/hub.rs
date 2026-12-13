@@ -140,6 +140,9 @@ pub enum SendError {
     /// The frame needs a session that said what the agent runs as, and this one did not.
     #[error("send to agent {}: its session has not said what it runs as", quote(.0))]
     Unidentified(String),
+    /// The frame is a pinned digest refresh, and this session's agent predates it.
+    #[error("send to agent {}: agent too old for a pinned refresh", quote(.0))]
+    NoPinnedRefresh(String),
     /// The frame could not be encoded.
     #[error("send to agent {}: {reason}", quote(.agent_id))]
     Encode {
@@ -301,6 +304,13 @@ impl Hub {
     /// never nested inside another hub lock.
     pub(crate) fn current_session(&self, agent_id: &str) -> Option<Arc<Session>> {
         lock(&self.inner.registry).sessions.get(agent_id).cloned()
+    }
+
+    /// Whether the agent's live connection executes a pinned digest refresh; `false` with none.
+    #[must_use]
+    pub fn pins_refreshes(&self, agent_id: &str) -> bool {
+        self.current_session(agent_id)
+            .is_some_and(|session| session.pins_refreshes())
     }
 
     /// The controller-assigned identity of the agent's live connection (`CurrentSessionID`), the

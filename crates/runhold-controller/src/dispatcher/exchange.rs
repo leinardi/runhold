@@ -154,8 +154,12 @@ impl Dispatcher {
         let hub = &self.inner.hub;
         // A Compose refresh can replace the agent that runs it; only an agent that said what it
         // runs as refuses that, so the frame goes only to a session whose hello said so.
+        // A pinned refresh goes only to a session that executes it: an older agent would answer it
+        // as an unknown action.
         let recipient = if request.compose_refresh.is_some() {
             Recipient::NamesItself
+        } else if *request.action == ActionType::ServiceDigestRefreshPinned {
+            Recipient::PinsRefreshes
         } else {
             Recipient::Any
         };

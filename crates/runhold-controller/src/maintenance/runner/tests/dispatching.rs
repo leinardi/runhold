@@ -249,7 +249,10 @@ async fn a_service_update_refusal_is_kept_everywhere_it_belongs() {
         .expect("the run");
     for (name, asked) in [("refused", refused), ("applied", applied)] {
         let asked = asked.await.expect("the agent answered");
-        assert_eq!(asked.action, "service.image_digest_refresh", "{name}");
+        assert_eq!(
+            asked.action, "service.image_digest_refresh_pinned",
+            "{name}"
+        );
     }
     assert_eq!((report.summary.updated, report.summary.failed), (1, 1));
     let legacy = report
@@ -556,4 +559,45 @@ async fn a_run_cancelled_before_discovery_announces_a_failed_end() {
         dispatch.sent().is_empty(),
         "nothing dispatched after the cancellation"
     );
+}
+
+/// A service redeployed between the run's check and its dispatch is refused by the agent's pin:
+/// a skip in the report and the history, never a failure that pages someone, and the audit row
+/// keeps the agent's code.
+#[tokio::test]
+async fn a_service_redeployed_since_the_check_is_skipped() {
+    const MOVED: &str = "spec image \"app:2\" is no longer the checked \"app:1\"";
+    let db = memory().await;
+    let (fixture, mut clients) = crate::api::testing::served(&db, &["agent-moved"]).await;
+    seed_service(&db, "svc-moved", Some("agent-moved"), None).await;
+    let refused = crate::api::testing::fail_once(clients.remove(0), ErrorCode::SpecChanged, MOVED);
+    let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
+    let report = runner_with(&db, stale(&["svc-moved"]), Arc::new(dispatcher))
+        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
+        .await
+        .expect("the run");
+    refused.await.expect("the agent answered");
+    assert_eq!(
+        (report.summary.skipped, report.summary.failed),
+        (1, 0),
+        "{:?}",
+        report.targets
+    );
+    assert!(
+        report.targets[0].detail.contains(MOVED),
+        "{}",
+        report.targets[0].detail
+    );
+    let runs = list_image_update_runs_by_target(&db, "service", "svc-moved")
+        .await
+        .expect("the history");
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].outcome, crate::maintenance::model::OUTCOME_SKIPPED);
+    let (outcome,): (Option<String>,) =
+        sqlx::query_as("SELECT outcome FROM audit_events WHERE target_id = 'svc-moved'")
+            .fetch_one(&db)
+            .await
+            .expect("the refusal's row");
+    let outcome: Value = serde_json::from_str(&outcome.expect("an outcome")).expect("JSON");
+    assert_eq!(outcome["error"]["code"], "spec_changed", "{outcome}");
 }

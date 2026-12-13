@@ -37,9 +37,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 
 pub use self::actions::{
-    ActionRequestPayload, ActionResultPayload, COMPOSE_REFRESH_REQUEST_VERSION,
-    COMPOSE_REFRESH_RESULT_VERSION, ComposeInstanceResult, ComposeRefreshBinding,
-    ComposeRefreshRequest, ComposeRefreshResult, OutputRef,
+    ActionRequestPayload, ActionResultPayload, CAPABILITY_PINNED_REFRESH,
+    COMPOSE_REFRESH_REQUEST_VERSION, COMPOSE_REFRESH_RESULT_VERSION, ComposeInstanceResult,
+    ComposeRefreshBinding, ComposeRefreshRequest, ComposeRefreshResult, OutputRef,
+    REFRESH_PARAM_DIGEST, REFRESH_PARAM_EXPECTED_OLD_DIGEST, REFRESH_PARAM_EXPECTED_REF,
 };
 pub use self::events::DockerEventPayload;
 pub use self::inventory::{
@@ -159,6 +160,10 @@ go_string_enum! {
         StatsContainers => "stats.containers",
         /// Re-pin a Swarm service's image to its tag's current digest.
         ServiceDigestRefresh => "service.image_digest_refresh",
+        /// [`ActionType::ServiceDigestRefresh`], refused with [`ErrorCode::SpecChanged`] unless the
+        /// service still declares the reference and digest the controller checked; only for an
+        /// agent whose hello lists [`CAPABILITY_PINNED_REFRESH`].
+        ServiceDigestRefreshPinned => "service.image_digest_refresh_pinned",
         /// Start a terminal session.
         TerminalStart => "terminal.start",
         /// Stop a terminal session.
@@ -219,6 +224,9 @@ go_string_enum! {
         ServiceUpdateUnsupported => "service_update_unsupported",
         /// A service with no container has no logs.
         ServiceLogsUnsupported => "service_logs_unsupported",
+        /// A pinned refresh found the service declaring another reference or digest than the one
+        /// the controller checked; nothing was sent.
+        SpecChanged => "spec_changed",
     }
 }
 

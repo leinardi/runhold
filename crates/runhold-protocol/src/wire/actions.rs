@@ -31,6 +31,19 @@ pub const COMPOSE_REFRESH_REQUEST_VERSION: i64 = 1;
 /// The [`ComposeRefreshResult`] schema version this build sends.
 pub const COMPOSE_REFRESH_RESULT_VERSION: i64 = 1;
 
+/// The [`super::HelloPayload::capabilities`] entry of an agent that executes
+/// [`super::ActionType::ServiceDigestRefreshPinned`]. An older agent answers that action as unknown,
+/// so the controller sends it only to a session whose hello lists this.
+pub const CAPABILITY_PINNED_REFRESH: &str = "pinned_refresh";
+/// A digest refresh's parameter: the digest to re-pin the service's reference to.
+pub const REFRESH_PARAM_DIGEST: &str = "digest";
+/// A pinned refresh's parameter: the service's spec reference the controller checked, without
+/// its digest ([`crate::image::base_ref`]).
+pub const REFRESH_PARAM_EXPECTED_REF: &str = "expected_ref";
+/// A pinned refresh's parameter: the digest the service's spec pinned when the controller
+/// checked it, empty when it pinned none.
+pub const REFRESH_PARAM_EXPECTED_OLD_DIGEST: &str = "expected_old_digest";
+
 /// A controller request for an action or a read-only RPC (`wire.ActionRequestPayload`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]

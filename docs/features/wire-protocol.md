@@ -265,19 +265,24 @@ recorded as `failure` rather than `indeterminate`, since no mutation was attempt
 `config.remove`, `secret.remove`, `agentlogs.start`, `servicelogs.start` and
 `compose.image_digest_refresh`.
 
-**Planned: `service.image_digest_refresh_pinned`** ([Maintenance
+**`service.image_digest_refresh_pinned`** ([Maintenance
 §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)). A Swarm digest refresh
 that names what it expects as well as what it wants: params `digest` (the new digest),
 `expected_ref` (the service's image reference without a digest, normalized) and
-`expected_old_digest` (the digest the service carries now). The agent inspects the service and,
-unless both expected values match its spec, refuses with code `spec_changed` and sends nothing to
-Docker; the controller records that as a skip. An agent that understands the action lists
-`pinned_refresh` in its hello's `capabilities`, and the controller sends it only on a session that
-does: an older agent cannot decode an unknown action and drops the request, so the controller would
-only learn of it by a timeout. A session without the capability gets no pinned refresh, and the
-target fails with "agent too old for a pinned refresh". The audit action stays
-`service.image_digest_refresh`, the pinning is recorded in the outcome's detail, and an agent with
-this action still serves the plain `service.image_digest_refresh` of an older controller unchanged.
+`expected_old_digest` (the digest the service's spec pins now, empty when it pins none). The
+agent inspects the service and, unless both expected values match its spec, refuses with code
+`spec_changed` and sends nothing to Docker; the controller records that as a skip, and the manual
+refresh answers 409 `spec_changed`. A request without `expected_ref` is refused as `internal`.
+Every Swarm digest refresh this controller sends, scheduled or manual, is this action.
+
+An agent that executes it lists `pinned_refresh` in its hello's `capabilities`, and the controller
+sends it only to such a session: an older agent would answer it as an unknown action. The
+controller checks the agent's live session before it takes the lease, so a refusal leaves no intent
+and no audit row, and checks the exact session again when it sends the frame. The target fails with
+"agent too old for a pinned refresh", and the manual refresh answers 409 `agent_too_old`. The
+audit action, the lease and the metrics stay those of `service.image_digest_refresh`, and an agent
+of this build still serves the plain `service.image_digest_refresh` of an older controller
+unchanged.
 
 Each removal names its object kind rather than sharing one generic action: the audit trail, the
 executor's switch and the agent's routing all need to know which kind was removed, and a single
@@ -379,7 +384,7 @@ in a digest refresh
 ([Maintenance §10.14](maintenance.md#1014-runholds-own-services-and-interrupted-runs)).
 
 `capabilities` lists the optional actions the agent understands, so the controller never sends one
-to an agent that would drop it. It is empty today; `pinned_refresh` is planned (see
+to an agent that would not execute it. It holds `pinned_refresh` (see
 [`action.request`](#actionrequest)). A missing list reads as empty.
 
 #### `heartbeat`

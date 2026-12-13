@@ -27,7 +27,7 @@ mod tests;
 use jiff::Timestamp;
 use runhold_protocol::compose_outcome::{AuditResult, Determination, terminal_state_of_result};
 use runhold_protocol::wire::{
-    ActionResultPayload, ActionStatus, ComposeInstanceResult, ComposeRefreshResult,
+    ActionResultPayload, ActionStatus, ComposeInstanceResult, ComposeRefreshResult, ErrorCode,
 };
 
 use crate::audit::{
@@ -212,6 +212,15 @@ pub fn outcome_of_dispatch(answer: Result<&ActionResultPayload, &DispatchError>)
     if let Some(refresh) = &result.compose_refresh {
         // Consulted ahead of the status: a Compose refresh that changed nothing reports success.
         return outcome_of_compose_result(refresh);
+    }
+    // The service was redeployed since the run checked it: nothing was sent, and the next run
+    // checks what it declares now.
+    if result
+        .error
+        .as_ref()
+        .is_some_and(|error| error.code == ErrorCode::SpecChanged)
+    {
+        return OUTCOME_SKIPPED;
     }
     match result.status {
         ActionStatus::Success => OUTCOME_APPLIED,
