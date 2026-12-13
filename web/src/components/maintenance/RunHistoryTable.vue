@@ -189,11 +189,13 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
               {{ t('common.loading') }}
             </div>
             <template v-else>
-              <!-- Same job, so the link reuses this page's run deep link (?runId=). -->
+              <!-- Same job, so the link reuses this page's run deep link (?runId=); it also opens
+                   the run here, since a URL that already names it changes nothing. -->
               <router-link
                 v-if="detailRun?.resumedFrom"
                 :to="{ query: { runId: detailRun.resumedFrom } }"
                 class="rh-resumed"
+                @click="expandedRunId = detailRun.resumedFrom"
               >
                 <ArrowUpRight
                   :size="13"

@@ -858,18 +858,19 @@ impl InventoryReadiness for Looked {
 /// reserve rather than waiting out the gate.
 #[tokio::test]
 async fn the_drain_ends_a_gate_still_waiting() {
-    drain_ends_the_wait(true).await;
+    // The second read is the gate's own: the first is the baseline's, before the refresh.
+    drain_ends_the_wait(true, 2).await;
 }
 
 /// The same for a run still waiting for a settled inventory to read its baseline from.
 #[tokio::test]
 async fn the_drain_ends_a_baseline_still_waiting() {
-    drain_ends_the_wait(false).await;
+    drain_ends_the_wait(false, 1).await;
 }
 
 /// Drains a run that waits in its agent gate (`settled`) or for its baseline, and checks that the
 /// wait ends within the budget and the controller reads not started.
-async fn drain_ends_the_wait(settled: bool) {
+async fn drain_ends_the_wait(settled: bool, reads: usize) {
     let db = memory().await;
     seed_runhold(&db).await;
     let looked = Arc::new(Looked {
@@ -891,7 +892,9 @@ async fn drain_ends_the_wait(settled: bool) {
         .run_async(JOB_NAME_DIGEST_REFRESH, applying())
         .await
         .expect("the run starts");
-    looked.read.notified().await;
+    for _ in 0..reads {
+        looked.read.notified().await;
+    }
     let cutoff = super::drain::Cutoff {
         parked: None,
         runs: std::sync::Mutex::default(),
@@ -921,6 +924,19 @@ async fn drain_ends_the_wait(settled: bool) {
         .find(|line| line["targetId"] == "runhold_controller")
         .expect("the controller's line");
     assert_eq!(controller["result"], "not_started", "{controller}");
+    // A wait the stop cut off is no verdict: the gate is left for a resumed run to finish.
+    let workset = crate::db::repo::ops_workset::list_workset(&db, &started.run_id)
+        .await
+        .expect("the workset");
+    let agent = workset
+        .iter()
+        .find(|target| target.target_name == "runhold_agent")
+        .expect("the agent service");
+    assert_ne!(
+        agent.gate_state,
+        crate::db::repo::ops_workset::GATE_FAILED,
+        "{agent:?}"
+    );
 }
 
 /// The workset puts Runhold last in the same order the run refreshes it, and keeps an agent
@@ -1029,4 +1045,89 @@ async fn a_resumed_run_keeps_the_controller_behind_a_failed_agent_refresh() {
     let detail = detail.expect("its lines");
     assert!(detail.contains("runhold_controller"), "{detail}");
     assert!(detail.contains("did not succeed"), "{detail}");
+}
+
+/// A resumed run whose root recorded a gate for an agent service it can no longer resolve (its
+/// agents gone since) does not refresh the controller: that gate cannot be finished.
+#[tokio::test]
+async fn a_resumed_run_keeps_the_controller_behind_an_unresolved_agent_gate() {
+    use crate::db::repo::{ops_recovery, ops_workset};
+    let db = memory().await;
+    seed_runhold(&db).await;
+    ops_history::insert_ops_run(
+        &db,
+        &ops_history::NewOpsRun {
+            run_id: "root",
+            job_name: JOB_NAME_DIGEST_REFRESH,
+            job_type: "digest_refresh",
+            trigger: "schedule",
+            actor: "scheduler",
+            status: "interrupted",
+            dry_run: false,
+            started_at: "2026-11-18T09:30:00Z".parse().expect("a stamp"),
+        },
+    )
+    .await
+    .expect("the root");
+    let targets: Vec<ops_workset::NewTarget<'_>> = ["runhold_agent_gone", "runhold_controller"]
+        .into_iter()
+        .zip(0_i64..)
+        .map(|(service, ordinal)| ops_workset::NewTarget {
+            ordinal,
+            target_type: "service",
+            target_id: service,
+            target_name: service,
+            planned_ref: "docker.io/library/nginx:latest",
+            planned_old_digest: "sha256:old",
+        })
+        .collect();
+    ops_workset::insert_workset(&db, "root", &targets)
+        .await
+        .expect("the workset");
+    sqlx::query(
+        "UPDATE ops_run_targets SET state = 'done', result = 'success', gate_baseline = '{}', \
+         gate_state = 'waiting', planned_new_digest = 'sha256:new' \
+         WHERE target_id = 'runhold_agent_gone'",
+    )
+    .execute(&db)
+    .await
+    .expect("the agent");
+    assert!(
+        ops_recovery::mark_eligible(&db, "root")
+            .await
+            .expect("eligible")
+    );
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    self_aware(
+        &db,
+        stale(&["runhold_controller"]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+    )
+    .resume_interrupted(&CancellationToken::new())
+    .await;
+    assert!(dispatch.sent().is_empty(), "{:?}", dispatch.sent());
+    let detail: Option<String> =
+        sqlx::query_scalar("SELECT detail_json FROM ops_history WHERE resumed_from = 'root'")
+            .fetch_one(&db)
+            .await
+            .expect("the resumed run");
+    let detail = detail.expect("its lines");
+    assert!(detail.contains("runhold_agent_gone"), "{detail}");
+}
+
+/// A gate wait the shutdown cut off records no verdict, so a resumed run finishes the gate from its
+/// baseline; any other failure is recorded failed.
+#[test]
+fn a_cut_gate_records_no_verdict() {
+    use super::super::workset::gate_state_for;
+    use crate::db::repo::ops_workset::{GATE_FAILED, GATE_PASSED};
+    assert_eq!(gate_state_for(&Ok(())), Some(GATE_PASSED));
+    assert_eq!(
+        gate_state_for(&Err(super::super::self_refresh::GATE_CUT.to_owned())),
+        None
+    );
+    assert_eq!(
+        gate_state_for(&Err("the rollout rolled back".to_owned())),
+        Some(GATE_FAILED)
+    );
 }

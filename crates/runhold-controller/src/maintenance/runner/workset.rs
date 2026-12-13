@@ -107,44 +107,52 @@ impl Runner {
         }
     }
 
-    /// Records an agent service's gate baseline, before its refresh is leased.
+    /// Records an agent service's gate baseline, before its refresh is leased: why it could not,
+    /// in which case the refresh must not be sent, since a resumed run could not finish its gate.
     pub(super) async fn record_gate_baseline(
         &self,
         run: &ActiveRun<'_>,
         service_id: &str,
         baseline: &Baseline,
+    ) -> Result<(), String> {
+        if !Self::tracks_workset(run) {
+            return Ok(());
+        }
+        let baseline = serde_json::to_string(baseline)
+            .map_err(|error| format!("encode its gate baseline: {error}"))?;
+        ops_workset::set_gate_baseline(&self.inner.db, run.run_id, service_id, &baseline)
+            .await
+            .map(|_| ())
+            .map_err(|error| format!("record its gate baseline: {error}"))
+    }
+
+    /// Records how an agent service's gate was judged. A wait the shutdown cut off is no verdict:
+    /// the gate stays as it was, for a resumed run to finish from its baseline.
+    pub(super) async fn record_gate(
+        &self,
+        run: &ActiveRun<'_>,
+        service_id: &str,
+        verdict: &Result<(), String>,
     ) {
         if !Self::tracks_workset(run) {
             return;
         }
-        let baseline = match serde_json::to_string(baseline) {
-            Ok(baseline) => baseline,
-            Err(error) => {
-                tracing::warn!(run_id = run.run_id, service_id, err = %error, "encode a gate baseline");
-                return;
-            }
-        };
-        if let Err(error) =
-            ops_workset::set_gate_baseline(&self.inner.db, run.run_id, service_id, &baseline).await
-        {
-            tracing::warn!(run_id = run.run_id, service_id, err = %error, "record a gate baseline");
-        }
-    }
-
-    /// Records how an agent service's gate was judged.
-    pub(super) async fn record_gate(&self, run: &ActiveRun<'_>, service_id: &str, passed: bool) {
-        if !Self::tracks_workset(run) {
+        let Some(state) = gate_state_for(verdict) else {
             return;
-        }
-        let state = if passed {
-            ops_workset::GATE_PASSED
-        } else {
-            ops_workset::GATE_FAILED
         };
         if let Err(error) =
             ops_workset::set_gate_state(&self.inner.db, run.run_id, service_id, state).await
         {
             tracing::warn!(run_id = run.run_id, service_id, err = %error, "record a gate's verdict");
         }
+    }
+}
+
+/// The gate state a verdict records; `None` for a wait the shutdown cut off, which is no verdict.
+pub(super) fn gate_state_for(verdict: &Result<(), String>) -> Option<&'static str> {
+    match verdict {
+        Ok(()) => Some(ops_workset::GATE_PASSED),
+        Err(why) if why == super::self_refresh::GATE_CUT => None,
+        Err(_) => Some(ops_workset::GATE_FAILED),
     }
 }

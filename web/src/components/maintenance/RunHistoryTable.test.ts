@@ -96,7 +96,11 @@ describe('RunHistoryTable', () => {
     // Back to the shared stand-in for the tests after this one.
     onTestFinished(() => { getMaintenanceRunMock.mockReset() })
     const wrapper = mountTable({
-      runs: [makeRun({ runId: 'child', endedAt }), makeRun({ runId: 'plain', endedAt })],
+      runs: [
+        makeRun({ runId: 'child', endedAt }),
+        makeRun({ runId: 'root', endedAt }),
+        makeRun({ runId: 'plain', endedAt }),
+      ],
       focusRunId: 'child',
     })
     await flushPromises()
@@ -104,6 +108,11 @@ describe('RunHistoryTable', () => {
     const link = wrapper.get('.rh-resumed')
     expect(link.attributes('href')).toContain('runId=root')
     expect(link.text()).toBe('Resumed from an interrupted run')
+
+    // Followed, it opens the run it continues here, whatever the URL already named.
+    await link.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-run-id="root"]').attributes('aria-expanded')).toBe('true')
 
     await wrapper.get('[data-run-id="plain"]').trigger('click')
     await flushPromises()

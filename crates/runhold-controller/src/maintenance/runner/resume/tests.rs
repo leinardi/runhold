@@ -127,3 +127,15 @@ fn a_gate_that_cannot_pass_blocks() {
         .is_none()
     );
 }
+
+/// A target still pending was never sent: a gate recorded for it, by a run the shutdown cut short
+/// before the refresh, says nothing, and the resumed run sends the refresh instead.
+#[test]
+fn a_pending_target_has_no_resumed_gate() {
+    for gate in [ops_workset::GATE_PASSED, ops_workset::GATE_FAILED] {
+        assert!(
+            resumed_gate(&target(ops_workset::STATE_PENDING, None, gate), 1).is_none(),
+            "{gate}"
+        );
+    }
+}

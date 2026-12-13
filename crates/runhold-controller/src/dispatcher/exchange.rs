@@ -144,20 +144,7 @@ impl Dispatcher {
         } else {
             request.timeout
         };
-        let payload = ActionRequestPayload {
-            operation_id: request.operation_id.to_owned(),
-            action: request.action.clone(),
-            target_id: request.target_id.to_owned(),
-            params: request.params.clone(),
-            compose_refresh: request.compose_refresh.cloned(),
-        };
-        let envelope = Envelope::new(
-            MessageType::ActionRequest,
-            request.operation_id.to_owned(),
-            GoTime::utc(request.started_at),
-            &payload,
-        )
-        .map_err(|error| Error::Encode(error.to_string()))?;
+        let envelope = envelope_for(&request)?;
         tracing::debug!(
             operation_id = request.operation_id,
             agent_id = request.agent_id,
@@ -166,17 +153,7 @@ impl Dispatcher {
             "dispatcher: sending action"
         );
         let hub = &self.inner.hub;
-        // A Compose refresh can replace the agent that runs it; only an agent that said what it
-        // runs as refuses that, so the frame goes only to a session whose hello said so.
-        // A pinned refresh goes only to a session that executes it: an older agent would answer it
-        // as an unknown action.
-        let recipient = if request.compose_refresh.is_some() {
-            Recipient::NamesItself
-        } else if *request.action == ActionType::ServiceDigestRefreshPinned {
-            Recipient::PinsRefreshes
-        } else {
-            Recipient::Any
-        };
+        let recipient = recipient_for(&request);
         let entry = match request.gate {
             None => hub
                 .register_and_send_to(request.agent_id, envelope, recipient)
@@ -196,14 +173,20 @@ impl Dispatcher {
             hub,
             entry: Arc::clone(&entry),
         };
-        if let Some(params) = request.sent_params {
-            self.record_sent(request.operation_id, params).await;
-            tracing::debug!(
-                operation_id = request.operation_id,
-                "dispatcher: request sent and recorded"
-            );
-        }
+        // The budget runs from the send. The request is recorded beside the wait, on the
+        // dispatcher's tracker, never in front of it: a slow write must not hold the operation
+        // past its answer, its budget or its stop, and a write dropped half-way would hold up the
+        // settlement's. A record that lands after the settlement finds no intent and does nothing.
         let budget = Instant::now() + timeout;
+        if let Some(params) = request.sent_params {
+            let dispatcher = self.clone();
+            let operation_id = request.operation_id.to_owned();
+            let params = params.clone();
+            self.inner.tracker.spawn(async move {
+                dispatcher.record_sent(&operation_id, &params).await;
+                tracing::debug!(operation_id, "dispatcher: request sent and recorded");
+            });
+        }
         if let Some(hook) = self.inner.before_wait.get() {
             hook(request.operation_id).await;
         }
@@ -232,6 +215,38 @@ impl Dispatcher {
             (PendingOutcome::Timeout, _) => Err(Error::Timeout),
             (PendingOutcome::Canceled | PendingOutcome::Open, _) => Err(unanswered(false, stopped)),
         }
+    }
+}
+
+/// `request` as the frame that carries it.
+fn envelope_for(request: &Request<'_>) -> Result<Envelope, Error> {
+    let payload = ActionRequestPayload {
+        operation_id: request.operation_id.to_owned(),
+        action: request.action.clone(),
+        target_id: request.target_id.to_owned(),
+        params: request.params.clone(),
+        compose_refresh: request.compose_refresh.cloned(),
+    };
+    Envelope::new(
+        MessageType::ActionRequest,
+        request.operation_id.to_owned(),
+        GoTime::utc(request.started_at),
+        &payload,
+    )
+    .map_err(|error| Error::Encode(error.to_string()))
+}
+
+/// Which sessions may receive `request`. A Compose refresh can replace the agent that runs it;
+/// only an agent that said what it runs as refuses that, so the frame goes only to a session whose
+/// hello said so. A pinned refresh goes only to a session that executes it: an older agent would
+/// answer it as an unknown action.
+fn recipient_for(request: &Request<'_>) -> Recipient {
+    if request.compose_refresh.is_some() {
+        Recipient::NamesItself
+    } else if *request.action == ActionType::ServiceDigestRefreshPinned {
+        Recipient::PinsRefreshes
+    } else {
+        Recipient::Any
     }
 }
 

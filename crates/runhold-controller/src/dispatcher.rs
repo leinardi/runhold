@@ -589,13 +589,15 @@ impl Dispatcher {
             };
             // Checked before the lease: an agent that predates the pinned refresh would answer it
             // as unknown, so it gets nothing, and no intent or audit row is left behind. The send
-            // checks the exact session again, for one that reconnected older in between.
-            if dispatch.options.action == ActionType::ServiceDigestRefreshPinned
-                && !dispatcher
-                    .inner
-                    .hub
-                    .pins_refreshes(&dispatch.options.agent_id)
-            {
+            // checks the exact session again, for one that reconnected older in between. An agent
+            // with no session is not called old: it takes the ordinary path, which refuses it as
+            // not connected.
+            let incapable = dispatcher
+                .inner
+                .hub
+                .current_session(&dispatch.options.agent_id)
+                .is_some_and(|session| !session.pins_refreshes());
+            if dispatch.options.action == ActionType::ServiceDigestRefreshPinned && incapable {
                 let agent_id = dispatch.options.agent_id.clone();
                 let _ = begun.send(Err(DispatchError::Send {
                     source: SendError::NoPinnedRefresh(agent_id.clone()),

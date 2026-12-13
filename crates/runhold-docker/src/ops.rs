@@ -214,6 +214,10 @@ impl Client {
                 format!("parse spec image {}: {error}", quote(&current)),
             )
         })?;
+        // First: a spec redeployed since the check is a skip, whatever shape it has now.
+        if let Some(expected) = expected {
+            refuse_changed_image(&current, &reference, expected)?;
+        }
         // A digest with no tag is immutable intent; a tag@digest is the ordinary update case.
         if reference.has_digest && !reference.has_tag {
             return Err(Error::new(
@@ -223,9 +227,6 @@ impl Client {
                     quote(&reference.digest)
                 ),
             ));
-        }
-        if let Some(expected) = expected {
-            refuse_changed_image(&current, &reference, expected)?;
         }
         container_spec.insert(
             "Image".to_owned(),

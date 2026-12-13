@@ -321,15 +321,16 @@ impl Runner {
     ///
     /// The update's failure.
     pub async fn recover_orphans(&self) -> Result<(), OpsRunError> {
-        let running = ops_recovery::list_running(&self.inner.db).await?;
-        ops_history::mark_orphaned_ops_runs(&self.inner.db, self.inner.clock.now()).await?;
         // A digest refresh the crash cut short may be resumed over what it left (maintenance.md
-        // §10.14); the rest only fail.
+        // §10.14); the rest only fail. One transaction, so no crashed run ends failed without
+        // being made resumable.
+        let mut tx = self.inner.db.begin().await?;
+        let running = ops_recovery::list_running(&mut *tx).await?;
+        ops_history::mark_orphaned_ops_runs(&mut *tx, self.inner.clock.now()).await?;
         for run_id in running {
-            if let Err(error) = ops_recovery::mark_eligible(&self.inner.db, &run_id).await {
-                tracing::warn!(run_id, err = %error, "mark a crashed run resumable");
-            }
+            ops_recovery::mark_eligible(&mut *tx, &run_id).await?;
         }
+        tx.commit().await?;
         Ok(())
     }
 
@@ -533,22 +534,23 @@ impl Runner {
         let mut finish_error = None;
         // Go's row and audit writes fail on a cancelled context; its announcement below does not.
         let cancelled = run.options.cancel.is_cancelled();
-        if run.options.persist
-            && !cancelled
-            && let Err(error) = self
-                .finish_run(run.run_id, status, ended, &summary, &notes, Some(&targets))
-                .await
-        {
-            tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
-            finish_error = Some(error.to_string());
-        }
-        if status == super::report::STATUS_INTERRUPTED
+        // A first run the shutdown cut short may be resumed over what it left (maintenance.md
+        // §10.14); a resumed one is reopened from its root instead.
+        let resumable = status == super::report::STATUS_INTERRUPTED
             && run.plan.is_none()
-            && Self::tracks_workset(run)
-            && !cancelled
-            && let Err(error) = ops_recovery::mark_eligible(&self.inner.db, run.run_id).await
-        {
-            tracing::warn!(run_id = run.run_id, err = %error, "mark an interrupted run resumable");
+            && Self::tracks_workset(run);
+        if run.options.persist && !cancelled {
+            let finished = if resumable {
+                self.finish_resumable(run.run_id, ended, &summary, &notes, &targets)
+                    .await
+            } else {
+                self.finish_run(run.run_id, status, ended, &summary, &notes, Some(&targets))
+                    .await
+            };
+            if let Err(error) = finished {
+                tracing::error!(run_id = run.run_id, err = %error, "finish ops run");
+                finish_error = Some(error.to_string());
+            }
         }
         if !cancelled {
             self.record_run_audit(run, ended, status, &summary, &targets)

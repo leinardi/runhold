@@ -349,6 +349,32 @@ async fn a_pinned_refresh_of_a_changed_spec_sends_nothing() {
     }
 }
 
+/// A spec redeployed as a digest-only pin since the check is a change, not a refused shape: the
+/// caller skips it as changed rather than failing it.
+#[tokio::test]
+async fn a_pinned_refresh_of_a_spec_now_digest_only_reads_as_changed() {
+    let inspect = format!(
+        r#"{{"ID": "svc1", "Version": {{"Index": 1}},
+            "Spec": {{"TaskTemplate": {{"ContainerSpec": {{"Image": "registry.example/shop/web@{DIGEST_NEW}"}}}}}}}}"#
+    );
+    let engine = service_engine(SERVICE, &inspect);
+    let error = engine
+        .client()
+        .refresh_service_image_digest(
+            &engine.cx(),
+            SERVICE,
+            DIGEST_NEW,
+            Some(ExpectedImage {
+                reference: "registry.example/shop/web:1.2",
+                digest: DIGEST_OLD,
+            }),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::SpecChanged, "{error}");
+    assert_eq!(engine.sent(), [format!("GET /v1.47/services/{SERVICE}")]);
+}
+
 /// Go: `TestWirePin_ResourceRemovals`
 #[tokio::test]
 async fn wire_pin_resource_removals() {

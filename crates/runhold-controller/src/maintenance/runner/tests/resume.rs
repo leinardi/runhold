@@ -365,3 +365,67 @@ async fn a_crashed_run_may_be_resumed() {
     runner.recover_orphans().await.expect("the recovery");
     assert_eq!(recovery(&db).await, ops_recovery::RECOVERY_ELIGIBLE);
 }
+
+/// A resumed run the controller's stop cuts short keeps its root claimed, so the next start
+/// reopens it rather than calling the recovery done.
+#[tokio::test]
+async fn a_stopped_resumed_run_stays_reopenable() {
+    let db = memory().await;
+    seed_service(&db, "svc-pending", Some("agent-1"), None).await;
+    interrupted_root(
+        &db,
+        "2026-11-18T09:00:00Z",
+        &[("svc-pending", "pending", None)],
+    )
+    .await;
+    let stop = CancellationToken::new();
+    let stopping = stop.clone();
+    // The stop lands while the refresh is out.
+    let dispatch = Arc::new(FakeDispatch::answering(move |_| {
+        stopping.cancel();
+        Ok(crate::maintenance::testing::success(None))
+    }));
+    resuming(
+        &db,
+        FakeChecker::answering([("svc-pending", check(STATE_UPDATE_AVAILABLE, "sha256:new"))]),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        SignedDuration::from_hours(24 * 365 * 10),
+    )
+    .resume_interrupted(&stop)
+    .await;
+    assert_eq!(dispatch.sent().len(), 1);
+    assert_eq!(recovery(&db).await, ops_recovery::RECOVERY_CLAIMED);
+}
+
+/// A run is not resumed while its job is configured as a dry run: a resumed run exists only to
+/// change what its run left. It stays resumable.
+#[tokio::test]
+async fn a_run_is_not_resumed_while_its_job_is_a_dry_run() {
+    let db = memory().await;
+    seed_service(&db, "svc-pending", Some("agent-1"), None).await;
+    interrupted_root(
+        &db,
+        "2026-11-18T09:00:00Z",
+        &[("svc-pending", "pending", None)],
+    )
+    .await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(FakeChecker::answering([(
+            "svc-pending",
+            check(STATE_UPDATE_AVAILABLE, "sha256:new"),
+        )])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|config| {
+            config.digest_refresh.resume_window = SignedDuration::from_hours(24 * 365 * 10);
+            config.digest_refresh.dry_run = true;
+        }),
+    );
+    parts.readiness = Some(Arc::new(Ready));
+    Runner::new(parts)
+        .resume_interrupted(&CancellationToken::new())
+        .await;
+    assert!(dispatch.sent().is_empty());
+    assert_eq!(recovery(&db).await, ops_recovery::RECOVERY_ELIGIBLE);
+}

@@ -765,6 +765,36 @@ async fn a_pinned_refresh_to_an_agent_that_predates_it_is_refused_before_the_lea
     );
 }
 
+/// An agent with no session is not called too old: the refresh is refused as not connected, as
+/// any other action would be.
+#[tokio::test]
+async fn a_pinned_refresh_to_an_absent_agent_is_refused_as_not_connected() {
+    let harness = harness().await;
+    let refused = harness
+        .dispatcher
+        .run(
+            anonymous(),
+            harness.options(
+                ActionType::ServiceDigestRefreshPinned,
+                TargetType::Service,
+                "svc-absent-agent",
+                Duration::from_secs(3),
+            ),
+        )
+        .await
+        .expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            DispatchError::Send {
+                source: crate::hub::SendError::NotConnected(_),
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
 /// A pinned refresh is the digest refresh to everything but the wire: its intent and its audit
 /// row carry the public action, so the audit vocabulary and the startup reconciliation are
 /// unchanged.

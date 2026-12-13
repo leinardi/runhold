@@ -93,6 +93,8 @@ enum Wait {
     Retry,
     /// It never will: the run is closed.
     Closed,
+    /// Not on this start: its job is a dry run, and the run stays resumable.
+    Deferred,
 }
 
 impl Runner {
@@ -151,7 +153,7 @@ impl Runner {
         let guard = loop {
             match self.admit(root, &job).await {
                 Ok(guard) => break guard,
-                Err(Wait::Closed) => return,
+                Err(Wait::Closed | Wait::Deferred) => return,
                 Err(Wait::Retry) => {}
             }
             tokio::select! {
@@ -201,6 +203,13 @@ impl Runner {
                 self.finish_recovery(root, ops_recovery::RECOVERY_DONE)
                     .await;
             }
+            // A stop leaves the child running and the root claimed: the next start reopens it.
+            Err(super::RunError::Canceled(_)) => {
+                tracing::info!(
+                    run_id = child,
+                    "resumed run stopped; the next start reopens it"
+                );
+            }
             Err(error) => {
                 tracing::error!(run_id = child, err = %error, "resumed run failed");
                 self.finish_recovery(root, ops_recovery::RECOVERY_DONE)
@@ -235,6 +244,15 @@ impl Runner {
             )
             .await;
             return Err(Wait::Closed);
+        }
+        // A dry-run job changes nothing, and a resumed run exists only to change what its run
+        // left: the run stays resumable, for a later start within its window.
+        if job.dry_run {
+            tracing::info!(
+                run_id = root.run_id,
+                "not resuming a run while its job is a dry run"
+            );
+            return Err(Wait::Deferred);
         }
         let ready = self
             .inner
@@ -390,6 +408,10 @@ impl Runner {
 /// How `target`'s gate stands; `None` for a target with none, or one still to dispatch, whose
 /// gate the resumed run judges afresh.
 fn resumed_gate(target: &Target, mark: u64) -> Option<ResumedGate> {
+    // Never sent: whatever a gate says of it describes no refresh, and the resumed run sends it.
+    if target.state == ops_workset::STATE_PENDING {
+        return None;
+    }
     match target.gate_state.as_str() {
         ops_workset::GATE_PASSED => return Some(ResumedGate::Passed),
         ops_workset::GATE_FAILED => {
