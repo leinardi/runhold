@@ -524,9 +524,13 @@ an empty `sentAt` — silence is counted as a miss, and the `id` is what correla
 
 Sent by the agent: on connect (after `hello`, all kinds); on any explicit `action.request` with
 `action: inventory.refresh` (all kinds); on a periodic resync ticker, default every 5 minutes, all
-kinds (the agent's `collector` module, `DEFAULT_RESYNC_INTERVAL`); and kind-scoped — carrying only
-the affected kind — whenever a Docker event reports a non-removal change to that kind (a container
-started, a service updated, etc.; removals go through `inventory.delta` instead, see below).
+kinds (the agent's `collector` module, `DEFAULT_RESYNC_INTERVAL`), whose first tick comes 10 s after
+the connect snapshot (`CONFIRM_RESYNC`); and kind-scoped — carrying only the affected kind —
+whenever a Docker event reports a non-removal change to that kind (a container started, a service
+updated, etc.; removals go through `inventory.delta` instead, see below). The early first resync
+is there because the controller trusts a session's complete lists, for prunes and for the
+inventory readiness maintenance waits on, only from its second leadership claim: without it, a
+reconnected manager would hold both off until the first periodic resync.
 
 The agent subscribes to Docker events **before** it takes the connect snapshot, so an event raised
 while the snapshot is built waits in the stream and is handled after it, rather than falling
