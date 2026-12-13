@@ -52,6 +52,12 @@ pub(crate) const SELF_WAIT: Duration = Duration::from_mins(5);
 /// How often the gate looks again while it waits.
 const GATE_POLL: Duration = Duration::from_secs(2);
 
+/// How many times a baseline is read before it gives up on a steady listing, and how long it
+/// waits between reads: a snapshot is stored in milliseconds, so a few short retries find a quiet
+/// moment, and giving up only counts every row, which can make the gate stricter, never looser.
+const BASELINE_ATTEMPTS: u32 = 5;
+const BASELINE_RETRY: Duration = Duration::from_millis(100);
+
 /// What an agent service looked like just before its refresh.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Baseline {
@@ -366,21 +372,45 @@ impl Runner {
         service: &Service,
         agents: Vec<SelfAgent>,
     ) -> Result<Baseline, sqlx::Error> {
-        let listing = self
-            .inner
-            .readiness
-            .as_ref()
-            .and_then(|readiness| readiness.current_mark())
-            .map(|mark| mark.tasks);
-        let row = get_service_by_id(&self.inner.db, &service.service_id).await?;
-        let running = list_running_tasks_by_service(&self.inner.db, &service.service_id).await?;
+        let readiness = self.inner.readiness.as_deref();
+        let mut attempt = 0;
+        let (row, running, listing) = loop {
+            attempt += 1;
+            let (mark, writes) = readiness.map_or((None, None), |readiness| {
+                (readiness.current_mark(), readiness.settled_writes())
+            });
+            let mut snapshot = self.inner.db.begin().await?;
+            let row = get_service_by_id(&mut *snapshot, &service.service_id).await?;
+            let running =
+                list_running_tasks_by_service(&mut *snapshot, &service.service_id).await?;
+            snapshot.commit().await?;
+            // The listing filters these rows only if it is the inventory they were read under: a
+            // newer one stored in between can have replaced a task the older listing never named,
+            // and filtering by it would leave a node set no rollout can satisfy.
+            let steady =
+                readiness.is_some_and(|readiness| {
+                    let same_mark = readiness.current_mark().zip(mark.as_ref()).is_some_and(
+                        |(after, before)| {
+                            after.session_id == before.session_id && after.seq == before.seq
+                        },
+                    );
+                    same_mark && writes.is_some() && readiness.settled_writes() == writes
+                });
+            if steady {
+                break (row, running, mark.map(|mark| mark.tasks));
+            }
+            // With no steady listing every row counts, which can only make the gate stricter.
+            if readiness.is_none() || attempt >= BASELINE_ATTEMPTS {
+                break (row, running, None);
+            }
+            tokio::time::sleep(BASELINE_RETRY).await;
+        };
         Ok(Baseline {
             version: row.map_or(service.version, |row| row.version),
             agents,
             // The nodes a global service must come back on, from the tasks the authority's
             // listing named: a row it did not list, left by another reporter, must not add a node
-            // no rollout will ever cover. With no listing yet, every row counts, which can only
-            // make the gate stricter.
+            // no rollout will ever cover.
             nodes: running
                 .iter()
                 .filter(|task| {
@@ -391,11 +421,7 @@ impl Runner {
                 .filter_map(|task| task.node_id.clone())
                 .collect(),
             tasks: running.into_iter().map(|task| task.task_id).collect(),
-            mark: self
-                .inner
-                .readiness
-                .as_ref()
-                .map_or(0, |readiness| readiness.mark_baseline()),
+            mark: readiness.map_or(0, crate::hub::authority::InventoryReadiness::mark_baseline),
         })
     }
 

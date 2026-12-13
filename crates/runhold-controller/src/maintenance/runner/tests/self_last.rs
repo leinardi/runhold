@@ -582,6 +582,72 @@ async fn an_unlisted_task_row_adds_no_node_to_a_global_baseline() {
     assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
 }
 
+/// A readiness signal whose first reading is an older inventory that listed another task, and
+/// every later reading the current one.
+struct ReplacedOnce(std::sync::atomic::AtomicU64);
+
+impl InventoryReadiness for ReplacedOnce {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Some(if n == 0 {
+            InventoryMark {
+                session_id: "session-1".to_owned(),
+                tasks: Arc::new(std::collections::BTreeSet::from(["t-gone".to_owned()])),
+                seq: 2,
+            }
+        } else {
+            InventoryMark {
+                session_id: "session-1".to_owned(),
+                tasks: Arc::new(listed()),
+                seq: 3,
+            }
+        })
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
+        Some(0)
+    }
+}
+
+/// A newer inventory stored while the baseline reads its rows is not the listing they were read
+/// under: the baseline reads again rather than filter by the older one, which would leave a
+/// global agent service no node and its gate unpassable.
+#[tokio::test]
+async fn a_baseline_read_across_two_inventories_is_read_again() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    sqlx::query("UPDATE services SET mode = 'global' WHERE service_id = 'runhold_agent'")
+        .execute(&db)
+        .await
+        .expect("make the agent service global");
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(ReplacedOnce(std::sync::atomic::AtomicU64::new(0))));
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    let controller = report
+        .targets
+        .iter()
+        .find(|line| line.target_id == "runhold_controller")
+        .expect("the controller's line");
+    assert_eq!(controller.result, RESULT_UPDATED, "{}", controller.detail);
+}
+
 /// A task the authority listed counts whoever wrote its row last: another manager's older listing
 /// can win the row, and the task is still the one the authority named.
 #[tokio::test]
