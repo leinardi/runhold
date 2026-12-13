@@ -52,11 +52,22 @@ pub(crate) const SELF_WAIT: Duration = Duration::from_mins(5);
 /// How often the gate looks again while it waits.
 const GATE_POLL: Duration = Duration::from_secs(2);
 
-/// How many times a baseline is read before it gives up on a steady listing, and how long it
-/// waits between reads: a snapshot is stored in milliseconds, so a few short retries find a quiet
-/// moment, and giving up only counts every row, which can make the gate stricter, never looser.
+/// How many quick reads a baseline makes before it falls back to the gate's pace, and how long it
+/// waits between them: a snapshot is stored in milliseconds, so a few short retries usually find
+/// a quiet moment. A baseline that finds none within the self wait refuses the refresh.
 const BASELINE_ATTEMPTS: u32 = 5;
 const BASELINE_RETRY: Duration = Duration::from_millis(100);
+
+/// Why an agent service's baseline could not be recorded.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum BaselineError {
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+    #[error("no complete inventory stood still long enough to read it")]
+    Unsettled,
+    #[error("the run was cancelled")]
+    Cancelled,
+}
 
 /// What an agent service looked like just before its refresh.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -301,7 +312,7 @@ impl Runner {
                 results.push(self.evaluate_target(run, service).await);
                 continue;
             };
-            let baseline = match self.baseline(service, affected).await {
+            let baseline = match self.baseline(run, service, affected).await {
                 Ok(baseline) => baseline,
                 Err(error) => {
                     let reason =
@@ -366,13 +377,15 @@ impl Runner {
     }
 
     /// The service's version, agents, task nodes and readiness count, read just before its
-    /// refresh is evaluated.
+    /// refresh is evaluated, under one steady inventory.
     async fn baseline(
         &self,
+        run: &ActiveRun<'_>,
         service: &Service,
         agents: Vec<SelfAgent>,
-    ) -> Result<Baseline, sqlx::Error> {
+    ) -> Result<Baseline, BaselineError> {
         let readiness = self.inner.readiness.as_deref();
+        let deadline = Instant::now() + self.inner.self_wait;
         let mut attempt = 0;
         let (row, running, listing) = loop {
             attempt += 1;
@@ -384,26 +397,36 @@ impl Runner {
             let running =
                 list_running_tasks_by_service(&mut *snapshot, &service.service_id).await?;
             snapshot.commit().await?;
+            let Some(readiness) = readiness else {
+                // No signal to judge by: every row counts, which can only make the gate stricter.
+                break (row, running, None);
+            };
             // The listing filters these rows only if it is the inventory they were read under: a
             // newer one stored in between can have replaced a task the older listing never named,
-            // and filtering by it would leave a node set no rollout can satisfy.
-            let steady =
-                readiness.is_some_and(|readiness| {
-                    let same_mark = readiness.current_mark().zip(mark.as_ref()).is_some_and(
-                        |(after, before)| {
-                            after.session_id == before.session_id && after.seq == before.seq
-                        },
-                    );
-                    same_mark && writes.is_some() && readiness.settled_writes() == writes
-                });
-            if steady {
+            // and a write under way can have pruned a task before storing its replacement. Either
+            // would leave a node set no rollout can satisfy.
+            let same_mark =
+                readiness
+                    .current_mark()
+                    .zip(mark.as_ref())
+                    .is_some_and(|(after, before)| {
+                        after.session_id == before.session_id && after.seq == before.seq
+                    });
+            if same_mark && writes.is_some() && readiness.settled_writes() == writes {
                 break (row, running, mark.map(|mark| mark.tasks));
             }
-            // With no steady listing every row counts, which can only make the gate stricter.
-            if readiness.is_none() || attempt >= BASELINE_ATTEMPTS {
-                break (row, running, None);
+            if attempt >= BASELINE_ATTEMPTS && Instant::now() >= deadline {
+                return Err(BaselineError::Unsettled);
             }
-            tokio::time::sleep(BASELINE_RETRY).await;
+            let pause = if attempt < BASELINE_ATTEMPTS {
+                BASELINE_RETRY
+            } else {
+                GATE_POLL
+            };
+            tokio::select! {
+                () = run.options.cancel.cancelled() => return Err(BaselineError::Cancelled),
+                () = tokio::time::sleep(pause) => {}
+            }
         };
         Ok(Baseline {
             version: row.map_or(service.version, |row| row.version),

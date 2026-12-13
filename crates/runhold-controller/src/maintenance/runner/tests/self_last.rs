@@ -392,14 +392,15 @@ async fn a_quarantined_agent_service_blocks_the_controller() {
     );
 }
 
-/// A readiness signal whose authority changes hands on every read.
+/// A readiness signal that holds still for the baseline's two readings, then changes hands on
+/// every read.
 struct Moving(std::sync::atomic::AtomicU64);
 
 impl InventoryReadiness for Moving {
     fn current_mark(&self) -> Option<InventoryMark> {
         let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Some(InventoryMark {
-            session_id: format!("session-{n}"),
+            session_id: format!("session-{}", n.saturating_sub(1)),
             tasks: Arc::new(listed()),
             seq: 2,
         })
@@ -445,7 +446,8 @@ async fn authority_that_moves_during_the_look_proves_nothing() {
     assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
 }
 
-/// A readiness signal whose authority stays put but stores a newer inventory on every read.
+/// A readiness signal that holds still for the baseline's two readings, then, under the same
+/// authority, stores a newer inventory on every read.
 struct Advancing(std::sync::atomic::AtomicU64);
 
 impl InventoryReadiness for Advancing {
@@ -454,7 +456,7 @@ impl InventoryReadiness for Advancing {
         Some(InventoryMark {
             session_id: "session-1".to_owned(),
             tasks: Arc::new(listed()),
-            seq: n + 2,
+            seq: n.max(1) + 1,
         })
     }
 
@@ -499,8 +501,9 @@ async fn an_inventory_stored_during_the_look_proves_nothing() {
     assert_eq!(controller.result, RESULT_SKIPPED, "{}", controller.detail);
 }
 
-/// A readiness signal whose mark is fresh while a snapshot is always being stored.
-struct Writing;
+/// A readiness signal whose mark is fresh and settled for the baseline's two readings, and then
+/// always has a snapshot being stored.
+struct Writing(std::sync::atomic::AtomicU64);
 
 impl InventoryReadiness for Writing {
     fn current_mark(&self) -> Option<InventoryMark> {
@@ -512,7 +515,60 @@ impl InventoryReadiness for Writing {
     }
 
     fn settled_writes(&self) -> Option<u64> {
+        let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        (n < 2).then_some(0)
+    }
+}
+
+/// A readiness signal that never settles: a snapshot is always being stored.
+struct NeverSettled;
+
+impl InventoryReadiness for NeverSettled {
+    fn current_mark(&self) -> Option<InventoryMark> {
+        AlwaysFresh.current_mark()
+    }
+
+    fn mark_baseline(&self) -> u64 {
+        1
+    }
+
+    fn settled_writes(&self) -> Option<u64> {
         None
+    }
+}
+
+/// An agent service whose baseline cannot be read under one steady inventory is not refreshed:
+/// a baseline from rows in mid-write could freeze a node set no rollout satisfies. Nothing is
+/// sent, and the controller is skipped.
+#[tokio::test]
+async fn an_unsettled_baseline_refuses_the_refresh() {
+    let db = memory().await;
+    seed_runhold(&db).await;
+    let dispatch = Arc::new(FakeDispatch::succeeding());
+    let mut parts = runner_parts(
+        &db,
+        Arc::new(stale(&["runhold_agent", "runhold_controller"])),
+        Arc::clone(&dispatch) as Arc<dyn Dispatch>,
+        test_jobs(|_| {}),
+    );
+    parts.self_identity = SelfIdentity::Container {
+        id: CONTROLLER_CONTAINER.to_owned(),
+    };
+    parts.readiness = Some(Arc::new(NeverSettled));
+    let report = Runner::new(parts)
+        .with_self_wait(std::time::Duration::ZERO)
+        .run(JOB_NAME_DIGEST_REFRESH, applying())
+        .await
+        .expect("the run");
+    assert!(dispatch.sent().is_empty(), "nothing is sent");
+    for id in ["runhold_agent", "runhold_controller"] {
+        let line = report
+            .targets
+            .iter()
+            .find(|line| line.target_id == id)
+            .expect("the line");
+        assert_eq!(line.result, RESULT_SKIPPED, "{id}: {}", line.detail);
+        assert!(line.detail.contains("baseline"), "{id}: {}", line.detail);
     }
 }
 
@@ -532,7 +588,7 @@ async fn a_look_during_an_inventory_write_proves_nothing() {
     parts.self_identity = SelfIdentity::Container {
         id: CONTROLLER_CONTAINER.to_owned(),
     };
-    parts.readiness = Some(Arc::new(Writing));
+    parts.readiness = Some(Arc::new(Writing(std::sync::atomic::AtomicU64::new(0))));
     let report = Runner::new(parts)
         .with_self_wait(std::time::Duration::ZERO)
         .run(JOB_NAME_DIGEST_REFRESH, applying())

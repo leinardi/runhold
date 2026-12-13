@@ -555,9 +555,11 @@ then the Compose half, runs first, at the configured concurrency. Then each agen
 refreshed and gated in turn, and the controller's service is the last dispatch of the run.
 
 Before each agent service, the run records a baseline: the service's Swarm version, the agents it
-runs and their container IDs, and the current inventory mark (below). A gate then waits, for at
-most 5 minutes, until one of these holds. Either way the service must have no other action in
-flight, and a quarantined service fails the gate.
+runs and their container IDs, and the current inventory mark (below), all read under one complete
+inventory that no write disturbs; when none holds still within the gate's wait, the agent service
+is not refreshed and the phase stops. A gate then waits, for at most 5 minutes, until one of these
+holds. Either way the service must have no other action in flight, and a quarantined service fails
+the gate.
 
 When a refresh was sent and answered `updated`:
 
