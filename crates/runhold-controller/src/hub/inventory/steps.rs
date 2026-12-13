@@ -51,6 +51,17 @@ impl Hub {
         // Decided before any step runs, as Go's step builder did.
         let authority = Self::cluster_wide_authority_scope(snapshot);
 
+        // Cleared before the first row: a write that fails partway, complete or not, must not
+        // leave the session's old mark standing over the newer rows it stored. A complete
+        // inventory publishes a new mark once its services and tasks are stored.
+        if payload.services.iter().flatten().next().is_some()
+            || payload.tasks.iter().flatten().next().is_some()
+            || snapshot.kinds.contains(&InventoryKind::Service)
+            || snapshot.kinds.contains(&InventoryKind::Task)
+        {
+            self.invalidate_inventory_mark_from(session);
+        }
+
         let replicas_before = self.capture_service_replica_snapshot(snapshot).await?;
 
         for record in payload.nodes.iter().flatten() {
@@ -73,12 +84,6 @@ impl Hub {
                 .map(|task| task.task_id.clone())
                 .collect();
             self.publish_inventory_mark(session, listed);
-        } else if payload.services.iter().flatten().next().is_some()
-            || payload.tasks.iter().flatten().next().is_some()
-        {
-            // A partial list from the session that published the mark changed the rows it stood
-            // for: the gate would pair this newer service state with the older task view.
-            self.invalidate_inventory_mark_from(session);
         }
         self.publish_task_driven_service_replica_changes(&replicas_before)
             .await?;

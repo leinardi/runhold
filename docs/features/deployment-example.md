@@ -357,8 +357,10 @@ the audit events and run history, which are lost. So:
    SELECT target_type, target_id, action FROM audit_events WHERE started_at >= '<copy>';
    SELECT target_type, target_id, action FROM action_intents;
    SELECT target_type, target_id, reason FROM action_quarantines;
-   -- agents revoked since the copy, and agents enrolled since it that are still active
-   SELECT agent_id, hostname FROM agents WHERE revoked_at >= '<copy>';
+   -- agents revoked since the copy, re-enrolled since or not, and agents enrolled since it that
+   -- are still active
+   SELECT target_id, target_name FROM audit_events
+     WHERE action = 'agent.revoke' AND started_at >= '<copy>';
    SELECT agent_id, hostname FROM agents WHERE enrolled_at >= '<copy>' AND revoked_at IS NULL;
    ```
 
@@ -379,9 +381,10 @@ the audit events and run history, which are lost. So:
 5. **Start the older image on the copy, and revoke again** every agent revoked since the copy that
    the copy knows. One enrolled and revoked after it has no row there and nothing to revoke: leave
    its host without an agent.
-6. **Re-enroll only the agents enrolled since the copy and still active:** the copy does not know
-   their tokens, and an agent keeps retrying instead of enrolling again. Remove its stored state and
-   give it the bootstrap token, as for a new agent.
+6. **Re-enroll only the agents still active in the newer database that the copy does not accept:**
+   those enrolled since the copy, and those revoked again in step 5 that were re-enrolled since it.
+   An agent keeps retrying with a token the copy refuses instead of enrolling again: remove its
+   stored state and give it the bootstrap token, as for a new agent.
 7. **Check every target from step 2 in Docker** and settle it by hand: the copy holds neither its
    quarantine nor the action that caused it, so the older controller would act on it again.
 8. **Then open the controller to the agents, start them, and restore the maintenance keys.**
