@@ -184,8 +184,8 @@ A Swarm service's running digest for a platform comes from its current tasks: th
 each replica slot, or of each node for a global service, whose tasks have no slot, preferring a
 task Swarm still runs over one it is shutting down. A platform takes the digest of a running task
 before that of a stopped one, so a failed or replaced task's old digest never reports an update
-that is already running (difference 55 in
-[`technical-stack/rust.md`](technical-stack/rust.md#intended-differences-from-go)).
+that is already running (difference 55 in the
+[port record](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/rust.md#intended-differences-from-go)).
 
 ### 9.8 Registry Authentication
 
