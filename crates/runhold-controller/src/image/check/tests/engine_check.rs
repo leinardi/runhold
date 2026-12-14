@@ -29,6 +29,7 @@ use runhold_protocol::platform::Platform;
 use sqlx::SqlitePool;
 
 use crate::db::repo::image_checks::{UpsertImageCheck, get_image_check};
+use crate::db::repo::tasks::{UpsertTask, upsert_task_rows};
 use crate::db::testing::memory;
 use crate::image::check::platform::{PlatformInfo, PlatformPass};
 use crate::image::check::testing::{
@@ -1522,4 +1523,83 @@ async fn check_force_keeps_an_unknown_running_digest() {
             "{name}: refused even with the override"
         );
     }
+}
+
+/// A stopped task of `service_id` on `node_id` with no slot, as a global service's old task
+/// stays listed after Swarm replaced it.
+async fn insert_stopped_task(
+    db: &SqlitePool,
+    task_id: &str,
+    service_id: &str,
+    node_id: &str,
+    digest: &str,
+) {
+    let row = UpsertTask {
+        task_id: task_id.to_owned(),
+        service_id: Some(service_id.to_owned()),
+        node_id: Some(node_id.to_owned()),
+        image_ref: "nginx:latest".to_owned(),
+        image_digest: Some(digest.to_owned()),
+        current_state: "failed".to_owned(),
+        desired_state: "shutdown".to_owned(),
+        collected_at: "2026-01-01T00:00:00Z".to_owned(),
+        ..UpsertTask::default()
+    };
+    upsert_task_rows(db, &row)
+        .await
+        .expect("upsert stopped task");
+}
+
+const GLOBAL_OLD: &str = "sha256:0101010101010101010101010101010101010101010101010101010101010101";
+const GLOBAL_LIVE: &str = "sha256:0202020202020202020202020202020202020202020202020202020202020202";
+
+/// A global service whose node still lists the task Swarm replaced reads the digest of the task
+/// it runs now: its slotless tasks are one group per node, not one each, so the old task (first
+/// by ID) no longer reports an update that is already running.
+#[tokio::test]
+async fn check_global_service_compares_the_task_it_runs() {
+    const SVC: &str = "svc-global-current";
+    let db = memory().await;
+    insert_service(&db, SVC, "nginx:latest", GLOBAL_LIVE, "").await;
+    insert_node(&db, "node-global", "linux", "amd64").await;
+    insert_stopped_task(&db, "task-a-old", SVC, "node-global", GLOBAL_OLD).await;
+    insert_task(&db, "task-b-live", SVC, Some("node-global"), GLOBAL_LIVE).await;
+    let engine = new_engine(
+        &db,
+        FakeRegistry::answering(remote(GLOBAL_LIVE)),
+        &StepClock::new(),
+    );
+
+    let current = crate::db::repo::tasks::list_current_tasks_by_service(&db, SVC)
+        .await
+        .expect("current tasks");
+    let ids: Vec<&str> = current.iter().map(|task| task.task_id.as_str()).collect();
+    assert_eq!(ids, ["task-b-live"], "one current task per node");
+    let result = check_service(&engine, &db, SVC).await;
+
+    assert_eq!(
+        result.update_state,
+        checkmodel::STATE_CURRENT,
+        "{}",
+        result.reason
+    );
+}
+
+/// A platform's running digest comes from a task Swarm still runs, ahead of a node left with
+/// only a stopped one: here the stopped task sorts first by ID, on another node of the same
+/// platform.
+#[tokio::test]
+async fn infer_platforms_prefers_a_running_task_over_a_stopped_one() {
+    const SVC: &str = "svc-global-live-first";
+    let db = memory().await;
+    insert_service(&db, SVC, "nginx:latest", GLOBAL_LIVE, "").await;
+    insert_node(&db, "node-gone", "linux", "amd64").await;
+    insert_stopped_task(&db, "task-a-gone", SVC, "node-gone", GLOBAL_OLD).await;
+    insert_node_and_task(&db, "node-live", "task-b-live", SVC, "amd64", GLOBAL_LIVE).await;
+    let engine = new_engine(&db, empty_registry(), &StepClock::new());
+
+    let (infos, _) = engine.infer_platforms(SVC).await.expect("inference");
+
+    assert_eq!(infos.len(), 1, "one platform");
+    assert_eq!(infos[0].running_digest, GLOBAL_LIVE);
 }

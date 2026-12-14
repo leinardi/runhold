@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "WITH ranked AS (\n               SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,\n                      current_state, desired_state, error, exit_code, container_id, collected_at,\n                      created_at, started_at, finished_at, version,\n                      ROW_NUMBER() OVER (\n                          PARTITION BY COALESCE(CAST(slot AS TEXT), 't_' || task_id) ORDER BY\n                          CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,\n                          collected_at DESC\n                      ) AS rn\n               FROM tasks\n               WHERE service_id = ?\n           )\n           SELECT id AS \"id!\", task_id AS \"task_id!\", service_id, node_id, agent_id, slot,\n                  image_ref AS \"image_ref!\", image_digest, current_state AS \"current_state!\",\n                  desired_state AS \"desired_state!\", error, exit_code, container_id,\n                  collected_at AS \"collected_at!\", created_at, started_at, finished_at,\n                  version AS \"version!\"\n           FROM ranked\n           WHERE rn = 1\n           ORDER BY slot ASC NULLS LAST, task_id ASC",
+  "query": "WITH ranked AS (\n               SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,\n                      current_state, desired_state, error, exit_code, container_id, collected_at,\n                      created_at, started_at, finished_at, version,\n                      ROW_NUMBER() OVER (\n                          PARTITION BY COALESCE(CAST(slot AS TEXT), 'n_' || node_id, 't_' || task_id) ORDER BY\n                          CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,\n                          collected_at DESC\n                      ) AS rn\n               FROM tasks\n               WHERE service_id = ?\n           )\n           SELECT id AS \"id!\", task_id AS \"task_id!\", service_id, node_id, agent_id, slot,\n                  image_ref AS \"image_ref!\", image_digest, current_state AS \"current_state!\",\n                  desired_state AS \"desired_state!\", error, exit_code, container_id,\n                  collected_at AS \"collected_at!\", created_at, started_at, finished_at,\n                  version AS \"version!\"\n           FROM ranked\n           WHERE rn = 1\n           ORDER BY slot ASC NULLS LAST, task_id ASC",
   "describe": {
     "columns": [
       {
@@ -226,5 +226,5 @@
       false
     ]
   },
-  "hash": "75e28f7238f0e2b15f59e89ae48f5972e8ae057bd63774eaa948e79ee5d82ab0"
+  "hash": "4777704f2140fd9c653be8919c00b1df79a452737fa91c0a320969593fc685ae"
 }

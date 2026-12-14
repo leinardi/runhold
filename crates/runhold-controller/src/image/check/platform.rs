@@ -37,6 +37,9 @@ use crate::eventbus::{Event, EventType};
 use crate::image::checkmodel::{self, CheckTarget};
 use crate::image::registry::platform_label;
 
+/// The desired state Swarm gives a task it is stopping or has stopped.
+const SHUTDOWN: &str = "shutdown";
+
 /// One platform a target runs, with the digest it runs there (`platformInfo`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct PlatformInfo {
@@ -302,7 +305,7 @@ impl Engine {
         &self,
         service_id: &str,
     ) -> Result<(Vec<PlatformInfo>, bool), String> {
-        let tasks = tasks::list_current_tasks_by_service(&self.db, service_id)
+        let mut tasks = tasks::list_current_tasks_by_service(&self.db, service_id)
             .await
             .map_err(|error| {
                 format!(
@@ -310,6 +313,11 @@ impl Engine {
                     runhold_protocol::go_text::quote(service_id)
                 )
             })?;
+        // A platform takes the digest of the first task seen on it, so a task Swarm still runs
+        // goes ahead of one it is shutting down: a node or slot left with only an old task must
+        // not decide the digest a live task on the same platform runs. The sort is stable, so
+        // the query's order holds within each half.
+        tasks.sort_by_key(|task| task.desired_state == SHUTDOWN);
         let mut seen = HashSet::new();
         let mut complete = true;
         let mut infos = Vec::new();
