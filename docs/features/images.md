@@ -180,6 +180,13 @@ image as outdated. Digests are compared bare
 (`sha256:...`): a container's repo digest (`repo@sha256:...`) names the same image as its bare
 digest, and the API serves every running digest in the bare form.
 
+A Swarm service's running digest for a platform comes from its current tasks: the newest task of
+each replica slot, or of each node for a global service, whose tasks have no slot, preferring a
+task Swarm still runs over one it is shutting down. A platform takes the digest of a running task
+before that of a stopped one, so a failed or replaced task's old digest never reports an update
+that is already running (difference 55 in the
+[port record](https://github.com/leinardi/runhold/blob/main/docs/features/technical-stack/rust.md#intended-differences-from-go)).
+
 ### 9.8 Registry Authentication
 
 Support credentials for:

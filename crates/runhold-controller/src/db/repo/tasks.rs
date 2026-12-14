@@ -115,9 +115,13 @@ pub async fn list_running_tasks_by_service(
     .await
 }
 
-/// The latest task of each slot of one service (`ListCurrentTasksByService`): per slot (a global
-/// service's task is its own slot) the task not shutting down first, then the latest collected;
-/// by slot, slotless last, then task ID.
+/// The latest task of each slot of one service (`ListCurrentTasksByService`): per slot the task
+/// not shutting down first, then the latest collected; by slot, slotless last, then task ID.
+///
+/// A global service's tasks have no slot, so they are grouped by node, the unit Swarm keeps one
+/// task of; a task with neither is its own group. Grouping a slotless task by its own ID made
+/// every failed or shut-down task of a global service read as current, and the platform check
+/// then compared an old task's digest and reported an update that was already running.
 ///
 /// # Errors
 ///
@@ -133,7 +137,7 @@ pub async fn list_current_tasks_by_service(
                       current_state, desired_state, error, exit_code, container_id, collected_at,
                       created_at, started_at, finished_at, version,
                       ROW_NUMBER() OVER (
-                          PARTITION BY COALESCE(CAST(slot AS TEXT), 't_' || task_id) ORDER BY
+                          PARTITION BY COALESCE(CAST(slot AS TEXT), 'n_' || node_id, 't_' || task_id) ORDER BY
                           CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
                           collected_at DESC
                       ) AS rn
