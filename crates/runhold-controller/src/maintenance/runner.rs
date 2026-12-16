@@ -36,6 +36,7 @@ mod drain;
 mod evaluate;
 mod prune;
 mod resume;
+pub mod rollout;
 mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
