@@ -18,7 +18,7 @@
  */
 //! `outcome_test.go` (`TestOutcomeOfDispatch`, `TestNeedsAttention`) and `composeoutcome_test.go`.
 
-use runhold_protocol::wire::COMPOSE_REFRESH_RESULT_VERSION;
+use runhold_protocol::wire::{COMPOSE_REFRESH_RESULT_VERSION, ServiceUpdateResult};
 
 use super::*;
 use crate::audit::{DigestOutcome, marshal_outcome};
@@ -88,6 +88,7 @@ fn dispatch_error_rows() -> Vec<(&'static str, DispatchError, &'static str)> {
             "the record did not land",
             DispatchError::AuditIncomplete {
                 operation_id: "op-1".to_owned(),
+                answer: None,
             },
             OUTCOME_TIMEOUT,
         ),
@@ -362,4 +363,185 @@ fn compose_outcome_of_no_payload() {
         Ok(None)
     );
     assert_eq!(compose_outcome_of(None), Ok(None));
+}
+
+fn failed(code: ErrorCode, landed: Option<UpdateLanded>) -> ActionResultPayload {
+    ActionResultPayload {
+        status: ActionStatus::Failure,
+        error: Some(runhold_protocol::wire::ErrorPayload {
+            code,
+            message: "refresh service image digest: boom".to_owned(),
+        }),
+        service_update: landed.map(|landed| ServiceUpdateResult {
+            landed,
+            ..ServiceUpdateResult::default()
+        }),
+        ..ActionResultPayload::default()
+    }
+}
+
+fn wrote(rollout: RolloutKind) -> ActionResultPayload {
+    ActionResultPayload {
+        status: ActionStatus::Success,
+        service_update: Some(ServiceUpdateResult {
+            written_at_version: Some(42),
+            old_image: "app:1@sha256:old".to_owned(),
+            new_image: "app:1@sha256:new".to_owned(),
+            rollout,
+            ..ServiceUpdateResult::default()
+        }),
+        ..ActionResultPayload::default()
+    }
+}
+
+/// What an old agent's success says: something landed, nothing about where or how.
+fn legacy_written() -> Written {
+    Written {
+        at_version: None,
+        old_image: String::new(),
+        new_image: String::new(),
+        rolls_out: true,
+    }
+}
+
+/// Every dispatcher error is decided: never sent is `No`, an answer lost or unclear is `Maybe`.
+#[test]
+fn landing_of_each_dispatch_error() {
+    let cases = [
+        (DispatchError::NotSent, Landing::No),
+        (
+            DispatchError::NotSentUnreleased {
+                operation_id: "op-1".to_owned(),
+            },
+            Landing::No,
+        ),
+        (DispatchError::TargetBusy { holder: None }, Landing::No),
+        (
+            DispatchError::TargetQuarantined {
+                operation_id: "op-1".to_owned(),
+                reason: "indeterminate".to_owned(),
+            },
+            Landing::No,
+        ),
+        (DispatchError::ShuttingDown, Landing::No),
+        (
+            DispatchError::Store("no agent session".to_owned()),
+            Landing::No,
+        ),
+        (
+            DispatchError::Encode {
+                agent_id: "agent-1".to_owned(),
+                reason: "bad".to_owned(),
+            },
+            Landing::No,
+        ),
+        (DispatchError::AgentTimeout, Landing::Maybe),
+        (
+            DispatchError::Canceled(StopReason::Canceled),
+            Landing::Maybe,
+        ),
+        (
+            DispatchError::AgentDisconnected {
+                operation_id: Some("op-1".to_owned()),
+            },
+            Landing::Maybe,
+        ),
+        (
+            DispatchError::HandedOff {
+                operation_id: "op-1".to_owned(),
+            },
+            Landing::Maybe,
+        ),
+        (
+            DispatchError::Abandoned {
+                operation_id: "op-1".to_owned(),
+            },
+            Landing::Maybe,
+        ),
+        (DispatchError::NoResult, Landing::Maybe),
+        (
+            DispatchError::AuditIncomplete {
+                operation_id: "op-1".to_owned(),
+                answer: None,
+            },
+            Landing::Maybe,
+        ),
+    ];
+    for (error, wanted) in cases {
+        assert_eq!(landing(Err(&error)), wanted, "{error:?}");
+    }
+}
+
+/// An agent's answer: `serviceUpdate` decides when present; an old agent's refusals that sent
+/// nothing are `No`, its other failures `Maybe`, its success landed with nothing reported.
+#[test]
+fn landing_of_each_answer() {
+    let written = Written {
+        at_version: Some(42),
+        old_image: "app:1@sha256:old".to_owned(),
+        new_image: "app:1@sha256:new".to_owned(),
+        rolls_out: true,
+    };
+    let cases = [
+        (wrote(RolloutKind::Rolling), Landing::Yes(written.clone())),
+        (
+            wrote(RolloutKind::None),
+            Landing::Yes(Written {
+                rolls_out: false,
+                ..written.clone()
+            }),
+        ),
+        // A rollout a newer agent names is waited on.
+        (wrote(RolloutKind::from("canary")), Landing::Yes(written)),
+        (
+            answered(ActionStatus::Success),
+            Landing::Yes(legacy_written()),
+        ),
+        (
+            failed(ErrorCode::Internal, Some(UpdateLanded::No)),
+            Landing::No,
+        ),
+        (
+            failed(ErrorCode::Internal, Some(UpdateLanded::Maybe)),
+            Landing::Maybe,
+        ),
+        (
+            failed(ErrorCode::Internal, Some(UpdateLanded::from("partly"))),
+            Landing::Maybe,
+        ),
+        (failed(ErrorCode::SpecChanged, None), Landing::No),
+        (
+            failed(ErrorCode::ServiceUpdateUnsupported, None),
+            Landing::No,
+        ),
+        (failed(ErrorCode::Internal, None), Landing::Maybe),
+        (answered(ActionStatus::Partial), Landing::Maybe),
+    ];
+    for (answer, wanted) in cases {
+        assert_eq!(landing(Ok(&answer)), wanted, "{answer:?}");
+    }
+}
+
+/// An incomplete record is read through to the answer the dispatcher could not settle, so the
+/// runner tracks what the agent actually did.
+#[test]
+fn landing_reads_through_an_incomplete_record() {
+    let incomplete = DispatchError::AuditIncomplete {
+        operation_id: "op-1".to_owned(),
+        answer: Some(Box::new(wrote(RolloutKind::Rolling))),
+    };
+    assert_eq!(
+        landing(Err(&incomplete)),
+        landing(Ok(&wrote(RolloutKind::Rolling)))
+    );
+    let refused = DispatchError::AuditIncomplete {
+        operation_id: "op-1".to_owned(),
+        answer: Some(Box::new(failed(
+            ErrorCode::Internal,
+            Some(UpdateLanded::No),
+        ))),
+    };
+    assert_eq!(landing(Err(&refused)), Landing::No);
+    // The report still reads the outer error, whatever the answer said.
+    assert_eq!(outcome_of_dispatch(Err(&incomplete)), OUTCOME_TIMEOUT);
 }

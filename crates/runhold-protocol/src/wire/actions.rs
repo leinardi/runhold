@@ -161,7 +161,8 @@ pub struct ServiceUpdateResult {
     /// The image the spec declared before the update.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub old_image: String,
-    /// The image the update wrote.
+    /// The image the update wrote; not byte for byte what the engine stores (a library image may
+    /// be stored in its familiar form), so it is compared as a parsed reference.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub new_image: String,
     /// Whether the written spec rolls out.

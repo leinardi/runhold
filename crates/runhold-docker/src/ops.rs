@@ -108,9 +108,10 @@ pub enum RolloutKind {
 pub struct Written {
     /// The service version the update was sent at; the engine's next version is the written spec.
     pub at_version: u64,
-    /// The image the spec declared before the update.
+    /// The image the spec declared before the update, as the engine returned it.
     pub old_image: String,
-    /// The image the update wrote.
+    /// The image the update wrote, before the familiar form the request sends it in (an engine
+    /// stores either): compare it as a parsed reference, never as text.
     pub new_image: String,
     /// Whether the written spec rolls out.
     pub rollout: RolloutKind,

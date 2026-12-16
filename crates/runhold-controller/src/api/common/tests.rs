@@ -287,6 +287,7 @@ async fn each_dispatch_outcome_has_its_answer() {
         (
             DispatchError::AuditIncomplete {
                 operation_id: "op-2".to_owned(),
+                answer: None,
             },
             StatusCode::MULTI_STATUS,
             CODE_AUDIT_RECORD_INCOMPLETE,

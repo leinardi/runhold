@@ -271,6 +271,9 @@ pub enum DispatchError {
     AuditIncomplete {
         /// The operation whose intent the sweep will settle.
         operation_id: String,
+        /// The agent's answer the settlement could not record, when one came: what the mutation
+        /// did is still known to a caller that acts on it.
+        answer: Option<Box<ActionResultPayload>>,
     },
     /// The request never reached the agent.
     #[error("send action to agent {}: {source}", quote(.agent_id))]
@@ -687,6 +690,7 @@ impl Dispatcher {
             tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");
             return Err(DispatchError::AuditIncomplete {
                 operation_id: operation_id.clone(),
+                answer: exchanged.ok().map(Box::new),
             });
         }
         match exchanged {
