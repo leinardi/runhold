@@ -41,6 +41,7 @@ pub use self::actions::{
     COMPOSE_REFRESH_REQUEST_VERSION, COMPOSE_REFRESH_RESULT_VERSION, ComposeInstanceResult,
     ComposeRefreshBinding, ComposeRefreshRequest, ComposeRefreshResult, OutputRef,
     REFRESH_PARAM_DIGEST, REFRESH_PARAM_EXPECTED_OLD_DIGEST, REFRESH_PARAM_EXPECTED_REF,
+    RolloutKind, ServiceUpdateResult, UpdateLanded,
 };
 pub use self::events::DockerEventPayload;
 pub use self::inventory::{

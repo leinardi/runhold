@@ -28,15 +28,16 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use runhold_docker::{
     CallContext, ContainerStats, ErrorKind, ExpectedImage, PruneCategoryResult, PrunePolicy,
-    PruneResult,
+    PruneResult, RolloutKind, Written,
 };
 use runhold_protocol::go_json;
 use runhold_protocol::wire::{
-    ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ComposeRefreshRequest,
-    ComposeRefreshResult, ErrorCode,
+    self, ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType,
+    ComposeRefreshRequest, ComposeRefreshResult, ErrorCode, ServiceUpdateResult, UpdateLanded,
 };
 use tokio::sync::Notify;
 
+use super::operations::Refreshed;
 use super::{ActionExecutor, ComposeRefresher, Document, Done, Operations};
 use crate::engine::Failure;
 
@@ -56,6 +57,8 @@ struct FakeOps {
     stats: Option<Vec<ContainerStats>>,
     /// Holds a stats call until notified, after saying it started.
     stats_gate: Option<(Arc<Notify>, Arc<Notify>)>,
+    /// What a digest refresh says it wrote; a rolling update at version 7 when unset.
+    written: Option<Written>,
 }
 
 impl FakeOps {
@@ -129,7 +132,7 @@ impl Operations for FakeOps {
         id: &'call str,
         digest: &'call str,
         expected: Option<ExpectedImage<'call>>,
-    ) -> Done<'call> {
+    ) -> Refreshed<'call> {
         let target = match expected {
             None => format!("{id}@{digest}"),
             Some(expected) => format!(
@@ -137,7 +140,15 @@ impl Operations for FakeOps {
                 expected.reference, expected.digest
             ),
         };
-        Box::pin(async move { self.change("refresh_service_image_digest", &target) })
+        Box::pin(async move {
+            self.change("refresh_service_image_digest", &target)?;
+            Ok(self.written.clone().unwrap_or_else(|| Written {
+                at_version: 7,
+                old_image: "registry.example/app:1@sha256:old".to_owned(),
+                new_image: format!("registry.example/app:1@{digest}"),
+                rollout: RolloutKind::Rolling,
+            }))
+        })
     }
 
     fn engine_inspect<'call>(&'call self, _cx: &'call CallContext) -> Document<'call> {
@@ -325,10 +336,16 @@ async fn execute_docker_failure_returns_failure() {
     for (action, method, context) in cases {
         let (executor, _) = executor(FakeOps::failing(method, Failure::other(DOCKER_ERROR)));
         let result = execute(&executor, &request(action.clone(), "t1")).await;
+        // A refresh also says the update did not land (Go's answer predates `serviceUpdate`).
+        let landed = if action == ActionType::ServiceDigestRefresh {
+            r#","serviceUpdate":{"landed":"no"}"#
+        } else {
+            ""
+        };
         assert_eq!(
             json(&result),
             format!(
-                r#"{{"operationId":"op-1","status":"failure","error":{{"code":"internal","message":"{context}: docker error"}}}}"#
+                r#"{{"operationId":"op-1","status":"failure","error":{{"code":"internal","message":"{context}: docker error"}}{landed}}}"#
             ),
             "{action:?}"
         );
@@ -873,6 +890,77 @@ async fn a_pinned_refresh_passes_the_checked_image_and_reports_a_changed_spec() 
     assert_eq!(code(&result), Some(ErrorCode::SpecChanged));
 }
 
+/// A refresh reports what it wrote, read from the spec the engine inspected, so the controller
+/// can wait for the rollout, or know a service scaled to zero has none.
+#[tokio::test]
+async fn a_refresh_reports_what_it_wrote() {
+    let (rolling, _) = executor(FakeOps::default());
+    let refresh = with_params(
+        request(ActionType::ServiceDigestRefresh, "svc-1"),
+        &[("digest", "sha256:new")],
+    );
+    let result = execute(&rolling, &refresh).await;
+    assert_eq!(result.status, ActionStatus::Success);
+    assert_eq!(
+        result.service_update,
+        Some(ServiceUpdateResult {
+            written_at_version: Some(7),
+            old_image: "registry.example/app:1@sha256:old".to_owned(),
+            new_image: "registry.example/app:1@sha256:new".to_owned(),
+            rollout: wire::RolloutKind::Rolling,
+            ..ServiceUpdateResult::default()
+        })
+    );
+
+    let (scaled_down, _) = executor(FakeOps {
+        written: Some(Written {
+            at_version: 3,
+            old_image: "app:1".to_owned(),
+            new_image: "app:1@sha256:new".to_owned(),
+            rollout: RolloutKind::None,
+        }),
+        ..FakeOps::default()
+    });
+    let result = execute(&scaled_down, &refresh).await;
+    let update = result.service_update.expect("serviceUpdate");
+    assert_eq!(update.rollout, wire::RolloutKind::None);
+    assert_eq!(update.written_at_version, Some(3));
+}
+
+/// A failed refresh says whether the update may have landed: an answer lost after the request
+/// went out is `unknown`, a refusal before it is `no`.
+#[tokio::test]
+async fn a_failed_refresh_says_whether_it_may_have_landed() {
+    let lost = Failure::new(ErrorKind::Timeout, "context deadline exceeded").maybe_landed();
+    let refused = Failure::new(ErrorKind::SpecChanged, "spec image changed");
+    let cases = [
+        (lost, ErrorCode::Internal, UpdateLanded::Maybe),
+        (refused, ErrorCode::SpecChanged, UpdateLanded::No),
+    ];
+    let params = [
+        ("digest", "sha256:new"),
+        ("expected_ref", "registry.example/app:1"),
+        ("expected_old_digest", "sha256:old"),
+    ];
+    for (failure, wanted_code, wanted_landed) in cases {
+        let (failing, _) = executor(FakeOps::failing("refresh_service_image_digest", failure));
+        let refresh = with_params(
+            request(ActionType::ServiceDigestRefreshPinned, "svc-1"),
+            &params,
+        );
+        let result = execute(&failing, &refresh).await;
+        assert_eq!(result.status, ActionStatus::Failure);
+        assert_eq!(code(&result), Some(wanted_code));
+        assert_eq!(
+            result.service_update,
+            Some(ServiceUpdateResult {
+                landed: wanted_landed,
+                ..ServiceUpdateResult::default()
+            })
+        );
+    }
+}
+
 /// A pinned refresh that names no reference is refused before the engine is asked.
 #[tokio::test]
 async fn a_pinned_refresh_without_a_reference_is_refused() {
@@ -884,6 +972,10 @@ async fn a_pinned_refresh_without_a_reference_is_refused() {
     let result = execute(&executor, &refresh).await;
     assert_eq!(result.status, ActionStatus::Failure);
     assert_eq!(code(&result), Some(ErrorCode::Internal));
+    assert_eq!(
+        result.service_update.map(|update| update.landed),
+        Some(UpdateLanded::No)
+    );
     assert!(ops.calls().is_empty());
 }
 

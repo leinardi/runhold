@@ -65,7 +65,7 @@ pub use engine::{
     ACCOUNTING_CGROUP_DRIVER_NONE, ACCOUNTING_CGROUP_DRIVER_UNKNOWN, ACCOUNTING_CONFIRMED,
     ACCOUNTING_ENGINE_INFO_FAILED, EngineInfo, cgroup_accounting,
 };
-pub use error::{Error, ErrorKind};
+pub use error::{Error, ErrorKind, Landed};
 pub use events::{Event, Events};
 pub use exec::{ExecOptions, ExecState, ExecStream};
 pub use inspect::ContainerHealth;
@@ -73,7 +73,7 @@ pub use logs::{LogDriver, ServiceLogInfo};
 pub use logstream::{LogStreamError, LogStreamOptions};
 pub use networks::NetworkInfo;
 pub use nodes::NodeInfo;
-pub use ops::ExpectedImage;
+pub use ops::{ExpectedImage, RolloutKind, Written};
 pub use prune::{PruneCategoryResult, PrunePolicy, PruneResult};
 pub use refs::{MountRef, ObjectRef};
 /// The removal verdicts the removals re-check, shared with the controller's answers.

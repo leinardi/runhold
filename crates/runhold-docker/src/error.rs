@@ -59,11 +59,23 @@ pub enum ErrorKind {
     Other,
 }
 
+/// Whether a failed service update may still have changed the service.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Landed {
+    /// Nothing was written: the failure came before the update was sent, or the engine refused it.
+    #[default]
+    No,
+    /// The update was sent and its answer was lost (a timeout, a broken connection, a 5xx, an
+    /// answer that did not decode), so the engine may have applied it.
+    Unknown,
+}
+
 /// A failed Docker call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     kind: ErrorKind,
     message: String,
+    landed: Landed,
 }
 
 impl Error {
@@ -72,6 +84,7 @@ impl Error {
         Self {
             kind,
             message: message.into(),
+            landed: Landed::No,
         }
     }
 
@@ -82,6 +95,16 @@ impl Error {
             kind_of(error.kind()),
             format!("{context}: {}", moby_text(host, error)),
         )
+    }
+
+    /// The failure of the service update call itself, [`Landed::Unknown`] whenever the request
+    /// may have reached the engine without its refusal coming back.
+    pub(crate) fn update_call(host: &str, context: &str, error: docker_client::Error) -> Self {
+        let landed = update_landed(&error);
+        Self {
+            landed,
+            ..Self::call(host, context, error)
+        }
     }
 
     /// The failure of a call Go passes on unwrapped, moby's text alone.
@@ -127,13 +150,23 @@ impl Error {
     /// The same error under one more prefix, its kind kept.
     #[must_use]
     pub(crate) fn wrap(self, context: &str) -> Self {
-        Self::new(self.kind, format!("{context}: {}", self.message))
+        Self {
+            message: format!("{context}: {}", self.message),
+            ..self
+        }
     }
 
     /// The kind of failure.
     #[must_use]
     pub const fn kind(&self) -> ErrorKind {
         self.kind
+    }
+
+    /// Whether a failed service update may have changed the service; [`Landed::No`] for every
+    /// other call.
+    #[must_use]
+    pub const fn landed(&self) -> Landed {
+        self.landed
     }
 
     /// Whether the engine said the object is not there.
@@ -173,6 +206,30 @@ fn refusal_text(status: u16, message: &str) -> String {
         );
     }
     format!("Error response from daemon: {}", message.trim())
+}
+
+/// A refusal the engine answered (a 4xx) wrote nothing. A lost answer, a server error or an
+/// answer that did not decode may come after the engine applied the update.
+fn update_landed(error: &docker_client::Error) -> Landed {
+    match (error.kind(), error.engine()) {
+        (
+            _,
+            Some(BollardError::DockerResponseServerError {
+                status_code: 400..=499,
+                ..
+            }),
+        )
+        | (docker_client::ErrorKind::NotFound | docker_client::ErrorKind::Conflict, _) => {
+            Landed::No
+        }
+        (
+            docker_client::ErrorKind::Timeout
+            | docker_client::ErrorKind::Unavailable
+            | docker_client::ErrorKind::Cancelled
+            | docker_client::ErrorKind::Other,
+            _,
+        ) => Landed::Unknown,
+    }
 }
 
 const fn kind_of(kind: docker_client::ErrorKind) -> ErrorKind {

@@ -23,13 +23,15 @@
 
 use futures_util::future::BoxFuture;
 use runhold_docker::{
-    CallContext, Client, ContainerStats, ExpectedImage, PrunePolicy, PruneResult,
+    CallContext, Client, ContainerStats, ExpectedImage, PrunePolicy, PruneResult, Written,
 };
 
 use crate::engine::Failure;
 
 /// What a call that changes something answers.
 pub type Done<'call> = BoxFuture<'call, Result<(), Failure>>;
+/// What a digest refresh answers: what it wrote.
+pub type Refreshed<'call> = BoxFuture<'call, Result<Written, Failure>>;
 /// What an inspect answers: the engine's document, as it sent it.
 pub type Document<'call> = BoxFuture<'call, Result<Vec<u8>, Failure>>;
 
@@ -62,7 +64,7 @@ pub trait Operations: Send + Sync {
         id: &'call str,
         digest: &'call str,
         expected: Option<ExpectedImage<'call>>,
-    ) -> Done<'call>;
+    ) -> Refreshed<'call>;
     /// A container's inspect document.
     fn inspect_container_json<'call>(
         &'call self,
@@ -155,7 +157,7 @@ impl Operations for Client {
         id: &'call str,
         digest: &'call str,
         expected: Option<ExpectedImage<'call>>,
-    ) -> Done<'call> {
+    ) -> Refreshed<'call> {
         Box::pin(async move {
             Ok(Self::refresh_service_image_digest(self, cx, id, digest, expected).await?)
         })

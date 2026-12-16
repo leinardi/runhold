@@ -27,8 +27,8 @@
 use docker_client::test_util::{Reply, Request};
 use serde_json::Value;
 
-use crate::error::ErrorKind;
-use crate::ops::ExpectedImage;
+use crate::error::{ErrorKind, Landed};
+use crate::ops::{ExpectedImage, RolloutKind, Written};
 use crate::test_support::Engine;
 
 const CONTAINER: &str = "c1c1c1c1c1c1";
@@ -273,7 +273,7 @@ async fn wire_pin_service_restart() {
 async fn wire_pin_service_refresh() {
     let inspect = pin_service_inspect();
     let engine = service_engine(SERVICE, &inspect);
-    engine
+    let written = engine
         .client()
         .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, None)
         .await
@@ -288,6 +288,97 @@ async fn wire_pin_service_refresh() {
         format!("/v1.47/services/{SERVICE}/update?version=42")
     );
     assert_eq!(body, want);
+    assert_eq!(
+        written,
+        Written {
+            at_version: 42,
+            old_image: format!("registry.example/shop/web:1.2@{DIGEST_OLD}"),
+            new_image: format!("registry.example/shop/web:1.2@{DIGEST_NEW}"),
+            rollout: RolloutKind::Rolling,
+        }
+    );
+}
+
+/// What rolls out is read from the inspected spec's mode: a service scaled to zero and a job
+/// replace no running task; any other mode, an unknown one included, is a rolling update.
+#[tokio::test]
+async fn a_refresh_reports_the_rollout_of_the_live_spec() {
+    for (mode, wanted) in [
+        (r#"{"Replicated": {"Replicas": 0}}"#, RolloutKind::None),
+        (
+            r#"{"ReplicatedJob": {"MaxConcurrent": 1}}"#,
+            RolloutKind::None,
+        ),
+        (r#"{"GlobalJob": {}}"#, RolloutKind::None),
+        (r#"{"Replicated": {"Replicas": 2}}"#, RolloutKind::Rolling),
+        (r#"{"Global": {}}"#, RolloutKind::Rolling),
+        (r#"{"Replicated": {}}"#, RolloutKind::Rolling),
+    ] {
+        let inspect = format!(
+            r#"{{"ID": "svc1", "Version": {{"Index": 5}},
+                "Spec": {{"Mode": {mode},
+                          "TaskTemplate": {{"ContainerSpec": {{"Image": "app:1"}}}}}}}}"#
+        );
+        let engine = service_engine(SERVICE, &inspect);
+        let written = engine
+            .client()
+            .refresh_service_image_digest(&engine.cx(), SERVICE, DIGEST_NEW, None)
+            .await
+            .unwrap();
+        assert_eq!(written.rollout, wanted, "{mode}");
+        assert_eq!(written.at_version, 5, "{mode}");
+        assert_eq!(written.old_image, "app:1", "{mode}");
+    }
+}
+
+/// A failed refresh says whether the update may have landed: everything refused before the
+/// update is sent, and the engine's own refusal of it, did not; an answer lost after it was sent,
+/// or a server error, may have.
+#[tokio::test]
+async fn a_failed_refresh_says_whether_it_may_have_landed() {
+    let inspect = pin_service_inspect();
+    for (name, reply, wanted) in [
+        (
+            "conflict",
+            Reply::error(409, "update out of sequence"),
+            Landed::No,
+        ),
+        (
+            "not found",
+            Reply::error(404, "service not found"),
+            Landed::No,
+        ),
+        ("bad request", Reply::error(400, "invalid spec"), Landed::No),
+        ("server error", Reply::error(500, "boom"), Landed::Unknown),
+        ("lost answer", Reply::Raw(Vec::new()), Landed::Unknown),
+        ("garbled answer", Reply::ok("not json"), Landed::Unknown),
+        ("no answer", Reply::Silent, Landed::Unknown),
+    ] {
+        let engine = Engine::start(&[
+            (&format!("/services/{SERVICE}"), Reply::ok(&inspect)),
+            (&format!("/services/{SERVICE}/update"), reply),
+        ]);
+        let cx = engine
+            .cx()
+            .with_timeout(std::time::Duration::from_millis(500));
+        let error = engine
+            .client()
+            .refresh_service_image_digest(&cx, SERVICE, DIGEST_NEW, None)
+            .await
+            .unwrap_err();
+        assert_eq!(error.landed(), wanted, "{name}: {error}");
+    }
+
+    let refused = Engine::start(&[(
+        &format!("/services/{SERVICE}"),
+        Reply::error(404, "no such service"),
+    )]);
+    let error = refused
+        .client()
+        .refresh_service_image_digest(&refused.cx(), SERVICE, DIGEST_NEW, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.landed(), Landed::No, "a failed inspect: {error}");
 }
 
 /// A pinned refresh of the spec its caller checked re-pins it exactly as an unpinned one does.
@@ -341,6 +432,7 @@ async fn a_pinned_refresh_of_a_changed_spec_sends_nothing() {
             ErrorKind::SpecChanged,
             "{expected:?}: {error}"
         );
+        assert_eq!(error.landed(), Landed::No, "{expected:?}");
         assert_eq!(
             engine.sent(),
             [format!("GET /v1.47/services/{SERVICE}")],
@@ -617,13 +709,13 @@ async fn legacy_networks_update_is_never_sent() {
         let (client, cx) = (engine.client(), engine.cx());
         let error = match name {
             "restart" => client.restart_service(&cx, SERVICE).await,
-            _ => {
-                client
-                    .refresh_service_image_digest(&cx, SERVICE, DIGEST_NEW, None)
-                    .await
-            }
+            _ => client
+                .refresh_service_image_digest(&cx, SERVICE, DIGEST_NEW, None)
+                .await
+                .map(drop),
         }
         .unwrap_err();
+        assert_eq!(error.landed(), Landed::No, "{name}");
         assert_eq!(error.kind(), ErrorKind::ServiceUpdateUnsupported, "{name}");
         let text = error.to_string();
         assert!(text.contains("redeploy"), "{name}: {text}");
