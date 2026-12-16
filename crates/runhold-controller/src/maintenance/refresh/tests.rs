@@ -456,6 +456,7 @@ async fn a_refresh_cancelled_before_its_dispatch_records_nothing() {
             &eligible(),
             "roberto",
             &cancel,
+            false,
         )
         .await;
     assert!(dispatch.sent().is_empty(), "nothing is sent");

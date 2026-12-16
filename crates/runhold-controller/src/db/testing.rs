@@ -55,3 +55,51 @@ pub(crate) async fn at_version(version: i64, seed: &'static str) -> SqlitePool {
         .expect("the seed runs");
     pool
 }
+/// A running digest refresh `run_id` whose workset is the one Swarm service `target_id`,
+/// pending: what a run records before it dispatches anything.
+pub(crate) async fn seed_workset(db: &SqlitePool, run_id: &str, target_id: &str) {
+    use super::repo::{ops_history, ops_workset};
+    ops_history::insert_ops_run(
+        db,
+        &ops_history::NewOpsRun {
+            run_id,
+            job_name: "digest-refresh",
+            job_type: "digest_refresh",
+            trigger: "schedule",
+            actor: "scheduler",
+            status: "running",
+            dry_run: false,
+            started_at: jiff::Timestamp::from_second(1_800_000_000).expect("a time"),
+        },
+    )
+    .await
+    .expect("the run");
+    ops_workset::insert_workset(
+        db,
+        run_id,
+        &[ops_workset::NewTarget {
+            ordinal: 0,
+            target_type: "service",
+            target_id,
+            target_name: target_id,
+            planned_ref: "docker.io/library/nginx:latest",
+            planned_old_digest: "sha256:old",
+        }],
+    )
+    .await
+    .expect("the workset");
+}
+
+/// The workset row of `target_id` in `run_id`.
+pub(crate) async fn workset_row(
+    db: &SqlitePool,
+    run_id: &str,
+    target_id: &str,
+) -> super::repo::ops_workset::Target {
+    super::repo::ops_workset::list_workset(db, run_id)
+        .await
+        .expect("the workset")
+        .into_iter()
+        .find(|target| target.target_id == target_id)
+        .expect("the target")
+}

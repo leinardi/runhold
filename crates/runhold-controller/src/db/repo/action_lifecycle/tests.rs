@@ -23,6 +23,7 @@
 use jiff::Timestamp;
 
 use super::*;
+use crate::db::repo::ops_workset::RolloutSettled;
 use crate::db::testing::memory;
 
 fn at(text: &str) -> Timestamp {
@@ -125,14 +126,24 @@ async fn settle_claims_the_intent_exactly_once() {
         .unwrap();
 
     assert!(
-        settle_action(&pool, &settled("op-1"), Some(&quarantine("op-1")))
-            .await
-            .unwrap()
+        settle_action(
+            &pool,
+            &settled("op-1"),
+            Some(&quarantine("op-1")),
+            RolloutSettled::None
+        )
+        .await
+        .unwrap()
     );
     assert!(
-        !settle_action(&pool, &settled("op-1"), Some(&quarantine("op-other")))
-            .await
-            .unwrap(),
+        !settle_action(
+            &pool,
+            &settled("op-1"),
+            Some(&quarantine("op-other")),
+            RolloutSettled::None
+        )
+        .await
+        .unwrap(),
         "a second settle claims nothing"
     );
 
@@ -171,9 +182,14 @@ async fn settle_claims_the_intent_exactly_once() {
     .await
     .unwrap();
     assert!(
-        settle_action(&pool, &settled("op-2"), Some(&quarantine("op-2")))
-            .await
-            .unwrap()
+        settle_action(
+            &pool,
+            &settled("op-2"),
+            Some(&quarantine("op-2")),
+            RolloutSettled::None
+        )
+        .await
+        .unwrap()
     );
     let blocked = get_action_quarantine(&pool, "service", "svc-1")
         .await
@@ -193,7 +209,7 @@ async fn a_failed_append_keeps_the_intent() {
         .await
         .unwrap();
 
-    let failed = settle_action(&pool, &settled("op-1"), None).await;
+    let failed = settle_action(&pool, &settled("op-1"), None, RolloutSettled::None).await;
     assert!(
         matches!(failed, Err(SettleError::Append { .. })),
         "{failed:?}"

@@ -412,7 +412,7 @@ impl Runner {
         if outcome == OUTCOME_SKIPPED {
             // "Nothing to do" and "refused to run" share this outcome; the report says which, as
             // the history row this operation just wrote does.
-            let detail = super::evaluate::compose_skip_detail(compose.as_ref());
+            let detail = crate::maintenance::dispatched::compose_skip_detail(compose.as_ref());
             return finish(line, RESULT_SKIPPED, detail, start);
         }
         let mut line = finish(

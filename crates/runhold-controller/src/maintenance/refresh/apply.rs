@@ -37,6 +37,7 @@ use super::{Dispatch, Evaluation, Refresher};
 use crate::audit::{DigestChange, Outcome, TargetType};
 use crate::db::repo::action_lifecycle::IntentParams;
 use crate::db::repo::image_update_history::{ImageUpdateHistory, insert_image_update_run};
+use crate::db::repo::ops_workset::RolloutArm;
 use crate::db::repo::services::Service;
 use crate::dispatcher::{DispatchError, Options, Origin};
 use crate::eventbus::{Event, EventType};
@@ -128,6 +129,49 @@ pub(crate) async fn run_until(
     dispatch.run_until(origin, options, cancel).await
 }
 
+/// The dispatch of a Swarm refresh of `service` to `remote`, pinned to the spec its evaluation
+/// checked, its rollout armed when `track_rollout`.
+fn refresh_options(
+    service: &Service,
+    remote: &str,
+    old_digest: &str,
+    track_rollout: bool,
+) -> Options {
+    let expected_ref = runhold_protocol::image::base_ref_of(service.spec_ref());
+    Options {
+        target_name: service.name.clone(),
+        prev_state: refresh_prev_state(service),
+        params: pinned_params(service, remote, old_digest),
+        // Kept with the lease, so a controller restart that loses the answer can still
+        // confirm the refresh from the service's spec (maintenance.md §10.14).
+        intent_params: Some(IntentParams {
+            digest: remote.to_owned(),
+            expected_ref: expected_ref.clone(),
+        }),
+        // A Swarm refresh answers with a bare success, so what it did is what was asked: the
+        // reference now resolves to the checked digest. The dispatcher discards it on a timeout
+        // or a failure, where the move can no longer be claimed.
+        outcome: Some(Outcome::digest_refresh(
+            DigestChange::Refreshed,
+            old_digest,
+            remote,
+            None,
+        )),
+        // What the spec declares now and what the refresh writes, so a rollout can be attributed
+        // even when the agent's answer is lost.
+        rollout: track_rollout.then(|| RolloutArm {
+            old_image: service.spec_ref().to_owned(),
+            new_image: format!("{expected_ref}@{remote}"),
+        }),
+        ..Options::new(
+            service.agent_id.as_deref().unwrap_or_default(),
+            ActionType::ServiceDigestRefreshPinned,
+            TargetType::Service,
+            &service.service_id,
+        )
+    }
+}
+
 /// The fields of a service a refresh's audit row records (`buildRefreshPrevState`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +200,7 @@ impl Refresher {
             evaluation,
             actor,
             &CancellationToken::new(),
+            false,
         )
         .await
     }
@@ -163,7 +208,8 @@ impl Refresher {
     /// [`Refresher::apply`] for a run that `cancel` can end (Go's context): a dispatch the
     /// cancellation cuts short reads as `context canceled`, an unresolved outcome, and its history
     /// row is not written, as Go's insert fails on the cancelled context, but its counters and its
-    /// announcement are, as Go's are.
+    /// announcement are, as Go's are. `track_rollout` arms the lease's rollout tracking: the
+    /// image the spec declares now and the one the refresh writes.
     pub async fn apply_until(
         &self,
         origin: Origin<'_>,
@@ -171,36 +217,12 @@ impl Refresher {
         evaluation: &Evaluation,
         actor: &str,
         cancel: &CancellationToken,
+        track_rollout: bool,
     ) -> Applied {
         let old_digest = service.image_digest.clone().unwrap_or_default();
         let remote = &evaluation.check.remote_digest;
         let started_at = self.inner.clock.now();
-        let options = Options {
-            target_name: service.name.clone(),
-            prev_state: refresh_prev_state(service),
-            params: pinned_params(service, remote, &old_digest),
-            // Kept with the lease, so a controller restart that loses the answer can still
-            // confirm the refresh from the service's spec (maintenance.md §10.14).
-            intent_params: Some(IntentParams {
-                digest: remote.clone(),
-                expected_ref: runhold_protocol::image::base_ref_of(service.spec_ref()),
-            }),
-            // A Swarm refresh answers with a bare success, so what it did is what was asked: the
-            // reference now resolves to the checked digest. The dispatcher discards it on a timeout
-            // or a failure, where the move can no longer be claimed.
-            outcome: Some(Outcome::digest_refresh(
-                DigestChange::Refreshed,
-                &old_digest,
-                remote,
-                None,
-            )),
-            ..Options::new(
-                service.agent_id.as_deref().unwrap_or_default(),
-                ActionType::ServiceDigestRefreshPinned,
-                TargetType::Service,
-                &service.service_id,
-            )
-        };
+        let options = refresh_options(service, remote, &old_digest, track_rollout);
         let answer = run_until(self.inner.dispatch.as_ref(), origin, options, cancel).await;
         // Never sent, or handed to the next start's reconciliation, which records what it finds:
         // a row or an event now would report an outcome nobody knows yet.

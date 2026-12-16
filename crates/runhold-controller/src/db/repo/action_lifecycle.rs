@@ -267,7 +267,8 @@ pub async fn acquire_action_intent(
 
 /// [`acquire_action_intent`], and the target's workset row in the intent's run marked dispatched
 /// under the operation, in one transaction: a lease never exists without its progress, nor the
-/// progress without its lease. `planned_digest` is the digest a refresh asks for.
+/// progress without its lease. `planned_digest` is the digest a refresh asks for; `rollout` arms a
+/// tracked refresh's rollout.
 ///
 /// # Errors
 ///
@@ -277,6 +278,7 @@ pub async fn lease_action_intent(
     db: &SqlitePool,
     intent: &ActionIntent,
     planned_digest: Option<&str>,
+    rollout: Option<&ops_workset::RolloutArm>,
 ) -> Result<(), AcquireError> {
     let failed = |source| AcquireError::Query {
         target_type: intent.target_type.clone(),
@@ -293,6 +295,7 @@ pub async fn lease_action_intent(
             &intent.target_id,
             &intent.operation_id,
             planned_digest,
+            rollout,
         )
         .await
         .map_err(failed)?;
@@ -465,8 +468,9 @@ pub async fn settle_action(
     db: &SqlitePool,
     event: &NewAuditEvent<'_>,
     quarantine: Option<&ActionQuarantine>,
+    rollout: ops_workset::RolloutSettled,
 ) -> Result<bool, SettleError> {
-    settle_action_with(db, event, quarantine, None).await
+    settle_action_with(db, event, quarantine, None, rollout).await
 }
 
 /// [`settle_action`] that also records `history` in the same transaction: a refresh confirmed
@@ -481,15 +485,17 @@ pub async fn settle_action_with(
     event: &NewAuditEvent<'_>,
     quarantine: Option<&ActionQuarantine>,
     history: Option<&super::image_update_history::ImageUpdateHistory>,
+    rollout: ops_workset::RolloutSettled,
 ) -> Result<bool, SettleError> {
-    settle_action_as(db, event, quarantine, history, Progress::Settled).await
+    settle_action_as(db, event, quarantine, history, Progress::Settled(rollout)).await
 }
 
 /// How a settlement moves its target's workset progress.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Progress {
-    /// The action ran or may have: its target is done, with the row's result.
-    Settled,
+    /// The action ran or may have: its target is done, with the row's result, and an armed
+    /// rollout moves as the settlement read the answer. No default: every settler decides.
+    Settled(ops_workset::RolloutSettled),
     /// The action was never sent: its target is pending again, so a resume can still send it.
     Released,
 }
@@ -548,8 +554,14 @@ pub async fn settle_action_as(
             })?;
     }
     let progressed = match progress {
-        Progress::Settled => {
-            ops_workset::mark_settled(&mut *transaction, event.operation_id, event.result).await
+        Progress::Settled(rollout) => {
+            ops_workset::mark_settled(
+                &mut *transaction,
+                event.operation_id,
+                event.result,
+                &rollout,
+            )
+            .await
         }
         Progress::Released => {
             ops_workset::mark_released(&mut *transaction, event.operation_id).await

@@ -26,6 +26,7 @@
 //! the node prune ([`prune`]).
 
 pub mod cron;
+pub mod dispatched;
 pub mod jobs;
 pub mod lock;
 pub mod model;

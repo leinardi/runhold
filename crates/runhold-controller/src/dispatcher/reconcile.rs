@@ -42,6 +42,7 @@ use crate::audit::{
 };
 use crate::db::repo::action_lifecycle::{self, ActionIntent, IntentParams};
 use crate::db::repo::image_update_history::ImageUpdateHistory;
+use crate::db::repo::ops_workset::RolloutSettled;
 use crate::hub::authority::{InventoryMark, InventoryReadiness, ListedService};
 
 #[cfg(test)]
@@ -350,7 +351,21 @@ impl Dispatcher {
             finished_at: Some(now.as_second()),
         };
         // The history row commits with the settlement, so a confirmed refresh never loses it.
-        match action_lifecycle::settle_action_with(&self.inner.db, &row, None, Some(&history)).await
+        // Confirmed from the spec: landed, with no version to read the rollout from.
+        let rollout = RolloutSettled::Waiting {
+            floor: None,
+            old_image: None,
+            new_image: None,
+            ambiguous: None,
+        };
+        match action_lifecycle::settle_action_with(
+            &self.inner.db,
+            &row,
+            None,
+            Some(&history),
+            rollout,
+        )
+        .await
         {
             Err(error) => {
                 tracing::warn!(

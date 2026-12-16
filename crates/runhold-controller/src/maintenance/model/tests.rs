@@ -425,6 +425,13 @@ fn landing_of_each_dispatch_error() {
         ),
         (DispatchError::ShuttingDown, Landing::No),
         (
+            DispatchError::Send {
+                agent_id: "agent-1".to_owned(),
+                source: crate::hub::SendError::NoPinnedRefresh("agent-1".to_owned()),
+            },
+            Landing::No,
+        ),
+        (
             DispatchError::Store("no agent session".to_owned()),
             Landing::No,
         ),

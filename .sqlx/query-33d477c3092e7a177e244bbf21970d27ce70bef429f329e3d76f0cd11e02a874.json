@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets SET rollout_foreign = 1\n         WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)\n           AND target_type = ? AND target_id = ?\n           AND rollout_state IN ('armed', 'waiting')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "33d477c3092e7a177e244bbf21970d27ce70bef429f329e3d76f0cd11e02a874"
+}

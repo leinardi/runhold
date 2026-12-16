@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets\n         SET state = 'pending', operation_id = NULL, planned_new_digest = NULL,\n             gate_state = CASE WHEN gate_state = 'waiting' THEN 'none' ELSE gate_state END,\n             rollout_state = 'none', rollout_floor = NULL, rollout_old_image = NULL,\n             rollout_new_image = NULL, rollout_foreign = 0, rollout_dispatch_result = NULL,\n             rollout_dispatch_detail = NULL\n         WHERE operation_id = ? AND state = 'dispatched'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e02e2799d1362755d6a71fe2f27b041532f48d69ba64822745a3ab360b8a9781"
+}

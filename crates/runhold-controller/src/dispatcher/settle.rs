@@ -61,7 +61,13 @@ impl Dispatcher {
             .params
             .as_ref()
             .map(|params| params.digest.as_str());
-        match action_lifecycle::lease_action_intent(&self.inner.db, &dispatch.intent, planned).await
+        match action_lifecycle::lease_action_intent(
+            &self.inner.db,
+            &dispatch.intent,
+            planned,
+            dispatch.options.rollout.as_ref(),
+        )
+        .await
         {
             Ok(()) => Ok(()),
             // Quarantined since the read above: the insert's own check refused the lease.

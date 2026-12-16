@@ -350,13 +350,13 @@ impl Runner {
                 .map(|candidate| candidate.agents.clone());
             let Some(affected) = affected else {
                 // The controller's service: nothing waits on it, it is the last dispatch.
-                results.push(self.evaluate_target(run, service).await);
+                results.push(self.evaluate_target(run, service, false).await);
                 continue;
             };
             if run.dry_run {
                 // A preview keeps the order but neither waits for a baseline nor gates.
                 if *selected {
-                    results.push(self.evaluate_target(run, service).await);
+                    results.push(self.evaluate_target(run, service, false).await);
                 }
                 continue;
             }
@@ -383,7 +383,7 @@ impl Runner {
                 continue;
             }
             let mut line = if *selected {
-                Some(self.evaluate_target(run, service).await)
+                Some(self.evaluate_target(run, service, false).await)
             } else {
                 None
             };

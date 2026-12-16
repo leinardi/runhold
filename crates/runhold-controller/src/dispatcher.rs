@@ -46,6 +46,8 @@ use tokio::sync::oneshot;
 
 use crate::audit::{AuditPublisher, AuditResult, Outcome, TargetType};
 use crate::db::repo::action_lifecycle::{ActionIntent, IntentParams, Progress};
+use crate::db::repo::ops_workset::{RolloutArm, RolloutSettled};
+use crate::maintenance::dispatched::settled_rollout;
 
 use crate::hub::{Hub, SendError};
 use crate::metrics::Recorder;
@@ -136,6 +138,10 @@ pub struct Options {
     pub outcome_fn: Option<OutcomeFn>,
     /// What a Swarm digest refresh asked for, stored on its intent with the lease.
     pub intent_params: Option<IntentParams>,
+    /// A digest refresh whose rollout its run waits on: armed with the lease, and moved by the
+    /// settlement as it reads the answer. `None` for every other action, a dry run and
+    /// Runhold's own services.
+    pub rollout: Option<RolloutArm>,
 }
 
 impl fmt::Debug for Options {
@@ -177,6 +183,7 @@ impl Options {
             outcome: None,
             outcome_fn: None,
             intent_params: None,
+            rollout: None,
         }
     }
 
@@ -684,16 +691,7 @@ impl Dispatcher {
             });
         }
         let classified = outcome::classify(exchanged.as_ref(), options);
-        let settled = self.settle(dispatch, &classified, Progress::Settled).await;
-        self.record_metric(&audited_action(&options.action), classified.result);
-        if let Err(error) = settled {
-            tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");
-            return Err(DispatchError::AuditIncomplete {
-                operation_id: operation_id.clone(),
-                answer: exchanged.ok().map(Box::new),
-            });
-        }
-        match exchanged {
+        let answer = match exchanged {
             Ok(result) => Ok(result),
             Err(exchange::Error::Disconnected) if !options.read_only => {
                 Err(DispatchError::AgentDisconnected {
@@ -701,7 +699,26 @@ impl Dispatcher {
                 })
             }
             Err(error) => Err(error.into_dispatch(&options.agent_id)),
+        };
+        // Read from the answer the caller is about to get, so the stored tracking and the
+        // caller's own reading of the same answer agree.
+        let rollout = if options.rollout.is_some() {
+            settled_rollout(&options.target_id, answer.as_ref())
+        } else {
+            RolloutSettled::None
+        };
+        let settled = self
+            .settle(dispatch, &classified, Progress::Settled(rollout))
+            .await;
+        self.record_metric(&audited_action(&options.action), classified.result);
+        if let Err(error) = settled {
+            tracing::error!(operation_id, err = %error, "dispatcher: settling action failed");
+            return Err(DispatchError::AuditIncomplete {
+                operation_id: operation_id.clone(),
+                answer: answer.ok().map(Box::new),
+            });
         }
+        answer
     }
 
     /// Sends a read-only request and waits for its answer, recording nothing (`Call`).

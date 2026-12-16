@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets\n         SET state = 'dispatched', operation_id = ?,\n             planned_new_digest = COALESCE(?, planned_new_digest),\n             gate_state = CASE WHEN gate_baseline IS NULL THEN gate_state ELSE 'waiting' END,\n             rollout_state = COALESCE(?, rollout_state),\n             rollout_old_image = COALESCE(?, rollout_old_image),\n             rollout_new_image = COALESCE(?, rollout_new_image)\n         WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)\n           AND target_type = ? AND target_id = ? AND state = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "7607bbff8828b6e3c0f7e8c5f97a092c607da14d41af83fb48406d2d0a516a10"
+}
