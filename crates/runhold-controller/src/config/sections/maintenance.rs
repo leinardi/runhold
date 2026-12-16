@@ -72,6 +72,9 @@ pub struct DigestRefresh {
     /// How long after it started an interrupted run may still be resumed; zero turns resuming
     /// off.
     pub resume_window: SignedDuration,
+    /// How long a refreshed service's rollout may hold the run's slot before it reads failed and
+    /// the next target starts; more than zero.
+    pub rollout_timeout: SignedDuration,
 }
 
 /// `maintenance.image_scan.notify.*`.
@@ -208,6 +211,7 @@ impl Default for Maintenance {
                     on_failure: true,
                 },
                 resume_window: minutes(60),
+                rollout_timeout: minutes(10),
                 ..DigestRefresh::default()
             },
             image_scan: ImageScan {

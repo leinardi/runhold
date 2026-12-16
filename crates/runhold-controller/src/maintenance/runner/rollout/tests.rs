@@ -103,6 +103,22 @@ fn each_state_with_a_floor() {
     }
 }
 
+/// A rollback whose previous image is neither the refresh's: not this refresh's rollback.
+#[test]
+fn a_rollback_from_a_third_image_is_unconfirmed() {
+    let other = "registry.example/app:0@sha256:0000";
+    for state in ["rollback_completed", "rollback_paused"] {
+        assert_eq!(
+            rollout_step(
+                &tracked(Some(10)),
+                Some(&row(13, OLD, Some(other), Some(state)))
+            ),
+            Step::Done(Verdict::Unconfirmed(MISMATCHED)),
+            "{state}"
+        );
+    }
+}
+
 /// A row from before the written version says nothing about this rollout.
 #[test]
 fn a_stale_row_is_ignored() {

@@ -210,6 +210,11 @@ fn maintenance(walker: &mut Walker<'_>, root: Parent<'_>, config: &mut Controlle
     job.dry_run = walker.boolean(digest, &format!("{path}.dry_run"), false);
     job.resume_window =
         walker.duration(digest, &format!("{path}.resume_window"), job.resume_window);
+    job.rollout_timeout = walker.duration(
+        digest,
+        &format!("{path}.rollout_timeout"),
+        job.rollout_timeout,
+    );
     let targets = walker.section(
         digest,
         &format!("{path}.targets"),

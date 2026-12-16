@@ -102,6 +102,23 @@ fn the_refresh_concurrency_is_at_least_one() {
     assert_eq!(refresh.concurrency, 1);
 }
 
+/// The refresh carries its rollout timeout; the scan and the prune wait on no rollout.
+#[test]
+fn the_refresh_carries_its_rollout_timeout() {
+    let mut config = maintenance();
+    config.digest_refresh.rollout_timeout = SignedDuration::from_mins(7);
+    let jobs = jobs_from_config(&config).expect("jobs");
+    assert_eq!(
+        job(&jobs, JOB_NAME_DIGEST_REFRESH).rollout_timeout,
+        Duration::from_mins(7)
+    );
+    assert_eq!(
+        job(&jobs, JOB_NAME_IMAGE_SCAN).rollout_timeout,
+        Duration::ZERO
+    );
+    assert_eq!(job(&jobs, JOB_NAME_PRUNE).rollout_timeout, Duration::ZERO);
+}
+
 /// Go: `TestJobsFromConfig_InvalidTimezone`
 #[test]
 fn an_unknown_zone_is_refused() {

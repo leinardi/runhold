@@ -61,6 +61,7 @@ const LEAVES: &[&str] = &[
     "maintenance.digest_refresh.concurrency",
     "maintenance.digest_refresh.dry_run",
     "maintenance.digest_refresh.resume_window",
+    "maintenance.digest_refresh.rollout_timeout",
     "maintenance.digest_refresh.targets.swarm_services.enabled",
     "maintenance.digest_refresh.targets.swarm_services.include_labels.*",
     "maintenance.digest_refresh.targets.swarm_services.exclude_labels.*",

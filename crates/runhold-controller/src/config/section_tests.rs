@@ -421,6 +421,34 @@ fn load_stale_after_validation() {
     }
 }
 
+/// A refreshed service's rollout holds its run's slot for ten minutes unless configured, and a
+/// timeout of zero or less is refused: it would release every slot at once.
+#[test]
+fn load_digest_refresh_rollout_timeout() {
+    assert_eq!(
+        loaded("").maintenance.digest_refresh.rollout_timeout,
+        mins(10)
+    );
+    let config = loaded(
+        "maintenance:
+  digest_refresh:
+    rollout_timeout: 3m
+",
+    );
+    assert_eq!(config.maintenance.digest_refresh.rollout_timeout, mins(3));
+    for value in ["0", "-1m"] {
+        refused_at(
+            &format!(
+                "maintenance:
+  digest_refresh:
+    rollout_timeout: {value}
+"
+            ),
+            "maintenance.digest_refresh.rollout_timeout",
+        );
+    }
+}
+
 /// Go: `TestLoad_InventoryCompletenessStaleAfterDefault`
 #[test]
 fn load_inventory_completeness_stale_after_default() {
