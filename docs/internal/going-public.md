@@ -93,7 +93,7 @@ length. Whether to add a limit — and what it would be — is open.
 The project is GPL-3.0-or-later (`LICENSE`), and every source file carries the header.
 
 - [x] A header check, so a new file without the GPL header fails rather than being noticed in
-      review: `scripts/check-license-headers.sh`, the `check-license-headers` hook (AGENTS.md,
+      review: `.license-headers.conf`, the `check-license-headers` hook (AGENTS.md,
       "Source files carry the licence header").
 - [x] The images' `org.opencontainers.image.licenses` label said `GPL-3.0-only`, while `LICENSE`
       and every header grant "or any later version". Decided 2026-12-04: GPL-3.0-or-later, and the
@@ -113,10 +113,11 @@ Docker Hardened Images, pulled from a **private** registry:
   target (a build in Docker, `make docker-build`) reaches;
 - `dhi.io/static` (`20250419`), the `base` every shipped image runs on.
 
-`ci.yaml` (the `credentials` and `image` jobs) and `release.yaml` (the release job) log in to
-`dhi.io` with the user name `leinardi`, written in the workflows, and `secrets.DHI_TOKEN`; no
-workflow reads a `DHI_USERNAME` variable any more ([release.md's one-time
-setup](release.md#one-time-setup) says to remove it). Dependabot reads its own `DHI_TOKEN`.
+`ci.yaml` (the `credentials` and `image` jobs), `scheduled-scan.yaml` (the `ignorefile` job) and
+`release.yaml` (the release job) log in to `dhi.io` with the user name `leinardi`, written in the
+workflows, and `secrets.DHI_TOKEN`; no workflow reads a `DHI_USERNAME` variable any more
+([release.md's one-time setup](release.md#one-time-setup) says to remove it). Dependabot reads its
+own `DHI_TOKEN`.
 
 A fork has no such secret, so:
 
@@ -164,7 +165,7 @@ The workflows after the cutover (M7), by name, file and jobs:
 | `CI` | `ci.yaml` | `pre-commit-all`, the reviewdog jobs (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`), `conventional-commits`, `repo-gates`, `rust`, `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web`, `audit` and `ci-result` |
 | `Integration tests` | `integration.yaml` | `changes`, `suite` (the black-box suite, `make rust-test-integration`, in shards) and `integration` (its verdict) |
 | `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit`, `build` and `release`, dispatch-only |
-| `Scheduled scan` | `scheduled-scan.yaml` | `image` and `dependencies`, dispatch-only while private |
+| `Scheduled scan` | `scheduled-scan.yaml` | `image`, `ignorefile` and `dependencies`, dispatch-only while private |
 | `Web checks` | `web.yaml` | `web`, a reusable workflow that `ci.yaml` and the web warm-up call |
 | `Web Cache Warm-up` | `web-cache-warmup.yaml` | `web` and `prune` |
 | `Pre-commit Cache Warm-up` | `pre-commit-warmup.yaml` | `warm-pre-commit-cache` |

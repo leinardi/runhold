@@ -358,6 +358,16 @@ digest; their fix is a bump of that pin. Until a fix ships, a reviewed entry in
 purls it was found in, with a statement saying why and an expiry date Trivy enforces. When an entry
 expires, bump what carries the fix if it is out, otherwise extend the date with a fresh reason.
 
+The [scheduled scan](#scheduled-scan) does the routine part. On Mondays, once an entry expires within
+ten days, its `ignorefile` job (gh-composite-actions' `trivyignore-refresh`) scans both platform images
+of every `:latest`, of the Dockerfiles' bases and of the two pinned upstream images with the latest
+Trivy, without the ignore file. It then opens a pull request that drops the entries no image needs
+any more and extends the rest by 30 days; it never adds one. Review it (a statement may name an
+outdated version) and merge it. The pull request also lists the findings no entry covers, and the
+upstream images have some in files Runhold does not ship. It is opened with a GitHub App token
+([One-time setup](#one-time-setup)), since one opened with `GITHUB_TOKEN` starts no `pull_request`
+workflow and `ci-result` would never report on it.
+
 The Rust binaries are not built with `cargo auditable`, so Trivy cannot see their crates;
 cargo-deny, in the `audit` job and CI, is the check for them.
 
@@ -634,19 +644,24 @@ Do these once the repository is public, **before the first dispatch**, dry runs 
    `leinardi`, written in the workflows and in `.github/dependabot.yml`), so two secrets hold
    `DHI_TOKEN`:
    - a **repository** Actions secret (`gh secret set DHI_TOKEN`), read by CI's `credentials` and
-     `image` jobs, which run on pull requests and pushes outside any environment, and by the
-     **release** job. There is deliberately no copy on the `release` environment: it would hold
-     the same pull-only token that CI already exposes to every workflow run on a branch of this
-     repository, so it would protect nothing and only add a second place to rotate. Revisit this
-     only if the release ever gets a token of its own. An environment secret of that name would
-     shadow the repository one for the release job, so rotating the repository secret would miss
-     it: if one exists, delete it (`gh secret delete DHI_TOKEN --env release`);
+     `image` jobs, which run on pull requests and pushes outside any environment, by the scheduled
+     scan's `ignorefile` job and by the **release** job. There is deliberately no copy on the
+     `release` environment: it would hold the same pull-only token that CI already exposes to every
+     workflow run on a branch of this repository, so it would protect nothing and only add a second
+     place to rotate. Revisit this only if the release ever gets a token of its own. An environment
+     secret of that name would shadow the repository one for the release job, so rotating the
+     repository secret would miss it: if one exists, delete it (`gh secret delete DHI_TOKEN --env
+     release`);
    - **Dependabot**, which does not see Actions secrets: both to update the `dhi.io` tags (the
      `dhi` registry in [`.github/dependabot.yml`](../../.github/dependabot.yml)) and for CI's `image`
      job on its pull requests (`gh secret set DHI_TOKEN -a dependabot`). This one is needed while
      the repository is still private too, for the Dependabot entries the file holds.
 
    The `DHI_USERNAME` variable is no longer read; remove it.
+
+   The GitHub App that opens the pull requests of the scheduled scan's `ignorefile` job is installed
+   on this repository, with contents and pull requests write, and named by the repository variable
+   `TRIVYIGNORE_APP_CLIENT_ID` and the repository secret `TRIVYIGNORE_APP_PRIVATE_KEY`.
 3. **Manage the repository in gh-leinardi-iac**: the "Immutable tags" ruleset, the default-branch
    ruleset and its required checks ([Required checks](#required-checks)), and private
    vulnerability reporting.

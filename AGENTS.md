@@ -109,7 +109,7 @@ See [`docs/internal/release.md`](docs/internal/release.md).
 - **Security-shaped code fails closed** (`trust-boundary` skill): auth, config, the router and its
   middleware, enrollment, tokens, Dockerfiles.
 - **Every source file carries the GPL-3.0-or-later header**, with the year of its first commit.
-  `scripts/check-license-headers.sh` lists the exempt trees.
+  `.license-headers.conf` lists the exempt trees; the hook that reads it comes from make-common.
 - **Before writing a helper, find the one that exists**: `rust-style-guide` §2 for Rust,
   `vue-page-patterns` §3 for composables.
 - **A removed user-visible surface needs the spec line that retired it.** A test rewritten to
