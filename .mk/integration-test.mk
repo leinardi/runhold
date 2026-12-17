@@ -18,24 +18,33 @@
 #
 # Local snippet (NOT part of make-common): the black-box integration suite
 # (testenv/tests/integration) against a live Docker daemon. The controller and agent binaries run as
-# processes inside a DinD cluster; each is built in release first, and the suite proves each is the
-# Rust build (testenv/src/identity.rs) before any test runs.
+# processes inside a DinD cluster; each is built first, in RUST_INTEGRATION_PROFILE, and the suite
+# proves each is the Rust build (testenv/src/identity.rs) before any test runs.
 #
 # Prerequisites: a running Docker daemon.
 #
 #   make rust-test-integration                      the whole suite
 #   make rust-test-integration RUN=TestSwapBytes    Go's -run semantics (testenv's runner)
+#   make rust-test-integration RUST_INTEGRATION_PROFILE=release    on the release profile's binaries
 #
 # RUNHOLD_TEST_IDENTITY_ONLY=true ends the run after the identity check, and
 # RUNHOLD_TEST_EXPECT_MANIFEST=<file> fails it unless exactly the file's tests ran and passed
 # (testenv/src/manifest.rs). Each reaches the suite only when set: the suite refuses a manifest
 # variable that is set but empty, so an unset one must not arrive as an empty one.
 
+# The cargo profile of the binaries under test. dist-local (Cargo.toml) is the release profile without
+# its fat LTO and single codegen unit, which take most of a release build's time; CI's image job
+# builds and runs the real release profile. No RUNHOLD_ prefix: make passes a variable set on its
+# command line to every recipe, and the binaries refuse an unknown RUNHOLD_* variable.
+RUST_INTEGRATION_PROFILE ?= dist-local
+# cargo's directory for the profile: its name, but for dev.
+_RUST_INTEGRATION_DIR := $(REPO_ROOT)/target/$(if $(filter dev,$(RUST_INTEGRATION_PROFILE)),debug,$(RUST_INTEGRATION_PROFILE))
+
 RUNHOLD_TEST_MANAGERS          ?= 1
 RUNHOLD_TEST_WORKERS           ?= 2
 RUNHOLD_TEST_KEEP_ON_FAILURE   ?= false
-RUNHOLD_TEST_CONTROLLER_BINARY ?= $(REPO_ROOT)/target/release/controller
-RUNHOLD_TEST_AGENT_BINARY      ?= $(REPO_ROOT)/target/release/agent
+RUNHOLD_TEST_CONTROLLER_BINARY ?= $(_RUST_INTEGRATION_DIR)/controller
+RUNHOLD_TEST_AGENT_BINARY      ?= $(_RUST_INTEGRATION_DIR)/agent
 
 # The suite's settings reach only the suite's command, as a prefix of it. Exported globally, they
 # reached every recipe, and the agent `make run` and `make lab-run` start refuses an unknown
@@ -53,12 +62,12 @@ RUST_INTEGRATION_ENV := RUNHOLD_TEST_MANAGERS='$(RUNHOLD_TEST_MANAGERS)' \
 # checkout that holds only .gitkeep, which the suite does not need: no test reads the SPA.
 .PHONY: rust-test-controller-build
 rust-test-controller-build:
-	$(CARGO) build --locked --release -p runhold-controller
+	$(CARGO) build --locked --profile "$(RUST_INTEGRATION_PROFILE)" -p runhold-controller
 
 # The agent the suite runs.
 .PHONY: rust-test-agent-build
 rust-test-agent-build:
-	$(CARGO) build --locked --release -p runhold-agent
+	$(CARGO) build --locked --profile "$(RUST_INTEGRATION_PROFILE)" -p runhold-agent
 
 .PHONY: rust-test-integration
 rust-test-integration: rust-test-controller-build rust-test-agent-build rust-test-testenv ## Run the black-box integration suite (DinD, requires Docker; RUN=Test filters)

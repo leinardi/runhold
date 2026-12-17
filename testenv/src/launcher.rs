@@ -143,7 +143,7 @@ impl Binaries {
             let path = PathBuf::from(required(binary_var)?);
             if !path.is_file() {
                 return Err(Error::new(format!(
-                    "{binary_var}={:?}: not a file (make rust-test-integration builds target/release/)",
+                    "{binary_var}={:?}: not a file (make rust-test-integration builds it)",
                     path.display()
                 )));
             }
