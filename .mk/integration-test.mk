@@ -29,8 +29,10 @@
 #
 # RUNHOLD_TEST_IDENTITY_ONLY=true ends the run after the identity check, and
 # RUNHOLD_TEST_EXPECT_MANIFEST=<file> fails it unless exactly the file's tests ran and passed
-# (testenv/src/manifest.rs). Each reaches the suite only when set: the suite refuses a manifest
-# variable that is set but empty, so an unset one must not arrive as an empty one.
+# (testenv/src/manifest.rs). RUNHOLD_TEST_SHARD=<k>/<n> runs the kth of n parts of the selected tests
+# (testenv/src/shard.rs), as CI does side by side. Each reaches the suite only when set: the suite
+# refuses a manifest or a shard that is set but empty, so an unset one must not arrive as an empty
+# one.
 
 # The cargo profile of the binaries under test. dist-local (Cargo.toml) is the release profile without
 # its fat LTO and single codegen unit, which take most of a release build's time; CI's image job
@@ -56,7 +58,8 @@ RUST_INTEGRATION_ENV := RUNHOLD_TEST_MANAGERS='$(RUNHOLD_TEST_MANAGERS)' \
   RUNHOLD_TEST_CONTROLLER_BINARY='$(RUNHOLD_TEST_CONTROLLER_BINARY)' \
   RUNHOLD_TEST_AGENT_BINARY='$(RUNHOLD_TEST_AGENT_BINARY)' \
   $(if $(RUNHOLD_TEST_IDENTITY_ONLY),RUNHOLD_TEST_IDENTITY_ONLY='$(RUNHOLD_TEST_IDENTITY_ONLY)') \
-  $(if $(RUNHOLD_TEST_EXPECT_MANIFEST),RUNHOLD_TEST_EXPECT_MANIFEST='$(RUNHOLD_TEST_EXPECT_MANIFEST)')
+  $(if $(RUNHOLD_TEST_EXPECT_MANIFEST),RUNHOLD_TEST_EXPECT_MANIFEST='$(RUNHOLD_TEST_EXPECT_MANIFEST)') \
+  $(if $(RUNHOLD_TEST_SHARD),RUNHOLD_TEST_SHARD='$(RUNHOLD_TEST_SHARD)')
 
 # The controller the suite runs. It embeds web/dist when it compiles (include_dir!), and on a clean
 # checkout that holds only .gitkeep, which the suite does not need: no test reads the SPA.

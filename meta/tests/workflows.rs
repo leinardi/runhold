@@ -24,8 +24,9 @@
 //! - `ci-result` needs every other job of `ci.yaml`, and every hook `pre-commit-all` skips
 //!   is run by a job it needs (rust-common's `repo_meta::ci::CiGates`);
 //! - every action and reusable workflow from another repository is pinned by a full commit SHA;
-//! - the required checks are `ci.yaml`'s `ci-result` and `integration.yaml`'s one job,
-//!   `integration`;
+//! - no rust-cache step names a `key` the action ignores beside its `shared-key`;
+//! - the required checks are `ci.yaml`'s `ci-result` and `integration.yaml`'s `integration`, which
+//!   needs that file's other jobs, and each gives its verdict with `scripts/ci-result.sh`;
 //! - `scripts/ci-changes.sh` lets a pull request skip only the jobs its changes cannot affect, and
 //!   fails closed on a diff it cannot judge;
 //! - `scripts/ci-result.sh` accepts exactly the skips the event and the `changes` job ask for;
@@ -283,37 +284,128 @@ fn the_tool_pin_controls_fail() {
     );
 }
 
-/// The jobs of `integration.yaml` other than its one, `integration`, the required check beside
-/// `ci-result`; a rename moves the check the branch protection names.
-fn integration_problems(jobs: &BTreeMap<String, Job>) -> Vec<Problem> {
-    let names: Vec<&str> = jobs.keys().map(String::as_str).collect();
-    if names == ["integration"] {
-        return Vec::new();
+/// What keeps `job`, a required check, from standing for every other job of its workflow: a rename
+/// moves the check the ruleset names, a job it does not need can fail unseen, and without
+/// `always()` a failed need skips it, which GitHub counts as passing.
+fn required_check_problems(file: &str, text: &str, job: &str) -> Vec<Problem> {
+    let document = parse(file, text);
+    let jobs = yaml::jobs(&document);
+    let gates = CiGates {
+        result_job: job,
+        ..GATES
+    };
+    let mut problems = gates.result_problems(&jobs);
+    if let Some(check) = jobs.get(job)
+        && !job_runs(check, RESULT)
+    {
+        problems.push(Problem::at(
+            file,
+            format!("{job} gives no verdict with {RESULT}"),
+        ));
     }
-    vec![Problem::at(
-        INTEGRATION,
-        format!("has the jobs {names:?}, want exactly the required check integration"),
-    )]
+    let always = document
+        .get("jobs")
+        .and_then(|all| all.get(job))
+        .and_then(|check| check.get("if"))
+        .map(yaml::scalar_text);
+    if jobs.contains_key(job) && always.as_deref() != Some("always()") {
+        problems.push(Problem::at(file, format!("{job} does not always run")));
+    }
+    problems
+}
+
+fn integration_jobs() -> BTreeMap<String, Job> {
+    yaml::jobs(&parse(INTEGRATION, &read(INTEGRATION)))
 }
 
 #[test]
 fn the_required_checks_are_ci_result_and_integration() {
-    assert!(ci_jobs().contains_key("ci-result"), "{CI} has no ci-result");
-    let problems = integration_problems(&yaml::jobs(&parse(INTEGRATION, &read(INTEGRATION))));
+    let mut problems = required_check_problems(CI, &read(CI), "ci-result");
+    problems.extend(required_check_problems(
+        INTEGRATION,
+        &read(INTEGRATION),
+        "integration",
+    ));
     assert!(problems.is_empty(), "{}", report(&problems));
 }
 
-/// The controls: the job renamed, and a second job beside it.
+/// The controls: the job renamed, a job it does not need, no verdict, and a check that a failed need
+/// skips.
 #[test]
 fn the_required_check_controls_fail() {
-    let jobs = yaml::jobs(&parse(INTEGRATION, &read(INTEGRATION)));
-    let mut renamed = jobs.clone();
-    let job = renamed.remove("integration").expect("the integration job");
-    renamed.insert("rust-integration".to_owned(), job.clone());
-    assert_eq!(integration_problems(&renamed).len(), 1, "a renamed job");
-    let mut second = jobs;
-    second.insert("integration-matrix".to_owned(), job);
-    assert_eq!(integration_problems(&second).len(), 1, "a second job");
+    let integration = read(INTEGRATION);
+    for (why, from, to) in [
+        (
+            "a renamed job",
+            "\n  integration:\n",
+            "\n  rust-integration:\n",
+        ),
+        (
+            "a job it does not need",
+            "\njobs:\n",
+            "\njobs:\n  unneeded:\n    runs-on: ubuntu-latest\n",
+        ),
+        ("no verdict", "run: scripts/ci-result.sh", "run: date"),
+        ("no always()", "    if: always()\n", ""),
+        (
+            "another condition",
+            "if: always()",
+            "if: needs.suite.result == 'success'",
+        ),
+    ] {
+        let broken = integration.replacen(from, to, 1);
+        assert_ne!(broken, integration, "{why}: the control changed nothing");
+        assert_eq!(
+            required_check_problems(INTEGRATION, &broken, "integration").len(),
+            1,
+            "{why}"
+        );
+    }
+}
+
+/// Every rust-cache step that names a `key` beside its `shared-key`: the action reads `key` only
+/// without a `shared-key`, so the step would share the cache it means to be apart from.
+fn cache_key_problems(steps: &[ActionStep]) -> Vec<Problem> {
+    steps
+        .iter()
+        .filter(|step| {
+            step.action == "Swatinem/rust-cache"
+                && step.with.contains_key("shared-key")
+                && step.with.contains_key("key")
+        })
+        .map(|step| {
+            Problem::at(
+                step.file.clone(),
+                "rust-cache ignores key beside shared-key",
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn rust_caches_name_their_whole_key() {
+    let steps = github_steps();
+    assert!(
+        steps
+            .iter()
+            .any(|step| step.action == "Swatinem/rust-cache"),
+        "no step uses rust-cache; the check would read nothing"
+    );
+    let problems = cache_key_problems(&steps);
+    assert!(problems.is_empty(), "{}", report(&problems));
+}
+
+#[test]
+fn the_cache_key_control_fails() {
+    let sample = parse(
+        "sample.yaml",
+        "jobs:\n  a:\n    steps:\n      - uses: Swatinem/rust-cache@0123456\n        with:\n          shared-key: ci\n          key: static\n      - uses: Swatinem/rust-cache@0123456\n        with:\n          shared-key: ci-static\n",
+    );
+    assert_eq!(
+        cache_key_problems(&yaml::action_steps("sample.yaml", &sample)).len(),
+        1,
+        "a key beside a shared-key, and nothing else"
+    );
 }
 
 const EVERYTHING: [&str; 3] = ["heavy=true", "code=true", "deps=true"];
@@ -400,6 +492,7 @@ fn a_dependency_change_is_audited() {
         "deny.toml",
         "deny-shipped-agent.toml",
         "rust-toolchain.toml",
+        ".cargo/config",
         ".cargo/config.toml",
         "web/package.json",
         "web/package-lock.json",
@@ -484,7 +577,18 @@ fn what_cannot_be_judged_runs_everything() {
 /// `ci-result`'s verdict on `event`, with every job it needs successful but `results`, and the
 /// outputs `changes` (heavy, code, deps) and `pull`.
 fn verdict(event: &str, changes: [&str; 3], pull: &str, results: &[(&str, &str)]) -> Output {
-    let mut needs: BTreeMap<String, serde_json::Value> = ci_jobs()["ci-result"]
+    verdict_of(&ci_jobs()["ci-result"], event, changes, pull, results)
+}
+
+/// The verdict of the required check `check`, as [`verdict`].
+fn verdict_of(
+    check: &Job,
+    event: &str,
+    changes: [&str; 3],
+    pull: &str,
+    results: &[(&str, &str)],
+) -> Output {
+    let mut needs: BTreeMap<String, serde_json::Value> = check
         .needs
         .iter()
         .map(|job| {
@@ -497,7 +601,7 @@ fn verdict(event: &str, changes: [&str; 3], pull: &str, results: &[(&str, &str)]
     for (job, result) in results {
         let need = needs
             .get_mut(*job)
-            .unwrap_or_else(|| panic!("ci-result does not need {job}"));
+            .unwrap_or_else(|| panic!("the required check does not need {job}"));
         need["result"] = (*result).into();
     }
     let [heavy, code, deps] = changes;
@@ -683,6 +787,38 @@ fn ci_result_refuses_everything_else() {
     );
     for needs in ["{}", "", "not JSON"] {
         assert!(!judge("push", needs).status.success(), "needs {needs:?}");
+    }
+}
+
+/// `integration` stands for the suite's shards: skipped only where the changes job said so.
+#[test]
+fn integration_passes_only_with_its_suite() {
+    let check = &integration_jobs()["integration"];
+    let full = ["true"; 3];
+    let light = ["false"; 3];
+    for (why, event, changes, suite, passes) in [
+        ("the suite passed", "pull_request", full, "success", true),
+        (
+            "a pull request without it",
+            "pull_request",
+            light,
+            "skipped",
+            true,
+        ),
+        (
+            "a needed suite skipped",
+            "pull_request",
+            full,
+            "skipped",
+            false,
+        ),
+        ("a push without it", "push", light, "skipped", false),
+        ("a failed shard", "pull_request", light, "failure", false),
+        ("a cancelled shard", "push", full, "cancelled", false),
+        ("no outputs", "pull_request", [""; 3], "skipped", false),
+    ] {
+        let output = verdict_of(check, event, changes, "", &[("suite", suite)]);
+        assert_eq!(output.status.success(), passes, "{why}: {output:?}");
     }
 }
 

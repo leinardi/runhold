@@ -18,8 +18,8 @@
 # along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 #
 #
-# ci-result's verdict, the one required check of ci.yaml: whether every job it needs succeeded, or was
-# skipped where a skip is right. GitHub counts a skipped required job as passing, so each skip has to
+# The verdict of a required check, ci.yaml's ci-result and integration.yaml's integration: whether
+# every job it needs succeeded, or was skipped where a skip is right. GitHub counts a skipped required job as passing, so each skip has to
 # be one the event or the changes job (scripts/ci-changes.sh) asked for.
 #
 # Environment: NEEDS, the job's `toJSON(needs)`; EVENT, the event's name.
@@ -46,7 +46,7 @@ failed="$(jq -r --arg event "${EVENT}" '
         and (["actionlint", "pre-commit-hooks", "markdownlint", "shellcheck", "yamllint",
               "conventional-commits"] | index($job) != null))
       or ($event == "pull_request" and $needed.heavy == "false"
-        and (. == "image" or . == "compose-tool-pins"))
+        and (. == "image" or . == "compose-tool-pins" or . == "suite"))
       or ($event == "pull_request" and $needed.code == "false" and (. == "rust" or . == "web"))
       or ($needed.deps == "false" and . == "audit");
   (if has("changes") then empty else "changes: not needed" end),
