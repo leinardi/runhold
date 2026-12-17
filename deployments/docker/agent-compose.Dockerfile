@@ -143,11 +143,11 @@ RUN --mount=type=cache,target=/root/.cargo/registry,id=cargo-registry,sharing=lo
 ########################
 # tools: the pinned upstream sources of the two binaries
 #
-# docker:28.5.2-cli ships a statically linked Go CLI, and docker/compose-bin ships the plugin as a
+# docker:*-cli ships a statically linked Go CLI, and docker/compose-bin ships the plugin as a
 # single static binary at /docker-compose. Both are pulled per-platform by BuildKit from the pinned
 # multi-arch index, so the amd64 and arm64 images each get their own architecture's build.
 ########################
-FROM docker.io/library/docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
+FROM docker.io/library/docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-cli
 
 # Moving this pin is not a routine dependency bump: the Compose CLI contract this agent depends on
 # (config --hash stability and the fields it covers) is classified against this exact plugin build,
@@ -171,7 +171,7 @@ FROM docker.io/docker/compose-bin:v5.8.1@sha256:37ba7d58d1177e10aa5a1bd0053aab6b
 # automated dependency updates, so these are the checks standing between such an update and a
 # broken image.
 ########################
-FROM --platform=$BUILDPLATFORM docker.io/library/docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS verify
+FROM --platform=$BUILDPLATFORM docker.io/library/docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS verify
 
 ARG TARGETARCH
 
