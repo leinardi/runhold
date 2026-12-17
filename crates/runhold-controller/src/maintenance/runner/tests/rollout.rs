@@ -659,3 +659,35 @@ async fn a_busy_pool_does_not_hold_the_slot_after_the_wait() {
     drop(held);
     assert!(answered.is_err(), "{answered:?}");
 }
+
+/// The slot a timed-out rollout holds is released once its verdict write gives up, not when the
+/// pool's only connection frees: the line, collected as the slot frees, is done well before the
+/// connection is let go. A run that keeps no workset records nothing more for the line, so its
+/// duration is how long the slot was held.
+#[tokio::test]
+async fn a_timed_out_rollout_frees_its_slot_while_the_pool_is_busy() {
+    const HOLD: Duration = Duration::from_secs(9);
+    let db = memory().await;
+    seed_service(&db, "svc-a", Some("agent-1"), None).await;
+    let dispatch = rolling_out();
+    let runner = one_slot(&db, &["svc-a"], &dispatch, |config| {
+        config.digest_refresh.rollout_timeout = jiff::SignedDuration::from_millis(1500);
+    });
+    let run =
+        tokio::spawn(async move { runner.run(JOB_NAME_DIGEST_REFRESH, applying(false)).await });
+    dispatched(&dispatch, 1).await;
+    // A real elapsed window for the dispatch's own writes, so the connection is taken while the
+    // run waits on the rollout, which reads on its own tasks.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let held = db.acquire().await.expect("the connection");
+    tokio::time::sleep(HOLD).await;
+    drop(held);
+    let report = run.await.expect("the task").expect("the run");
+    let line = line(&report, "svc-a");
+    assert_eq!(line.result, RESULT_FAILED, "{}", line.detail);
+    let held_for = Duration::from_millis(u64::try_from(line.duration_ms).expect("a duration"));
+    assert!(
+        held_for < HOLD,
+        "the slot was held {held_for:?}, until the connection was let go"
+    );
+}
