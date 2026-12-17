@@ -44,6 +44,12 @@ NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
 .PHONY: audit-deps
 audit-deps: audit-deps-web rust-deny ## Scan web and Rust dependencies for known vulnerabilities (network required)
 
+# rust-deny without the advisories: what only a change of this repository can fail, and no network.
+# CI's rust job runs it, so a newly published advisory fails the audit and not every pull request.
+.PHONY: rust-deny-static
+rust-deny-static: ## Check the Rust dependencies' licences, bans and sources (cargo-deny without advisories)
+	$(CARGO) deny $(RUST_DENY_ARGS) check bans licenses sources
+
 .PHONY: audit-deps-web
 audit-deps-web: ## Run npm audit for the web workspace, with the accepted advisories applied
 	node "$(REPO_ROOT)/scripts/npm-audit.mjs" "$(REPO_ROOT)/web" $(NPM_AUDIT_LEVEL) "$(NPM_AUDIT_EXCEPTIONS)"

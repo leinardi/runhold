@@ -55,6 +55,7 @@ make image-build-test      # build the prebuilt images from dist/ and test them 
 make image-test-controls   # the image tiers' negative controls, after image-build-test (Docker)
 make image-source-check    # the controller's runtime image against its build stage (Docker)
 make audit-deps            # cargo-deny + npm audit (network)
+make rust-deny-static      # cargo-deny without the advisories (offline), as CI's rust job runs it
 node scripts/design-import.mjs --check  # the design snapshot and the app's tokens (offline)
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
 make lab-run               # the dev stack on the lab
@@ -141,7 +142,9 @@ See [`docs/internal/release.md`](docs/internal/release.md).
   hook only when a `Cargo.toml`, `Cargo.lock` or `deny.toml` changes. `.npm-audit-exceptions` holds
   expiring, reasoned exceptions, and only for advisories that production dependencies cannot reach,
   or reach only through the build-time plugins an entry's `build-only:` list names (the script
-  checks the list).
+  checks the list). CI audits only the pull requests that change the dependencies, and the scheduled
+  scan audits `main` daily. `make check` runs both audits whatever changed, so an advisory your change
+  did not cause can fail it: fix that in its own pull request.
 - **cargo-deny** reads `deny.toml` (advisories, licences, bans, sources); each shipped graph's bans
   are `deny-shipped-*.toml`, run by `make rust-deny-shipped`. An accepted advisory is an entry in
   `deny.toml` with its reason.
