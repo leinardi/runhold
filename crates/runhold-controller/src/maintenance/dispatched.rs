@@ -57,7 +57,7 @@ pub fn dispatch_line(
 ) -> (&'static str, String) {
     if let Err(error) = answer {
         // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
-        if let Some(result) = shutdown_result(error) {
+        if let Some((result, _)) = shutdown_result(error) {
             return (result, error.to_string());
         }
         // Blocked between resolution and dispatch (a manual action won the lease, or an outcome

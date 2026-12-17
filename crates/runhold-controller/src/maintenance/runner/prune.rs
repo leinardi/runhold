@@ -158,7 +158,9 @@ impl Runner {
         // its report past the budget waiting for an answer that changes nothing.
         tokio::select! {
             line = prune => line,
-            () = self.cut() => prune_line(node, RESULT_UNRESOLVED, PREVIEW_CUT_DETAIL, start),
+            () = self.cut() => {
+                super::drain::cut_with(prune_line(node, RESULT_UNRESOLVED, "", start), PREVIEW_CUT_DETAIL)
+            }
         }
     }
 

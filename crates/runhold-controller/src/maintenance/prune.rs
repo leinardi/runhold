@@ -158,9 +158,10 @@ impl Pruner {
                 line.detail = format!("skipped: {error}");
             }
             // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
-            Err(error) if let Some(verdict) = shutdown_result(&error) => {
+            Err(error) if let Some((verdict, how)) = shutdown_result(&error) => {
                 verdict.clone_into(&mut line.result);
                 line.detail = error.to_string();
+                line.cut = Some(how);
             }
             Err(error) => {
                 RESULT_FAILED.clone_into(&mut line.result);

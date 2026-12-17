@@ -25,7 +25,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use futures_util::future::BoxFuture;
-use runhold_protocol::wire::{ActionResultPayload, ActionStatus, ActionType, OutputRef};
+use runhold_protocol::wire::{
+    ActionResultPayload, ActionStatus, ActionType, OutputRef, RolloutKind, ServiceUpdateResult,
+    UpdateLanded,
+};
 
 use super::prune::Pruner;
 use super::refresh::{Checker, Dispatch, Refresher, RefresherParts, ReleaseChecker};
@@ -375,6 +378,8 @@ pub(crate) struct Sent {
     pub intent_params: Option<crate::db::repo::action_lifecycle::IntentParams>,
     /// The outcome its `outcome_fn` read from the answer, as text.
     pub outcome: Option<Result<Option<crate::audit::Outcome>, String>>,
+    /// Whether it asked the lease to arm a rollout to wait on.
+    pub tracked: bool,
 }
 
 /// The answer a [`FakeDispatch`] gives one dispatch.
@@ -451,6 +456,7 @@ impl Dispatch for FakeDispatch {
                 Origin::Within(_) => None,
             },
             outcome,
+            tracked: options.rollout.is_some(),
         });
         if self.hang {
             return Box::pin(std::future::pending());
@@ -459,7 +465,9 @@ impl Dispatch for FakeDispatch {
     }
 }
 
-/// A success carrying `inline` as its output.
+/// A success carrying `inline` as its output. A digest refresh it answers wrote a spec that
+/// does not roll out, so a run does not wait on a rollout, and a failure built on it sent
+/// nothing; a test of the wait answers with [`rolling`].
 pub(crate) fn success(inline: Option<&str>) -> ActionResultPayload {
     ActionResultPayload {
         operation_id: "op-1".to_owned(),
@@ -468,7 +476,26 @@ pub(crate) fn success(inline: Option<&str>) -> ActionResultPayload {
             inline: inline.as_bytes().to_vec(),
             url: String::new(),
         }),
+        service_update: Some(ServiceUpdateResult {
+            rollout: RolloutKind::None,
+            landed: UpdateLanded::No,
+            ..ServiceUpdateResult::default()
+        }),
         ..ActionResultPayload::default()
+    }
+}
+
+/// A digest refresh's success that wrote `new_image` over `old_image` at `version`, and rolls out.
+pub(crate) fn rolling(version: u64, old_image: &str, new_image: &str) -> ActionResultPayload {
+    ActionResultPayload {
+        service_update: Some(ServiceUpdateResult {
+            written_at_version: Some(version),
+            old_image: old_image.to_owned(),
+            new_image: new_image.to_owned(),
+            rollout: RolloutKind::Rolling,
+            ..ServiceUpdateResult::default()
+        }),
+        ..success(None)
     }
 }
 

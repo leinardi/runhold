@@ -22,6 +22,11 @@
 
 #[cfg(test)]
 mod tests;
+mod wait;
+
+#[cfg(test)]
+pub(in crate::maintenance::runner) use wait::Waited;
+pub(super) use wait::{ROLLOUT_POLL, resume_work};
 
 use std::time::Duration;
 
@@ -252,12 +257,14 @@ fn words(verdict: &Verdict) -> String {
     }
 }
 
-/// A timeout in words: whole minutes when it is, seconds otherwise.
+/// A timeout in words: whole minutes when it is, seconds otherwise, and milliseconds under one.
 fn span(after: Duration) -> String {
     let seconds = after.as_secs();
     match (seconds % 60, seconds / 60) {
+        (0, 0) => format!("{} milliseconds", after.as_millis()),
+        (1, 0) => "1 second".to_owned(),
         (0, 1) => "1 minute".to_owned(),
-        (0, minutes) if minutes > 0 => format!("{minutes} minutes"),
+        (0, minutes) => format!("{minutes} minutes"),
         _ => format!("{seconds} seconds"),
     }
 }

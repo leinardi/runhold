@@ -117,16 +117,28 @@ async fn an_unresolved_refresh_counts_as_failed() {
     let dispatch = Arc::new(FakeDispatch::answering(|_| {
         Err(DispatchError::AgentTimeout)
     }));
-    let report = runner_with(&db, stale(&["svc-eligible"]), dispatch)
-        .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
-        .await
-        .expect("the run");
+    // It may have landed, so its rollout holds the slot: the service never moves, and the
+    // job's rollout timeout ends the wait.
+    let jobs = test_jobs(|config| {
+        config.digest_refresh.rollout_timeout = jiff::SignedDuration::from_millis(200);
+    });
+    let report = Runner::new(runner_parts(
+        &db,
+        Arc::new(stale(&["svc-eligible"])),
+        dispatch,
+        jobs,
+    ))
+    .with_rollout_poll(std::time::Duration::from_millis(10))
+    .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))
+    .await
+    .expect("the run");
     assert_eq!((report.summary.failed, report.summary.updated), (1, 0));
     assert_eq!(report.targets.len(), 1);
+    let detail = &report.targets[0].detail;
+    assert!(detail.contains("may or may not"), "{detail}");
     assert!(
-        report.targets[0].detail.contains("may or may not"),
-        "{}",
-        report.targets[0].detail
+        detail.ends_with("; rollout then not finished within 200 milliseconds (no update state)"),
+        "{detail}"
     );
     let runs = list_image_update_runs_by_target(&db, "service", "svc-eligible")
         .await
@@ -236,7 +248,7 @@ async fn a_service_update_refusal_is_kept_everywhere_it_belongs() {
         crate::api::testing::served(&db, &["agent-legacy", "agent-ok"]).await;
     seed_service(&db, "svc-legacy", Some("agent-legacy"), None).await;
     seed_service(&db, "svc-ok", Some("agent-ok"), None).await;
-    let applied = crate::api::testing::answer_once(clients.remove(1), Vec::new());
+    let applied = crate::api::testing::answer_with(clients.remove(1), success(None));
     let refused = crate::api::testing::fail_once(
         clients.remove(0),
         ErrorCode::ServiceUpdateUnsupported,
@@ -612,7 +624,7 @@ async fn a_run_records_its_workset_and_its_progress() {
     let (fixture, mut clients) = crate::api::testing::served(&db, &["agent-ok"]).await;
     seed_service(&db, "svc-ok", Some("agent-ok"), None).await;
     seed_service(&db, "svc-gone", None, None).await;
-    let applied = crate::api::testing::answer_once(clients.remove(0), Vec::new());
+    let applied = crate::api::testing::answer_with(clients.remove(0), success(None));
     let dispatcher = crate::api::testing::dispatcher(&db, fixture.hub.clone());
     let report = runner_with(&db, stale(&["svc-ok", "svc-gone"]), Arc::new(dispatcher))
         .run(JOB_NAME_DIGEST_REFRESH, options(Trigger::Schedule, true))

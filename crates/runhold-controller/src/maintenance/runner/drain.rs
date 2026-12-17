@@ -34,7 +34,7 @@ use tokio::time::Instant;
 use super::Runner;
 use crate::dispatcher::Dispatcher;
 use crate::image::check::SweepStops;
-use crate::maintenance::report::{RESULT_NOT_STARTED, RESULT_UNRESOLVED, TargetResult};
+use crate::maintenance::report::{Cut, RESULT_NOT_STARTED, RESULT_UNRESOLVED, TargetResult};
 use crate::maintenance::scheduler::Scheduler;
 
 /// Why a target the shutdown kept from starting was not refreshed.
@@ -151,9 +151,15 @@ impl Runner {
 pub(crate) const CUT_DETAIL: &str = "cut off: the controller stopped before it answered";
 
 /// `line` as a target the shutdown's cutoff ended before it answered.
-pub(super) fn cut_short(mut line: TargetResult) -> TargetResult {
+pub(super) fn cut_short(line: TargetResult) -> TargetResult {
+    cut_with(line, CUT_DETAIL)
+}
+
+/// `line` as an unanswered target the shutdown's cutoff ended, with its own `detail`.
+pub(super) fn cut_with(mut line: TargetResult, detail: &str) -> TargetResult {
     RESULT_UNRESOLVED.clone_into(&mut line.result);
-    CUT_DETAIL.clone_into(&mut line.detail);
+    detail.clone_into(&mut line.detail);
+    line.cut = Some(Cut::HandedOff);
     line
 }
 
@@ -161,6 +167,7 @@ pub(super) fn cut_short(mut line: TargetResult) -> TargetResult {
 pub(super) fn not_started(mut line: TargetResult) -> TargetResult {
     RESULT_NOT_STARTED.clone_into(&mut line.result);
     NOT_STARTED_DETAIL.clone_into(&mut line.detail);
+    line.cut = Some(Cut::NotStarted);
     line
 }
 

@@ -53,6 +53,7 @@ mod dispatching;
 mod drain;
 mod prune;
 mod resume;
+mod rollout;
 mod self_last;
 mod skip_audit;
 

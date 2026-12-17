@@ -30,7 +30,8 @@ use futures_util::StreamExt as _;
 use runhold_protocol::wire::{
     ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ConfigRecord,
     ContainerRecord, Envelope, HelloPayload, InventoryKind, InventorySnapshotPayload, MessageType,
-    NetworkRecord, NodeRecord, SecretRecord, ServiceRecord, VolumeRecord,
+    NetworkRecord, NodeRecord, RolloutKind, SecretRecord, ServiceRecord, ServiceUpdateResult,
+    VolumeRecord,
 };
 use tokio_tungstenite::tungstenite::Message;
 
@@ -159,11 +160,22 @@ fn respond(mut client: Client) {
                 .payload
                 .as_ref()
                 .and_then(|raw| serde_json::from_str(raw.get()).ok());
-            if action.is_some_and(|action| action.action == ActionType::ComposeDigestRefresh) {
+            let action = action.map(|action| action.action);
+            if action == Some(ActionType::ComposeDigestRefresh) {
                 // A bare success carries nothing to build a phrase from: a real agent answers a
                 // Compose refresh with what it observed afterwards, and the audited outcome is
                 // derived from exactly that.
                 answer.compose_refresh = Some(maintenance::landed());
+            }
+            if action == Some(ActionType::ServiceDigestRefresh)
+                || action == Some(ActionType::ServiceDigestRefreshPinned)
+            {
+                // A real agent says what a Swarm refresh wrote; one that wrote nothing to roll
+                // out leaves the job's run nothing to wait for.
+                answer.service_update = Some(ServiceUpdateResult {
+                    rollout: RolloutKind::None,
+                    ..ServiceUpdateResult::default()
+                });
             }
             write(
                 &mut client,

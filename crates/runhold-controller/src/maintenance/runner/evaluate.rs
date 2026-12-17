@@ -30,6 +30,7 @@ use super::{ActiveRun, Runner};
 use crate::audit::{ReasonPhase, ReasonSlug};
 use crate::db::repo::action_lifecycle::get_action_quarantine;
 use crate::db::repo::containers::{ListFilter, list_containers};
+use crate::db::repo::ops_workset::Target;
 use crate::db::repo::services::{Service, list_services};
 use crate::image::check::Unchecked;
 use crate::image::checkmodel::{
@@ -41,10 +42,19 @@ use crate::maintenance::model::{EligibilityClass, JobType, TargetRef};
 use crate::maintenance::refresh::{self, Applied, Evaluation};
 use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
+    shutdown_result,
 };
 use crate::maintenance::scan::{scan_line, scan_workloads};
 use crate::maintenance::self_targets::{ControllerTarget, SelfTargets};
 use crate::maintenance::targets::filter_digest_refresh_targets;
+
+/// What one of a run's slots holds.
+enum Slot {
+    /// A rollout the resumed run's root left unfinished.
+    Rollout(Target),
+    /// A service to refresh.
+    Refresh(Service),
+}
 
 /// The concurrency of a job that configures none (`defaultConcurrency`).
 const DEFAULT_CONCURRENCY: usize = 4;
@@ -118,7 +128,17 @@ impl Runner {
             if run.plan.is_none() {
                 self.record_workset(run, &others, &own, &self_targets).await;
             }
-            (results, summary) = self.evaluate_targets(run, others).await;
+            // A resumed run waits out the rollouts its root left unfinished, first: they still
+            // hold slots the job's concurrency counts.
+            let (waited, outstanding) = match run.plan {
+                Some(plan) => super::rollout::resume_work(run, plan),
+                None => (Vec::new(), Vec::new()),
+            };
+            (results, summary) = self.evaluate_targets(run, outstanding, others).await;
+            for line in waited {
+                summary.add(&line.result);
+                results.push(line);
+            }
             for line in passed_over {
                 summary.add(&line.result);
                 results.push(line);
@@ -158,17 +178,28 @@ impl Runner {
         Ok((results, summary, self_targets.notes))
     }
 
-    /// The service half, at most `limit` at a time, sorted by service name (`evaluateTargets`).
+    /// The service half, at most `limit` at a time, sorted by service name (`evaluateTargets`):
+    /// a resumed run's `outstanding` rollouts first, in the same slots as the services.
     async fn evaluate_targets(
         &self,
         run: &ActiveRun<'_>,
+        outstanding: Vec<Target>,
         services: Vec<Service>,
     ) -> (Vec<TargetResult>, RunSummary) {
+        let work = outstanding
+            .into_iter()
+            .map(Slot::Rollout)
+            .chain(services.into_iter().map(Slot::Refresh));
         // A cancelled run starts no further target; the ones under way finish on the cancelled
         // token, as Go's in-flight targets end on its cancelled context.
-        let mut results: Vec<TargetResult> = stream::iter(services)
+        let mut results: Vec<TargetResult> = stream::iter(work)
             .take_while(|_| std::future::ready(!run.options.cancel.is_cancelled()))
-            .map(|service| async move { self.evaluate_target(run, &service, true).await })
+            .map(|slot| async move {
+                match slot {
+                    Slot::Rollout(target) => self.resume_rollout(run, &target).await,
+                    Slot::Refresh(service) => self.evaluate_target(run, &service, true).await,
+                }
+            })
             .buffer_unordered(concurrency(run.job.concurrency))
             .collect()
             .await;
@@ -272,6 +303,16 @@ impl Runner {
                     )
                     .await;
                 apply_line(&applied, &mut line);
+                if track_rollout {
+                    self.follow_rollout(
+                        run,
+                        service,
+                        &evaluation.check.remote_digest,
+                        &applied,
+                        &mut line,
+                    )
+                    .await;
+                }
             }
             Ok(evaluation) => {
                 if let Some(skip) = evaluation_line(&evaluation, &mut line) {
@@ -458,6 +499,7 @@ fn apply_line(applied: &Applied, line: &mut TargetResult) {
         None => (Ok(&applied.result.result), ""),
     };
     let (verdict, detail) = dispatch_line(service_id, answer);
+    line.cut = answer.err().and_then(shutdown_result).map(|(_, how)| how);
     if verdict == RESULT_UPDATED {
         applied.result.new_digest.clone_into(&mut line.new_digest);
     }

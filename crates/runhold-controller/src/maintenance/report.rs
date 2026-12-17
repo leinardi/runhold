@@ -111,6 +111,21 @@ pub struct TargetResult {
     /// dry run, whose `prune` already is the preview.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prune_plan: Option<PruneResult>,
+    /// How the controller's shutdown decided this target, if it did: what makes a run
+    /// `interrupted`. Never stored or served; set only where the shutdown decides a target.
+    #[serde(skip)]
+    pub cut: Option<Cut>,
+}
+
+/// How the controller's shutdown decided a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cut {
+    /// Kept from starting, or from being sent.
+    NotStarted,
+    /// Sent and left without an answer, handed to the next start.
+    HandedOff,
+    /// Dispatched, its rollout's wait ended by the shutdown before the rollout did.
+    WaitCut,
 }
 
 impl TargetResult {
@@ -179,14 +194,21 @@ impl RunSummary {
     }
 }
 
-/// The line a dispatch the controller's shutdown cut off reads as, `None` for any other error.
+/// The line a dispatch the controller's shutdown cut off reads as, and how the shutdown decided
+/// it; `None` for any other error.
 #[must_use]
-pub const fn shutdown_result(error: &crate::dispatcher::DispatchError) -> Option<&'static str> {
+pub const fn shutdown_result(
+    error: &crate::dispatcher::DispatchError,
+) -> Option<(&'static str, Cut)> {
     match error {
         crate::dispatcher::DispatchError::NotSent
-        | crate::dispatcher::DispatchError::NotSentUnreleased { .. } => Some(RESULT_NOT_STARTED),
+        | crate::dispatcher::DispatchError::NotSentUnreleased { .. } => {
+            Some((RESULT_NOT_STARTED, Cut::NotStarted))
+        }
         crate::dispatcher::DispatchError::HandedOff { .. }
-        | crate::dispatcher::DispatchError::Abandoned { .. } => Some(RESULT_UNRESOLVED),
+        | crate::dispatcher::DispatchError::Abandoned { .. } => {
+            Some((RESULT_UNRESOLVED, Cut::HandedOff))
+        }
         crate::dispatcher::DispatchError::AgentTimeout
         | crate::dispatcher::DispatchError::Canceled(_)
         | crate::dispatcher::DispatchError::AgentDisconnected { .. }
