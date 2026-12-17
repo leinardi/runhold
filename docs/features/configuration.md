@@ -59,6 +59,7 @@ maintenance:
     enabled: true
     schedule: "0 4 * * *"
     resume_window: 1h    # how long an interrupted run may still be resumed; 0 turns it off
+    rollout_timeout: 10m # how long one Swarm rollout may hold its slot; must be above 0
   prune:
     enabled: true
     schedule: "30 4 * * 0"
