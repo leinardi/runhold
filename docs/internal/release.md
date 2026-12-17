@@ -292,8 +292,10 @@ being released:
   Both check that each image binary is byte for byte the `dist/` asset built in the job. The
   binaries against a real Docker Engine are `integration.yaml`'s job, not this one: `integration`
   runs `make rust-test-integration`, the black-box suite, on every push to `main` and on the same
-  pull requests as `image`. `ci-result` cannot need a job of another workflow, so `ci-green`
-  reads that push run's job separately ([Required checks](#required-checks)).
+  pull requests as `image`. It builds them in the `dist-local` profile, the release profile without
+  fat LTO and the single codegen unit; only `image` runs the release profile's own binaries.
+  `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's job
+  separately ([Required checks](#required-checks)).
 - **The same build.** CI and the release build the binaries with the same make target, the same
   `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins
   (both workflows pass the same `zig-version` and `cargo-zigbuild-version` to `setup-zigbuild`), and
@@ -566,11 +568,11 @@ adds `contents: write`, `packages: write`, `id-token: write`, `attestations: wri
 **Caches.** The release's Rust build cache is its own (`prefix-key: release`), restored and saved
 only by this workflow, which runs on `main` only, and so is its npm cache (no other job uses
 `setup-node`'s cache). CI's Rust caches (`shared-key: ci`, with the keys `static` for the `image`
-job and `integration` for `integration.yaml`) are saved only on `main`, so no pull request can seed
-a cache the release reads; the web and pre-commit caches pull requests restore are written only
-by the warm-ups, on `main`. A cache only speeds the build: the binaries come from `Cargo.lock` and
-the remapped, pinned toolchain either way, and a recovery checks them by sha256 against what was
-published. No image build uses a layer cache.
+job and `integration-dist-local` for `integration.yaml`) are saved only on `main`, so no pull
+request can seed a cache the release reads; the web and pre-commit caches pull requests restore are
+written only by the warm-ups, on `main`. A cache only speeds the build: the binaries come from
+`Cargo.lock` and the remapped, pinned toolchain either way, and a recovery checks them by sha256
+against what was published. No image build uses a layer cache.
 
 ## One-time setup
 

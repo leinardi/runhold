@@ -80,8 +80,10 @@ docker ps --filter label=runhold.it.envid                     # inspect a kept c
 make sweep-test-leaks                                         # remove every leaked container
 ```
 
-`make rust-test-integration` builds both binaries in release first and runs the harness library's
-own tests (`make rust-test-testenv`, no Docker). A pattern that selects no test fails the run.
+`make rust-test-integration` first builds both binaries in the `dist-local` profile (the release
+profile without fat LTO, so the build is much shorter) and runs the harness library's own tests
+(`make rust-test-testenv`, no Docker). `RUST_INTEGRATION_PROFILE=release` runs the suite on the
+release profile instead. A pattern that selects no test fails the run.
 
 ### Opt-in fixture — an engine that reports `CgroupDriver: none`
 
@@ -98,8 +100,8 @@ RUNHOLD_TEST_REQUIRE_NOCGROUP=1 make rust-test-integration RUN='^TestStats_NoCgr
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `RUNHOLD_TEST_CONTROLLER_BINARY` | `target/release/controller` (make) | The controller under test; required by the suite |
-| `RUNHOLD_TEST_AGENT_BINARY` | `target/release/agent` (make) | The agent under test; required by the suite |
+| `RUNHOLD_TEST_CONTROLLER_BINARY` | `target/dist-local/controller` (make) | The controller under test; required by the suite |
+| `RUNHOLD_TEST_AGENT_BINARY` | `target/dist-local/agent` (make) | The agent under test; required by the suite |
 | `RUNHOLD_TEST_MANAGERS` | `1` | Number of Swarm managers; only `1` is accepted |
 | `RUNHOLD_TEST_WORKERS` | `2` | Number of Swarm workers |
 | `RUNHOLD_TEST_KEEP_ON_FAILURE` | `false` | Keep the cluster alive on test failure, and print its cleanup command |

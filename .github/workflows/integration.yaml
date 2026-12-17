@@ -17,8 +17,9 @@ permissions:
   contents: read
 
 jobs:
-  # The black-box suite (testenv/tests/integration, make rust-test-integration): the release builds
-  # of this commit's controller and agent, run as processes in a DinD cluster.
+  # The black-box suite (testenv/tests/integration, make rust-test-integration): this commit's
+  # controller and agent, optimized without fat LTO (the dist-local profile), run as processes in a
+  # DinD cluster. ci.yaml's image job runs the release profile's binaries.
   #
   # The required check, so it always runs and reports; a pull request that changes only
   # documentation or the web UI skips its steps (scripts/ci-heavy-changes.sh, as ci.yaml's changes
@@ -68,14 +69,15 @@ jobs:
         if: steps.changes.outputs.heavy == 'true'
         run: rustup toolchain install --no-self-update
 
-      # Its own key: the release-profile binaries and testenv's integration feature build other
-      # units than ci.yaml's rust job. Saved only on main.
+      # Its own key: the dist-local binaries and testenv's integration feature build other units than
+      # ci.yaml's rust job. The key names the profile: a hit on another profile's cache would keep
+      # main from saving this one's. Saved only on main.
       - name: Cache the Rust build
         if: steps.changes.outputs.heavy == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci
-          key: integration
+          key: integration-dist-local
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The SPA the controller embeds.
