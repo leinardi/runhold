@@ -45,3 +45,5 @@ pub mod registry;
 pub mod removal;
 pub mod selfid;
 pub mod wire;
+
+// Probe of the CI path filters; never merged.
