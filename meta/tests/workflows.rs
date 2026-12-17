@@ -492,6 +492,7 @@ fn a_dependency_change_is_audited() {
         "deny.toml",
         "deny-shipped-agent.toml",
         "rust-toolchain.toml",
+        ".cargo/config",
         ".cargo/config.toml",
         "web/package.json",
         "web/package-lock.json",

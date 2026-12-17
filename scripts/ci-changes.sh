@@ -21,8 +21,8 @@
 # Decides which of CI's jobs a run needs, as three GITHUB_OUTPUT lines:
 #
 #   heavy  the image builds (ci.yaml's image and compose-tool-pins) and the black-box suite
-#          (integration.yaml's suite). False when a pull request changes nothing but documentation (docs/,
-#          any .md file) or the web UI (web/).
+#          (integration.yaml's suite). False when a pull request changes nothing but documentation
+#          (docs/, any .md file) or the web UI (web/).
 #   code   ci.yaml's rust and web. False when a pull request changes nothing but documentation that
 #          neither job reads: docs/ without docs/design_system/ (web/parity reads the snapshot), and
 #          .md files outside the crates and web/.
@@ -91,7 +91,8 @@ while IFS= read -r -d '' path; do
 	*) code=true ;;
 	esac
 	case "${path}" in
-	Cargo.toml | */Cargo.toml | Cargo.lock | deny*.toml | rust-toolchain.toml | .cargo/config.toml | \
+	Cargo.toml | */Cargo.toml | Cargo.lock | deny*.toml | rust-toolchain.toml | \
+		.cargo/config | .cargo/config.toml | \
 		web/package.json | web/package-lock.json | web/npm-shrinkwrap.json | web/.npmrc | \
 		.npm-audit-exceptions | scripts/npm-audit.mjs | Makefile | .mk/* | scripts/bootstrap-mk-common.sh | \
 		.github/workflows/ci.yaml | scripts/ci-changes.sh) deps=true ;;
