@@ -418,9 +418,17 @@ async fn a_verdict_before_the_settlement_stays_done() {
         1
     );
     assert_eq!(
-        set_rollout_done(&db, "run-1", "service", "web", "failed", "rolled back")
-            .await
-            .expect("the verdict"),
+        set_rollout_done(
+            &db,
+            "run-1",
+            "service",
+            "web",
+            None,
+            "failed",
+            "rolled back"
+        )
+        .await
+        .expect("the verdict"),
         1
     );
     settle(
@@ -445,10 +453,43 @@ async fn a_verdict_before_the_settlement_stays_done() {
     assert_eq!(done.rollout_result.as_deref(), Some("failed"));
     assert_eq!(done.rollout_run_id.as_deref(), Some("run-1"));
     assert_eq!(
-        set_rollout_done(&db, "run-1", "service", "web", "updated", "again")
+        set_rollout_done(&db, "run-1", "service", "web", None, "updated", "again")
             .await
             .expect("a second verdict"),
         0,
         "a done rollout is never decided twice"
+    );
+}
+
+/// A verdict composed from the row as it was read is stored only over that state: a settlement
+/// that moved the row since leaves it for the runner to read again.
+#[tokio::test]
+async fn an_expected_state_guards_the_verdict() {
+    let db = memory().await;
+    leased(&db, "op-1", Some(&arm())).await;
+    settle(
+        &db,
+        "op-1",
+        RolloutSettled::Waiting {
+            floor: Some(9),
+            old_image: None,
+            new_image: None,
+            ambiguous: None,
+        },
+    )
+    .await;
+    let verdict = |expect| set_rollout_done(&db, "run-1", "service", "web", expect, "failed", "x");
+    assert_eq!(verdict(Some(ROLLOUT_ARMED)).await.expect("the guard"), 0);
+    assert_eq!(
+        state_of(&db, "run-1", "web").await.rollout_state,
+        ROLLOUT_WAITING
+    );
+    assert_eq!(
+        verdict(Some(ROLLOUT_WAITING)).await.expect("the verdict"),
+        1
+    );
+    assert_eq!(
+        state_of(&db, "run-1", "web").await.rollout_state,
+        ROLLOUT_DONE
     );
 }

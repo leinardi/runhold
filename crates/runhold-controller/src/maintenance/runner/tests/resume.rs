@@ -665,6 +665,7 @@ async fn a_reopened_run_reports_the_verdicts_it_recorded() {
             child,
             "service",
             "svc-a",
+            None,
             "failed",
             "the rollout rolled back"
         )

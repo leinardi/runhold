@@ -250,8 +250,8 @@ impl Runner {
             .await
         {
             Waited::Over(verdict) => {
-                let verdict = self
-                    .record_verdict(run, &service.service_id, &dispatch, &verdict)
+                let (verdict, _) = self
+                    .record_verdict(run, &service.service_id, &dispatch, &verdict, None)
                     .await;
                 conclude(line, verdict);
             }
@@ -270,9 +270,8 @@ impl Runner {
         let mut line = resumed_line(target, &dispatch);
         match Box::pin(self.wait_for_rollout(run, &target.target_id, tracked)).await {
             Waited::Over(verdict) => {
-                let dispatch = self.settled_dispatch(run, target, dispatch).await;
                 let verdict = self
-                    .record_verdict(run, &target.target_id, &dispatch, &verdict)
+                    .record_resumed_verdict(run, target, dispatch, &verdict)
                     .await;
                 conclude(&mut line, verdict);
             }
@@ -281,29 +280,53 @@ impl Runner {
         line
     }
 
-    /// How `target`'s dispatch reads now: an armed row a settlement moved to waiting during the
-    /// wait (the startup reconciliation's retry, or a sweep) carries what was settled, which
-    /// replaces the unknown outcome the wait began with. Otherwise `dispatch` stands.
-    async fn settled_dispatch(
+    /// The line `verdict` gives a resumed rollout, composed from the row as it stands when the
+    /// rollout ends and stored only over that same state: a settlement of an armed row (the
+    /// reconciliation's retry, or a sweep) can move it during the wait, and what it settled then
+    /// decides the line in place of the unknown outcome the wait began with. A row that cannot be
+    /// read keeps `dispatch`.
+    async fn record_resumed_verdict(
         &self,
         run: &ActiveRun<'_>,
         target: &Target,
-        dispatch: Dispatched,
-    ) -> Dispatched {
-        if target.rollout_state != ops_workset::ROLLOUT_ARMED {
-            return dispatch;
-        }
-        match ops_workset::get_target(&self.inner.db, run.run_id, SERVICE, &target.target_id).await
-        {
-            Ok(Some(row)) if row.rollout_state == ops_workset::ROLLOUT_WAITING => {
-                tracked_row(&row).dispatch
+        mut dispatch: Dispatched,
+        verdict: &Verdict,
+    ) -> (String, String) {
+        let mut expect = target.rollout_state.clone();
+        // A settlement moves an armed row once, so a second reading is the last that can differ.
+        for _ in 0..2 {
+            let reread = {
+                let db = self.inner.db.clone();
+                let (run_id, service_id) = (run.run_id.to_owned(), target.target_id.clone());
+                self.bounded(run, async move {
+                    ops_workset::get_target(&db, &run_id, SERVICE, &service_id).await
+                })
+                .await
+            };
+            match reread {
+                Ok(Some(row))
+                    if matches!(
+                        row.rollout_state.as_str(),
+                        ops_workset::ROLLOUT_ARMED | ops_workset::ROLLOUT_WAITING
+                    ) =>
+                {
+                    dispatch = tracked_row(&row).dispatch;
+                    expect = row.rollout_state;
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(run_id = run.run_id, service_id = target.target_id, err = %error, "reread a rollout's settlement");
+                }
             }
-            Ok(_) => dispatch,
-            Err(error) => {
-                tracing::warn!(run_id = run.run_id, service_id = target.target_id, err = %error, "reread a rollout's settlement");
-                dispatch
+            let (line, recorded) = self
+                .record_verdict(run, &target.target_id, &dispatch, verdict, Some(&expect))
+                .await;
+            // Nothing matched: a settlement moved the row since it was read; read it again.
+            if !matches!(recorded, Ok(0)) {
+                return line;
             }
         }
+        rollout_line(&dispatch, verdict)
     }
 
     /// Reads `service_id`'s row until [`rollout_step`] says the rollout is over, the timeout
@@ -411,41 +434,61 @@ impl Runner {
     }
 
     /// The line `verdict` gives the refresh, recorded on the workset so its slot is not waited on
-    /// again. The detail carries the update state Docker reported, so it is redacted before it is
-    /// stored or reported.
+    /// again, with how many rows the write moved. The detail carries the update state Docker
+    /// reported, so it is redacted before it is stored or reported. With `expect`, only a row
+    /// still in that state is written.
     async fn record_verdict(
         &self,
         run: &ActiveRun<'_>,
         service_id: &str,
         dispatch: &Dispatched,
         verdict: &Verdict,
-    ) -> (String, String) {
+        expect: Option<&str>,
+    ) -> ((String, String), Result<u64, String>) {
         let (result, detail) = rollout_line(dispatch, verdict);
         let detail = runhold_protocol::redact::credentials(&detail);
-        // Spawned, as the wait's reads are, so a write already under way finishes on its
-        // connection; and awaited only until the run's stop or the shutdown's cutoff, so a busy
-        // pool does not hold the slot past the rollout's end. A verdict left unrecorded keeps
-        // the row waiting, for a resumed run to judge again.
-        let write = {
+        // A verdict left unrecorded keeps the row waiting, for a resumed run to judge again.
+        let recorded = {
             let db = self.inner.db.clone();
             let (run_id, service_id) = (run.run_id.to_owned(), service_id.to_owned());
             let (result, detail) = (result.clone(), detail.clone());
-            tokio::spawn(async move {
-                ops_workset::set_rollout_done(&db, &run_id, SERVICE, &service_id, &result, &detail)
-                    .await
+            let expect = expect.map(str::to_owned);
+            self.bounded(run, async move {
+                ops_workset::set_rollout_done(
+                    &db,
+                    &run_id,
+                    SERVICE,
+                    &service_id,
+                    expect.as_deref(),
+                    &result,
+                    &detail,
+                )
+                .await
             })
+            .await
         };
-        let recorded = tokio::select! {
-            written = write => match written {
-                Ok(recorded) => recorded.map(drop).map_err(|error| error.to_string()),
+        if let Err(error) = &recorded {
+            tracing::warn!(run_id = run.run_id, service_id, err = %error, "record a rollout's verdict");
+        }
+        ((result, detail), recorded)
+    }
+
+    /// `query`'s answer, run on its own task so one already under way finishes on its
+    /// connection, and awaited only until the run's stop or the shutdown's cutoff: a busy pool
+    /// does not hold the slot past the rollout's end.
+    async fn bounded<T: Send + 'static>(
+        &self,
+        run: &ActiveRun<'_>,
+        query: impl Future<Output = Result<T, sqlx::Error>> + Send + 'static,
+    ) -> Result<T, String> {
+        let task = tokio::spawn(query);
+        tokio::select! {
+            answered = task => match answered {
+                Ok(answer) => answer.map_err(|error| error.to_string()),
                 Err(error) => Err(error.to_string()),
             },
             () = run.options.cancel.cancelled() => Err("the run stopped first".to_owned()),
             () = self.cut() => Err("the shutdown's cutoff came first".to_owned()),
-        };
-        if let Err(error) = recorded {
-            tracing::warn!(run_id = run.run_id, service_id, err = %error, "record a rollout's verdict");
         }
-        (result, detail)
     }
 }

@@ -474,7 +474,9 @@ pub async fn set_rollout_foreign(
 
 /// Records a tracked rollout's verdict as the line `run_id` gave it, in one update, so it is never
 /// waited on again. Keyed and guarded as [`set_rollout_foreign`]: a verdict recorded before the
-/// dispatcher's settlement still counts, since the settlement only moves an armed row.
+/// dispatcher's settlement still counts, since the settlement only moves an armed row. With
+/// `expect`, only a row still in that state moves: a line composed from the row as it was read is
+/// not stored over a settlement that moved it since.
 ///
 /// # Errors
 ///
@@ -484,6 +486,7 @@ pub async fn set_rollout_done(
     run_id: &str,
     target_type: &str,
     target_id: &str,
+    expect: Option<&str>,
     result: &str,
     detail: &str,
 ) -> Result<u64, sqlx::Error> {
@@ -492,13 +495,16 @@ pub async fn set_rollout_done(
          SET rollout_state = 'done', rollout_result = ?, rollout_detail = ?, rollout_run_id = ?
          WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)
            AND target_type = ? AND target_id = ?
-           AND rollout_state IN ('armed', 'waiting')",
+           AND rollout_state IN ('armed', 'waiting')
+           AND (? IS NULL OR rollout_state = ?)",
         result,
         detail,
         run_id,
         run_id,
         target_type,
         target_id,
+        expect,
+        expect,
     )
     .execute(db)
     .await?;
