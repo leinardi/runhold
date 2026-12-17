@@ -17,20 +17,14 @@ permissions:
   contents: read
 
 jobs:
-  # The black-box suite (testenv/tests/integration, make rust-test-integration): this commit's
-  # controller and agent, optimized without fat LTO (the dist-local profile), run as processes in a
-  # DinD cluster. ci.yaml's image job runs the release profile's binaries.
-  #
-  # The required check, so it always runs and reports; a pull request that changes only
-  # documentation or the web UI skips its steps (scripts/ci-changes.sh, as ci.yaml's changes
-  # job). A push to main always runs the suite: the release gates on this job of that push.
-  integration:
+  # Decides whether this run needs the suite, as ci.yaml's changes job does for its jobs
+  # (scripts/ci-changes.sh): a pull request that changes only documentation or the web UI does not. A
+  # push to main always does: the release gates on the integration job of that push.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      # What dtolnay/rust-toolchain exported to every later step of the job.
-      CARGO_INCREMENTAL: "0"
-      CARGO_TERM_COLOR: always
+    timeout-minutes: 5
+    outputs:
+      heavy: ${{ steps.changes.outputs.heavy }}
 
     steps:
       # The full history: the script diffs the event's own base and head commits.
@@ -50,37 +44,83 @@ jobs:
           set -euo pipefail
           scripts/ci-changes.sh "${EVENT}" "${BASE_SHA}" "${HEAD_SHA}" | tee -a "${GITHUB_OUTPUT}"
 
-      - name: Skip the suite
-        if: steps.changes.outputs.heavy != 'true'
-        run: echo "::notice title=Integration suite skipped::This pull request changes only documentation or the web UI."
+  # The black-box suite (testenv/tests/integration, make rust-test-integration): this commit's
+  # controller and agent, optimized without fat LTO (the dist-local profile), run as processes in a
+  # DinD cluster. ci.yaml's image job runs the release profile's binaries.
+  #
+  # Each job runs one shard of the tests (testenv/src/shard.rs) on a cluster of its own. The shard is
+  # the job's place in the matrix, so however many the matrix lists, together they are the suite.
+  suite:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      # One shard's failure must not hide the other's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      # What dtolnay/rust-toolchain exported to every later step of the job.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # rust-toolchain.toml names the release, the components and the targets.
       - name: Set up Rust
-        if: steps.changes.outputs.heavy == 'true'
         run: rustup toolchain install --no-self-update
 
-      # Its own key: the dist-local binaries and testenv's integration feature build other units than
-      # ci.yaml's rust job. The key names the profile: a hit on another profile's cache would keep
-      # main from saving this one's. Saved only on main.
+      # A cache of its own: the dist-local binaries and testenv's integration feature build other units
+      # than ci.yaml's rust job. shared-key is the whole key (rust-cache reads no key beside it) and
+      # names the profile: a hit on another profile's cache would keep main from saving this one's.
+      # Every shard builds the same, so the first saves it, on main only.
       - name: Cache the Rust build
-        if: steps.changes.outputs.heavy == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ci
-          key: integration-dist-local
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: ci-integration-dist-local
+          save-if: ${{ github.ref == 'refs/heads/main' && strategy.job-index == 0 }}
 
       # The SPA the controller embeds.
       - name: Set up Node
-        if: steps.changes.outputs.heavy == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
 
       - name: Build the web UI
-        if: steps.changes.outputs.heavy == 'true'
         run: make web-build
 
-      - name: Run the integration suite
-        if: steps.changes.outputs.heavy == 'true'
-        run: make rust-test-integration
+      - name: Run this job's shard of the integration suite
+        env:
+          JOB_INDEX: ${{ strategy.job-index }}
+          JOB_TOTAL: ${{ strategy.job-total }}
+        run: |
+          set -euo pipefail
+          make rust-test-integration RUNHOLD_TEST_SHARD="$((JOB_INDEX + 1))/${JOB_TOTAL}"
+
+  # The required check beside ci.yaml's ci-result, and what the release reads: it always runs, and
+  # passes only when every shard passed or the changes job said this run does not need the suite
+  # (scripts/ci-result.sh).
+  integration:
+    if: always()
+    needs:
+      - changes
+      - suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the suite
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: scripts/ci-result.sh

@@ -21,7 +21,7 @@
 # Decides which of CI's jobs a run needs, as three GITHUB_OUTPUT lines:
 #
 #   heavy  the image builds (ci.yaml's image and compose-tool-pins) and the black-box suite
-#          (integration.yaml). False when a pull request changes nothing but documentation (docs/,
+#          (integration.yaml's suite). False when a pull request changes nothing but documentation (docs/,
 #          any .md file) or the web UI (web/).
 #   code   ci.yaml's rust and web. False when a pull request changes nothing but documentation that
 #          neither job reads: docs/ without docs/design_system/ (web/parity reads the snapshot), and

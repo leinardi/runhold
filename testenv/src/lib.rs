@@ -45,6 +45,8 @@ pub mod manifest;
 #[cfg(feature = "integration")]
 pub mod registry;
 #[cfg(feature = "integration")]
+pub mod shard;
+#[cfg(feature = "integration")]
 pub mod stream;
 #[cfg(feature = "integration")]
 pub mod wait;

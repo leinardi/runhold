@@ -111,11 +111,12 @@ RUNHOLD_TEST_REQUIRE_NOCGROUP=1 make rust-test-integration RUN='^TestStats_NoCgr
 | `RUNHOLD_TEST_REQUIRE_NOCGROUP` | unset | `1` fails `TestStats_NoCgroupAccounting` when its fixture cannot run, instead of skipping it |
 | `RUNHOLD_TEST_IDENTITY_ONLY` | unset | `true` ends the run after the identity check |
 | `RUNHOLD_TEST_EXPECT_MANIFEST` | unset | A file of test names: the run fails unless exactly those tests ran and passed |
+| `RUNHOLD_TEST_SHARD` | unset | `<k>/<n>`: run the kth of n parts of the selected tests, which together are all of them |
 
 ### CI strategy
 
-- **Pull requests**: the DinD suite runs on `ubuntu-latest` (`integration.yaml`'s `integration`
-  job).
+- **Pull requests**: the DinD suite runs on `ubuntu-latest`, in two shards side by side
+  (`integration.yaml`'s `suite` jobs). The `integration` job passes only when both do.
 - **Local development**: `make rust-test-integration`, filtered with `RUN` while iterating.
 
 ## Frontend Tests

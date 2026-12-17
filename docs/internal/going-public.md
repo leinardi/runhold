@@ -162,7 +162,7 @@ The workflows after the cutover (M7), by name, file and jobs:
 | Workflow | File | Jobs |
 | --- | --- | --- |
 | `CI` | `ci.yaml` | `pre-commit-all`, the reviewdog jobs (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`), `conventional-commits`, `repo-gates`, `rust`, `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web`, `audit` and `ci-result` |
-| `Integration tests` | `integration.yaml` | `integration` (the black-box suite, `make rust-test-integration`) |
+| `Integration tests` | `integration.yaml` | `changes`, `suite` (the black-box suite, `make rust-test-integration`, in shards) and `integration` (its verdict) |
 | `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit` and `release`, dispatch-only |
 | `Scheduled scan` | `scheduled-scan.yaml` | `image` and `dependencies`, dispatch-only while private |
 | `Web checks` | `web.yaml` | `web`, a reusable workflow that `ci.yaml` and the web warm-up call |

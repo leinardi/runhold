@@ -143,8 +143,9 @@ The run has four jobs:
 2. **`ci-green`**, after `guard`: `require-ci-green` on the commit, twice. CI's run for the
    push of this exact commit to `main` (`.github/workflows/ci.yaml`, its `ci-result` job) must have
    concluded `success`, and so must the integration workflow's run for the same push
-   (`.github/workflows/integration.yaml`), its `integration` job (the black-box suite). This
-   replaces the release-time lint, tests and full image tests ([What CI proves](#what-ci-proves)).
+   (`.github/workflows/integration.yaml`), its `integration` job (the black-box suite's verdict).
+   This replaces the release-time lint, tests and full image tests ([What CI
+   proves](#what-ci-proves)).
 3. **`audit`**, alongside the two: `make audit-deps` (`npm audit` of `web/` and
    cargo-deny over the Rust workspace), because advisories are published every day. It needs
    nothing and nothing needs it, so it runs while the release job builds: the release job waits for
@@ -273,10 +274,9 @@ being released:
   [scheduled scan](#scheduled-scan) audits `main` every day.
 - **The packaging was tested on that commit.** The `image` job runs on every push to `main`, and on
   every pull request except one that changes only documentation or the web UI
-  ([Path filters](#path-filters)). It builds the SPA and the static binaries with
+  ([Path filters](#path-filters)), once per platform. It builds the SPA and the static binaries with
   `make rust-release-dist`, which runs the release's own `rust-release-binaries`, then each
-  image's `prebuilt` target from them, for both platforms (`make image-build-test`, through
-  `scripts/image-test.sh`):
+  image's `prebuilt` target from them (`make image-build-test`, through `scripts/image-test.sh`):
   - **linux/amd64, the full tier** (`IMAGE_TEST_TIER=full`): the smoke tier's checks; the binary is
     a static ELF of the platform's machine, `0755 root:root`; the image config (user, volumes,
     entrypoint, ports, health check, labels) is the one its Dockerfile writes; a refused command
@@ -293,12 +293,12 @@ being released:
     image config.
 
   Both check that each image binary is byte for byte the `dist/` asset built in the job. The
-  binaries against a real Docker Engine are `integration.yaml`'s job, not this one: `integration`
-  runs `make rust-test-integration`, the black-box suite, on every push to `main` and on the same
-  pull requests as `image`. It builds them in the `dist-local` profile, the release profile without
-  fat LTO and the single codegen unit; only `image` runs the release profile's own binaries.
-  `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's job
-  separately ([Required checks](#required-checks)).
+  binaries against a real Docker Engine are `integration.yaml`'s job, not this one: its `suite` jobs
+  run `make rust-test-integration`, the black-box suite, in two shards, on every push to `main` and
+  on the same pull requests as `image`. They build them in the `dist-local` profile, the release
+  profile without fat LTO and the single codegen unit; only `image` runs the release profile's own
+  binaries. `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's
+  job separately ([Required checks](#required-checks)).
 - **The same build.** CI and the release build the binaries with the same make target, the same
   `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins
   (both workflows pass the same `zig-version` and `cargo-zigbuild-version` to `setup-zigbuild`), and
@@ -572,12 +572,12 @@ adds `contents: write`, `packages: write`, `id-token: write`, `attestations: wri
 
 **Caches.** The release's Rust build cache is its own (`prefix-key: release`), restored and saved
 only by this workflow, which runs on `main` only, and so is its npm cache (no other job uses
-`setup-node`'s cache). CI's Rust caches (`shared-key: ci`, with the keys `static` for the `image`
-job and `integration-dist-local` for `integration.yaml`) are saved only on `main`, so no pull
-request can seed a cache the release reads; the web and pre-commit caches pull requests restore are
-written only by the warm-ups, on `main`. A cache only speeds the build: the binaries come from
-`Cargo.lock` and the remapped, pinned toolchain either way, and a recovery checks them by sha256
-against what was published. No image build uses a layer cache.
+`setup-node`'s cache). CI's Rust caches (the `shared-key`s `ci` for the `rust` job,
+`ci-static-<arch>` for `image` and `ci-integration-dist-local` for `integration.yaml`) are saved
+only on `main`, so no pull request can seed a cache the release reads; the web and pre-commit caches
+pull requests restore are written only by the warm-ups, on `main`. A cache only speeds the build: the
+binaries come from `Cargo.lock` and the remapped, pinned toolchain either way, and a recovery checks
+them by sha256 against what was published. No image build uses a layer cache.
 
 ## One-time setup
 
@@ -637,16 +637,16 @@ for `integration.yaml`:
 
 | A pull request that changes only | Skips |
 | --- | --- |
-| documentation (`docs/`, any `.md` file) or the web UI (`web/`) | `image`, `compose-tool-pins` and the steps of `integration` |
+| documentation (`docs/`, any `.md` file) or the web UI (`web/`) | `image`, `compose-tool-pins` and `integration.yaml`'s `suite` |
 | documentation, but nothing in `docs/design_system/`, the crates or `web/` | `rust` and `web` too |
 | anything but the dependencies and what audits them | `audit` |
 
 The script diffs the event's own base and head commits, so a rerun judges the revision it tests.
 Anything it cannot judge (an unknown commit, an empty diff) runs everything. The filter is inside
 the workflows, never on their triggers, so `ci-result` and `integration` still report: `ci-result`
-accepts exactly the skips the `changes` job asked for, and `integration` succeeds with its steps
-skipped. A push to `main` runs every job but `audit` and the pull-request-only ones, since the
-release gates on that push's runs and audits the dependencies itself.
+and `integration` accept exactly the skips their `changes` job asked for. A push to `main` runs
+every job but `audit` and the pull-request-only ones, since the release gates on that push's runs
+and audits the dependencies itself.
 
 The release does not depend on the rule: it reads `ci-result` of the commit's `ci.yaml` push run
 and the `integration` job of its `integration.yaml` push run itself (`require-ci-green`, once for

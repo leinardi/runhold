@@ -37,7 +37,9 @@
 //! `RUNHOLD_TEST_IDENTITY_ONLY=true` the run ends after the identity check, printing `identity
 //! only`, before the sweep or the cluster. With `RUNHOLD_TEST_EXPECT_MANIFEST=<file>` the
 //! selection must be exactly the manifest's tests, checked before the cluster comes up, and the
-//! run fails unless each of them ran and passed and no other test ran.
+//! run fails unless each of them ran and passed and no other test ran. With
+//! `RUNHOLD_TEST_SHARD=<k>/<n>` the run takes the kth of n parts of the selection (`testenv::shard`),
+//! for a CI that runs the parts side by side; neither of the other two modes takes a shard.
 
 mod agent_health;
 mod auth;
@@ -90,6 +92,7 @@ use std::time::Duration;
 use testenv::identity;
 use testenv::launcher::Binaries;
 use testenv::manifest::{IDENTITY_ONLY_LINE, Mode, run_recorded};
+use testenv::shard::Shard;
 use testenv::wait::go_duration;
 use testenv::{Spec, cleanup_command, spec_from_env, up};
 use testenv_core::run_filter::RunFilter;
@@ -412,11 +415,39 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let tests = match shard_of(&runner, &mode, tests) {
+        Ok(tests) => tests,
+        Err(message) => {
+            runner.say(&message);
+            return ExitCode::FAILURE;
+        }
+    };
     let runtime = match runner.runtime() {
         Ok(runtime) => runtime,
         Err(code) => return ExitCode::from(code),
     };
     runtime.block_on(run_suite(&runner, filter, &tests, &mode))
+}
+
+/// The shard of the selected `tests` the environment names, or all of them without one.
+fn shard_of<'tests>(
+    runner: &Runner,
+    mode: &Mode,
+    tests: Vec<&'tests Test>,
+) -> Result<Vec<&'tests Test>, String> {
+    // Lossy, as in run_mode.
+    let getenv =
+        |key: &str| std::env::var_os(key).map(|value| value.to_string_lossy().into_owned());
+    let Some(shard) = Shard::from_env(getenv, mode).map_err(|error| error.to_string())? else {
+        return Ok(tests);
+    };
+    let part = shard.select(&tests).map_err(|error| error.to_string())?;
+    runner.say(&format!(
+        "shard {shard}: {} of the {} selected tests",
+        part.len(),
+        tests.len()
+    ));
+    Ok(part)
 }
 
 /// The run mode from the environment, checked against the selection: identity only takes no
