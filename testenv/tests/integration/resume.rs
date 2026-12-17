@@ -244,8 +244,8 @@ async fn resume_after(
     check_confirmed(test, &api, &root, &first.service_id, want).await
 }
 
-/// The run resumed from `root` completed, refreshed `second` to its new digest, and left
-/// `first_id`, already confirmed, alone.
+/// The run resumed from `root` completed, refreshed `second` to its new digest, and waited out the
+/// rollout of `first_id`, already confirmed, without refreshing it again.
 async fn check_resumed(
     test: &TestHandle,
     api: &Api,
@@ -270,10 +270,13 @@ async fn check_resumed(
             "resumed line for the second service {other:?}, want updated"
         )),
     }
-    if let Some(target) = line(first_id) {
-        test.error(format!(
-            "the resumed run touched the confirmed service again: {target}"
-        ));
+    // The confirmed refresh is not sent again (`check_confirmed` counts its one audit row), but
+    // its rollout still held a slot: the resumed run waited it out and reports how it ended.
+    match line(first_id) {
+        Some(target) if target["result"] == "updated" => {}
+        other => test.error(format!(
+            "resumed line for the confirmed service {other:?}, want its rollout updated"
+        )),
     }
     eventually(
         test,
