@@ -116,7 +116,9 @@ RUNHOLD_TEST_REQUIRE_NOCGROUP=1 make rust-test-integration RUN='^TestStats_NoCgr
 ### CI strategy
 
 - **Pull requests**: the DinD suite runs on `ubuntu-latest`, in two shards side by side
-  (`integration.yaml`'s `suite` jobs). The `integration` job passes only when both do.
+  (`integration.yaml`'s `suite` jobs). The `integration` job passes when both do, or when the pull
+  request changes only documentation or the web UI and so skips them
+  ([path filters](../../internal/release.md#path-filters)).
 - **Local development**: `make rust-test-integration`, filtered with `RUN` while iterating.
 
 ## Frontend Tests
