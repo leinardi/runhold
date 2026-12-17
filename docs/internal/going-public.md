@@ -163,7 +163,7 @@ The workflows after the cutover (M7), by name, file and jobs:
 | --- | --- | --- |
 | `CI` | `ci.yaml` | `pre-commit-all`, the reviewdog jobs (`actionlint`, `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`), `conventional-commits`, `repo-gates`, `rust`, `credentials`, `image`, `compose-tool-pins`, `pinned-bases`, `web`, `audit` and `ci-result` |
 | `Integration tests` | `integration.yaml` | `changes`, `suite` (the black-box suite, `make rust-test-integration`, in shards) and `integration` (its verdict) |
-| `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit` and `release`, dispatch-only |
+| `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit`, `build` and `release`, dispatch-only |
 | `Scheduled scan` | `scheduled-scan.yaml` | `image` and `dependencies`, dispatch-only while private |
 | `Web checks` | `web.yaml` | `web`, a reusable workflow that `ci.yaml` and the web warm-up call |
 | `Web Cache Warm-up` | `web-cache-warmup.yaml` | `web` and `prune` |
@@ -194,9 +194,9 @@ which needs every other `CI` job, and `integration.yaml`'s `integration` job.
 The release flow has only been rehearsed, with `make release-rehearsal` between local registries.
 The steps that rehearsal records as **unverified** first run for real once the repository is public
 and CI is on: GitHub's attestations (`attest-build-provenance` and `gh attestation verify`, which
-need the Actions OIDC token), keyless cosign signing under the release workflow's identity, the
-push of the Git tag to `origin` and the remote tag lookups, GHCR's answers, and the release job's
-toolchain record and recover, binary attestations, release assets and pointers.
+need the Actions OIDC token), keyless cosign signing under the release workflow's identity, the push
+of the Git tag to `origin` and the remote tag lookups, GHCR's answers, the `build` job's toolchain
+record and recover, and the release job's binary attestations, release assets and pointers.
 
 - [x] Do [release.md's one-time setup](release.md#one-time-setup): the `release` environment,
       the `DHI_TOKEN` secrets (repository and Dependabot), the removal of the stale

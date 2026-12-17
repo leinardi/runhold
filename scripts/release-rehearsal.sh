@@ -250,6 +250,7 @@ expect_exit 3 "order: copy before mode is refused" copy controller
 step mode
 mode_is fresh
 record "r1 mode" "passed (fresh)"
+step match
 expect_exit 3 "order: scan before build is refused" scan
 expect_exit 3 "order: git-tag before build and scan is refused" git-tag
 step build
@@ -291,6 +292,9 @@ mode_is publish
   fail "r2 plan" "the plan is not: controller reused, both agents new"
 record "r2 (fresh runner: new source registry, new builder, new ledger) mode" "passed (publish: the controller reused after its signature verified, both agents new)"
 expect_exit 3 "order: a reused image is never rebuilt" build controller
+expect_exit 3 "order: git-tag before the reused images are held to dist/ is refused" git-tag
+step match
+record "r2 the reused controller runs the dist/ binary on every platform" passed
 step build
 [[ -z "$(built_digest controller)" ]] || fail "r2 build" "the controller was rebuilt"
 step scan
@@ -315,6 +319,16 @@ runner r3 "${DST1_PORT}" "${work}/remote1"
 step mode
 mode_is reuse
 expect_exit 3 "order: nothing is built in reuse mode" build
+expect_exit 3 "order: final before the reused images are held to dist/ is refused" final
+mkdir "${work}/other-dist"
+for asset in controller agent; do
+  for arch in amd64 arm64; do
+    echo "another build" >"${work}/other-dist/${asset}-linux-${arch}"
+  done
+done
+RELEASE_DIST="${work}/other-dist" expect_exit 4 "stop: a rebuilt asset that is not the binary of a reused image" match
+step match
+record "r3 every reused image runs the dist/ binaries" passed
 record "r3 mode" "passed (reuse: every image verified by its signature, nothing to build)"
 end_runner r3
 
@@ -403,7 +417,8 @@ record "GitHub's attest-build-provenance and gh attestation verify" "unverified 
 record "keyless cosign signing and verification (the release's identity)" "unverified (GitHub OIDC; rehearsed with a throwaway key, no transparency log)"
 record "the push of the Git tag to origin and the remote tag lookups" "unverified (rehearsed with a marker directory)"
 record "GHCR's answers (absent tags and repositories, authentication)" "unverified (rehearsed on registry:3.1.2)"
-record "the release's toolchain record and recover, binary attestations, release assets and pointers" "unverified (release.yaml only)"
+record "the build job's binaries and toolchain record, and how the release job takes them over" "unverified (release.yaml only; meta/tests/release.rs runs the steps that choose and assemble them)"
+record "the release's toolchain recover, binary attestations, release assets and pointers" "unverified (release.yaml only)"
 
 echo
 echo "rehearsal: summary"

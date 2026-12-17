@@ -134,7 +134,7 @@ deletion, no bypass), managed in [gh-leinardi-iac](https://github.com/leinardi/g
 nobody can remove. So everything that can fail happens before the tag exists, and everything after
 it can be finished by a re-run on the tagged commit.
 
-The run has four jobs:
+The run has five jobs:
 
 1. **`guard`**: refuse anything but `main`, failing rather than skipping when `github.ref` is not
    `refs/heads/main`; then resolve the version, as in [Versioning](#versioning), and read the stamps
@@ -148,13 +148,22 @@ The run has four jobs:
    proves](#what-ci-proves)).
 3. **`audit`**, alongside the two: `make audit-deps` (`npm audit` of `web/` and
    cargo-deny over the Rust workspace), because advisories are published every day. It needs
-   nothing and nothing needs it, so it runs while the release job builds: the release job waits for
-   it (`require-job-success`) only right before its first step that publishes anything, and stops
-   unless it passed in the same run attempt.
-4. **`release`**, after `guard` and `ci-green`, in the `release` environment. It checks the
-   Dockerfile pins (`check-pinned-bases` over `deployments/docker/*.Dockerfile`, as CI does),
-   sets up the pinned Rust and the Node line (on a recovery, the releases the tag records, through
-   `toolchain-recover`), starts the job-local registry, and then **decides the mode**
+   nothing and nothing needs it, so it runs while the `build` job builds: the release job waits for
+   it (`require-job-success`) only right before its last look at the remote's tags, ahead of its
+   first step that publishes anything, and stops unless it passed in the same run attempt.
+4. **`build`**, after `guard` and `ci-green`: the web UI and the four release binaries, with
+   `make rust-release-binaries`, the make target CI builds them with, the pinned Rust and the Node
+   line (on a recovery, the releases the tag records, through `toolchain-recover`). A build runs
+   the dependencies' build scripts, procedural macros and npm packages, so this job can only read
+   the contents: no write permission, no OIDC token, no secret, no registry login and not the
+   `release` environment. It hands the binaries to the release job as the workflow artifact
+   `release-binaries-<version>-<attempt>`, and their sha256s and the toolchains it built with
+   (`toolchain-record`) as job outputs. The toolchains are recorded here because the Node line
+   resolves to the newest patch the runner has, which another job's runner may not share.
+5. **`release`**, after `build`, in the `release` environment: the only job that can write, which
+   compiles nothing (`meta/tests/release.rs` refuses a build step in it and in the script it runs).
+   It checks the Dockerfile pins (`check-pinned-bases` over `deployments/docker/*.Dockerfile`, as
+   CI does), starts the job-local registry, and then **decides the mode**
    (`scripts/release-images.sh mode`) from the Git tag on the remote and each image's `:<version>`
    on GHCR, and nothing else, since nothing else survives a runner. Only "not found" (the registry
    answering `manifest unknown` or `name unknown`) counts as absent: an authentication or network
@@ -173,20 +182,25 @@ The run has four jobs:
    is reused by digest, one that is absent is published. A run can fail between two images, and the
    re-run finishes the others. A stop exits 4 with nothing pushed and no tag touched.
 
-   A new tag is then created **locally only**, annotated with the exact toolchains the binaries are
-   built with (see [Reproducible binaries](#reproducible-binaries)).
+   A tag that `guard` did not see yet, such as one pushed by hand during the build, stops the run
+   too: the `build` job did not use the toolchains it records. "Re-run all jobs" then sees it.
+
+   A fresh release takes all four binaries from the `build` job, and a recovery only the ones that
+   are not published ([Recovering a failed publish](#recovering-a-failed-publish)). A new tag is
+   then created **locally only**, annotated with the exact toolchains the `build` job recorded (see
+   [Reproducible binaries](#reproducible-binaries)).
 
 A **fresh** release then runs these steps. They are numbered because the other modes are defined by
 them, and each packaging step is a subcommand of `scripts/release-images.sh`, which records itself
 in a ledger and refuses (exit 3, nothing pushed) to run before the step it needs, so a reordered
 workflow cannot break the order:
 
-1. **Build the binaries once**, with `make rust-release-binaries`, the make target CI builds them
-   with (it runs `make web-build` first, for the SPA the controller embeds), then
-   `make rust-release-checksums` over all four. The Rust build cache is the release's own
-   (`prefix-key: release`), written only by this workflow.
-2. Start a registry inside the job (`registry:3.1.2`, pinned by digest), and give Buildx the host
-   network, so it can push there.
+1. **Take the binaries the `build` job built once** (`make rust-release-binaries` runs
+   `make web-build` first, for the SPA the controller embeds). Each must have the sha256 that job
+   recorded. `checksums.txt` is written over all four with `sha256sum`: the release job runs no
+   make.
+2. Give Buildx the host network, so it can push to the registry inside the job (`registry:3.1.2`,
+   pinned by digest).
 3. **Build each image once** (`build`): the Dockerfile's `prebuilt` target, for both platforms,
    with `dist/` as the `dist` build context, so the image binary is the release asset. Each index is
    pushed by digest to the local registry, with the SBOM and `mode=max` provenance, every layer
@@ -201,7 +215,7 @@ workflow cannot break the order:
    build argument fails here, before the tag. Then Trivy scans each one (see
    [The scan gate](#the-scan-gate)).
 5. **Require the audit**: the release job waits for `audit` to have passed in this run attempt,
-   right before its first step that publishes anything.
+   right before the next one, the first that publishes anything.
 6. **Push the Git tag** (`git-tag`), the point of no return. First the highest released version is
    read again from the remote, because a tag can arrive from outside the workflow while it builds: a
    fresh release that is no longer the highest fails with nothing pushed. Then the tag and every
@@ -239,11 +253,12 @@ The toolchains are the one gap. Rust is exact (`rust-toolchain.toml` names `1.98
 is built with the newest patch of the Node 24 line on the day the job runs, so a recovery a week
 later could embed different bytes. The tag message therefore records the exact versions, written by
 [`toolchain-record`](https://github.com/leinardi/gh-composite-actions/tree/main/toolchain-record)
-(`toolchains: rust,node`), and a recovery switches to them before building with
+(`toolchains: rust,node`) in the `build` job, and a recovery switches to them there, before
+building, with
 [`toolchain-recover`](https://github.com/leinardi/gh-composite-actions/tree/main/toolchain-recover),
 which downloads each recorded release, checks it against its published checksum and verifies that
 it took. It fails closed: a tag without those lines, created outside this workflow, or a switch that
-does not take stops the run for a human.
+does not take fails the `build` job, which stops any run that still needs a binary from it.
 
 The images are not byte-reproducible: their provenance records the build itself, so two builds of
 the same commit have different index digests. That is why a recovery never compares a rebuilt index
@@ -300,10 +315,10 @@ being released:
   binaries. `ci-result` cannot need a job of another workflow, so `ci-green` reads that push run's
   job separately ([Required checks](#required-checks)).
 - **The same build.** CI and the release build the binaries with the same make target, the same
-  `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins
-  (both workflows pass the same `zig-version` and `cargo-zigbuild-version` to `setup-zigbuild`), and
-  the images from the same Dockerfile targets and build context shape. The stamps differ: CI stamps
-  the version `v0.0.0-ci`.
+  `rust-toolchain.toml`, and zig and cargo-zigbuild at the versions `.mk/rust-release.mk` pins (both
+  workflows pass `setup-zigbuild` the same versions and archive sha256s), and the images from the
+  same Dockerfile targets and build context shape. The stamps differ: CI stamps the version
+  `v0.0.0-ci`.
 - **The same base tag, not always the same base digest.** The `dhi.io` bases are pinned by tag,
   deliberately not by digest: dhi.io rebuilds its tags too often for digest pins to be worth
   following by hand. `check-pinned-bases` (with `tag-only-images: dhi.io`) fails CI and the release
@@ -348,15 +363,16 @@ cargo-deny, in the `audit` job and CI, is the check for them.
 
 ## Dry runs
 
-`dry_run: true` rehearses a fresh release on GitHub. The `guard`, `ci-green` and `audit` jobs run as
-in a real run. The release job first decides the mode a real run would take, read-only against GHCR
-and `origin`, so it stops where a real run would stop (the version held, or a human needed). It then
-runs every packaging step of a fresh release against a **second job-local registry** in place of
-GHCR: the binaries for both platforms, the build, the smoke tests and the scans, a marker directory
-in place of the Git tag, the copy and its verification, a signature with a throwaway key that never
-leaves the runner and never reaches a transparency log, and the version tags. The image
-attestations are recorded unverified. It also runs the binary attestation check, as a rehearsal, but
-attests nothing. It creates no tag, pushes nothing to GHCR or `origin`, and drafts no release.
+`dry_run: true` rehearses a fresh release on GitHub. The `guard`, `ci-green`, `audit` and `build`
+jobs run as in a real run. The release job first decides the mode a real run would take, read-only
+against GHCR and `origin`, so it stops where a real run would stop (the version held, or a human
+needed). It then runs every packaging step of a fresh release against a **second job-local
+registry** in place of GHCR: the binaries for both platforms, the build, the smoke tests and the
+scans, a marker directory in place of the Git tag, the copy and its verification, a signature with a
+throwaway key that never leaves the runner and never reaches a transparency log, and the version
+tags. The image attestations are recorded unverified. It also runs the binary attestation check, as
+a rehearsal, but attests nothing. It creates no tag, pushes nothing to GHCR or `origin`, and drafts
+no release.
 
 The job summary shows the version, the previous tag, whether the version was explicit, the mode a
 real run would take, the toolchains, the ledger of the packaging steps and the checksums. The
@@ -378,7 +394,8 @@ arm64, cosign, and Trivy for the scan gate. It uses four local ports from `REHEA
    version-tagged) and stops before the agents. A fresh runner (a new source registry, a new Buildx
    builder without cache, a new ledger) decides **Recovery, publish**, reuses the controller by
    digest after verifying its signature, without building, copying, signing or tagging it again,
-   and publishes both agents. A third run decides **Recovery, reuse**.
+   and publishes both agents. A third run decides **Recovery, reuse**. The
+   reused images are held to `dist/`, and another build's binary stops the run.
 2. **An interrupted copy.** A run stops after an untagged copy, before signing. The recovery
    rebuilds that image and publishes the new digest; the orphan stays untouched, untagged and
    unsigned.
@@ -391,8 +408,10 @@ Each step is logged passed, or **unverified** when a rehearsal cannot prove it; 
 is ever logged passed. Unverified, until the first real dispatch: GitHub's
 `attest-build-provenance` and `gh attestation verify` (they need the Actions OIDC token), keyless
 signing and verification under the release's identity, the push of the Git tag to `origin` and the
-remote tag lookups, GHCR's answers (absent tags and repositories, authentication), and the release
-job's toolchain record and recover, binary attestations, release assets and pointers. The scan gate
+remote tag lookups, GHCR's answers (absent tags and repositories, authentication), the `build` job's
+hand-over of its binaries and toolchain record (`meta/tests/release.rs` runs the steps that choose
+and assemble them), the toolchain recover, and the release job's binary attestations, release assets
+and pointers. The scan gate
 is unverified too when Trivy is not installed, and when it is, it runs the installed release, not
 necessarily the latest.
 
@@ -410,7 +429,9 @@ existing tag. Two ways get there:
   treat it as a recovery rather than as "nothing to bump". Use "Re-run all jobs", not "Re-run failed
   jobs", unless `audit` itself failed: the release job accepts only an `audit` of its own attempt
   (`require-job-success` never trusts an earlier attempt's pass), and "Re-run failed jobs" does not
-  re-run an `audit` that passed, so the release would wait for it until the step times out.
+  re-run an `audit` that passed, so the release would wait for it until the step times out. After a
+  failed `audit`, "Re-run failed jobs" keeps the `build` job that passed, and the release job takes
+  the artifact of the attempt that built it.
 - **A fresh dispatch with the same version, given explicitly.** A dispatch always runs on the
   current `main` head, so this works only while `main` still points at the tagged commit.
 
@@ -418,36 +439,49 @@ Either way the mode decision sees the tag on `HEAD` and picks one of two recover
 
 - **Recovery, reuse**, when every image's `:<version>` exists and carries this workflow's keyless
   signature and its attestation for this commit, both checked by digest. No image is built,
-  copied, signed or tagged again. Only the platforms with a release asset still missing have their
-  binaries rebuilt, with the recorded toolchains; the published assets of the other platforms are
-  downloaded, and each must pass `gh attestation verify` for this workflow and this commit, or the
-  run stops. The reused platform images are scanned, and a finding shows as a failed step that does
+  copied, signed or tagged again, and only the binaries with no release asset come from the `build`
+  job. The reused platform images are scanned, and a finding shows as a failed step that does
   not fail the run: the images are already published and immutable.
 - **Recovery, publish**, when the tag exists and at least one image's `:<version>` does not. The
-  binaries of both platforms are rebuilt with the recorded toolchains, since every new image
-  carries both. The absent images are built from them, smoke-tested, scanned, copied, verified,
-  attested, signed and tagged; the present ones are verified as above and reused by digest, never
-  rebuilt. The Git tag step only checks that the tag is still on this commit. If a scan now fails,
-  because a fixable vulnerability was published since, **the version is abandoned**: its tag stays,
-  with some images missing, and the fix goes out as a higher version.
+  absent images are built from the published binaries and, for those with no release asset, the
+  `build` job's, then smoke-tested, scanned, copied, verified, attested, signed and tagged; the
+  present ones are verified as above and reused by digest, never rebuilt. The Git tag step only
+  checks that the tag is still on this commit. If a scan now fails, because a fixable vulnerability
+  was published since, **the version is abandoned**: its tag stays, with some images missing, and
+  the fix goes out as a higher version.
+
+Each binary is decided on its own, the same way in both. **A published one wins over a rebuilt
+one:** it is downloaded from the GitHub release and must pass `gh attestation verify` for this
+workflow and this commit, or the run stops. The `build` job runs before that decision, so it builds
+all four in every run, with the recorded toolchains, and the release job takes only the ones that
+are published nowhere. A recovery that takes none therefore finishes even when the `build` job
+failed, timed out or was skipped. One that needs a built binary stops instead, before anything more
+is published, and never falls back to an earlier attempt's artifact.
+
+A reused image is then held to the binaries (`scripts/release-images.sh match`): on each platform
+its binary must be the one in `dist/`, byte for byte, or the run stops for a human before anything
+is attested or published. So a rebuilt asset that came out different never ships beside an image
+that runs other bytes.
 
 A run stopped after an untagged copy, before signing, leaves an **orphan digest** on GHCR. No
 verified digest survives without its version tag, so the recovery rebuilds that image (its index
 digest may differ, since the images are not byte-reproducible) and publishes the new digest; the
 orphan is left untouched and never tagged.
 
-The workflow artifacts carry the run attempt in their names (`binaries-<version>-<attempt>`),
-because a re-run stays inside the same workflow run and `upload-artifact` refuses to overwrite the
-first attempt's upload. There is no cleanup step and the tag is never deleted. If the release is
-wrong rather than incomplete (the wrong commit, a bad build), the answer is a new version, not a
-moved tag.
+The workflow artifacts carry the run attempt in their names (`release-binaries-<version>-<attempt>`,
+`binaries-<version>-<attempt>`), because a re-run stays inside the same workflow run and
+`upload-artifact` refuses to overwrite the first attempt's upload. There is no cleanup step and the
+tag is never deleted. If the release is wrong rather than incomplete (the wrong commit, a bad
+build), the answer is a new version, not a moved tag.
 
 The stop rows of the mode table are for a human. **The version is held by an image with no tag:**
 something published `:<version>` without this workflow tagging the commit; nothing was pushed, and
 the answer is to release a higher version. **The tag is on another commit:** tags are immutable,
 so release a higher version. **The tag is on this commit but an image is not signed or attested by
 this workflow:** a tag this workflow did not produce is holding the version; nothing more is
-published and the image tag is never overwritten.
+published and the image tag is never overwritten. **A published image runs another binary than the
+one about to be published:** the rebuild was not reproducible; find out why, and release a higher
+version.
 
 ## Recovery guarantees
 
@@ -538,8 +572,9 @@ decides whether a merge releases anything ([Versioning](#versioning)):
 **Every action is pinned to a full commit SHA**, with the version in a trailing comment, in every
 workflow (`meta/tests/workflows.rs` fails on one that is not). A tag is a mutable pointer, and an
 action that moves, or whose repository is compromised, would execute inside the release job, which
-holds `contents: write`, `packages: write` and an OIDC identity. Dependabot's `github-actions`
-ecosystem updates the pins.
+holds `contents: write`, `packages: write` and an OIDC identity. For the same reason that job runs
+nothing from the dependency graph: the `build` job compiles, with a token that can only read.
+Dependabot's `github-actions` ecosystem updates the pins.
 
 **Every image the release job runs is pinned by digest**: the job-local registry
 (`REGISTRY_IMAGE` in the workflow's `env`), skopeo (`SKOPEO_IMAGE` in `scripts/release-images.sh`),
@@ -551,33 +586,38 @@ deliberately not by digest**, because dhi.io republishes its tags often to ship 
 `dhi.io/rust` for the build stages and the controller's `data` stage, each with an explicit tag
 other than `latest` (`check-pinned-bases`, `meta/tests/dockerfiles.rs`). The
 other images in the Dockerfiles are pinned by tag and digest. Trivy is deliberately not pinned:
-the scans run its latest release, so they always apply the newest checks. svu, zig,
-cargo-zigbuild and cargo-deny are pinned with their checksums inside the gh-composite-actions that
-install them.
+the scans run its latest release, so they always apply the newest checks. svu
+and cargo-deny are pinned with their checksums inside the gh-composite-actions that install them;
+zig's and cargo-zigbuild's are written out in the workflows, so a bump of the action cannot move
+them.
 
-**The binaries are built outside Docker, once.** The release's `rust-release-binaries` gets zig and
-cargo-zigbuild from gh-composite-actions' `setup-zigbuild`, at the versions `.mk/rust-release.mk`
-pins, and Rust from `rust-toolchain.toml` (`rustup toolchain install`), or, on a recovery, the
-release the tag records. The images' `prebuilt` targets never run the web or build stages: they
-COPY the binaries. The controller's `prebuilt` target still pulls `dhi.io/rust` for its `data`
-stage, which only makes the empty state directory, so the release needs the `dhi.io` login for it
-and for `dhi.io/static`.
+**The binaries are built outside Docker, once.** The `build` job's `rust-release-binaries` gets zig
+and cargo-zigbuild from gh-composite-actions' `setup-zigbuild`, at the versions and sha256s
+`.mk/rust-release.mk` pins, and Rust from `rust-toolchain.toml` (`rustup toolchain install`), or, on
+a recovery, the release the tag records. The images' `prebuilt` targets never run the web or build
+stages: they COPY the binaries. The controller's `prebuilt` target still pulls `dhi.io/rust` for its
+`data` stage, which only makes the empty state directory, so the release job needs the `dhi.io`
+login for it and for `dhi.io/static`.
 
 **Workflow tokens are read-only by default.** Each workflow sets `permissions: contents: read` at
 the top, and only the jobs that need more say so: the reviewdog jobs in `ci.yaml` add
 `pull-requests: write` to post their review, the warm-ups' calling jobs add `actions: write` so the
-reusable workflows can prune older caches, `ci-green` adds `actions: read`, and the release job
-adds `contents: write`, `packages: write`, `id-token: write`, `attestations: write` and
-`actions: read` (to read the `audit` job), in the `release` environment.
+reusable workflows can prune older caches, `ci-green` adds `actions: read`, and the release job, the
+only one of `release.yaml` that can write, adds `contents: write`, `packages: write`,
+`id-token: write`, `attestations: write` and `actions: read` (to read the `audit` job), in the
+`release` environment.
 
 **Caches.** The release's Rust build cache is its own (`prefix-key: release`), restored and saved
-only by this workflow, which runs on `main` only, and so is its npm cache (no other job uses
-`setup-node`'s cache). CI's Rust caches (the `shared-key`s `ci` for the `rust` job,
-`ci-static-<arch>` for `image` and `ci-integration-dist-local` for `integration.yaml`) are saved
-only on `main`, so no pull request can seed a cache the release reads; the web and pre-commit caches
-pull requests restore are written only by the warm-ups, on `main`. A cache only speeds the build: the
-binaries come from `Cargo.lock` and the remapped, pinned toolchain either way, and a recovery checks
-them by sha256 against what was published. No image build uses a layer cache.
+only by the `build` job, which runs on `main` only, and so is its npm cache (no other job uses
+`setup-node`'s cache). The release job restores no Actions cache at all, since any job on `main`,
+the `build` job with its third-party code included, can write one: `setup-qemu-action` and
+`setup-buildx-action` would by default, so it sets `cache-image: false` and `cache-binary: false`.
+CI's Rust caches (the `shared-key`s `ci` for the `rust` job, `ci-static-<arch>` for `image` and
+`ci-integration-dist-local` for `integration.yaml`) are saved only on `main`, so no pull request can
+seed a cache the release reads; the web and pre-commit caches pull requests restore are written only
+by the warm-ups, on `main`. A cache only speeds the build: the binaries come from `Cargo.lock` and
+the remapped, pinned toolchain either way, and a recovery checks them by sha256 against what was
+published. No image build uses a layer cache.
 
 ## One-time setup
 
@@ -690,7 +730,9 @@ therefore one hand-made commit that moves, together:
 
 zig and cargo-zigbuild are written in `.mk/rust-release.mk`, the Dockerfiles' build stages
 (`ZIG_VERSION`, `CARGO_ZIGBUILD_VERSION` and their sha256s) and the `setup-zigbuild` steps of
-`ci.yaml` and `release.yaml` (`zig-version`, `cargo-zigbuild-version`); move them together.
+`ci.yaml` and `release.yaml` (`zig-version`, `cargo-zigbuild-version` and the sha256 of each
+`x86_64` archive, `zig-sha256` and `cargo-zigbuild-sha256`); move them together
+(`meta/tests/toolchain.rs`).
 `.mk/rust-release.mk` comes from make-common: set a new pin in the Makefile before its include, or
 take it from a make-common release, never by editing the file. A release built after such a bump
 produces new binary digests, as any toolchain change does; a recovery of an older release runs on

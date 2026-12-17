@@ -30,10 +30,11 @@
 //! - the Node line: the controller's web stage, the Node types, `release.yaml`'s `NODE_LINE` and
 //!   every setup-node step, with Dependabot's caps on the node image and the Node types one line
 //!   above it;
-//! - zig and cargo-zigbuild, each one version: `.mk/rust-release.mk`'s (make-common's, read and
-//!   never edited here), every Dockerfile's `ARG` and every setup-zigbuild step of `ci.yaml` and
-//!   `release.yaml`, so the static binaries CI, the release and the images build link the same
-//!   bytes.
+//! - zig and cargo-zigbuild, each one version and one `x86_64` archive digest (the archive a
+//!   runner downloads): `.mk/rust-release.mk`'s (make-common's, read and never edited here), every
+//!   Dockerfile's build stage and every setup-zigbuild step of `ci.yaml` and `release.yaml`, each
+//!   written out there, so the static binaries CI, the release and the images build link the same
+//!   bytes and a bump of the action cannot move them.
 //!
 //! `ShellCheck` is `workflows.rs`'s. The pin is rust-common's `repo_meta::toolchain::one_value`;
 //! each check is a function of the text, so each is also run on an in-memory copy built to break
@@ -509,27 +510,44 @@ const ZIGBUILD_WORKFLOWS: [&str; 2] = [CI, RELEASE];
 /// The composite action those workflows install both tools with.
 const SETUP_ZIGBUILD: &str = "leinardi/gh-composite-actions/setup-zigbuild";
 
-/// One tool of the static builds, by the name each source gives its version.
+/// One pin of the static builds' tools, a version or the digest of an archive, by the name each
+/// source gives it.
 #[derive(Clone, Copy, Debug)]
-struct ZigbuildTool {
+struct ZigbuildPin {
     name: &'static str,
     make_variable: &'static str,
-    dockerfile_arg: &'static str,
+    /// What a Dockerfile's build stage writes right before the value, and right after it.
+    dockerfile: (&'static str, &'static str),
     action_input: &'static str,
 }
 
-const ZIGBUILD_TOOLS: [ZigbuildTool; 2] = [
-    ZigbuildTool {
+const ZIGBUILD_PINS: [ZigbuildPin; 4] = [
+    ZigbuildPin {
         name: "zig",
         make_variable: "RUST_RELEASE_ZIG_VERSION",
-        dockerfile_arg: "ZIG_VERSION",
+        dockerfile: ("\nARG ZIG_VERSION=", "\n"),
         action_input: "zig-version",
     },
-    ZigbuildTool {
+    ZigbuildPin {
+        name: "the zig x86_64 digest",
+        make_variable: "RUST_RELEASE_ZIG_SHA256_x86_64",
+        dockerfile: ("\n\t\tamd64) zig_arch=x86_64; zig_sha256=", " ;;"),
+        action_input: "zig-sha256",
+    },
+    ZigbuildPin {
         name: "cargo-zigbuild",
         make_variable: "RUST_RELEASE_CARGO_ZIGBUILD_VERSION",
-        dockerfile_arg: "CARGO_ZIGBUILD_VERSION",
+        dockerfile: ("\nARG CARGO_ZIGBUILD_VERSION=", "\n"),
         action_input: "cargo-zigbuild-version",
+    },
+    ZigbuildPin {
+        name: "the cargo-zigbuild x86_64 digest",
+        make_variable: "RUST_RELEASE_CARGO_ZIGBUILD_SHA256_x86_64-unknown-linux-musl",
+        dockerfile: (
+            "\n\t\tamd64) zigbuild_asset=x86_64-unknown-linux-musl; zigbuild_sha256=",
+            " ;;",
+        ),
+        action_input: "cargo-zigbuild-sha256",
     },
 ];
 
@@ -554,10 +572,10 @@ impl ZigbuildFiles {
     }
 }
 
-/// What is wrong with one tool's pin: `rust-release.mk` sets it, every Dockerfile declares it as
-/// an `ARG` default, each workflow has a setup-zigbuild step and every such step passes it, and
-/// all of them are one value.
-fn zigbuild_problems(tool: ZigbuildTool, files: &ZigbuildFiles) -> Vec<Problem> {
+/// What is wrong with one pin: `rust-release.mk` sets it, every Dockerfile's build stage writes
+/// it, each workflow has a setup-zigbuild step and every such step passes it, and all of them are
+/// one value.
+fn zigbuild_problems(tool: ZigbuildPin, files: &ZigbuildFiles) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut values = Vec::new();
     match toolchain::make_value(&files.make, tool.make_variable) {
@@ -595,50 +613,53 @@ fn zigbuild_problems(tool: ZigbuildTool, files: &ZigbuildFiles) -> Vec<Problem> 
             }
         }
     }
-    let arg = format!(r"(?m)^ARG {}=(\S+)\s*$", regex::escape(tool.dockerfile_arg));
+    let (before, after) = tool.dockerfile;
+    let written = format!(r"{}(\S+){}", regex::escape(before), regex::escape(after));
     let sources: Vec<PinSource> = files
         .dockerfiles
         .iter()
-        .map(|(file, text)| PinSource::new(file, text, &arg))
+        .map(|(file, text)| PinSource::new(file, text, &written))
         .collect();
     problems.extend(toolchain::one_value(tool.name, &sources, &values));
     problems
 }
 
 /// The version `rust-release.mk` pins for `tool`.
-fn zigbuild_pin(tool: ZigbuildTool, files: &ZigbuildFiles) -> String {
+fn zigbuild_pin(tool: ZigbuildPin, files: &ZigbuildFiles) -> String {
     toolchain::make_value(&files.make, tool.make_variable)
         .unwrap_or_else(|| panic!("{RUST_RELEASE_MK} does not set {}", tool.make_variable))
 }
 
 /// Decision 8 of the M7 run (docs/internal/history/rust-port.md): zig and cargo-zigbuild are each
-/// one version across make-common's release make file, the Dockerfiles and the workflows.
+/// one version, and one digest, across make-common's release make file, the Dockerfiles and the
+/// workflows.
 #[test]
 fn zig_and_cargo_zigbuild_are_one_value() {
     let files = ZigbuildFiles::read();
-    let problems: Vec<Problem> = ZIGBUILD_TOOLS
+    let problems: Vec<Problem> = ZIGBUILD_PINS
         .into_iter()
         .flat_map(|tool| zigbuild_problems(tool, &files))
         .collect();
     assert!(problems.is_empty(), "{}", report(&problems));
 }
 
-/// The controls: for each tool, another version planted in `rust-release.mk`, in each
+/// The controls: for each pin, another value planted in `rust-release.mk`, in each
 /// Dockerfile and in each workflow is a mismatch, and a source that drops the pin is found.
 #[test]
 fn the_zigbuild_controls_fail() {
     const OTHER: &str = "99.0.0";
     let files = ZigbuildFiles::read();
-    for tool in ZIGBUILD_TOOLS {
+    for tool in ZIGBUILD_PINS {
         assert!(
             zigbuild_problems(tool, &files).is_empty(),
             "the baseline for {}",
             tool.name
         );
         let pin = zigbuild_pin(tool, &files);
-        assert_ne!(pin, OTHER, "the planted version must differ from the pin");
+        assert_ne!(pin, OTHER, "the planted value must differ from the pin");
         let make_line = format!("{} ?= {pin}", tool.make_variable);
-        let arg_line = format!("ARG {}={pin}\n", tool.dockerfile_arg);
+        let (before, after) = tool.dockerfile;
+        let dockerfile_line = format!("{before}{pin}{after}");
         let input_line = format!("{}: {pin}\n", tool.action_input);
 
         let mut mismatches: Vec<(String, ZigbuildFiles)> = Vec::new();
@@ -652,11 +673,7 @@ fn the_zigbuild_controls_fail() {
         for index in 0..files.dockerfiles.len() {
             let mut copy = files.clone();
             let (file, text) = &mut copy.dockerfiles[index];
-            *text = mutated(
-                text,
-                &arg_line,
-                &format!("ARG {}={OTHER}\n", tool.dockerfile_arg),
-            );
+            *text = mutated(text, &dockerfile_line, &format!("{before}{OTHER}{after}"));
             mismatches.push(((*file).to_owned(), copy));
         }
         for index in 0..files.workflows.len() {
@@ -685,8 +702,8 @@ fn the_zigbuild_controls_fail() {
         copy.make = mutated(&copy.make, &make_line, "");
         dropped.push(("the make variable", copy));
         let mut copy = files.clone();
-        copy.dockerfiles[0].1 = mutated(&copy.dockerfiles[0].1, &arg_line, "");
-        dropped.push(("a Dockerfile ARG", copy));
+        copy.dockerfiles[0].1 = mutated(&copy.dockerfiles[0].1, &dockerfile_line, "\n");
+        dropped.push(("a Dockerfile's pin", copy));
         let mut copy = files.clone();
         copy.workflows[0].1 = mutated(&copy.workflows[0].1, &input_line, "");
         dropped.push(("a step input", copy));
