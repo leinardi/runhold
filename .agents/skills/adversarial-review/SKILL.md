@@ -54,7 +54,14 @@ dependency outside the crate-graph boundary (`runhold-docker` and `testenv`), a 
 secret reaching a log or a serialized struct, and a hand-edit to a generated tree are findings too.
 For release and CI changes, [`docs/internal/release.md`](../../../docs/internal/release.md) is the
 contract that `.github/workflows/release.yaml` implements: tags are immutable, so the order of the
-release job is the safety property.
+release job is the safety property. So is the split of its jobs: the binaries and the web UI are
+compiled only in the `build` job, with `contents: read`, no `release` environment, no secret and no
+registry login, while the `release` job compiles nothing (no cargo, zig, npm or make, in a step or
+in `scripts/release-images.sh`, and no image target but `prebuilt`) and restores no Actions cache.
+Anything that gives the first access, or the second a build, is critical (`meta/tests/release.rs`).
+The release job takes a built binary only from a `build` that succeeded, by its attempt and sha256,
+and only when none is published, and its condition names no result of `build`, so a recovery that
+rebuilds nothing survives a failed one.
 
 - **Commit type matches whether it ships.** `svu` derives the release from the Conventional
   Commits since the last tag (`AGENTS.md`, `docs/internal/release.md`): a change to the binaries, images

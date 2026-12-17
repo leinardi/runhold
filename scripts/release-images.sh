@@ -27,6 +27,8 @@
 #
 #   mode         decide fresh, publish, reuse or stop, from the Git tag and each image's
 #                :<version> in the destination only (nothing else survives a runner)
+#   match        each platform image of every reused image holds the dist/ asset of its binary,
+#                byte for byte: an asset that differs is never published beside it
 #   build        build each new image once, for every platform, from the dist/ assets (the
 #                Dockerfile's prebuilt target), pushed by digest to the source registry with the
 #                SBOM and mode=max provenance
@@ -132,7 +134,7 @@ output() {
 step="$1"
 shift
 case "${step}" in
-  mode | build | scan | git-tag | copy | verify | attest-sign | tag | final | report) ;;
+  mode | match | build | scan | git-tag | copy | verify | attest-sign | tag | final | report) ;;
   *) usage ;;
 esac
 for image in "$@"; do
@@ -203,6 +205,16 @@ require_done() {
   ledger_has "$1" "$2" "$3" || refuse "${step} $2 needs $1 first (digest ${3:-none})"
 }
 
+# Every reused image was held to dist/ before anything is published from it or beside it.
+require_matched() {
+  local image
+  for image in ${ALL_IMAGES}; do
+    if [[ "$(plan_field "${image}" 2)" == reuse ]]; then
+      require_done match "${image}" "$(plan_field "${image}" 3)"
+    fi
+  done
+}
+
 # --- The order of each step, checked before anything else is touched ---------------------------
 
 check_order() {
@@ -210,6 +222,10 @@ check_order() {
   case "${step}" in
     mode)
       [[ ! -f ${MODE_FILE} ]] || refuse "mode was already decided in this run ($(cat "${MODE_FILE}"))"
+      ;;
+    match)
+      current_mode >/dev/null
+      [[ $# -eq 0 ]] || refuse "match takes no image: it checks every reused image"
       ;;
     build)
       m="$(current_mode)"
@@ -230,6 +246,7 @@ check_order() {
       m="$(current_mode)"
       [[ ${m} == fresh || ${m} == publish ]] || refuse "git-tag in mode ${m}"
       [[ $# -eq 0 ]] || refuse "git-tag takes no image: it gates every image of the release"
+      require_matched
       for image in $(new_images); do
         digest="$(built_digest "${image}")"
         [[ -n ${digest} ]] || refuse "git-tag needs ${image} built and scanned first"
@@ -264,6 +281,7 @@ check_order() {
       ;;
     final)
       current_mode >/dev/null
+      require_matched
       for image in ${ALL_IMAGES}; do
         if [[ "$(plan_field "${image}" 2)" == new ]]; then
           require_done tag "${image}" "$(built_digest "${image}")"
@@ -562,6 +580,41 @@ index_platforms() {
   done
 }
 
+# The images are not rebuilt in a recovery but the assets can be, so only this proves that an asset
+# about to be attested and published is the binary the published image runs.
+step_match() {
+  local image digest binary raw pairs platform pdigest ref container copy asset reused=0
+  for image in ${ALL_IMAGES}; do
+    [[ "$(plan_field "${image}" 2)" == reuse ]] || continue
+    reused=$((reused + 1))
+    digest="$(plan_field "${image}" 3)"
+    binary="$(image_binary "${image}")"
+    raw="$(mktemp)"
+    fetch_raw "${dest_prefix}${image}@${digest}" "${raw}" "${tls}" ||
+      die "the destination does not serve ${dest_prefix}${image}@${digest}"
+    [[ "$(sha256_of "${raw}")" == "${digest}" ]] || die "the destination serves another index for ${image}@${digest}"
+    pairs="$(index_platforms "${raw}" "the reused ${image} index")"
+    rm -f -- "${raw}"
+    while read -r platform pdigest; do
+      ref="${dest_prefix}${image}@${pdigest}"
+      asset="${dist}/${binary}-${platform//\//-}"
+      [[ -f ${asset} ]] || die "the release asset ${asset} does not exist"
+      copy="$(mktemp)"
+      # Created and never started: only its file is read.
+      docker pull --quiet --platform "${platform}" "${ref}" >/dev/null
+      container="$(docker create --platform "${platform}" "${ref}")"
+      docker cp "${container}:/usr/local/bin/${binary}" "${copy}" >/dev/null
+      docker rm -v "${container}" >/dev/null
+      docker image rm "${ref}" >/dev/null
+      [[ "$(sha256_of "${copy}")" == "$(sha256_of "${asset}")" ]] ||
+        stop_for_human "the published ${image} ${platform} image (${pdigest}) runs another ${binary} ($(sha256_of "${copy}")) than ${asset} ($(sha256_of "${asset}"))"
+      rm -f -- "${copy}"
+    done <<<"${pairs}"
+    ledger_add match "${image}" "${digest}" "passed (${#platform_list[@]} platform images run the dist/ ${binary})"
+  done
+  note "reused images held to dist/: ${reused}"
+}
+
 platform_digests_of() {
   awk -F'\t' -v i="$1" '$1 == i { print $2, $3 }' "${PLATFORM_DIGESTS}"
 }
@@ -789,6 +842,7 @@ esac
 settings
 case "${step}" in
   mode) step_mode ;;
+  match) step_match ;;
   build) step_build "$@" ;;
   scan) step_scan "$@" ;;
   git-tag) step_git_tag ;;

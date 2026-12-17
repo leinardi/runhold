@@ -49,8 +49,9 @@ const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 const RELEASE_IMAGES: &str = "scripts/release-images.sh";
 const REHEARSAL: &str = "scripts/release-rehearsal.sh";
 /// The packaging steps, in the order the release runs them.
-const RELEASE_STEPS: [&str; 8] = [
+const RELEASE_STEPS: [&str; 9] = [
     "mode",
+    "match",
     "build",
     "scan",
     "git-tag",
@@ -428,7 +429,14 @@ fn release_images_refuses_steps_out_of_order() {
         assert!(!docker, "{step} before mode reached docker");
     }
     let scanned = "scan\tcontroller\tsha256:aa\tpassed";
-    let cases: [(&str, &[&str], &[&str]); 10] = [
+    let tagged: &[&str] = &[
+        "tag\tcontroller\tsha256:aa\tpassed",
+        "tag\tagent-compose\tsha256:cc\tpassed",
+    ];
+    let cases: [(&str, &[&str], &[&str]); 12] = [
+        // The reused agent was never held to dist/.
+        ("publish", tagged, &["final"]),
+        ("publish", &[], &["match", "agent"]),
         ("fresh", &[], &["mode"]),
         ("fresh", &[], &["scan", "agent-compose"]),
         ("fresh", &[], &["copy", "controller"]),
@@ -483,6 +491,21 @@ fn release_images_runs_a_step_in_order() {
         "copy after scan and git-tag fails on the missing RELEASE_VERSION"
     );
     assert!(!docker, "the settings fail before docker");
+
+    let state = state_with(
+        "publish",
+        &[
+            "match\tagent\tsha256:bb\tpassed",
+            "tag\tcontroller\tsha256:aa\tpassed",
+            "tag\tagent-compose\tsha256:cc\tpassed",
+        ],
+    );
+    let (code, _) = run_script(state.path(), &["final"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "final once the reused agent is held to dist/"
+    );
 }
 
 /// The step that starts the job-local registries: the one whose run starts the dry run's

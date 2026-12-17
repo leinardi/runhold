@@ -171,5 +171,10 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 6. A new top-level file or folder needs a rule in `.github/ci-changes.rules`, which decides the CI
    jobs a pull request skips. Only a path that no skipped job reads may have `none`
    (`cargo test -p meta --test ci_gates`).
-7. Docs wrap at 100 columns.
-8. Demo parity and QA rounds are on demand, through their skills.
+7. After touching `.github/workflows/release.yaml` or `scripts/release-images.sh`, run
+   `make rust-meta-tests`, keep [`docs/internal/release.md`](docs/internal/release.md) in step, and
+   dispatch a dry run once CI passed on the commit. The `build` job compiles with a read-only token;
+   the `release` job, the only one that can write, never runs cargo, zig, npm or make
+   (`meta/tests/release.rs`).
+8. Docs wrap at 100 columns.
+9. Demo parity and QA rounds are on demand, through their skills.
