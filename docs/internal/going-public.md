@@ -33,7 +33,8 @@ force pushes or deletion.
 Done. The `pre-commit-all` job in `ci.yaml` runs every hook over every file, on every pull request
 and every push to `main`, and fails on any file a hook modified or created. It skips only the hooks
 a dedicated job runs: `cargo-test`, `cargo-deny-shipped` and `sqlx-prepare-check` (`rust`),
-`rust-meta-tests` (`repo-gates`), `audit-deps-web` and `cargo-deny` (`audit`), and
+`rust-meta-tests` (`repo-gates`), `audit-deps-web` and `cargo-deny` (`audit`, with the licences, bans
+and sources in `rust`), and
 `api-types-generate`, `web-eslint`, `web-typecheck` and `web-test` (`web`). The reviewdog jobs stay
 as pull request annotations; `ci-result` needs every job and is the one check to require.
 
@@ -44,9 +45,9 @@ as pull request annotations; `ci-result` needs every job and is the one check to
 ## 3. Scheduled security scanning
 
 `make audit-deps` is a deliberate local run (AGENTS.md, "Dependencies and dead code"), and the
-`audit` job in `ci.yaml` runs the same Rust and web scans on every pull request and every push to
-`main`, so a CVE disclosed against a dependency nobody touches is seen by the next run. A quiet
-week still sees nothing, which is what the schedule below is for.
+`audit` job in `ci.yaml` runs the same Rust and web scans on every pull request that changes the
+dependencies ([path filters](release.md#path-filters)). A CVE disclosed against a dependency nobody
+touches is what the schedule below is for.
 
 - [x] **Run `make audit-deps` and triage every finding before the repository is made public.** This
       is the one-time gate, not a future job: whatever the scan reports on the day the repository
@@ -54,12 +55,12 @@ week still sees nothing, which is what the schedule below is for.
       recorded decision; an unread scan is not. Run 2026-12-04: one yanked crate,
       `pin-project-lite` 0.2.17, updated to 0.2.19; npm audit found nothing.
 - [x] cargo-deny's advisories (`make rust-deny`) on a schedule — daily or weekly, over the
-      workspace, at the version the workflows pin. Weekly, in `Scheduled scan`'s `dependencies`
+      workspace, at the version the workflows pin. Daily, in `Scheduled scan`'s `dependencies`
       job.
 - [x] `npm audit --audit-level=high` for `web/` on the same schedule, in the same job.
 - [x] CodeQL for Rust and JavaScript/TypeScript, on a schedule and on pull requests. Free for public
       repositories, and the reason to wait until the repository is public. Decided 2026-12-04: no
-      CodeQL for now; the weekly scheduled scan is the only scan.
+      CodeQL for now; the scheduled scan is the only scan.
 - [x] Decide where failures go. A scheduled job that fails into an inbox nobody reads is not a
       control; an issue opened automatically is. Decided 2026-12-04: no automatic issue; a failed
       run notifies the maintainer by email.
@@ -246,4 +247,5 @@ toolchain record and recover, binary attestations, release assets and pointers.
       Decided 2026-12-04: a pull request that changes only documentation or the web UI skips
       `image`, `compose-tool-pins` and the integration suite
       ([path filters](release.md#path-filters)); a push to `main` still runs everything, since
-      the release gates on it. The rest stays as it is.
+      the release gates on it. The rest stays as it is. Since 2026-12-17 a documentation-only pull
+      request skips `rust` and `web` too, and `audit` runs only where the dependencies change.

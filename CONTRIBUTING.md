@@ -56,8 +56,9 @@ make check-stage     # same, but only on staged files
 ```
 
 CI runs the same hooks over every file on every pull request and every push to `main` (the
-`pre-commit-all` job in `.github/workflows/ci.yaml`), and `ci-result` stands for every job as the
-one required check.
+`pre-commit-all` job in `.github/workflows/ci.yaml`). A pull request skips the jobs its changes
+cannot affect: one that changes only documentation runs neither the Rust nor the web checks.
+`ci-result` stands for every job, and it and `integration` are the required checks.
 
 ## Container images
 
@@ -69,7 +70,7 @@ request from a fork gets no credentials either, so CI cannot build its images: o
 images' inputs (Rust code, Dockerfiles, the workflows) is merged by a maintainer through a
 replacement pull request ([docs/internal/release.md](docs/internal/release.md#fork-pull-requests)).
 A pull request that changes only documentation or the web UI needs no image build and merges as it
-is. Everything else, the Rust and web checks and the integration suite, runs without the login.
+is. The Rust and web checks and the integration suite run without the login.
 
 ## Branch and PR conventions
 

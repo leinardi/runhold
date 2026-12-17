@@ -262,12 +262,15 @@ being released:
   integration workflow's `integration` job only on the same terms.
 - **The code was tested on that commit.** `ci-result` needs every other job of `ci.yaml`
   (`meta/tests/workflows.rs` fails otherwise): `pre-commit-all` (every hook on every file, but the
-  ones a dedicated job runs), the `rust` job (rustfmt, clippy, the tests, the docs, cargo-deny over
-  the workspace and over each shipped crate's graph, and the sqlx offline query cache),
-  `repo-gates` (the meta-tests), `web`, `audit`, `pinned-bases`, `compose-tool-pins`,
-  `credentials` and `image`. The reviewdog jobs (`actionlint`, `pre-commit-hooks`,
-  `markdownlint`, `shellcheck`, `yamllint`) and `conventional-commits` need a pull request, and
-  `ci-result` accepts them as skipped off pull requests and nothing else.
+  ones a dedicated job runs), the `rust` job (rustfmt, clippy, the tests, the docs, cargo-deny's
+  licences, bans and sources over the workspace, the bans of each shipped crate's graph, and the
+  sqlx offline query cache), `repo-gates` (the meta-tests), `web`, `pinned-bases`,
+  `compose-tool-pins`, `credentials` and `image`. The reviewdog jobs (`actionlint`,
+  `pre-commit-hooks`, `markdownlint`, `shellcheck`, `yamllint`) and `conventional-commits` need a
+  pull request, so a push skips them.
+- **The advisories were not checked there.** A push skips `audit` too: an advisory is about the day
+  and not about the commit, so the release runs its own `audit` job, and the
+  [scheduled scan](#scheduled-scan) audits `main` every day.
 - **The packaging was tested on that commit.** The `image` job runs on every push to `main`, and on
   every pull request except one that changes only documentation or the web UI
   ([Path filters](#path-filters)). It builds the SPA and the static binaries with
@@ -497,9 +500,11 @@ image's `:latest` to its index digest once, scans the `linux/amd64` and `linux/a
 their own digests with `trivy-gate` (the latest Trivy, the release's settings and ignore file), and
 runs `make audit-deps` over `main`'s dependencies. Any finding the release would fail on fails the
 run. The published images are immutable, so the fix is a new release, or a reviewed entry in the
-ignore file. It runs weekly (Mondays, 06:17 UTC) and on dispatch. The workflow stays disabled until
-the first release, since before then there is no `:latest` to scan
-([going public](going-public.md#9-re-enable-the-workflows-disabled-while-private)).
+ignore file. It runs every day (06:17 UTC) and on dispatch: the `audit` job of `ci.yaml` runs only
+on a pull request that changes the dependencies, so this is what finds an advisory published against
+the others. The workflow stays disabled until the first release, since before then there is no
+`:latest` to scan ([going
+public](going-public.md#9-re-enable-the-workflows-disabled-while-private)).
 
 ## Dependabot
 
@@ -615,26 +620,33 @@ check for that. The rulesets are managed as code in
 `gh api`: a change to them is a pull request there.
 
 The checks to require are `ci-result` and `integration`, set there as
-`default_branch_required_checks = ["ci-result", "integration"]`.
-`ci-result` needs every other job of `ci.yaml` and fails unless each one succeeded, the
-pull-request-only jobs alone being allowed to skip off pull requests. A new `ci.yaml` job therefore
-becomes required by joining `ci-result`'s `needs`, not the ruleset, and GitHub counting a skipped
-required job as passing is why the jobs themselves are not listed. `integration` runs in
-`integration.yaml`, which `ci-result` cannot need, so it is required by name. Neither workflow
-filters its triggers by path, so every required check reports on every pull request.
+`default_branch_required_checks = ["ci-result", "integration"]`. `ci-result` needs every other job
+of `ci.yaml` and fails unless each one succeeded, or was skipped because the run does not need it
+([`scripts/ci-result.sh`](../../scripts/ci-result.sh)): the pull-request-only jobs off pull
+requests, and the jobs the [path filters](#path-filters) name. A new `ci.yaml` job therefore becomes
+required by joining `ci-result`'s `needs`, not the ruleset, and GitHub counting a skipped required
+job as passing is why the jobs themselves are not listed. `integration` runs in `integration.yaml`,
+which `ci-result` cannot need, so it is required by name. Neither workflow filters its triggers by
+path, so every required check reports on every pull request.
 
 ### Path filters
 
-A pull request that changes nothing but documentation (`docs/`, any `.md` file) or the web UI
-(`web/`) skips the heavy jobs: `ci.yaml`'s `image` and `compose-tool-pins`, and the steps of
-`integration.yaml`'s `integration`.
-[`scripts/ci-heavy-changes.sh`](../../scripts/ci-heavy-changes.sh) decides from the pull request's
-files, and anything it cannot judge (a failed listing, a list at
-the API's limit) runs everything. The filter is inside the workflows, never on their triggers, so
-`ci-result` and `integration` still report: `ci-result` (through the `changes` job) accepts
-those two skips on a light pull request and nowhere else, and `integration` succeeds with its
-steps skipped. A push to `main` always runs every job, since the release gates on that push's
-runs.
+A pull request skips the jobs its changes cannot affect.
+[`scripts/ci-changes.sh`](../../scripts/ci-changes.sh) decides, for `ci.yaml`'s `changes` job and
+for `integration.yaml`:
+
+| A pull request that changes only | Skips |
+| --- | --- |
+| documentation (`docs/`, any `.md` file) or the web UI (`web/`) | `image`, `compose-tool-pins` and the steps of `integration` |
+| documentation, but nothing in `docs/design_system/`, the crates or `web/` | `rust` and `web` too |
+| anything but the dependencies and what audits them | `audit` |
+
+The script diffs the event's own base and head commits, so a rerun judges the revision it tests.
+Anything it cannot judge (an unknown commit, an empty diff) runs everything. The filter is inside
+the workflows, never on their triggers, so `ci-result` and `integration` still report: `ci-result`
+accepts exactly the skips the `changes` job asked for, and `integration` succeeds with its steps
+skipped. A push to `main` runs every job but `audit` and the pull-request-only ones, since the
+release gates on that push's runs and audits the dependencies itself.
 
 The release does not depend on the rule: it reads `ci-result` of the commit's `ci.yaml` push run
 and the `integration` job of its `integration.yaml` push run itself (`require-ci-green`, once for

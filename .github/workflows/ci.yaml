@@ -1,7 +1,7 @@
 name: CI
 
-# The authoritative checks run on every pull request and every push to main; the reviewdog jobs only
-# annotate pull requests. ci-result at the bottom stands for all of them as the one required check,
+# The authoritative checks run on every push to main, and on every pull request whose changes they
+# can judge (the changes job); the reviewdog jobs only annotate pull requests. ci-result at the bottom stands for all of them as the one required check,
 # and it is what the release gates on (require-ci-green), on the push of the exact commit it
 # releases.
 on:
@@ -26,9 +26,9 @@ permissions:
 jobs:
   # The authoritative lint gate: every pre-commit hook over every file. Skipped here, because a
   # dedicated job runs each of them: audit-deps-web (audit), api-types-generate, web-eslint,
-  # web-typecheck and web-test (web), and cargo-test, cargo-deny, cargo-deny-shipped,
-  # rust-meta-tests and sqlx-prepare-check (rust). cargo-fmt, cargo-clippy,
-  # cargo-doc and cargo-machete run here, on the Rust job's cache.
+  # web-typecheck and web-test (web), cargo-test, cargo-deny-shipped and sqlx-prepare-check (rust),
+  # and rust-meta-tests (repo-gates). cargo-deny is split: its advisories are audit's and the rest
+  # rust's. cargo-fmt, cargo-clippy, cargo-doc and cargo-machete run here, on the Rust job's cache.
   pre-commit-all:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -310,11 +310,14 @@ jobs:
         run: make rust-meta-tests
 
   # The Rust workspace: format, clippy over every target and feature, the tests (the meta-tests
-  # included), the documentation, cargo-deny over the workspace (advisories, licences, bans and
-  # sources; the advisory database needs the network), the bans of each shipped graph alone, and
-  # sqlx's offline query cache. The cache is saved only on main, the one ref whose caches every
+  # included), the documentation, cargo-deny over the workspace (licences, bans and sources: the
+  # advisories are the audit job's, so a new one never fails a pull request that did not touch the
+  # dependencies), the bans of each shipped graph alone, and sqlx's offline query cache. Skipped on a
+  # pull request that changes only documentation (the changes job). The cache is saved only on main, the one ref whose caches every
   # pull request can restore, under shared-key ci, which pre-commit-all restores too.
   rust:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -355,8 +358,8 @@ jobs:
         uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
 
       # --workspace (in the make target): every member's graph, not the first package's alone.
-      - name: Check dependencies with cargo-deny
-        run: make rust-deny
+      - name: Check the dependencies' licences, bans and sources with cargo-deny
+        run: make rust-deny-static
 
       # Each product crate's graph alone (the Makefile's RUST_DENY_SHIPPED). Bans only, so no
       # network.
@@ -371,43 +374,35 @@ jobs:
       - name: Check the sqlx offline query cache
         run: scripts/sqlx-prepare.sh --check
 
-  # Decides whether CI's heavy jobs (image, compose-tool-pins) run: always on a push or a dispatch,
-  # since the release gates on ci-result of the exact commit it releases, and on a pull request
-  # unless it changes only documentation or the web UI (scripts/ci-heavy-changes.sh).
-  # integration.yaml decides the same way inside its one job.
+  # Decides which jobs this run needs (scripts/ci-changes.sh): heavy for image and compose-tool-pins,
+  # code for rust and web, deps for audit. A push or a dispatch runs every job but audit, since the
+  # release gates on ci-result of the exact commit it releases and runs its own audit; a pull request
+  # skips what its changes cannot affect. integration.yaml decides the same way inside its one job.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
       heavy: ${{ steps.changes.outputs.heavy }}
+      code: ${{ steps.changes.outputs.code }}
+      deps: ${{ steps.changes.outputs.deps }}
 
     steps:
+      # The full history: the script diffs the event's own base and head commits.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Decide whether this pull request needs the heavy jobs
+      - name: Decide which jobs this run needs
         id: changes
         env:
           EVENT: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT}" != "pull_request" ]]; then
-            echo "heavy=true" >>"${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          # A rename counts by both its paths. A failed listing leaves the list empty, and the script
-          # reads an empty list as heavy.
-          paths="$(gh api --paginate "repos/${REPOSITORY}/pulls/${PULL_REQUEST}/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')" || paths=""
-          scripts/ci-heavy-changes.sh <<<"${paths}" | tee -a "${GITHUB_OUTPUT}"
+          scripts/ci-changes.sh "${EVENT}" "${BASE_SHA}" "${HEAD_SHA}" | tee -a "${GITHUB_OUTPUT}"
 
   # Decides whether this run may pull the dhi.io bases, which the image job needs. A pull request
   # from a fork gets no secrets: it succeeds with a notice and pull=false, so the image job skips
@@ -600,15 +595,21 @@ jobs:
             --output type=cacheonly \
             .
 
+  # Skipped on a pull request that changes only documentation (the changes job).
   web:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/web.yaml
     permissions:
       contents: read
 
-  # npm audit of web/ and cargo deny over the Rust workspace: the same make target the
-  # dependency-change hooks run, on every pull request and push, so an advisory published against
-  # a dependency nobody has touched since fails here too.
+  # npm audit of web/ and cargo deny over the Rust workspace, on a pull request that changes the
+  # dependencies or how they are audited (the changes job). An advisory published against a
+  # dependency nobody has touched is scheduled-scan.yaml's to find, every day, and the release runs
+  # its own audit, so it never fails an unrelated pull request.
   audit:
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -654,11 +655,10 @@ jobs:
           tag-only-images: dhi.io
 
   # The one required check that stands for the rest: GitHub counts a skipped required job as
-  # passing, so this job always runs and decides, and it needs every other job of this file
-  # (meta/tests/workflows.rs). On a pull request every needed job must succeed, except the heavy
-  # jobs on a light pull request (the changes job); on a push or a dispatch the pull-request-only
-  # jobs are skipped and the others must succeed. A fork pull request that needs the image job
-  # fails with the reason it was skipped.
+  # passing, so this job always runs and decides (scripts/ci-result.sh), and it needs every other job
+  # of this file (meta/tests/workflows.rs). Every needed job must succeed, except the ones the changes
+  # job said this run does not need, and the pull-request-only jobs on a push or a dispatch. A fork
+  # pull request that needs the image job fails with the reason it was skipped.
   ci-result:
     if: always()
     needs:
@@ -682,42 +682,13 @@ jobs:
     timeout-minutes: 5
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Check the needed jobs
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
-          HEAVY: ${{ needs.changes.outputs.heavy }}
-        run: |
-          set -euo pipefail
-          # A fork pull request cannot pull dhi.io: when it needs the image job, the skip fails
-          # with the reason and the merge path, not as a generic skip.
-          if [[ "${HEAVY}" == "true" && "$(jq -r '.credentials.outputs.pull // ""' <<<"${NEEDS}")" == "false" ]]; then
-            echo "::error title=Fork pull request::The image job was skipped because a pull request from a fork gets no dhi.io credentials. Merge it through a replacement pull request (docs/internal/release.md)."
-            exit 1
-          fi
-          # A light pull request is only ever "false": a failed changes job leaves HEAVY empty,
-          # and then every skip fails.
-          failed="$(jq -r --arg event "${EVENT}" --arg heavy "${HEAVY}" '
-            ["actionlint", "pre-commit-hooks", "markdownlint", "shellcheck", "yamllint",
-             "conventional-commits"] as $pr_only
-            | ["image", "compose-tool-pins"] as $heavy_only
-            | to_entries[]
-            | select(.value.result != "success")
-            | select(
-                (
-                  .value.result == "skipped"
-                  and (
-                    ($event != "pull_request" and (.key | IN($pr_only[])))
-                    or ($event == "pull_request" and $heavy == "false"
-                        and (.key | IN($heavy_only[])))
-                  )
-                ) | not
-              )
-            | "\(.key): \(.value.result)"
-          ' <<<"${NEEDS}")"
-          if [[ -n "${failed}" ]]; then
-            echo "::error::Needed jobs did not succeed:"
-            echo "${failed}"
-            exit 1
-          fi
-          echo "Every needed job succeeded."
+        run: scripts/ci-result.sh

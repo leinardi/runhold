@@ -10,8 +10,9 @@ name: Scheduled scan
 # :latest to scan (docs/internal/release.md).
 on:
   schedule:
-    # Mondays, 06:17 UTC: off the hour, when scheduled runs pile up.
-    - cron: "17 6 * * 1"
+    # Every day, 06:17 UTC: off the hour, when scheduled runs pile up. ci.yaml audits only the pull
+    # requests that change the dependencies, so this is what finds an advisory on the others.
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 concurrency:

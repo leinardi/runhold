@@ -26,8 +26,9 @@
 //! - every action and reusable workflow from another repository is pinned by a full commit SHA;
 //! - the required checks are `ci.yaml`'s `ci-result` and `integration.yaml`'s one job,
 //!   `integration`;
-//! - `scripts/ci-heavy-changes.sh` lets a pull request skip the heavy jobs only when it changes
-//!   nothing but documentation or the web UI, and fails closed on a list it cannot judge;
+//! - `scripts/ci-changes.sh` lets a pull request skip only the jobs its changes cannot affect, and
+//!   fails closed on a diff it cannot judge;
+//! - `scripts/ci-result.sh` accepts exactly the skips the event and the `changes` job ask for;
 //! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`);
 //! - every job that runs `make audit-deps` installs what it needs (Node, Rust and cargo-deny);
 //! - the rust job's sqlx-cli is the sqlx release `Cargo.lock` resolves;
@@ -42,9 +43,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 use repo_meta::ci::CiGates;
+use repo_meta::scratch::ScratchRepo;
 use repo_meta::toolchain::{self, PinSource, PinValue};
 use repo_meta::yaml::{self, ActionStep, Job, Value};
 use repo_meta::{Problem, report};
@@ -55,7 +57,8 @@ const RELEASE: &str = ".github/workflows/release.yaml";
 const PRE_COMMIT: &str = ".pre-commit-config.yaml";
 const RELEASE_IMAGES: &str = "scripts/release-images.sh";
 const REHEARSAL: &str = "scripts/release-rehearsal.sh";
-const HEAVY_CHANGES: &str = "scripts/ci-heavy-changes.sh";
+const CHANGES: &str = "scripts/ci-changes.sh";
+const RESULT: &str = "scripts/ci-result.sh";
 
 /// The hooks `pre-commit-all` skips, each with the job that runs it instead.
 const SKIPPED_HOOK_RUNNERS: &[(&str, &str)] = &[
@@ -65,9 +68,9 @@ const SKIPPED_HOOK_RUNNERS: &[(&str, &str)] = &[
     ("web-typecheck", "web"),
     ("web-test", "web"),
     ("cargo-test", "rust"),
-    ("cargo-deny", "rust"),
+    ("cargo-deny", "audit"),
     ("cargo-deny-shipped", "rust"),
-    ("rust-meta-tests", "rust"),
+    ("rust-meta-tests", "repo-gates"),
     ("sqlx-prepare-check", "rust"),
 ];
 
@@ -313,56 +316,374 @@ fn the_required_check_controls_fail() {
     assert_eq!(integration_problems(&second).len(), 1, "a second job");
 }
 
-/// What `ci-heavy-changes.sh` prints for `paths`, one per line, on its stdin.
-fn heavy_changes(paths: &[&str]) -> String {
-    use std::io::Write as _;
-    let mut child = must(
-        Command::new(meta::repo().path(HEAVY_CHANGES))
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn(),
-        "run ci-heavy-changes.sh",
-    );
-    let mut stdin = must(
-        child.stdin.take().ok_or("no stdin pipe"),
-        "take the script's stdin",
-    );
-    must(
-        stdin.write_all(paths.join("\n").as_bytes()),
-        "write the paths",
-    );
-    drop(stdin);
-    let output = must(child.wait_with_output(), "wait for ci-heavy-changes.sh");
-    assert!(output.status.success(), "ci-heavy-changes.sh failed");
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+const EVERYTHING: [&str; 3] = ["heavy=true", "code=true", "deps=true"];
+
+/// What `ci-changes.sh` prints in `scratch` for `args`: its three output lines.
+fn decided(scratch: &ScratchRepo, args: &[&str]) -> Vec<String> {
+    let (passed, output) = scratch.run(&meta::repo().path(CHANGES), args);
+    assert!(passed, "{CHANGES} {args:?}: {output}");
+    // Standard output comes first: the three lines, before any reason on standard error.
+    output.lines().take(3).map(str::to_owned).collect()
 }
 
-#[test]
-fn only_docs_and_web_changes_are_light() {
-    assert_eq!(
-        heavy_changes(&["docs/internal/release.md", "README.md", "web/src/App.vue"]),
-        "heavy=false"
-    );
+fn commit(scratch: &ScratchRepo, message: &str) -> String {
+    scratch.git(&["add", "--all"]);
+    scratch.git(&["commit", "-q", "--allow-empty", "-m", message]);
+    let (passed, sha) = scratch.run(Path::new("git"), &["rev-parse", "HEAD"]);
+    assert!(passed, "git rev-parse HEAD: {sha}");
+    sha.trim().to_owned()
 }
 
-/// The controls: a Rust, workflow or Dockerfile change among light ones, a list the script cannot
-/// judge (empty, or at the API's limit of 3000 files), each heavy.
-#[test]
-fn the_heavy_changes_controls_fail() {
-    for path in [
-        "crates/runhold-controller/src/main.rs",
-        ".github/workflows/ci.yaml",
-        "deployments/docker/controller.Dockerfile",
-        "api/openapi.yaml",
-    ] {
-        assert_eq!(heavy_changes(&["docs/a.md", path]), "heavy=true", "{path}");
+/// A repository with one file of each kind, and its commit.
+fn changes_repo() -> (ScratchRepo, String) {
+    let scratch = ScratchRepo::new();
+    for file in ["web/src/App.vue", "crates/a/src/lib.rs", "docs/a.md"] {
+        scratch.write(file, &format!("the content of {file}\n"));
     }
-    assert_eq!(heavy_changes(&[]), "heavy=true", "an empty list");
+    let base = commit(&scratch, "base");
+    (scratch, base)
+}
+
+/// What a pull request that writes `paths` needs.
+fn decided_for(paths: &[&str]) -> Vec<String> {
+    let (scratch, base) = changes_repo();
+    for path in paths {
+        scratch.write(path, "changed\n");
+    }
+    let head = commit(&scratch, "change");
+    decided(&scratch, &["pull_request", &base, &head])
+}
+
+#[test]
+fn a_pull_request_skips_what_it_cannot_affect() {
+    for (paths, wanted) in [
+        (
+            &["docs/a.md", "docs/assets/a.png", "README.md"][..],
+            ["heavy=false", "code=false", "deps=false"],
+        ),
+        (
+            &["docs/a\nb.md"],
+            ["heavy=false", "code=false", "deps=false"],
+        ),
+        (
+            &["docs/a.md", "web/src/App.vue"],
+            ["heavy=false", "code=true", "deps=false"],
+        ),
+        // The web tests read the design snapshot, and a crate can embed its own documents.
+        (
+            &["docs/design_system/README.md"],
+            ["heavy=false", "code=true", "deps=false"],
+        ),
+        (
+            &["crates/a/README.md"],
+            ["heavy=false", "code=true", "deps=false"],
+        ),
+        (
+            &["docs/a.md", "crates/a/src/lib.rs"],
+            ["heavy=true", "code=true", "deps=false"],
+        ),
+        (
+            &["a/file/nobody/knows"],
+            ["heavy=true", "code=true", "deps=false"],
+        ),
+    ] {
+        assert_eq!(decided_for(paths), wanted, "{paths:?}");
+    }
+}
+
+#[test]
+fn a_dependency_change_is_audited() {
+    for path in [
+        "Cargo.toml",
+        "crates/a/Cargo.toml",
+        "Cargo.lock",
+        "deny.toml",
+        "deny-shipped-agent.toml",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        "web/package.json",
+        "web/package-lock.json",
+        "web/npm-shrinkwrap.json",
+        "web/.npmrc",
+        ".npm-audit-exceptions",
+        "scripts/npm-audit.mjs",
+        "Makefile",
+        ".mk/rust.mk",
+        "scripts/bootstrap-mk-common.sh",
+        CI,
+        CHANGES,
+    ] {
+        assert_eq!(
+            decided_for(&["docs/a.md", path]).last().map(String::as_str),
+            Some("deps=true"),
+            "{path}"
+        );
+    }
+}
+
+/// A rename counts by both its paths, and a deletion by the one it had.
+#[test]
+fn moved_and_deleted_files_count() {
+    for args in [
+        &["mv", "web/src/App.vue", "docs/App.vue"][..],
+        &["rm", "-q", "web/src/App.vue"],
+    ] {
+        let (scratch, base) = changes_repo();
+        scratch.git(args);
+        let head = commit(&scratch, "change");
+        assert_eq!(
+            decided(&scratch, &["pull_request", &base, &head]),
+            ["heavy=false", "code=true", "deps=false"],
+            "{args:?}"
+        );
+    }
+}
+
+/// What `main` gained since the branch was cut is not the pull request's change.
+#[test]
+fn a_base_that_moved_on_does_not_count() {
+    let (scratch, _) = changes_repo();
+    scratch.git(&["switch", "-q", "-c", "docs"]);
+    scratch.write("docs/a.md", "changed\n");
+    let head = commit(&scratch, "docs");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.write("Cargo.lock", "changed\n");
+    let base = commit(&scratch, "dependencies");
     assert_eq!(
-        heavy_changes(&vec!["docs/a.md"; 3000]),
-        "heavy=true",
-        "a list at the API limit"
+        decided(&scratch, &["pull_request", &base, &head]),
+        ["heavy=false", "code=false", "deps=false"]
     );
+}
+
+/// A push runs everything but the audit; whatever the script cannot judge runs everything.
+#[test]
+fn what_cannot_be_judged_runs_everything() {
+    let (scratch, base) = changes_repo();
+    let unknown = "1".repeat(40);
+    for event in ["push", "workflow_dispatch"] {
+        assert_eq!(
+            decided(&scratch, &[event, "", ""]),
+            ["heavy=true", "code=true", "deps=false"],
+            "{event}"
+        );
+    }
+    for args in [
+        &[][..],
+        &["schedule", &base, &base],
+        &["pull_request"],
+        &["pull_request", &base, ""],
+        &["pull_request", "main", "main"],
+        &["pull_request", &base, &base],
+        &["pull_request", &unknown, &base],
+        &["pull_request", &base, &unknown],
+    ] {
+        assert_eq!(decided(&scratch, args), EVERYTHING, "{args:?}");
+    }
+}
+
+/// `ci-result`'s verdict on `event`, with every job it needs successful but `results`, and the
+/// outputs `changes` (heavy, code, deps) and `pull`.
+fn verdict(event: &str, changes: [&str; 3], pull: &str, results: &[(&str, &str)]) -> Output {
+    let mut needs: BTreeMap<String, serde_json::Value> = ci_jobs()["ci-result"]
+        .needs
+        .iter()
+        .map(|job| {
+            (
+                job.clone(),
+                serde_json::json!({"result": "success", "outputs": {}}),
+            )
+        })
+        .collect();
+    for (job, result) in results {
+        let need = needs
+            .get_mut(*job)
+            .unwrap_or_else(|| panic!("ci-result does not need {job}"));
+        need["result"] = (*result).into();
+    }
+    let [heavy, code, deps] = changes;
+    if let Some(need) = needs.get_mut("changes") {
+        need["outputs"] = serde_json::json!({"heavy": heavy, "code": code, "deps": deps});
+    }
+    if let Some(need) = needs.get_mut("credentials") {
+        need["outputs"] = serde_json::json!({"pull": pull});
+    }
+    judge(event, &serde_json::json!(needs).to_string())
+}
+
+fn judge(event: &str, needs: &str) -> Output {
+    must(
+        Command::new(meta::repo().path(RESULT))
+            .env("EVENT", event)
+            .env("NEEDS", needs)
+            .output(),
+        "run ci-result.sh",
+    )
+}
+
+const PR_ONLY: [(&str, &str); 6] = [
+    ("actionlint", "skipped"),
+    ("pre-commit-hooks", "skipped"),
+    ("markdownlint", "skipped"),
+    ("shellcheck", "skipped"),
+    ("yamllint", "skipped"),
+    ("conventional-commits", "skipped"),
+];
+const IMAGES: [(&str, &str); 2] = [("image", "skipped"), ("compose-tool-pins", "skipped")];
+const CODE: [(&str, &str); 2] = [("rust", "skipped"), ("web", "skipped")];
+const AUDIT: [(&str, &str); 1] = [("audit", "skipped")];
+
+#[test]
+fn ci_result_accepts_the_skips_a_run_asked_for() {
+    let docs = [&IMAGES[..], &CODE, &AUDIT].concat();
+    let push = [&PR_ONLY[..], &AUDIT].concat();
+    for (why, event, changes, pull, results) in [
+        (
+            "everything ran",
+            "pull_request",
+            ["true"; 3],
+            "true",
+            &[][..],
+        ),
+        (
+            "documentation only",
+            "pull_request",
+            ["false"; 3],
+            "true",
+            &docs,
+        ),
+        (
+            "a fork's documentation",
+            "pull_request",
+            ["false"; 3],
+            "false",
+            &docs,
+        ),
+        (
+            "the web UI only",
+            "pull_request",
+            ["false", "true", "true"],
+            "true",
+            &IMAGES,
+        ),
+        (
+            "no dependency",
+            "pull_request",
+            ["true", "true", "false"],
+            "true",
+            &AUDIT,
+        ),
+        ("a push", "push", ["true", "true", "false"], "true", &push),
+        (
+            "a dispatch",
+            "workflow_dispatch",
+            ["true", "true", "false"],
+            "true",
+            &push,
+        ),
+    ] {
+        let output = verdict(event, changes, pull, results);
+        assert!(output.status.success(), "{why}: {output:?}");
+    }
+}
+
+#[test]
+fn ci_result_refuses_everything_else() {
+    let full = ["true"; 3];
+    let light = ["false"; 3];
+    for (why, event, changes, results, named) in [
+        (
+            "images needed",
+            "pull_request",
+            full,
+            &IMAGES[..],
+            "image: skipped",
+        ),
+        (
+            "rust and web needed",
+            "pull_request",
+            full,
+            &CODE,
+            "rust: skipped",
+        ),
+        (
+            "the audit needed",
+            "pull_request",
+            full,
+            &AUDIT,
+            "audit: skipped",
+        ),
+        (
+            "a push that skips the code",
+            "push",
+            light,
+            &CODE,
+            "web: skipped",
+        ),
+        (
+            "a push that skips the images",
+            "push",
+            light,
+            &IMAGES,
+            "compose-tool-pins: skipped",
+        ),
+        (
+            "a pull request's own jobs",
+            "pull_request",
+            light,
+            &PR_ONLY,
+            "shellcheck: skipped",
+        ),
+        (
+            "a job no rule skips",
+            "pull_request",
+            light,
+            &[("repo-gates", "skipped")],
+            "repo-gates: skipped",
+        ),
+        (
+            "a failure",
+            "pull_request",
+            light,
+            &[("rust", "failure")],
+            "rust: failure",
+        ),
+        (
+            "a cancellation",
+            "pull_request",
+            light,
+            &[("audit", "cancelled")],
+            "audit: cancelled",
+        ),
+        (
+            "no outputs",
+            "pull_request",
+            [""; 3],
+            &CODE,
+            "rust: skipped",
+        ),
+        (
+            "changes failed",
+            "pull_request",
+            [""; 3],
+            &[("changes", "failure")],
+            "changes: failure",
+        ),
+    ] {
+        let output = verdict(event, changes, "true", results);
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(!output.status.success(), "{why}: passed");
+        assert!(text.contains(named), "{why}: {named} is not named\n{text}");
+    }
+    // A fork that needs the images is told why, and no needs context passes on nothing.
+    let fork = verdict("pull_request", full, "false", &[("image", "skipped")]);
+    assert!(!fork.status.success(), "a fork's code change passed");
+    assert!(
+        String::from_utf8_lossy(&fork.stdout).contains("title=Fork pull request"),
+        "{fork:?}"
+    );
+    for needs in ["{}", "", "not JSON"] {
+        assert!(!judge("push", needs).status.success(), "needs {needs:?}");
+    }
 }
 
 fn job_runs(job: &Job, needle: &str) -> bool {
