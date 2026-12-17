@@ -39,6 +39,11 @@ use crate::maintenance::runner::{ActiveRun, Runner};
 /// row, so a shorter pause only reads the same row again.
 pub(in crate::maintenance::runner) const ROLLOUT_POLL: Duration = Duration::from_secs(2);
 
+/// How long a query after the wait, the settlement's reread or the verdict's write, may hold the
+/// slot. One that runs longer finishes on its own task; a verdict it leaves unrecorded keeps the
+/// row waiting, for a resumed run to judge again.
+const QUERY_WAIT: Duration = Duration::from_secs(5);
+
 /// What a wait the run's stop ended adds to the dispatch's line.
 const WAIT_CUT: &str = "rollout not confirmed (run stopped)";
 
@@ -474,9 +479,9 @@ impl Runner {
     }
 
     /// `query`'s answer, run on its own task so one already under way finishes on its
-    /// connection, and awaited only until the run's stop or the shutdown's cutoff: a busy pool
-    /// does not hold the slot past the rollout's end.
-    async fn bounded<T: Send + 'static>(
+    /// connection, and awaited at most [`QUERY_WAIT`], and only until the run's stop or the
+    /// shutdown's cutoff: a busy pool does not hold the slot past the rollout's end.
+    pub(in crate::maintenance::runner) async fn bounded<T: Send + 'static>(
         &self,
         run: &ActiveRun<'_>,
         query: impl Future<Output = Result<T, sqlx::Error>> + Send + 'static,
@@ -489,6 +494,9 @@ impl Runner {
             },
             () = run.options.cancel.cancelled() => Err("the run stopped first".to_owned()),
             () = self.cut() => Err("the shutdown's cutoff came first".to_owned()),
+            () = tokio::time::sleep(QUERY_WAIT) => {
+                Err(format!("the database did not answer within {QUERY_WAIT:?}"))
+            }
         }
     }
 }

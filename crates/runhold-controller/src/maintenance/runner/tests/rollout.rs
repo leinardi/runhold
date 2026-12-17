@@ -624,3 +624,38 @@ async fn a_dispatch_timeout_is_waited_on_and_never_again() {
         "nothing left to resume"
     );
 }
+
+/// A query after the wait holds the slot for a bounded time only: with the pool's only connection
+/// busy, it gives up rather than wait out the pool's own acquire timeout.
+#[tokio::test]
+async fn a_busy_pool_does_not_hold_the_slot_after_the_wait() {
+    let db = memory().await;
+    let dispatch = rolling_out();
+    let runner = one_slot(&db, &["svc-a"], &dispatch, |_| {});
+    let jobs = test_jobs(|_| {});
+    let job = jobs
+        .iter()
+        .find(|job| job.name == JOB_NAME_DIGEST_REFRESH)
+        .expect("the job");
+    let options = applying(true);
+    let run = ActiveRun {
+        run_id: "run-1",
+        job,
+        options: &options,
+        started: crate::hub::testing::test_clock().now(),
+        dry_run: false,
+        plan: None,
+    };
+    let held = db.acquire().await.expect("the connection");
+    let pool = db.clone();
+    let answered = tokio::time::timeout(
+        Duration::from_secs(15),
+        runner.bounded(&run, async move {
+            ops_workset::get_target(&pool, "run-1", "service", "svc-a").await
+        }),
+    )
+    .await
+    .expect("the query gives up before the pool's acquire timeout");
+    drop(held);
+    assert!(answered.is_err(), "{answered:?}");
+}
