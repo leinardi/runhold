@@ -30,7 +30,8 @@
 //! - `scripts/ci-changes.sh` lets a pull request skip only the jobs its changes cannot affect, and
 //!   fails closed on a diff it cannot judge;
 //! - `scripts/ci-result.sh` accepts exactly the skips the event and the `changes` job ask for;
-//! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`);
+//! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`), and so is the Python release the
+//!   pre-commit cache is keyed by;
 //! - every job that runs `make audit-deps` installs what it needs (Node, Rust and cargo-deny);
 //! - the rust job's sqlx-cli is the sqlx release `Cargo.lock` resolves;
 //! - `release.yaml` and the rehearsal drive the same `scripts/release-images.sh` steps, in the
@@ -261,13 +262,44 @@ fn shellcheck_problems(steps: &[ActionStep], pre_commit: &str) -> Vec<Problem> {
     problems
 }
 
+/// Python: the jobs that use the pre-commit cache and the warm-up that saves it name one exact
+/// release. It is part of the cache's key, so a range or another release would miss every time.
+fn python_problems(steps: &[ActionStep]) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    let mut values = Vec::new();
+    for (action, input) in [
+        ("actions/setup-python", "python-version"),
+        (
+            "leinardi/gh-reusable-workflows/.github/workflows/pre-commit-warmup.yaml",
+            "python_version",
+        ),
+    ] {
+        let (found, missing) = input_values(steps, action, input);
+        if found.is_empty() && missing.is_empty() {
+            problems.push(Problem::new(format!("no step uses {action}")));
+        }
+        values.extend(found);
+        problems.extend(missing);
+    }
+    let exact = repo_meta::pattern(r"^\d+\.\d+\.\d+$");
+    for value in values.iter().filter(|value| !exact.is_match(&value.value)) {
+        problems.push(Problem::at(
+            value.file.clone(),
+            format!("Python {} is no exact release", value.value),
+        ));
+    }
+    problems.extend(toolchain::one_value("Python", &[], &values));
+    problems
+}
+
 #[test]
 fn tool_pins_are_one_value() {
-    let problems = shellcheck_problems(&github_steps(), &read(PRE_COMMIT));
+    let mut problems = shellcheck_problems(&github_steps(), &read(PRE_COMMIT));
+    problems.extend(python_problems(&github_steps()));
     assert!(problems.is_empty(), "{}", report(&problems));
 }
 
-/// The control: another `ShellCheck` is found.
+/// The controls: another `ShellCheck`, and another, a ranged and a missing Python, are found.
 #[test]
 fn the_tool_pin_controls_fail() {
     let mut steps = github_steps();
@@ -282,6 +314,16 @@ fn the_tool_pin_controls_fail() {
         !shellcheck_problems(&steps, &pre_commit).is_empty(),
         "another ShellCheck"
     );
+    for python in ["3.15.0", "3.x", ""] {
+        let mut steps = github_steps();
+        steps
+            .iter_mut()
+            .find(|step| step.action == "actions/setup-python")
+            .expect("a setup-python step")
+            .with
+            .insert("python-version".to_owned(), python.to_owned());
+        assert!(!python_problems(&steps).is_empty(), "Python {python:?}");
+    }
 }
 
 /// What keeps `job`, a required check, from standing for every other job of its workflow: a rename
