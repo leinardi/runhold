@@ -210,6 +210,39 @@ pub async fn list_workset(
     .await
 }
 
+/// The workset row of `run_id`'s target, by the run's root as [`set_rollout_done`] keys it, so a
+/// resumed run reads what its root's settlement stored since the run began.
+///
+/// # Errors
+///
+/// The query's failure.
+pub async fn get_target(
+    db: impl SqliteExecutor<'_>,
+    run_id: &str,
+    target_type: &str,
+    target_id: &str,
+) -> Result<Option<Target>, sqlx::Error> {
+    sqlx::query_as!(
+        Target,
+        r#"SELECT ordinal AS "ordinal!", target_type AS "target_type!",
+                  target_id AS "target_id!", target_name AS "target_name!",
+                  planned_ref AS "planned_ref!", planned_old_digest AS "planned_old_digest!",
+                  planned_new_digest, state AS "state!", result, operation_id, gate_baseline,
+                  gate_state AS "gate_state!", rollout_state AS "rollout_state!",
+                  rollout_floor, rollout_old_image, rollout_new_image,
+                  rollout_foreign AS "rollout_foreign!: bool", rollout_dispatch_result,
+                  rollout_dispatch_detail, rollout_result, rollout_detail, rollout_run_id
+           FROM ops_run_targets
+           WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)
+             AND target_type = ? AND target_id = ?"#,
+        run_id,
+        target_type,
+        target_id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// Marks the pending target an intent of `run_id` leases as dispatched, under its operation and
 /// the digest it asks for, with an agent service's recorded gate now waiting and a tracked
 /// refresh's rollout armed. Runs in the lease's transaction. Matches nothing for an intent outside

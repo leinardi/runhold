@@ -20,8 +20,8 @@
 
 use super::*;
 
-const OLD: &str = "registry.example/app:1@sha256:1111";
-const NEW: &str = "registry.example/app:1@sha256:2222";
+const OLD: &str = "registry.example/app:1@sha256:1111111111111111111111111111111111111111111111111111111111111111";
+const NEW: &str = "registry.example/app:1@sha256:2222222222222222222222222222222222222222222222222222222222222222";
 
 fn tracked(floor: Option<i64>) -> Tracked {
     Tracked {
@@ -88,7 +88,9 @@ fn each_state_with_a_floor() {
             row(
                 11,
                 NEW,
-                Some("registry.example/app:0@sha256:0000"),
+                Some(
+                    "registry.example/app:0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                ),
                 Some("paused"),
             ),
             Step::Done(Verdict::Unconfirmed(MISMATCHED)),
@@ -106,7 +108,7 @@ fn each_state_with_a_floor() {
 /// A rollback whose previous image is neither the refresh's: not this refresh's rollback.
 #[test]
 fn a_rollback_from_a_third_image_is_unconfirmed() {
-    let other = "registry.example/app:0@sha256:0000";
+    let other = "registry.example/app:0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
     for state in ["rollback_completed", "rollback_paused"] {
         assert_eq!(
             rollout_step(
@@ -137,7 +139,7 @@ fn a_stale_row_is_ignored() {
 #[test]
 fn another_update_is_never_attributed() {
     let refresh = tracked(Some(10));
-    let other = "registry.example/app:2@sha256:3333";
+    let other = "registry.example/app:2@sha256:3333333333333333333333333333333333333333333333333333333333333333";
     assert_eq!(
         rollout_step(&refresh, Some(&row(11, other, Some(NEW), Some("updating")))),
         Step::Foreign
@@ -169,7 +171,7 @@ fn another_update_is_never_attributed() {
 fn the_requested_digest_under_another_tag_is_foreign() {
     let moved = row(
         11,
-        "registry.example/app:other@sha256:2222",
+        "registry.example/app:other@sha256:2222222222222222222222222222222222222222222222222222222222222222",
         Some(OLD),
         Some("updating"),
     );
@@ -184,13 +186,15 @@ fn the_requested_digest_under_another_tag_is_foreign() {
 fn a_rollback_to_an_unpinned_image() {
     let refresh = Tracked {
         old: ImageId::of("app:stable"),
-        new: ImageId::of("app:stable@sha256:2222"),
+        new: ImageId::of(
+            "app:stable@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        ),
         ..tracked(Some(10))
     };
     let rolled_back = row(
         12,
         "docker.io/library/app:stable",
-        Some("app:stable@sha256:2222"),
+        Some("app:stable@sha256:2222222222222222222222222222222222222222222222222222222222222222"),
         Some("rollback_completed"),
     );
     assert_eq!(
@@ -293,4 +297,14 @@ fn rollout_lines() {
         .1,
         "outcome unknown; rollout then not finished within 90 seconds (no update state)"
     );
+}
+
+/// A digest that does not validate is no digest: the whole text is the reference, so two such
+/// images still compare, as text.
+#[test]
+fn an_invalid_digest_is_compared_as_text() {
+    let id = ImageId::of("registry.example/app:1@sha256:1111");
+    assert_eq!(id.reference, "registry.example/app:1@sha256:1111");
+    assert_eq!(id.digest, None);
+    assert_ne!(id, ImageId::of("registry.example/app:1@sha256:2222"));
 }

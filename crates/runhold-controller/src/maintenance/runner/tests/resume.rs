@@ -852,3 +852,51 @@ async fn a_refresh_whose_settlement_failed_is_waited_on_when_resumed() {
         )]
     );
 }
+
+/// A row armed when the resumed run began, which a settlement then moves to waiting as written
+/// (the reconciliation's retry, or a sweep), is read as that settlement says once its rollout ends:
+/// a confirmed refresh whose rollout completed reads `updated`, not an unknown outcome.
+#[tokio::test]
+async fn a_settlement_during_the_wait_decides_the_line() {
+    let db = memory().await;
+    seed_service(&db, "svc-a", Some("agent-1"), None).await;
+    interrupted_root(
+        &db,
+        "2026-11-18T09:00:00Z",
+        &[("svc-a", "dispatched", Some("sha256:new"))],
+    )
+    .await;
+    tracked(&db, "svc-a", ops_workset::ROLLOUT_ARMED, None).await;
+    let runner = resuming(
+        &db,
+        FakeChecker::answering([]),
+        Arc::new(FakeDispatch::succeeding()),
+        SignedDuration::from_hours(24 * 365 * 10),
+    )
+    .with_rollout_poll(std::time::Duration::from_millis(5));
+    let resume = tokio::spawn(async move {
+        Box::pin(runner.resume_interrupted(&CancellationToken::new())).await;
+    });
+    // A real elapsed window, for the resumed run to begin waiting on the armed row.
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    assert!(!resume.is_finished(), "the rollout is waited on");
+    // As the confirmation settles it: waited on, as written, with no dispatch line.
+    sqlx::query(
+        "UPDATE ops_run_targets SET rollout_state = 'waiting', rollout_floor = NULL \
+         WHERE target_id = 'svc-a'",
+    )
+    .execute(&db)
+    .await
+    .expect("the settlement");
+    rolled_out(&db, "svc-a").await;
+    resume.await.expect("the recovery");
+    let (_, _, lines) = resumed(&db).await;
+    assert_eq!(
+        lines,
+        [(
+            "svc-a".to_owned(),
+            "updated".to_owned(),
+            "refreshed to new digest".to_owned()
+        )]
+    );
+}

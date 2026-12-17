@@ -270,6 +270,7 @@ impl Runner {
         let mut line = resumed_line(target, &dispatch);
         match Box::pin(self.wait_for_rollout(run, &target.target_id, tracked)).await {
             Waited::Over(verdict) => {
+                let dispatch = self.settled_dispatch(run, target, dispatch).await;
                 let verdict = self
                     .record_verdict(run, &target.target_id, &dispatch, &verdict)
                     .await;
@@ -278,6 +279,31 @@ impl Runner {
             Waited::Cut => cut_wait(&mut line),
         }
         line
+    }
+
+    /// How `target`'s dispatch reads now: an armed row a settlement moved to waiting during the
+    /// wait (the startup reconciliation's retry, or a sweep) carries what was settled, which
+    /// replaces the unknown outcome the wait began with. Otherwise `dispatch` stands.
+    async fn settled_dispatch(
+        &self,
+        run: &ActiveRun<'_>,
+        target: &Target,
+        dispatch: Dispatched,
+    ) -> Dispatched {
+        if target.rollout_state != ops_workset::ROLLOUT_ARMED {
+            return dispatch;
+        }
+        match ops_workset::get_target(&self.inner.db, run.run_id, SERVICE, &target.target_id).await
+        {
+            Ok(Some(row)) if row.rollout_state == ops_workset::ROLLOUT_WAITING => {
+                tracked_row(&row).dispatch
+            }
+            Ok(_) => dispatch,
+            Err(error) => {
+                tracing::warn!(run_id = run.run_id, service_id = target.target_id, err = %error, "reread a rollout's settlement");
+                dispatch
+            }
+        }
     }
 
     /// Reads `service_id`'s row until [`rollout_step`] says the rollout is over, the timeout
@@ -396,15 +422,27 @@ impl Runner {
     ) -> (String, String) {
         let (result, detail) = rollout_line(dispatch, verdict);
         let detail = runhold_protocol::redact::credentials(&detail);
-        let recorded = ops_workset::set_rollout_done(
-            &self.inner.db,
-            run.run_id,
-            SERVICE,
-            service_id,
-            &result,
-            &detail,
-        )
-        .await;
+        // Spawned, as the wait's reads are, so a write already under way finishes on its
+        // connection; and awaited only until the run's stop or the shutdown's cutoff, so a busy
+        // pool does not hold the slot past the rollout's end. A verdict left unrecorded keeps
+        // the row waiting, for a resumed run to judge again.
+        let write = {
+            let db = self.inner.db.clone();
+            let (run_id, service_id) = (run.run_id.to_owned(), service_id.to_owned());
+            let (result, detail) = (result.clone(), detail.clone());
+            tokio::spawn(async move {
+                ops_workset::set_rollout_done(&db, &run_id, SERVICE, &service_id, &result, &detail)
+                    .await
+            })
+        };
+        let recorded = tokio::select! {
+            written = write => match written {
+                Ok(recorded) => recorded.map(drop).map_err(|error| error.to_string()),
+                Err(error) => Err(error.to_string()),
+            },
+            () = run.options.cancel.cancelled() => Err("the run stopped first".to_owned()),
+            () = self.cut() => Err("the shutdown's cutoff came first".to_owned()),
+        };
         if let Err(error) = recorded {
             tracing::warn!(run_id = run.run_id, service_id, err = %error, "record a rollout's verdict");
         }
