@@ -92,8 +92,8 @@ while IFS= read -r -d '' path; do
 	esac
 	case "${path}" in
 	Cargo.toml | */Cargo.toml | Cargo.lock | deny*.toml | rust-toolchain.toml | .cargo/config.toml | \
-		web/package.json | web/package-lock.json | web/.npmrc | \
-		.npm-audit-exceptions | scripts/npm-audit.mjs | Makefile | .mk/* | \
+		web/package.json | web/package-lock.json | web/npm-shrinkwrap.json | web/.npmrc | \
+		.npm-audit-exceptions | scripts/npm-audit.mjs | Makefile | .mk/* | scripts/bootstrap-mk-common.sh | \
 		.github/workflows/ci.yaml | scripts/ci-changes.sh) deps=true ;;
 	esac
 done <"${paths}"
