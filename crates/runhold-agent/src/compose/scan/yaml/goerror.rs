@@ -274,8 +274,19 @@ pub(super) fn repair(error: &ScanError, pre: &PrePass, text: &str) -> Option<Rep
 }
 
 /// yaml.v3's text for a scanner error granit and libyaml agree on, if `error` is one.
-pub(super) fn scanner_text(error: &ScanError) -> Option<YamlError> {
-    let line0 = error.marker().line().saturating_sub(1);
+pub(super) fn scanner_text(error: &ScanError, text: &str) -> Option<YamlError> {
+    let marker = error.marker();
+    if matches!(
+        error.kind(),
+        ErrorKind::UnclosedQuotedScalar | ErrorKind::DocumentIndicatorInQuotedScalar
+    ) {
+        // granit marks the opening quote, libyaml the line it stops on.
+        return match quoted_scalar(text, byte_of(text, marker.index())) {
+            Some(Quoted::Refused(refusal)) => Some(refusal),
+            Some(Quoted::Closes { .. }) | None => None,
+        };
+    }
+    let line0 = marker.line().saturating_sub(1);
     scanner_problem(error.kind()).map(|problem| scanner(problem, line0, line0))
 }
 
@@ -351,17 +362,14 @@ pub(super) fn map(
     pre: &PrePass,
     text: &str,
 ) -> YamlError {
-    let line0 = error.marker().line().saturating_sub(1);
-    if let Some(problem) = scanner_problem(error.kind()) {
-        return scanner(problem, line0, line0);
+    if let Some(refusal) = scanner_text(error, text) {
+        return refusal;
     }
+    let line0 = error.marker().line().saturating_sub(1);
     let fallback = || YamlError(format!("yaml: {}", error.info()));
     let at = byte_of(text, error.marker().index());
     match error.kind() {
-        // granit marks the opening quote, libyaml the line it stops on.
-        ErrorKind::UnclosedQuotedScalar
-        | ErrorKind::DocumentIndicatorInQuotedScalar
-        | ErrorKind::InvalidQuotedScalarIndent => match quoted_scalar(text, pre.last_end) {
+        ErrorKind::InvalidQuotedScalarIndent => match quoted_scalar(text, pre.last_end) {
             Some(Quoted::Refused(error)) => error,
             Some(Quoted::Closes { .. }) | None => fallback(),
         },
@@ -542,7 +550,8 @@ enum Quoted {
 
 /// libyaml's quoted scalar has no indentation rule: it reads on to the closing quote, refusing
 /// only a document indicator at the start of a line or the end of the stream. The scalar opens
-/// at the first quote after byte `after`, where the last token before it ended.
+/// at the first quote from byte `after` on: the opening quote itself, or where the last token
+/// before it ended.
 fn quoted_scalar(text: &str, after: usize) -> Option<Quoted> {
     let rest = text.get(after..)?;
     let start = after + rest.find(['\'', '"'])?;
@@ -571,7 +580,10 @@ fn quoted_scalar(text: &str, after: usize) -> Option<Quoted> {
         at_line_start = character == '\n' || character == '\r';
         let closes = match character {
             '\\' if quote == '"' => {
-                chars.next();
+                // An escaped line break starts a line too.
+                at_line_start = chars
+                    .next()
+                    .is_some_and(|(_, escaped)| escaped == '\n' || escaped == '\r');
                 false
             }
             '\'' if quote == '\'' => {

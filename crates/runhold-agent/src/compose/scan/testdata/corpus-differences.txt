@@ -34,7 +34,6 @@ mutation 0196	both-refuse
 mutation 0213	both-refuse
 mutation 0241	both-refuse
 mutation 0245	both-refuse
-mutation 0249	both-refuse
 mutation 0255	both-refuse
 mutation 0261	both-refuse
 mutation 0276	both-refuse
@@ -69,11 +68,8 @@ mutation 0465	both-refuse
 mutation 0481	both-refuse
 mutation 0485	both-refuse
 mutation 0488	both-refuse
-mutation 0498	both-refuse
 mutation 0510	both-refuse
-mutation 0521	both-refuse
 mutation 0527	both-refuse
-mutation 0535	both-refuse
 mutation 0567	both-refuse
 mutation 0575	both-refuse
 mutation 0585	both-refuse

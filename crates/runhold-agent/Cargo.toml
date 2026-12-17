@@ -48,7 +48,7 @@ httpdate = "1.0.3"
 hyper = { version = "1.12.0", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 # The compose scan's YAML: yaml.v3's node tree rebuilt from its events. Pinned at the version
-# serde-saphyr already locks (granit 2.1 reads booleans differently).
+# config-layer pins, since a lock holds one 2.x; a move re-runs the scan's Go corpus.
 granit-parser = { version = "=2.2.0", default-features = false, features = ["std", "error_messages"] }
 runhold-docker = { path = "../runhold-docker" }
 runhold-protocol = { path = "../runhold-protocol" }

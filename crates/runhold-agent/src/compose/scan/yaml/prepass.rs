@@ -116,7 +116,7 @@ pub(super) fn run(text: &str) -> PrePass {
                 // Past the root, libyaml reads one token more: its scanner fails there too.
                 if pass.root_done
                     && pass.pre.error.is_none()
-                    && let Some(mapped) = goerror::scanner_text(&error)
+                    && let Some(mapped) = goerror::scanner_text(&error, text)
                 {
                     pass.pre.error = Some(Located {
                         index: error.marker().index(),
