@@ -210,6 +210,7 @@ pub(super) fn reads_past_root(error: &ScanError, pre: &PrePass) -> bool {
         || matches!(
             error.kind(),
             ErrorKind::UnclosedQuotedScalar
+                | ErrorKind::DocumentIndicatorInQuotedScalar
                 | ErrorKind::InvalidQuotedScalarIndent
                 | ErrorKind::InvalidTrailingSingleQuotedScalar
                 | ErrorKind::InvalidTrailingDoubleQuotedScalar
@@ -303,7 +304,6 @@ fn scanner_problem(kind: &ErrorKind) -> Option<&'static str> {
         | ErrorKind::InvalidLowSurrogate
         | ErrorKind::MissingLowSurrogate
         | ErrorKind::UnpairedLowSurrogate => "found invalid Unicode character escape code",
-        ErrorKind::DocumentIndicatorInQuotedScalar => "found unexpected document indicator",
         ErrorKind::MissingAnchorOrAliasName => {
             "did not find expected alphabetic or numeric character"
         }
@@ -358,12 +358,13 @@ pub(super) fn map(
     let fallback = || YamlError(format!("yaml: {}", error.info()));
     let at = byte_of(text, error.marker().index());
     match error.kind() {
-        ErrorKind::UnclosedQuotedScalar | ErrorKind::InvalidQuotedScalarIndent => {
-            match quoted_scalar(text, pre.last_end) {
-                Some(Quoted::Refused(error)) => error,
-                Some(Quoted::Closes { .. }) | None => fallback(),
-            }
-        }
+        // granit marks the opening quote, libyaml the line it stops on.
+        ErrorKind::UnclosedQuotedScalar
+        | ErrorKind::DocumentIndicatorInQuotedScalar
+        | ErrorKind::InvalidQuotedScalarIndent => match quoted_scalar(text, pre.last_end) {
+            Some(Quoted::Refused(error)) => error,
+            Some(Quoted::Closes { .. }) | None => fallback(),
+        },
         ErrorKind::InvalidTrailingSingleQuotedScalar
         | ErrorKind::InvalidTrailingDoubleQuotedScalar => {
             // A quoted scalar over two lines cannot be a key, so libyaml refuses the `:` after it.
