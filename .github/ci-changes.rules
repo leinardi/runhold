@@ -57,6 +57,7 @@ code,heavy       .editorconfig
 code,heavy       .fallow-baseline.json
 code,heavy       .fallowrc.json
 code,heavy       .gitignore
+code,heavy       .license-headers.conf
 code,heavy       .markdownlint-cli2.yaml
 code,heavy       .parity-baseline
 code,heavy       .prettierignore
