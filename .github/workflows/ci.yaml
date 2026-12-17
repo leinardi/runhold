@@ -64,11 +64,14 @@ jobs:
           shared-key: ci
           save-if: false
 
+      # An exact release: the pre-commit cache's key holds it, so a range would miss the cache whenever
+      # the runners got a new patch. pre-commit-warmup.yaml names the same one
+      # (meta/tests/workflows.rs): change both together.
       - name: Set up Python
         id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.x"
+          python-version: "3.15.3"
 
       - name: Install pre-commit
         run: pip install --no-cache-dir pre-commit==4.6.2
