@@ -30,7 +30,9 @@ MK_LOCAL_AUDIT_DEPS_INCLUDED := 1
 # Both need the network. The pre-commit hooks run these same targets, but only when the dependency
 # files themselves change; this target is the one that is run deliberately, and it is a mandatory
 # step of the milestone health audit and of the go-public checklist rather than something to
-# remember.
+# remember. CI runs it on a pull request that changes what it reads (.github/ci-changes.rules), and
+# its rust job runs make-common's rust-deny-offline instead: licences, bans and sources, without the
+# advisories or the network.
 
 # The level at which npm audit fails. high and above is what gets acted on; a moderate advisory in
 # a build-time devDependency is not worth failing a commit over.
@@ -43,12 +45,6 @@ NPM_AUDIT_EXCEPTIONS ?= $(REPO_ROOT)/.npm-audit-exceptions
 
 .PHONY: audit-deps
 audit-deps: audit-deps-web rust-deny ## Scan web and Rust dependencies for known vulnerabilities (network required)
-
-# rust-deny without the advisories: what only a change of this repository can fail, and no network.
-# CI's rust job runs it, so a newly published advisory fails the audit and not every pull request.
-.PHONY: rust-deny-static
-rust-deny-static: ## Check the Rust dependencies' licences, bans and sources (cargo-deny without advisories)
-	$(CARGO) deny $(RUST_DENY_ARGS) check bans licenses sources
 
 .PHONY: audit-deps-web
 audit-deps-web: ## Run npm audit for the web workspace, with the accepted advisories applied

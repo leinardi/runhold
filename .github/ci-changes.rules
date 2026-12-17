@@ -1,0 +1,71 @@
+# What a changed path needs in CI, for gh-composite-actions' ci-changes: <outputs> <glob>, the first
+# match wins, and * matches / too. code runs the rust and web jobs, heavy the image builds and the
+# integration suite, deps the dependency audit. A path no rule matches runs everything, so a new
+# top-level file needs a rule (meta/tests/ci_gates.rs).
+
+# What make audit-deps reads or is run by: both graphs, their policies and exceptions, the make
+# targets, the toolchain, the workflow. The web ones reach neither an image nor the suite.
+code,deps        web/package.json
+code,deps        web/package-lock.json
+code,deps        web/npm-shrinkwrap.json
+code,deps        web/.npmrc
+code,heavy,deps  Cargo.lock
+code,heavy,deps  Cargo.toml
+code,heavy,deps  */Cargo.toml
+code,heavy,deps  deny*.toml
+code,heavy,deps  rust-toolchain.toml
+code,heavy,deps  .cargo/*
+code,heavy,deps  .npm-audit-exceptions
+code,heavy,deps  scripts/npm-audit.mjs
+code,heavy,deps  Makefile
+code,heavy,deps  .mk/*
+code,heavy,deps  scripts/bootstrap-mk-common.sh
+code,heavy,deps  .github/workflows/ci.yaml
+
+# The web UI and what its tests read: the parity tests serve the design snapshot.
+code             web/*
+code             docs/design_system/*
+
+# Documentation. A crate can embed its own, so it still runs the Rust checks.
+none             docs/*
+code             crates/*.md
+code             contract/*.md
+code             testenv/*.md
+code             meta/*.md
+none             *.md
+
+code,heavy       crates/*
+code,heavy       contract/*
+code,heavy       testenv/*
+code,heavy       meta/*
+code,heavy       api/*
+code,heavy       .sqlx/*
+code,heavy       deployments/*
+code,heavy       scripts/*
+code,heavy       tools/*
+code,heavy       overrides/*
+code,heavy       .github/*
+code,heavy       .agents/*
+code,heavy       .claude/*
+code,heavy       .serena/*
+code,heavy       .idea/*
+code,heavy       .pre-commit-config.yaml
+code,heavy       .trivyignore.yaml
+code,heavy       .dockerignore
+code,heavy       .dclintrc
+code,heavy       .editorconfig
+code,heavy       .fallow-baseline.json
+code,heavy       .fallowrc.json
+code,heavy       .gitignore
+code,heavy       .markdownlint-cli2.yaml
+code,heavy       .parity-baseline
+code,heavy       .prettierignore
+code,heavy       .prettierrc.json
+code,heavy       .yamllint.yaml
+code,heavy       checkmake.ini
+code,heavy       droast.toml
+code,heavy       lychee.toml
+code,heavy       rustfmt.toml
+code,heavy       skills-lock.json
+code,heavy       zensical.toml
+code,heavy       LICENSE

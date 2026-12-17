@@ -17,9 +17,11 @@ permissions:
   contents: read
 
 jobs:
-  # Decides whether this run needs the suite, as ci.yaml's changes job does for its jobs
-  # (scripts/ci-changes.sh): a pull request that changes only documentation or the web UI does not. A
-  # push to main always does: the release gates on the integration job of that push.
+  # Decides whether this run needs the suite, as ci.yaml's changes job does for its jobs: from the
+  # merge commit this run checked out, with both its parents (fetch-depth: 2), and the base's
+  # .github/ci-changes.rules. A pull request that changes only documentation or the web UI does not;
+  # one it cannot judge does, and so does every push to main: the release gates on the integration
+  # job of that push.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -27,22 +29,15 @@ jobs:
       heavy: ${{ steps.changes.outputs.heavy }}
 
     steps:
-      # The full history: the script diffs the event's own base and head commits.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Decide whether this run needs the suite
         id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          scripts/ci-changes.sh "${EVENT}" "${BASE_SHA}" "${HEAD_SHA}" | tee -a "${GITHUB_OUTPUT}"
+        uses: leinardi/gh-composite-actions/ci-changes@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
 
   # The black-box suite (testenv/tests/integration, make rust-test-integration): this commit's
   # controller and agent, optimized without fat LTO (the dist-local profile), run as processes in a
@@ -52,7 +47,7 @@ jobs:
   # the job's place in the matrix, so however many the matrix lists, together they are the suite.
   suite:
     needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.heavy != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -103,8 +98,8 @@ jobs:
           make rust-test-integration RUNHOLD_TEST_SHARD="$((JOB_INDEX + 1))/${JOB_TOTAL}"
 
   # The required check beside ci.yaml's ci-result, and what the release reads: it always runs, and
-  # passes only when every shard passed or the changes job said this run does not need the suite
-  # (scripts/ci-result.sh).
+  # passes only when every shard passed, or the changes job decided, with an explicit false, that this
+  # pull request does not need the suite (meta/tests/ci_gates.rs).
   integration:
     if: always()
     needs:
@@ -114,13 +109,9 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - name: Check the suite
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-          EVENT: ${{ github.event_name }}
-        run: scripts/ci-result.sh
+        uses: leinardi/gh-composite-actions/ci-result@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        with:
+          needs: ${{ toJSON(needs) }}
+          jobs: changes suite
+          skips: suite:heavy

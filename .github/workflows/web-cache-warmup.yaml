@@ -49,7 +49,7 @@ jobs:
 
     steps:
       - name: Delete older web caches
-        uses: leinardi/gh-composite-actions/prune-caches@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+        uses: leinardi/gh-composite-actions/prune-caches@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
         with:
           ref: refs/heads/main
           key-prefix: web-

@@ -26,8 +26,8 @@
 //!   the test crates.
 //! - The `Makefile`'s `RUST_DENY_SHIPPED` names each exactly once, as the pair
 //!   `crates/runhold-<crate>/Cargo.toml:deny-shipped-<crate>.toml`, and nothing else: make-common's
-//!   `rust-deny-shipped` runs `cargo deny --manifest-path <manifest> --config <config> check bans`
-//!   for each pair, and the `cargo-deny-shipped` pre-commit hook runs that target.
+//!   `rust-deny-shipped` runs `cargo deny --locked --manifest-path <manifest> --config <config>
+//!   check bans` for each pair, and the `cargo-deny-shipped` pre-commit hook runs that target.
 //! - cargo-deny itself, run offline on a `ScratchRepo` workspace of path crates through the real
 //!   agent file, fails a direct and a transitive ban and passes a dev-only one, so the scoping the
 //!   files rely on is proved on every run, not only when the branch was chosen. It is a gated tool:

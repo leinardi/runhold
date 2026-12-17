@@ -34,5 +34,5 @@ jobs:
       actions: write
     uses: leinardi/gh-reusable-workflows/.github/workflows/pre-commit-warmup.yaml@2635363c6cdbba761accc2a3d4a756787d1f911d # v1.8.0
     with:
-      # ci.yaml's Python (meta/tests/workflows.rs): it is part of the key.
+      # ci.yaml's Python (meta/tests/ci_gates.rs): it is part of the key.
       python_version: "3.15.3"

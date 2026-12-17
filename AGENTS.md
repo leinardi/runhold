@@ -55,7 +55,7 @@ make image-build-test      # build the prebuilt images from dist/ and test them 
 make image-test-controls   # the image tiers' negative controls, after image-build-test (Docker)
 make image-source-check    # the controller's runtime image against its build stage (Docker)
 make audit-deps            # cargo-deny + npm audit (network)
-make rust-deny-static      # cargo-deny without the advisories (offline), as CI's rust job runs it
+make rust-deny-offline     # cargo-deny without the advisories, as CI (cargo fetch --locked first)
 node scripts/design-import.mjs --check  # the design snapshot and the app's tokens (offline)
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
 make lab-run               # the dev stack on the lab
@@ -168,5 +168,8 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 4. After touching a Dockerfile, run `make image-build-test`, and `make image-source-check` for
    the controller's.
 5. After a dependency change, run `make audit-deps`.
-6. Docs wrap at 100 columns.
-7. Demo parity and QA rounds are on demand, through their skills.
+6. A new top-level file or folder needs a rule in `.github/ci-changes.rules`, which decides the CI
+   jobs a pull request skips. Only a path that no skipped job reads may have `none`
+   (`cargo test -p meta --test ci_gates`).
+7. Docs wrap at 100 columns.
+8. Demo parity and QA rounds are on demand, through their skills.

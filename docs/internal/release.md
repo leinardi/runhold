@@ -262,7 +262,7 @@ being released:
   release's own SHA, on `main`, and its `ci-result` job must have passed. It accepts the
   integration workflow's `integration` job only on the same terms.
 - **The code was tested on that commit.** `ci-result` needs every other job of `ci.yaml`
-  (`meta/tests/workflows.rs` fails otherwise): `pre-commit-all` (every hook on every file, but the
+  (`meta/tests/ci_gates.rs` fails otherwise): `pre-commit-all` (every hook on every file, but the
   ones a dedicated job runs), the `rust` job (rustfmt, clippy, the tests, the docs, cargo-deny's
   licences, bans and sources over the workspace, the bans of each shipped crate's graph, and the
   sqlx offline query cache), `repo-gates` (the meta-tests), `web`, `pinned-bases`,
@@ -622,18 +622,22 @@ check for that. The rulesets are managed as code in
 The checks to require are `ci-result` and `integration`, set there as
 `default_branch_required_checks = ["ci-result", "integration"]`. `ci-result` needs every other job
 of `ci.yaml` and fails unless each one succeeded, or was skipped because the run does not need it
-([`scripts/ci-result.sh`](../../scripts/ci-result.sh)): the pull-request-only jobs off pull
-requests, and the jobs the [path filters](#path-filters) name. A new `ci.yaml` job therefore becomes
-required by joining `ci-result`'s `needs`, not the ruleset, and GitHub counting a skipped required
-job as passing is why the jobs themselves are not listed. `integration` runs in `integration.yaml`,
-which `ci-result` cannot need, so it is required by name. Neither workflow filters its triggers by
-path, so every required check reports on every pull request.
+(gh-composite-actions'
+[`ci-result`](https://github.com/leinardi/gh-composite-actions/tree/main/ci-result)): the
+pull-request-only jobs off pull requests, and the jobs the [path filters](#path-filters) name. A new
+`ci.yaml` job therefore becomes required by joining `ci-result`'s `needs` and the `jobs` it passes
+the action, not the ruleset, and GitHub counting a skipped required job as passing is why the jobs
+themselves are not listed. `integration` runs in `integration.yaml`, which `ci-result` cannot need,
+so it is required by name, and gives its verdict with the same action. Neither workflow filters its
+triggers by path, so every required check reports on every pull request.
 
 ### Path filters
 
 A pull request skips the jobs its changes cannot affect.
-[`scripts/ci-changes.sh`](../../scripts/ci-changes.sh) decides, for `ci.yaml`'s `changes` job and
-for `integration.yaml`:
+gh-composite-actions'
+[`ci-changes`](https://github.com/leinardi/gh-composite-actions/tree/main/ci-changes) decides from
+the rules in [`.github/ci-changes.rules`](../../.github/ci-changes.rules), for the `changes` jobs of
+`ci.yaml` and `integration.yaml`:
 
 | A pull request that changes only | Skips |
 | --- | --- |
@@ -641,12 +645,15 @@ for `integration.yaml`:
 | documentation, but nothing in `docs/design_system/`, the crates or `web/` | `rust` and `web` too |
 | anything but the dependencies and what audits them | `audit` |
 
-The script diffs the event's own base and head commits, so a rerun judges the revision it tests.
-Anything it cannot judge (an unknown commit, an empty diff) runs everything. The filter is inside
-the workflows, never on their triggers, so `ci-result` and `integration` still report: `ci-result`
-and `integration` accept exactly the skips their `changes` job asked for. A push to `main` runs
-every job but `audit` and the pull-request-only ones, since the release gates on that push's runs
-and audits the dependencies itself.
+It reads the merge commit the run checked out and the rules of its first parent, the base, so a
+rerun judges the revision it tests, and a pull request cannot loosen the rules that judge it.
+Anything it cannot judge runs everything: a path no rule matches, a changed rules file, a commit
+that was not fetched, an empty diff. A job is skipped only on an explicit `false`, so a failed
+`changes` job skips none (`meta/tests/ci_gates.rs` checks the rules and the wiring). The filter is
+inside the workflows, never on their triggers, so `ci-result` and `integration` still report:
+`ci-result` and `integration` accept exactly the skips their `changes` job asked for. A push to
+`main` runs every job but `audit` and the pull-request-only ones, since the release gates on that
+push's runs and audits the dependencies itself.
 
 The release does not depend on the rule: it reads `ci-result` of the commit's `ci.yaml` push run
 and the `integration` job of its `integration.yaml` push run itself (`require-ci-green`, once for
