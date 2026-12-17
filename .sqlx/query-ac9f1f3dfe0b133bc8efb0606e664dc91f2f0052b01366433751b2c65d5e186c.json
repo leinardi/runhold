@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets\n         SET rollout_state = 'done', rollout_result = ?, rollout_detail = ?, rollout_run_id = ?\n         WHERE run_id = (SELECT COALESCE(resumed_from, run_id) FROM ops_history WHERE run_id = ?)\n           AND target_type = ? AND target_id = ?\n           AND rollout_state IN ('armed', 'waiting')\n           AND (? IS NULL OR rollout_state = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "ac9f1f3dfe0b133bc8efb0606e664dc91f2f0052b01366433751b2c65d5e186c"
+}

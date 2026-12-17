@@ -863,6 +863,29 @@ never crosses the wire, because its text is arbitrary and can quote an interpola
 value or a registry URL carrying credentials, so the agent reduces any error to the fixed
 classification in `failure` and drops the text.
 
+`serviceUpdate`: present only on a Swarm digest refresh's result, from an agent of this build, and
+absent otherwise. It says what the update wrote, read from the live spec the agent inspected and
+updated, so the controller can tell whether a rollout follows and which one is the refresh's
+([Maintenance §10.3](maintenance.md#103-digest-refresh-job)):
+
+```json
+"serviceUpdate": {
+  "writtenAtVersion": 41,
+  "oldImage": "nginx:1.27@sha256:...",
+  "newImage": "docker.io/library/nginx:1.27@sha256:...",
+  "rollout": "rolling"
+}
+```
+
+On a success, `writtenAtVersion` is the service version the update was sent at (any later version
+is the written spec or one written after it), `oldImage` the image the spec declared before, and
+`newImage` the image the update wrote, compared as a parsed reference since the engine may store
+it in another form. `rollout` is `none` when the written spec has nothing to roll out (a replicated
+service at 0 replicas, or a job), and `rolling` otherwise. On a failure only `landed` is set: `no`
+when nothing reached Docker or the engine refused the update, `unknown` when the update call was
+sent and its answer was lost (a timeout, a 5xx, a response that did not decode). An agent that
+predates the field sends none of it, and the controller reads such an answer as described there.
+
 `logs.start` action params: `stream_id` (required), `tail` (line count, or `"all"`; default
 `"100"`), `follow` (default `"true"`), `timestamps` (default `"true"`), `since` / `until`
 (optional RFC3339 timestamps bounding the range). Server-side validation of these fields

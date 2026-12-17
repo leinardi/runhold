@@ -579,7 +579,7 @@ pub fn dispatch_error_as(action: &str, error: &DispatchError, wrapped: &dyn Disp
             CODE_TARGET_QUARANTINED,
             &wrapped.to_string(),
         ),
-        DispatchError::AuditIncomplete { operation_id } => incomplete_record(operation_id),
+        DispatchError::AuditIncomplete { operation_id, .. } => incomplete_record(operation_id),
         DispatchError::AgentDisconnected { operation_id } => {
             agent_disconnected(operation_id.as_deref())
         }

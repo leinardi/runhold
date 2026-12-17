@@ -96,6 +96,8 @@ pub struct JobDefinition {
     /// How long after it started an interrupted digest refresh may still be resumed; zero for
     /// the others, and when resuming is off.
     pub resume_window: Duration,
+    /// How long a digest refresh waits for a refreshed service's rollout; zero for the others.
+    pub rollout_timeout: Duration,
 }
 
 /// `maintenance.timezone` names no zone (`JobsFromConfig`'s `LoadLocation` failure).
@@ -167,6 +169,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
             },
             stale_after: Duration::ZERO,
             resume_window: duration(refresh.resume_window),
+            rollout_timeout: duration(refresh.rollout_timeout),
         },
         JobDefinition {
             name: JOB_NAME_IMAGE_SCAN,
@@ -189,6 +192,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
             },
             stale_after: duration(scan.stale_after),
             resume_window: Duration::ZERO,
+            rollout_timeout: Duration::ZERO,
         },
         JobDefinition {
             name: JOB_NAME_PRUNE,
@@ -212,6 +216,7 @@ pub fn jobs_from_config(config: &Maintenance) -> Result<Vec<JobDefinition>, Loca
             },
             stale_after: Duration::ZERO,
             resume_window: Duration::ZERO,
+            rollout_timeout: Duration::ZERO,
         },
     ])
 }

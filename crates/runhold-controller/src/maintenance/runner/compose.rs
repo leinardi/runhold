@@ -394,8 +394,10 @@ impl Runner {
             instance: Some(instance.clone()),
         };
         self.record_compose_history(&settlement).await;
-        if let Some((result, detail)) = cut {
-            return finish(line, result, detail, start);
+        if let Some((result, detail, how)) = cut {
+            let mut line = finish(line, result, detail, start);
+            line.cut = Some(how);
+            return line;
         }
         if let Some((text, reason)) = blocked {
             // Blocked between resolution and dispatch: nothing was sent, so a skip, audited here
@@ -412,7 +414,7 @@ impl Runner {
         if outcome == OUTCOME_SKIPPED {
             // "Nothing to do" and "refused to run" share this outcome; the report says which, as
             // the history row this operation just wrote does.
-            let detail = super::evaluate::compose_skip_detail(compose.as_ref());
+            let detail = crate::maintenance::dispatched::compose_skip_detail(compose.as_ref());
             return finish(line, RESULT_SKIPPED, detail, start);
         }
         let mut line = finish(
@@ -464,9 +466,12 @@ impl Runner {
     }
 }
 
-/// The result and detail of a dispatch the controller's shutdown cut off, `None` for any other.
-fn cut_line(error: &DispatchError) -> Option<(&'static str, String)> {
-    shutdown_result(error).map(|result| (result, error.to_string()))
+/// The result and detail of a dispatch the controller's shutdown cut off, and how it was cut;
+/// `None` for any other.
+fn cut_line(
+    error: &DispatchError,
+) -> Option<(&'static str, String, crate::maintenance::report::Cut)> {
+    shutdown_result(error).map(|(result, how)| (result, error.to_string(), how))
 }
 
 fn finish(mut line: TargetResult, result: &str, detail: String, start: Instant) -> TargetResult {

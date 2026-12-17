@@ -38,6 +38,16 @@ fn target(state: &str, result: Option<&str>, gate_state: &str) -> Target {
         operation_id: None,
         gate_baseline: None,
         gate_state: gate_state.to_owned(),
+        rollout_state: "none".to_owned(),
+        rollout_floor: None,
+        rollout_old_image: None,
+        rollout_new_image: None,
+        rollout_foreign: false,
+        rollout_dispatch_result: None,
+        rollout_dispatch_detail: None,
+        rollout_result: None,
+        rollout_detail: None,
+        rollout_run_id: None,
     }
 }
 

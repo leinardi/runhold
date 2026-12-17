@@ -1,0 +1,278 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT ordinal AS \"ordinal!\", target_type AS \"target_type!\",\n                  target_id AS \"target_id!\", target_name AS \"target_name!\",\n                  planned_ref AS \"planned_ref!\", planned_old_digest AS \"planned_old_digest!\",\n                  planned_new_digest, state AS \"state!\", result, operation_id, gate_baseline,\n                  gate_state AS \"gate_state!\", rollout_state AS \"rollout_state!\",\n                  rollout_floor, rollout_old_image, rollout_new_image,\n                  rollout_foreign AS \"rollout_foreign!: bool\", rollout_dispatch_result,\n                  rollout_dispatch_detail, rollout_result, rollout_detail, rollout_run_id\n           FROM ops_run_targets\n           WHERE run_id = ?\n           ORDER BY ordinal",
+  "describe": {
+    "columns": [
+      {
+        "name": "ordinal!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "ordinal"
+          }
+        }
+      },
+      {
+        "name": "target_type!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "name": "target_id!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "name": "target_name!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "target_name"
+          }
+        }
+      },
+      {
+        "name": "planned_ref!",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "planned_ref"
+          }
+        }
+      },
+      {
+        "name": "planned_old_digest!",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "planned_old_digest"
+          }
+        }
+      },
+      {
+        "name": "planned_new_digest",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "planned_new_digest"
+          }
+        }
+      },
+      {
+        "name": "state!",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "name": "result",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "result"
+          }
+        }
+      },
+      {
+        "name": "operation_id",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "operation_id"
+          }
+        }
+      },
+      {
+        "name": "gate_baseline",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "gate_baseline"
+          }
+        }
+      },
+      {
+        "name": "gate_state!",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "gate_state"
+          }
+        }
+      },
+      {
+        "name": "rollout_state!",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_state"
+          }
+        }
+      },
+      {
+        "name": "rollout_floor",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_floor"
+          }
+        }
+      },
+      {
+        "name": "rollout_old_image",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_old_image"
+          }
+        }
+      },
+      {
+        "name": "rollout_new_image",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_new_image"
+          }
+        }
+      },
+      {
+        "name": "rollout_foreign!: bool",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_foreign"
+          }
+        }
+      },
+      {
+        "name": "rollout_dispatch_result",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_dispatch_result"
+          }
+        }
+      },
+      {
+        "name": "rollout_dispatch_detail",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_dispatch_detail"
+          }
+        }
+      },
+      {
+        "name": "rollout_result",
+        "ordinal": 19,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_result"
+          }
+        }
+      },
+      {
+        "name": "rollout_detail",
+        "ordinal": 20,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_detail"
+          }
+        }
+      },
+      {
+        "name": "rollout_run_id",
+        "ordinal": 21,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ops_run_targets",
+            "name": "rollout_run_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "37219e564e4196dbbfa4b4cd13ef011b6ef8e78098a577de3583f19122d006a4"
+}

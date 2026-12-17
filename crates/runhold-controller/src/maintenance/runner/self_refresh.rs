@@ -350,13 +350,13 @@ impl Runner {
                 .map(|candidate| candidate.agents.clone());
             let Some(affected) = affected else {
                 // The controller's service: nothing waits on it, it is the last dispatch.
-                results.push(self.evaluate_target(run, service).await);
+                results.push(self.evaluate_target(run, service, false).await);
                 continue;
             };
             if run.dry_run {
                 // A preview keeps the order but neither waits for a baseline nor gates.
                 if *selected {
-                    results.push(self.evaluate_target(run, service).await);
+                    results.push(self.evaluate_target(run, service, false).await);
                 }
                 continue;
             }
@@ -383,7 +383,7 @@ impl Runner {
                 continue;
             }
             let mut line = if *selected {
-                Some(self.evaluate_target(run, service).await)
+                Some(self.evaluate_target(run, service, false).await)
             } else {
                 None
             };
@@ -401,12 +401,7 @@ impl Runner {
             }
             if let Err(why) = gate {
                 if let Some(line) = &mut line {
-                    if !line.detail.is_empty() {
-                        line.detail.push_str("; ");
-                    }
-                    line.detail
-                        .push_str("Runhold's controller was not refreshed: ");
-                    line.detail.push_str(&why);
+                    gate_failed(line, &why);
                 }
                 blocked = Some(format!("{}: {why}", service.name));
             }
@@ -728,4 +723,18 @@ fn unresolved_gate(
             format!("{id}: its recorded gate cannot be checked while its agents are unresolved")
         })
         .min()
+}
+
+/// Adds to an agent service's `line` why its gate failed, `why`.
+fn gate_failed(line: &mut TargetResult, why: &str) {
+    // The shutdown ended the wait for the proof: what is left resumes.
+    if why == GATE_CUT {
+        line.cut = Some(crate::maintenance::report::Cut::HandedOff);
+    }
+    if !line.detail.is_empty() {
+        line.detail.push_str("; ");
+    }
+    line.detail
+        .push_str("Runhold's controller was not refreshed: ");
+    line.detail.push_str(why);
 }

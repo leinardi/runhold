@@ -27,9 +27,9 @@ use runhold_protocol::wire::{
     AgentReport, ConfigRecord, ContainerRecord, Envelope, ErrorCode, ErrorPayload,
     HeartbeatPayload, HelloPayload, InventoryKind, InventorySnapshotPayload, LogLine,
     LogsChunkPayload, LogsEndPayload, MessageType, MountRef, NetworkRecord, NodeRecord, ObjectRef,
-    OutputRef, SecretRecord, ServiceRecord, TaskRecord, TerminalEndPayload, TerminalInputPayload,
-    TerminalOutputPayload, TerminalResizePayload, TerminalStartParams, TerminalStartedPayload,
-    VolumeRecord,
+    OutputRef, RolloutKind, SecretRecord, ServiceRecord, ServiceUpdateResult, TaskRecord,
+    TerminalEndPayload, TerminalInputPayload, TerminalOutputPayload, TerminalResizePayload,
+    TerminalStartParams, TerminalStartedPayload, UpdateLanded, VolumeRecord,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -262,6 +262,58 @@ fn action_result_payload_round_trip() {
     assert_eq!(got.status, payload.status);
     assert!(got.error.is_none(), "error should be absent on success");
     assert_eq!(got.output_ref, payload.output_ref);
+}
+
+/// A refresh's `serviceUpdate` round-trips, is absent when unset (an old agent's answer, and
+/// every other action), and a value a newer agent adds is kept rather than refused.
+#[test]
+fn action_result_payload_service_update() {
+    let written = ActionResultPayload {
+        operation_id: "op-003".to_owned(),
+        status: ActionStatus::Success,
+        service_update: Some(ServiceUpdateResult {
+            written_at_version: Some(42),
+            old_image: "app:1@sha256:old".to_owned(),
+            new_image: "app:1@sha256:new".to_owned(),
+            rollout: RolloutKind::Rolling,
+            ..ServiceUpdateResult::default()
+        }),
+        ..ActionResultPayload::default()
+    };
+    assert_eq!(
+        object(&written)["serviceUpdate"],
+        serde_json::json!({
+            "writtenAtVersion": 42,
+            "oldImage": "app:1@sha256:old",
+            "newImage": "app:1@sha256:new",
+            "rollout": "rolling",
+        })
+    );
+    assert_eq!(round_trip(&written), written);
+
+    let failed = ActionResultPayload {
+        status: ActionStatus::Failure,
+        service_update: Some(ServiceUpdateResult {
+            landed: UpdateLanded::Maybe,
+            ..ServiceUpdateResult::default()
+        }),
+        ..ActionResultPayload::default()
+    };
+    assert_eq!(
+        object(&failed)["serviceUpdate"],
+        serde_json::json!({"landed": "unknown"})
+    );
+    assert_eq!(round_trip(&failed), failed);
+
+    let legacy = ActionResultPayload::default();
+    assert!(!object(&legacy).contains_key("serviceUpdate"));
+    let newer: ActionResultPayload = serde_json::from_str(
+        r#"{"status":"success","serviceUpdate":{"rollout":"canary","landed":"partly"}}"#,
+    )
+    .unwrap_or_else(|error| panic!("decode: {error}"));
+    let update = newer.service_update.unwrap_or_default();
+    assert_eq!(update.rollout, RolloutKind::from("canary"));
+    assert_eq!(update.landed, UpdateLanded::from("partly"));
 }
 
 /// Go: `TestActionResultPayload_Failure_RoundTrip`

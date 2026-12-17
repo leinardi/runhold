@@ -29,13 +29,14 @@ mod prune;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use runhold_docker::{CallContext, ErrorKind, ExpectedImage};
+use runhold_docker::{CallContext, ErrorKind, ExpectedImage, Landed, Written};
 use runhold_protocol::go_json;
 use runhold_protocol::go_text::quote;
 use runhold_protocol::wire::{
     ActionRequestPayload, ActionResultPayload, ActionStatus, ActionType, ComposeRefreshRequest,
     ComposeRefreshResult, ErrorCode, ErrorPayload, OutputRef, REFRESH_PARAM_DIGEST,
-    REFRESH_PARAM_EXPECTED_OLD_DIGEST, REFRESH_PARAM_EXPECTED_REF,
+    REFRESH_PARAM_EXPECTED_OLD_DIGEST, REFRESH_PARAM_EXPECTED_REF, RolloutKind,
+    ServiceUpdateResult, UpdateLanded,
 };
 use tokio::sync::Mutex;
 
@@ -157,11 +158,10 @@ impl ActionExecutor {
             }
             ActionType::ServiceDigestRefresh => {
                 let digest = param(request, REFRESH_PARAM_DIGEST);
-                service_update(
+                Ok(refreshed(
                     ops.refresh_service_image_digest(cx, target, digest, None)
                         .await,
-                    "refresh service image digest",
-                )
+                ))
             }
             ActionType::ServiceDigestRefreshPinned => {
                 let expected = ExpectedImage {
@@ -171,16 +171,16 @@ impl ActionExecutor {
                 // A pin with no reference could match nothing; refusing it beats re-pinning
                 // whatever the service declares now.
                 if expected.reference.is_empty() {
-                    return Ok(failure(
+                    return Ok(not_landed(failure(
                         ErrorCode::Internal,
                         format!("pinned refresh without {REFRESH_PARAM_EXPECTED_REF}"),
-                    ));
+                    )));
                 }
                 let digest = param(request, REFRESH_PARAM_DIGEST);
-                pinned_update(
+                Ok(refreshed(
                     ops.refresh_service_image_digest(cx, target, digest, Some(expected))
                         .await,
-                )
+                ))
             }
             ActionType::ComposeDigestRefresh => self.compose_refresh(cx, request).await,
             ActionType::NetworkRemove => {
@@ -388,14 +388,60 @@ fn service_update(
     )
 }
 
-/// A pinned digest refresh: a spec redeployed since the controller checked it is its own code,
-/// so the controller reads it as a skip rather than a failure.
-fn pinned_update(outcome: Result<(), Failure>) -> Result<ActionResultPayload, String> {
-    match outcome {
-        Err(error) if error.kind() == ErrorKind::SpecChanged => {
-            Ok(failure(ErrorCode::SpecChanged, error.to_string()))
+/// A digest refresh, plain or pinned: on success what it wrote, so the controller can wait for
+/// the rollout or know there is none; on failure whether the update may have landed anyway. A
+/// spec redeployed since the controller checked it, and one Runhold cannot update, keep their own
+/// codes, which the controller reads as a skip rather than a failure.
+fn refreshed(outcome: Result<Written, Failure>) -> ActionResultPayload {
+    let error = match outcome {
+        Ok(written) => {
+            return ActionResultPayload {
+                service_update: Some(ServiceUpdateResult {
+                    written_at_version: Some(written.at_version),
+                    old_image: written.old_image,
+                    new_image: written.new_image,
+                    rollout: match written.rollout {
+                        runhold_docker::RolloutKind::Rolling => RolloutKind::Rolling,
+                        runhold_docker::RolloutKind::None => RolloutKind::None,
+                    },
+                    ..ServiceUpdateResult::default()
+                }),
+                ..success(None)
+            };
         }
-        outcome => service_update(outcome, "refresh service image digest"),
+        Err(error) => error,
+    };
+    let landed = match error.landed() {
+        Landed::No => UpdateLanded::No,
+        Landed::Unknown => UpdateLanded::Maybe,
+    };
+    let result = if error.kind() == ErrorKind::SpecChanged {
+        failure(ErrorCode::SpecChanged, error.to_string())
+    } else if error.kind() == ErrorKind::ServiceUpdateUnsupported {
+        failure(ErrorCode::ServiceUpdateUnsupported, error.to_string())
+    } else {
+        failure(
+            ErrorCode::Internal,
+            format!("refresh service image digest: {error}"),
+        )
+    };
+    ActionResultPayload {
+        service_update: Some(ServiceUpdateResult {
+            landed,
+            ..ServiceUpdateResult::default()
+        }),
+        ..result
+    }
+}
+
+/// A refresh refused before anything was sent.
+fn not_landed(result: ActionResultPayload) -> ActionResultPayload {
+    ActionResultPayload {
+        service_update: Some(ServiceUpdateResult {
+            landed: UpdateLanded::No,
+            ..ServiceUpdateResult::default()
+        }),
+        ..result
     }
 }
 

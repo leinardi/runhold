@@ -844,3 +844,52 @@ async fn the_verdict_rests_on_the_marked_report_not_the_stored_row() {
         1
     );
 }
+/// A confirmed refresh its run tracks is waited on from the settlement: it landed, with no
+/// version to read the rollout from and no dispatch line, since it applied.
+#[tokio::test]
+async fn a_confirmed_tracked_refresh_is_waited_on() {
+    use crate::db::repo::ops_workset::{ROLLOUT_WAITING, RolloutArm};
+    use crate::db::testing::{seed_workset, workset_row};
+
+    let db = memory().await;
+    seed_service(&db, "web", Some("agent-1"), None).await;
+    set_digest(&db, NEW).await;
+    seed_workset(&db, "run-1", "web").await;
+    let refresh = ActionIntent {
+        run_id: Some("run-1".to_owned()),
+        ..held_refresh()
+    };
+    action_lifecycle::lease_action_intent(
+        &db,
+        &refresh,
+        Some(NEW),
+        Some(&RolloutArm {
+            old_image: "nginx:latest".to_owned(),
+            new_image: format!("{}@{NEW}", expected_ref()),
+        }),
+    )
+    .await
+    .expect("the lease");
+    action_lifecycle::record_intent_sent(&db, &refresh.operation_id, &params())
+        .await
+        .expect("record the send");
+    let dispatcher = dispatcher(&db, idle_hub(&db));
+    let authority = Authority::new("s-1");
+    let (marks, receiver) = watch::channel(None);
+    let owner = spawn_owner(
+        &dispatcher,
+        vec![refresh],
+        &authority,
+        receiver,
+        Instant::now() + Duration::from_secs(60),
+        &CancellationToken::new(),
+    );
+    authority.publish(&marks, "s-1", 1, &db).await;
+    owner.await.expect("the owner ran");
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM action_intents").await, 0);
+    let row = workset_row(&db, "run-1", "web").await;
+    assert_eq!(row.rollout_state, ROLLOUT_WAITING);
+    assert_eq!(row.rollout_floor, None);
+    assert_eq!(row.rollout_dispatch_result, None);
+    assert_eq!(row.rollout_dispatch_detail, None);
+}

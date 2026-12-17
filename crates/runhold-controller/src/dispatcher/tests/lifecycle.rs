@@ -439,6 +439,7 @@ async fn read_only_action_ignores_lease_and_quarantine() {
             reason: "indeterminate_outcome".to_owned(),
             created_at: now,
         }),
+        crate::db::repo::ops_workset::RolloutSettled::None,
     )
     .await
     .expect("the quarantine is seeded");
@@ -623,13 +624,23 @@ async fn settle_action_claims_exactly_once() {
         ended_at: None,
         outcome: None,
     };
-    let first = action_lifecycle::settle_action(&db, &row(AuditResult::Success), None)
-        .await
-        .expect("the first settle");
+    let first = action_lifecycle::settle_action(
+        &db,
+        &row(AuditResult::Success),
+        None,
+        crate::db::repo::ops_workset::RolloutSettled::None,
+    )
+    .await
+    .expect("the first settle");
     assert!(first, "the first settle claims");
-    let second = action_lifecycle::settle_action(&db, &row(AuditResult::Indeterminate), None)
-        .await
-        .expect("the second settle must be a clean no-op");
+    let second = action_lifecycle::settle_action(
+        &db,
+        &row(AuditResult::Indeterminate),
+        None,
+        crate::db::repo::ops_workset::RolloutSettled::None,
+    )
+    .await
+    .expect("the second settle must be a clean no-op");
     assert!(
         !second,
         "a second settle must not claim an intent that is already gone"
@@ -863,4 +874,124 @@ async fn dial_old_agent(harness: &super::Harness) -> crate::hub::testing::Client
     crate::hub::testing::write(&mut client, &old).await;
     harness.fixture.wait_for_session(harness.agent_id()).await;
     client
+}
+/// The answer of an agent that wrote the refresh at version 41 of a rolling service.
+fn wrote_at_41() -> runhold_protocol::wire::ActionResultPayload {
+    runhold_protocol::wire::ActionResultPayload {
+        status: ActionStatus::Success,
+        service_update: Some(runhold_protocol::wire::ServiceUpdateResult {
+            written_at_version: Some(41),
+            old_image: "nginx:latest".to_owned(),
+            new_image: "nginx:latest@sha256:new".to_owned(),
+            rollout: runhold_protocol::wire::RolloutKind::Rolling,
+            ..runhold_protocol::wire::ServiceUpdateResult::default()
+        }),
+        ..runhold_protocol::wire::ActionResultPayload::default()
+    }
+}
+
+/// A tracked refresh in a run is armed with its lease, and its settlement moves it to waiting
+/// with what the agent wrote; the same refresh untracked leaves nothing to wait for.
+#[tokio::test]
+async fn a_tracked_refresh_is_armed_then_waits_on_what_the_agent_wrote() {
+    use crate::db::repo::ops_workset::{ROLLOUT_ARMED, ROLLOUT_NONE, ROLLOUT_WAITING, RolloutArm};
+    use crate::db::testing::{seed_workset, workset_row};
+    use crate::dispatcher::{Caller, Origin};
+
+    for tracked in [true, false] {
+        let harness = harness().await;
+        seed_workset(harness.db(), "run-1", "svc-tracked").await;
+        let mut client = harness.dial().await;
+        let mut options = harness.options(
+            ActionType::ServiceDigestRefreshPinned,
+            TargetType::Service,
+            "svc-tracked",
+            Duration::from_secs(3),
+        );
+        options.rollout = tracked.then(|| RolloutArm {
+            old_image: "nginx:latest".to_owned(),
+            new_image: "docker.io/library/nginx:latest@sha256:new".to_owned(),
+        });
+        let pending = {
+            let dispatcher = harness.dispatcher.clone();
+            tokio::spawn(async move {
+                dispatcher
+                    .run(
+                        Origin::Caller(Caller::from_identity(None, "run-1")),
+                        options,
+                    )
+                    .await
+            })
+        };
+        let request = super::read_action_request(&mut client).await;
+        let leased = workset_row(harness.db(), "run-1", "svc-tracked").await;
+        let armed = if tracked { ROLLOUT_ARMED } else { ROLLOUT_NONE };
+        assert_eq!(leased.rollout_state, armed, "tracked: {tracked}");
+        super::answer(&mut client, &request.id, &wrote_at_41()).await;
+        pending
+            .await
+            .expect("the dispatch ends")
+            .expect("the refresh succeeds");
+        let settled = workset_row(harness.db(), "run-1", "svc-tracked").await;
+        if tracked {
+            assert_eq!(settled.rollout_state, ROLLOUT_WAITING);
+            assert_eq!(settled.rollout_floor, Some(41));
+            assert_eq!(settled.rollout_old_image.as_deref(), Some("nginx:latest"));
+            assert_eq!(
+                settled.rollout_new_image.as_deref(),
+                Some("nginx:latest@sha256:new")
+            );
+            assert_eq!(settled.rollout_dispatch_result, None, "it applied");
+        } else {
+            assert_eq!(settled.rollout_state, ROLLOUT_NONE);
+            assert_eq!(settled.rollout_floor, None);
+        }
+    }
+}
+
+/// An armed refresh the sweep settles as orphaned is still waited on: nobody knows whether it
+/// landed, and its stored line says so.
+#[tokio::test]
+async fn an_orphaned_tracked_refresh_is_waited_on_with_an_unknown_outcome() {
+    use crate::db::repo::ops_workset::{ROLLOUT_WAITING, RolloutArm};
+    use crate::db::testing::{seed_workset, workset_row};
+    use crate::maintenance::dispatched::OUTCOME_UNKNOWN_DETAIL;
+
+    let harness = harness().await;
+    let db = harness.db();
+    seed_workset(db, "run-1", "svc-orphan").await;
+    let expiry = jiff::SignedDuration::try_from(INTENT_EXPIRY).expect("a duration");
+    let mut intent = seeded_intent(
+        "op-orphan",
+        TargetType::Service,
+        "svc-orphan",
+        "service.image_digest_refresh",
+        now() - expiry - expiry,
+    );
+    intent.run_id = Some("run-1".to_owned());
+    action_lifecycle::lease_action_intent(
+        db,
+        &intent,
+        Some("sha256:new"),
+        Some(&RolloutArm {
+            old_image: "nginx:latest".to_owned(),
+            new_image: "docker.io/library/nginx:latest@sha256:new".to_owned(),
+        }),
+    )
+    .await
+    .expect("the lease");
+    harness.dispatcher.sweep_expired_intents(now()).await;
+    let row = workset_row(db, "run-1", "svc-orphan").await;
+    assert_eq!(row.rollout_state, ROLLOUT_WAITING);
+    assert_eq!(row.rollout_floor, None);
+    assert_eq!(row.rollout_dispatch_result.as_deref(), Some("failed"));
+    assert_eq!(
+        row.rollout_dispatch_detail.as_deref(),
+        Some(OUTCOME_UNKNOWN_DETAIL)
+    );
+    assert_eq!(
+        row.rollout_new_image.as_deref(),
+        Some("docker.io/library/nginx:latest@sha256:new"),
+        "the armed images stand"
+    );
 }

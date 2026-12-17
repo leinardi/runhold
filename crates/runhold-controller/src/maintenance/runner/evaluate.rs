@@ -30,17 +30,15 @@ use super::{ActiveRun, Runner};
 use crate::audit::{ReasonPhase, ReasonSlug};
 use crate::db::repo::action_lifecycle::get_action_quarantine;
 use crate::db::repo::containers::{ListFilter, list_containers};
+use crate::db::repo::ops_workset::Target;
 use crate::db::repo::services::{Service, list_services};
-use crate::dispatcher::DispatchError;
 use crate::image::check::Unchecked;
 use crate::image::checkmodel::{
     REASON_LOCAL_IMAGE, STATE_AUTH_FAILED, STATE_CURRENT, STATE_FORBIDDEN, STATE_LOCAL_IMAGE,
     STATE_MANIFEST_MISMATCH, STATE_MONITOR, STATE_NO_CREDENTIAL, STATE_PINNED, STATE_SEMVER_PINNED,
 };
-use crate::maintenance::model::{
-    EligibilityClass, JobType, OUTCOME_PARTIAL, OUTCOME_SKIPPED, OUTCOME_TIMEOUT, TargetRef,
-    needs_attention,
-};
+use crate::maintenance::dispatched::dispatch_line;
+use crate::maintenance::model::{EligibilityClass, JobType, TargetRef};
 use crate::maintenance::refresh::{self, Applied, Evaluation};
 use crate::maintenance::report::{
     RESULT_FAILED, RESULT_SKIPPED, RESULT_UPDATED, RESULT_WOULD_REFRESH, RunSummary, TargetResult,
@@ -49,7 +47,14 @@ use crate::maintenance::report::{
 use crate::maintenance::scan::{scan_line, scan_workloads};
 use crate::maintenance::self_targets::{ControllerTarget, SelfTargets};
 use crate::maintenance::targets::filter_digest_refresh_targets;
-use runhold_protocol::wire::ComposeRefreshResult;
+
+/// What one of a run's slots holds.
+enum Slot {
+    /// A rollout the resumed run's root left unfinished.
+    Rollout(Target),
+    /// A service to refresh.
+    Refresh(Service),
+}
 
 /// The concurrency of a job that configures none (`defaultConcurrency`).
 const DEFAULT_CONCURRENCY: usize = 4;
@@ -123,7 +128,17 @@ impl Runner {
             if run.plan.is_none() {
                 self.record_workset(run, &others, &own, &self_targets).await;
             }
-            (results, summary) = self.evaluate_targets(run, others).await;
+            // A resumed run waits out the rollouts its root left unfinished, first: they still
+            // hold slots the job's concurrency counts.
+            let (waited, outstanding) = match run.plan {
+                Some(plan) => super::rollout::resume_work(run, plan),
+                None => (Vec::new(), Vec::new()),
+            };
+            (results, summary) = self.evaluate_targets(run, outstanding, others).await;
+            for line in waited {
+                summary.add(&line.result);
+                results.push(line);
+            }
             for line in passed_over {
                 summary.add(&line.result);
                 results.push(line);
@@ -163,17 +178,28 @@ impl Runner {
         Ok((results, summary, self_targets.notes))
     }
 
-    /// The service half, at most `limit` at a time, sorted by service name (`evaluateTargets`).
+    /// The service half, at most `limit` at a time, sorted by service name (`evaluateTargets`):
+    /// a resumed run's `outstanding` rollouts first, in the same slots as the services.
     async fn evaluate_targets(
         &self,
         run: &ActiveRun<'_>,
+        outstanding: Vec<Target>,
         services: Vec<Service>,
     ) -> (Vec<TargetResult>, RunSummary) {
+        let work = outstanding
+            .into_iter()
+            .map(Slot::Rollout)
+            .chain(services.into_iter().map(Slot::Refresh));
         // A cancelled run starts no further target; the ones under way finish on the cancelled
         // token, as Go's in-flight targets end on its cancelled context.
-        let mut results: Vec<TargetResult> = stream::iter(services)
+        let mut results: Vec<TargetResult> = stream::iter(work)
             .take_while(|_| std::future::ready(!run.options.cancel.is_cancelled()))
-            .map(|service| async move { self.evaluate_target(run, &service).await })
+            .map(|slot| async move {
+                match slot {
+                    Slot::Rollout(target) => self.resume_rollout(run, &target).await,
+                    Slot::Refresh(service) => self.evaluate_target(run, &service, true).await,
+                }
+            })
             .buffer_unordered(concurrency(run.job.concurrency))
             .collect()
             .await;
@@ -188,18 +214,26 @@ impl Runner {
     /// One service's line (`evaluateTarget`), applied when it is eligible and the run is no dry
     /// run. No node: a service's tasks run wherever Swarm put them, and its agent is the manager
     /// that reported it; a skip row records the node empty, as a service action does.
+    /// `track_rollout` holds the run's slot until the refresh's rollout ends; Runhold's own
+    /// services keep their gate instead.
     pub(super) async fn evaluate_target(
         &self,
         run: &ActiveRun<'_>,
         service: &Service,
+        track_rollout: bool,
     ) -> TargetResult {
-        let line = self.decide_target(run, service).await;
+        let line = self.decide_target(run, service, track_rollout).await;
         self.record_line(run, &line).await;
         line
     }
 
     /// [`Self::evaluate_target`]'s line, before the workset records it.
-    async fn decide_target(&self, run: &ActiveRun<'_>, service: &Service) -> TargetResult {
+    async fn decide_target(
+        &self,
+        run: &ActiveRun<'_>,
+        service: &Service,
+        track_rollout: bool,
+    ) -> TargetResult {
         let start = Instant::now();
         let target = TargetRef::service(service);
         let mut line = TargetResult::new(&target, &service.image_ref);
@@ -265,9 +299,20 @@ impl Runner {
                         &evaluation,
                         &run.options.actor,
                         &run.options.cancel,
+                        track_rollout,
                     )
                     .await;
                 apply_line(&applied, &mut line);
+                if track_rollout {
+                    self.follow_rollout(
+                        run,
+                        service,
+                        &evaluation.check.remote_digest,
+                        &applied,
+                        &mut line,
+                    )
+                    .await;
+                }
             }
             Ok(evaluation) => {
                 if let Some(skip) = evaluation_line(&evaluation, &mut line) {
@@ -446,93 +491,20 @@ pub(crate) fn evaluation_line(
     skip
 }
 
-/// The line of an applied Swarm refresh (`applyEligibleTarget`'s classification).
+/// The line of an applied Swarm refresh (`applyEligibleTarget`'s classification), read as the
+/// settlement of a tracked refresh stores it.
 fn apply_line(applied: &Applied, line: &mut TargetResult) {
-    let Applied { result, error } = applied;
-    let (verdict, detail) = match error {
-        // Cut off by the controller's shutdown: never sent, or sent and left unanswered.
-        Some(error) if shutdown_result(&error.source).is_some() => (
-            shutdown_result(&error.source).unwrap_or(RESULT_FAILED),
-            error.source.to_string(),
-        ),
-        // Blocked between resolution and dispatch (a manual action won the lease, or an outcome
-        // settled indeterminate): nothing was sent, so a skip, not a failure that pages someone.
-        Some(error)
-            if matches!(
-                error.source,
-                DispatchError::TargetBusy { .. } | DispatchError::TargetQuarantined { .. }
-            ) =>
-        {
-            (RESULT_SKIPPED, format!("skipped: {error}"))
-        }
-        // A partial or unresolved refresh counts as failed: the buckets answer "did this run need
-        // someone". Ahead of the error branch, since a timeout is both, and its error text says
-        // least of what an operator needs.
-        _ if needs_attention(result.outcome) => (RESULT_FAILED, attention_detail(applied)),
-        // Already current, or refused by the agent: the report says which.
-        _ if result.outcome == OUTCOME_SKIPPED => (
-            RESULT_SKIPPED,
-            result.result.error.as_ref().map_or_else(
-                || compose_skip_detail(result.result.compose_refresh.as_ref()),
-                |refusal| {
-                    format!(
-                        "skipped: changed since the run checked it: {}",
-                        refusal.message
-                    )
-                },
-            ),
-        ),
-        // Unreachable today: every error maps to an outcome above. Kept so a future one cannot
-        // fall through to the success branch.
-        Some(error) => (RESULT_FAILED, error.to_string()),
-        None => {
-            result.new_digest.clone_into(&mut line.new_digest);
-            (RESULT_UPDATED, "refreshed to new digest".to_owned())
-        }
+    let (answer, service_id) = match &applied.error {
+        Some(error) => (Err(&error.source), error.service_id.as_str()),
+        None => (Ok(&applied.result.result), ""),
     };
+    let (verdict, detail) = dispatch_line(service_id, answer);
+    line.cut = answer.err().and_then(shutdown_result).map(|(_, how)| how);
+    if verdict == RESULT_UPDATED {
+        applied.result.new_digest.clone_into(&mut line.new_digest);
+    }
     verdict.clone_into(&mut line.result);
     line.detail = detail;
-}
-
-/// Why a dispatched refresh did nothing (`composeSkipDetail`), from the agent's closed
-/// vocabulary: "already current" and "refused" are both skips, and only the first means the
-/// deployed digest is what the tag resolves to.
-pub(super) fn compose_skip_detail(compose: Option<&ComposeRefreshResult>) -> String {
-    match compose {
-        Some(compose) if !compose.refusal.is_empty() => {
-            if compose.detail.is_empty() {
-                format!("skipped: {}", compose.refusal)
-            } else {
-                format!("skipped: {}: {}", compose.refusal, compose.detail)
-            }
-        }
-        _ => "no change: the deployed digest is already what the tag resolves to".to_owned(),
-    }
-}
-
-/// The sentence of an applied refresh that needs looking at (`attentionDetail`): an unresolved
-/// outcome in words first, since "agent action timed out" does not say the refresh may have
-/// landed anyway.
-fn attention_detail(applied: &Applied) -> String {
-    let result = &applied.result;
-    if result.outcome == OUTCOME_TIMEOUT {
-        return "outcome unknown: the refresh may or may not have taken effect".to_owned();
-    }
-    if let Some(failure) = result
-        .result
-        .error
-        .as_ref()
-        .filter(|failure| !failure.message.is_empty())
-    {
-        return failure.message.clone();
-    }
-    if let Some(error) = &applied.error {
-        return error.to_string();
-    }
-    if result.outcome == OUTCOME_PARTIAL {
-        return "partially applied: some instances refreshed and some did not".to_owned();
-    }
-    "the refresh did not happen".to_owned()
 }
 
 /// A registry failure's sentence (`registryFailureDetail`); a missing credential's is the

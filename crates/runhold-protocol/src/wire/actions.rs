@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{ActionStatus, ActionType, ErrorPayload};
+use crate::go_enum::go_string_enum;
 use crate::go_json::{base64_bytes, is_false};
 
 /// The [`ComposeRefreshRequest`] schema version this build sends.
@@ -122,6 +123,54 @@ pub struct ActionResultPayload {
     /// The terminal state of a Compose digest refresh; absent for every other action.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compose_refresh: Option<ComposeRefreshResult>,
+    /// What a Swarm digest refresh wrote, or whether a failed one may have landed; absent for
+    /// every other action and from an agent that predates it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_update: Option<ServiceUpdateResult>,
+}
+
+go_string_enum! {
+    /// Whether Swarm rolls a written spec out as replacement tasks.
+    RolloutKind {
+        /// The update replaces running tasks.
+        Rolling => "rolling",
+        /// A replicated service at zero replicas, or a job: nothing rolls out.
+        None => "none",
+    }
+}
+
+go_string_enum! {
+    /// Whether a failed service update may still have changed the service.
+    UpdateLanded {
+        /// Nothing was written.
+        No => "no",
+        /// The update was sent and its answer lost: it may have been applied.
+        Maybe => "unknown",
+    }
+}
+
+/// What a Swarm digest refresh wrote, read from the live spec the agent inspected
+/// (`serviceUpdate`): the version, images and rollout on success, `landed` on failure.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ServiceUpdateResult {
+    /// The service version the update was sent at: any later version is the written spec or one
+    /// written after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_at_version: Option<u64>,
+    /// The image the spec declared before the update.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub old_image: String,
+    /// The image the update wrote; not byte for byte what the engine stores (a library image may
+    /// be stored in its familiar form), so it is compared as a parsed reference.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub new_image: String,
+    /// Whether the written spec rolls out.
+    #[serde(skip_serializing_if = "RolloutKind::is_empty")]
+    pub rollout: RolloutKind,
+    /// On a failure, whether the update may have been applied anyway.
+    #[serde(skip_serializing_if = "UpdateLanded::is_empty")]
+    pub landed: UpdateLanded,
 }
 
 /// What the agent observed after a Compose digest refresh (`wire.ComposeRefreshResult`).

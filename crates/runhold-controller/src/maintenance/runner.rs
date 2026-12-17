@@ -36,6 +36,7 @@ mod drain;
 mod evaluate;
 mod prune;
 mod resume;
+mod rollout;
 mod self_refresh;
 mod skip_audit;
 #[cfg(test)]
@@ -161,6 +162,8 @@ struct Inner {
     readiness: Option<Arc<dyn InventoryReadiness>>,
     /// How long one agent service's gate waits: [`self_refresh::SELF_WAIT`] outside tests.
     self_wait: std::time::Duration,
+    /// How often a waited rollout's service row is read: [`rollout::ROLLOUT_POLL`] outside tests.
+    rollout_poll: std::time::Duration,
     /// The shutdown's state.
     drain: drain::Drain,
 }
@@ -262,6 +265,7 @@ impl Runner {
                 self_identity: parts.self_identity,
                 readiness: parts.readiness,
                 self_wait: self_refresh::SELF_WAIT,
+                rollout_poll: rollout::ROLLOUT_POLL,
                 drain: drain::Drain::default(),
             }),
         }
@@ -274,6 +278,17 @@ impl Runner {
     pub(crate) fn with_self_wait(mut self, wait: std::time::Duration) -> Self {
         if let Some(inner) = Arc::get_mut(&mut self.inner) {
             inner.self_wait = wait;
+        }
+        self
+    }
+
+    /// The runner with a rollout wait that reads the service row every `poll` instead, so a
+    /// test's rollout ends as soon as its row does; a paused clock cannot stand in, as for the gate.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_rollout_poll(mut self, poll: std::time::Duration) -> Self {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.rollout_poll = poll;
         }
         self
     }
@@ -520,11 +535,10 @@ impl Runner {
         summary: RunSummary,
         notes: Vec<String>,
     ) -> Result<RunReport, RunError> {
-        // Cut short by the shutdown: a target it kept from being sent, or left without an answer.
-        let cut = targets.iter().any(|line| {
-            line.result == super::report::RESULT_NOT_STARTED
-                || line.result == super::report::RESULT_UNRESOLVED
-        });
+        // Cut short by the shutdown: a target it kept from being sent, left without an answer, or
+        // whose rollout it stopped waiting for. Read from where the shutdown decided each target,
+        // never from the line's result: an ambiguous dispatch whose rollout then ended is over.
+        let cut = targets.iter().any(|line| line.cut.is_some());
         let status = if cut && self.is_draining() {
             super::report::STATUS_INTERRUPTED
         } else {

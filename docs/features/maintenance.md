@@ -83,6 +83,7 @@ maintenance:
     concurrency: 1
     dry_run: false
     resume_window: 1h      # 0 turns resuming an interrupted run off
+    rollout_timeout: 10m   # how long one Swarm rollout may hold its slot
     notify:
       on_success: false    # emits: digest_refresh.skipped (suppressed)
       on_change: true      # emits: digest_refresh.applied
@@ -113,6 +114,58 @@ refresh into a failed one and never rewrites what was recorded. The workload's s
 derived when it is read, from current inventory against that check, so it reads current once the
 replacement containers report the digest the registry resolves — and "update available" if the tag
 moved again in between, or briefly before the agent's next inventory arrives.
+
+**Concurrency counts rollouts.** `concurrency` limits how many Swarm rollouts a run has under way,
+not how many updates it has sent: Docker accepts a service update at once and replaces its tasks
+afterwards. A Swarm refresh that may have landed holds its slot until its rollout is over, the
+job's `rollout_timeout` (default 10 minutes) passes, or the run stops. Whether it may have landed
+is read from how its dispatch ended:
+
+- **not written:** refused before anything was sent, never sent, or refused by the engine (a 4xx,
+  such as a version conflict). The slot is free at once;
+- **written:** the agent answered with what it wrote, read from the live spec it updated: the
+  version it wrote at, the image the spec declared before and the one it wrote, and whether that
+  spec rolls out. The run waits;
+- **may have landed:** the answer was lost (a timeout, a disconnect, a record that could not be
+  stored), or the engine's own answer was (a timeout, a 5xx, a response that did not decode). The
+  run waits too, since nobody can say nothing changed.
+
+Nothing is waited for when the live spec the agent updated has nothing to roll out (a replicated
+service at 0 replicas, or a job); the inventory's stored row never decides that, since it can be
+older than the spec. Runhold's own services keep their gate instead ([Refreshing Runhold
+last](#refreshing-runhold-last)), and a Compose refresh ends when its `compose up` does.
+
+The wait reads the service as the inventory reports it, every 2 s, and believes a rollout's end
+only on evidence that it is this refresh's: only a version above the one the agent wrote counts,
+the spec must declare the image the refresh wrote, and a rollback or a pause counts only when the
+images match it. Another update seen during the rollout (the spec declares neither image) is
+recorded, and the rollout's end then reads unconfirmed. The line of a refresh the agent answered
+reads as below; a timeout's parentheses name the last update state seen:
+
+| Rollout | Line |
+| --- | --- |
+| completed | `updated` |
+| rolled back | `failed`: "the rollout rolled back" |
+| paused on a failure | `failed`: "the rollout paused on a failure" |
+| ended, not attributable to this refresh | `failed`: "rollout unconfirmed: …", with why |
+| the service was removed | `failed`: "the service was removed during its rollout" |
+| not over within `rollout_timeout` | `failed`: "rollout not finished within 10 minutes (…)" |
+
+A refresh that may have landed never reads `updated`: its line keeps the dispatch's own result and
+detail, followed by "; rollout then completed" (or rolled back, paused on a failure, unconfirmed,
+ended with the service removed, not finished within the timeout). The verdict is the run report's
+only: the refresh's history row and its `digest_refresh.applied` event record the dispatch, as
+before.
+
+The wait survives a controller restart only through a resumed run ([Resuming an interrupted
+run](#resuming-an-interrupted-run)). A run that cannot be resumed, because `resume_window` is `0`,
+its window has passed, or it recorded no workset, tracked its rollouts in memory only: after a
+restart nothing waits for them, and the next run may start a rollout beside one still under way.
+
+An agent that predates this reports nothing of what it wrote. Its success is waited on with no
+written version to tell an older rollout's end from this one's, so only a completed rollout of the
+new image is believed, and any other end reads unconfirmed. Its failures other than
+`spec_changed` and `service_update_unsupported`, which send nothing, may have landed.
 
 Required behavior:
 
@@ -607,6 +660,8 @@ after its gate passed, can leave that rollout unfinished when the controller is 
 can accept the action before any inventory shows it. Avoid manual actions on Runhold's own services
 while a run is refreshing them.
 
+Their rollouts do not count against the job's `concurrency`: the gate is what waits for them.
+
 #### Shutdown
 
 When the controller is asked to stop during a run:
@@ -631,6 +686,10 @@ When the controller is asked to stop during a run:
   the API included, before the agents are disconnected;
 - the run waits up to 8 s for in-flight targets, keeps 2 s to store its report, and ends with the
   status `interrupted`, which notifications count as a failure;
+- a Swarm refresh whose rollout is still being waited on stops being waited on. Its line keeps its
+  dispatch's result and detail, followed by "; rollout not confirmed (run stopped)", and the run
+  ends `interrupted`, so a resumed run, when one may start, waits that rollout out. A refresh
+  whose rollout had already ended is over, and does not make the run `interrupted`;
 - a refresh that was sent records its history row even when its run was cut short, so the next run
   and an operator see what it did. One never sent records nothing, and a handed-off one records
   its row when the next start confirms it;
@@ -705,10 +764,18 @@ whose baseline cannot be recorded is not sent. A gate the shutdown cut off keeps
 resumed run to finish from its baseline, and a gate recorded for an agent service the resumed run
 can no longer resolve holds the controller's refresh back.
 
+**Rollouts.** A Swarm refresh's workset row also tracks its rollout: armed when the refresh is
+leased, waiting once its settlement says it may have landed (with what the agent wrote, or the
+dispatch's own line when nobody knows), and done once a run records its verdict. A refresh whose
+intent the startup sweep settles as orphaned is waited on as one whose outcome is unknown, and one
+the reconciliation confirms as one the agent wrote. Runhold's own services are never tracked.
+
 **Eligibility.** A run is eligible to resume when it ends `interrupted`, or when a crashed digest
-refresh is found `running` at startup. It stays eligible across restarts until it is resumed,
-finished, or `maintenance.digest_refresh.resume_window` has passed since it started (default 1h;
-`0` turns resuming off).
+refresh is found `running` at startup, and it left work: a target not yet decided (pending, or
+sent and unsettled), a gate still waiting, or a rollout not yet ended (armed or waiting). It stays
+eligible across restarts until it is resumed, finished, or
+`maintenance.digest_refresh.resume_window` has passed since it started (default 1h; `0` turns
+resuming off).
 
 **The claim.** The next start claims an eligible run and creates its child run (linked by
 `resumedFrom`) in one transaction, so two contenders cannot both resume it. A child left
@@ -736,6 +803,10 @@ the next scheduled run would. A run whose job is configured as a dry run is not 
 one.
 A target already done, or skipped, is never touched again. A pending agent gate is finished from
 its recorded baseline without refreshing the agent again; a failed one skips the controller.
+The rollouts the run left unfinished are waited out first, each holding a slot as in any run,
+and read as the run that sent them would have read them; a rollout whose verdict is recorded is
+never waited on again, and a reopened child's report keeps the verdicts it recorded before the
+restart.
 
 ## Related
 

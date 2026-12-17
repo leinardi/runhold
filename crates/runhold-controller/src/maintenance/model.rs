@@ -28,6 +28,7 @@ use jiff::Timestamp;
 use runhold_protocol::compose_outcome::{AuditResult, Determination, terminal_state_of_result};
 use runhold_protocol::wire::{
     ActionResultPayload, ActionStatus, ComposeInstanceResult, ComposeRefreshResult, ErrorCode,
+    RolloutKind, UpdateLanded,
 };
 
 use crate::audit::{
@@ -226,6 +227,105 @@ pub fn outcome_of_dispatch(answer: Result<&ActionResultPayload, &DispatchError>)
         ActionStatus::Success => OUTCOME_APPLIED,
         ActionStatus::Partial => OUTCOME_PARTIAL,
         ActionStatus::Failure | ActionStatus::Unknown(_) => OUTCOME_FAILED,
+    }
+}
+
+/// Whether a dispatched Swarm digest refresh may have changed the service, the one reading both
+/// the dispatcher's settlement and the runner use to decide whether its rollout is waited on.
+/// Tracking only: what the run report says of the dispatch is [`outcome_of_dispatch`]'s.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Landing {
+    /// Nothing was written: never sent, or refused before or by the engine.
+    No,
+    /// The agent wrote the update.
+    Yes(Written),
+    /// The update may have been written, and nobody can say: the answer was lost or unclear.
+    Maybe,
+}
+
+/// What a landed refresh wrote, as the agent read it from the live spec. An agent that predates
+/// `serviceUpdate` reports none of it: no floor, no images, and a rollout assumed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    /// The service version the update was sent at; only a later version shows the rollout.
+    pub at_version: Option<u64>,
+    /// The image the spec declared before the update; empty when unreported.
+    pub old_image: String,
+    /// The image the update wrote; empty when unreported.
+    pub new_image: String,
+    /// Whether the written spec rolls out, so there is something to wait for. Only the agent's
+    /// own reading of the live spec says it does not.
+    pub rolls_out: bool,
+}
+
+/// How a dispatched Swarm digest refresh ended, read for tracking (§1 of the rollout wait): from
+/// the agent's answer, the answer an incomplete record carries, or the dispatcher's error.
+#[must_use]
+pub fn landing(answer: Result<&ActionResultPayload, &DispatchError>) -> Landing {
+    let result = match answer {
+        Ok(result) => result,
+        Err(DispatchError::AuditIncomplete {
+            answer: Some(result),
+            ..
+        }) => result,
+        Err(
+            DispatchError::TargetBusy { .. }
+            | DispatchError::TargetQuarantined { .. }
+            | DispatchError::NotSent
+            | DispatchError::NotSentUnreleased { .. }
+            | DispatchError::ShuttingDown
+            | DispatchError::Send { .. }
+            | DispatchError::Encode { .. }
+            | DispatchError::Store(_),
+        ) => return Landing::No,
+        Err(
+            DispatchError::AgentTimeout
+            | DispatchError::Canceled(_)
+            | DispatchError::AgentDisconnected { .. }
+            | DispatchError::AuditIncomplete { answer: None, .. }
+            | DispatchError::HandedOff { .. }
+            | DispatchError::Abandoned { .. }
+            | DispatchError::NoResult,
+        ) => return Landing::Maybe,
+    };
+    landing_of_answer(result)
+}
+
+/// [`landing`] of an answer the agent sent.
+fn landing_of_answer(result: &ActionResultPayload) -> Landing {
+    let update = result.service_update.as_ref();
+    match result.status {
+        ActionStatus::Success => Landing::Yes(update.map_or_else(
+            || Written {
+                at_version: None,
+                old_image: String::new(),
+                new_image: String::new(),
+                rolls_out: true,
+            },
+            |update| Written {
+                at_version: update.written_at_version,
+                old_image: update.old_image.clone(),
+                new_image: update.new_image.clone(),
+                rolls_out: update.rollout != RolloutKind::None,
+            },
+        )),
+        ActionStatus::Failure => match update.map(|update| &update.landed) {
+            Some(UpdateLanded::No) => Landing::No,
+            Some(UpdateLanded::Maybe | UpdateLanded::Unknown(_)) => Landing::Maybe,
+            // An agent that predates `serviceUpdate` names the refusals that sent nothing; any
+            // other failure of it may have come after the update was sent.
+            None => {
+                let code = result.error.as_ref().map(|error| &error.code);
+                if code == Some(&ErrorCode::SpecChanged)
+                    || code == Some(&ErrorCode::ServiceUpdateUnsupported)
+                {
+                    Landing::No
+                } else {
+                    Landing::Maybe
+                }
+            }
+        },
+        ActionStatus::Partial | ActionStatus::Unknown(_) => Landing::Maybe,
     }
 }
 

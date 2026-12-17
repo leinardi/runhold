@@ -101,13 +101,27 @@ async fn only_a_run_that_left_work_is_eligible() {
             .expect("not eligible")
     );
     assert!(!mark_eligible(&db, "all-done").await.expect("not eligible"));
+    // Every target decided, but a rollout still under way: it still holds a slot to wait out.
+    run(&db, "rolling-out", "interrupted").await;
+    with_pending_target(&db, "rolling-out").await;
+    ops_workset::mark_skipped(&db, "rolling-out", "service", "web", "skipped")
+        .await
+        .expect("the skip");
+    sqlx::query(
+        "UPDATE ops_run_targets SET state = 'done', rollout_state = 'waiting' WHERE run_id = ?",
+    )
+    .bind("rolling-out")
+    .execute(&db)
+    .await
+    .expect("the rollout");
+    assert!(mark_eligible(&db, "rolling-out").await.expect("eligible"));
     let listed: Vec<String> = list_recoverable(&db)
         .await
         .expect("the list")
         .into_iter()
         .map(|run| run.run_id)
         .collect();
-    assert_eq!(listed, ["left-work"]);
+    assert_eq!(listed, ["left-work", "rolling-out"]);
 }
 
 /// The claim and its resumed run are one transaction, and only one contender wins it.

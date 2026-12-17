@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ops_run_targets\n         SET state = 'done', result = ?,\n             rollout_floor = CASE WHEN rollout_state = 'armed' THEN ? ELSE rollout_floor END,\n             rollout_old_image = CASE WHEN rollout_state = 'armed'\n                 THEN COALESCE(?, rollout_old_image) ELSE rollout_old_image END,\n             rollout_new_image = CASE WHEN rollout_state = 'armed'\n                 THEN COALESCE(?, rollout_new_image) ELSE rollout_new_image END,\n             rollout_dispatch_result = CASE WHEN rollout_state = 'armed'\n                 THEN ? ELSE rollout_dispatch_result END,\n             rollout_dispatch_detail = CASE WHEN rollout_state = 'armed'\n                 THEN ? ELSE rollout_dispatch_detail END,\n             rollout_state = CASE WHEN rollout_state = 'armed' THEN ? ELSE rollout_state END\n         WHERE operation_id = ? AND state = 'dispatched'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "1c72b9c641f241affd7c00bc67ceea8eec97d138aa0e0851d3c7741e3a54598b"
+}

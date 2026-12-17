@@ -367,7 +367,7 @@ impl Client {
             &cx.cancellation(),
         )
         .await
-        .map_err(|error| Error::call(self.daemon_host(), context, error))
+        .map_err(|error| Error::update_call(self.daemon_host(), context, error))
     }
 }
 

@@ -32,8 +32,9 @@ use testenv::wait::{Attempt, go_duration, poll_for, poll_until};
 use testenv_core::bollard::errors::Error as DockerError;
 use testenv_core::bollard::models::{
     EndpointPortConfig, EndpointPortConfigProtocolEnum, EndpointPortConfigPublishModeEnum,
-    EndpointSpec, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, TaskSpec,
-    TaskSpecContainerSpec, TaskSpecLogDriver, TaskSpecPlacement, TaskState,
+    EndpointSpec, ServiceSpec, ServiceSpecMode, ServiceSpecModeReplicated, ServiceSpecUpdateConfig,
+    ServiceSpecUpdateConfigFailureActionEnum, TaskSpec, TaskSpecContainerSpec, TaskSpecLogDriver,
+    TaskSpecPlacement, TaskState,
 };
 use testenv_core::bollard::query_parameters::ListTasksOptions;
 use testenv_core::context::{Context, Ended};
@@ -291,6 +292,13 @@ pub async fn deploy_service(
                 replicas: Some(i64::try_from(opts.replicas.max(1)).unwrap_or(i64::MAX)),
             }),
             ..ServiceSpecMode::default()
+        }),
+        // A bare service's tasks never run, so each of its rollouts fails, and Swarm's default
+        // pauses it. Continuing lets the rollout complete, as a pullable image's would: a digest
+        // refresh waits for its rollout's end, and judges a paused one a failure.
+        update_config: opts.bare.then(|| ServiceSpecUpdateConfig {
+            failure_action: Some(ServiceSpecUpdateConfigFailureActionEnum::CONTINUE),
+            ..ServiceSpecUpdateConfig::default()
         }),
         ..ServiceSpec::default()
     };

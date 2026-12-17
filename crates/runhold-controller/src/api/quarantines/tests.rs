@@ -243,6 +243,7 @@ pub(crate) async fn acknowledge_through_the_router_records_the_clearing() {
             reason: "indeterminate_outcome".to_owned(),
             created_at: seeded_at,
         }),
+        crate::db::repo::ops_workset::RolloutSettled::None,
     )
     .await
     .expect("the settle");

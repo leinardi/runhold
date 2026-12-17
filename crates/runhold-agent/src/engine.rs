@@ -24,13 +24,14 @@
 
 use std::fmt;
 
-use runhold_docker::ErrorKind;
+use runhold_docker::{ErrorKind, Landed};
 
 /// A failed Engine call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
     kind: ErrorKind,
     message: String,
+    landed: Landed,
 }
 
 impl Failure {
@@ -39,7 +40,15 @@ impl Failure {
         Self {
             kind,
             message: message.into(),
+            landed: Landed::No,
         }
+    }
+
+    /// The same failure, marked as a service update that may have been applied.
+    #[must_use]
+    pub const fn maybe_landed(mut self) -> Self {
+        self.landed = Landed::Unknown;
+        self
     }
 
     /// A failure with no kind of its own (Go's plain `errors.New`).
@@ -51,6 +60,12 @@ impl Failure {
     #[must_use]
     pub const fn kind(&self) -> ErrorKind {
         self.kind
+    }
+
+    /// Whether a failed service update may have been applied anyway.
+    #[must_use]
+    pub const fn landed(&self) -> Landed {
+        self.landed
     }
 }
 
@@ -64,6 +79,9 @@ impl std::error::Error for Failure {}
 
 impl From<runhold_docker::Error> for Failure {
     fn from(error: runhold_docker::Error) -> Self {
-        Self::new(error.kind(), error.to_string())
+        Self {
+            landed: error.landed(),
+            ..Self::new(error.kind(), error.to_string())
+        }
     }
 }

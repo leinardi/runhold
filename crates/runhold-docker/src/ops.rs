@@ -94,6 +94,29 @@ pub struct ExpectedImage<'expected> {
     pub digest: &'expected str,
 }
 
+/// Whether Swarm rolls the written spec out as replacement tasks someone could wait on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RolloutKind {
+    /// A replicated service with replicas, or a global one: the update replaces running tasks.
+    Rolling,
+    /// A replicated service scaled to zero, or a job: there is no rolling update to wait for.
+    None,
+}
+
+/// What a digest refresh wrote, all read from the inspected spec its versioned update replaced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    /// The service version the update was sent at; the engine's next version is the written spec.
+    pub at_version: u64,
+    /// The image the spec declared before the update, as the engine returned it.
+    pub old_image: String,
+    /// The image the update wrote, before the familiar form the request sends it in (an engine
+    /// stores either): compare it as a parsed reference, never as text.
+    pub new_image: String,
+    /// Whether the written spec rolls out.
+    pub rollout: RolloutKind,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 struct VolumeFacts {
@@ -187,13 +210,14 @@ impl Client {
     /// has no mutable tag to re-resolve; nothing is sent for any of them. `inspect service
     /// "<id>": …` and `update service "<id>": …` when the engine refuses.
     /// [`ErrorKind::SpecChanged`] when `expected` is given and the spec no longer declares it.
+    /// Every error's [`Error::landed`] says whether the update may have been applied anyway.
     pub async fn refresh_service_image_digest(
         &self,
         cx: &CallContext,
         id: &str,
         new_digest: &str,
         expected: Option<ExpectedImage<'_>>,
-    ) -> Result<(), Error> {
+    ) -> Result<Written, Error> {
         let inspect = format!("inspect service {}", quote(id));
         let service = self.inspect_service_raw(cx, &inspect, id).await?;
         refuse_legacy_networks(&service.value)
@@ -228,11 +252,16 @@ impl Client {
                 ),
             ));
         }
-        container_spec.insert(
-            "Image".to_owned(),
-            Value::from(format!("{}@{new_digest}", image::base_ref(&reference))),
-        );
-        self.update_service(cx, id, service.version, spec).await
+        let new_image = format!("{}@{new_digest}", image::base_ref(&reference));
+        container_spec.insert("Image".to_owned(), Value::from(new_image.clone()));
+        let rollout = rollout_of(&spec);
+        self.update_service(cx, id, service.version, spec).await?;
+        Ok(Written {
+            at_version: service.version,
+            old_image: current,
+            new_image,
+            rollout,
+        })
     }
 
     /// moby's `ServiceUpdate` on a raw spec: `validateServiceSpec`, the container image or the
@@ -462,6 +491,28 @@ fn normalise_image(spec: &mut Value) {
     };
     if let Ok(named) = Reference::parse_normalized_named(image) {
         *image = named.tag_name_only().familiar_string();
+    }
+}
+
+/// How Swarm applies an update to `spec`: a replicated service at zero replicas and a job have no
+/// running tasks to replace. A replicated mode without a replica count is read as rolling, so a
+/// shape this build does not know is waited on rather than skipped.
+fn rollout_of(spec: &Value) -> RolloutKind {
+    let Some(mode) = spec.get("Mode") else {
+        return RolloutKind::Rolling;
+    };
+    let present = |name: &str| mode.get(name).is_some_and(|member| !member.is_null());
+    if present("ReplicatedJob") || present("GlobalJob") {
+        return RolloutKind::None;
+    }
+    let replicas = mode
+        .get("Replicated")
+        .and_then(|replicated| replicated.get("Replicas"))
+        .and_then(Value::as_u64);
+    if replicas == Some(0) {
+        RolloutKind::None
+    } else {
+        RolloutKind::Rolling
     }
 }
 

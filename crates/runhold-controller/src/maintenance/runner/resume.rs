@@ -190,7 +190,8 @@ impl Runner {
         let Some(child) = child else {
             return;
         };
-        let report = self.run_resumed(root, &job, &child, stop).await;
+        // Boxed: a whole run is too large a future to keep inline in the recovery's.
+        let report = Box::pin(self.run_resumed(root, &job, &child, stop)).await;
         drop(guard);
         match report {
             Ok(report) if report.status == STATUS_INTERRUPTED => {

@@ -107,8 +107,8 @@ pub async fn list_recoverable(
 }
 
 /// Makes `run_id` eligible to resume, when it is a run of its own (no resumed run) that changed
-/// things and left work: a target not yet decided, or a gate not yet judged. Reports whether it
-/// became eligible.
+/// things and left work: a target not yet decided, a gate not yet judged, or a rollout not yet
+/// ended, which still holds a slot. Reports whether it became eligible.
 ///
 /// # Errors
 ///
@@ -121,7 +121,8 @@ pub async fn mark_eligible(db: impl SqliteExecutor<'_>, run_id: &str) -> Result<
            AND EXISTS (
                SELECT 1 FROM ops_run_targets
                WHERE ops_run_targets.run_id = ops_history.run_id
-                 AND (state IN ('pending', 'dispatched') OR gate_state = 'waiting')
+                 AND (state IN ('pending', 'dispatched') OR gate_state = 'waiting'
+                      OR rollout_state IN ('armed', 'waiting'))
            )",
         run_id,
     )

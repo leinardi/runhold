@@ -82,6 +82,13 @@ pub(super) fn validate(report: &mut Report<'_>) {
         let message = format!("must be >= 0, got {}", duration(window));
         report.push("maintenance.digest_refresh.resume_window", &[], message);
     }
+    // Zero would release every slot at once, which is the unbounded parallel rollout the wait
+    // exists to prevent.
+    let rollout = maintenance.digest_refresh.rollout_timeout;
+    if !rollout.is_positive() {
+        let message = format!("must be > 0, got {}", duration(rollout));
+        report.push("maintenance.digest_refresh.rollout_timeout", &[], message);
+    }
     // Only zero means disabled; a negative window has no meaning.
     if scan.stale_after.is_negative() {
         let message = format!("must be >= 0, got {}", duration(scan.stale_after));

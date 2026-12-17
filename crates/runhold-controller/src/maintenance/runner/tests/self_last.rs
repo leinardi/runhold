@@ -151,12 +151,20 @@ async fn runhold_s_own_services_are_refreshed_last() {
     .run(JOB_NAME_DIGEST_REFRESH, applying())
     .await
     .expect("the run");
-    let sent: Vec<String> = dispatch
+    let sent: Vec<(String, bool)> = dispatch
         .sent()
         .into_iter()
-        .map(|sent| sent.target_id)
+        .map(|sent| (sent.target_id, sent.tracked))
         .collect();
-    assert_eq!(sent, ["zeta-app", "runhold_controller"]);
+    // Only the application's rollout is tracked: Runhold's own services keep their gate, and a
+    // lease never arms them, so a resumed run never waits on them either.
+    assert_eq!(
+        sent,
+        [
+            ("zeta-app".to_owned(), true),
+            ("runhold_controller".to_owned(), false)
+        ]
+    );
     let lines: Vec<(&str, &str)> = report
         .targets
         .iter()

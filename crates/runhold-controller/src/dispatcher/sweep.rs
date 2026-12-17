@@ -30,6 +30,9 @@ use super::Dispatcher;
 use super::settle::orphan_row;
 use crate::audit::{AuditResult, ErrorCode, Event, Outcome, TargetType, Trigger, marshal_outcome};
 use crate::db::repo::action_lifecycle::{self, ActionIntent, ActionQuarantine};
+use crate::db::repo::ops_workset::RolloutSettled;
+use crate::maintenance::dispatched::{OUTCOME_UNKNOWN_DETAIL, ambiguous_line};
+use crate::maintenance::report::RESULT_FAILED;
 
 /// How old an intent must be before the periodic sweep settles it (`IntentExpiry`).
 pub const INTENT_EXPIRY: Duration = Duration::from_mins(15);
@@ -110,7 +113,22 @@ impl Dispatcher {
             reason: QUARANTINE_REASON_ORPHANED.to_owned(),
             created_at: now,
         };
-        match action_lifecycle::settle_action(&self.inner.db, &row, Some(&quarantine)).await {
+        // Nobody knows whether it landed: a tracked rollout is still waited on, and its line keeps
+        // reading as unknown whatever the rollout does. Not the `unresolved` line a handed-off
+        // dispatch showed in its run: that promised the next start would confirm it, and an
+        // orphan is what is left once nothing could.
+        let rollout = RolloutSettled::Waiting {
+            floor: None,
+            old_image: None,
+            new_image: None,
+            ambiguous: Some(ambiguous_line((
+                RESULT_FAILED,
+                OUTCOME_UNKNOWN_DETAIL.to_owned(),
+            ))),
+        };
+        match action_lifecycle::settle_action(&self.inner.db, &row, Some(&quarantine), rollout)
+            .await
+        {
             Err(error) => {
                 tracing::warn!(
                     operation_id = intent.operation_id,
