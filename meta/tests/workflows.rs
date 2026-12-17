@@ -403,11 +403,13 @@ fn a_dependency_change_is_audited() {
         ".cargo/config.toml",
         "web/package.json",
         "web/package-lock.json",
+        "web/npm-shrinkwrap.json",
         "web/.npmrc",
         ".npm-audit-exceptions",
         "scripts/npm-audit.mjs",
         "Makefile",
         ".mk/rust.mk",
+        "scripts/bootstrap-mk-common.sh",
         CI,
         CHANGES,
     ] {
