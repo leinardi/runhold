@@ -30,7 +30,7 @@ use super::yaml::{self, Kind, Node, Tag};
 use super::{Error, Scanner, refuse};
 
 impl Scanner<'_> {
-    /// The file's first document, or `None` for a file with none.
+    /// The file's one document, or `None` for a file with none.
     pub(super) fn read_document(&mut self, abs: &str, rel: &str) -> Result<Option<Node>, Error> {
         self.check_context()?;
         let unreadable = |op: &str, error: &std::io::Error| {
@@ -67,11 +67,14 @@ impl Scanner<'_> {
         yaml::parse_within(&data, self.limits.max_depth.saturating_add(1), || {
             self.check_context()
         })?
-        .map_err(|error| {
-            refuse(format!(
-                "config file {} is not valid YAML: {error}",
+        .map_err(|error| match error {
+            yaml::YamlError::Syntax(problem) => refuse(format!(
+                "config file {} is not valid YAML: {problem}",
                 quote(rel)
-            ))
+            )),
+            yaml::YamlError::Unsupported(reason) => {
+                refuse(format!("config file {} {reason}", quote(rel)))
+            }
         })
     }
 

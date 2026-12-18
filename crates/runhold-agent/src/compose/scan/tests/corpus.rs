@@ -81,7 +81,7 @@ struct Outcome {
     refused: bool,
 }
 
-/// The cases whose Rust answer is known to differ from Go's, by class
+/// The cases Go accepts and Rust refuses, or the other way round, by class
 /// (`testdata/corpus-differences.txt`, which says what each class is).
 fn known_differences() -> BTreeMap<&'static str, &'static str> {
     include_str!("../testdata/corpus-differences.txt")
@@ -173,8 +173,37 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
-/// Every corpus case gives Go's answer, but for the known differences, which must still differ;
-/// where both refuse, the Rust scan must still refuse.
+/// The refusals of a file's YAML rather than of its Compose shape: a syntax error, a second
+/// document, UTF-16, a character Compose reads as a line break.
+const YAML_REFUSALS: [&str; 4] = [
+    " is not valid YAML: ",
+    " holds more than one YAML document ",
+    " is UTF-16: ",
+    ", which Compose reads as a line break and the scan as text",
+];
+
+/// A refusal of the file's YAML. Its wording is granit's or the scan's, not yaml.v3's, so only
+/// the refusal itself is compared.
+fn yaml_refusal(outcome: &Outcome) -> bool {
+    outcome
+        .error
+        .as_deref()
+        .is_some_and(|error| YAML_REFUSALS.iter().any(|refusal| error.contains(refusal)))
+}
+
+/// The classes of `corpus-differences.txt`, and whether the Rust scan refuses the cases of each
+/// (where Go accepts) or accepts them (where Go refuses). The file says why for each.
+const CLASSES: [(&str, bool); 5] = [
+    ("flow-root-then-content", true),
+    ("libyaml-refuses", false),
+    ("tag-uri", true),
+    ("utf-16", true),
+    ("whole-stream", true),
+];
+
+/// Every corpus case gives Go's answer: the same findings, or the same refusal (any refusal where
+/// either side refuses the YAML), but for the listed differences, which must still accept where Go
+/// refuses or refuse where Go accepts, as their class says.
 #[test]
 fn scan_matches_the_go_corpus() {
     // Split in two files, each under the repository's large-file limit: the written cases and
@@ -189,10 +218,23 @@ fn scan_matches_the_go_corpus() {
     let mut failures = Vec::new();
     for case in &cases {
         let got = run(case);
-        let class = known.get(case.name.as_str()).copied();
-        match (got == case.want, class) {
-            (false, Some("both-refuse")) if got.refused && case.want.refused => {}
-            (true, None) | (false, Some("tag-uri" | "flow-root-then-content")) => {}
+        let refuses = known.get(case.name.as_str()).map(|class| {
+            CLASSES
+                .iter()
+                .find(|(name, _)| name == class)
+                .map(|&(_, refuses)| refuses)
+        });
+        let same = got == case.want
+            || (got.refused
+                && case.want.refused
+                && (yaml_refusal(&got) || yaml_refusal(&case.want)));
+        match (same, refuses) {
+            (true, None) => {}
+            (_, Some(None)) => {
+                failures.push(format!("{} is listed with no known class", case.name));
+            }
+            (false, Some(Some(refuses)))
+                if got.refused == refuses && case.want.refused != refuses => {}
             (true, Some(_)) => {
                 failures.push(format!(
                     "{} is listed as a difference but matches Go",

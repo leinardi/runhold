@@ -149,13 +149,13 @@ fn scan_refuses_ambiguous_yaml() {
         // bound how much an alias expands to.
         (
             format!("x-shared: &shared\n  restart: always\n{BASE_COMPOSE}"),
-            "anchors",
+            "anchors are not supported (&shared)",
         ),
         (
             "x-shared: &shared\n  restart: always\nservices:\n  web:\n    image: \
                 nginx:1.29\n    <<: *shared\n"
                 .to_owned(),
-            "anchors",
+            "anchors are not supported (&shared)",
         ),
         (
             "services:\n  web:\n    image: nginx:1.29\n    <<:\n      restart: always\n".to_owned(),
@@ -655,7 +655,168 @@ fn scan_reads_a_file_needing_many_repairs() {
     );
 }
 
-/// yaml.v3's text in the refusal of a Compose file holding `compose`, or "accepted".
+/// No Go test: a block scalar that ends the file without a line break gets none, and a byte
+/// order mark where a token starts is text, both as libyaml (and so Compose) reads them.
+#[test]
+fn scan_reads_a_block_scalar_at_the_end_and_a_bom_as_compose_does() {
+    let compose = format!("{BASE_COMPOSE}    env_file: |\n      web.env");
+    let (_dir, project) = new_project(&[("compose.yaml", &compose), ("web.env", "TZ=UTC\n")]);
+    want_paths(&project, &must_scan(&project), &["compose.yaml", "web.env"]);
+
+    let compose = "services:\n  web:\n    image: \u{FEFF}nginx:1.29\n";
+    let (_dir, project) = new_project(&[("compose.yaml", compose)]);
+    assert_eq!(
+        must_scan(&project).images.get("web").map(String::as_str),
+        Some("\u{FEFF}nginx:1.29")
+    );
+}
+
+/// No Go test: compose-go loads every document of a file, so a scan that read only the first
+/// would prove the paths of a project Compose does not run. A second document refuses the file,
+/// whether or not it is valid, and so does text after the first one that is not YAML.
+#[test]
+fn scan_reads_the_whole_stream() {
+    for (after, line) in [
+        ("---\nservices:\n  api:\n    image: nginx:1.29\n", 4),
+        ("---\nfoo: [\n", 4),
+        ("---\n", 4),
+        ("...\n--- x\n", 5),
+        ("...\nx: 1\n", 5),
+    ] {
+        let compose = format!("{BASE_COMPOSE}{after}");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        want_refusal(
+            &project,
+            &format!("holds more than one YAML document (the second starts on line {line})"),
+        );
+    }
+    for after in ["... x\n", "...\n\"b\n", "a: [\n"] {
+        let compose = format!("{BASE_COMPOSE}{after}");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        want_refusal(&project, "is not valid YAML");
+    }
+}
+
+/// No Go test: the glued-comment repair separates only the `#` granit reports, right after the
+/// token it is glued to, so every `#` that is part of a value comes out unchanged: in quoted
+/// scalars (past an escaped quote too), over several lines, in block scalars and in plain ones.
+#[test]
+fn scan_repairs_only_a_glued_comment() {
+    let images = [
+        ("'nginx:1.29'#pin", "nginx:1.29"),
+        ("\"nginx:1.29\"#pin", "nginx:1.29"),
+        ("'a#b'", "a#b"),
+        ("\"a#b\"", "a#b"),
+        ("'a#b'#c", "a#b"),
+        ("\"a\\\"#b\"", "a\"#b"),
+        ("\"a\\\"#b\"#c", "a\"#b"),
+        ("'it''s'#x", "it's"),
+        ("'it''s#x'", "it's#x"),
+        ("'it''#s'#x", "it'#s"),
+        ("\"a\n      #b\"#c", "a #b"),
+        ("'a\n      ''b''#c'#d", "a 'b'#c"),
+        ("|\n      'v'#c\n", "'v'#c\n"),
+        (">\n      'v'#c\n      \"w\"#d\n", "'v'#c \"w\"#d\n"),
+        ("a#b", "a#b"),
+        ("a#b #c", "a#b"),
+    ];
+    for (written, want) in images {
+        let compose = format!("services:\n  web:\n    image: {written}\n");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        let findings = scan_with(&project, &Limits::DEFAULT)
+            .unwrap_or_else(|error| panic!("{written:?}: {error}"));
+        assert_eq!(
+            findings.images.get("web").map(String::as_str),
+            Some(want),
+            "{written:?}"
+        );
+    }
+
+    // After a flow sequence's item, the comment runs to the end of the line.
+    let compose = format!("{BASE_COMPOSE}    env_file: ['web.env'#c, 'x.env'\n      , 'a.env']\n");
+    let (_dir, project) =
+        new_project(&[("compose.yaml", &compose), ("web.env", ""), ("a.env", "")]);
+    want_paths(
+        &project,
+        &must_scan(&project),
+        &["compose.yaml", "web.env", "a.env"],
+    );
+}
+
+/// No Go test: the scan reads UTF-8 only, reads NEL as the line break it is to libyaml, and
+/// refuses U+2028 and U+2029, which yaml.v3 and v4 read as line breaks and granit as text,
+/// wherever they are: `x-a: 1 # c<U+2028>x-b: 2` is two keys to Compose and one in a comment to
+/// granit.
+#[test]
+fn scan_reads_utf8_only() {
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend(BASE_COMPOSE.encode_utf16().flat_map(u16::to_le_bytes));
+    let (dir, project) = new_project(&[]);
+    write(&dir.path().join("compose.yaml"), &utf16);
+    want_refusal(&project, "is UTF-16: save it as UTF-8");
+
+    let compose =
+        "services:\n  web:\n    image: nginx:1.29\u{85}    # c\u{85}    env_file: web.env\n";
+    let (_dir, project) = new_project(&[("compose.yaml", compose), ("web.env", "")]);
+    want_paths(&project, &must_scan(&project), &["compose.yaml", "web.env"]);
+
+    for (character, name) in [
+        ('\u{2028}', "LINE SEPARATOR (U+2028)"),
+        ('\u{2029}', "PARAGRAPH SEPARATOR (U+2029)"),
+    ] {
+        for compose in [
+            format!("{BASE_COMPOSE}x-a: 1{character}"),
+            format!("{BASE_COMPOSE}x-a: 1 # c{character}x-b: 2\n"),
+            format!("{BASE_COMPOSE}x-a: \"1{character}2\"\n"),
+        ] {
+            let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+            want_refusal(
+                &project,
+                &format!("has a {name} on line 4, which Compose reads as a line break"),
+            );
+        }
+    }
+
+    let (dir, project) = new_project(&[]);
+    write(
+        &dir.path().join("compose.yaml"),
+        b"services:\n  web:\n    image: \xFF\n",
+    );
+    want_refusal(&project, "is not valid YAML: line 3: the text is not UTF-8");
+    // Lines are counted as the parser breaks them: a lone CR, a CRLF once, and NEL.
+    let (dir, project) = new_project(&[]);
+    write(
+        &dir.path().join("compose.yaml"),
+        b"services:\r\n  web:\xC2\x85    image: \xFF\n",
+    );
+    want_refusal(&project, "is not valid YAML: line 3: the text is not UTF-8");
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\r  web:\r    image: a\u{7}\r")]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
+    let (_dir, project) = new_project(&[(
+        "compose.yaml",
+        "services:\r\n  web:\r\n    image: a\u{7}\r\n",
+    )]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\n  web:\n    image: a\u{7}\n")]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
+    // Stricter than Compose: go.yaml.in/yaml/v4 takes a C1 control.
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\n  web:\n    image: x\u{80}y\n")]);
+    want_refusal(&project, "control character U+0080 is not allowed");
+}
+
+/// The YAML problem in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);
     match scan_with(&project, &Limits::DEFAULT) {
@@ -670,66 +831,35 @@ fn yaml_refusal(compose: &str) -> String {
     }
 }
 
-/// No Go test: yaml.v3 scans on past the first document's `...`, so a quoted scalar it cannot
-/// read there refuses the file.
+/// No Go test: a quoted scalar that meets a document indicator or the end of the file refuses
+/// it, after the document as in it, at the line granit reports: the quoted scalar's own, past a
+/// quote in a comment and an escaped line break.
 #[test]
-fn scan_refuses_a_document_indicator_in_a_quoted_scalar_past_the_document() {
-    let want = "yaml: line 5: found unexpected document indicator";
-    for after in ["\"b\n--- c\"\n", "'b\n...\n'\n", "&x \"b\n--- c\"\n"] {
-        let compose = format!("{BASE_COMPOSE}...\n{after}");
-        assert_eq!(
-            yaml_refusal(&compose),
-            want,
-            "after the document: {after:?}"
+fn scan_refuses_a_broken_quoted_scalar() {
+    let after_document = [
+        "\"b\n--- c\"\n",
+        "'b\n...\n'\n",
+        "&x \"b\n--- c\"\n",
+        "\"b\n",
+        "'b\n",
+        "&x \"b\n",
+    ]
+    .map(|after| (format!("{BASE_COMPOSE}...\n{after}"), 5));
+    let in_document = [
+        ("x: 1\na: \"one\\\n--- two\"\n", 2),
+        ("x: 1\na: \"one\\\r\n--- two\"\n", 2),
+        ("x: 1\na: \"one\\\n--- two\n", 2),
+        ("a: \"one\\\n...\n\"\n", 1),
+        ("z: 1\na: # it's\n  \"x\n--- y\"\n", 3),
+        ("z: 1\na: # say \"hi\"\n  'x\n--- y'\n", 3),
+        ("z: 1\na: # it's\n  \"x\ny\n", 3),
+    ]
+    .map(|(compose, line)| (compose.to_owned(), line));
+    for (compose, line) in after_document.into_iter().chain(in_document) {
+        let problem = yaml_refusal(&compose);
+        assert!(
+            problem.starts_with(&format!("line {line}, column ")),
+            "{compose:?}: {problem}"
         );
-    }
-}
-
-/// No Go test: as above, for a quoted scalar that never closes.
-#[test]
-fn scan_refuses_an_unclosed_quoted_scalar_past_the_document() {
-    let want = "yaml: line 5: found unexpected end of stream";
-    for after in ["\"b\n", "'b\n", "&x \"b\n"] {
-        let compose = format!("{BASE_COMPOSE}...\n{after}");
-        assert_eq!(
-            yaml_refusal(&compose),
-            want,
-            "after the document: {after:?}"
-        );
-    }
-}
-
-/// No Go test: the line after an escaped line break is the start of a line to yaml.v3 too.
-#[test]
-fn scan_names_a_document_indicator_after_an_escaped_line_break() {
-    let want = "yaml: line 2: found unexpected document indicator";
-    for compose in [
-        "x: 1\na: \"one\\\n--- two\"\n",
-        "x: 1\na: \"one\\\r\n--- two\"\n",
-        "x: 1\na: \"one\\\n--- two\n",
-        "a: \"one\\\n...\n\"\n",
-    ] {
-        assert_eq!(yaml_refusal(compose), want, "{compose:?}");
-    }
-}
-
-/// No Go test: a quote in a comment before a quoted scalar does not open it.
-#[test]
-fn scan_names_the_line_of_a_quoted_scalar_after_a_comment_with_quotes() {
-    for (compose, want) in [
-        (
-            "z: 1\na: # it's\n  \"x\n--- y\"\n",
-            "yaml: line 3: found unexpected document indicator",
-        ),
-        (
-            "z: 1\na: # say \"hi\"\n  'x\n--- y'\n",
-            "yaml: line 3: found unexpected document indicator",
-        ),
-        (
-            "z: 1\na: # it's\n  \"x\ny\n",
-            "yaml: line 3: found unexpected end of stream",
-        ),
-    ] {
-        assert_eq!(yaml_refusal(compose), want, "{compose:?}");
     }
 }

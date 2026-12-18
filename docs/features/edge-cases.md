@@ -188,11 +188,20 @@ Separately, and cheaper: the refresh preflight collapses every scan refusal into
 project's files are a shape this refresh cannot account for". Surfacing the specific scan reason
 there, as the capability report already does, would tell an operator which construct to change.
 
-The agent reads a Compose file with its own YAML parser, which refuses two malformed shapes: a tag
-URI holding `]` or `:`, and content on the same line after a flow-mapping root (`{}services:`)
-(difference 19). The Compose plugin's `version --short` answer must be UTF-8: one that is not is
-refused as `` `<plugin> version --short` answered "<text>", which is not UTF-8 ``, and so is a
-plugin found through an agent `PATH` entry that is not UTF-8 (difference 18).
+The agent reads a Compose file with its own YAML parser (difference 19). The file must be UTF-8
+and hold one YAML document: a UTF-16 file is refused with a hint to save it as UTF-8; a U+2028 or
+U+2029 anywhere, which Compose reads as a line break and the agent's parser as text, refuses it (a
+NEL is read as a line break, as Compose reads it); and a second document, valid or not, refuses it
+with the line it starts on and a hint to split it into its own `-f` file. Two malformed shapes are
+refused too: a tag URI holding `]` or `:`, and content on the same line after a flow-mapping root
+(`{}services:`). Shapes only libyaml refuses, such as a `%YAML` but 1.1 or a `:` with no key, are
+left to Compose, which refuses them, or reads them as the agent does. A YAML refusal gives the
+parser's message and line:column. A comment glued to a quoted value (`image: 'nginx:1.29'#pin`)
+is read as a comment, as Compose reads it.
+
+The Compose plugin's `version --short` answer must be UTF-8: one that is not is refused as
+`` `<plugin> version --short` answered "<text>", which is not UTF-8 ``, and so is a plugin found
+through an agent `PATH` entry that is not UTF-8 (difference 18).
 
 ### 15.9 Prune vs Active Updates
 
