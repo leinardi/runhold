@@ -796,6 +796,14 @@ fn scan_reads_utf8_only() {
         &project,
         "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
     );
+    let (_dir, project) = new_project(&[(
+        "compose.yaml",
+        "services:\r\n  web:\r\n    image: a\u{7}\r\n",
+    )]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
     let (_dir, project) =
         new_project(&[("compose.yaml", "services:\n  web:\n    image: a\u{7}\n")]);
     want_refusal(

@@ -78,6 +78,8 @@ pub(super) fn decode(source: &[u8]) -> Result<String, YamlError> {
         }
         if breaks_line(previous, character) {
             line += 1;
+        }
+        if matches!(character, '\r' | '\n') {
             column = 0;
         }
         previous = Some(character);
