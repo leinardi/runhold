@@ -149,13 +149,13 @@ fn scan_refuses_ambiguous_yaml() {
         // bound how much an alias expands to.
         (
             format!("x-shared: &shared\n  restart: always\n{BASE_COMPOSE}"),
-            "anchors",
+            "anchors are not supported (&shared)",
         ),
         (
             "x-shared: &shared\n  restart: always\nservices:\n  web:\n    image: \
                 nginx:1.29\n    <<: *shared\n"
                 .to_owned(),
-            "anchors",
+            "anchors are not supported (&shared)",
         ),
         (
             "services:\n  web:\n    image: nginx:1.29\n    <<:\n      restart: always\n".to_owned(),

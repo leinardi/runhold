@@ -17,25 +17,24 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! Go's `yaml.Unmarshal(data, &node)` with yaml.v3: the first document as a `yaml.Node` tree, or
-//! yaml.v3's error text.
+//! A Compose file's one YAML document as the `yaml.Node` tree compose-go reads it into (yaml.v3),
+//! or why the file gives none.
 //!
 //! The tree is built from granit-parser's events. granit is a YAML 1.2 parser and yaml.v3 is
-//! libyaml (YAML 1.1), so the two differ where the scan's refusals can see it: yaml.v3 refuses
-//! any `%YAML` but 1.1, an unknown directive, a leading `...` and a `:` with no key, and reads a
-//! `#` right after a quoted scalar as a comment. [`prepass`] and [`goerror`] put those back. A
-//! file granit refuses is refused with granit's message and line:column.
+//! libyaml (YAML 1.1). Where libyaml refuses a shape granit reads, Compose refuses the file, or
+//! (go.yaml.in/yaml/v4) reads it as granit does, so the scan does not repeat the refusal; where
+//! libyaml reads a `#` right after a quoted scalar as a comment, [`goerror`] repairs the text so
+//! granit reads it too. A file granit refuses is
+//! refused with granit's message and line:column.
 
 mod goerror;
-mod prepass;
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::fmt;
 
 use granit_parser::{Event, Options, Parser, ScalarStyle, ScanError, Span};
-
-use self::prepass::PrePass;
 
 /// libyaml's own nesting bound (`max_flow_level`, `max_indents`), past which yaml.v3 fails with
 /// `exceeded max depth of 10000`. granit's default is 255.
@@ -89,7 +88,7 @@ impl Drop for Node {
 /// Why a file gave no tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum YamlError {
-    /// The text is not YAML the parser reads: yaml.v3's error text, `yaml: ...`.
+    /// The text is not YAML granit reads: its message, at a line and column.
     Syntax(String),
     /// YAML the scan does not read, and why, worded to follow the file's name.
     Unsupported(String),
@@ -101,13 +100,6 @@ impl fmt::Display for YamlError {
             Self::Syntax(text) | Self::Unsupported(text) => formatter.write_str(text),
         }
     }
-}
-
-/// An error and the character index it was found at, so the earliest of several wins.
-#[derive(Debug, Clone)]
-struct Located {
-    index: usize,
-    error: YamlError,
 }
 
 /// Parses the one document of `source`, keeping nodes down to `keep_depth` below the root.
@@ -126,11 +118,11 @@ pub(super) fn parse(source: &[u8], keep_depth: usize) -> Result<Option<Node>, Ya
 ///
 /// Each repair (a `#` right after a token) costs a reparse and removes one place granit refuses, so the loop always ends; what bounds its cost
 /// on a large file is the caller's deadline, checked here between attempts, rather than a count
-/// that would refuse a file yaml.v3 reads.
+/// that would refuse a file Compose reads.
 ///
 /// # Errors
 ///
-/// The outer error is `between`'s; the inner one is yaml.v3's text.
+/// The outer error is `between`'s; the inner one says why the file gives no tree.
 pub(super) fn parse_within<E>(
     source: &[u8],
     keep_depth: usize,
@@ -172,39 +164,32 @@ impl Repair {
 }
 
 fn attempt(text: &str, keep_depth: usize) -> Attempt {
-    let pre = prepass::run(text);
     let mut builder = Builder {
         text,
         keep_depth,
-        pre: &pre,
         stack: Vec::new(),
         root: None,
+        pending: None,
+        anchors: HashMap::new(),
         documents: 0,
-        aliases_seen: 0,
     };
     let mut parser = Parser::new_from_str_with_options(text, options());
     while let Some(next) = parser.next_event() {
-        let error = match next {
+        match next {
             Ok((event, span)) => match builder.event(event, span) {
-                Ok(false) => continue,
+                Ok(false) => {}
                 Ok(true) => break,
-                Err(found) => return Attempt::Done(Err(earliest(pre.error.as_ref(), found))),
+                Err(error) => return Attempt::Done(Err(error)),
             },
-            Err(error) => error,
-        };
-        if let Some(repair) = goerror::repair(&error, text) {
-            return Attempt::Repair(repair);
+            Err(error) => {
+                if let Some(repair) = goerror::repair(&error, text) {
+                    return Attempt::Repair(repair);
+                }
+                return Attempt::Done(Err(syntax(&error)));
+            }
         }
-        let found = Located {
-            index: error.marker().index(),
-            error: syntax(&error),
-        };
-        return Attempt::Done(Err(earliest(pre.error.as_ref(), found)));
     }
-    match pre.error {
-        Some(found) => Attempt::Done(Err(found.error)),
-        None => Attempt::Done(Ok(builder.root.take())),
-    }
+    Attempt::Done(Ok(builder.root.take()))
 }
 
 /// granit's error: its message and where it was found.
@@ -218,13 +203,6 @@ fn syntax(error: &ScanError) -> YamlError {
     ))
 }
 
-fn earliest(pre: Option<&Located>, found: Located) -> YamlError {
-    match pre {
-        Some(pre) if pre.index <= found.index => pre.error.clone(),
-        _ => found.error,
-    }
-}
-
 /// The byte offset of character `index` in `text`.
 fn byte_of(text: &str, index: usize) -> usize {
     text.char_indices()
@@ -232,12 +210,13 @@ fn byte_of(text: &str, index: usize) -> usize {
         .map_or(text.len(), |(byte, _)| byte)
 }
 
-/// The parser and the prepass scan with the same options: no comment events, libyaml's nesting
-/// bound rather than granit's, a byte order mark inside a document read as text and a block
-/// scalar that ends the file without a line break given none, both as libyaml reads them.
+/// The parser's options: no comment events, anchor names as events, libyaml's nesting bound
+/// rather than granit's, a byte order mark inside a document read as text and a block scalar
+/// that ends the file without a line break given none, both as libyaml reads them.
 fn options() -> Options {
     let mut options = Options::default();
     options.set_emit_comments(false);
+    options.emit_anchor_events = true;
     options.bom_inside_document_as_content = true;
     options.block_scalar_eof_without_line_feed = true;
     options.flow_nesting_limit = LIBYAML_MAX_DEPTH;
@@ -248,18 +227,32 @@ fn options() -> Options {
 struct Builder<'text> {
     text: &'text str,
     keep_depth: usize,
-    pre: &'text PrePass,
     /// The collections still open, outermost first.
     stack: Vec<Node>,
     root: Option<Node>,
+    /// The scalar just read, held back for the anchor event that can follow it.
+    pending: Option<Node>,
+    /// Anchor names by granit's anchor ID, for the aliases that name them.
+    anchors: HashMap<usize, String>,
     /// The documents started so far.
     documents: usize,
-    aliases_seen: usize,
 }
 
 impl Builder<'_> {
     /// Takes one event; `Ok(true)` at the end of the stream.
-    fn event(&mut self, event: Event<'_>, span: Span) -> Result<bool, Located> {
+    fn event(&mut self, event: Event<'_>, span: Span) -> Result<bool, YamlError> {
+        // An anchor event follows the node it names, a collection before its children.
+        if let Event::Anchor(id, name) = event {
+            let name = name.into_owned();
+            if let Some(node) = self.pending.as_mut().or(self.stack.last_mut()) {
+                node.anchor.clone_from(&name);
+            }
+            self.anchors.insert(id, name);
+            return Ok(false);
+        }
+        if let Some(node) = self.pending.take() {
+            self.add(node);
+        }
         let line = span.start.line();
         match event {
             Event::StreamEnd => return Ok(true),
@@ -268,23 +261,14 @@ impl Builder<'_> {
                 // compose-go loads every document of a file; a scan that read only the first
                 // would prove the paths of a project Compose does not run.
                 if self.documents > 1 {
-                    return Err(Located {
-                        index: span.start.index(),
-                        error: YamlError::Unsupported(format!(
-                            "holds more than one YAML document (the second starts on line \
-                             {line}): split them into separate -f files"
-                        )),
-                    });
+                    return Err(YamlError::Unsupported(format!(
+                        "holds more than one YAML document (the second starts on line {line}): \
+                         split them into separate -f files"
+                    )));
                 }
             }
-            Event::Alias(_) => {
-                let name = self
-                    .pre
-                    .aliases
-                    .get(self.aliases_seen)
-                    .cloned()
-                    .unwrap_or_default();
-                self.aliases_seen += 1;
+            Event::Alias(id) => {
+                let name = self.anchors.get(&id).cloned().unwrap_or_default();
                 self.add(Node::new(
                     Kind::Alias,
                     Tag::Other,
@@ -293,31 +277,23 @@ impl Builder<'_> {
                     line,
                 ));
             }
-            Event::Scalar(value, style, anchor, tag) => {
-                if style == ScalarStyle::DoubleQuoted {
-                    goerror::check_unicode_escapes(self.text, &span)?;
-                }
+            Event::Scalar(value, style, _, tag) => {
                 // granit writes an empty node as `~`; yaml.v3 keeps the empty text.
                 let empty = style == ScalarStyle::Plain
                     && value == "~"
                     && span.slice(self.text) != Some("~");
                 let value = if empty { Cow::Borrowed("") } else { value };
                 let tag = scalar_tag(&value, style, tag.as_deref());
-                let anchor = self.anchor_name(anchor);
-                self.add(Node::new(
+                self.pending = Some(Node::new(
                     Kind::Scalar,
                     tag,
                     value.into_owned(),
-                    anchor,
+                    String::new(),
                     line,
                 ));
             }
-            Event::SequenceStart(_, anchor, tag) => {
-                self.open(Kind::Sequence, anchor, tag.as_deref(), line);
-            }
-            Event::MappingStart(_, anchor, tag) => {
-                self.open(Kind::Mapping, anchor, tag.as_deref(), line);
-            }
+            Event::SequenceStart(_, _, tag) => self.open(Kind::Sequence, tag.as_deref(), line),
+            Event::MappingStart(_, _, tag) => self.open(Kind::Mapping, tag.as_deref(), line),
             Event::SequenceEnd | Event::MappingEnd => {
                 if let Some(node) = self.stack.pop() {
                     self.add(node);
@@ -328,11 +304,10 @@ impl Builder<'_> {
         Ok(false)
     }
 
-    fn open(&mut self, kind: Kind, anchor: usize, tag: Option<&granit_parser::Tag>, line: usize) {
+    fn open(&mut self, kind: Kind, tag: Option<&granit_parser::Tag>, line: usize) {
         let tag = explicit_tag(tag).unwrap_or(Tag::Other);
-        let anchor = self.anchor_name(anchor);
         self.stack
-            .push(Node::new(kind, tag, String::new(), anchor, line));
+            .push(Node::new(kind, tag, String::new(), String::new(), line));
     }
 
     fn add(&mut self, node: Node) {
@@ -345,13 +320,6 @@ impl Builder<'_> {
             }
             None => self.root = Some(node),
         }
-    }
-
-    fn anchor_name(&self, id: usize) -> String {
-        id.checked_sub(1)
-            .and_then(|index| self.pre.anchors.get(index))
-            .cloned()
-            .unwrap_or_default()
     }
 }
 

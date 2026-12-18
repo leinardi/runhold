@@ -17,42 +17,15 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! libyaml's reader, the refusals libyaml makes that granit does not, worded as yaml.v3 does,
-//! and the repair for a comment glued to the token before it.
-//!
-//! yaml.v3 (`decode.go`, `parser.fail`) prints `yaml: line N: <problem>`; a parser error prints
-//! the 0-based line, a scanner error the 1-based one, and a line of 0 is not printed.
+//! libyaml's reader, and the repair for a comment glued to the token before it.
 
-use granit_parser::{ErrorKind, ScanError, Span};
+use granit_parser::{ErrorKind, ScanError};
 
-use super::{Located, Repair, YamlError, byte_of};
+use super::{Repair, YamlError, byte_of};
 
 /// A reader error: libyaml gives it no mark, so it has no line.
 pub(super) fn plain(problem: &str) -> YamlError {
     YamlError::Syntax(format!("yaml: {problem}"))
-}
-
-/// A parser error at these 0-based lines.
-pub(super) fn parser(problem: &str, context_line0: usize, problem_line0: usize) -> YamlError {
-    located(problem, false, context_line0, problem_line0)
-}
-
-/// A scanner error at these 0-based lines.
-pub(super) fn scanner(problem: &str, context_line0: usize, problem_line0: usize) -> YamlError {
-    located(problem, true, context_line0, problem_line0)
-}
-
-fn located(problem: &str, scanner: bool, context_line0: usize, problem_line0: usize) -> YamlError {
-    let line = if context_line0 == 0 {
-        problem_line0
-    } else {
-        context_line0
-    };
-    if line == 0 {
-        return plain(problem);
-    }
-    let printed = if scanner { line + 1 } else { line };
-    YamlError::Syntax(format!("yaml: line {printed}: {problem}"))
 }
 
 /// libyaml's reader (`yaml_parser_update_buffer`): UTF-16 when the input starts with its byte
@@ -167,37 +140,6 @@ fn utf16(source: &[u8], little_endian: bool) -> Result<Vec<u32>, YamlError> {
         }
     }
     Ok(characters)
-}
-
-/// libyaml decodes each `\u`/`\U` escape on its own and refuses a surrogate, where granit joins a
-/// JSON-style surrogate pair into one character.
-pub(super) fn check_unicode_escapes(text: &str, span: &Span) -> Result<(), Located> {
-    let Some(source) = span.slice(text) else {
-        return Ok(());
-    };
-    let mut chars = source.chars();
-    while let Some(character) = chars.next() {
-        if character != '\\' {
-            continue;
-        }
-        let digits = match chars.next() {
-            Some('u') => 4,
-            Some('U') => 8,
-            _ => continue,
-        };
-        let hex: String = chars.by_ref().take(digits).collect();
-        let Ok(value) = u32::from_str_radix(&hex, 16) else {
-            continue;
-        };
-        if (0xD800..=0xDFFF).contains(&value) || value > 0x10_FFFF {
-            let line0 = span.start.line().saturating_sub(1);
-            return Err(Located {
-                index: span.start.index(),
-                error: scanner("found invalid Unicode character escape code", line0, line0),
-            });
-        }
-    }
-    Ok(())
 }
 
 /// The repair that lets granit read on where libyaml does, if `error` is one.

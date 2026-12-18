@@ -8,18 +8,43 @@
 #   flow-root-then-content  a flow collection root followed by text on its line: libyaml ends
 #                           the document after the root, granit reads the root as a key and
 #                           refuses.
+#   libyaml-refuses         a shape libyaml refuses and granit reads (a `%YAML` but 1.1, an
+#                           unknown directive, a leading `...`, a `:` with no key, a surrogate
+#                           pair escape, a tab after an indicator or among the indentation, `?` or
+#                           `:` where libyaml wants a flow separator): Go refuses the file, Rust
+#                           accepts it, and Compose refuses it, or reads it as granit does
+#                           (go.yaml.in/yaml/v4 reads a leading `...` and some flow shapes so).
 #   whole-stream            text after the first document's root, which yaml.v3 never reads and
 #                           compose-go, loading every document, does: Go accepts the file, Rust
 #                           reads the whole stream and refuses a second document or a broken one.
+document end first	libyaml-refuses
 document indicator in plain	whole-stream
+empty value key	libyaml-refuses
+err colon value	libyaml-refuses
+err only colon	libyaml-refuses
 err trailing content after doc end	whole-stream
+mutation 0069	libyaml-refuses
+mutation 0076	libyaml-refuses
 mutation 0131	whole-stream
 mutation 0132	tag-uri
+mutation 0257	libyaml-refuses
 mutation 0268	whole-stream
+mutation 0279	libyaml-refuses
 mutation 0370	whole-stream
+mutation 0437	libyaml-refuses
+mutation 0522	libyaml-refuses
 mutation 0526	whole-stream
 mutation 0692	flow-root-then-content
+mutation 0784	libyaml-refuses
+mutation 0814	libyaml-refuses
+mutation 0926	libyaml-refuses
+mutation 1058	libyaml-refuses
+surrogate pair escape	libyaml-refuses
+tab after dash	libyaml-refuses
 two documents	whole-stream
 two documents second bad indent	whole-stream
 two documents second invalid	whole-stream
+unknown directive	libyaml-refuses
+yaml 1.2	libyaml-refuses
+yaml 1.3	libyaml-refuses
 yaml directive after document	whole-stream
