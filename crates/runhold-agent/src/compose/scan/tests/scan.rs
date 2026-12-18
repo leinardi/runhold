@@ -697,6 +697,52 @@ fn scan_reads_the_whole_stream() {
     }
 }
 
+/// No Go test: the glued-comment repair separates only the `#` granit reports, right after the
+/// token it is glued to, so every `#` that is part of a value comes out unchanged: in quoted
+/// scalars (past an escaped quote too), over several lines, in block scalars and in plain ones.
+#[test]
+fn scan_repairs_only_a_glued_comment() {
+    let images = [
+        ("'nginx:1.29'#pin", "nginx:1.29"),
+        ("\"nginx:1.29\"#pin", "nginx:1.29"),
+        ("'a#b'", "a#b"),
+        ("\"a#b\"", "a#b"),
+        ("'a#b'#c", "a#b"),
+        ("\"a\\\"#b\"", "a\"#b"),
+        ("\"a\\\"#b\"#c", "a\"#b"),
+        ("'it''s'#x", "it's"),
+        ("'it''s#x'", "it's#x"),
+        ("'it''#s'#x", "it'#s"),
+        ("\"a\n      #b\"#c", "a #b"),
+        ("'a\n      ''b''#c'#d", "a 'b'#c"),
+        ("|\n      'v'#c\n", "'v'#c\n"),
+        (">\n      'v'#c\n      \"w\"#d\n", "'v'#c \"w\"#d\n"),
+        ("a#b", "a#b"),
+        ("a#b #c", "a#b"),
+    ];
+    for (written, want) in images {
+        let compose = format!("services:\n  web:\n    image: {written}\n");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        let findings = scan_with(&project, &Limits::DEFAULT)
+            .unwrap_or_else(|error| panic!("{written:?}: {error}"));
+        assert_eq!(
+            findings.images.get("web").map(String::as_str),
+            Some(want),
+            "{written:?}"
+        );
+    }
+
+    // After a flow sequence's item, the comment runs to the end of the line.
+    let compose = format!("{BASE_COMPOSE}    env_file: ['web.env'#c, 'x.env'\n      , 'a.env']\n");
+    let (_dir, project) =
+        new_project(&[("compose.yaml", &compose), ("web.env", ""), ("a.env", "")]);
+    want_paths(
+        &project,
+        &must_scan(&project),
+        &["compose.yaml", "web.env", "a.env"],
+    );
+}
+
 /// The YAML problem in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);

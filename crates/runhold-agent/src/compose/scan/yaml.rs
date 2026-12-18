@@ -34,7 +34,7 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::fmt;
 
-use granit_parser::{Event, Options, Parser, ScalarStyle, ScanError, Span};
+use granit_parser::{ErrorKind, Event, Options, Parser, ScalarStyle, ScanError, Span};
 
 /// libyaml's own nesting bound (`max_flow_level`, `max_indents`), past which yaml.v3 fails with
 /// `exceeded max depth of 10000`. granit's default is 255.
@@ -151,11 +151,28 @@ enum Attempt {
 /// A change to the text that libyaml would not need and granit does, which changes no value and
 /// no line, so every later answer is the one libyaml gives the original.
 enum Repair {
-    /// A `#` right after a token is a comment to libyaml; granit wants a blank before it.
+    /// A `#` right after a token (`'v'#c`) is a comment to libyaml; granit wants a blank before it.
+    /// The byte is the `#`, where granit reports the error: a blank goes in right before it, and
+    /// nowhere else, so a `#` inside a scalar is never touched.
     SeparateComment(usize),
 }
 
 impl Repair {
+    /// The repair for granit's `error`, if it is one: only a comment glued to the token before it,
+    /// at the `#` granit reports.
+    fn of(error: &ScanError, text: &str) -> Option<Self> {
+        if !matches!(error.kind(), ErrorKind::CommentNotSeparated) {
+            return None;
+        }
+        let byte = error
+            .marker()
+            .byte_offset()
+            .unwrap_or_else(|| byte_of(text, error.marker().index()));
+        text.get(byte..)
+            .is_some_and(|rest| rest.starts_with('#'))
+            .then_some(Self::SeparateComment(byte))
+    }
+
     fn apply(self, text: &mut String) {
         match self {
             Self::SeparateComment(byte) => text.insert(byte, ' '),
@@ -182,7 +199,7 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
                 Err(error) => return Attempt::Done(Err(error)),
             },
             Err(error) => {
-                if let Some(repair) = goerror::repair(&error, text) {
+                if let Some(repair) = Repair::of(&error, text) {
                     return Attempt::Repair(repair);
                 }
                 return Attempt::Done(Err(syntax(&error)));

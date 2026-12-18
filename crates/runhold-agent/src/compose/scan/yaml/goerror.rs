@@ -17,11 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//! libyaml's reader, and the repair for a comment glued to the token before it.
+//! libyaml's reader.
 
-use granit_parser::{ErrorKind, ScanError};
-
-use super::{Repair, YamlError, byte_of};
+use super::YamlError;
 
 /// A reader error: libyaml gives it no mark, so it has no line.
 pub(super) fn plain(problem: &str) -> YamlError {
@@ -140,16 +138,4 @@ fn utf16(source: &[u8], little_endian: bool) -> Result<Vec<u32>, YamlError> {
         }
     }
     Ok(characters)
-}
-
-/// The repair that lets granit read on where libyaml does, if `error` is one.
-pub(super) fn repair(error: &ScanError, text: &str) -> Option<Repair> {
-    matches!(error.kind(), ErrorKind::CommentNotSeparated).then(|| {
-        Repair::SeparateComment(
-            error
-                .marker()
-                .byte_offset()
-                .unwrap_or_else(|| byte_of(text, error.marker().index())),
-        )
-    })
 }
