@@ -415,8 +415,8 @@ checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
 name = "clock"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "jiff",
  "tokio",
@@ -430,8 +430,8 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "config-layer"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "granit-parser",
  "jiff",
@@ -598,8 +598,8 @@ dependencies = [
 
 [[package]]
 name = "docker-client"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "bollard",
  "bytes",
@@ -2011,8 +2011,8 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "repo-meta"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "regex",
  "serde-saphyr",
@@ -2401,8 +2401,8 @@ dependencies = [
 
 [[package]]
 name = "service-kit"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "bytes",
  "hyper",
@@ -2804,8 +2804,8 @@ dependencies = [
 
 [[package]]
 name = "testenv-core"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "bollard",
  "futures-util",
@@ -3096,8 +3096,8 @@ dependencies = [
 
 [[package]]
 name = "tracing-setup"
-version = "4.1.0"
-source = "git+https://github.com/leinardi/rust-common?tag=v4.1.0#c9ea10a26e43dacf9b4ae2f55c1b926645825bfc"
+version = "4.2.0"
+source = "git+https://github.com/leinardi/rust-common?tag=v4.2.0#7e86fc4c30197a8010cbfc48cfa22d8ad9a6cb74"
 dependencies = [
  "serde_json",
  "tracing",

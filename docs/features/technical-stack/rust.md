@@ -65,7 +65,7 @@ M2, `v1.3.1` from M3 with findings 33 and 37, `v1.4.0` from M3 phase 2 with find
 read limits) with `version` its `<major>.<minor>`. `make rust-pin-bump TAG=vX.Y.Z` moves the pin and
 the line below.
 
-The current pin is `v4.1.0`. <!-- rust-pin-current -->
+The current pin is `v4.2.0`. <!-- rust-pin-current -->
 
 From `v4.0.0` a crate whose types cross rust-common's API comes through rust-common's re-export,
 never a declaration of Runhold's own: prometheus-client, tokio-util and tower-service through
