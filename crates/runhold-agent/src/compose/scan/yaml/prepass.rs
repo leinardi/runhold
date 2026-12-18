@@ -18,8 +18,8 @@
  */
 
 //! One pass over the first document's tokens before the events, for what the events do not
-//! carry: anchor and alias names (granit's events number anchors), where the document's root
-//! ends, and the refusals libyaml makes and granit does not.
+//! carry: anchor and alias names (granit's events number anchors) and the refusals libyaml makes
+//! and granit does not.
 
 use granit_parser::{ScalarStyle, ScanError, Scanner, Span, StrInput, TokenType};
 
@@ -36,9 +36,6 @@ pub(in crate::compose::scan) struct PrePass {
     pub(super) error: Option<Located>,
     /// The byte where the last token read ends.
     pub(super) last_end: usize,
-    /// Where the token after the root node starts, the one token libyaml reads past it, when it
-    /// scanned; `None` when the scanner failed on it (or never got there).
-    pub(super) after_root: Option<usize>,
     /// granit's scanner's own failure, which can lie past where its parser fails.
     pub(super) scan_error: Option<ScanError>,
 }
@@ -81,13 +78,8 @@ struct Pass<'text> {
     directive: bool,
     version: bool,
     tag_handles: Vec<String>,
-    root_done: bool,
     /// The line of the last directive read, while no document has started.
     directive_line0: Option<usize>,
-    /// Whether the document's `...` has been read after its root.
-    after_end: bool,
-    /// Whether the token past the root could start a simple key, so one more is read.
-    past_key: bool,
     /// Whether the last token opened a flow collection or separated its entries.
     entry_start: bool,
 }
@@ -103,26 +95,13 @@ pub(super) fn run(text: &str) -> PrePass {
         directive: false,
         version: false,
         tag_handles: Vec::new(),
-        root_done: false,
         directive_line0: None,
-        after_end: false,
-        past_key: false,
         entry_start: false,
     };
     for token in Scanner::with_options(StrInput::new(text), options()) {
         let token = match token {
             Ok(token) => token,
             Err(error) => {
-                // Past the root, libyaml reads one token more: its scanner fails there too.
-                if pass.root_done
-                    && pass.pre.error.is_none()
-                    && let Some(mapped) = goerror::scanner_text(&error, text)
-                {
-                    pass.pre.error = Some(Located {
-                        index: error.marker().index(),
-                        error: mapped,
-                    });
-                }
                 pass.pre.scan_error = Some(error);
                 break;
             }
@@ -163,35 +142,6 @@ impl Pass<'_> {
     fn token(&mut self, span: &Span, kind: TokenType<'_>) -> Next {
         let index = span.start.index();
         let line0 = span.start.line().saturating_sub(1);
-        if self.root_done {
-            // An explicit end `...` is part of the document: the one token read past the root
-            // is the one after it.
-            if matches!(kind, TokenType::DocumentEnd) && !self.after_end {
-                self.after_end = true;
-                return Next::Continue;
-            }
-            // libyaml reads one token past the root to end the document, and its scanner
-            // refuses an unknown directive there too.
-            if matches!(kind, TokenType::ReservedDirective(..)) {
-                let error = goerror::scanner("found unknown directive name", line0, line0);
-                return self.refuse(index, error);
-            }
-            self.pre.after_root = Some(index);
-            // A token that may start a simple key makes libyaml's scanner read the token after
-            // it as well, to see whether a `:` follows.
-            let simple_key = matches!(
-                kind,
-                TokenType::Scalar(..)
-                    | TokenType::Alias(..)
-                    | TokenType::Anchor(..)
-                    | TokenType::Tag(..)
-            );
-            if simple_key && !self.past_key {
-                self.past_key = true;
-                return Next::Continue;
-            }
-            return Next::Stop;
-        }
         match kind {
             // libyaml's parser checks each directive as it reads it: a second %YAML, then any
             // version but 1.1, then a second %TAG handle; its scanner refuses any other name.
@@ -258,7 +208,6 @@ impl Pass<'_> {
                     self.flow_depth = self.flow_depth.saturating_sub(1);
                 }
                 self.levels.pop();
-                self.root_done = self.levels.is_empty();
             }
             TokenType::Key => {
                 // libyaml's directive scanner eats its own line break, so the line after a
@@ -291,7 +240,7 @@ impl Pass<'_> {
                     return self.refuse(index, name_error(line0));
                 };
                 self.pre.aliases.push(name);
-                self.scalar();
+                self.content = true;
             }
             TokenType::Scalar(style, value) => {
                 // libyaml reads `-`, `?` or `:` before a blank as an indicator, and the blank may
@@ -328,7 +277,7 @@ impl Pass<'_> {
                     let error = self.flow_separator(problem_line0);
                     return self.refuse(index + offset.0, error);
                 }
-                self.scalar();
+                self.content = true;
             }
             TokenType::StreamStart => {}
             TokenType::FlowEntry => {
@@ -364,12 +313,6 @@ impl Pass<'_> {
             explicit_key: false,
             start_line0,
         });
-    }
-
-    /// A scalar or an alias outside every collection is the whole root.
-    fn scalar(&mut self) {
-        self.content = true;
-        self.root_done = self.levels.is_empty();
     }
 
     fn key(&mut self, span: &Span) -> Next {

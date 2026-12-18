@@ -671,6 +671,32 @@ fn scan_reads_a_block_scalar_at_the_end_and_a_bom_as_compose_does() {
     );
 }
 
+/// No Go test: compose-go loads every document of a file, so a scan that read only the first
+/// would prove the paths of a project Compose does not run. A second document refuses the file,
+/// whether or not it is valid, and so does text after the first one that is not YAML.
+#[test]
+fn scan_reads_the_whole_stream() {
+    for (after, line) in [
+        ("---\nservices:\n  api:\n    image: nginx:1.29\n", 4),
+        ("---\nfoo: [\n", 4),
+        ("---\n", 4),
+        ("...\n--- x\n", 5),
+        ("...\nx: 1\n", 5),
+    ] {
+        let compose = format!("{BASE_COMPOSE}{after}");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        want_refusal(
+            &project,
+            &format!("holds more than one YAML document (the second starts on line {line})"),
+        );
+    }
+    for after in ["... x\n", "...\n\"b\n", "a: [\n"] {
+        let compose = format!("{BASE_COMPOSE}{after}");
+        let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+        want_refusal(&project, "is not valid YAML");
+    }
+}
+
 /// yaml.v3's text in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);

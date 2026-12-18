@@ -9,9 +9,17 @@
 #   flow-root-then-content  a flow collection root followed by text on its line: libyaml ends
 #                           the document after the root, granit reads the root as a key and
 #                           refuses.
+#   whole-stream            text after the first document's root, which yaml.v3 never reads and
+#                           compose-go, loading every document, does: Go accepts the file, Rust
+#                           reads the whole stream and refuses a second document or a broken one.
+document indicator in plain	whole-stream
+err trailing content after doc end	whole-stream
+flow root then bracket	both-refuse
 mutation 0003	both-refuse
+mutation 0024	both-refuse
 mutation 0047	both-refuse
 mutation 0052	both-refuse
+mutation 0053	both-refuse
 mutation 0078	both-refuse
 mutation 0099	both-refuse
 mutation 0103	both-refuse
@@ -19,13 +27,16 @@ mutation 0104	both-refuse
 mutation 0113	both-refuse
 mutation 0129	both-refuse
 mutation 0130	both-refuse
+mutation 0131	whole-stream
 mutation 0132	tag-uri
 mutation 0134	both-refuse
 mutation 0136	both-refuse
 mutation 0141	both-refuse
 mutation 0143	both-refuse
 mutation 0149	both-refuse
+mutation 0156	both-refuse
 mutation 0163	both-refuse
+mutation 0164	both-refuse
 mutation 0166	both-refuse
 mutation 0169	both-refuse
 mutation 0173	both-refuse
@@ -36,6 +47,8 @@ mutation 0241	both-refuse
 mutation 0245	both-refuse
 mutation 0255	both-refuse
 mutation 0261	both-refuse
+mutation 0268	whole-stream
+mutation 0270	both-refuse
 mutation 0276	both-refuse
 mutation 0285	both-refuse
 mutation 0286	both-refuse
@@ -44,7 +57,9 @@ mutation 0300	both-refuse
 mutation 0322	both-refuse
 mutation 0324	both-refuse
 mutation 0327	both-refuse
+mutation 0331	both-refuse
 mutation 0336	both-refuse
+mutation 0337	both-refuse
 mutation 0342	both-refuse
 mutation 0345	both-refuse
 mutation 0350	both-refuse
@@ -52,6 +67,7 @@ mutation 0353	both-refuse
 mutation 0360	both-refuse
 mutation 0364	both-refuse
 mutation 0367	both-refuse
+mutation 0370	whole-stream
 mutation 0373	both-refuse
 mutation 0381	both-refuse
 mutation 0390	both-refuse
@@ -66,14 +82,20 @@ mutation 0432	both-refuse
 mutation 0461	both-refuse
 mutation 0465	both-refuse
 mutation 0481	both-refuse
+mutation 0484	both-refuse
 mutation 0485	both-refuse
 mutation 0488	both-refuse
 mutation 0510	both-refuse
+mutation 0526	whole-stream
 mutation 0527	both-refuse
+mutation 0528	both-refuse
+mutation 0549	both-refuse
+mutation 0562	both-refuse
 mutation 0567	both-refuse
 mutation 0575	both-refuse
 mutation 0585	both-refuse
 mutation 0592	both-refuse
+mutation 0599	both-refuse
 mutation 0615	both-refuse
 mutation 0622	both-refuse
 mutation 0623	both-refuse
@@ -82,6 +104,7 @@ mutation 0636	both-refuse
 mutation 0653	both-refuse
 mutation 0655	both-refuse
 mutation 0676	both-refuse
+mutation 0678	both-refuse
 mutation 0680	both-refuse
 mutation 0692	flow-root-then-content
 mutation 0704	both-refuse
@@ -98,7 +121,9 @@ mutation 0787	both-refuse
 mutation 0788	both-refuse
 mutation 0790	both-refuse
 mutation 0800	both-refuse
+mutation 0801	both-refuse
 mutation 0806	both-refuse
+mutation 0811	both-refuse
 mutation 0822	both-refuse
 mutation 0832	both-refuse
 mutation 0851	both-refuse
@@ -108,6 +133,7 @@ mutation 0860	both-refuse
 mutation 0868	both-refuse
 mutation 0869	both-refuse
 mutation 0871	both-refuse
+mutation 0887	both-refuse
 mutation 0894	both-refuse
 mutation 0901	both-refuse
 mutation 0906	both-refuse
@@ -126,6 +152,7 @@ mutation 0967	both-refuse
 mutation 0976	both-refuse
 mutation 0977	both-refuse
 mutation 0988	both-refuse
+mutation 1016	both-refuse
 mutation 1018	both-refuse
 mutation 1021	both-refuse
 mutation 1025	both-refuse
@@ -133,11 +160,15 @@ mutation 1028	both-refuse
 mutation 1072	both-refuse
 mutation 1081	both-refuse
 mutation 1087	both-refuse
+mutation 1089	both-refuse
+mutation 1095	both-refuse
 mutation 1100	both-refuse
 mutation 1107	both-refuse
 mutation 1113	both-refuse
 mutation 1116	both-refuse
+mutation 1117	both-refuse
 mutation 1119	both-refuse
+mutation 1124	both-refuse
 mutation 1135	both-refuse
 mutation 1143	both-refuse
 mutation 1152	both-refuse
@@ -146,3 +177,7 @@ mutation 1180	both-refuse
 mutation 1183	both-refuse
 mutation 1193	both-refuse
 mutation 1197	both-refuse
+two documents	whole-stream
+two documents second bad indent	whole-stream
+two documents second invalid	whole-stream
+yaml directive after document	whole-stream

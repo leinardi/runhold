@@ -31,7 +31,7 @@ use super::{ErrorContext, Located, OpenCollection, Repair, YamlError, byte_of};
 
 /// A reader error: libyaml gives it no mark, so it has no line.
 pub(super) fn plain(problem: &str) -> YamlError {
-    YamlError(format!("yaml: {problem}"))
+    YamlError::Syntax(format!("yaml: {problem}"))
 }
 
 /// A parser error at these 0-based lines.
@@ -54,7 +54,7 @@ fn located(problem: &str, scanner: bool, context_line0: usize, problem_line0: us
         return plain(problem);
     }
     let printed = if scanner { line + 1 } else { line };
-    YamlError(format!("yaml: line {printed}: {problem}"))
+    YamlError::Syntax(format!("yaml: line {printed}: {problem}"))
 }
 
 /// libyaml's reader (`yaml_parser_update_buffer`): UTF-16 when the input starts with its byte
@@ -202,24 +202,6 @@ pub(super) fn check_unicode_escapes(text: &str, span: &Span) -> Result<(), Locat
     Ok(())
 }
 
-/// Whether yaml.v3 meets `error`, which granit raised after the root node was complete. libyaml
-/// reads exactly one more token to end the document, so only its scanner failing on that token
-/// counts; any later refusal, and any parser refusal, is never reached.
-pub(super) fn reads_past_root(error: &ScanError, pre: &PrePass) -> bool {
-    let scanning = scanner_problem(error.kind()).is_some()
-        || matches!(
-            error.kind(),
-            ErrorKind::UnclosedQuotedScalar
-                | ErrorKind::DocumentIndicatorInQuotedScalar
-                | ErrorKind::InvalidTrailingSingleQuotedScalar
-                | ErrorKind::InvalidTrailingDoubleQuotedScalar
-        );
-    scanning
-        && pre
-            .after_root
-            .is_none_or(|next| error.marker().index() <= next)
-}
-
 /// The error libyaml reports when granit's parser fails at `error`: its scanner's failure later
 /// on the same line, when there is one. libyaml's scanner resolves a possible simple key (up to
 /// its `:` on that line) before the parser gets the key's token; granit's hands it over first.
@@ -342,7 +324,7 @@ pub(super) fn map(
         return refusal;
     }
     let line0 = error.marker().line().saturating_sub(1);
-    let fallback = || YamlError(format!("yaml: {}", error.info()));
+    let fallback = || YamlError::Syntax(format!("yaml: {}", error.info()));
     let at = byte_of(text, error.marker().index());
     match error.kind() {
         ErrorKind::InvalidTrailingSingleQuotedScalar
@@ -417,7 +399,7 @@ pub(super) fn map(
                 .aliases
                 .get(context.aliases_seen)
                 .map_or("", String::as_str);
-            YamlError(format!("yaml: unknown anchor '{name}' referenced"))
+            YamlError::Syntax(format!("yaml: unknown anchor '{name}' referenced"))
         }
         _ => fallback(),
     }

@@ -192,6 +192,7 @@ fn scan_matches_the_go_corpus() {
         let class = known.get(case.name.as_str()).copied();
         match (got == case.want, class) {
             (false, Some("both-refuse")) if got.refused && case.want.refused => {}
+            (false, Some("whole-stream")) if got.refused && !case.want.refused => {}
             (true, None) | (false, Some("tag-uri" | "flow-root-then-content")) => {}
             (true, Some(_)) => {
                 failures.push(format!(

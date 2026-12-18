@@ -23,8 +23,7 @@
 //! The tree is built from granit-parser's events. granit is a YAML 1.2 parser and yaml.v3 is
 //! libyaml (YAML 1.1), so the two differ where the scan's refusals can see it: yaml.v3 refuses
 //! any `%YAML` but 1.1, an unknown directive, a leading `...` and a `:` with no key, reads a `#`
-//! right after a quoted scalar as a comment, never looks past the first document, and words its
-//! errors as libyaml does, with a 0-based line for a parser error and a 1-based one for a
+//! right after a quoted scalar as a comment, and words its errors as libyaml does, with a 0-based line for a parser error and a 1-based one for a
 //! scanner error (and none on the first line). [`prepass`] and [`goerror`] put those back.
 
 mod goerror;
@@ -34,7 +33,7 @@ use std::borrow::Cow;
 use std::convert::Infallible;
 use std::fmt;
 
-use granit_parser::{ErrorKind, Event, Options, Parser, ScalarStyle, Span, StructureStyle};
+use granit_parser::{Event, Options, Parser, ScalarStyle, Span, StructureStyle};
 
 use self::prepass::PrePass;
 
@@ -87,13 +86,20 @@ impl Drop for Node {
     }
 }
 
-/// yaml.v3's error text, `yaml: ...`.
+/// Why a file gave no tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct YamlError(pub(super) String);
+pub(super) enum YamlError {
+    /// The text is not YAML the parser reads: yaml.v3's error text, `yaml: ...`.
+    Syntax(String),
+    /// YAML the scan does not read, and why, worded to follow the file's name.
+    Unsupported(String),
+}
 
 impl fmt::Display for YamlError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        match self {
+            Self::Syntax(text) | Self::Unsupported(text) => formatter.write_str(text),
+        }
     }
 }
 
@@ -104,8 +110,8 @@ struct Located {
     error: YamlError,
 }
 
-/// Parses the first document of `source` as yaml.v3 does, keeping nodes down to `keep_depth`
-/// below the root. A deeper node is parsed but not kept: nothing reads past the depth limit, and
+/// Parses the one document of `source`, keeping nodes down to `keep_depth` below the root.
+/// The whole stream is read: an error anywhere refuses it, and so does a second document. A deeper node is parsed but not kept: nothing reads past the depth limit, and
 /// the walk refuses at the first node beyond it.
 ///
 /// `Ok(None)` is a stream with no document (an empty or comment-only file).
@@ -173,6 +179,7 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
         pre: &pre,
         stack: Vec::new(),
         root: None,
+        documents: 0,
         aliases_seen: 0,
     };
     let mut parser = Parser::new_from_str_with_options(text, options());
@@ -185,14 +192,6 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
             },
             Err(error) => error,
         };
-        if builder.root.is_none() {
-            builder.root = document_before(text, &error, &builder, keep_depth);
-        }
-        // yaml.v3 stops at the end of the first document, after reading one more token: only
-        // libyaml's scanner can fail on that one.
-        if builder.root.is_some() && !goerror::reads_past_root(&error, &pre) {
-            break;
-        }
         if let Some(repair) = goerror::repair(&error, text) {
             return Attempt::Repair(repair);
         }
@@ -206,34 +205,6 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
     match pre.error {
         Some(found) => Attempt::Done(Err(found.error)),
         None => Attempt::Done(Ok(builder.root.take())),
-    }
-}
-
-/// The first document, when granit fails past its end but before the events that close it: its
-/// scanner looks ahead further than libyaml's before it lets the parser have a token.
-///
-/// The text before the failure is parsed on its own. That is the document libyaml read when the
-/// failure is content after `...` or a directive after the document (neither of which libyaml
-/// reads), or a bracket closing nothing after a root that is a flow collection.
-fn document_before(
-    text: &str,
-    error: &granit_parser::ScanError,
-    builder: &Builder<'_>,
-    keep_depth: usize,
-) -> Option<Node> {
-    let kind = error.kind();
-    let ends_document = matches!(
-        kind,
-        ErrorKind::InvalidDocumentEnd | ErrorKind::MissingDocumentEndBeforeDirective
-    ) || (matches!(kind, ErrorKind::MisplacedFlowCollectionEnd)
-        && builder.stack.iter().all(|open| open.info.flow));
-    if !ends_document {
-        return None;
-    }
-    let before = text.get(..byte_of(text, error.marker().index()))?;
-    match attempt(before, keep_depth) {
-        Attempt::Done(Ok(Some(root))) => Some(root),
-        Attempt::Done(_) | Attempt::Repair(_) => None,
     }
 }
 
@@ -294,15 +265,31 @@ struct Builder<'text> {
     pre: &'text PrePass,
     stack: Vec<Open>,
     root: Option<Node>,
+    /// The documents started so far.
+    documents: usize,
     aliases_seen: usize,
 }
 
 impl Builder<'_> {
-    /// Takes one event; `Ok(true)` once the first document is complete.
+    /// Takes one event; `Ok(true)` at the end of the stream.
     fn event(&mut self, event: Event<'_>, span: Span) -> Result<bool, Located> {
         let line = span.start.line();
         match event {
-            Event::DocumentEnd | Event::StreamEnd => return Ok(true),
+            Event::StreamEnd => return Ok(true),
+            Event::DocumentStart(..) => {
+                self.documents += 1;
+                // compose-go loads every document of a file; a scan that read only the first
+                // would prove the paths of a project Compose does not run.
+                if self.documents > 1 {
+                    return Err(Located {
+                        index: span.start.index(),
+                        error: YamlError::Unsupported(format!(
+                            "holds more than one YAML document (the second starts on line \
+                             {line}): split them into separate -f files"
+                        )),
+                    });
+                }
+            }
             Event::Alias(_) => {
                 let name = self
                     .pre
@@ -349,7 +336,7 @@ impl Builder<'_> {
                     self.add(open.node);
                 }
             }
-            Event::StreamStart | Event::DocumentStart(..) | _ => {}
+            Event::StreamStart | Event::DocumentEnd | _ => {}
         }
         Ok(false)
     }
