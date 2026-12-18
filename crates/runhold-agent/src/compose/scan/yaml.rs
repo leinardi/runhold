@@ -251,11 +251,14 @@ fn byte_of(text: &str, index: usize) -> usize {
         .map_or(text.len(), |(byte, _)| byte)
 }
 
-/// The parser and the prepass scan with the same options: no comment events, and libyaml's
-/// nesting bound rather than granit's.
+/// The parser and the prepass scan with the same options: no comment events, libyaml's nesting
+/// bound rather than granit's, a byte order mark inside a document read as text and a block
+/// scalar that ends the file without a line break given none, both as libyaml reads them.
 fn options() -> Options {
     let mut options = Options::default();
     options.set_emit_comments(false);
+    options.bom_inside_document_as_content = true;
+    options.block_scalar_eof_without_line_feed = true;
     options.flow_nesting_limit = LIBYAML_MAX_DEPTH;
     options.block_nesting_limit = LIBYAML_MAX_DEPTH;
     options

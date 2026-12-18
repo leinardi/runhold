@@ -655,6 +655,22 @@ fn scan_reads_a_file_needing_many_repairs() {
     );
 }
 
+/// No Go test: a block scalar that ends the file without a line break gets none, and a byte
+/// order mark where a token starts is text, both as libyaml (and so Compose) reads them.
+#[test]
+fn scan_reads_a_block_scalar_at_the_end_and_a_bom_as_compose_does() {
+    let compose = format!("{BASE_COMPOSE}    env_file: |\n      web.env");
+    let (_dir, project) = new_project(&[("compose.yaml", &compose), ("web.env", "TZ=UTC\n")]);
+    want_paths(&project, &must_scan(&project), &["compose.yaml", "web.env"]);
+
+    let compose = "services:\n  web:\n    image: \u{FEFF}nginx:1.29\n";
+    let (_dir, project) = new_project(&[("compose.yaml", compose)]);
+    assert_eq!(
+        must_scan(&project).images.get("web").map(String::as_str),
+        Some("\u{FEFF}nginx:1.29")
+    );
+}
+
 /// yaml.v3's text in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);
