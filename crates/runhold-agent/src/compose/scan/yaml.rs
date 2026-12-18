@@ -21,10 +21,20 @@
 //! or why the file gives none.
 //!
 //! The tree is built from granit-parser's events. granit is a YAML 1.2 parser and yaml.v3 is
-//! libyaml (YAML 1.1). Where libyaml refuses a shape granit reads, Compose refuses the file, or
-//! (go.yaml.in/yaml/v4) reads it as granit does, so the scan does not repeat the refusal; where
-//! libyaml reads a `#` right after a quoted scalar as a comment, [`Repair`] mends the text so
-//! granit reads it too. A file granit refuses is refused with granit's message and line:column.
+//! libyaml (YAML 1.1), so the scan reads only what the two read alike:
+//!
+//! - the file is UTF-8, NEL is read as the line feed libyaml makes it, and U+2028 and U+2029,
+//!   line breaks to libyaml and text to granit, refuse it ([`reader`]);
+//! - the whole stream is parsed, and a second document refuses the file, since compose-go loads
+//!   every document;
+//! - a `#` right after a quoted scalar is a comment to libyaml: [`Repair`] puts a blank before it,
+//!   as many times as the file needs, so granit reads it so too;
+//! - granit reads a byte order mark inside a document, and a block scalar ending the file without
+//!   a line break, as libyaml does ([`options`]);
+//! - a shape libyaml refuses and granit reads (a `%YAML` but 1.1, a `:` with no key, a tab after
+//!   an indicator) is left to Compose, which refuses it, or reads it as granit does.
+//!
+//! A file granit refuses is refused with granit's message and line:column.
 
 mod reader;
 
@@ -102,8 +112,9 @@ impl fmt::Display for YamlError {
 }
 
 /// Parses the one document of `source`, keeping nodes down to `keep_depth` below the root.
-/// The whole stream is read: an error anywhere refuses it, and so does a second document. A deeper node is parsed but not kept: nothing reads past the depth limit, and
-/// the walk refuses at the first node beyond it.
+/// The whole stream is read: an error anywhere refuses it, and so does a second document. A
+/// deeper node is parsed but not kept: nothing reads past the depth limit, and the walk refuses
+/// at the first node beyond it.
 ///
 /// `Ok(None)` is a stream with no document (an empty or comment-only file).
 pub(super) fn parse(source: &[u8], keep_depth: usize) -> Result<Option<Node>, YamlError> {
@@ -115,9 +126,9 @@ pub(super) fn parse(source: &[u8], keep_depth: usize) -> Result<Option<Node>, Ya
 
 /// [`parse`], asking `between` before every reparse whether to go on.
 ///
-/// Each repair (a `#` right after a token) costs a reparse and removes one place granit refuses, so the loop always ends; what bounds its cost
-/// on a large file is the caller's deadline, checked here between attempts, rather than a count
-/// that would refuse a file Compose reads.
+/// Each repair (a `#` right after a token) costs a reparse and removes one place granit refuses,
+/// so the loop always ends; what bounds its cost on a large file is the caller's deadline,
+/// checked here between attempts, rather than a count that would refuse a file Compose reads.
 ///
 /// # Errors
 ///
