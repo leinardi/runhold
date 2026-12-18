@@ -743,6 +743,71 @@ fn scan_repairs_only_a_glued_comment() {
     );
 }
 
+/// No Go test: the scan reads UTF-8 only, reads NEL as the line break it is to libyaml, and
+/// refuses U+2028 and U+2029, which yaml.v3 and v4 read as line breaks and granit as text,
+/// wherever they are: `x-a: 1 # c<U+2028>x-b: 2` is two keys to Compose and one in a comment to
+/// granit.
+#[test]
+fn scan_reads_utf8_only() {
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend(BASE_COMPOSE.encode_utf16().flat_map(u16::to_le_bytes));
+    let (dir, project) = new_project(&[]);
+    write(&dir.path().join("compose.yaml"), &utf16);
+    want_refusal(&project, "is UTF-16: save it as UTF-8");
+
+    let compose =
+        "services:\n  web:\n    image: nginx:1.29\u{85}    # c\u{85}    env_file: web.env\n";
+    let (_dir, project) = new_project(&[("compose.yaml", compose), ("web.env", "")]);
+    want_paths(&project, &must_scan(&project), &["compose.yaml", "web.env"]);
+
+    for (character, name) in [
+        ('\u{2028}', "LINE SEPARATOR (U+2028)"),
+        ('\u{2029}', "PARAGRAPH SEPARATOR (U+2029)"),
+    ] {
+        for compose in [
+            format!("{BASE_COMPOSE}x-a: 1{character}"),
+            format!("{BASE_COMPOSE}x-a: 1 # c{character}x-b: 2\n"),
+            format!("{BASE_COMPOSE}x-a: \"1{character}2\"\n"),
+        ] {
+            let (_dir, project) = new_project(&[("compose.yaml", &compose)]);
+            want_refusal(
+                &project,
+                &format!("has a {name} on line 4, which Compose reads as a line break"),
+            );
+        }
+    }
+
+    let (dir, project) = new_project(&[]);
+    write(
+        &dir.path().join("compose.yaml"),
+        b"services:\n  web:\n    image: \xFF\n",
+    );
+    want_refusal(&project, "is not valid YAML: line 3: the text is not UTF-8");
+    // Lines are counted as the parser breaks them: a lone CR, a CRLF once, and NEL.
+    let (dir, project) = new_project(&[]);
+    write(
+        &dir.path().join("compose.yaml"),
+        b"services:\r\n  web:\xC2\x85    image: \xFF\n",
+    );
+    want_refusal(&project, "is not valid YAML: line 3: the text is not UTF-8");
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\r  web:\r    image: a\u{7}\r")]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\n  web:\n    image: a\u{7}\n")]);
+    want_refusal(
+        &project,
+        "is not valid YAML: line 3, column 13: control character U+0007 is not allowed",
+    );
+    // Stricter than Compose: go.yaml.in/yaml/v4 takes a C1 control.
+    let (_dir, project) =
+        new_project(&[("compose.yaml", "services:\n  web:\n    image: x\u{80}y\n")]);
+    want_refusal(&project, "control character U+0080 is not allowed");
+}
+
 /// The YAML problem in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);

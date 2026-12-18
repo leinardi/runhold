@@ -23,11 +23,10 @@
 //! The tree is built from granit-parser's events. granit is a YAML 1.2 parser and yaml.v3 is
 //! libyaml (YAML 1.1). Where libyaml refuses a shape granit reads, Compose refuses the file, or
 //! (go.yaml.in/yaml/v4) reads it as granit does, so the scan does not repeat the refusal; where
-//! libyaml reads a `#` right after a quoted scalar as a comment, [`goerror`] repairs the text so
-//! granit reads it too. A file granit refuses is
-//! refused with granit's message and line:column.
+//! libyaml reads a `#` right after a quoted scalar as a comment, [`Repair`] mends the text so
+//! granit reads it too. A file granit refuses is refused with granit's message and line:column.
 
-mod goerror;
+mod reader;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -36,9 +35,9 @@ use std::fmt;
 
 use granit_parser::{ErrorKind, Event, Options, Parser, ScalarStyle, ScanError, Span};
 
-/// libyaml's own nesting bound (`max_flow_level`, `max_indents`), past which yaml.v3 fails with
-/// `exceeded max depth of 10000`. granit's default is 255.
-const LIBYAML_MAX_DEPTH: usize = 10_000;
+/// The parser's nesting bound, libyaml's (`max_flow_level`, `max_indents`) rather than granit's
+/// 255, so a deep file meets the scan's own depth limit, with its reason, long before this one.
+const NESTING_LIMIT: usize = 10_000;
 
 /// The YAML core schema's tag prefix, which yaml.v3 shortens to `!!`.
 const CORE_TAG_PREFIX: &str = "tag:yaml.org,2002:";
@@ -128,7 +127,7 @@ pub(super) fn parse_within<E>(
     keep_depth: usize,
     mut between: impl FnMut() -> Result<(), E>,
 ) -> Result<Result<Option<Node>, YamlError>, E> {
-    let mut text = match goerror::decode(source) {
+    let mut text = match reader::decode(source) {
         Ok(text) => text,
         Err(error) => return Ok(Err(error)),
     };
@@ -236,8 +235,8 @@ fn options() -> Options {
     options.emit_anchor_events = true;
     options.bom_inside_document_as_content = true;
     options.block_scalar_eof_without_line_feed = true;
-    options.flow_nesting_limit = LIBYAML_MAX_DEPTH;
-    options.block_nesting_limit = LIBYAML_MAX_DEPTH;
+    options.flow_nesting_limit = NESTING_LIMIT;
+    options.block_nesting_limit = NESTING_LIMIT;
     options
 }
 

@@ -173,12 +173,22 @@ fn run(case: &Case) -> Outcome {
     }
 }
 
-/// A refusal of the file's YAML rather than of its Compose shape. Its wording is granit's, not
-/// yaml.v3's, so only the refusal itself is compared.
+/// The refusals of a file's YAML rather than of its Compose shape: a syntax error, a second
+/// document, UTF-16, a character Compose reads as a line break.
+const YAML_REFUSALS: [&str; 4] = [
+    " is not valid YAML: ",
+    " holds more than one YAML document ",
+    " is UTF-16: ",
+    ", which Compose reads as a line break and the scan as text",
+];
+
+/// A refusal of the file's YAML. Its wording is granit's or the scan's, not yaml.v3's, so only
+/// the refusal itself is compared.
 fn yaml_refusal(outcome: &Outcome) -> bool {
-    outcome.error.as_deref().is_some_and(|error| {
-        error.contains(" is not valid YAML: ") || error.contains(" more than one YAML document ")
-    })
+    outcome
+        .error
+        .as_deref()
+        .is_some_and(|error| YAML_REFUSALS.iter().any(|refusal| error.contains(refusal)))
 }
 
 /// Every corpus case gives Go's answer: the same findings, or the same refusal (any refusal where

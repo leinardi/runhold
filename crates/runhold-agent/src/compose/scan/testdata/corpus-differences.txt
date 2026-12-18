@@ -14,6 +14,8 @@
 #                           `:` where libyaml wants a flow separator): Go refuses the file, Rust
 #                           accepts it, and Compose refuses it, or reads it as granit does
 #                           (go.yaml.in/yaml/v4 reads a leading `...` and some flow shapes so).
+#   utf-16                  a UTF-16 file: libyaml reads it, so Go accepts it; the scan reads
+#                           UTF-8 only and refuses it with a hint to save it as UTF-8.
 #   whole-stream            text after the first document's root, which yaml.v3 never reads and
 #                           compose-go, loading every document, does: Go accepts the file, Rust
 #                           reads the whole stream and refuses a second document or a broken one.
@@ -39,6 +41,7 @@ mutation 0784	libyaml-refuses
 mutation 0814	libyaml-refuses
 mutation 0926	libyaml-refuses
 mutation 1058	libyaml-refuses
+reader utf16 bom	utf-16
 surrogate pair escape	libyaml-refuses
 tab after dash	libyaml-refuses
 two documents	whole-stream
