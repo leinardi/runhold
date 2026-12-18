@@ -22,9 +22,9 @@
 //!
 //! The tree is built from granit-parser's events. granit is a YAML 1.2 parser and yaml.v3 is
 //! libyaml (YAML 1.1), so the two differ where the scan's refusals can see it: yaml.v3 refuses
-//! any `%YAML` but 1.1, an unknown directive, a leading `...` and a `:` with no key, reads a `#`
-//! right after a quoted scalar as a comment, and words its errors as libyaml does, with a 0-based line for a parser error and a 1-based one for a
-//! scanner error (and none on the first line). [`prepass`] and [`goerror`] put those back.
+//! any `%YAML` but 1.1, an unknown directive, a leading `...` and a `:` with no key, and reads a
+//! `#` right after a quoted scalar as a comment. [`prepass`] and [`goerror`] put those back. A
+//! file granit refuses is refused with granit's message and line:column.
 
 mod goerror;
 mod prepass;
@@ -33,7 +33,7 @@ use std::borrow::Cow;
 use std::convert::Infallible;
 use std::fmt;
 
-use granit_parser::{Event, Options, Parser, ScalarStyle, Span, StructureStyle};
+use granit_parser::{Event, Options, Parser, ScalarStyle, ScanError, Span};
 
 use self::prepass::PrePass;
 
@@ -195,10 +195,9 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
         if let Some(repair) = goerror::repair(&error, text) {
             return Attempt::Repair(repair);
         }
-        let error = goerror::scanner_first(error, pre.scan_error.as_ref());
         let found = Located {
             index: error.marker().index(),
-            error: goerror::map(&error, &builder.context(), &pre, text),
+            error: syntax(&error),
         };
         return Attempt::Done(Err(earliest(pre.error.as_ref(), found)));
     }
@@ -206,6 +205,17 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
         Some(found) => Attempt::Done(Err(found.error)),
         None => Attempt::Done(Ok(builder.root.take())),
     }
+}
+
+/// granit's error: its message and where it was found.
+fn syntax(error: &ScanError) -> YamlError {
+    let marker = error.marker();
+    YamlError::Syntax(format!(
+        "line {}, column {}: {}",
+        marker.line(),
+        marker.col() + 1,
+        error.info()
+    ))
 }
 
 fn earliest(pre: Option<&Located>, found: Located) -> YamlError {
@@ -235,35 +245,12 @@ fn options() -> Options {
     options
 }
 
-/// A collection still open when an error comes, which libyaml names as the error's context.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct OpenCollection {
-    pub(super) mapping: bool,
-    pub(super) flow: bool,
-    /// A flow collection written with its bracket; a `[a: b]` entry is a flow mapping without.
-    pub(super) bracketed: bool,
-    pub(super) start_line0: usize,
-    pub(super) children: usize,
-}
-
-/// What the tree had reached when granit failed.
-pub(super) struct ErrorContext {
-    /// The collections still open, outermost first.
-    pub(super) open: Vec<OpenCollection>,
-    /// How many aliases came before, so a failed one is named from the prepass.
-    pub(super) aliases_seen: usize,
-}
-
-struct Open {
-    node: Node,
-    info: OpenCollection,
-}
-
 struct Builder<'text> {
     text: &'text str,
     keep_depth: usize,
     pre: &'text PrePass,
-    stack: Vec<Open>,
+    /// The collections still open, outermost first.
+    stack: Vec<Node>,
     root: Option<Node>,
     /// The documents started so far.
     documents: usize,
@@ -325,15 +312,15 @@ impl Builder<'_> {
                     line,
                 ));
             }
-            Event::SequenceStart(style, anchor, tag) => {
-                self.open(Kind::Sequence, style, anchor, tag.as_deref(), &span);
+            Event::SequenceStart(_, anchor, tag) => {
+                self.open(Kind::Sequence, anchor, tag.as_deref(), line);
             }
-            Event::MappingStart(style, anchor, tag) => {
-                self.open(Kind::Mapping, style, anchor, tag.as_deref(), &span);
+            Event::MappingStart(_, anchor, tag) => {
+                self.open(Kind::Mapping, anchor, tag.as_deref(), line);
             }
             Event::SequenceEnd | Event::MappingEnd => {
-                if let Some(open) = self.stack.pop() {
-                    self.add(open.node);
+                if let Some(node) = self.stack.pop() {
+                    self.add(node);
                 }
             }
             Event::StreamStart | Event::DocumentEnd | _ => {}
@@ -341,41 +328,19 @@ impl Builder<'_> {
         Ok(false)
     }
 
-    fn open(
-        &mut self,
-        kind: Kind,
-        style: StructureStyle,
-        anchor: usize,
-        tag: Option<&granit_parser::Tag>,
-        span: &Span,
-    ) {
-        let flow = style == StructureStyle::Flow;
-        let bracketed = flow
-            && span
-                .byte_range()
-                .and_then(|range| self.text.get(range.start..))
-                .is_some_and(|rest| rest.starts_with(['[', '{']));
+    fn open(&mut self, kind: Kind, anchor: usize, tag: Option<&granit_parser::Tag>, line: usize) {
         let tag = explicit_tag(tag).unwrap_or(Tag::Other);
         let anchor = self.anchor_name(anchor);
-        self.stack.push(Open {
-            node: Node::new(kind, tag, String::new(), anchor, span.start.line()),
-            info: OpenCollection {
-                mapping: kind == Kind::Mapping,
-                flow,
-                bracketed,
-                start_line0: span.start.line().saturating_sub(1),
-                children: 0,
-            },
-        });
+        self.stack
+            .push(Node::new(kind, tag, String::new(), anchor, line));
     }
 
     fn add(&mut self, node: Node) {
         let depth = self.stack.len();
         match self.stack.last_mut() {
             Some(parent) => {
-                parent.info.children += 1;
                 if depth <= self.keep_depth {
-                    parent.node.content.push(node);
+                    parent.content.push(node);
                 }
             }
             None => self.root = Some(node),
@@ -387,13 +352,6 @@ impl Builder<'_> {
             .and_then(|index| self.pre.anchors.get(index))
             .cloned()
             .unwrap_or_default()
-    }
-
-    fn context(&self) -> ErrorContext {
-        ErrorContext {
-            open: self.stack.iter().map(|open| open.info).collect(),
-            aliases_seen: self.aliases_seen,
-        }
     }
 }
 

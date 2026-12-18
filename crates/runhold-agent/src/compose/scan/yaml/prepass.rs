@@ -21,7 +21,7 @@
 //! carry: anchor and alias names (granit's events number anchors) and the refusals libyaml makes
 //! and granit does not.
 
-use granit_parser::{ScalarStyle, ScanError, Scanner, Span, StrInput, TokenType};
+use granit_parser::{ScalarStyle, Scanner, Span, StrInput, TokenType};
 
 use super::{Located, YamlError, goerror, options};
 
@@ -36,8 +36,6 @@ pub(in crate::compose::scan) struct PrePass {
     pub(super) error: Option<Located>,
     /// The byte where the last token read ends.
     pub(super) last_end: usize,
-    /// granit's scanner's own failure, which can lie past where its parser fails.
-    pub(super) scan_error: Option<ScanError>,
 }
 
 /// A collection opened by a token: a block mapping tracks whether its key has been given, and
@@ -99,12 +97,9 @@ pub(super) fn run(text: &str) -> PrePass {
         entry_start: false,
     };
     for token in Scanner::with_options(StrInput::new(text), options()) {
-        let token = match token {
-            Ok(token) => token,
-            Err(error) => {
-                pass.pre.scan_error = Some(error);
-                break;
-            }
+        // granit's parser reports the scanner's failure itself.
+        let Ok(token) = token else {
+            break;
         };
         let (span, kind) = token.into_parts();
         if let Next::Stop = pass.leading_tabs(&span) {

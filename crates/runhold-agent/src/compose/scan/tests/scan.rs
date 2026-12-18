@@ -697,7 +697,7 @@ fn scan_reads_the_whole_stream() {
     }
 }
 
-/// yaml.v3's text in the refusal of a Compose file holding `compose`, or "accepted".
+/// The YAML problem in the refusal of a Compose file holding `compose`, or "accepted".
 fn yaml_refusal(compose: &str) -> String {
     let (_dir, project) = new_project(&[("compose.yaml", compose)]);
     match scan_with(&project, &Limits::DEFAULT) {
@@ -712,66 +712,35 @@ fn yaml_refusal(compose: &str) -> String {
     }
 }
 
-/// No Go test: yaml.v3 scans on past the first document's `...`, so a quoted scalar it cannot
-/// read there refuses the file.
+/// No Go test: a quoted scalar that meets a document indicator or the end of the file refuses
+/// it, after the document as in it, at the line granit reports: the quoted scalar's own, past a
+/// quote in a comment and an escaped line break.
 #[test]
-fn scan_refuses_a_document_indicator_in_a_quoted_scalar_past_the_document() {
-    let want = "yaml: line 5: found unexpected document indicator";
-    for after in ["\"b\n--- c\"\n", "'b\n...\n'\n", "&x \"b\n--- c\"\n"] {
-        let compose = format!("{BASE_COMPOSE}...\n{after}");
-        assert_eq!(
-            yaml_refusal(&compose),
-            want,
-            "after the document: {after:?}"
+fn scan_refuses_a_broken_quoted_scalar() {
+    let after_document = [
+        "\"b\n--- c\"\n",
+        "'b\n...\n'\n",
+        "&x \"b\n--- c\"\n",
+        "\"b\n",
+        "'b\n",
+        "&x \"b\n",
+    ]
+    .map(|after| (format!("{BASE_COMPOSE}...\n{after}"), 5));
+    let in_document = [
+        ("x: 1\na: \"one\\\n--- two\"\n", 2),
+        ("x: 1\na: \"one\\\r\n--- two\"\n", 2),
+        ("x: 1\na: \"one\\\n--- two\n", 2),
+        ("a: \"one\\\n...\n\"\n", 1),
+        ("z: 1\na: # it's\n  \"x\n--- y\"\n", 3),
+        ("z: 1\na: # say \"hi\"\n  'x\n--- y'\n", 3),
+        ("z: 1\na: # it's\n  \"x\ny\n", 3),
+    ]
+    .map(|(compose, line)| (compose.to_owned(), line));
+    for (compose, line) in after_document.into_iter().chain(in_document) {
+        let problem = yaml_refusal(&compose);
+        assert!(
+            problem.starts_with(&format!("line {line}, column ")),
+            "{compose:?}: {problem}"
         );
-    }
-}
-
-/// No Go test: as above, for a quoted scalar that never closes.
-#[test]
-fn scan_refuses_an_unclosed_quoted_scalar_past_the_document() {
-    let want = "yaml: line 5: found unexpected end of stream";
-    for after in ["\"b\n", "'b\n", "&x \"b\n"] {
-        let compose = format!("{BASE_COMPOSE}...\n{after}");
-        assert_eq!(
-            yaml_refusal(&compose),
-            want,
-            "after the document: {after:?}"
-        );
-    }
-}
-
-/// No Go test: the line after an escaped line break is the start of a line to yaml.v3 too.
-#[test]
-fn scan_names_a_document_indicator_after_an_escaped_line_break() {
-    let want = "yaml: line 2: found unexpected document indicator";
-    for compose in [
-        "x: 1\na: \"one\\\n--- two\"\n",
-        "x: 1\na: \"one\\\r\n--- two\"\n",
-        "x: 1\na: \"one\\\n--- two\n",
-        "a: \"one\\\n...\n\"\n",
-    ] {
-        assert_eq!(yaml_refusal(compose), want, "{compose:?}");
-    }
-}
-
-/// No Go test: a quote in a comment before a quoted scalar does not open it.
-#[test]
-fn scan_names_the_line_of_a_quoted_scalar_after_a_comment_with_quotes() {
-    for (compose, want) in [
-        (
-            "z: 1\na: # it's\n  \"x\n--- y\"\n",
-            "yaml: line 3: found unexpected document indicator",
-        ),
-        (
-            "z: 1\na: # say \"hi\"\n  'x\n--- y'\n",
-            "yaml: line 3: found unexpected document indicator",
-        ),
-        (
-            "z: 1\na: # it's\n  \"x\ny\n",
-            "yaml: line 3: found unexpected end of stream",
-        ),
-    ] {
-        assert_eq!(yaml_refusal(compose), want, "{compose:?}");
     }
 }
