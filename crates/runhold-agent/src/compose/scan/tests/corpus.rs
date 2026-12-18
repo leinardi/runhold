@@ -191,9 +191,19 @@ fn yaml_refusal(outcome: &Outcome) -> bool {
         .is_some_and(|error| YAML_REFUSALS.iter().any(|refusal| error.contains(refusal)))
 }
 
+/// The classes of `corpus-differences.txt`, and whether the Rust scan refuses the cases of each
+/// (where Go accepts) or accepts them (where Go refuses). The file says why for each.
+const CLASSES: [(&str, bool); 5] = [
+    ("flow-root-then-content", true),
+    ("libyaml-refuses", false),
+    ("tag-uri", true),
+    ("utf-16", true),
+    ("whole-stream", true),
+];
+
 /// Every corpus case gives Go's answer: the same findings, or the same refusal (any refusal where
 /// either side refuses the YAML), but for the listed differences, which must still accept where Go
-/// refuses or refuse where Go accepts.
+/// refuses or refuse where Go accepts, as their class says.
 #[test]
 fn scan_matches_the_go_corpus() {
     // Split in two files, each under the repository's large-file limit: the written cases and
@@ -208,14 +218,23 @@ fn scan_matches_the_go_corpus() {
     let mut failures = Vec::new();
     for case in &cases {
         let got = run(case);
-        let class = known.get(case.name.as_str()).copied();
+        let refuses = known.get(case.name.as_str()).map(|class| {
+            CLASSES
+                .iter()
+                .find(|(name, _)| name == class)
+                .map(|&(_, refuses)| refuses)
+        });
         let same = got == case.want
             || (got.refused
                 && case.want.refused
                 && (yaml_refusal(&got) || yaml_refusal(&case.want)));
-        match (same, class) {
+        match (same, refuses) {
             (true, None) => {}
-            (false, Some(_)) if got.refused != case.want.refused => {}
+            (_, Some(None)) => {
+                failures.push(format!("{} is listed with no known class", case.name));
+            }
+            (false, Some(Some(refuses)))
+                if got.refused == refuses && case.want.refused != refuses => {}
             (true, Some(_)) => {
                 failures.push(format!(
                     "{} is listed as a difference but matches Go",

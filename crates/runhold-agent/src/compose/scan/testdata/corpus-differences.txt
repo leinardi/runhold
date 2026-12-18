@@ -1,7 +1,7 @@
 # The corpus cases where the Rust scan accepts a file Go refuses, or refuses one Go accepts, one
-# per line: the case name, a tab, and the class of the difference, which says why. Where both
-# refuse and either refuses the YAML, the test compares only that both refuse: the wording is
-# granit's, not yaml.v3's.
+# per line: the case name, a tab, and the class of the difference, which says why (the test
+# checks each case still flips the way its class says). Where both refuse and either refuses the
+# YAML, the test compares only that both refuse: the wording is granit's, not yaml.v3's.
 #
 #   tag-uri                 libyaml takes `]` and `:` in a tag's URI, granit ends the tag there:
 #                           Go accepts the file, Rust refuses it.
