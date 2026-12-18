@@ -211,7 +211,6 @@ pub(super) fn reads_past_root(error: &ScanError, pre: &PrePass) -> bool {
             error.kind(),
             ErrorKind::UnclosedQuotedScalar
                 | ErrorKind::DocumentIndicatorInQuotedScalar
-                | ErrorKind::InvalidQuotedScalarIndent
                 | ErrorKind::InvalidTrailingSingleQuotedScalar
                 | ErrorKind::InvalidTrailingDoubleQuotedScalar
         );
@@ -239,38 +238,15 @@ pub(super) fn scanner_first(error: ScanError, scan_error: Option<&ScanError>) ->
 }
 
 /// The repair that lets granit read on where libyaml does, if `error` is one.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "granit's ErrorKind is non_exhaustive; only these two kinds have a repair"
-)]
-pub(super) fn repair(error: &ScanError, pre: &PrePass, text: &str) -> Option<Repair> {
-    match error.kind() {
-        ErrorKind::CommentNotSeparated => Some(Repair::SeparateComment(
+pub(super) fn repair(error: &ScanError, text: &str) -> Option<Repair> {
+    matches!(error.kind(), ErrorKind::CommentNotSeparated).then(|| {
+        Repair::SeparateComment(
             error
                 .marker()
                 .byte_offset()
                 .unwrap_or_else(|| byte_of(text, error.marker().index())),
-        )),
-        ErrorKind::InvalidQuotedScalarIndent => match quoted_scalar(text, pre.last_end) {
-            Some(Quoted::Closes { start, end }) => {
-                let column = text.get(..start).map_or(0, |before| {
-                    before.chars().rev().take_while(|&ch| ch != '\n').count()
-                });
-                let line_starts = text
-                    .get(start..end)
-                    .unwrap_or_default()
-                    .match_indices('\n')
-                    .map(|(offset, _)| start + offset + 1)
-                    .collect();
-                Some(Repair::Indent {
-                    line_starts,
-                    width: column + 1,
-                })
-            }
-            Some(Quoted::Refused(_)) | None => None,
-        },
-        _ => None,
-    }
+        )
+    })
 }
 
 /// yaml.v3's text for a scanner error granit and libyaml agree on, if `error` is one.
@@ -283,7 +259,7 @@ pub(super) fn scanner_text(error: &ScanError, text: &str) -> Option<YamlError> {
         // granit marks the opening quote, libyaml the line it stops on.
         return match quoted_scalar(text, byte_of(text, marker.index())) {
             Some(Quoted::Refused(refusal)) => Some(refusal),
-            Some(Quoted::Closes { .. }) | None => None,
+            Some(Quoted::Closes) | None => None,
         };
     }
     let line0 = marker.line().saturating_sub(1);
@@ -369,10 +345,6 @@ pub(super) fn map(
     let fallback = || YamlError(format!("yaml: {}", error.info()));
     let at = byte_of(text, error.marker().index());
     match error.kind() {
-        ErrorKind::InvalidQuotedScalarIndent => match quoted_scalar(text, pre.last_end) {
-            Some(Quoted::Refused(error)) => error,
-            Some(Quoted::Closes { .. }) | None => fallback(),
-        },
         ErrorKind::InvalidTrailingSingleQuotedScalar
         | ErrorKind::InvalidTrailingDoubleQuotedScalar => {
             // A quoted scalar over two lines cannot be a key, so libyaml refuses the `:` after it.
@@ -544,8 +516,8 @@ fn misplaced(context: &ErrorContext, expects_node: bool, line0: usize) -> YamlEr
 enum Quoted {
     /// libyaml refuses it too, with this error.
     Refused(YamlError),
-    /// It closes, at byte `end`, after opening at byte `start`.
-    Closes { start: usize, end: usize },
+    /// It closes.
+    Closes,
 }
 
 /// libyaml's quoted scalar has no indentation rule: it reads on to the closing quote, refusing
@@ -598,10 +570,7 @@ fn quoted_scalar(text: &str, after: usize) -> Option<Quoted> {
             _ => false,
         };
         if closes {
-            return Some(Quoted::Closes {
-                start,
-                end: body_start + offset,
-            });
+            return Some(Quoted::Closes);
         }
     }
     Some(Quoted::Refused(scanner(

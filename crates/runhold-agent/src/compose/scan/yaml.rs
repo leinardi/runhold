@@ -118,8 +118,7 @@ pub(super) fn parse(source: &[u8], keep_depth: usize) -> Result<Option<Node>, Ya
 
 /// [`parse`], asking `between` before every reparse whether to go on.
 ///
-/// Each repair (a `#` right after a token, a quoted scalar's continuation indented) costs a
-/// reparse and removes one place granit refuses, so the loop always ends; what bounds its cost
+/// Each repair (a `#` right after a token) costs a reparse and removes one place granit refuses, so the loop always ends; what bounds its cost
 /// on a large file is the caller's deadline, checked here between attempts, rather than a count
 /// that would refuse a file yaml.v3 reads.
 ///
@@ -156,24 +155,12 @@ enum Attempt {
 enum Repair {
     /// A `#` right after a token is a comment to libyaml; granit wants a blank before it.
     SeparateComment(usize),
-    /// libyaml has no indentation rule inside a quoted scalar, granit does; the leading blanks of
-    /// a quoted scalar's continuation line are folded away, so indenting it changes nothing.
-    Indent {
-        line_starts: Vec<usize>,
-        width: usize,
-    },
 }
 
 impl Repair {
     fn apply(self, text: &mut String) {
         match self {
             Self::SeparateComment(byte) => text.insert(byte, ' '),
-            Self::Indent { line_starts, width } => {
-                let blanks = " ".repeat(width);
-                for start in line_starts.into_iter().rev() {
-                    text.insert_str(start, &blanks);
-                }
-            }
         }
     }
 }
@@ -206,7 +193,7 @@ fn attempt(text: &str, keep_depth: usize) -> Attempt {
         if builder.root.is_some() && !goerror::reads_past_root(&error, &pre) {
             break;
         }
-        if let Some(repair) = goerror::repair(&error, &pre, text) {
+        if let Some(repair) = goerror::repair(&error, text) {
             return Attempt::Repair(repair);
         }
         let error = goerror::scanner_first(error, pre.scan_error.as_ref());
