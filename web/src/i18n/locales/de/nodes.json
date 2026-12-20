@@ -49,8 +49,8 @@
         "danger": "kritisch",
         "dangerTitle": "Über der kritischen Schwelle für Speicherplatz"
       },
-      "services": "Services",
-      "containers": "Container",
+      "services": "Service | Services",
+      "containers": "Container | Container",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {

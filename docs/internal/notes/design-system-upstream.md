@@ -91,6 +91,7 @@ props replace.
 | Maintenance lacks the disabled "New job" (configured by file), the section count, and says "2 refreshed next" for "2 would refresh next" | `Maintenance.dc.html` | Jobs are file-defined; a next run has not happened |
 | Recent activity prints the audit action key (`terminal.start`) | detail boards | In the words Activity uses (QA-100) |
 | A workload card omits its health word and says "Node(s)"; its quick actions are named "Logs" and "Restart" | `Workloads.dc.html` | Health is read first; "Node" agrees with the count; "Logs for traefik" is unique on the page |
+| A node card at a count of 1 says "1 services" | `Nodes.dc.html` | "1 service": a counted noun agrees with its count |
 | A Swarm job reads "0/1 replicas" | `Workloads.dc.html` | "0/1 (1/1 completed)", as `docker service ls` |
 | Restart on a Swarm service shows the Compose scope line | `Main.dc.html` confirm | [layout.md § Alert dialogs](../../features/ui/visual/layout.md#alert-dialogs) |
 | An offline workload's Restart all, Stop all and Remove all use `disabled` | `WorkloadDetail.dc.html` | `aria-disabled` ([states.md](../../features/ui/visual/states.md#disabled-with-a-reason-blockedbtn)) |

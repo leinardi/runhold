@@ -49,8 +49,8 @@
         "danger": "kritiek",
         "dangerTitle": "Boven de kritieke drempel voor schijfruimte"
       },
-      "services": "services",
-      "containers": "containers",
+      "services": "service | services",
+      "containers": "container | containers",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {

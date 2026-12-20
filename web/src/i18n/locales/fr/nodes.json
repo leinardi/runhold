@@ -49,8 +49,8 @@
         "danger": "critique",
         "dangerTitle": "Au-dessus du seuil critique d’espace disque"
       },
-      "services": "services",
-      "containers": "conteneurs",
+      "services": "service | services",
+      "containers": "conteneur | conteneurs",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {

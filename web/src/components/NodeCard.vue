@@ -171,7 +171,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ node.serviceCount ?? '—' }}</b> {{ t('nodes.card.services') }}
+        <b class="mono">{{ node.serviceCount ?? '—' }}</b> {{ t('nodes.card.services', node.serviceCount ?? 0) }}
       </span>
       <span class="nstat">
         <Box
@@ -179,7 +179,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ node.containerCount ?? '—' }}</b> {{ t('nodes.card.containers') }}
+        <b class="mono">{{ node.containerCount ?? '—' }}</b> {{ t('nodes.card.containers', node.containerCount ?? 0) }}
       </span>
       <span class="nstat">
         <Cpu

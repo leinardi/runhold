@@ -49,8 +49,8 @@
         "danger": "critical",
         "dangerTitle": "Above the critical disk-pressure threshold"
       },
-      "services": "services",
-      "containers": "containers",
+      "services": "service | services",
+      "containers": "container | containers",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {
