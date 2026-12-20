@@ -179,7 +179,7 @@
       "typeContainer": "container",
       "typeService": "servizio",
       "typeComposeProject": "progetto Compose",
-      "andMore": "{names} +{count} altri"
+      "andMore": "{names} +{count} altro | {names} +{count} altri"
     },
     "removal": {
       "title": "Rimuovere {kind} “{name}”?",

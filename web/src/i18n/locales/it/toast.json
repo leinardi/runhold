@@ -44,7 +44,7 @@
       "recheckFailedFor": "Controllo non riuscito per {ref}",
       "recheckFailedDetail": "{reason} — Runhold non può sapere se esiste un aggiornamento.",
       "registrySettings": "Impostazioni dei registry",
-      "checkAllDone": "Controllate {checked} immagini: {updates} con un aggiornamento, {failed} non riuscite",
+      "checkAllDone": "Controllata {checked} immagine: {updates} con un aggiornamento, {failed} non riuscite | Controllate {checked} immagini: {updates} con un aggiornamento, {failed} non riuscite",
       "checkAllError": "Il controllo delle immagini non è stato eseguito"
     },
     "node": {
@@ -57,6 +57,13 @@
     "registryAuthFailed": "Autenticazione al registry non riuscita per {name}",
     "registryAuthFailedUnnamed": "Autenticazione al registry non riuscita",
     "regionAriaLabel": "Notifiche",
-    "closeAriaLabel": "Chiudi la notifica"
+    "closeAriaLabel": "Chiudi la notifica",
+    "language": {
+      "failed": "Impossibile caricare {language}",
+      "retryHint": "La console resta nella lingua attuale. Controlla la connessione, poi riprova.",
+      "reloadHint": "Il caricamento non riesce ancora, come accade dopo un aggiornamento. Ricarica la pagina per ottenere la versione attuale.",
+      "retry": "Riprova",
+      "reload": "Ricarica"
+    }
   }
 }

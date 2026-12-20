@@ -42,7 +42,7 @@ describe('phone touch targets', () => {
 
   it('makes the Settings segments 44px and gives the switch a 44px hit box', () => {
     const css = phone('src/components/settings/SettingsAppearanceSection.vue')
-    expect(css).toMatch(/\.seg-btn \{\s*min-height: 44px;/)
+    expect(css).toMatch(/\.seg-btn,\s*\.lang-trigger,\s*\.lang-item \{\s*min-height: 44px;/)
     expect(css).toMatch(/\.switch::before \{[^}]*position: absolute;[^}]*width: 44px;\s*height: 44px;/)
   })
 

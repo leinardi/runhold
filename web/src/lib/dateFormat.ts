@@ -17,10 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { i18n, type datetimeFormats } from '@/i18n'
-
-/** The named formats the console's dates are printed in (i18n/index.ts). */
-export type DateFormat = keyof (typeof datetimeFormats)['en']
+import { i18n, type DateFormat } from '@/i18n'
 
 /**
  * A date in the UI's locale, in one of the named formats. An unparseable value reads "Invalid

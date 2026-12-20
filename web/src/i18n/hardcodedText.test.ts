@@ -43,6 +43,7 @@ const EXCEPTIONS: readonly Exception[] = [
   { file: 'src/router/documentTitle.ts', text: 'Runhold', reason: 'the product name' },
   { file: 'src/lib/containerInspect.ts', text: DOCKER_KEY, reason: 'keys of Docker\'s inspect document' },
   { file: 'src/composables/useContainerInspectFacts.ts', text: DOCKER_KEY, reason: 'keys of Docker\'s inspect document' },
+  { file: 'src/lib/units.ts', text: /^[KMGT]io$/, reason: 'French unit labels' },
   { file: 'src/lib/ansi.ts', text: /^\W\[[…;\d]+m$/, reason: 'terminal colour codes' },
   { file: 'src/lib/chunkRecovery.ts', text: /module|preload/, reason: 'the browsers\' own error messages, matched against' },
   { file: 'src/lib/maintenanceOutcome.ts', text: /^(?:agent offline|registry auth failed)$/, reason: 'details the controller writes, matched against' },

@@ -21,6 +21,7 @@ import { toast } from 'vue-sonner'
 import type { Router } from 'vue-router'
 
 import { i18n } from '@/i18n'
+import { catalogsPending, isCatalogError } from '@/i18n/localeSwitch'
 
 // After an upgrade, a tab still running the previous build asks for chunks the new one does not
 // have. Loading the page again fetches the new index.html and the chunks it names, so that is the
@@ -146,7 +147,21 @@ export function watchNavigations(router: Router): void {
  * onPreloadError answers Vite's vite:preloadError: a chunk the server no longer has is a page from
  * an older build. Preventing the default only when a fresh load is under way keeps the error, and
  * the toast beside it, for the case where loading again would not help.
+ *
+ * A language's catalog is a chunk too, but losing one never costs the page: localeSwitch.ts keeps the
+ * console in the language it has and offers the rest. Vite reports the failure before that module's
+ * import rejects, so while a catalog is on its way the answer waits one task to learn whose failure
+ * it is.
  */
 export function onPreloadError(event: Event): void {
-  if (recoverFromStaleChunk(pendingTarget ?? window.location.href)) event.preventDefault()
+  const target = pendingTarget ?? window.location.href
+  if (catalogsPending()) {
+    const { payload } = event as Event & { payload?: unknown }
+    setTimeout(() => {
+      if (!isCatalogError(payload)) recoverFromStaleChunk(target)
+    })
+
+    return
+  }
+  if (recoverFromStaleChunk(target)) event.preventDefault()
 }

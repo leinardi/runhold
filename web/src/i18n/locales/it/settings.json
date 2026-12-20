@@ -156,9 +156,7 @@
       },
       "language": {
         "label": "Lingua",
-        "help": "La lingua dell'interfaccia e il formato di data e ora vengono salvati in questo browser.",
-        "english": "English",
-        "italian": "Italiano"
+        "help": "La lingua dell'interfaccia e il formato di data e ora vengono salvati in questo browser."
       }
     }
   }

@@ -290,6 +290,7 @@ function goBack() {
           :key="i"
           :variant="sig.variant"
           :title="sig.title"
+          :body-title="sig.original"
         >
           {{ sig.body }}
           <template

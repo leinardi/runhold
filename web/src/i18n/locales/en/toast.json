@@ -44,7 +44,7 @@
       "recheckFailedFor": "Check failed for {ref}",
       "recheckFailedDetail": "{reason} — Runhold can't see whether an update exists.",
       "registrySettings": "Registry settings",
-      "checkAllDone": "Checked {checked} images: {updates} with an update, {failed} failed",
+      "checkAllDone": "Checked {checked} image: {updates} with an update, {failed} failed | Checked {checked} images: {updates} with an update, {failed} failed",
       "checkAllError": "The image check did not run"
     },
     "node": {
@@ -57,6 +57,13 @@
     "registryAuthFailed": "Registry auth failed for {name}",
     "registryAuthFailedUnnamed": "Registry auth failed for registry",
     "regionAriaLabel": "Notifications",
-    "closeAriaLabel": "Close toast"
+    "closeAriaLabel": "Close toast",
+    "language": {
+      "failed": "Could not load {language}",
+      "retryHint": "The console stays in its current language. Check the connection, then try again.",
+      "reloadHint": "It still cannot be loaded, as happens after an upgrade. Reload the page to get the current version.",
+      "retry": "Retry",
+      "reload": "Reload"
+    }
   }
 }

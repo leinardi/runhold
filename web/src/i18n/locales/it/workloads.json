@@ -65,7 +65,7 @@
         "refreshDigest": "Aggiorna digest",
         "moreActions": "Altre azioni per {name}"
       },
-      "mixedImages": "{count} immagini diverse",
+      "mixedImages": "{count} immagine diversa | {count} immagini diverse",
       "hint": {
         "agentOffline": "Agent offline",
         "inFlight": "Aggiornamento in corso: attendi il completamento",
@@ -306,7 +306,7 @@
         "configsSecretsNote": "· solo nome/ID"
       },
       "instances": {
-        "restarts": "{count} riavvii",
+        "restarts": "{count} riavvio | {count} riavvii",
         "oomKilled": "Terminato per OOM",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
@@ -375,9 +375,9 @@
         "transient": "Questa esecuzione avviene nel tuo browser. Chiudere o ricaricare questa scheda la interrompe al punto in cui si trova: le istanze già elaborate restano come sono.",
         "noRollback": "Se un'istanza successiva non riesce, non viene annullato nulla. Le azioni completate restano tali.",
         "titleAll": {
-          "restart": "Riavviare {count} istanza di {name}? | Riavviare tutte le {count} istanze di {name}?",
-          "stop": "Arrestare {count} istanza di {name}? | Arrestare tutte le {count} istanze di {name}?",
-          "remove": "Rimuovere {count} istanza di {name}? | Rimuovere tutte le {count} istanze di {name}?"
+          "restart": "Riavviare tutte le istanze di {name}? ({count})",
+          "stop": "Arrestare tutte le istanze di {name}? ({count})",
+          "remove": "Rimuovere tutte le istanze di {name}? ({count})"
         },
         "targetsLabel": "Destinazioni, in ordine",
         "targetsLead": "Destinazioni, in ordine:"
@@ -412,8 +412,8 @@
       "remove": {
         "title": "Rimuovere {name}?",
         "body": "La rimozione di {name} modifica lo stato di runtime. Verifica cosa ne dipende prima di continuare.",
-        "usedBy": "{tasks} task su {nodes}",
-        "usedByNoNodes": "{tasks} task",
+        "usedBy": "{tasks} task su {nodes} | {tasks} task su {nodes}",
+        "usedByNoNodes": "{tasks} task | {tasks} task",
         "lastSeen": "ultimo task avviato {relative}",
         "willHappen": "Il servizio viene rimosso e i suoi task si arrestano. Swarm non ricreerà un servizio rimosso, ma il tuo IaC potrebbe ricrearlo al prossimo apply.",
         "confirm": "Rimuovi"

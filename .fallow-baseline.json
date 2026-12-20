@@ -7,7 +7,7 @@
     "project_config_hash": "",
     "backend_family": "",
     "completeness": "complete",
-    "node_modules": "present"
+    "node_modules": "missing"
   },
   "identity": "dc1",
   "unused_files": [],
@@ -35,6 +35,10 @@
     "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSub.vue:DropdownMenuSub",
     "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubContent.vue:DropdownMenuSubContent",
     "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubTrigger.vue:DropdownMenuSubTrigger",
+    "unrendered-component:web/src/components/ui/select/SelectGroup.vue:SelectGroup",
+    "unrendered-component:web/src/components/ui/select/SelectItemText.vue:SelectItemText",
+    "unrendered-component:web/src/components/ui/select/SelectLabel.vue:SelectLabel",
+    "unrendered-component:web/src/components/ui/select/SelectSeparator.vue:SelectSeparator",
     "unrendered-component:web/src/components/ui/sheet/SheetClose.vue:SheetClose",
     "unrendered-component:web/src/components/ui/sheet/SheetContent.vue:SheetContent",
     "unrendered-component:web/src/components/ui/sheet/SheetDescription.vue:SheetDescription",

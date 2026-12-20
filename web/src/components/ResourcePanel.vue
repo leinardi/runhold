@@ -43,6 +43,7 @@ import { getImage, imageKeys } from '@/api/images'
 import { consumerKind } from '@/lib/resourceConsumer'
 import RuntimePanelFrame from '@/components/runtime/RuntimePanelFrame.vue'
 import type { ResourceTab, ResourceTarget } from '@/lib/runtimePanelTarget'
+import { midSentence } from '@/lib/midSentence'
 
 const props = defineProps<{
   resource: ResourceTarget
@@ -205,7 +206,7 @@ async function copyJson() {
         <p class="rescon__head">
           {{ t('resources.drawer.consumers.heading', {
             count: target.consumers.length,
-            kind: kindLabel.toLowerCase(),
+            kind: midSentence(kindLabel),
           }, target.consumers.length) }}
         </p>
         <RouterLink

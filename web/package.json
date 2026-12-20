@@ -19,7 +19,8 @@
     "parity": "npm run test:parity && playwright test -c playwright.parity.config.ts",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "parity:serve:demo": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port \"${PARITY_DEMO_PORT:-5180}\" --strictPort",
-    "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts docs.shots.ts",
+    "screenshots:locale": "playwright test -c playwright.screenshots.config.ts locales.shots.ts --workers=6",
     "screenshots:serve": "npm run build:demo && npm run preview -- --outDir dist-demo --host 127.0.0.1 --port \"${SCREENSHOTS_PORT:-5184}\" --strictPort",
     "parity:serve:prototype": "node parity/prototypeServer.ts",
     "api-types": "openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts"

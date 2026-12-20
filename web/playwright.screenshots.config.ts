@@ -18,7 +18,8 @@
  */
 
 // The documentation's screenshots of the console (web/screenshots/, make docs-screenshots): the demo
-// build, in the light and the dark theme. Never part of CI.
+// build, in the light and the dark theme; and the whole console in one language, for reviewing a
+// translation (make locale-screenshots). Never part of CI.
 
 import { defineConfig } from '@playwright/test'
 

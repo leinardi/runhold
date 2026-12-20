@@ -36,7 +36,7 @@ describe('a date as a field shows it', () => {
 
   it('names the weekdays from the first day asked for', () => {
     expect(daysForWeek('en')).toEqual(['S', 'M', 'T', 'W', 'T', 'F', 'S'])
-    expect(daysForWeek('it', 1)).toEqual(['L', 'M', 'M', 'G', 'V', 'S', 'D'])
+    expect(daysForWeek('it')).toEqual(['L', 'M', 'M', 'G', 'V', 'S', 'D'])
   })
 
   it('is handed on as the same ISO date in every language', () => {

@@ -43,12 +43,39 @@ export class ApiError extends Error {
   }
 }
 
+// The refusals whose code says everything their message does, so the code can be worded in the UI's
+// language. A code the API writes several messages for (no_agent, shutting_down), or one whose message
+// names an operation, an agent or a label, is left out: its message stays as the controller wrote it,
+// in English (theming-and-i18n.md, Controller text). An agent's own failures carry Docker's words.
+function codedMessage(code: string): string | null {
+  const t = i18n.global.t
+  switch (code) {
+    case 'agent_revoked': return t('common.apiError.agentRevoked')
+    case 'agent_too_old': return t('common.apiError.agentTooOld')
+    case 'agent_unavailable': return t('common.apiError.agentUnavailable')
+    case 'digest_only_pinned': return t('common.apiError.digestOnlyPinned')
+    case 'in_use': return t('common.apiError.inUse')
+    case 'job_locked': return t('common.apiError.jobLocked')
+    case 'no_dispatcher': return t('common.apiError.noDispatcher')
+    case 'no_prune_job': return t('common.apiError.noPruneJob')
+    case 'no_remote_digest': return t('common.apiError.noRemoteDigest')
+    case 'platform_unknown': return t('common.apiError.platformUnknown')
+    case 'session_ending': return t('common.apiError.sessionEnding')
+    case 'terminal_disabled': return t('common.apiError.terminalDisabled')
+    case 'too_many_streams': return t('common.apiError.tooManyStreams')
+    case 'too_many_tickets': return t('common.apiError.tooManyTickets')
+    default: return null
+  }
+}
+
 export function errorMessage(err: unknown, fallback: string): string {
   // The role refusal in the console's words, not the API's "insufficient permissions" (QA-156): a
   // console whose identity was demoted under it learns why its action was refused.
   if (err instanceof ApiError && err.status === 403 && err.code === 'forbidden') {
     return i18n.global.t('common.roleRefused')
   }
+  const coded = err instanceof ApiError ? codedMessage(err.code) : null
+  if (coded !== null) return coded
   if (err instanceof Error && err.message) {
     return err.message
   }

@@ -74,11 +74,19 @@ export function monthName(month: Date, locale: string): string {
   return formatter(locale, { month: 'long', year: 'numeric' }).format(month)
 }
 
-/** The calendar's column heads, from the given first day (0 is Sunday). */
-export function daysForWeek(locale: string, firstDayOfWeek = 0): string[] {
+// A table, since Firefox does not tell a locale's week through Intl. 0 is Sunday.
+const SUNDAY_FIRST = new Set(['en', 'pt-BR'])
+
+/** The day a language's calendar week starts on: 0 for Sunday, 1 for Monday. */
+export function firstDayOfWeek(locale: string): number {
+  return SUNDAY_FIRST.has(locale) ? 0 : 1
+}
+
+/** The calendar's column heads, from the language's first day of the week. */
+export function daysForWeek(locale: string): string[] {
   const narrow = formatter(locale, { weekday: 'narrow', timeZone: 'UTC' })
   // 4 January 1970 was a Sunday.
-  return Array.from({ length: 7 }, (_, index) => narrow.format(Date.UTC(1970, 0, 4 + (index + firstDayOfWeek) % 7)))
+  return Array.from({ length: 7 }, (_, index) => narrow.format(Date.UTC(1970, 0, 4 + (index + firstDayOfWeek(locale)) % 7)))
 }
 
 function normalizeWord(word: string, locale: string): string {

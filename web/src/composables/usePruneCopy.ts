@@ -18,7 +18,8 @@
  */
 
 import { useI18n } from 'vue-i18n'
-import type { MaintenanceRun, PrunePolicy } from '@/api/maintenance'
+import type { MaintenanceRun, PrunePolicy, PruneResult } from '@/api/maintenance'
+import { joinNames } from '@/lib/punctuation'
 import {
   PRUNE_CATEGORIES,
   aggregatePruneResult,
@@ -41,17 +42,18 @@ export function usePruneCopy() {
   // Written out rather than built from the category name: a key assembled at runtime is invisible
   // to the i18n lint, which is what keeps an unused or missing message from going unnoticed.
   // fallow-ignore-next-line complexity
-  function categoryLabel(category: (typeof PRUNE_CATEGORIES)[number], policy: PrunePolicy | null | undefined): string {
+  function categoryPart(category: (typeof PRUNE_CATEGORIES)[number], entry: NonNullable<PruneResult[typeof category]>, policy: PrunePolicy | null | undefined): string {
+    const { count } = entry
     switch (category) {
-      case 'containers': return t('maintenance.prune.blast.label.containers')
-      case 'networks': return t('maintenance.prune.blast.label.networks')
+      case 'containers': return t('maintenance.prune.blast.containers', { count }, count)
+      case 'networks': return t('maintenance.prune.blast.networks', { count }, count)
       // A dangling-only policy deletes untagged layers, not every image no container uses: "unused"
       // would promise a sweep the run does not make.
       case 'images': return policy && !policy.allImages
-        ? t('maintenance.prune.blast.label.danglingImages')
-        : t('maintenance.prune.blast.label.images')
-      case 'buildCache': return t('maintenance.prune.blast.label.buildCache')
-      case 'volumes': return t('maintenance.prune.blast.label.volumes')
+        ? t('maintenance.prune.blast.danglingImages', { count }, count)
+        : t('maintenance.prune.blast.images', { count }, count)
+      case 'buildCache': return t('maintenance.prune.blast.buildCache', { size: formatBytes(entry.spaceReclaimed) })
+      case 'volumes': return t('maintenance.prune.blast.volumes', { count }, count)
     }
   }
 
@@ -64,32 +66,25 @@ export function usePruneCopy() {
   function pruneBlastHeadline(run: MaintenanceRun, policy: PrunePolicy | null | undefined): string {
     const targets = run.targets ?? []
     const totals = aggregatePruneResult(targets)
-    const parts = PRUNE_CATEGORIES.filter(cat => totals[cat] && totals[cat].count > 0).map((cat) => {
-      const entry = totals[cat]!
+    const parts = PRUNE_CATEGORIES.filter(cat => totals[cat] && totals[cat].count > 0).map(cat => categoryPart(cat, totals[cat]!, policy))
 
-      return cat === 'buildCache'
-        ? t('maintenance.prune.blast.buildCache', { size: formatBytes(entry.spaceReclaimed) })
-        : t('maintenance.prune.blast.category', { count: entry.count, label: categoryLabel(cat, policy) })
-    })
-
-    const wouldNodes = targets.filter(target => target.result === 'would_prune').map(target => target.service)
-    const skipped = targets
-      .filter(target => target.result === 'failed' || target.result === 'skipped')
-      .map(target => target.service)
+    const names = (results: MaintenanceRun['targets']) => joinNames((results ?? []).map(target => target.service ?? target.image))
+    const wouldNodes = targets.filter(target => target.result === 'would_prune')
+    const skipped = targets.filter(target => target.result === 'failed' || target.result === 'skipped')
 
     if (parts.length === 0) {
       return skipped.length > 0
-        ? t('maintenance.prune.blast.nothingButSkipped', { nodes: skipped.join(', ') })
+        ? t('maintenance.prune.blast.nothingButSkipped', { nodes: names(skipped) })
         : t('maintenance.prune.blast.nothingAnywhere')
     }
 
-    let headline = t('maintenance.prune.blast.wouldDelete', { parts: parts.join(', ') })
+    let headline = t('maintenance.prune.blast.wouldDelete', { parts: joinNames(parts) })
     if (wouldNodes.length > 0) {
-      headline = t('maintenance.prune.blast.acrossNodes', { headline, nodes: wouldNodes.join(', ') })
+      headline = t('maintenance.prune.blast.acrossNodes', { headline, nodes: names(wouldNodes) })
     }
     headline = t('maintenance.prune.blast.reclaimable', { headline, size: formatBytes(totalReclaimed(totals)) })
     if (skipped.length > 0) {
-      headline = t('maintenance.prune.blast.skipped', { headline, nodes: skipped.join(', ') })
+      headline = t('maintenance.prune.blast.skipped', { headline, nodes: names(skipped) })
     }
 
     return headline

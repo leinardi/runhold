@@ -17,7 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 import { describe, expect, it } from 'vitest'
-import { appT, inLocale } from '@/test/i18n'
+import { appT } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 import { matchesPolicySource, policySourceLabel } from './policySource'
 
 describe('the source of an image policy', () => {

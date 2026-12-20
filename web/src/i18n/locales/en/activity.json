@@ -172,9 +172,9 @@
       "prune": {
         "reclaimed": "reclaimed {bytes}",
         "wouldReclaim": "would reclaim {bytes}",
-        "removed": "{count} removed",
+        "removed": "{count} removed | {count} removed",
         "wouldRemove": "would remove {count}",
-        "protectedSkipped": "{count} protected",
+        "protectedSkipped": "{count} protected | {count} protected",
         "nothingToPrune": "nothing to prune",
         "nothingRemoved": "nothing removed"
       },

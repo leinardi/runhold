@@ -40,6 +40,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpCircle } from '@lucide/vue'
 import { releaseLatestTag, type ReleaseInfo } from '@/lib/releaseStatus'
+import { midSentence } from '@/lib/midSentence'
 
 const props = defineProps<{ release?: ReleaseInfo }>()
 
@@ -68,7 +69,7 @@ const version = computed(() => releaseLatestTag(props.release))
 const title = computed(() =>
   version.value
     ? t('badges.release.badgeTitle', { version: version.value })
-    : t('badges.release.badgeTitleNoVersion', { kind: label.value.toLowerCase() }),
+    : t('badges.release.badgeTitleNoVersion', { kind: midSentence(label.value) }),
 )
 </script>
 

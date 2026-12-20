@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 import { Terminal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { TerminalShellProbe } from '@/composables/useTerminalStream'
+import { joinNames, withAside } from '@/lib/punctuation'
 
 /**
  * The session bar's shell cluster: what the agent attached and how it got there, and the explicit
@@ -51,11 +52,10 @@ const inputEl = ref<HTMLInputElement | null>(null)
 
 const probeTitle = computed(() => {
   const how = props.custom ? t('drawer.terminal.custom') : t('drawer.terminal.autoDetected')
-  if (!props.tried?.length) return `${props.shell} (${how})`
+  if (!props.tried?.length) return withAside(props.shell, how)
 
-  const probes = props.tried
-    .map((probe) => `${probe.path} (${probe.found ? t('drawer.terminal.probeFound') : t('drawer.terminal.probeNotFound')})`)
-    .join(', ')
+  const probes = joinNames(props.tried.map((probe) =>
+    withAside(probe.path, probe.found ? t('drawer.terminal.probeFound') : t('drawer.terminal.probeNotFound'))))
 
   return t('drawer.terminal.probedTooltip', { probes })
 })

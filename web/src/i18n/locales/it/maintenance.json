@@ -104,8 +104,8 @@
       "computing": "Calcolo dell'anteprima…",
       "error": "Impossibile calcolare l'anteprima della simulazione.",
       "blast": "Aggiornerebbe {would} dei {scanned} servizi analizzati",
-      "skipped": "{n} saltati: {reasons}",
-      "skippedNoReasons": "{n} saltati",
+      "skipped": "{n} saltato: {reasons} | {n} saltati: {reasons}",
+      "skippedNoReasons": "{n} saltato | {n} saltati",
       "noReason": "nessun motivo indicato",
       "noteNoMutation": "Una simulazione non modifica nulla — valuta gli stessi controlli di policy di un'esecuzione reale.",
       "noteNeverTouched": "I container in esecuzione, i volumi con nome (se non abilitati) e le immagini con tag non vengono mai toccati.",
@@ -266,22 +266,18 @@
         "atLeast": "≥ {size}"
       },
       "blast": {
-        "label": {
-          "containers": "container fermati",
-          "networks": "reti inutilizzate",
-          "images": "immagini inutilizzate",
-          "danglingImages": "immagini dangling",
-          "buildCache": "cache di build",
-          "volumes": "volumi inutilizzati"
-        },
         "buildCache": "almeno {size} di cache di build",
-        "category": "{count} {label}",
         "wouldDelete": "Eliminerebbe {parts}",
         "acrossNodes": "{headline} su {nodes}",
         "reclaimable": "{headline} · almeno {size} recuperabili",
         "skipped": "{headline} · agent offline, saltati: {nodes}",
         "nothingAnywhere": "Niente da eliminare sui nodi target.",
-        "nothingButSkipped": "Niente da eliminare · agent offline, saltati: {nodes}"
+        "nothingButSkipped": "Niente da eliminare · agent offline, saltati: {nodes}",
+        "containers": "{count} container fermato | {count} container fermati",
+        "networks": "{count} rete inutilizzata | {count} reti inutilizzate",
+        "images": "{count} immagine inutilizzata | {count} immagini inutilizzate",
+        "danglingImages": "{count} immagine dangling | {count} immagini dangling",
+        "volumes": "{count} volume inutilizzato | {count} volumi inutilizzati"
       },
       "policy": {
         "note": "Policy: solo oggetti {age} · {volumes} · {images}",
@@ -310,9 +306,9 @@
     "counts": {
       "checked": "{n} controllato | {n} controllati",
       "refreshed": "{n} aggiornato | {n} aggiornati",
-      "wouldRefresh": "{n} da aggiornare",
+      "wouldRefresh": "{n} da aggiornare | {n} da aggiornare",
       "pruned": "{n} ripulito | {n} ripuliti",
-      "wouldPrune": "{n} da ripulire",
+      "wouldPrune": "{n} da ripulire | {n} da ripulire",
       "skipped": "{n} saltato | {n} saltati",
       "failed": "{n} non riuscito | {n} non riusciti"
     },

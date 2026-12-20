@@ -23,7 +23,8 @@ MK_LOCAL_SCREENSHOTS_INCLUDED := 1
 # Local snippet (NOT part of make-common): the documentation site's screenshots of the console,
 # taken by web/playwright.screenshots.config.ts from the demo build (VITE_DEMO=1) in the light and
 # the dark theme. Uses the Chromium of demo-parity-browsers (parity.mk), installed when missing;
-# optipng, when installed, then shrinks the PNGs without loss.
+# optipng, when installed, then shrinks the PNGs without loss. locale-screenshots takes the whole
+# console in one language the same way, for reviewing its translation: never committed.
 
 SCREENSHOTS_DIR ?= $(REPO_ROOT)/docs/assets/screenshots
 
@@ -32,5 +33,13 @@ docs-screenshots: demo-parity-browsers ## Regenerate the docs site's console scr
 	SCREENSHOTS_DIR="$(SCREENSHOTS_DIR)" npm --prefix "$(WEB_DIR)" run screenshots
 	@if command -v optipng >/dev/null; then optipng -quiet -o2 "$(SCREENSHOTS_DIR)"/*.png; \
 	  else echo "optipng not installed: the PNGs are left as Chromium wrote them" >&2; fi
+
+LOCALE_SCREENSHOTS_DIR ?= $(WEB_DIR)/test-results/locales
+
+.PHONY: locale-screenshots
+locale-screenshots: demo-parity-browsers ## Screenshot the console in one language (LOCALE=it) into web/test-results/locales
+	$(if $(LOCALE),,$(error LOCALE is not set: make locale-screenshots LOCALE=it))
+	out="$$(realpath -m -- "$(LOCALE_SCREENSHOTS_DIR)/$(LOCALE)")" && \
+	  SCREENSHOTS_DIR="$$out" SCREENSHOTS_LOCALE="$(LOCALE)" npm --prefix "$(WEB_DIR)" run screenshots:locale
 
 endif  # MK_LOCAL_SCREENSHOTS_INCLUDED

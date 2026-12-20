@@ -46,8 +46,8 @@
       "help": "Agent {health} is read on {nodes} — this page is the fleet: who is enrolled, on what build, and bound to which node.",
       "helpHealth": "health",
       "helpNodes": "Nodes",
-      "summary": "{n} enrolled.",
-      "summaryWithTarget": "{n} enrolled · target build {version}.",
+      "summary": "{n} enrolled. | {n} enrolled.",
+      "summaryWithTarget": "{n} enrolled · target build {version}. | {n} enrolled · target build {version}.",
       "tableHostname": "Hostname",
       "tableNode": "Node",
       "tableStatus": "Status",
@@ -156,9 +156,7 @@
       },
       "language": {
         "label": "Language",
-        "help": "The interface language and date and time formatting are saved in this browser.",
-        "english": "English",
-        "italian": "Italiano"
+        "help": "The interface language and date and time formatting are saved in this browser."
       }
     }
   }

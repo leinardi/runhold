@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { i18n } from '@/i18n'
+import '@/test/inLocale'
 import DatePicker from './DatePicker.vue'
 
 function field(modelValue: Date | null = new Date(2026, 2, 5)) {
@@ -82,6 +83,11 @@ describe('DatePicker in a changing language', () => {
     await switchTo('it')
     await input.trigger('focus')
     expect(wrapper.get('.dl-cal-title').text()).toBe('marzo 2026')
-    expect(wrapper.findAll('th').map(th => th.text())).toEqual(['D', 'L', 'M', 'M', 'G', 'V', 'S'])
+    expect(wrapper.findAll('th').map(th => th.text())).toEqual(['L', 'M', 'M', 'G', 'V', 'S', 'D'])
+    // 1 March 2026 is a Sunday: the last day of an Italian week, the first of an English one.
+    const firstWeek = () => wrapper.findAll('tbody tr')[0]!.findAll('td').map(td => td.text())
+    expect(firstWeek().at(-1)).toBe('1')
+    await switchTo('en')
+    expect(firstWeek()[0]).toBe('1')
   })
 })

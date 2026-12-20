@@ -50,6 +50,22 @@
       "days": "{n}d",
       "hoursMinutes": "{h}h {m}m",
       "hoursMinutesShort": "{h}h{m}m"
+    },
+    "apiError": {
+      "agentRevoked": "this agent's credential has already been revoked",
+      "agentTooOld": "the service's agent predates the pinned digest refresh; upgrade the agent",
+      "agentUnavailable": "agent not connected",
+      "digestOnlyPinned": "image is digest-pinned with no mutable tag; force refresh has no target",
+      "inUse": "the resource is still in use; remove or detach its consumers first",
+      "jobLocked": "a conflicting maintenance job is already running",
+      "noDispatcher": "this controller cannot dispatch actions",
+      "noPruneJob": "no prune job is configured, so there is no prune policy to apply",
+      "noRemoteDigest": "registry unreachable; cannot resolve remote digest — use restart for a restart-only operation",
+      "platformUnknown": "the engine did not report one platform and registry for this workload, so the image check it was made against cannot be tied to what is running",
+      "sessionEnding": "the terminal session is already ending",
+      "terminalDisabled": "terminal sessions are disabled",
+      "tooManyStreams": "too many streams of this agent's logs are open; close one and retry",
+      "tooManyTickets": "too many unredeemed tickets; retry after the outstanding ones expire"
     }
   }
 }

@@ -17,7 +17,9 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { formatFixed, formatPercent, formatRounded, uiLocale } from './numberFormat'
 import { formatBytes } from './pruneFormat'
+import { unitLabels } from './units'
 
 export const NO_VALUE = '—'
 
@@ -26,7 +28,7 @@ export const NO_VALUE = '—'
 // as a quiet one.
 export function formatCpuPercent(cpuPercent: number | null | undefined): string {
   if (cpuPercent == null) return NO_VALUE
-  return `${cpuPercent.toFixed(1)}%`
+  return formatPercent(cpuPercent)
 }
 
 // Renders "used / limit" when the limit is meaningful. Docker reports the host's total memory as
@@ -42,40 +44,44 @@ export function formatMemory(
   return `${used} / ${formatBytes(memoryLimitBytes)}`
 }
 
-const BINARY_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+// A size in the largest binary unit it reaches: one decimal from GiB up, whole below.
+function binarySize(bytes: number, write: (value: number, digits: number) => string): string {
+  const units = unitLabels(uiLocale()).binary
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  return `${unit >= 3 ? write(value, 1) : Math.round(value)} ${units[unit]}`
+}
 
 // A workload's memory, summed over its replicas, in the binary units Docker itself reports memory
 // in ("98 MiB"). The sum has no single limit to set it against, so none is shown.
 export function formatMemoryBinary(memoryBytes: number | null | undefined): string {
-  if (memoryBytes == null) return NO_VALUE
-  let value = memoryBytes
-  let unit = 0
-  while (value >= 1024 && unit < BINARY_UNITS.length - 1) {
-    value /= 1024
-    unit++
-  }
-  return `${unit >= 3 ? value.toFixed(1) : Math.round(value)} ${BINARY_UNITS[unit]}`
+  return memoryBytes == null ? NO_VALUE : binarySize(memoryBytes, formatFixed)
 }
 
 // A memory size someone chose — a host's total, a container's limit or reservation ("32 GiB",
 // "2 GiB"): the binary units Docker reports them in, a whole number of them without a trailing ".0".
 export function formatMemorySize(memoryBytes: number | null | undefined): string {
-  return formatMemoryBinary(memoryBytes).replace('.0 ', ' ')
+  return memoryBytes == null ? NO_VALUE : binarySize(memoryBytes, formatRounded)
 }
 
 const DECIMAL_STEP = 1000
-const DECIMAL_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+// Up to PB.
+const LARGEST_DISK_UNIT = 5
 
 // A disk's used-of-total, both in the total's decimal unit so the unit is written once ("64 of
 // 120 GB"): a disk is sized in decimal units, and two units in one figure read as two scales.
 export function formatUsedOfTotal(usedBytes: number, totalBytes: number): { used: string; total: string } {
   let scale = 1
   let unit = 0
-  while (totalBytes / scale >= DECIMAL_STEP && unit < DECIMAL_UNITS.length - 1) {
+  while (totalBytes / scale >= DECIMAL_STEP && unit < LARGEST_DISK_UNIT) {
     scale *= DECIMAL_STEP
     unit++
   }
-  const figure = (bytes: number) => String(Number((bytes / scale).toFixed(1)))
+  const figure = (bytes: number) => formatRounded(bytes / scale, 1)
 
-  return { used: figure(usedBytes), total: `${figure(totalBytes)} ${DECIMAL_UNITS[unit]}` }
+  return { used: figure(usedBytes), total: `${figure(totalBytes)} ${unitLabels(uiLocale()).decimal[unit]}` }
 }

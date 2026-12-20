@@ -21,7 +21,8 @@ import { describe, it, expect } from 'vitest'
 
 import type { AuditEvent, AuditOutcome } from '@/api/audit'
 import { auditDetailText, auditOutcomePhrase, reasonLabel } from '@/lib/auditOutcome'
-import { appT, inLocale } from '@/test/i18n'
+import { appT } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 
 // A translator that returns the key and its values rather than English. What matters here is which
 // key each arm chooses and which values it passes — the English itself lives in the locale file and

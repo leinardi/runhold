@@ -44,7 +44,7 @@
         "notLoaded": "Non è ancora stato caricato nulla",
         "agents": "Agent",
         "agentCounts": "{online} online · degradati: {degraded} · {offline} offline su {total}",
-        "agentsRevoked": "{n} revocati, esclusi dai conteggi sopra",
+        "agentsRevoked": "{n} revocato, escluso dai conteggi sopra | {n} revocati, esclusi dai conteggi sopra",
         "agentsUnknown": "Conteggi non disponibili",
         "lastScan": "Ultima scansione delle immagini",
         "lastScanLine": "{status} · {when}",
@@ -134,7 +134,7 @@
       "viewAgent": "Visualizza agent",
       "connectionLost": "Connessione al controller persa. Riconnessione…",
       "connectionLostDetail": "dati in cache · azioni di modifica disabilitate",
-      "agentCount": "{count} agent",
+      "agentCount": "{count} agent | {count} agent",
       "lastContactUnknown": "sconosciuto"
     },
     "commandPalette": {

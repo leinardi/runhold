@@ -50,6 +50,8 @@ import CheckAllImagesDialog from '@/components/resources/CheckAllImagesDialog.vu
 import { matchesPolicySource } from '@/lib/policySource'
 import { sortResourceRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
+import { controllerText } from '@/lib/controllerText'
+import { failureClassLabel } from '@/lib/registryFailure'
 import {
   CONFIGS,
   IMAGES,
@@ -177,12 +179,12 @@ async function handleRecheckImage(imageRef: string) {
   try {
     const results = await checkImage(imageRef)
     void queryClient.invalidateQueries({ queryKey: imageKeys.all })
-    const failed = results.filter((r) => r.failureClass)
-    if (failed.length > 0) {
+    const failure = results.find((r) => r.failureClass)
+    if (failure?.failureClass) {
       settleCheck(imageRef, false)
       toast.error(t('toast.images.recheckFailedFor', { ref: imageRef }), {
         description: t('toast.images.recheckFailedDetail', {
-          reason: failed[0]?.failureDetail ?? failed[0]?.failureClass ?? '',
+          reason: controllerText(failure.failureDetail, failureClassLabel(t, failure.failureClass)).text,
         }),
         actionLabel: t('toast.images.registrySettings'),
         actionTo: isAdmin.value ? '/settings?section=registries' : undefined,

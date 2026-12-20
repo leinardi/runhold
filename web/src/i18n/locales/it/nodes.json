@@ -106,9 +106,11 @@
       },
       "card": {
         "workloadsOnNode": "Workload su questo nodo",
-        "workloadCount": "{n} workload · {containers} container",
+        "workloadCount": "{n} workload | {n} workload",
         "prunePreview": "Anteprima del prune",
-        "recentNodeEvents": "Eventi recenti del nodo"
+        "recentNodeEvents": "Eventi recenti del nodo",
+        "containerCount": "{n} container | {n} container",
+        "containerCountUnknown": "— container"
       },
       "tableHeaders": {
         "workload": "Workload",

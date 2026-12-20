@@ -89,6 +89,18 @@ function imageLabel(workload: Workload): string {
   return workloadImageLabel(workload, t)
 }
 
+const countLabel = computed(() => {
+  const workloads = workloadsData.value?.total ?? 0
+  const containers = props.containerCount
+
+  return [
+    t('nodes.detail.card.workloadCount', { n: workloads }, workloads),
+    containers == null
+      ? t('nodes.detail.card.containerCountUnknown')
+      : t('nodes.detail.card.containerCount', { n: containers }, containers),
+  ].join(' · ')
+})
+
 // What a screen reader hears for the row: the project with a Compose service, as the cell shows it.
 function qualifiedName(workload: Workload): string {
   return workload.type === 'compose' && workload.project ? `${workload.project}/${workload.name}` : workload.name
@@ -107,7 +119,7 @@ function qualifiedName(workload: Workload): string {
       />
     </template>
     <template #right>
-      <span class="subtle section-count">{{ t('nodes.detail.card.workloadCount', { n: workloadsData?.total ?? 0, containers: containerCount ?? '—' }) }}</span>
+      <span class="subtle section-count">{{ countLabel }}</span>
     </template>
     <div class="tbl-wrap">
       <table class="tbl flip">

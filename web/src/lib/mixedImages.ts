@@ -19,8 +19,7 @@
 
 
 import type { Workload } from '@/api/workloads'
-
-type Translate = (key: string, named: Record<string, unknown>) => string
+import type { Translate } from '@/lib/translate'
 
 /**
  * How many different images a mixed workload runs: its distinct digests, or its distinct references
@@ -40,7 +39,8 @@ export function workloadImageLabel(
   workload: Pick<Workload, 'imageState' | 'imageRef' | 'imageRefs' | 'imageDigests'>,
   t: Translate,
 ): string {
-  return workload.imageState === 'mixed'
-    ? t('workloads.card.mixedImages', { count: mixedImageCount(workload) })
-    : workload.imageRef
+  if (workload.imageState !== 'mixed') return workload.imageRef
+  const count = mixedImageCount(workload)
+
+  return t('workloads.card.mixedImages', { count }, count)
 }

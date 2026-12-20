@@ -31,6 +31,7 @@ import type { RemovalTarget } from '@/composables/useResourceRemoval'
 import { formatRelative } from '@/composables/useTimeFormat'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import type { ConfirmBlock, PreflightRows } from '@/components/confirm/types'
+import { joinNames, joinSentences } from '@/lib/punctuation'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -58,16 +59,16 @@ const usedBy = computed(() => {
   if (target.safeToRemove === 'unknown') return t('resources.removal.usedByUnknown')
   if (!target.usedBy.length) return t('resources.removal.noConsumers')
 
-  return target.usedBy.map((consumer) => consumer.name || consumer.id).join(', ')
+  return joinNames(target.usedBy.map((consumer) => consumer.name || consumer.id))
 })
 
 // Written from the resource's own facts rather than a fixed script: a volume takes its data with
 // it, and anything a deployment declares may come back on the next deploy.
-const willHappen = computed(() => [
+const willHappen = computed(() => joinSentences([
   t('resources.removal.happens.removed', { kind: props.kindNoun, name: name.value }),
   props.target?.kind === 'volume' ? t('resources.removal.happens.volumeData') : null,
   t('resources.removal.happens.mayRecreate'),
-].filter((line) => !!line).join(' '))
+]))
 
 const preflight = computed<PreflightRows>(() => ({
   usedBy: usedBy.value,

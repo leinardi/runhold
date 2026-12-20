@@ -17,6 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import type { MessageSchema } from '../../schema'
 import activity from './activity.json'
 import badges from './badges.json'
 import common from './common.json'
@@ -35,7 +36,7 @@ import shell from './shell.json'
 import toast from './toast.json'
 import workloads from './workloads.json'
 
-export const itMessages = {
+const messages: MessageSchema = {
   ...activity,
   ...badges,
   ...common,
@@ -54,3 +55,5 @@ export const itMessages = {
   ...toast,
   ...workloads,
 }
+
+export default messages

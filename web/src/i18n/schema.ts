@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
+import type en from './locales/en'
 
-import { enMessages } from './locales/en'
-
-export type MessageSchema = typeof enMessages
+/** The keys of every catalog: English is the source, and each other language has exactly these. */
+export type MessageSchema = typeof en

@@ -115,6 +115,8 @@ const tally = computed(() => {
 /* Tail — kept together and pushed right, so a wrapping bar never strands the tally
    on its own line away from Clear filters. */
 .fb-tail {
+  flex-wrap: wrap;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: var(--space-2);

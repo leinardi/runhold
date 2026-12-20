@@ -21,6 +21,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative, formatUptime, formatLocalStamp, formatUtcDate, formatUtcStamp } from './useTimeFormat'
 import { datetimeFormats, i18n } from '@/i18n'
+import '@/test/inLocale'
 import { inUiLocale, useBrowserLocale } from '@/test/browserLocale'
 
 describe('useTimeFormat utility and composables', () => {

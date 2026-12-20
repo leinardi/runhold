@@ -26,11 +26,16 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { formatLocalStamp, formatRelative } from '@/composables/useTimeFormat'
 import { allTargetNodesUnreachable, hasOfflineTarget, registryAuthFailures, unreachableTargetNodes } from '@/lib/maintenanceOutcome'
 import { sameImage } from '@/lib/imageRef'
+import { joinNames } from '@/lib/punctuation'
+import { controllerText } from '@/lib/controllerText'
+import { failureClassLabel } from '@/lib/registryFailure'
 
 interface JobSignal {
   variant: 'danger' | 'warn' | 'info'
   title: string
   body: string
+  /** The registry's own words, when the body says them in another language. */
+  original?: string
   actionTo?: string
   actionLabel?: string
 }
@@ -40,7 +45,7 @@ interface JobSignal {
 // to name, and is grouped under null.
 interface RegistryFailure {
   registry: string | null
-  error: string | null
+  error: { detail: string | null, failureClass: NonNullable<Image['failureClass']> | null }
   targets: string[]
 }
 
@@ -50,8 +55,9 @@ function groupByRegistry(failures: TargetResult[], images: Image[]): RegistryFai
     // The row is named by base reference; the run line carries the reference the target declares.
     const image = images.find(img => sameImage(img.imageRef, target.image))
     const registry = image?.registry ?? null
-    const group = groups.get(registry) ?? { registry, error: null, targets: [] }
-    group.error ??= image?.failureDetail ?? null
+    const group = groups.get(registry) ?? { registry, error: { detail: null, failureClass: null }, targets: [] }
+    group.error.detail ??= image?.failureDetail ?? null
+    group.error.failureClass ??= image?.failureClass ?? null
     group.targets.push(target.targetName ?? target.service ?? target.image)
     groups.set(registry, group)
   }
@@ -87,15 +93,16 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
         target: target.targetName ?? target.service ?? target.image,
       }))
     return failures.length
-      ? t('maintenance.detail.signals.lastRunFailed.body', { when, failures: failures.join(', ') })
+      ? t('maintenance.detail.signals.lastRunFailed.body', { when, failures: joinNames(failures) })
       : t('maintenance.detail.signals.lastRunFailed.bodyNoDetail', { when })
   }
 
-  function registryBody({ registry, error, targets: names }: RegistryFailure): string {
-    const targets = names.join(', ')
-    if (!registry) return t('maintenance.detail.signals.registryAuthFailing.bodyNoRegistry', { targets })
-    if (!error) return t('maintenance.detail.signals.registryAuthFailing.bodyNoError', { registry, targets })
-    return t('maintenance.detail.signals.registryAuthFailing.body', { registry, error, targets })
+  function registryBody({ registry, error, targets: names }: RegistryFailure): Pick<JobSignal, 'body' | 'original'> {
+    const targets = joinNames(names)
+    if (!registry) return { body: t('maintenance.detail.signals.registryAuthFailing.bodyNoRegistry', { targets }) }
+    if (!error.detail) return { body: t('maintenance.detail.signals.registryAuthFailing.bodyNoError', { registry, targets }) }
+    const { text, original } = controllerText(error.detail, error.failureClass ? failureClassLabel(t, error.failureClass) : error.detail)
+    return { body: t('maintenance.detail.signals.registryAuthFailing.body', { registry, error: text, targets }), original }
   }
 
   // Live signal, distinct from the retrospective one below: this reads the job's *current* target
@@ -105,11 +112,11 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
     const offline = offlineTargets.value
     if (!offline.length) return null
     const agents = agentsData.value ?? []
-    const hosts = offline.map((node) => {
+    const hosts = joinNames(offline.map((node) => {
       const agent = agents.find(a => (node.nodeId ? a.nodeId === node.nodeId : a.agentId === node.agentId))
       const when = formatRelative(agent?.lastSeenAt, Date.now(), { seconds: true })
       return t('maintenance.detail.signals.targetNodeUnreachable.host', { host: node.hostname, when })
-    }).join(', ')
+    }))
     const all = allTargetNodesUnreachable(job.value)
     // Whatever their number, View node goes to the first node with a page: a target on a plain
     // Docker host has no Swarm node, and a link built from its agent ID would resolve to nothing.
@@ -135,7 +142,7 @@ export function useJobSignals(job: Ref<Job | undefined>, lastRun: Ref<Maintenanc
       list.push({ variant: 'danger', title: t('maintenance.detail.signals.lastRunFailed.title'), body: lastRunFailedBody(run) })
     }
     for (const group of groupByRegistry(authFailures.value, imagesData.value?.items ?? [])) {
-      list.push({ variant: 'danger', title: t('maintenance.detail.signals.registryAuthFailing.title'), body: registryBody(group) })
+      list.push({ variant: 'danger', title: t('maintenance.detail.signals.registryAuthFailing.title'), ...registryBody(group) })
     }
     const offline = offlineTargetSignal()
     if (offline) list.push(offline)

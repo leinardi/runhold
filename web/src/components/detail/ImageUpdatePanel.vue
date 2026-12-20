@@ -24,6 +24,8 @@ import { ArrowRight, RefreshCw } from '@lucide/vue'
 import { formatDigest } from '@/lib/digest'
 import { isRolloutMoving } from '@/lib/workloadStatus'
 import { releaseLatestTag, releaseStatusLabelKey, releaseStatusNoteKey, type ReleaseInfo } from '@/lib/releaseStatus'
+import { controllerText } from '@/lib/controllerText'
+import { registryStateText } from '@/lib/registryFailure'
 import type { ActionState } from '@/composables/useWorkloadActionReasons'
 import ActionBtn from './ActionBtn.vue'
 import ReleaseBadge from '../ReleaseBadge.vue'
@@ -73,10 +75,7 @@ const rollout = computed(() => {
     : t('workloads.detail.rollout.rollingOut')
 })
 
-// What each update state means, in the console's words. A registry failure is explained by the
-// server's own reason when it gave one.
-const REGISTRY_FAILURES = new Set(['auth-failed', 'no-credential', 'forbidden', 'registry-error', 'manifest-mismatch'])
-
+// What each update state means, in the console's words.
 const notes = computed<Record<string, string>>(() => ({
   'current': t('workloads.detail.updateNote.current'),
   'update-available': t('workloads.detail.updateNote.available'),
@@ -87,12 +86,19 @@ const notes = computed<Record<string, string>>(() => ({
   'local-image': t('workloads.detail.updateNote.localImage'),
 }))
 
+// A registry failure is explained by the server's own reason when it gave one (controllerText).
+const registryNote = computed(() => {
+  const text = registryStateText(t, props.updateState ?? '')
+
+  return text === null ? null : controllerText(props.reason, props.reason ? text : t('workloads.detail.updateNote.checkFailed'))
+})
+
 const note = computed(() => {
   const state = props.updateState ?? ''
   // Nothing Runhold can run applies it here (a standalone container, a blocked Compose refresh), so
   // the note does not offer it; the reason below says why, once (QA-192).
   if (state === 'update-available' && props.refreshUnavailable) return t('workloads.detail.updateNote.availableBlocked')
-  if (REGISTRY_FAILURES.has(state)) return props.reason || t('workloads.detail.updateNote.checkFailed')
+  if (registryNote.value) return registryNote.value.text
 
   return notes.value[state] ?? props.reason ?? ''
 })
@@ -186,7 +192,10 @@ const candidates = computed(() =>
           :release="release"
         />
       </div>
-      <div class="um">
+      <div
+        class="um"
+        :title="registryNote?.original"
+      >
         {{ note }}
       </div>
       <div

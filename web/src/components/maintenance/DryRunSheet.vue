@@ -33,6 +33,7 @@ import { runJob } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import type { MaintenanceRun } from '@/api/maintenance'
 import { aggregatePruneResult } from '@/lib/pruneFormat'
+import { joinNames, withAside } from '@/lib/punctuation'
 import { usePruneCopy } from '@/composables/usePruneCopy'
 import { Button } from '@/components/ui/button'
 import TargetResultsTable from './TargetResultsTable.vue'
@@ -96,10 +97,10 @@ function skippedBreakdown(run: MaintenanceRun, count: number): string {
     const reason = target.detail?.replace(/^skipped:\s*/i, '') || t('maintenance.dryRun.noReason')
     byReason.set(reason, (byReason.get(reason) ?? 0) + 1)
   }
-  const reasons = [...byReason].map(([reason, n]) => (n > 1 ? `${reason} (${n})` : reason)).join(', ')
+  const reasons = joinNames([...byReason].map(([reason, n]) => (n > 1 ? withAside(reason, n) : reason)))
   return reasons
-    ? t('maintenance.dryRun.skipped', { n: count, reasons })
-    : t('maintenance.dryRun.skippedNoReasons', { n: count })
+    ? t('maintenance.dryRun.skipped', { n: count, reasons }, count)
+    : t('maintenance.dryRun.skippedNoReasons', { n: count }, count)
 }
 
 const blastHeadline = computed(() => {
