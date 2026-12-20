@@ -89,6 +89,8 @@ describe('dates typed with a month name', () => {
     }
     expect(isoDate(parseDate('Sept 5, 2026', 'en'))).toBe('2026-09-05')
     expect(isoDate(parseDate('5 marzo 2026', 'it'))).toBe('2026-03-05')
+    // Two letters are enough where they name one month only.
+    expect(isoDate(parseDate('5 fe 2026', 'it'))).toBe('2026-02-05')
   })
 
   it('refuses a name of another language, or one too short to tell', () => {

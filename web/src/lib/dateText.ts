@@ -35,7 +35,6 @@ interface DateReader {
 }
 
 const MONTHS_IN_YEAR = 12
-const MIN_MONTH_PREFIX = 3
 const YEAR_DIGITS = 4
 const CENTURY = 2000
 
@@ -129,7 +128,6 @@ function readerFor(locale: string): DateReader {
 function monthOf(word: string, months: Map<string, number>): number | null {
   const exact = months.get(word)
   if (exact !== undefined) return exact
-  if (word.length < MIN_MONTH_PREFIX) return null
   const found = new Set([...months].filter(([name]) => name.startsWith(word)).map(([, month]) => month))
   return found.size === 1 ? [...found][0]! : null
 }
