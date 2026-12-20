@@ -28,7 +28,7 @@
       "nodeFacetAll": "Tutti i nodi",
       "sort": {
         "ariaLabel": "Ordina i container",
-        "attention": "Prima quelli da verificare",
+        "attention": "Prima da controllare",
         "name": "Nome A–Z",
         "workload": "Workload",
         "node": "Nodo",
@@ -46,8 +46,8 @@
         "inspect": "Ispeziona"
       },
       "actionReason": {
-        "notRunning": "Il Container non è in esecuzione",
-        "paused": "Il Container è in pausa",
+        "notRunning": "Il container non è in esecuzione",
+        "paused": "Il container è in pausa",
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili",
         "actionPending": "Azione in sospeso"
@@ -84,7 +84,7 @@
           "body": "Riavviarlo, fermarlo o rimuoverlo direttamente è accettabile, ma Compose / IaC potrebbe ricreare questo container al prossimo apply. La definizione dichiarata resta invariata."
         },
         "standalone": {
-          "title": "Container autonomo.",
+          "title": "Container standalone.",
           "body": "Nessun metadato di proprietà Swarm o Compose: le azioni si applicano direttamente a questo container e nulla lo riporta allo stato dichiarato."
         }
       },
@@ -151,8 +151,8 @@
         "openNode": "Apri il nodo"
       },
       "actionReason": {
-        "notRunning": "Il Container non è in esecuzione",
-        "paused": "Il Container è in pausa",
+        "notRunning": "Il container non è in esecuzione",
+        "paused": "Il container è in pausa",
         "alreadyStopped": "Già fermato",
         "agentOffline": "Agent offline — azione non disponibile",
         "controllerUnreachable": "Controller non raggiungibile — azioni non disponibili"
@@ -163,7 +163,7 @@
         "loading": "Lettura dei controlli dal nodo",
         "error": "Non è stato possibile leggere i controlli dal nodo.",
         "empty": "Nessun controllo è ancora stato eseguito.",
-        "exitCode": "uscita {code}",
+        "exitCode": "codice di uscita {code}",
         "truncated": "È mostrata solo la parte iniziale di questo output."
       },
       "stats": {
@@ -194,7 +194,7 @@
           "body": "Il kernel ha interrotto l'ultima esecuzione di questo container perché ha superato il limite di memoria."
         },
         "startFailed": {
-          "title": "Impossibile avviare il Container",
+          "title": "Impossibile avviare il container",
           "body": "{error}"
         },
         "stopped": {
@@ -224,7 +224,7 @@
         },
         "unsupportedLogDriver": {
           "title": "Driver di log non supportato",
-          "body": "Il driver \"{driver}\" non supporta lo streaming."
+          "body": "Il driver “{driver}” non supporta lo streaming."
         }
       },
       "missing": {
@@ -244,8 +244,8 @@
       "restart": {
         "title": "Riavviare {name}?",
         "bodySwarm": "Riavvia questo container sul posto. Swarm mantiene il task e il servizio {service} non viene riconciliato né ridistribuito.",
-        "bodyCompose": "Il container viene riavviato direttamente. Compose o la tua IaC potrebbero ricrearlo in seguito, ma la definizione dichiarata resta invariata.",
-        "bodyStandalone": "Il container viene riavviato direttamente. Nulla lo riporta allo stato dichiarato: è autonomo.",
+        "bodyCompose": "Il container viene riavviato direttamente. Compose o il tuo IaC potrebbero ricrearlo in seguito, ma la definizione dichiarata resta invariata.",
+        "bodyStandalone": "Il container viene riavviato direttamente. Nulla lo riporta allo stato dichiarato: è standalone.",
         "noteLead": "Di solito non è l'azione giusta.",
         "note": "Riavvia invece il servizio {service}: riavvia tutti i task in sequenza.",
         "confirm": "Riavvia container"
@@ -255,7 +255,7 @@
         "bodySwarm": "Fermare un task di {service} arresta solo questo container.",
         "body": "Fermare {name} arresta il container.",
         "willHappenSwarm": "Il task viene fermato, poi Swarm lo ricrea per mantenere il servizio al numero di repliche desiderato.",
-        "willHappenCompose": "Il container viene fermato. Compose o la tua IaC potrebbero ricrearlo al prossimo apply.",
+        "willHappenCompose": "Il container viene fermato. Compose o il tuo IaC potrebbero ricrearlo al prossimo apply.",
         "willHappenStandalone": "Il container viene fermato. Non viene rimosso e può essere avviato di nuovo.",
         "noteLead": "Sconsigliato.",
         "note": "Swarm ricrea subito il task per mantenere {service} al numero di repliche desiderato. Scala o ferma invece il servizio.",
@@ -266,8 +266,8 @@
         "bodySwarm": "Rimuovere {name} elimina il container di questo task.",
         "body": "Rimuovere {name} elimina il container.",
         "willHappenSwarm": "Swarm riconcilia subito il servizio e ricrea questo task.",
-        "willHappenCompose": "Il container viene rimosso. Compose o la tua IaC potrebbero ricrearlo al prossimo apply.",
-        "willHappenStandalone": "Il container viene rimosso. Nulla ricrea un container autonomo.",
+        "willHappenCompose": "Il container viene rimosso. Compose o il tuo IaC potrebbero ricrearlo al prossimo apply.",
+        "willHappenStandalone": "Il container viene rimosso. Nulla ricrea un container standalone.",
         "noteLead": "Raramente utile.",
         "note": "Swarm ricrea subito il task. Se vuoi fermarlo definitivamente, rimuovi il servizio dal dettaglio del workload.",
         "confirm": "Rimuovi"

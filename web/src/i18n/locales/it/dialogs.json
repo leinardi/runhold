@@ -15,12 +15,12 @@
         "thisNode": "questo nodo"
       },
       "removal": {
-        "overrideLabel": "Ignora la label di protezione",
+        "overrideLabel": "Ignora l'etichetta di protezione",
         "overrideDescription": "Rimuove una risorsa che il proprietario ha contrassegnato come protetta. Registrato come evento di audit prune.protect_override."
       },
       "preflight": {
         "usedBy": "Utilizzato da",
-        "protectedLabels": "Label protette",
+        "protectedLabels": "Etichette protette",
         "policy": "Policy di aggiornamento",
         "lastSeen": "Ultimo utilizzo rilevato",
         "willHappen": "Cosa accadrà",
@@ -43,8 +43,8 @@
         "standalone": "Azione runtime — nessuna definizione dichiara un container standalone, quindi non c'è IaC che Runhold possa modificare."
       },
       "protect": {
-        "reason": "protetto dalla label runhold.prune.protect",
-        "remedy": "Rimuovi la label dalla definizione del deploy per consentire la rimozione."
+        "reason": "protetto dall'etichetta runhold.prune.protect",
+        "remedy": "Rimuovi l'etichetta dalla definizione del deploy per consentire la rimozione."
       }
     },
     "digestRefresh": {

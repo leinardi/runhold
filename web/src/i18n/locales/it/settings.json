@@ -13,7 +13,7 @@
         "notifications": "Notifiche",
         "maintenance": "Origine della configurazione di manutenzione",
         "terminal": "Policy del terminale",
-        "audit": "Destinazioni dell'audit",
+        "audit": "Destinazioni di audit",
         "appearance": "Aspetto"
       },
       "placeholderBody": "Questa sezione fa parte dell'architettura informativa delle impostazioni prevista dalla specifica — un segnaposto per la vera superficie di configurazione.",
@@ -60,7 +60,7 @@
       "versionDiffers": "diversa",
       "versionDiffersTitle": "La build del controller è {version}",
       "revoked": "revocato",
-      "revokedTitle": "Un admin ha ritirato la credenziale di questo agent. La sua sessione è stata chiusa e il suo token non ne apre più.",
+      "revokedTitle": "Un admin ha ritirato la credenziale di questo agent. La sua sessione è stata chiusa e il suo token non può più aprirne una.",
       "revokedAt": "Revocato {time}",
       "unboundCount": "{n} agent registrato non associato ad alcun nodo. | {n} agent registrati non associati ad alcun nodo.",
       "unboundWhy": "Un agent può essere registrato prima di entrare nello Swarm, o sopravvivere al nodo su cui girava. In entrambi i casi conserva una credenziale, quindi viene conteggiato ed elencato qui invece che nascosto.",

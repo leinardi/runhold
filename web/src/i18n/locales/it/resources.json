@@ -32,7 +32,7 @@
         "usedBy": "Usato da",
         "lastSeenUsed": "Ultimo utilizzo rilevato",
         "protected": "Protetto?",
-        "reclaimCandidate": "Recuperabile?",
+        "reclaimCandidate": "Da recuperare?",
         "protectedYes": "Protetto",
         "reclaimCandidateYes": "candidato",
         "actions": "Azioni"
@@ -99,10 +99,10 @@
         "nodes": "{n} nodo | {n} nodi"
       },
       "failure": {
-        "auth": "Autenticazione fallita",
+        "auth": "Autenticazione non riuscita",
         "forbidden": "Accesso negato",
         "not_found": "Non trovata",
-        "rate_limited": "Limite di richieste",
+        "rate_limited": "Troppe richieste",
         "tls": "Errore TLS",
         "manifest_mismatch": "Manifest non corrispondente",
         "transport": "Non raggiungibile",
@@ -196,7 +196,7 @@
       "happens": {
         "removed": "Docker elimina {kind} “{name}”.",
         "volumeData": "Tutti i dati contenuti nel volume vengono distrutti insieme a esso.",
-        "mayRecreate": "Se un deployment lo dichiara, il deploy successivo potrebbe ricrearlo."
+        "mayRecreate": "Se un deploy dichiara questa risorsa, il deploy successivo potrebbe ricrearla."
       },
       "blocked": {
         "inUse": "Ancora in uso dagli utilizzatori elencati sopra — rimuovili o scollegali prima."
@@ -221,7 +221,7 @@
       "consumers": {
         "heading": "{count} utilizzatore usa questa risorsa ({kind}) | {count} utilizzatori usano questa risorsa ({kind})",
         "emptyTitle": "Nessun utilizzatore.",
-        "emptyBody": "Nessun workload dichiara {name}. Rimuoverlo non ha effetto su nulla di ciò che è in esecuzione.",
+        "emptyBody": "Nessun workload dichiara {name}. Rimuovere {name} non ha effetto su nulla di ciò che è in esecuzione.",
         "footer": "Derivato dalle specifiche dichiarate dei workload — la rimozione resta bloccata finché esiste almeno un utilizzatore.",
         "imageFooter": "I servizi e i container che usano questo riferimento, una voce per workload. Runhold non rimuove immagini da questa vista.",
         "openWorkload": "Apri {name}"

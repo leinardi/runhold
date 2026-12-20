@@ -1,7 +1,7 @@
 {
   "connection": {
     "degraded": "Aggiornamenti live sospesi: riconnessione in corso. I dati si aggiornano su richiesta.",
-    "retryIn": "nuovo tentativo tra {seconds}s",
+    "retryIn": "nuovo tentativo tra {seconds} s",
     "freshness": {
       "justNow": "adesso",
       "minutes": "{n} min fa",

@@ -35,7 +35,7 @@
       "refreshed": "Dati aggiornati",
       "inSync": "In sincronia con il controller.",
       "refreshFailed": "Aggiornamento non riuscito",
-      "refreshFailedDetail": "{failed} letture su {total} non riuscite: {reason}",
+      "refreshFailedDetail": "Letture non riuscite: {failed} su {total} — {reason}",
       "refreshFailedUnknown": "il controller non ha risposto"
     },
     "images": {
@@ -44,7 +44,7 @@
       "recheckFailedFor": "Controllo non riuscito per {ref}",
       "recheckFailedDetail": "{reason} — Runhold non può sapere se esiste un aggiornamento.",
       "registrySettings": "Impostazioni dei registry",
-      "checkAllDone": "Controllata {checked} immagine: {updates} con un aggiornamento, {failed} non riuscite | Controllate {checked} immagini: {updates} con un aggiornamento, {failed} non riuscite",
+      "checkAllDone": "Controllata {checked} immagine: {updates} con un aggiornamento, {failed} con errore | Controllate {checked} immagini: {updates} con un aggiornamento, {failed} con errore",
       "checkAllError": "Il controllo delle immagini non è stato eseguito"
     },
     "node": {

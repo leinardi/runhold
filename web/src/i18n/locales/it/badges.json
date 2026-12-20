@@ -75,7 +75,7 @@
       },
       "noCredential": {
         "label": "Nessuna credenziale",
-        "title": "Il registry ha rifiutato una richiesta anonima e non ha credenziali configurate. Aggiungi una voce registries[] per questo host."
+        "title": "Il registry ha rifiutato una richiesta anonima e per questo host non è configurata alcuna credenziale. Aggiungi una voce registries[]."
       },
       "forbidden": {
         "label": "Accesso negato",
@@ -137,7 +137,7 @@
       "badgeTitleNoVersion": "Upstream ha pubblicato una release {kind} più recente — solo informativo; adottala nel tuo IaC. Runhold non cambierà il tag."
     },
     "stale": {
-      "label": "non aggiornato",
+      "label": "obsoleto",
       "noLastSeen": "I dati potrebbero non essere aggiornati.",
       "lastSeen": "Ultimo contatto {relative}"
     },

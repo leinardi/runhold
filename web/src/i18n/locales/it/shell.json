@@ -24,12 +24,12 @@
         "dbDown": "non risponde ({error})",
         "version": "Versione",
         "uptime": "Uptime",
-        "uptimeSeconds": "{n}s",
-        "uptimeMinutes": "{n}m",
-        "uptimeHours": "{n}h",
-        "uptimeDays": "{n}g",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} g",
         "auditSinks": "Destinazioni di audit",
-        "sinksNone": "solo database (nessun sink esterno)",
+        "sinksNone": "solo database (nessuna destinazione esterna)",
         "sinksHealthy": "{n} attiva | {n} attive",
         "sinksFailing": "in errore: {targets}",
         "eventStream": "Flusso eventi",
@@ -143,7 +143,7 @@
       "searchAriaLabel": "Cerca comandi",
       "close": "Chiudi la palette dei comandi",
       "destructiveNote": "I comandi distruttivi aprono una conferma — non vengono mai eseguiti con Invio.",
-      "noMatches": "Nessuna corrispondenza per \"{query}\"",
+      "noMatches": "Nessuna corrispondenza per “{query}”",
       "confirm": "conferma",
       "confirmBadge": "Apre una conferma prima dell'esecuzione",
       "group": {
@@ -176,9 +176,9 @@
       },
       "maintenanceJob": {
         "runNow": "Esegui {name} ora",
-        "dryRun": "Prova (dry run) {name}",
+        "dryRun": "Simula (dry run) {name}",
         "refreshOpportunity": "Aggiorna il digest — {name}",
-        "checkAllImages": "Aggiorna le immagini (ricontrolla tutte)",
+        "checkAllImages": "Ricontrolla tutte le immagini",
         "allAgentsOffline": "Tutti gli agent sono offline — azione non disponibile"
       },
       "action": {

@@ -43,7 +43,7 @@
       "stateAxisAriaLabel": "Stato del workload",
       "sort": {
         "ariaLabel": "Ordina i workload",
-        "attention": "Prima i problemi",
+        "attention": "Prima da controllare",
         "name": "Nome A–Z",
         "project": "Progetto",
         "lastAction": "Ultima azione"
@@ -193,7 +193,7 @@
         "moreActions": "Altre azioni per {name}",
         "copyServiceName": "Copia il nome del servizio",
         "copyContainerName": "Copia il nome del container",
-        "stop": "Arresta",
+        "stop": "Ferma",
         "remove": "Rimuovi"
       },
       "actionReason": {
@@ -264,7 +264,7 @@
         "registryAuth": {
           "title": "Controllo dell'immagine non riuscito: autenticazione al registry.",
           "fallback": "Impossibile autenticarsi al registry.",
-          "body": "{reason} Runhold non può stabilire se esiste un aggiornamento, quindi lo stato dell'aggiornamento è mostrato come autenticazione al registry non riuscita anziché come un fuorviante \"aggiornato\"."
+          "body": "{reason} Runhold non può stabilire se esiste un aggiornamento, quindi lo stato dell'aggiornamento è mostrato come autenticazione al registry non riuscita anziché come un fuorviante “aggiornato”."
         },
         "jobCompleted": {
           "title": "Job completato.",
@@ -294,7 +294,7 @@
         "transitionsTitle": "Storico dei rollout",
         "transitionStep": "{from} → {to}",
         "rollbackPrefix": "rollback",
-        "scopeNote": "Osservabilità, non authoring del deploy. Runhold mostra lo storico di aggiornamenti e rollback: non espone controlli arbitrari di aggiornamento del servizio e non modifica il tuo IaC."
+        "scopeNote": "Osservabilità, non definizione del deploy. Runhold mostra lo storico di aggiornamenti e rollback: non espone controlli arbitrari di aggiornamento del servizio e non modifica il tuo IaC."
       },
       "config": {
         "noLabels": "Nessuna etichetta.",
@@ -310,7 +310,7 @@
         "oomKilled": "Terminato per OOM",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
-        "exitCode": "uscita {code}",
+        "exitCode": "codice di uscita {code}",
         "startNotObserved": "Avvio non osservato: il task è stato eseguito e si è concluso tra due raccolte, quindi Runhold non lo ha mai visto in esecuzione.",
         "ended": "concluso {time}",
         "openHint": "apri un'istanza per i dettagli completi del runtime →",
@@ -351,16 +351,16 @@
       "actionsHeader": "Azioni",
       "staleTag": "obsoleto",
       "running": "In esecuzione…",
-      "abortedBy": "Interrotto in anticipo: {reason}. Le restanti istanze non sono state toccate.",
+      "abortedBy": "Interrotta in anticipo: {reason}. Le restanti istanze non sono state toccate.",
       "driftUnknown": "Impossibile rileggere l'elenco delle istanze dopo questa esecuzione, quindi non è noto se l'appartenenza sia cambiata.",
       "drift": "Istanze comparse durante questa esecuzione: {added}. Istanze scomparse: {removed}. Su nessuna è stato eseguito un intervento.",
       "blocked": "Non tutte le istanze possono eseguire questa azione. Agisci invece sulle istanze idonee una alla volta.",
       "action": {
         "restart": "Riavvia tutte",
-        "stop": "Arresta tutte",
+        "stop": "Ferma tutte",
         "remove": "Rimuovi tutte",
         "restartOne": "Riavvia questa istanza",
-        "stopOne": "Arresta questa istanza",
+        "stopOne": "Ferma questa istanza",
         "removeOne": "Rimuovi questa istanza"
       },
       "reason": {
@@ -376,11 +376,11 @@
         "noRollback": "Se un'istanza successiva non riesce, non viene annullato nulla. Le azioni completate restano tali.",
         "titleAll": {
           "restart": "Riavviare tutte le istanze di {name}? ({count})",
-          "stop": "Arrestare tutte le istanze di {name}? ({count})",
+          "stop": "Fermare tutte le istanze di {name}? ({count})",
           "remove": "Rimuovere tutte le istanze di {name}? ({count})"
         },
-        "targetsLabel": "Destinazioni, in ordine",
-        "targetsLead": "Destinazioni, in ordine:"
+        "targetsLabel": "Target, in ordine",
+        "targetsLead": "Target, in ordine:"
       },
       "outcome": {
         "pending": "In attesa",
@@ -406,7 +406,7 @@
       "forceRefreshConfirm": "Forza l'aggiornamento",
       "restart": {
         "title": "Riavviare {name}?",
-        "body": "Verrà forzata la ricreazione progressiva dei task usando la definizione del servizio esistente. Non modifica l'immagine dichiarata, le repliche, i mount, le label o le reti.",
+        "body": "Verrà forzata la ricreazione progressiva dei task usando la definizione del servizio esistente. Non modifica l'immagine dichiarata, le repliche, i mount, le etichette o le reti.",
         "confirm": "Riavvia"
       },
       "remove": {
