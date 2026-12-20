@@ -32,6 +32,9 @@ import AgentPill from './AgentPill.vue'
 
 const { t } = useI18n()
 
+// Takes the plural form in every language, where 0 takes the singular in French and Portuguese.
+const UNKNOWN_COUNT = 5
+
 const props = defineProps<{
   node: Node
   // The disk-pressure verdict for this node, as the problems projection reported it — the page
@@ -171,7 +174,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ node.serviceCount ?? '—' }}</b> {{ t('nodes.card.services', node.serviceCount ?? 0) }}
+        <b class="mono">{{ node.serviceCount ?? '—' }}</b> {{ t('nodes.card.services', node.serviceCount ?? UNKNOWN_COUNT) }}
       </span>
       <span class="nstat">
         <Box
@@ -179,7 +182,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           class="faint"
           aria-hidden="true"
         />
-        <b class="mono">{{ node.containerCount ?? '—' }}</b> {{ t('nodes.card.containers', node.containerCount ?? 0) }}
+        <b class="mono">{{ node.containerCount ?? '—' }}</b> {{ t('nodes.card.containers', node.containerCount ?? UNKNOWN_COUNT) }}
       </span>
       <span class="nstat">
         <Cpu

@@ -55,7 +55,7 @@
       "empty": {
         "noProblems": {
           "heading": "Inget kräver din uppmärksamhet.",
-          "body": "Inga saknade repliker, aktiva rollbacks, containrar som inte är friska eller startar om, agenter offline, avbildningsfel, fulla diskar eller misslyckade underhållskörningar."
+          "body": "Inga saknade repliker, aktiva rollbacks, containrar som inte är friska eller startar om, agenter offline, avbildningsfel, ont om diskutrymme eller misslyckade underhållskörningar."
         },
         "noMaintenance": {
           "heading": "Inga underhållsmöjligheter just nu.",
