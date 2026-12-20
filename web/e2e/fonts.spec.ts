@@ -48,8 +48,10 @@ async function catalogText(tag: string): Promise<string> {
  */
 function missing(page: Page, stack: string, chars: string[]): Promise<string[]> {
   return page.evaluate(async ([property, list]) => {
-    const families = getComputedStyle(document.documentElement).getPropertyValue(property).split(',')
-      .filter(name => name.includes('IBM Plex')).join(',')
+    const names = getComputedStyle(document.documentElement).getPropertyValue(property).split(',').map(name => name.trim())
+    // The stack's own families, without the normal-width ones the condensed stack falls back to.
+    const own = names[0].replace(/["']$/, '')
+    const families = names.filter(name => name.startsWith(own)).join(',')
     // One family at a time: WebKit loads only the first of a list.
     await Promise.all(families.split(',').map(family => document.fonts.load(`400 40px ${family}`, list.join(''))))
     const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })

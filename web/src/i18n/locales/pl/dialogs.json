@@ -5,7 +5,7 @@
       "whatWillHappen": {
         "jobRunPrune": {
           "objectsDeleted": "Usuwa nieużywane obiekty środowiska uruchomieniowego na węzłach docelowych, zgodnie z polityką tego zadania — trwale dla wymienionych pozycji",
-          "neverTouches": "Działające kontenery, nazwane wolumeny (o ile nie włączono) i obrazy z tagiem nigdy nie są naruszane",
+          "neverTouches": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia) i obrazy z tagiem nigdy nie są naruszane",
           "auditRecorded": "Wpis audytu zawiera wyniki dla każdego węzła"
         }
       },

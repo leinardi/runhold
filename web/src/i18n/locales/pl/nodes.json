@@ -126,7 +126,7 @@
       "pruneDryRun": "Przebieg próbny docker system prune na {hostname} z {ranAt}. Warto przejrzeć wynik przed uruchomieniem.",
       "prunePending": "Obliczanie na podstawie bieżącego stanu…",
       "pruneError": "Nie udało się obliczyć podglądu prune.",
-      "pruneNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono) i obrazy z tagiem nigdy nie są naruszane.",
+      "pruneNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia) i obrazy z tagiem nigdy nie są naruszane.",
       "pruneReclaimable": {
         "volumesExcluded": "Do odzyskania: co najmniej {size} · domyślnie bez wolumenów · szacunek z przebiegu próbnego",
         "volumesIncluded": "Do odzyskania: co najmniej {size} · z wolumenami · szacunek z przebiegu próbnego"

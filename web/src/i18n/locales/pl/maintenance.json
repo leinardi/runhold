@@ -108,7 +108,7 @@
       "skippedNoReasons": "pominięto {n} | pominięto {n} | pominięto {n}",
       "noReason": "nie podano powodu",
       "noteNoMutation": "Przebieg próbny niczego nie zmienia — ocenia te same warunki polityki, których użyłby rzeczywisty przebieg.",
-      "noteNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono) i obrazy z tagiem nigdy nie są naruszane.",
+      "noteNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia) i obrazy z tagiem nigdy nie są naruszane.",
       "noteIac": "Nie będzie to miało wpływu na IaC."
     },
     "detail": {
@@ -142,7 +142,7 @@
         "overlapValue": "Pomiń, jeśli poprzedni przebieg jest nadal w toku",
         "configSource": "Źródło konfiguracji",
         "neverTouched": "Nigdy nienaruszane",
-        "neverTouchedValue": "Działające kontenery, nazwane wolumeny (o ile nie włączono), obrazy z tagiem",
+        "neverTouchedValue": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia), obrazy z tagiem",
         "scope": "Zakres",
         "targets": "Cele",
         "workloads": "Workloady",

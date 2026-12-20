@@ -7,7 +7,7 @@
     },
     "instances": {
       "succeeded": "Wysłano akcję dla {name}",
-      "failed": "Akcja dla {name} nie została ukończona — wyniki poszczególnych instancji są poniżej"
+      "failed": "Akcja dla {name} nie została ukończona — szczegóły w wynikach poszczególnych instancji"
     },
     "workload": {
       "restartStarted": "Ponowne uruchamianie {name}",
