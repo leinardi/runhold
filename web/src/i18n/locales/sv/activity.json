@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Lyckades",
+      "failure": "Misslyckades",
+      "partial": "Delvis utförd",
+      "indeterminate": "Okänt utfall — åtgärden kan ha fått effekt eller inte; målet är blockerat tills utfallet har bekräftats",
+      "unknown": "Okänt resultat"
+    },
+    "list": {
+      "headers": {
+        "when": "När",
+        "actor": "Aktör",
+        "action": "Åtgärd",
+        "target": "Mål",
+        "detail": "Detalj"
+      },
+      "viewRunReport": "Visa körningsrapporten",
+      "openWorkload": "Öppna workload {name}",
+      "openContainer": "Öppna container {name}",
+      "openNode": "Öppna nod {name}"
+    },
+    "page": {
+      "heading": "Aktivitet",
+      "sub": "Gransknings- och händelseloggen — vem som gjorde vad, när och med vilket resultat. Runhold har privilegierad åtkomst till Docker, så varje åtgärd hamnar här.",
+      "filterAriaLabel": "Filtrera aktivitet",
+      "filtersSheetTitle": "Filtrera aktivitet efter resurs, nod, åtgärd, resultat, utlösare och tid",
+      "searchPlaceholder": "Filtrera efter aktör, åtgärd, mål…",
+      "runIdFilter": "Körning {id}…",
+      "runIdFilterClear": "Rensa körningsfiltret",
+      "export": "Exportera",
+      "exportCsv": "Exportera som CSV",
+      "exportNdjson": "Exportera som NDJSON",
+      "exportFailed": "Det gick inte att exportera aktivitetsloggen.",
+      "empty": {
+        "noMatch": {
+          "heading": "Ingen aktivitet matchar de här filtren.",
+          "cta": "Rensa filter"
+        },
+        "none": {
+          "heading": "Ingen aktivitet ännu.",
+          "body": "Åtgärder, underhållskörningar och körtidshändelser registreras här när de inträffar."
+        }
+      },
+      "tallyUnit": "händelser",
+      "facet": {
+        "resource": {
+          "label": "Resurs",
+          "all": "Alla resurser"
+        },
+        "node": {
+          "label": "Nod",
+          "all": "Alla noder"
+        },
+        "action": {
+          "label": "Åtgärdstyp",
+          "all": "Alla åtgärdstyper"
+        },
+        "result": {
+          "label": "Resultat",
+          "all": "Alla resultat"
+        },
+        "trigger": {
+          "label": "Utlösare",
+          "all": "Alla utlösare"
+        },
+        "range": {
+          "label": "Tidsperiod",
+          "all": "När som helst"
+        }
+      },
+      "order": {
+        "ariaLabel": "Tidsordning",
+        "newest": "Nyast först",
+        "oldest": "Äldst först"
+      }
+    },
+    "targetType": {
+      "service": "Tjänst",
+      "compose_service": "Compose-tjänst",
+      "container": "Container",
+      "node": "Nod",
+      "agent": "Agent",
+      "agent_token": "Agenttoken",
+      "job": "Underhållsjobb",
+      "network": "Nätverk",
+      "volume": "Volym",
+      "config": "Config",
+      "secret": "Secret"
+    },
+    "trigger": {
+      "manual": "Manuell",
+      "schedule": "Schema",
+      "api_token": "API-token"
+    },
+    "range": {
+      "1h": "Senaste timmen",
+      "24h": "Senaste 24 timmarna",
+      "7d": "Senaste 7 dagarna"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Nekad innan något kördes:",
+        "policy": "Hoppades över enligt policyn:",
+        "blocked": "Blockerad:",
+        "cleared": "Upphävd:"
+      },
+      "reason": {
+        "agentOffline": "nodens agent är offline",
+        "quarantined": "i karantän efter ett olöst utfall",
+        "policyBlocked": "uppdateringspolicy",
+        "targetBusy": "en annan åtgärd pågår på målet",
+        "protectOverridden": "skyddsetiketter åsidosatta",
+        "jobLocked": "en annan körning av jobbet är aktiv",
+        "current": "redan aktuell",
+        "pinned": "låst digest",
+        "semverPinned": "låst till semver",
+        "monitor": "endast övervakning",
+        "authFailed": "autentiseringen mot registryt misslyckades",
+        "forbidden": "åtkomst till registryt nekad",
+        "noCredential": "ingen inloggningsuppgift för registryt",
+        "instanceStopped": "inte alla instanser körs",
+        "mixedImages": "instanserna kör olika avbildningar",
+        "noImageCheck": "ingen kontroll har löst upp avbildningen ännu",
+        "runningDigestUnknown": "det gick inte att läsa digesten som körs, så inget jämfördes",
+        "localImage": "avbildningen byggdes eller lästes in lokalt, så inget registry har en kopia att jämföra med",
+        "registryHost": "registry {host}",
+        "dryRun": "endast förhandsgranskning, inget ändrades",
+        "protected": "skyddad av runhold.prune.protect",
+        "noSinglePlatform": "motorn rapporterade inte en enda plattform och ett enda registry",
+        "agentIneligible": "nodens agent kan inte uppdatera den",
+        "registryAuthFailed": "autentiseringen mot registryt misslyckades",
+        "noRegistryCredential": "ingen inloggningsuppgift för registryt"
+      },
+      "reasonSlug": "orsak: {reason}",
+      "lifecycle": {
+        "rollingRestart": "rullande omstart",
+        "restarted": "startade om {object}",
+        "stopped": "stoppade {object}",
+        "removed": "tog bort {object}",
+        "statefulObject": "{object} (var {state})"
+      },
+      "priorState": {
+        "created": "skapad",
+        "running": "igång",
+        "paused": "pausad",
+        "restarting": "under omstart",
+        "removing": "under borttagning",
+        "stopped": "stoppad",
+        "dead": "död"
+      },
+      "object": {
+        "service": "tjänst",
+        "composeService": "Compose-tjänst",
+        "container": "container",
+        "node": "nod",
+        "network": "nätverk",
+        "volume": "volym",
+        "config": "config",
+        "secret": "secret",
+        "resource": "resurs"
+      },
+      "digest": {
+        "refreshedFromTo": "uppdaterad {from} → {to}",
+        "refreshed": "uppdaterad till {to}",
+        "unchanged": "ingen ändring · digesten är aktuell",
+        "mixed": "instanserna har nu olika digests",
+        "unknown": "det gick inte att läsa digesten efteråt",
+        "instances": "{refreshed} av {total} instanser uppdaterade",
+        "refreshedUnnamed": "uppdaterad, digesten som körs är inte bekräftad"
+      },
+      "prune": {
+        "reclaimed": "frigjorde {bytes}",
+        "wouldReclaim": "skulle frigöra {bytes}",
+        "removed": "{count} objekt borttaget | {count} objekt borttagna",
+        "wouldRemove": "skulle ta bort {count}",
+        "protectedSkipped": "{count} objekt skyddat | {count} objekt skyddade",
+        "nothingToPrune": "inget att rensa",
+        "nothingRemoved": "inget togs bort"
+      },
+      "run": {
+        "dryRun": "testkörning",
+        "counts": "{scanned} kontrollerade · {updated} uppdaterade · {skipped} överhoppade · {failed} misslyckade",
+        "countsDryRun": "{scanned} kontrollerade · {updated} skulle uppdateras · {skipped} överhoppade · {failed} misslyckade"
+      },
+      "terminal": {
+        "accepted": "sessionen godkändes",
+        "acceptedOn": "sessionen godkändes på {node}",
+        "custom": "eget kommando",
+        "attached": "ansluten",
+        "attachedTakeover": "ansluten · övertagen",
+        "detached": "frånkopplad",
+        "endRequested": "avslut begärt",
+        "ended": "avslutad",
+        "endedAfter": "avslutad efter {duration}",
+        "exit": "slutkod {code}",
+        "noExit": "ingen process kördes",
+        "endReason": {
+          "endedByOperator": "avslutad av en operatör",
+          "idleTimeout": "inaktiv för länge",
+          "lifetimeExceeded": "längsta sessionstid nådd",
+          "agentDisconnected": "nodens agent kopplades från",
+          "superseded": "ersatt av en annan session",
+          "controllerShutdown": "controllern stängdes av",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "tidsgränsen överskreds",
+        "canceled": "avbruten",
+        "agentDisconnected": "agenten kopplades från innan den svarade",
+        "sendFailed": "nådde aldrig agenten",
+        "orphaned": "controllern startades om innan detta blev klart",
+        "runFailed": "körningen misslyckades",
+        "unrecognizedStatus": "det gick inte att läsa agentens svar",
+        "malformedPayload": "det gick inte att läsa agentens svar",
+        "code": "misslyckades: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "tidsgränsen överskreds — okänt utfall",
+        "canceledUnknown": "avbruten — okänt utfall",
+        "agentDisconnectedUnknown": "agenten kopplades från innan den svarade — okänt utfall"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "tjänst",
+        "compose_service": "Compose-tjänst",
+        "container": "container",
+        "node": "nod",
+        "agent": "agent",
+        "agent_token": "agenttoken",
+        "job": "jobb",
+        "network": "nätverk",
+        "volume": "volym",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manuell",
+        "schedule": "schema",
+        "api_token": "API-token"
+      }
+    }
+  }
+}

@@ -57,6 +57,8 @@ const ALL: Record<Locale, string> = {
   fr: 'toutes les instances',
   it: 'tutte le istanze',
   nl: 'Alle instanties',
+  'pt-BR': 'todas as instâncias',
+  sv: 'alla instanser',
 }
 
 describe.each(SUPPORTED_LOCALES)('a confirmation for every instance, in %s', (locale) => {

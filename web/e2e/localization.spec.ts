@@ -26,6 +26,8 @@ const LANGUAGES = [
   { tag: 'fr', name: 'Français', settings: 'Paramètres', language: 'Langue' },
   { tag: 'it', name: 'Italiano', settings: 'Impostazioni', language: 'Lingua' },
   { tag: 'nl', name: 'Nederlands', settings: 'Instellingen', language: 'Taal' },
+  { tag: 'pt-BR', name: 'Português (Brasil)', settings: 'Configurações', language: 'Idioma' },
+  { tag: 'sv', name: 'Svenska', settings: 'Inställningar', language: 'Språk' },
 ] as const
 
 // The browser that should open in each language, by what it asks for.
@@ -35,6 +37,10 @@ const BROWSERS = [
   { asks: 'fr-CA', opens: 'fr' },
   { asks: 'it-CH', opens: 'it' },
   { asks: 'nl-BE', opens: 'nl' },
+  // Every Portuguese is the one that ships.
+  { asks: 'pt', opens: 'pt-BR' },
+  { asks: 'pt-PT', opens: 'pt-BR' },
+  { asks: 'sv-FI', opens: 'sv' },
   { asks: 'ja-JP', opens: 'en' },
 ] as const
 

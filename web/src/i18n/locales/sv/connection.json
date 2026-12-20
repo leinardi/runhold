@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Liveuppdateringar pausade — återansluter. Data uppdateras på begäran.",
+    "retryIn": "nytt försök om {seconds} s",
+    "freshness": {
+      "justNow": "nyss",
+      "minutes": "för {n} min sedan",
+      "hours": "för {n} h sedan"
+    },
+    "attempt": "försök {n}"
+  },
+  "pager": {
+    "prev": "Föregående sida",
+    "next": "Nästa sida",
+    "range": "{from}–{to} av {total}",
+    "loadOlder": "Läs in äldre",
+    "beginningOfLog": "Loggens början",
+    "beginningOfLogAt": "Loggens början · första posten {time}",
+    "loadNewer": "Läs in nyare",
+    "endOfLog": "Loggens slut",
+    "endOfLogAt": "Loggens slut · senaste posten {time}"
+  }
+}

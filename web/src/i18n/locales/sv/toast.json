@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold har uppdaterats — läs in sidan på nytt",
+    "release": {
+      "title": "Ny release tillgänglig · information",
+      "body": "{ref} {tag} har publicerats. Runhold uppgraderar inte — uppdatera din IaC för att införa den."
+    },
+    "instances": {
+      "succeeded": "Åtgärden skickades för {name}",
+      "failed": "Åtgärden slutfördes inte för {name} — se resultaten per instans"
+    },
+    "workload": {
+      "restartStarted": "Startar om {name}",
+      "restartError": "Det gick inte att starta om {name}",
+      "removeSuccess": "{name} togs bort",
+      "removeError": "Det gick inte att ta bort {name}",
+      "idCopied": "Workload-ID kopierat",
+      "idCopyError": "Det gick inte att kopiera workload-ID",
+      "serviceNameCopied": "Tjänstnamnet kopierat",
+      "containerNameCopied": "Containernamnet kopierat",
+      "digestRefresh": {
+        "success": "Digestuppdatering skickades för {name}",
+        "failed": "Digestuppdateringen misslyckades för {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Startar om {name}",
+      "restartError": "Det gick inte att starta om {name}",
+      "stopSuccess": "{name} stoppades",
+      "stopError": "Det gick inte att stoppa {name}",
+      "removeSuccess": "{name} togs bort",
+      "removeError": "Det gick inte att ta bort {name}"
+    },
+    "data": {
+      "refreshed": "Data uppdaterade",
+      "inSync": "I synk med controllern.",
+      "refreshFailed": "Uppdateringen misslyckades",
+      "refreshFailedDetail": "{failed} av {total} läsningar misslyckades: {reason}",
+      "refreshFailedUnknown": "controllern svarade inte"
+    },
+    "images": {
+      "recheckDone": "Avbildningskontrollen är klar — {count} tjänst kontrollerad | Avbildningskontrollen är klar — {count} tjänster kontrollerade",
+      "recheckError": "Avbildningskontrollen misslyckades",
+      "recheckFailedFor": "Kontrollen misslyckades för {ref}",
+      "recheckFailedDetail": "{reason} — Runhold kan inte se om det finns en uppdatering.",
+      "registrySettings": "Registryinställningar",
+      "checkAllDone": "{checked} avbildning kontrollerad: {updates} med uppdatering, {failed} misslyckade | {checked} avbildningar kontrollerade: {updates} med uppdatering, {failed} misslyckade",
+      "checkAllError": "Avbildningskontrollen kördes inte"
+    },
+    "node": {
+      "pruneStarted": "Kör prune på {name}"
+    },
+    "terminalSessionEnded": "Avslut av terminalsessionen har begärts",
+    "terminalSessionEndFailed": "Det gick inte att avsluta terminalsessionen",
+    "agentRevoked": "Inloggningsuppgiften för {hostname} har återkallats",
+    "agentRevokeFailed": "Det gick inte att återkalla agentens inloggningsuppgift",
+    "registryAuthFailed": "Registryautentiseringen misslyckades för {name}",
+    "registryAuthFailedUnnamed": "Registryautentiseringen misslyckades",
+    "regionAriaLabel": "Aviseringar",
+    "closeAriaLabel": "Stäng aviseringen",
+    "language": {
+      "failed": "Det gick inte att läsa in {language}",
+      "retryHint": "Konsolen behåller sitt nuvarande språk. Kontrollera anslutningen och försök igen.",
+      "reloadHint": "Det går fortfarande inte att läsa in språket, vilket händer efter en uppgradering. Läs in sidan på nytt för att få den aktuella versionen.",
+      "retry": "Försök igen",
+      "reload": "Läs in på nytt"
+    }
+  }
+}

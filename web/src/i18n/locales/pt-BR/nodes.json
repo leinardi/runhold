@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Nós",
+      "sub": "Integridade dos nós do Swarm e conectividade dos agentes · feito para vários nós",
+      "filterAriaLabel": "Filtrar nós",
+      "searchPlaceholder": "Filtrar por nó, endereço, função…",
+      "listAriaLabel": "Nós",
+      "error": "Falha ao carregar os nós.",
+      "filter": {
+        "all": "Todos",
+        "online": "Online",
+        "offline": "Offline / degradados"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Nenhum nó corresponde a estes filtros.",
+          "cta": "Limpar filtros"
+        },
+        "none": {
+          "heading": "Ainda não há nós.",
+          "body": "Os nós aparecem aqui quando um agente se registra e se conecta ao controlador."
+        }
+      },
+      "stateAxisAriaLabel": "Conectividade do agente",
+      "roleFacet": "Função",
+      "roleFacetAll": "Todas as funções",
+      "sort": {
+        "ariaLabel": "Ordenar nós",
+        "attention": "Atenção primeiro",
+        "name": "Nome A–Z",
+        "disk": "Mais disco usado primeiro",
+        "reclaim": "Mais espaço recuperável primeiro",
+        "containers": "Mais contêineres primeiro"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Abrir o nó {name}",
+      "actionsAriaLabel": "Ações de {name}",
+      "leader": "líder",
+      "disk": "Disco",
+      "diskUnknown": "desconhecido",
+      "diskUsedPercent": "{percent}% usado",
+      "diskOfflineStale": "agente offline · desatualizado",
+      "diskReclaimable": "recuperáveis",
+      "diskPressure": {
+        "warn": "pouco espaço",
+        "warnTitle": "Acima do limite de aviso de espaço em disco",
+        "danger": "crítico",
+        "dangerTitle": "Acima do limite crítico de espaço em disco"
+      },
+      "services": "serviço | serviços",
+      "containers": "contêiner | contêineres",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Inspecionar {name}",
+        "inspectTitle": "Inspecionar",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agente offline — prune desativado"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Ações de {name}",
+      "back": "Nós",
+      "role": {
+        "manager": "Manager do Swarm",
+        "worker": "Worker do Swarm",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "líder"
+      },
+      "diskPressure": "Pouco espaço em disco",
+      "prune": {
+        "confirm": {
+          "title": "Executar o prune em {name}?",
+          "description": "Exclui objetos do Docker não usados neste nó, conforme a política configurada no job de prune. O Runhold nunca altera o que está implantado — apenas o que ficou para trás.",
+          "plan": "{detail}",
+          "planUnknown": "Não há prévia disponível para este nó no momento, então não se sabe o que um prune excluiria aqui. A política abaixo continua valendo.",
+          "neverTouches": "Nunca toca em definições de serviço, arquivos do Compose, imagens em uso nem em nada que uma implantação declare.",
+          "auditRecorded": "Registrado no histórico de prune e no log de auditoria, no job de prune, com gatilho manual."
+        },
+        "failed": "Não foi possível iniciar o prune neste nó.",
+        "inProgress": "Um prune já está sendo iniciado neste nó."
+      },
+      "offlineBanner": "O agente deste nó está inacessível. Último contato {relative}. O inventário somente leitura é exibido abaixo e pode estar desatualizado — logs, terminal, prune, reinício e remoção não estão disponíveis neste nó.",
+      "sumcard": {
+        "agent": "Agente",
+        "dockerEngine": "Docker Engine",
+        "swarmRole": "Função no Swarm",
+        "capacity": "Capacidade",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} de RAM",
+        "diskReclaimable": "Disco recuperável · toda a engine",
+        "diskReclaimableHint": "De toda a engine, como docker system df contabiliza: não é a estimativa da prévia do prune, que conta apenas o que a política de prune deste nó removeria",
+        "lastSeen": "visto pela última vez {relative}",
+        "diskPending": "nenhuma leitura informada ainda",
+        "diskUsed": "{used} de {total} usados",
+        "diskUnknown": "desconhecido · desatualizado",
+        "availability": "disponibilidade {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloads neste nó",
+        "workloadCount": "{n} workload | {n} workloads",
+        "prunePreview": "Prévia do prune",
+        "recentNodeEvents": "Eventos recentes do nó",
+        "containerCount": "{n} contêiner | {n} contêineres",
+        "containerCountUnknown": "— contêineres"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Imagem",
+        "state": "Estado",
+        "replicas": "Réplicas"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Nenhum workload neste nó.",
+      "openWorkload": "Abrir o workload {name}",
+      "pruneOffline": "A prévia do prune não está disponível enquanto o agente de {hostname} está offline.",
+      "pruneNotRun": "Ainda não há prévia. O Runhold pede ao agente de {hostname} uma simulação de docker system prune — nada é excluído, e os recursos em execução nunca são tocados.",
+      "pruneDryRun": "Simulação de docker system prune em {hostname}, feita em {ranAt}. Revise antes de executar.",
+      "prunePending": "Calculando com base no estado de execução atual…",
+      "pruneError": "Falha ao calcular a prévia do prune.",
+      "pruneNeverTouched": "Contêineres em execução, volumes nomeados (a menos que ativados) e imagens com tag nunca são tocados.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Recuperáveis: pelo menos {size} · volumes excluídos por padrão · estimativa da simulação",
+        "volumesIncluded": "Recuperáveis: pelo menos {size} · volumes incluídos · estimativa da simulação"
+      },
+      "noEventsOffline": "Nenhum evento desde que o agente ficou offline {relative}.",
+      "noEvents": "Nenhum evento registrado para este nó.",
+      "action": {
+        "inspect": "Inspecionar",
+        "inspectTitle": "Inspecionar",
+        "prunePreview": "Prévia do prune",
+        "runPrunePreview": "Gerar prévia do prune",
+        "inspectOfflineTitle": "Agente offline — não é possível acessar o Docker Engine",
+        "actionsOfflineTitle": "Agente offline — as ações estão desativadas neste nó",
+        "runPrune": "Executar prune",
+        "pruneRetry": "Tentar novamente",
+        "viewContainers": "Ver contêineres",
+        "viewAgentLogs": "Ver logs do agente",
+        "agentLogsOffline": "Agente offline — sem fluxo de logs ao vivo",
+        "agentLogsNoAgent": "Nenhum agente está vinculado a este nó — sem fluxo de logs"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nó não encontrado",
+          "body": "Este nó não existe mais. Ele pode ter saído do cluster, ou o agente dele pode ter sido removido."
+        },
+        "failed": {
+          "heading": "Não foi possível carregar este nó",
+          "body": "O controlador não retornou este nó agora. Ele ainda pode existir; tente novamente em instantes."
+        },
+        "cta": "Voltar para Nós"
+      }
+    }
+  }
+}

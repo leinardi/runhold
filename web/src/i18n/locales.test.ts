@@ -60,10 +60,10 @@ const en = messagesOf('en')
 
 // Plural forms that leave their count out on purpose ("every minute"). Only a form that takes a
 // single number may: never the first one of Russian or Ukrainian, which takes 21 as well as 1. The
-// French one takes 0 as well, which no schedule has.
+// French and the Portuguese one take 0 as well, which no schedule has.
 const COUNT_OMITTED: readonly { locales: readonly string[], key: string, form: number, placeholder: string }[] = [
-  { locales: ['de', 'es', 'fr', 'it', 'nl'], key: 'maintenance.schedule.everyMinutes', form: 0, placeholder: '{n}' },
-  { locales: ['de', 'es', 'fr', 'it', 'nl'], key: 'maintenance.schedule.everyHours', form: 0, placeholder: '{n}' },
+  { locales: ['de', 'es', 'fr', 'it', 'nl', 'pt-BR', 'sv'], key: 'maintenance.schedule.everyMinutes', form: 0, placeholder: '{n}' },
+  { locales: ['de', 'es', 'fr', 'it', 'nl', 'pt-BR', 'sv'], key: 'maintenance.schedule.everyHours', form: 0, placeholder: '{n}' },
 ]
 
 const COUNTS = [0, 1, 2, 5, 11, 12, 21, 22, 25, 1_000_000]

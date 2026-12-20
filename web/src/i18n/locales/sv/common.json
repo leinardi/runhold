@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "av",
+    "utc": "UTC",
+    "yes": "Ja",
+    "no": "Nej",
+    "running": "Körs…",
+    "done": "Klart",
+    "loading": "Läser in…",
+    "close": "Stäng",
+    "adminRequired": "Administratörsroll krävs",
+    "roleRefused": "Administratörsroll krävs: din roll får inte göra den här ändringen.",
+    "action": {
+      "viewInActivity": "Visa i aktivitet",
+      "clearSearch": "Rensa sökningen"
+    },
+    "field": {
+      "image": "Avbildning",
+      "update": "Uppdatering",
+      "node": "Nod",
+      "nodes": "Nod | Noder",
+      "uptime": "Drifttid",
+      "agents": "Agenter"
+    },
+    "filters": {
+      "trigger": "Filter",
+      "triggerActive": "Filter ({count})",
+      "done": "Klart",
+      "clear": "Rensa filter"
+    },
+    "sort": {
+      "label": "Sortera"
+    },
+    "ahead": {
+      "minutes": "om {n} min",
+      "hours": "om {n} h",
+      "days": "om {n} d"
+    },
+    "ago": {
+      "now": "nu",
+      "seconds": "för {n} s sedan",
+      "minutes": "för {n} min sedan",
+      "hours": "för {n} h sedan",
+      "days": "för {n} d sedan"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "agentens inloggningsuppgift har redan återkallats",
+      "agentTooOld": "tjänstens agent är äldre än funktionen för låst digestuppdatering; uppgradera agenten",
+      "agentUnavailable": "agenten är inte ansluten",
+      "digestOnlyPinned": "avbildningen är låst till en digest utan föränderlig tagg; en tvingad uppdatering har inget mål",
+      "inUse": "resursen används fortfarande; ta bort eller koppla från dess konsumenter först",
+      "jobLocked": "ett underhållsjobb som står i konflikt körs redan",
+      "noDispatcher": "den här controllern kan inte skicka åtgärder",
+      "noPruneJob": "inget prune-jobb är konfigurerat, så det finns ingen prune-policy att tillämpa",
+      "noRemoteDigest": "registryt kan inte nås; fjärrdigesten kan inte lösas upp — använd omstart om du bara vill starta om",
+      "platformUnknown": "motorn rapporterade inte en enda plattform och ett enda registry för den här workloaden, så avbildningskontrollen som användes kan inte knytas till det som körs",
+      "sessionEnding": "terminalsessionen håller redan på att avslutas",
+      "terminalDisabled": "terminalsessioner är avstängda",
+      "tooManyStreams": "för många strömmar av agentens loggar är öppna; stäng en och försök igen",
+      "tooManyTickets": "för många oanvända biljetter; försök igen när de utestående har gått ut"
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "O Runhold foi atualizado — recarregue a página",
+    "release": {
+      "title": "Nova versão disponível · informativo",
+      "body": "{ref} {tag} foi publicada. O Runhold não fará o upgrade — atualize o seu IaC para adotá-la."
+    },
+    "instances": {
+      "succeeded": "Ação enviada para {name}",
+      "failed": "A ação não foi concluída em {name} — veja os resultados por instância"
+    },
+    "workload": {
+      "restartStarted": "Reiniciando {name}",
+      "restartError": "Falha ao reiniciar {name}",
+      "removeSuccess": "{name} removido",
+      "removeError": "Falha ao remover {name}",
+      "idCopied": "ID do workload copiado",
+      "idCopyError": "Falha ao copiar o ID do workload",
+      "serviceNameCopied": "Nome do serviço copiado",
+      "containerNameCopied": "Nome do contêiner copiado",
+      "digestRefresh": {
+        "success": "Atualização de digest enviada para {name}",
+        "failed": "Falha na atualização de digest de {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Reiniciando {name}",
+      "restartError": "Falha ao reiniciar {name}",
+      "stopSuccess": "{name} parado",
+      "stopError": "Falha ao parar {name}",
+      "removeSuccess": "{name} removido",
+      "removeError": "Falha ao remover {name}"
+    },
+    "data": {
+      "refreshed": "Dados atualizados",
+      "inSync": "Em sincronia com o controlador.",
+      "refreshFailed": "Falha na atualização",
+      "refreshFailedDetail": "{failed} de {total} leituras falharam: {reason}",
+      "refreshFailedUnknown": "o controlador não respondeu"
+    },
+    "images": {
+      "recheckDone": "Verificação de imagens concluída — {count} serviço verificado | Verificação de imagens concluída — {count} serviços verificados",
+      "recheckError": "Falha na verificação de imagens",
+      "recheckFailedFor": "Falha na verificação de {ref}",
+      "recheckFailedDetail": "{reason} — o Runhold não consegue ver se existe uma atualização.",
+      "registrySettings": "Configurações de registries",
+      "checkAllDone": "{checked} imagem verificada: {updates} com atualização, {failed} com falha | {checked} imagens verificadas: {updates} com atualização, {failed} com falha",
+      "checkAllError": "A verificação de imagens não foi executada"
+    },
+    "node": {
+      "pruneStarted": "Executando o prune em {name}"
+    },
+    "terminalSessionEnded": "Encerramento da sessão de terminal solicitado",
+    "terminalSessionEndFailed": "Não foi possível encerrar a sessão de terminal",
+    "agentRevoked": "Credencial de {hostname} revogada",
+    "agentRevokeFailed": "Não foi possível revogar a credencial do agente",
+    "registryAuthFailed": "Falha de autenticação no registry para {name}",
+    "registryAuthFailedUnnamed": "Falha de autenticação no registry",
+    "regionAriaLabel": "Notificações",
+    "closeAriaLabel": "Fechar notificação",
+    "language": {
+      "failed": "Não foi possível carregar {language}",
+      "retryHint": "O console continua no idioma atual. Verifique a conexão e tente novamente.",
+      "reloadHint": "Ainda não é possível carregá-lo, como acontece após um upgrade. Recarregue a página para obter a versão atual.",
+      "retry": "Tentar novamente",
+      "reload": "Recarregar"
+    }
+  }
+}

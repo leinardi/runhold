@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Manutenção",
+      "sub": "Atualização agendada de digests, verificação de imagens e prune · jobs auditáveis, somente no ambiente de execução",
+      "recentRuns": "Execuções recentes",
+      "newJobBlocked": "Configurado por arquivo — edição pela interface desativada",
+      "tableHeaders": {
+        "when": "Quando",
+        "job": "Job",
+        "result": "Resultado",
+        "detail": "Detalhe",
+        "duration": "Duração",
+        "links": "Links"
+      },
+      "noRuns": "Ainda não há execuções de manutenção.",
+      "openJobAriaLabel": "Abrir o job {name}",
+      "auditAriaLabel": "Ver as entradas de auditoria desta execução de {name}"
+    },
+    "group": {
+      "digestRefresh": "Jobs de atualização de digest de imagem",
+      "scan": "Jobs de verificação de imagens / somente monitoramento",
+      "prune": "Jobs de prune",
+      "empty": {
+        "digest_refresh": "Nenhum job de atualização de digest configurado.",
+        "scan": "Nenhum job de verificação configurado.",
+        "prune": "Nenhum job de prune configurado. Crie um para recuperar espaço em disco de contêineres parados, imagens sem tag e cache de build. Recursos em execução nunca são tocados."
+      }
+    },
+    "type": {
+      "digest_refresh": "Atualização de digest",
+      "scan": "Verificação",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Parcial",
+      "skip": "Ignorado",
+      "fail": "Falhou",
+      "would": "Atualizaria",
+      "wouldPrune": "Excluiria",
+      "running": "Em execução…",
+      "interrupted": "Interrompido",
+      "notStarted": "Não iniciado",
+      "unresolved": "Não resolvido"
+    },
+    "row": {
+      "enabled": "Ativado",
+      "disabled": "Desativado",
+      "paused": "Pausado",
+      "noRunsYet": "Ainda sem execuções",
+      "scanDryRunBlocked": "Somente monitoramento — nenhuma execução de verificação altera nada",
+      "openAriaLabel": "Abrir o job {name}",
+      "actionsAriaLabel": "Ações de {name}",
+      "targetsOffline": "{count} alvo offline | {count} alvos offline",
+      "lastRun": "última execução",
+      "nextRun": "próxima {time}",
+      "targetsOfflineTooltip": "Inacessíveis: {hosts}",
+      "allTargetsOfflineReason": "Todos os nós alvo estão inacessíveis"
+    },
+    "action": {
+      "newJob": "Novo job",
+      "runNow": "Executar agora",
+      "dryRun": "Simulação"
+    },
+    "dialog": {
+      "runTitle": "Executar {name} agora?",
+      "runDescription": "Dispara uma execução imediata fora do agendamento. A execução é registrada em Atividade e no histórico de execuções deste job.",
+      "runPruneDescription": "Exclui agora mesmo, fora do agendamento, objetos de execução não usados nos nós alvo. Faça primeiro uma simulação para ver exatamente o que seria removido.",
+      "protectOverrideOptInLabel": "Desconsiderar o rótulo de proteção",
+      "protectOverrideOptInDescription": "Também exclui os recursos com o rótulo runhold.prune.protect=true que são alvo desta execução. Registrado como uma entrada prune.protect_override separada em Atividade.",
+      "digestRefreshNote": "Workloads fixados e somente monitorados são ignorados."
+    },
+    "toast": {
+      "runStarted": "Execução de {name} iniciada",
+      "runFailed": "Falha ao iniciar {name}"
+    },
+    "targets": {
+      "col": {
+        "target": "Alvo",
+        "node": "Nó",
+        "result": "Resultado",
+        "detail": "Detalhe"
+      },
+      "empty": "Nenhum alvo."
+    },
+    "history": {
+      "col": {
+        "when": "Quando",
+        "trigger": "Gatilho",
+        "result": "Resultado",
+        "summary": "Resumo",
+        "duration": "Duração",
+        "links": "Links"
+      },
+      "empty": "Ainda não há execuções.",
+      "expandAriaLabel": "Expandir os resultados por alvo da execução de {when}",
+      "collapseAriaLabel": "Recolher os resultados por alvo da execução de {when}",
+      "auditAriaLabel": "Ver as entradas de auditoria da execução de {when}",
+      "resumedFrom": "Retomada de uma execução interrompida"
+    },
+    "dryRun": {
+      "title": "Simulação · {name}",
+      "computing": "Calculando a prévia…",
+      "error": "Falha ao calcular a prévia da simulação.",
+      "blast": "Atualizaria {would} de {scanned} serviços verificados",
+      "skipped": "{n} ignorado: {reasons} | {n} ignorados: {reasons}",
+      "skippedNoReasons": "{n} ignorado | {n} ignorados",
+      "noReason": "nenhum motivo informado",
+      "noteNoMutation": "Uma simulação não altera nada — ela avalia as mesmas regras de política que uma execução real usaria.",
+      "noteNeverTouched": "Contêineres em execução, volumes nomeados (a menos que ativados) e imagens com tag nunca são tocados.",
+      "noteIac": "O IaC não será afetado."
+    },
+    "detail": {
+      "back": "Manutenção",
+      "actionsAriaLabel": "Ações de {name}",
+      "fileManagedReason": "Configurado por arquivo — edição pela interface desativada",
+      "schedulePaused": "agendamento pausado",
+      "viewAuditEntries": "Ver as entradas de auditoria",
+      "runNotFound": "A execução vinculada ({runId}) não foi encontrada para este job.",
+      "action": {
+        "enable": "Ativar",
+        "disable": "Desativar",
+        "editSchedule": "Editar agendamento",
+        "moreActions": "Mais ações de {name}",
+        "copyId": "Copiar o ID do job",
+        "delete": "Excluir job"
+      },
+      "toast": {
+        "idCopied": "ID do job copiado"
+      },
+      "sections": {
+        "scope": "Escopo e alvos",
+        "schedule": "Agendamento",
+        "lastRunOutcome": "Resultado da última execução",
+        "runHistory": "Histórico de execuções"
+      },
+      "fields": {
+        "cadence": "Frequência",
+        "nextRun": "Próxima execução",
+        "overlap": "Sobreposição",
+        "overlapValue": "Ignorar se a execução anterior ainda estiver ativa",
+        "configSource": "Origem da configuração",
+        "neverTouched": "Nunca tocados",
+        "neverTouchedValue": "Contêineres em execução, volumes nomeados (a menos que ativados), imagens com tag",
+        "scope": "Escopo",
+        "targets": "Alvos",
+        "workloads": "Workloads",
+        "workloadsValue": "{workloads} em {count} nó | {workloads} em {count} nós",
+        "nodes": "Nós",
+        "policyExclusions": "Exclusões da política",
+        "policyExclusionsRefresh": "Workloads fixados e somente monitorados são ignorados",
+        "policyExclusionsScan": "Workloads fixados e somente monitorados são ignorados",
+        "whatRefresh": "O que é uma atualização",
+        "whatRun": "O que uma execução faz",
+        "whatRunRefresh": "Baixa o novo digest da mesma referência declarada e reinicia gradualmente as tarefas afetadas. Nunca é um upgrade de versão — as versões major são informativas e adotadas via IaC.",
+        "whatRunScan": "Verifica cada referência declarada no registry dela e registra o que encontra. Uma verificação nunca altera o estado de execução.",
+        "nextRunPaused": "pausada — job desativado",
+        "onFailure": "Em caso de falha",
+        "onFailureNotify": "Notificar e registrar em Atividade",
+        "onFailureRecord": "Registrar em Atividade",
+        "configKeyWhat": "chave de configuração",
+        "configNote": "Edição pela interface desativada — este arquivo é a fonte da verdade."
+      },
+      "policy": {
+        "until": {
+          "label": "Filtro de idade",
+          "onGloss": "somente objetos sem uso há {value} ou mais são elegíveis",
+          "offGloss": "sem filtro de idade — todos os objetos não usados são elegíveis"
+        },
+        "containers": {
+          "label": "Contêineres",
+          "onGloss": "contêineres parados são elegíveis",
+          "offGloss": "contêineres parados são ignorados"
+        },
+        "networks": {
+          "label": "Redes",
+          "onGloss": "redes não usadas são elegíveis",
+          "offGloss": "redes não usadas são ignoradas"
+        },
+        "images": {
+          "label": "Imagens",
+          "onGloss": "imagens não usadas são elegíveis",
+          "offGloss": "imagens não usadas são ignoradas"
+        },
+        "buildCache": {
+          "label": "Cache de build",
+          "onGloss": "o cache de build é elegível",
+          "offGloss": "o cache de build é ignorado"
+        },
+        "allImages": {
+          "label": "Escopo das imagens",
+          "onGloss": "todas as imagens não usadas, não apenas as sem tag",
+          "offGloss": "somente imagens sem tag; as imagens com tag são mantidas"
+        },
+        "volumes": {
+          "label": "Volumes",
+          "onGloss": "volumes nomeados estão incluídos — exclui dados permanentemente",
+          "offGloss": "volumes nomeados nunca são removidos pelo prune"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "A última execução falhou.",
+          "body": "A execução de {when} terminou com falhas — {failures}. Os resultados por alvo estão abaixo, no resultado da última execução.",
+          "bodyNoDetail": "A execução de {when} terminou com falhas. Os resultados por alvo estão abaixo, no resultado da última execução.",
+          "failure": "{detail} em {target}"
+        },
+        "registryAuthFailing": {
+          "title": "A autenticação no registry está falhando.",
+          "body": "O Runhold não consegue se autenticar em {registry} ({error}), então não é possível verificar nem atualizar {targets}. As execuções continuarão informando essa falha até que o token seja trocado em Configurações → Registries.",
+          "bodyNoError": "O Runhold não consegue se autenticar em {registry}, então não é possível verificar nem atualizar {targets}. As execuções continuarão informando essa falha até que o token seja trocado em Configurações → Registries.",
+          "bodyNoRegistry": "O Runhold não consegue se autenticar no registry, então não é possível verificar nem atualizar {targets}. As execuções continuarão informando essa falha até que o token seja trocado em Configurações → Registries."
+        },
+        "nodeUnreachable": {
+          "title": "Nó inacessível",
+          "body": "O agente de pelo menos um alvo estava offline durante a última execução, e o alvo foi ignorado."
+        },
+        "targetNodeUnreachable": {
+          "title": "Um nó alvo está inacessível.",
+          "titleAll": "Todos os nós alvo estão inacessíveis.",
+          "host": "{host} — último contato {when}",
+          "body": "{hosts}. Os alvos offline são ignorados na próxima execução e informados no resultado dela — nunca ocultados em silêncio.",
+          "bodyAll": "{hosts}. O job não tem onde ser executado até que um agente se reconecte.",
+          "viewNode": "Ver nó"
+        },
+        "jobDisabled": {
+          "title": "Job desativado",
+          "body": "As execuções agendadas estão pausadas. As execuções manuais continuam funcionando."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Todos os workloads",
+        "allNodes": "Todos os nós",
+        "swarmServices": "Serviços do Swarm",
+        "composeWorkloads": "Workloads do Compose",
+        "where": "em que {labels}",
+        "except": "exceto {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Cada execução grava entradas de auditoria com ator, alvo e resultado.",
+        "more": "mais {n} alvo · sem alteração | mais {n} alvos · sem alteração",
+        "moreDigestCurrent": "mais {n} alvo · digest atual · sem alteração | mais {n} alvos · digest atual · sem alteração"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Job não encontrado",
+          "body": "Nenhum job de manutenção tem este nome. Ele pode ter sido renomeado ou removido da configuração do controlador."
+        },
+        "failed": {
+          "heading": "Não foi possível carregar este job",
+          "body": "O controlador não retornou os jobs de manutenção agora. Este job ainda pode existir; tente novamente em instantes."
+        },
+        "cta": "Voltar para Manutenção"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Contêineres",
+        "images": "Imagens",
+        "networks": "Redes",
+        "volumes": "Volumes",
+        "buildCache": "Cache de build",
+        "excluded": "Excluídos pela política",
+        "protectedSkipped": "{n} protegido ignorado | {n} protegidos ignorados",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "pelo menos {size} de cache de build",
+        "wouldDelete": "Excluiria {parts}",
+        "acrossNodes": "{headline} em {nodes}",
+        "reclaimable": "{headline} · pelo menos {size} recuperáveis",
+        "skipped": "{headline} · agente offline, sem prune: {nodes}",
+        "nothingAnywhere": "Nada a limpar em nenhum nó alvo.",
+        "nothingButSkipped": "Nada a limpar · agente offline, sem prune: {nodes}",
+        "containers": "{count} contêiner parado | {count} contêineres parados",
+        "networks": "{count} rede não usada | {count} redes não usadas",
+        "images": "{count} imagem não usada | {count} imagens não usadas",
+        "danglingImages": "{count} imagem sem tag | {count} imagens sem tag",
+        "volumes": "{count} volume não usado | {count} volumes não usados"
+      },
+      "policy": {
+        "note": "Política: somente objetos {age} · {volumes} · {images}",
+        "ageAtLeast": "sem uso há {until} ou mais",
+        "noAgeFilter": "de qualquer idade",
+        "volumesIncluded": "volumes nomeados incluídos",
+        "volumesExcluded": "volumes nomeados excluídos",
+        "allImages": "todas as imagens não usadas",
+        "danglingOnly": "somente imagens sem tag"
+      },
+      "result": {
+        "containers": "contêineres: {count} ({size})",
+        "networks": "redes: {count} ({size})",
+        "images": "imagens: {count} ({size})",
+        "buildCache": "cache de build: {count} ({size})",
+        "volumes": "volumes: {count} ({size})",
+        "withProtected": "{result}, {n} protegido ignorado | {result}, {n} protegidos ignorados",
+        "nothing": "nada a limpar"
+      }
+    },
+    "trigger": {
+      "schedule": "Agendada",
+      "apiToken": "Token de API · {actor}",
+      "manual": "Manual · {actor}"
+    },
+    "counts": {
+      "checked": "{n} verificado | {n} verificados",
+      "refreshed": "{n} atualizado | {n} atualizados",
+      "wouldRefresh": "{n} seria atualizado | {n} seriam atualizados",
+      "pruned": "{n} limpo | {n} limpos",
+      "wouldPrune": "{n} seria limpo | {n} seriam limpos",
+      "skipped": "{n} ignorado | {n} ignorados",
+      "failed": "{n} com falha | {n} com falha"
+    },
+    "schedule": {
+      "daily": "Diariamente · {time}",
+      "everyMinutes": "A cada minuto | A cada {n} minutos",
+      "everyHours": "A cada hora | A cada {n} h",
+      "weekly": "Semanalmente · {day} {time}"
+    }
+  }
+}

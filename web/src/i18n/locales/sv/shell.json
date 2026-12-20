@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Öppna navigeringen",
+      "closeNav": "Stäng navigeringen",
+      "searchOrCommand": "Sök eller kör ett kommando…",
+      "searchAriaLabel": "Sök eller kör ett kommando",
+      "connected": "Ansluten",
+      "controllerUnreachable": "Controllern kan inte nås",
+      "degraded": "Nedsatt",
+      "authRequired": "Inloggning krävs",
+      "statusAriaLabel": "Controllerns status: {state}. Öppna detaljer.",
+      "statusDialogLabel": "Detaljer om controllerns status",
+      "statusTitle": "Controllerns anslutning — klicka för diagnostik",
+      "status": {
+        "readiness": "Controllerns beredskap",
+        "database": "Databas",
+        "dbOk": "svarar",
+        "dbOkLatency": "svarar · {ms} ms",
+        "dbDown": "svarar inte ({error})",
+        "version": "Version",
+        "uptime": "Drifttid",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Granskningsmottagare",
+        "sinksNone": "endast databas (inga externa mottagare)",
+        "sinksHealthy": "{n} levererar | {n} levererar",
+        "sinksFailing": "misslyckas: {targets}",
+        "eventStream": "Händelseström",
+        "state": "Status",
+        "streamConnected": "ansluten",
+        "streamReconnecting": "återansluter",
+        "streamDown": "pausad",
+        "lastHeartbeat": "Senaste heartbeat",
+        "never": "aldrig",
+        "cachedData": "Cachade data",
+        "updated": "Uppdaterade {freshness}",
+        "notLoaded": "Inget har lästs in ännu",
+        "agents": "Agenter",
+        "agentCounts": "{online} online · {degraded} nedsatta · {offline} offline av {total}",
+        "agentsRevoked": "{n} återkallad, utanför siffrorna ovan | {n} återkallade, utanför siffrorna ovan",
+        "agentsUnknown": "Antal är inte tillgängliga",
+        "lastScan": "Senaste avbildningskontroll",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Ingen kontroll har körts ännu",
+        "scanStatus": {
+          "running": "körs",
+          "completed": "slutförd",
+          "partial": "delvis",
+          "failed": "misslyckad",
+          "skipped": "överhoppad"
+        },
+        "unknown": "okänd"
+      },
+      "refreshTitle": "Läs från controllern igen (uppdaterat {freshness}). Configs och secrets som skapats utanför Runhold visas inom cirka 5 minuter.",
+      "refreshTitleNever": "Läs från controllern igen (inget har lästs in ännu). Configs och secrets som skapats utanför Runhold visas inom cirka 5 minuter.",
+      "refreshAriaLabel": "Uppdatera data från servern, senast uppdaterat {freshness}",
+      "refreshAriaLabelNever": "Uppdatera data från servern, inget inläst ännu",
+      "refreshing": "Uppdaterar…",
+      "refreshingAriaLabel": "Uppdaterar data",
+      "controllerUnreachableTitle": "Controllern kan inte nås — det går inte att uppdatera",
+      "theme": {
+        "label": "Tema: {label} · klicka för att byta",
+        "ariaLabel": "Tema: {label}. Klicka för att byta tema.",
+        "system": "System",
+        "light": "Ljust",
+        "dark": "Mörkt"
+      },
+      "accountAriaLabel": "Konto: {name}, {role}. Öppna kontodetaljer.",
+      "accountSignedOutAriaLabel": "Konto: inte inloggad. Öppna kontodetaljer.",
+      "account": {
+        "dialogLabel": "Kontodetaljer",
+        "signedInAs": "Inloggad som",
+        "notSignedIn": "Inte inloggad",
+        "name": "Namn",
+        "role": "Roll",
+        "source": "Autentisering",
+        "sources": {
+          "localAdmin": "Lokal administratör",
+          "reverseProxy": "Omvänd proxy",
+          "apiToken": "API-token",
+          "none": "Ingen (utan autentisering)"
+        },
+        "authSettings": "Autentiseringsinställningar"
+      }
+    },
+    "skipToContent": "Hoppa till innehållet",
+    "auth": {
+      "heading": "Inloggning krävs",
+      "basic": "Den här controllern kräver inloggning. Logga in för att fortsätta; sidan återansluter utan att läsas in på nytt.",
+      "proxy": "Logga in via din proxy; sidan återansluter av sig själv.",
+      "bearer": "Den här controllern godtar bara API-token, och konsolen kan inte logga in med en sådan. Använd API:et eller en controller i läget local_admin eller reverse_proxy.",
+      "signIn": "Logga in",
+      "checkAgain": "Kontrollera igen"
+    },
+    "sidebar": {
+      "mainNav": "Huvudnavigering",
+      "mainLabel": "Huvudmeny",
+      "attentionTitle": "{count} objekt kräver uppmärksamhet | {count} objekt kräver uppmärksamhet",
+      "attentionAria": "{name}, {count} objekt kräver uppmärksamhet | {name}, {count} objekt kräver uppmärksamhet",
+      "demoState": {
+        "label": "Demoläge",
+        "title": "Demoläge — endast i demoversionen",
+        "connectivity": "Controllerns anslutning",
+        "connected": "Ansluten",
+        "unreachable": "Controllern kan inte nås",
+        "footer": "Simulerar offlineläget (banner, cachade data, inaktiverade ändringar). Finns endast i demoversionen."
+      },
+      "shortcutsHint": "Tryck på {key} för kortkommandon · {nav} och sedan en tangent för att navigera",
+      "nav": {
+        "dashboard": "Översikt",
+        "workloads": "Workloads",
+        "containers": "Containrar",
+        "resources": "Resurser",
+        "nodes": "Noder",
+        "maintenance": "Underhåll",
+        "activity": "Aktivitet",
+        "settings": "Inställningar"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Agenten på {subject} är offline. Vissa åtgärder är inte tillgängliga.",
+      "agentMultiOffline": "{subject} är offline. Vissa åtgärder är inte tillgängliga.",
+      "agentSingleDegraded": "Agenten på {subject} når inte sin lokala Docker-daemon. Nodlokala åtgärder är inte tillgängliga.",
+      "agentMultiDegraded": "{subject} når inte sin lokala Docker-daemon. Nodlokala åtgärder är inte tillgängliga.",
+      "lastContact": "Senaste kontakt: {time}.",
+      "viewNode": "Visa nod",
+      "viewAgent": "Visa agent",
+      "connectionLost": "Anslutningen till controllern bröts. Återansluter…",
+      "connectionLostDetail": "cachade data visas · ändringar är inaktiverade",
+      "agentCount": "{count} agent | {count} agenter",
+      "lastContactUnknown": "okänd"
+    },
+    "commandPalette": {
+      "ariaLabel": "Kommandopalett",
+      "searchPlaceholder": "Sök workloads, noder, resurser · eller skriv ett kommando…",
+      "searchAriaLabel": "Sök kommandon",
+      "close": "Stäng kommandopaletten",
+      "destructiveNote": "Destruktiva kommandon öppnar en bekräftelse — de körs aldrig med Enter.",
+      "noMatches": "Inga träffar för ”{query}”",
+      "confirm": "bekräfta",
+      "confirmBadge": "Öppnar en bekräftelse innan det körs",
+      "group": {
+        "goto": "Gå till",
+        "workloads": "Workloads",
+        "containers": "Containrar",
+        "nodes": "Noder",
+        "resources": "Resurser",
+        "actions": "Åtgärder",
+        "events": "Senaste händelser",
+        "maintenance": "Underhåll"
+      },
+      "goto": {
+        "dashboard": "Gå till Översikt",
+        "workloads": "Gå till Workloads",
+        "containers": "Gå till Containrar",
+        "nodes": "Gå till Noder",
+        "resources": "Gå till Resurser",
+        "maintenance": "Gå till Underhåll",
+        "activity": "Gå till Aktivitet",
+        "settings": "Gå till Inställningar"
+      },
+      "view": {
+        "attention": "Visa workloads som kräver uppmärksamhet",
+        "attentionKeywords": "misslyckad misslyckas tjänster workloads inte frisk rollback failed failing unhealthy",
+        "updates": "Visa workloads med tillgängliga uppdateringar",
+        "updatesKeywords": "uppdatering tillgänglig föråldrad tjänster digest uppdatera update outdated refresh",
+        "problems": "Visa problem",
+        "problemsKeywords": "nedsatt saknade repliker inte frisk startar om offline problem översikt degraded unhealthy restarting dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Kör {name} nu",
+        "dryRun": "Testkör {name}",
+        "refreshOpportunity": "Uppdatera digest — {name}",
+        "checkAllImages": "Kontrollera avbildningar igen (alla)",
+        "allAgentsOffline": "Alla agenter är offline — åtgärden är inte tillgänglig"
+      },
+      "action": {
+        "restart": "Starta om {name}",
+        "remove": "Ta bort {name}",
+        "stop": "Stoppa {name}",
+        "logs": "Loggar — {name}",
+        "inspect": "Inspektera — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Förhandsgranska prune för {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — åtgärden är inte tillgänglig",
+        "controllerUnreachable": "Controllern kan inte nås — åtgärder är inte tillgängliga",
+        "notRunning": "Containern körs inte",
+        "alreadyStopped": "Redan stoppad",
+        "updateInFlight": "Uppdatering pågår — vänta tills den är klar",
+        "updatePaused": "Uppdateringen är pausad — återuppta eller återställ tjänsten före omstart",
+        "rollbackPaused": "Rollbacken är pausad — lös den före omstart",
+        "noRunningTask": "Ingen task körs som går att ansluta till"
+      },
+      "footer": {
+        "navigate": "navigera",
+        "select": "välj"
+      },
+      "hint": {
+        "network": "nätverk · {driver}",
+        "volume": "volym · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "avbildning",
+        "imageState": {
+          "current": "aktuell",
+          "update-available": "uppdatering tillgänglig",
+          "major-available": "ny major tillgänglig",
+          "pinned": "låst",
+          "semver-pinned": "semver-låst",
+          "monitor": "övervakning",
+          "auth-failed": "autentisering misslyckades",
+          "forbidden": "åtkomst nekad",
+          "registry-error": "registryfel",
+          "manifest-mismatch": "manifestet stämmer inte",
+          "no-credential": "ingen inloggningsuppgift",
+          "unknown": "okänd",
+          "local-image": "lokal avbildning"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Kortkommandon",
+      "ariaLabel": "Kortkommandon",
+      "closeAriaLabel": "Stäng kortkommandona",
+      "description": {
+        "dashboard": "Gå till Översikt",
+        "workloads": "Gå till Workloads",
+        "containers": "Gå till Containrar",
+        "nodes": "Gå till Noder",
+        "resources": "Gå till Resurser",
+        "maintenance": "Gå till Underhåll",
+        "activity": "Gå till Aktivitet",
+        "settings": "Gå till Inställningar",
+        "toggleSidebar": "Visa eller dölj sidofältet",
+        "openCommandPalette": "Öppna kommandopaletten",
+        "showOverlay": "Visa den här rutan",
+        "focusSearch": "Gå till sökfältet",
+        "nextRow": "Nästa rad",
+        "prevRow": "Föregående rad",
+        "openRow": "Öppna den markerade raden",
+        "expandRow": "Expandera den markerade raden",
+        "clearFocus": "Lämna den markerade raden",
+        "toggleFullScreen": "Visa panelen i helskärm",
+        "logs": "Loggar",
+        "terminal": "Terminal",
+        "inspect": "Inspektera",
+        "restart": "Starta om",
+        "refreshDigest": "Uppdatera digest",
+        "remove": "Ta bort"
+      },
+      "group": {
+        "navigation": "Navigering",
+        "search": "Sök",
+        "list": "Lista",
+        "pane": "Körtidspanel",
+        "actions": "Åtgärder för markerad rad: {entity}"
+      },
+      "entity": {
+        "workload": "workload",
+        "container": "container",
+        "node": "nod",
+        "resource": "resurs"
+      }
+    },
+    "notFound": {
+      "heading": "Sidan hittades inte",
+      "body": "Sidan du letar efter finns inte eller har flyttats.",
+      "cta": "Tillbaka till Översikt"
+    }
+  }
+}

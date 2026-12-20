@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "Online",
+      "degraded": "Nedsatt",
+      "offline": "Offline",
+      "unknown": "Okänd"
+    },
+    "status": {
+      "running": "Körs",
+      "healthy": "Frisk",
+      "complete": "Slutförd",
+      "restarting": "Startar om",
+      "starting": "Startar",
+      "updating": "Uppdaterar",
+      "pending": "Väntar",
+      "paused": "Pausad",
+      "updatePaused": "Uppdatering pausad",
+      "failed": "Misslyckad",
+      "rejected": "Avvisad",
+      "shutdown": "Nedstängd",
+      "exited": "Avslutad",
+      "stopped": "Stoppad",
+      "scaledDown": "Nedskalad till 0",
+      "replaced": "Ersatt"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Avvikande digest",
+        "title": "Digesten som körs skiljer sig från den deklarerade referensen."
+      },
+      "rollback": {
+        "label": "Rollback upptäckt",
+        "title": "En uppdatering återställdes till den föregående specifikationen."
+      },
+      "agentOffline": {
+        "label": "Agent offline",
+        "title": "Nodens agent kan inte nås; statusen kan vara inaktuell."
+      },
+      "orphaned": {
+        "label": "Övergiven container",
+        "title": "Compose-projektet som containern är konfigurerad för deklarerar inte längre dess tjänst."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Aktuell",
+        "title": "Digesten som körs matchar den deklarerade referensen."
+      },
+      "available": {
+        "label": "Uppdatering tillgänglig",
+        "title": "Samma referens, ny digest. Runhold kan tillämpa den."
+      },
+      "majorAvailable": {
+        "label": "Ny major tillgänglig",
+        "title": "En nyare major-version finns — endast information; inför den via IaC.",
+        "range": "{label} — {from} → {to}"
+      },
+      "pinned": {
+        "label": "Låst",
+        "title": "Låst enbart till digest; ingen föränderlig tagg att lösa upp. Uppdatering kan inte tvingas."
+      },
+      "semverPinned": {
+        "label": "Semver-låst",
+        "title": "Taggen är låst till en semver-version; automatisk uppdatering är avstängd av policyn. Uppdatering kan tvingas."
+      },
+      "monitor": {
+        "label": "Endast övervakning",
+        "title": "Policy: observera men uppdatera aldrig."
+      },
+      "authFailed": {
+        "label": "Registryautentisering misslyckades",
+        "title": "Registryt avvisade den konfigurerade inloggningsuppgiften; digestkontrollen hoppades över.",
+        "short": "Autent. misslyckades"
+      },
+      "noCredential": {
+        "label": "Ingen inloggningsuppgift",
+        "title": "Registryt avvisade en anonym begäran och ingen inloggningsuppgift är konfigurerad för det. Lägg till en registries[]-post för den här hosten."
+      },
+      "forbidden": {
+        "label": "Åtkomst nekad",
+        "title": "Registryt nekade åtkomst (403); kontrollera inloggningsuppgifterna eller repositoryts synlighet."
+      },
+      "unknown": {
+        "label": "Okänd",
+        "title": "Det gick inte att läsa digesten som körs, så inget jämfördes; Runhold uppdaterar den inte."
+      },
+      "localImage": {
+        "label": "Lokal avbildning",
+        "title": "Byggd eller inläst lokalt; inget registry har den, så inget kontrolleras eller uppdateras."
+      },
+      "registryError": {
+        "label": "Registryfel",
+        "title": "Registryt returnerade ett fel; digestkontrollen kunde inte slutföras."
+      },
+      "staleTooltip": "{base} Agent offline — digestkontrollen kan vara inaktuell."
+    },
+    "release": {
+      "none": {
+        "label": "Ingen nyare release",
+        "title": "Repositoryt publicerar ingen version som är nyare än taggen som körs."
+      },
+      "patchAvailable": {
+        "label": "Patch tillgänglig",
+        "title": "En nyare patch-version finns — endast information; inför den via IaC."
+      },
+      "minorAvailable": {
+        "label": "Minor tillgänglig",
+        "title": "En nyare minor-version finns — endast information; inför den via IaC."
+      },
+      "majorAvailable": {
+        "label": "Major tillgänglig",
+        "title": "En nyare major-version finns — endast information; inför den via IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Versionsschemat känns inte igen",
+        "title": "Taggen som körs är inte en version som Runhold kan läsa, så inget jämfördes."
+      },
+      "checkFailed": {
+        "label": "Releasekontrollen misslyckades",
+        "title": "Runhold kunde inte lista repositoryts taggar, så det är okänt om en nyare version finns."
+      },
+      "digestPinned": {
+        "label": "Låst till digest",
+        "title": "Referensen anger en digest och ingen tagg, så det finns ingen version att jämföra."
+      },
+      "disabled": {
+        "label": "Releasekontroller avstängda",
+        "title": "Releasekontrollen är avstängd för det här målet av policyn."
+      },
+      "kind": {
+        "patch": "Patch",
+        "minor": "Minor",
+        "major": "Major"
+      },
+      "badgeTitle": "{version} har publicerats uppströms — endast information; inför den i din IaC. Runhold ändrar inte taggen.",
+      "badgeTitleNoVersion": "En nyare {kind}-release har publicerats uppströms — endast information; inför den i din IaC. Runhold ändrar inte taggen."
+    },
+    "stale": {
+      "label": "inaktuell",
+      "noLastSeen": "Data kan vara inaktuella.",
+      "lastSeen": "Senast sedd {relative}"
+    },
+    "decision": {
+      "applied": "Tillämpad",
+      "allowed": "Tillåten",
+      "blocked": "Blockerad",
+      "informational": "Information",
+      "unknown": "Okänd",
+      "skipped": "Överhoppad",
+      "unsafe": "Osäker"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Fristående"
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Inställningar",
+      "sub": "Konfiguration för hela klustret · de flesta operatörer behöver sällan vara här",
+      "subViewer": "Dina utseendeinställningar",
+      "navAriaLabel": "Avsnitt i inställningarna",
+      "sections": {
+        "authentication": "Autentisering",
+        "rbac": "RBAC",
+        "agents": "Agenter",
+        "registries": "Registryn",
+        "notifications": "Aviseringar",
+        "maintenance": "Källa för underhållskonfiguration",
+        "terminal": "Terminalpolicy",
+        "audit": "Granskningsmottagare",
+        "appearance": "Utseende"
+      },
+      "placeholderBody": "Det här avsnittet ingår i inställningarnas struktur enligt specifikationen — en platshållare för den riktiga konfigurationsvyn.",
+      "loadError": "Det gick inte att läsa in serverkonfigurationen."
+    },
+    "authentication": {
+      "desc": "Hur controllern autentiserar inkommande förfrågningar.",
+      "modeLabel": "Autentiseringsläge",
+      "modeHelp": "Anges i controllerns konfigurationsfil. Det finns ingen redigerare i konsolen.",
+      "modes": {
+        "reverse_proxy": "Omvänd proxy (betrodd header)",
+        "local_admin": "Lokal administratör (bcrypt-lösenordsfil)",
+        "api_tokens": "API-token (filer med bearer-token)",
+        "none": "Ingen — utan autentisering (endast för utveckling)"
+      },
+      "headerUser": "Betrodd header",
+      "headerUserHelp": "Den omvända proxyn framför controllern anger det autentiserade användarnamnet i den här headern.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Rolltilldelningar härledda från det konfigurerade autentiseringsläget.",
+      "tableActor": "Aktör / tokennamn",
+      "tableRole": "Roll",
+      "empty": "Inga rolltilldelningar konfigurerade.",
+      "roleAdmin": "Administratör",
+      "roleViewer": "Läsare"
+    },
+    "agents": {
+      "desc": "Registrering och livscykel för nodernas agenter.",
+      "help": "Agenternas {health} visas under {nodes} — den här sidan visar hela beståndet: vilka som är registrerade, med vilken build och kopplade till vilken nod.",
+      "helpHealth": "hälsa",
+      "helpNodes": "Noder",
+      "summary": "{n} registrerad. | {n} registrerade.",
+      "summaryWithTarget": "{n} registrerad · målbuild {version}. | {n} registrerade · målbuild {version}.",
+      "tableHostname": "Värdnamn",
+      "tableNode": "Nod",
+      "tableStatus": "Status",
+      "tableBuild": "Build",
+      "tableError": "Senaste fel",
+      "tableActions": "Åtgärder",
+      "tableEnrolled": "Registrerad",
+      "tableSeen": "Senast sedd",
+      "notBound": "inte kopplad",
+      "versionDiffers": "avviker",
+      "versionDiffersTitle": "Controllerns build är {version}",
+      "revoked": "återkallad",
+      "revokedTitle": "En administratör återkallade agentens inloggningsuppgift. Dess session avslutades och dess token öppnar ingen ny.",
+      "revokedAt": "Återkallad {time}",
+      "unboundCount": "{n} registrerad agent som inte är kopplad till någon nod. | {n} registrerade agenter som inte är kopplade till någon nod.",
+      "unboundWhy": "En agent kan registreras innan den går med i Swarm, eller leva längre än noden den kördes på. I båda fallen har den fortfarande en inloggningsuppgift, så den räknas och listas här i stället för att döljas.",
+      "differingCount": "{n} agent med en annan build än controllern. | {n} agenter med en annan build än controllern.",
+      "differingWhy": "En annan build är inget fel. Runhold uppgraderar inte agenter; en uppgradering är en ändring av driftsättningen som görs utanför Runhold.",
+      "revokedCount": "{n} agent vars inloggningsuppgift har återkallats. | {n} agenter vars inloggningsuppgifter har återkallats.",
+      "revokedWhy": "En återkallad agent behålls så att historiken som hör till den går att läsa. Den kan inte ansluta, och om värdnamnet registreras igen används samma agent och en ny token utfärdas.",
+      "showError": "Visa senaste felet för {hostname}",
+      "hideError": "Dölj senaste felet för {hostname}",
+      "errorHeading": "Senaste fel",
+      "errorWhat": "felmeddelande",
+      "verbatimNote": "Fel återges ordagrant så som agenten tog emot dem — Runhold skriver inte om meddelanden från daemonen eller transporten, eftersom den exakta texten är diagnosen. Att återkalla en agents inloggningsuppgift är en administratörsåtgärd som kräver bekräftelse; om samma värdnamn registreras igen utfärdas en ny token.",
+      "empty": "Inga agenter registrerade ännu.",
+      "revokeAction": "Återkalla inloggningsuppgiften för {hostname}",
+      "revokeButton": "Återkalla",
+      "revokeTitle": "Återkalla agentens inloggningsuppgift?",
+      "revokeDescription": "{hostname} kan inte längre ansluta till den här controllern.",
+      "revokeConfirm": "Återkalla inloggningsuppgift",
+      "revokeNoteSession": "Agentens session avslutas omedelbart och dess token slutar fungera. Loggar, terminaler och nodlokala åtgärder på hosten blir otillgängliga.",
+      "revokeNoteStale": "Det agenten senast rapporterade finns kvar i listan men uppdateras inte längre, så det blir inaktuellt precis som för andra agenter som har försvunnit.",
+      "revokeNoteIacLead": "Inget på hosten ändras.",
+      "revokeNoteIac": "Dess containrar och tjänster fortsätter köra exakt som deklarerat; det enda som dras tillbaka är controllerns förtroende för det den rapporterar.",
+      "revokeNoteReenroll": "Om samma värdnamn registreras igen används den här agenten och en ny token utfärdas, så historiken följer med.",
+      "revokeNoteAudit": "Återkallelsen registreras i granskningsloggen.",
+      "revokeNodeScopedLead": "Gäller noden:",
+      "revokeNodeScoped": "{lead} detta återkallar endast inloggningsuppgiften för {hostname}. Andra noders agenter påverkas inte."
+    },
+    "registries": {
+      "desc": "Privata registryn som Runhold autentiserar mot vid kontroll av digestuppdateringar, konfigurerade i controllerns konfigurationsfil — det finns ingen redigerare i konsolen. Ett registry som inte finns med här kontrolleras anonymt.",
+      "tableHost": "Host",
+      "note": "Inloggningsuppgifter läses från secret-filer eller miljövariabler och visas aldrig. Ett registry som inte fungerar blockerar bara uppdateringskontroller av sina egna avbildningar.",
+      "empty": "Inga privata registryn konfigurerade."
+    },
+    "audit": {
+      "desc": "Varje åtgärd som ändrar något skrivs till granskningsloggen.",
+      "heading": "Granskningslogg",
+      "body": "Alla åtgärder som ändrar något skrivs till granskningsloggen. Hela historiken finns på sidan Aktivitet.",
+      "activityLink": "Gå till Aktivitet"
+    },
+    "notifications": {
+      "desc": "Vart Runhold skickar driftlarm. Kanaler och routning definieras i en fil — det finns ingen redigerare i konsolen.",
+      "emptyHeading": "Konfiguration definierad i fil",
+      "futureNote": "Konfigureras under nyckeln notifications: i controllerns YAML-konfiguration — kanaler för e-post, Webhook, Gotify och Apprise, med deduplicering och routning per jobb."
+    },
+    "maintenance": {
+      "desc": "Var schemalagda underhållsjobb definieras.",
+      "emptyHeading": "Konfiguration definierad i fil"
+    },
+    "terminal": {
+      "desc": "Styr shell-åtkomst till containrar i webbläsaren. Endast administratörer.",
+      "attachNote": "Bara identiteten som startade en session kan ansluta till den; alla administratörer kan se en session här och avsluta den. När den avslutas upphör sessionen och dess shell; själva containern fortsätter köra. Sessionernas innehåll registreras aldrig.",
+      "policyNote": "Sessionspolicyn — shell-kandidater, inaktivitetsgräns, livslängd och gränser — definieras i en fil och läses vid start. Den här sidan visar vad som körs nu.",
+      "empty": "Inga terminalsessioner körs",
+      "emptyBody": "En session som öppnats från en container eller workload finns kvar här tills den avslutas, når tidsgränsen eller nodens agent försvinner.",
+      "tableContainer": "Container",
+      "tableNode": "Nod",
+      "tableOwner": "Ägare",
+      "tableShell": "Shell",
+      "tableState": "Status",
+      "tableStarted": "Startad",
+      "tableLastInput": "Senaste indata",
+      "tableActions": "Åtgärder",
+      "stateStarting": "startar",
+      "stateAttached": "ansluten",
+      "stateDetached": "frånkopplad",
+      "stateEnding": "avslutas",
+      "stateEnded": "avslutad",
+      "endAction": "Avsluta session",
+      "endActionFor": "Avsluta sessionen på {container}",
+      "sessionEnded": "Sessionen avslutades",
+      "adminOnly": "Terminalsessioner är endast för administratörer",
+      "adminOnlyBody": "Att öppna en terminal, se vilka sessioner som körs och avsluta en session kräver administratörsrollen.",
+      "loadError": "Det gick inte att läsa in terminalsessionerna."
+    },
+    "appearance": {
+      "desc": "Personliga visningsinställningar som sparas per webbläsare — de ändrar aldrig klustrets konfiguration.",
+      "theme": {
+        "label": "Tema",
+        "help": "System följer enhetens utseende; Ljust och Mörkt åsidosätter det.",
+        "system": "System",
+        "light": "Ljust",
+        "dark": "Mörkt"
+      },
+      "density": {
+        "label": "Täthet",
+        "help": "Luftig passar de flesta operatörer; Kompakt får in fler rader på skärmen.",
+        "comfortable": "Luftig",
+        "compact": "Kompakt"
+      },
+      "reduceMotion": {
+        "label": "Minska rörelse",
+        "help": "Skimmer och övergångar blir enkla toningar; körtidspanelen visas direkt. Standard är systemets inställning."
+      },
+      "language": {
+        "label": "Språk",
+        "help": "Gränssnittets språk samt datum- och tidsformat sparas i den här webbläsaren."
+      }
+    }
+  }
+}

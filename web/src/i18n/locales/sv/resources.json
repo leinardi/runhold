@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Resurser",
+      "sub": "Nätverk, volymer, configs, secrets och avbildningar · observation och åtgärder på samma ställe",
+      "filterAriaLabel": "Filtrera {tab}",
+      "searchPlaceholder": "Filtrera {tab} efter namn…",
+      "tabsAriaLabel": "Resurstyper",
+      "tabs": {
+        "networks": "Nätverk",
+        "volumes": "Volymer",
+        "configs": "Configs",
+        "secrets": "Secrets",
+        "images": "Avbildningar"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Namn",
+        "driver": "Drivrutin",
+        "scope": "Omfattning",
+        "attachable": "Attachable",
+        "internal": "Internt",
+        "usedBy": "Används av",
+        "safeToRemove": "Säkert att ta bort?",
+        "actions": "Åtgärder"
+      },
+      "volumes": {
+        "name": "Namn",
+        "driver": "Drivrutin",
+        "mountpoint": "Monteringspunkt",
+        "usedBy": "Används av",
+        "lastSeenUsed": "Senast använd",
+        "protected": "Skyddad?",
+        "reclaimCandidate": "Kan frigöras?",
+        "protectedYes": "Skyddad",
+        "reclaimCandidateYes": "kandidat",
+        "actions": "Åtgärder"
+      },
+      "configs": {
+        "name": "Namn",
+        "created": "Skapad",
+        "usedBy": "Används av tjänster",
+        "labels": "Etiketter",
+        "safeToRemove": "Säkert att ta bort?",
+        "actions": "Åtgärder"
+      },
+      "secrets": {
+        "name": "Namn",
+        "created": "Skapad",
+        "usedBy": "Används av tjänster",
+        "labels": "Etiketter",
+        "safeToRemove": "Säkert att ta bort?",
+        "metadataOnly": "Endast metadata — värden i secrets visas aldrig.",
+        "actions": "Åtgärder"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "Söka efter uppdateringar för alla avbildningar igen?",
+        "description": "Runhold frågar varje avbildnings registry efter aktuell digest och release, för varje tjänst och container, precis som den schemalagda kontrollen. Inget av det som körs ändras.",
+        "confirm": "Kontrollera igen"
+      },
+      "col": {
+        "imageRef": "Referens",
+        "registry": "Registry",
+        "updateState": "Uppdateringsstatus",
+        "release": "Release",
+        "size": "Storlek",
+        "failureClass": "Fel",
+        "policySource": "Policykälla",
+        "digests": "Digest (körs / fjärr)",
+        "lastCheckAt": "Senast kontrollerad",
+        "usedBy": "Används av",
+        "actions": "Åtgärder"
+      },
+      "recheck": "Sök efter uppdateringar igen",
+      "recheckTitle": "Sök efter uppdateringar igen",
+      "anonymousLabel": "anon.",
+      "anonymousTooltip": "Upplöst anonymt — ingen inloggningsuppgift är konfigurerad för det här registryt.",
+      "release": {
+        "none": "Aktuell",
+        "patchAvailable": "Patch",
+        "minorAvailable": "Minor",
+        "majorAvailable": "Major",
+        "schemeNotUnderstood": "Inte versionerad",
+        "checkFailed": "Kontroll misslyckades",
+        "digestPinned": "Låst till digest",
+        "disabled": "Kontroll avstängd"
+      },
+      "lastCheckFailed": "misslyckades {time}",
+      "notChecked": "inte kontrollerad",
+      "multiArchTitle": "{what} bakom den här referensen",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} plattform | {n} plattformar",
+        "digests": "{n} digest | {n} digests",
+        "nodes": "{n} nod | {n} noder"
+      },
+      "failure": {
+        "auth": "Autentiseringsfel",
+        "forbidden": "Åtkomst nekad",
+        "not_found": "Hittades inte",
+        "rate_limited": "För många förfrågningar",
+        "tls": "TLS-fel",
+        "manifest_mismatch": "Manifestet stämmer inte",
+        "transport": "Kan inte nås",
+        "no_credential": "Ingen inloggningsuppgift"
+      },
+      "indexDigest": "index",
+      "platform": "Plattform",
+      "platforms": "Plattformar",
+      "digest": "Digest",
+      "node": "Nod",
+      "recheckPinnedTitle": "Sök efter uppdateringar igen — policyn hoppar över den här taggen; en kontroll visar ändå vad den löses upp till",
+      "recheckRunning": "Kontrollerar registryt…",
+      "recheckRunningLabel": "Kontrollerar registryt",
+      "recheckDone": "Kontrollen är klar",
+      "checking": "kontrollerar…",
+      "monitorOnly": "Kontroller är endast övervakning — en ny kontroll läser registryt och ändrar aldrig det som körs.",
+      "runningDigestTitle": "Digest som körs — {digest}",
+      "remoteSame": "samma",
+      "remoteSameTitle": "Registryt löser upp till den digest som redan körs.",
+      "remoteDiffTitle": "Registryt löser upp referensen till en annan digest — en uppdatering skulle byta till den.",
+      "remoteUncomparedTitle": "Registryt löser upp referensen till den här digesten. Det gick inte att läsa digesten som körs, så inget jämfördes.",
+      "remoteNoneTitle": "Inget svar — {reason}",
+      "remoteNotResolved": "Inte upplöst",
+      "checkFailedChip": "Kontroll misslyckades",
+      "policySource": {
+        "label": "etikett",
+        "inferred": "härledd",
+        "config": "konfiguration",
+        "default": "standard"
+      }
+    },
+    "action": {
+      "inspect": "Inspektera",
+      "remove": "Ta bort",
+      "showConsumers": "Visa konsumenter",
+      "removeNotYetAvailable": "Borttagning är inte tillgänglig för den här resursen",
+      "removeBlockedInUse": "Används — borttagning blockerad",
+      "removeBlockedUnknown": "Okända konsumenter — borttagning blockerad",
+      "removeBlockedInUseNamed": "Används av {names} — borttagning blockerad"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Inga nätverk matchar filtret.",
+        "none": "Inga nätverk rapporterade."
+      },
+      "volumes": {
+        "noMatch": "Inga volymer matchar filtret.",
+        "none": "Inga volymer rapporterade."
+      },
+      "configs": {
+        "noMatch": "Inga configs matchar filtret.",
+        "none": "Inga configs rapporterade."
+      },
+      "secrets": {
+        "noMatch": "Inga secrets matchar filtret.",
+        "none": "Inga secrets rapporterade."
+      },
+      "clearFilters": "Rensa filter",
+      "noMatch": "Inga objekt matchar filtret.",
+      "images": {
+        "heading": "Inga bevakade avbildningar ännu.",
+        "body": "Avbildningar visas här när tjänster eller containrar har upptäckts och avbildningskontroller har körts."
+      }
+    },
+    "safety": {
+      "safe": "Säkert att ta bort",
+      "inUse": "Används",
+      "unknown": "Okänt",
+      "notRemovable": "Kan inte tas bort",
+      "unknownFallback": "Konsumentinventariet är ofullständigt för den här resursen",
+      "filterChip": "Säkert att ta bort"
+    },
+    "consumers": {
+      "typeContainer": "container",
+      "typeService": "tjänst",
+      "typeComposeProject": "Compose-projekt",
+      "andMore": "{names} och {count} till | {names} och {count} till"
+    },
+    "removal": {
+      "title": "Ta bort {kind} ”{name}”?",
+      "description": "Att ta bort {kind} ”{name}” kan inte ångras från Runhold.",
+      "confirm": "Ta bort",
+      "accepted": "Borttagningen av {name} har tagits emot.",
+      "failed": "Borttagningen kunde inte slutföras.",
+      "kind": {
+        "network": "nätverket",
+        "volume": "volymen",
+        "config": "configen",
+        "secret": "secreten"
+      },
+      "happens": {
+        "removed": "Docker raderar {kind} ”{name}”.",
+        "volumeData": "Alla data i volymen förstörs tillsammans med den.",
+        "mayRecreate": "Om en driftsättning deklarerar resursen kan nästa driftsättning återskapa den."
+      },
+      "blocked": {
+        "inUse": "Används fortfarande av konsumenterna ovan — ta bort eller koppla från dem först."
+      },
+      "usedByUnknown": "okänt — uppgifterna om konsumenter är ofullständiga",
+      "noConsumers": "inga aktiva konsumenter"
+    },
+    "actionsForAriaLabel": "Åtgärder för {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Flikar i resurspanelen",
+        "consumers": "Konsumenter",
+        "inspect": "Inspektera"
+      },
+      "kind": {
+        "network": "Nätverk",
+        "volume": "Volym",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Avbildning"
+      },
+      "consumers": {
+        "heading": "{count} konsument använder resursen ({kind}) | {count} konsumenter använder resursen ({kind})",
+        "emptyTitle": "Inga konsumenter.",
+        "emptyBody": "Ingen workload deklarerar {name}. Att ta bort resursen påverkar inget som körs.",
+        "footer": "Härlett från workloadernas deklarerade specifikationer — borttagning är blockerad så länge det finns någon konsument.",
+        "imageFooter": "Tjänsterna och containrarna som använder referensen, en post per workload. Runhold tar inte bort avbildningar från den här vyn.",
+        "openWorkload": "Öppna {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Endast metadata — Docker returnerar aldrig värdet i en secret, så här finns inget som kan läcka.",
+        "imageNote": "Runholds egen uppgift om referensen. Docker har ingen inspect för avbildningar som gäller hela klustret, så detta är inte ett dokument från daemonen.",
+        "error": "Det gick inte att läsa objektet från dess nod."
+      }
+    }
+  }
+}
