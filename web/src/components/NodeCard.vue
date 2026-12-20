@@ -109,7 +109,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           >{{ t('nodes.card.leader') }}</span>
         </div>
         <div class="faint mono sub">
-          {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role }}
+          {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role === 'manager' ? t('nodes.card.role.manager') : t('nodes.card.role.worker') }}
         </div>
       </div>
       <AgentPill

@@ -35,7 +35,7 @@ import {
 import type { Container } from '@/api/containers'
 import type { ContainerActionStates } from '@/composables/useContainerDetailActions'
 import { containerStatus } from '@/lib/containerStatus'
-import { ownerType } from '@/components/detail/ownerType'
+import { ownerLabel, ownerType } from '@/components/detail/ownerType'
 import { useToast } from '@/composables/useToast'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
@@ -122,7 +122,7 @@ function handleIdCopied() {
       <div class="dh-main">
         <h1 class="mono ctr-title">
           {{ container.name }}
-          <span class="typechip lg">{{ owner }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
+          <span class="typechip lg">{{ ownerLabel(t, owner) }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
         </h1>
         <div class="wl-substatus">
           <StatusBadge :status="containerStatus(container)" />

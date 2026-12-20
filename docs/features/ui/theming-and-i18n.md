@@ -106,6 +106,28 @@ Frontend code must still wrap every user-visible string in the project's i18n he
   (`web/src/lib/dateFormat.ts`); the timezone stays the viewer's own. An ESLint rule refuses
   `toLocale*String` with no locale, or an empty list, in production code.
 - Pluralisation and gender are handled by the helper; do not concatenate strings.
+- Two checks refuse English written in the code. ESLint's `no-raw-text` covers literal text in a
+  template, between tags and in the text attributes and props that `web/src/test/textAttributes.ts`
+  lists. The `hardcodedText` test covers scripts and the expressions inside templates. Neither can
+  tell a lower-case word alone in a script from a Docker or API key, so a new one is looked for in
+  the demo in another language.
+
+### Dates typed into a picker
+
+A date field shows a date as the UI's language writes it ("Mar 5, 2026", "5 mar 2026"), and reads
+back exactly that. It also reads:
+
+- `YYYY-MM-DD`, in every language;
+- a month written by its full name, or by enough of it to be told from the others;
+- numbers alone, only in the order of the language: month first in English, day first in Italian,
+  year first in Chinese and Swedish. Another order is refused, not guessed at.
+
+The calendar's month and weekday names follow the language too. The value a picker hands on is the
+same in every language.
+
+When the language changes while a field holds a date, the date is written again in the new language.
+Text typed and not yet committed stays as typed, with its error if it has one, and is read by the
+language it was typed in. The change itself commits nothing.
 
 ### What does **not** need wrapping
 
@@ -113,6 +135,10 @@ Frontend code must still wrap every user-visible string in the project's i18n he
   IDs, node labels).
 - Code blocks and `<pre>` content.
 - Developer-only debug surfaces.
+- Values Docker or the API defines and shows as they are: health and rollout states, network and
+  volume drivers, audit action names.
+- Text the controller writes and sends without a code, such as a problem's detail. It stays in
+  English.
 
 ---
 

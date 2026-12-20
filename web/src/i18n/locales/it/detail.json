@@ -51,6 +51,7 @@
     },
     "actions": {
       "more": "Altre azioni"
-    }
+    },
+    "copyDefaultWhat": "ID"
   }
 }

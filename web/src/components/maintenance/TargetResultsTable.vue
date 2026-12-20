@@ -54,7 +54,7 @@ function nodesOf(row: TargetResult): string[] {
 }
 
 function detailText(row: TargetResult): string {
-  return row.prune ? formatPruneResultDetail(row.prune) : (row.detail ?? '—')
+  return row.prune ? formatPruneResultDetail(t, row.prune) : (row.detail ?? '—')
 }
 </script>
 

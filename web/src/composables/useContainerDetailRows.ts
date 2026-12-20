@@ -23,7 +23,7 @@ import type { Agent } from '@/api/agents'
 import type { Container } from '@/api/containers'
 import type { Node } from '@/api/nodes'
 import type { Task } from '@/api/tasks'
-import { ownerType } from '@/components/detail/ownerType'
+import { ownerLabel, ownerType } from '@/components/detail/ownerType'
 import type { useContainerInspectFacts } from '@/composables/useContainerInspectFacts'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 
@@ -65,7 +65,7 @@ export function useContainerDetailRows(input: {
 
   // fallow-ignore-next-line complexity
   const ownershipRows = computed((): KVRow[] => {
-    const rows: KVRow[] = [{ k: t('containers.detail.fields.owner'), v: owner.value }]
+    const rows: KVRow[] = [{ k: t('containers.detail.fields.owner'), v: ownerLabel(t, owner.value) }]
     const task = input.swarmTask.value
     const cont = input.container.value
     if (input.hasParentWorkload.value) rows.push({ k: t('containers.detail.fields.parentWorkload'), slot: 'parentWorkload' })

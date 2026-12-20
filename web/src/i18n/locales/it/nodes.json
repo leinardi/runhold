@@ -59,6 +59,10 @@
         "prune": "Prune",
         "pruneTitle": "Prune",
         "pruneDisabledTitle": "Agent offline — prune disabilitato"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
       }
     },
     "detail": {

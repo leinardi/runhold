@@ -47,6 +47,7 @@ import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemov
 import { useSession } from '@/composables/useSession'
 import { useDeepLinkActions } from '@/composables/useDeepLinkActions'
 import CheckAllImagesDialog from '@/components/resources/CheckAllImagesDialog.vue'
+import { matchesPolicySource } from '@/lib/policySource'
 import { sortResourceRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import {
@@ -238,7 +239,8 @@ const failedCount = computed(() => images.value.filter((img) => !!img.failureCla
 
 const filteredImages = computed(() =>
   images.value.filter(
-    (img) => (!failedOnly.value || !!img.failureClass) && matchesSearch(img, IMAGES.searchFields, ql.value),
+    (img) => (!failedOnly.value || !!img.failureClass)
+      && (matchesSearch(img, IMAGES.searchFields, ql.value) || matchesPolicySource(t, img.policySource, ql.value)),
   ),
 )
 

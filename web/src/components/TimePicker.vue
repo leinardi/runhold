@@ -59,7 +59,7 @@ const emit = defineEmits<{
   change: [value: TimeValue | null, formatted: string]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const inputId = useId()
 const popoverId = useId()
 
@@ -87,6 +87,7 @@ const { text, parseError, show, parseTyped } = useParsedInput({
   source: () => selected.value,
   format: (value) => formatTime(value, props.format, props.showSeconds),
   parse: parseTime,
+  locale: () => locale.value,
   onEmpty: () => commit(null),
   onParsed: (parsed) => commit({ h: parsed.h, m: parsed.m, s: props.showSeconds ? parsed.s ?? 0 : 0 }),
 })

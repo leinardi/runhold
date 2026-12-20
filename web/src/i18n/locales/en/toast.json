@@ -53,6 +53,10 @@
     "terminalSessionEnded": "Terminal session end requested",
     "terminalSessionEndFailed": "Could not end the terminal session",
     "agentRevoked": "Revoked the credential of {hostname}",
-    "agentRevokeFailed": "Could not revoke the agent's credential"
+    "agentRevokeFailed": "Could not revoke the agent's credential",
+    "registryAuthFailed": "Registry auth failed for {name}",
+    "registryAuthFailedUnnamed": "Registry auth failed for registry",
+    "regionAriaLabel": "Notifications",
+    "closeAriaLabel": "Close toast"
   }
 }

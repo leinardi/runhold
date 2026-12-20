@@ -203,6 +203,28 @@
       "footer": {
         "navigate": "navigate",
         "select": "select"
+      },
+      "hint": {
+        "network": "network · {driver}",
+        "volume": "volume · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "image",
+        "imageState": {
+          "current": "current",
+          "update-available": "update-available",
+          "major-available": "major-available",
+          "pinned": "pinned",
+          "semver-pinned": "semver-pinned",
+          "monitor": "monitor",
+          "auth-failed": "auth-failed",
+          "forbidden": "forbidden",
+          "registry-error": "registry-error",
+          "manifest-mismatch": "manifest-mismatch",
+          "no-credential": "no-credential",
+          "unknown": "unknown",
+          "local-image": "local-image"
+        }
       }
     },
     "shortcuts": {

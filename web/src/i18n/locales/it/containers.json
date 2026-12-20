@@ -237,7 +237,8 @@
           "body": "Il controller non ha restituito questo container. Potrebbe esistere ancora; riprova tra poco."
         },
         "cta": "Torna ai container"
-      }
+      },
+      "cores": "{n} core"
     },
     "dialog": {
       "restart": {

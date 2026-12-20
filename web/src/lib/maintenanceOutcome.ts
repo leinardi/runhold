@@ -19,6 +19,7 @@
 
 import type { Job, JobTargetNode, MaintenanceRun, TargetResult } from '@/api/maintenance'
 import { elapsedClock } from '@/lib/duration'
+import type { Translate } from '@/lib/translate'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
 // icon+label always, never color alone (docs/features/ui/maintenance.md).
@@ -68,11 +69,11 @@ export function wouldLabelKey(result: TargetResult['result']): string | undefine
   return undefined
 }
 
-export function triggerLabel(run: Pick<MaintenanceRun, 'trigger' | 'actor'>): string {
+export function triggerLabel(t: Translate, run: Pick<MaintenanceRun, 'trigger' | 'actor'>): string {
   switch (run.trigger) {
-    case 'schedule': return 'Scheduled'
-    case 'api_token': return `API token · ${run.actor}`
-    case 'manual': return `Manual · ${run.actor}`
+    case 'schedule': return t('maintenance.trigger.schedule')
+    case 'api_token': return t('maintenance.trigger.apiToken', { actor: run.actor })
+    case 'manual': return t('maintenance.trigger.manual', { actor: run.actor })
   }
 }
 
@@ -84,33 +85,43 @@ export function durationLabel(run: Pick<MaintenanceRun, 'startedAt' | 'endedAt'>
   return elapsedClock(ms)
 }
 
-function changedVerb(run: Pick<MaintenanceRun, 'jobType' | 'dryRun'>): string {
-  if (run.jobType === 'prune') return run.dryRun ? 'would prune' : 'pruned'
-  return run.dryRun ? 'would refresh' : 'refreshed'
+// One whole message per count and verb, so each language agrees the two its own way.
+function changedCount(t: Translate, run: Pick<MaintenanceRun, 'jobType' | 'dryRun'>, n: number): string {
+  if (run.jobType === 'prune') {
+    return run.dryRun ? t('maintenance.counts.wouldPrune', { n }, n) : t('maintenance.counts.pruned', { n }, n)
+  }
+  return run.dryRun ? t('maintenance.counts.wouldRefresh', { n }, n) : t('maintenance.counts.refreshed', { n }, n)
 }
 
-export function runSummaryLine(run: MaintenanceRun): string | null {
+function failedCount(t: Translate, n: number): string {
+  return t('maintenance.counts.failed', { n }, n)
+}
+
+function skippedCount(t: Translate, n: number): string {
+  return t('maintenance.counts.skipped', { n }, n)
+}
+
+export function runSummaryLine(t: Translate, run: MaintenanceRun): string | null {
   const summary = run.summary
   if (!summary) return null
-  const verb = changedVerb(run)
   const parts: string[] = []
-  if (summary.updated > 0) parts.push(`${summary.updated} ${verb}`)
-  if (summary.failed > 0) parts.push(`${summary.failed} failed`)
-  if (summary.skipped > 0 && parts.length === 0) parts.push(`${summary.skipped} skipped`)
+  if (summary.updated > 0) parts.push(changedCount(t, run, summary.updated))
+  if (summary.failed > 0) parts.push(failedCount(t, summary.failed))
+  if (summary.skipped > 0 && parts.length === 0) parts.push(skippedCount(t, summary.skipped))
   return parts.length ? parts.join(' · ') : null
 }
 
 // Every count a run report carries, zeros included (maintenance.md §10.7): Run history is the
 // record of runs, where runSummaryLine is the at-a-glance line of a list. An up-to-date target is
 // a skipped one, so the counts add up to what was checked.
-export function runCountsLine(run: MaintenanceRun): string | null {
+export function runCountsLine(t: Translate, run: MaintenanceRun): string | null {
   const summary = run.summary
   if (!summary) return null
   return [
-    `${summary.scanned} checked`,
-    `${summary.updated} ${changedVerb(run)}`,
-    `${summary.skipped} skipped`,
-    `${summary.failed} failed`,
+    t('maintenance.counts.checked', { n: summary.scanned }, summary.scanned),
+    changedCount(t, run, summary.updated),
+    skippedCount(t, summary.skipped),
+    failedCount(t, summary.failed),
   ].join(' · ')
 }
 

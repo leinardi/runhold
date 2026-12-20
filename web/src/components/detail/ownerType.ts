@@ -18,6 +18,7 @@
  */
 
 import type { Container } from '@/api/containers'
+import type { Translate } from '@/lib/translate'
 
 export type OwnerType = 'Swarm' | 'Compose' | 'Standalone'
 
@@ -36,4 +37,13 @@ export function ownerType(c: Container): OwnerType {
   if (c.serviceId) return 'Swarm'
   if (c.composeProject && c.composeService) return 'Compose'
   return 'Standalone'
+}
+
+/** What created a container, as the console names it. */
+export function ownerLabel(t: Translate, owner: OwnerType): string {
+  switch (owner) {
+    case 'Swarm': return t('badges.workloadType.swarm')
+    case 'Compose': return t('badges.workloadType.compose')
+    case 'Standalone': return t('badges.workloadType.standalone')
+  }
 }

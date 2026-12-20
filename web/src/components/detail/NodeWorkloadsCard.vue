@@ -134,7 +134,7 @@ function qualifiedName(workload: Workload): string {
             @keydown.space.prevent="emit('openWorkload', workload.id)"
           >
             <td
-              data-label="Workload"
+              :data-label="t('nodes.detail.tableHeaders.workload')"
               class="table-strong"
             >
               <!-- A Compose service's name is only unique in its project (QA-93): the project leads,
@@ -148,7 +148,7 @@ function qualifiedName(workload: Workload): string {
               >/</span></span>{{ workload.name }}
             </td>
             <td
-              data-label="Image"
+              :data-label="t('nodes.detail.tableHeaders.image')"
               class="img"
             >
               {{ imageLabel(workload) }}
@@ -157,7 +157,7 @@ function qualifiedName(workload: Workload): string {
                 class="platform-sub faint"
               >{{ platformOf(workload.imageRef) }}</span>
             </td>
-            <td data-label="State">
+            <td :data-label="t('nodes.detail.tableHeaders.state')">
               <span class="state-cell">
                 <StatusBadge :status="workloadBadgeStatus(workload)" />
                 <StaleMarker
@@ -168,7 +168,7 @@ function qualifiedName(workload: Workload): string {
               </span>
             </td>
             <td
-              data-label="Replicas"
+              :data-label="t('nodes.detail.tableHeaders.replicas')"
               class="num"
             >
               {{ workload.replicasRunning ?? 0 }} / {{ workload.replicasDesired ?? 0 }}

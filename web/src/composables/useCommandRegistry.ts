@@ -23,11 +23,6 @@ import { useI18n } from 'vue-i18n'
 import {
   Box,
   Server,
-  Layers,
-  Network,
-  HardDrive,
-  FileCog,
-  KeyRound,
   GitCompare,
   ScanSearch,
   Trash2,
@@ -40,12 +35,13 @@ import { containerKeys, listContainers, type Container } from '@/api/containers'
 import { nodeKeys, listNodes, type Node } from '@/api/nodes'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
-import { imageKeys, listImages, type Image } from '@/api/images'
+import { imageKeys, listImages } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable, jobNeedsConfirm } from '@/lib/maintenanceOutcome'
 import { navigationCandidates } from './commandNavigation'
 import { swarmWorkloadCandidate, useCommandWorkloads } from './commandWorkloads'
+import { configCandidate, imageCandidate, networkCandidate, secretCandidate, volumeCandidate } from './commandResources'
 import { checkAllImagesCandidate, refreshOpportunityCandidates } from './commandImages'
 import { isAgentUnreachable } from './useAgentReachability'
 import { containerStatus, hasContainerEnded, isLiveContainer } from '@/lib/containerStatus'
@@ -60,6 +56,7 @@ import {
   type ContainerActionCtx,
   type NodeActionCtx,
 } from '@/actions/actionDefs'
+import type { Translate } from '@/lib/translate'
 import { useSession } from './useSession'
 
 export type CommandGroup =
@@ -84,8 +81,6 @@ export interface CommandCandidate {
   danger?: boolean
   blockedReason?: string
 }
-
-export type Translate = (key: string, params?: Record<string, unknown>) => string
 
 const RECENT_EVENTS_LIMIT = 10
 
@@ -120,62 +115,6 @@ function nodeCandidate(n: { nodeId: string; hostname: string; addr?: string | nu
     keywords: [n.role, n.availability, n.status].filter(truthy),
     icon: Server,
     route: `/nodes/${n.nodeId}`,
-  }
-}
-
-function networkCandidate(net: { networkId: string; name: string; driver: string }): CommandCandidate {
-  return {
-    id: `network-${net.networkId}`,
-    group: 'resources',
-    label: net.name,
-    hint: `network · ${net.driver}`,
-    icon: Network,
-    route: `/resources/networks?q=${encodeURIComponent(net.name)}`,
-  }
-}
-
-function volumeCandidate(vol: { volumeName: string; driver: string }): CommandCandidate {
-  return {
-    id: `volume-${vol.volumeName}`,
-    group: 'resources',
-    label: vol.volumeName,
-    hint: `volume · ${vol.driver}`,
-    icon: HardDrive,
-    route: `/resources/volumes?q=${encodeURIComponent(vol.volumeName)}`,
-  }
-}
-
-function configCandidate(cfg: { configId: string; name: string }): CommandCandidate {
-  return {
-    id: `config-${cfg.configId}`,
-    group: 'resources',
-    label: cfg.name,
-    hint: 'config',
-    icon: FileCog,
-    route: `/resources/configs?q=${encodeURIComponent(cfg.name)}`,
-  }
-}
-
-function secretCandidate(sec: { secretId: string; name: string }): CommandCandidate {
-  return {
-    id: `secret-${sec.secretId}`,
-    group: 'resources',
-    label: sec.name,
-    hint: 'secret',
-    icon: KeyRound,
-    route: `/resources/secrets?q=${encodeURIComponent(sec.name)}`,
-  }
-}
-
-function imageCandidate(img: Image): CommandCandidate {
-  return {
-    id: `image-${img.imageRef}`,
-    group: 'resources',
-    label: img.imageRef,
-    hint: img.updateState ?? 'image',
-    keywords: [img.runningDigest, img.remoteDigest, img.registry, img.repository].filter(truthy),
-    icon: Layers,
-    route: `/resources/images?q=${encodeURIComponent(img.imageRef)}`,
   }
 }
 
@@ -348,11 +287,11 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
   const nodeCandidates = computed<CommandCandidate[]>(() => (nodesData.value ?? []).map(nodeCandidate))
 
   const resourceCandidates = computed<CommandCandidate[]>(() => [
-    ...itemsOrEmpty(networksData.value).map(networkCandidate),
-    ...itemsOrEmpty(volumesData.value).map(volumeCandidate),
-    ...itemsOrEmpty(configsData.value).map(configCandidate),
-    ...itemsOrEmpty(secretsData.value).map(secretCandidate),
-    ...itemsOrEmpty(imagesData.value).map(imageCandidate),
+    ...itemsOrEmpty(networksData.value).map(network => networkCandidate(network, t)),
+    ...itemsOrEmpty(volumesData.value).map(volume => volumeCandidate(volume, t)),
+    ...itemsOrEmpty(configsData.value).map(config => configCandidate(config, t)),
+    ...itemsOrEmpty(secretsData.value).map(secret => secretCandidate(secret, t)),
+    ...itemsOrEmpty(imagesData.value).map(image => imageCandidate(image, t)),
   ])
 
   const eventCandidates = computed<CommandCandidate[]>(() => (auditData.value?.events ?? []).map(eventCandidate))

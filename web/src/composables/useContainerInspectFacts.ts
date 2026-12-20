@@ -18,6 +18,7 @@
  */
 
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { agentReadKeys } from '@/api/agentReads'
 import { inspectContainer } from '@/api/containers'
@@ -47,6 +48,7 @@ export function useContainerInspectFacts(
   containerId: MaybeRefOrGetter<string>,
   serviceId: MaybeRefOrGetter<string | null | undefined> = null,
 ) {
+  const { t } = useI18n()
   const id = computed(() => toValue(containerId))
   const parentServiceId = computed(() => toValue(serviceId) ?? '')
 
@@ -93,7 +95,7 @@ export function useContainerInspectFacts(
   const cpuLimit = computed(() => {
     const cores = inspectCpuLimit(inspect.value)
 
-    return cores === null ? null : `${cores.toFixed(2)} cores`
+    return cores === null ? null : t('containers.detail.cores', { n: cores.toFixed(2) })
   })
 
   // Docker writes 0 for "not set"; only a positive figure is one somebody declared.
@@ -109,7 +111,7 @@ export function useContainerInspectFacts(
   const cpuReservation = computed(() => {
     const cores = parentServiceId.value ? serviceCpuReservation(serviceInspect.value) : null
 
-    return cores === null ? null : `${cores.toFixed(2)} cores`
+    return cores === null ? null : t('containers.detail.cores', { n: cores.toFixed(2) })
   })
 
   return {

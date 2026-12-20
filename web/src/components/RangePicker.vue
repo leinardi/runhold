@@ -27,6 +27,7 @@ import DatePicker from '@/components/DatePicker.vue'
 import TimePicker from '@/components/TimePicker.vue'
 import {
   formatDate,
+  formatDayTime,
   humanDuration,
   resolvePreset,
   timeOf,
@@ -81,11 +82,11 @@ const emit = defineEmits<{
   change: [value: DateRangeValue | null, presetKey: string | null]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const triggerId = useId()
 const popoverId = useId()
 
-const resolvedPresets = computed(() => props.presets.map(resolvePreset))
+const resolvedPresets = computed(() => props.presets.map(preset => resolvePreset(t, preset)))
 const seedPreset = computed(() => props.defaultPreset ? resolvedPresets.value.find((preset) => preset.key === props.defaultPreset) : undefined)
 const committed = ref<DateRangeValue | null>(normalizeRange(props.modelValue) ?? seedPreset.value?.getRange() ?? null)
 const committedPreset = ref<string | null>(seedPreset.value?.key ?? null)
@@ -124,13 +125,13 @@ const triggerLabel = computed(() => {
     if (preset) return preset.label
   }
   if (!committed.value?.from || !committed.value.to) return null
-  const format = props.mode === 'date' ? 'MMM D, YYYY' : 'MMM D, HH:mm'
-  return `${formatDate(committed.value.from, format)} -> ${formatDate(committed.value.to, format)}`
+  const format = props.mode === 'date' ? formatDate : formatDayTime
+  return `${format(committed.value.from, locale.value)} -> ${format(committed.value.to, locale.value)}`
 })
 const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.range.placeholder'))
 const durationLabel = computed(() => {
   if (!validation.value.ok || !draft.value.from || !draft.value.to) return ''
-  return humanDuration(draft.value.to.getTime() - draft.value.from.getTime())
+  return humanDuration(t, draft.value.to.getTime() - draft.value.from.getTime())
 })
 
 function normalizeRange(value: DateRangeValue | null | undefined): DateRangeValue | null {

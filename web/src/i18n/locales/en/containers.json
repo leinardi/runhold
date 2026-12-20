@@ -237,7 +237,8 @@
           "body": "The controller did not return this container just now. It may still exist; try again shortly."
         },
         "cta": "Back to Containers"
-      }
+      },
+      "cores": "{n} cores"
     },
     "dialog": {
       "restart": {

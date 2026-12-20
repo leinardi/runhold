@@ -333,6 +333,17 @@
       "rollout": {
         "rollingOut": "Rolling out",
         "rollingBack": "Rolling back"
+      },
+      "serviceMode": {
+        "global": "Global",
+        "job": "Job (run-to-completion)",
+        "replicated": "Replicated"
+      },
+      "policySource": {
+        "label": "Label",
+        "inferred": "Inferred",
+        "config": "Config",
+        "default": "Default"
       }
     },
     "instances": {
@@ -425,6 +436,13 @@
         "failed": "The refresh did not happen; the workload is unchanged.",
         "partial": "Some instances came back on the new digest and some did not.",
         "timeout": "Runhold could not establish what happened. The next inventory cycle shows the real state."
+      },
+      "outcomeLabel": {
+        "applied": "applied",
+        "skipped": "skipped",
+        "failed": "failed",
+        "partial": "partial",
+        "timeout": "timeout"
       }
     }
   }

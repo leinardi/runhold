@@ -231,7 +231,7 @@ function openJob(jobName: string) {
                 :data-label="t('maintenance.page.tableHeaders.detail')"
                 class="subtle"
               >
-                {{ runSummaryLine(run) ?? '—' }}
+                {{ runSummaryLine(t, run) ?? '—' }}
               </td>
               <td
                 :data-label="t('maintenance.page.tableHeaders.duration')"

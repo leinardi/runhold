@@ -333,6 +333,17 @@
       "rollout": {
         "rollingOut": "Aggiornamento in corso",
         "rollingBack": "Rollback in corso"
+      },
+      "serviceMode": {
+        "global": "Globale",
+        "job": "Job (fino al completamento)",
+        "replicated": "Replicato"
+      },
+      "policySource": {
+        "label": "Etichetta",
+        "inferred": "Dedotta",
+        "config": "Configurazione",
+        "default": "Predefinita"
       }
     },
     "instances": {
@@ -425,6 +436,13 @@
         "failed": "L'aggiornamento non è avvenuto; il workload è invariato.",
         "partial": "Alcune istanze sono ripartite con il nuovo digest e altre no.",
         "timeout": "Runhold non è riuscito a stabilire cosa sia successo. Il prossimo ciclo di inventario mostrerà lo stato reale."
+      },
+      "outcomeLabel": {
+        "applied": "applicato",
+        "skipped": "saltato",
+        "failed": "non riuscito",
+        "partial": "parziale",
+        "timeout": "tempo scaduto"
       }
     }
   }

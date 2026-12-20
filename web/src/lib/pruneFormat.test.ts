@@ -20,6 +20,7 @@
 import { describe, it, expect } from 'vitest'
 import { formatBytes, aggregatePruneResult, formatPruneResultDetail } from './pruneFormat'
 import type { TargetResult } from '@/api/maintenance'
+import { appT, inLocale } from '@/test/i18n'
 
 describe('formatBytes', () => {
   it('renders sub-1000 counts as bytes', () => {
@@ -49,14 +50,24 @@ describe('aggregatePruneResult', () => {
 })
 
 describe('formatPruneResultDetail', () => {
-  it('joins per-category counts and sizes, short-labeled like the backend', () => {
-    expect(formatPruneResultDetail({
+  it('joins per-category counts and sizes, short-labeled', () => {
+    expect(formatPruneResultDetail(appT, {
       containers: { count: 3, spaceReclaimed: 400_000_000 },
       images: { count: 5, spaceReclaimed: 4_700_000_000, protectedSkipped: 2 },
     })).toBe('containers: 3 (400.0 MB); images: 5 (4.7 GB), 2 protected skipped')
   })
 
   it('reports nothing to prune when the result is empty', () => {
-    expect(formatPruneResultDetail(undefined)).toBe('nothing to prune')
+    expect(formatPruneResultDetail(appT, undefined)).toBe('nothing to prune')
+  })
+
+  it('is worded in the language of the console', () => {
+    inLocale('it', () => {
+      expect(formatPruneResultDetail(appT, {
+        networks: { count: 2, spaceReclaimed: 0, protectedSkipped: 1 },
+        volumes: { count: 1, spaceReclaimed: 400 },
+      })).toBe('reti: 2 (0 B), 1 protetto saltato; volumi: 1 (400 B)')
+      expect(formatPruneResultDetail(appT, undefined)).toBe('niente da eliminare')
+    })
   })
 })

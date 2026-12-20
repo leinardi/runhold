@@ -126,7 +126,13 @@
       "remoteUncomparedTitle": "Registry resolves this reference to this digest. The running digest could not be read, so nothing was compared.",
       "remoteNoneTitle": "No answer — {reason}",
       "remoteNotResolved": "Not resolved",
-      "checkFailedChip": "Check failed"
+      "checkFailedChip": "Check failed",
+      "policySource": {
+        "label": "label",
+        "inferred": "inferred",
+        "config": "config",
+        "default": "default"
+      }
     },
     "action": {
       "inspect": "Inspect",

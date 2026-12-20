@@ -17,5 +17,6 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+export * from './dateText'
 export * from './pickers-date'
 export * from './pickers-time'

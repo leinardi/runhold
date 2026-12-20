@@ -18,9 +18,23 @@
  */
 
 import { createI18n } from 'vue-i18n'
-import { datetimeFormats } from '@/i18n'
+import { datetimeFormats, i18n } from '@/i18n'
 import { enMessages as en } from '@/i18n/locales/en'
 import type { MessageSchema } from '@/i18n/schema'
+import type { Translate } from '@/lib/translate'
+
+/** The app's own translator, for the modules that are handed one. English unless inLocale says so. */
+export const appT = i18n.global.t as unknown as Translate
+
+/** Runs fn with the app in a language, and puts the app back in English. */
+export function inLocale<T>(locale: 'en' | 'it', fn: () => T): T {
+  i18n.global.locale.value = locale
+  try {
+    return fn()
+  } finally {
+    i18n.global.locale.value = 'en'
+  }
+}
 
 export function makeTestI18n() {
   return createI18n<[MessageSchema], 'en'>({

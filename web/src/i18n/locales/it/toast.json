@@ -53,6 +53,10 @@
     "terminalSessionEnded": "Chiusura della sessione del terminale richiesta",
     "terminalSessionEndFailed": "Impossibile chiudere la sessione del terminale",
     "agentRevoked": "Credenziale di {hostname} revocata",
-    "agentRevokeFailed": "Impossibile revocare la credenziale dell'agent"
+    "agentRevokeFailed": "Impossibile revocare la credenziale dell'agent",
+    "registryAuthFailed": "Autenticazione al registry non riuscita per {name}",
+    "registryAuthFailedUnnamed": "Autenticazione al registry non riuscita",
+    "regionAriaLabel": "Notifiche",
+    "closeAriaLabel": "Chiudi la notifica"
   }
 }

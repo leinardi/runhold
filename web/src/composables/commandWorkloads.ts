@@ -23,7 +23,8 @@ import { Box, RefreshCw } from '@lucide/vue'
 import type { Service } from '@/api/services'
 import { listWorkloads, workloadKeys, type Workload } from '@/api/workloads'
 import { swarmWorkloadId } from '@/lib/workloadId'
-import type { CommandCandidate, Translate } from './useCommandRegistry'
+import type { Translate } from '@/lib/translate'
+import type { CommandCandidate } from './useCommandRegistry'
 
 // The palette's Workloads group (command-search.md): every kind, not only Swarm services. A Swarm
 // service comes from the services list, as its actions do; Compose and standalone workloads from the

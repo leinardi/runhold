@@ -42,7 +42,7 @@ const props = defineProps<{
 const emit = defineEmits<{ dryRun: [job: Job] }>()
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isAdmin } = useSession()
 const { runJobNow } = useJobRun()
 
@@ -50,7 +50,7 @@ const showRunConfirm = ref(false)
 type RunPhase = 'idle' | 'running' | 'done'
 const runPhase = ref<RunPhase>('idle')
 
-const scheduleLine = computed(() => describeCron(props.job.schedule, props.job.timezone))
+const scheduleLine = computed(() => describeCron(t, locale.value, props.job.schedule, props.job.timezone))
 
 const nextRunLabel = computed(() => {
   if (!props.job.enabled) return t('maintenance.row.paused')
@@ -148,8 +148,8 @@ async function confirmRun(optIn: boolean) {
         >{{ t('maintenance.outcome.running') }}</span>
         <!-- The outcome is its own element, so the space before "last run" has to be written out. -->
         <span class="faint">{{ ' ' }}{{ t('maintenance.row.lastRun') }} <LocalStamp :value="job.lastRun.startedAt" /></span>
-        <template v-if="runSummaryLine(job.lastRun)">
-          <span class="faint"> · </span>{{ runSummaryLine(job.lastRun) }}
+        <template v-if="runSummaryLine(t, job.lastRun)">
+          <span class="faint"> · </span>{{ runSummaryLine(t, job.lastRun) }}
         </template>
       </template>
       <span

@@ -18,9 +18,9 @@
  */
 
 import { DL } from '../dataset'
-import { formatPruneResultDetail } from '@/lib/pruneFormat'
 import { nodeId, type Agent, type Node, type PrunePolicy, type NodePrunePlan } from './mappers'
 import { ALL_AGENTS, ALL_NODES, AGENT_BY_ID, NODE_BY_ID } from './indexes'
+import { controllerPruneDetail } from './pruneDetail'
 import { pruneResultForNode, toPrunePolicy, JOB_FIXTURE_BY_NAME } from './maintenance'
 
 export function listAgentsData(): Agent[] {
@@ -121,7 +121,7 @@ export function nodePrunePlanData(id: string): NodePrunePlan | undefined {
   return {
     targetType: 'node', targetId: id, targetName: src.id,
     serviceId: id, service: src.id, node: id, image: '',
-    result: 'would_prune', detail: formatPruneResultDetail(prune), durationMs: 180,
+    result: 'would_prune', detail: controllerPruneDetail(prune), durationMs: 180,
     prune,
     prunePolicy,
   }

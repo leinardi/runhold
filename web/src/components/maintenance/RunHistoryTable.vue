@@ -115,7 +115,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             class="mono"
             :data-label="t('maintenance.history.col.trigger')"
           >
-            {{ triggerLabel(run) }}
+            {{ triggerLabel(t, run) }}
           </td>
           <td :data-label="t('maintenance.history.col.result')">
             <span
@@ -138,7 +138,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             class="mono rh-sum"
             :data-label="t('maintenance.history.col.summary')"
           >
-            {{ runCountsLine(run) ?? '—' }}
+            {{ runCountsLine(t, run) ?? '—' }}
           </td>
           <td
             class="num mono"

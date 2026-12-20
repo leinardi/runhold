@@ -33,6 +33,7 @@ import { taskKeys } from '@/api/tasks'
 import { configKeys, networkKeys, secretKeys } from '@/api/swarmResources'
 import { volumeKeys } from '@/api/volumes'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
+import { i18n } from '@/i18n'
 import { showReleaseToast } from '@/lib/releaseToast'
 import type { InvalidationQueue } from '@/lib/queryInvalidationQueue'
 import { refreshControllerStatus } from './useControllerProbe'
@@ -274,8 +275,10 @@ export function buildHandlers(
     },
     'registry.auth_failed': (payload) => {
       const p = payload as { imageRef?: string; registry?: string } | undefined
-      const label = p?.registry ?? p?.imageRef ?? 'registry'
-      toast.error(`Registry auth failed for ${label}`)
+      // Named `t` like everywhere else in the app: the i18n tooling reads that call shape.
+      const t = i18n.global.t
+      const name = p?.registry ?? p?.imageRef
+      toast.error(name ? t('toast.registryAuthFailed', { name }) : t('toast.registryAuthFailedUnnamed'))
       queue.add(imageKeys.all)
       queue.add(serviceKeys.all)
       queue.add(workloadKeys.all)

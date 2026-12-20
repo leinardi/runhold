@@ -100,7 +100,7 @@ function openLabel(task: Task): string {
             <th
               scope="row"
               class="rowhead mono"
-              data-label="Instance"
+              :data-label="t('workloads.detail.tableHeaders.instance')"
             >
               {{ taskLabel(serviceName, task) }}
               <span
@@ -109,7 +109,7 @@ function openLabel(task: Task): string {
                 :title="t('workloads.detail.noTasks')"
               >{{ t('workloads.detail.instances.taskBadge') }}</span>
             </th>
-            <td data-label="Node">
+            <td :data-label="t('workloads.detail.tableHeaders.node')">
               <NodeChip
                 v-if="task.nodeId"
                 :node-id="task.nodeId"
@@ -119,7 +119,7 @@ function openLabel(task: Task): string {
                 class="faint"
               >—</span>
             </td>
-            <td data-label="State">
+            <td :data-label="t('workloads.detail.tableHeaders.state')">
               <StatusBadge :status="taskStatus(task)" />
               <span
                 v-if="task.desiredState && !taskReachedDesired(task.currentState, task.desiredState)"
@@ -161,7 +161,7 @@ function openLabel(task: Task): string {
             </td>
             <td
               class="mono dig"
-              data-label="Digest"
+              :data-label="t('workloads.detail.tableHeaders.digest')"
             >
               {{ formatDigest(task.imageDigest) }}
             </td>

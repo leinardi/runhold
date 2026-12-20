@@ -19,7 +19,8 @@
 
 import { CircleX, RefreshCw, TriangleAlert } from '@lucide/vue'
 import { navItems, type NavItem } from '@/lib/navigation'
-import type { CommandCandidate, Translate } from './useCommandRegistry'
+import type { Translate } from '@/lib/translate'
+import type { CommandCandidate } from './useCommandRegistry'
 
 function gotoCandidate(item: NavItem): CommandCandidate {
   return {

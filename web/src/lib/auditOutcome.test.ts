@@ -21,6 +21,7 @@ import { describe, it, expect } from 'vitest'
 
 import type { AuditEvent, AuditOutcome } from '@/api/audit'
 import { auditDetailText, auditOutcomePhrase, reasonLabel } from '@/lib/auditOutcome'
+import { appT, inLocale } from '@/test/i18n'
 
 // A translator that returns the key and its values rather than English. What matters here is which
 // key each arm chooses and which values it passes — the English itself lives in the locale file and
@@ -276,6 +277,9 @@ describe('auditDetailText', () => {
   })
 
   it('falls back to what the row is about at all', () => {
-    expect(auditDetailText(keys, event())).toBe('container · manual')
+    expect(auditDetailText(appT, event())).toBe('container · manual')
+    inLocale('it', () => expect(auditDetailText(appT, event({ targetType: 'node' }))).toBe('nodo · manuale'))
+    // Kinds a newer controller may send are shown as it names them.
+    expect(auditDetailText(appT, event({ targetType: 'stack', trigger: 'webhook' } as never))).toBe('stack · webhook')
   })
 })
