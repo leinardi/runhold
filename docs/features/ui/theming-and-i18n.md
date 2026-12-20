@@ -175,7 +175,9 @@ The console never matches on the controller's prose to translate it.
 ### Dates typed into a picker
 
 A date field shows a date as the UI's language writes it ("Mar 5, 2026", "5 mar 2026"), and reads
-back exactly that. It also reads:
+back exactly that. The field is as wide as the English date: a language whose short date is longer
+writes it in numbers ("05.03.2026"), as German, French and Brazilian Portuguese do in most browsers.
+The browser's own date library decides, so the list can differ by engine. It also reads:
 
 - `YYYY-MM-DD`, in every language;
 - a month written by its full name, or by enough of it to be told from the others;
