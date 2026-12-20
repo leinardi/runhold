@@ -104,6 +104,171 @@
   src: url("@/assets/fonts/ibm-plex-mono-600.woff2") format("woff2");
 }
 
+/* The letters the files above leave out: Central European ones (Ext), then Cyrillic. Each stack
+   names them after its base family. The unicode-range keeps a page with none of them from
+   downloading a file: without it, an arrow the base file lacks would ask for both. */
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-ext-400.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-ext-500.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-ext-600.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-ext-700.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Condensed Ext";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-condensed-ext-500.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Condensed Ext";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-condensed-ext-600.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-ext-400.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-ext-500.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-ext-600.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+0259, U+1E80-1E9E, U+20A0-20BF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-cyrillic-400.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-cyrillic-500.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-cyrillic-600.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-cyrillic-700.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Condensed Cyrillic";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-condensed-cyrillic-500.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Condensed Cyrillic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-sans-condensed-cyrillic-600.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-cyrillic-400.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-cyrillic-500.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@/assets/fonts/ibm-plex-mono-cyrillic-600.woff2") format("woff2");
+  unicode-range: U+0400-052F;
+}
+
 /* ============================================================================
    1. PRIMITIVE PALETTE  (raw scales — never reference in UI; use §2 instead)
    ============================================================================ */
@@ -374,10 +539,13 @@
    3. TYPOGRAPHY
    ============================================================================ */
 :root {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
-    monospace;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Ext", "IBM Plex Sans Cyrillic", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans Condensed Ext",
+    "IBM Plex Sans Condensed Cyrillic", "IBM Plex Sans", "IBM Plex Sans Ext",
+    "IBM Plex Sans Cyrillic", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Mono Ext", "IBM Plex Mono Cyrillic", ui-monospace,
+    "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --text-nano: 10px;
   --text-micro: 11px;

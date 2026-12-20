@@ -18,7 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useXterm } from './useXterm'
 
@@ -136,7 +136,7 @@ describe('useXterm', () => {
     document.documentElement.style.setProperty('--font-mono', '"IBM Plex Mono", monospace')
     let loaded!: () => void
     const load = vi.fn(() => new Promise<void>((resolve) => { loaded = resolve }))
-    Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
+    Object.defineProperty(document, 'fonts', { value: Object.assign(new EventTarget(), { load }), configurable: true })
     try {
       mountHost()
     } finally {
@@ -153,6 +153,31 @@ describe('useXterm', () => {
 
     expect(xtermMocks.familySets).toEqual(['monospace', '"IBM Plex Mono", monospace'])
     expect(xtermMocks.fit).toHaveBeenCalledTimes(2)
+  })
+
+  // The Central European and Cyrillic files come with the first such letter in the output.
+  it('re-measures when another file of the terminal\'s font arrives, and for no other font', async () => {
+    const family = '"IBM Plex Mono", "IBM Plex Mono Ext", monospace'
+    document.documentElement.style.setProperty('--font-mono', family)
+    const fonts = Object.assign(new EventTarget(), { load: () => new Promise<void>(() => {}) })
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    const arrive = (name: string) =>
+      fonts.dispatchEvent(Object.assign(new Event('loadingdone'), { fontfaces: [{ family: name }] }))
+    try {
+      const { wrapper } = mountHost()
+      await nextTick()
+
+      arrive('"IBM Plex Sans Ext"')
+      expect(xtermMocks.familySets).toEqual([])
+      arrive('"IBM Plex Mono Ext"')
+      expect(xtermMocks.familySets).toEqual(['monospace', family])
+
+      wrapper.unmount()
+      arrive('"IBM Plex Mono Ext"')
+      expect(xtermMocks.familySets).toHaveLength(2)
+    } finally {
+      document.documentElement.style.removeProperty('--font-mono')
+    }
   })
 
   it('reports a resize only when the size changed', () => {

@@ -271,9 +271,9 @@
   --z-toast: 60; /* Toast stack. */
   --z-nav: 80; /* Mobile off-canvas navigation. */
   --z-skip-link: 100; /* Skip-to-content link. */
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Ext", "IBM Plex Sans Cyrillic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans Condensed Ext", "IBM Plex Sans Condensed Cyrillic", "IBM Plex Sans", "IBM Plex Sans Ext", "IBM Plex Sans Cyrillic", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Mono Ext", "IBM Plex Mono Cyrillic", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --text-ds-display: 600 48px/1.15 var(--font-sans); /* Display — marketing / hero only. Color `fg`. */
   --text-ds-h1: 600 30px/1.15 var(--font-sans); /* Page titles. Sentence case. Color `fg`. */
   --text-ds-h2: 600 24px/1.3 var(--font-sans); /* Section titles. Color `fg`. */
@@ -430,6 +430,132 @@
 @font-face {
   font-family: "IBM Plex Mono";
   src: url("fonts/ibm-plex-mono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  src: url("fonts/ibm-plex-sans-ext-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  src: url("fonts/ibm-plex-sans-ext-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  src: url("fonts/ibm-plex-sans-ext-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Ext";
+  src: url("fonts/ibm-plex-sans-ext-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed Ext";
+  src: url("fonts/ibm-plex-sans-condensed-ext-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed Ext";
+  src: url("fonts/ibm-plex-sans-condensed-ext-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  src: url("fonts/ibm-plex-mono-ext-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  src: url("fonts/ibm-plex-mono-ext-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Ext";
+  src: url("fonts/ibm-plex-mono-ext-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  src: url("fonts/ibm-plex-sans-cyrillic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  src: url("fonts/ibm-plex-sans-cyrillic-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  src: url("fonts/ibm-plex-sans-cyrillic-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Cyrillic";
+  src: url("fonts/ibm-plex-sans-cyrillic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed Cyrillic";
+  src: url("fonts/ibm-plex-sans-condensed-cyrillic-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed Cyrillic";
+  src: url("fonts/ibm-plex-sans-condensed-cyrillic-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  src: url("fonts/ibm-plex-mono-cyrillic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  src: url("fonts/ibm-plex-mono-cyrillic-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono Cyrillic";
+  src: url("fonts/ibm-plex-mono-cyrillic-600.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
