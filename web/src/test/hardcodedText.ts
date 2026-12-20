@@ -46,12 +46,15 @@ const TRANSLATE = /^(?:t|\$t|i18n\.global\.t)$/
 const NOT_SHOWN_CALLS = /^(?:te|d|n|i18n\.global\.\w+|console\.\w+|require|import|cva|cn|clsx|matchMedia)$/
 const NOT_SHOWN_METHODS = /^(?:querySelector(?:All)?|closest|matches|getElementById|addEventListener|removeEventListener|test|split|join|startsWith|endsWith|includes|indexOf|getPropertyValue|setProperty|matchMedia)$/
 
+const isFunction = (node: ts.Expression) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
+
 // A method is told by its name alone, whatever it is called on, which may well be text: [`…`].join().
+// A callback passed to such a call is still read: addEventListener('click', () => toast.error(…)).
 function shownArguments(call: ts.CallExpression): readonly ts.Expression[] {
   const callee = call.expression.getText()
   if (TRANSLATE.test(callee)) return call.arguments.slice(1)
   const method = ts.isPropertyAccessExpression(call.expression) && NOT_SHOWN_METHODS.test(call.expression.name.text)
-  return method || NOT_SHOWN_CALLS.test(callee) ? [] : call.arguments
+  return method || NOT_SHOWN_CALLS.test(callee) ? call.arguments.filter(isFunction) : call.arguments
 }
 
 const COMPARISONS: ReadonlySet<ts.SyntaxKind> = new Set([

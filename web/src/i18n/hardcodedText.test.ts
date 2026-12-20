@@ -100,6 +100,7 @@ describe('what the guard finds', () => {
     ['text put together in a call', 'const a = [`${n} failed`].join(" · ")', '… failed'],
     ['a label', 'const a = global ? \'Global\' : x', 'Global'],
     ['a member named like a text prop', 'const a = { hint: \'config\' }', 'config'],
+    ['a phrase in a listener', 'window.addEventListener(\'click\', () => toast.error(\'Could not copy\'))', 'Could not copy'],
   ])('finds %s in a script', (_what, code, text) => {
     expect(texts('fixture.ts', code)).toEqual([text])
     expect(texts('Fixture.vue', `<script setup lang="ts">\n${code}\n</script>`)).toEqual([text])
