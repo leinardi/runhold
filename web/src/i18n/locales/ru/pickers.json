@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Выберите дату…",
+      "clearAriaLabel": "Очистить дату",
+      "chooseAriaLabel": "Выбрать дату",
+      "prevMonthAriaLabel": "Предыдущий месяц",
+      "nextMonthAriaLabel": "Следующий месяц",
+      "calendarAriaLabel": "Календарь",
+      "invalidDate": "Дата не распознана."
+    },
+    "time": {
+      "clearAriaLabel": "Очистить время",
+      "chooseAriaLabel": "Выбрать время",
+      "hourAriaLabel": "Час",
+      "minuteAriaLabel": "Минута",
+      "secondAriaLabel": "Секунда",
+      "periodAriaLabel": "AM/PM",
+      "invalidTime": "Время не распознано.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "ЧЧ:мм"
+    },
+    "range": {
+      "placeholder": "Выберите период…",
+      "popoverAriaLabel": "Свой период",
+      "presetsAriaLabel": "Готовые варианты",
+      "from": "С",
+      "to": "По",
+      "startDate": "Дата начала",
+      "startTime": "Время начала",
+      "endDate": "Дата окончания",
+      "endTime": "Время окончания",
+      "clear": "Очистить",
+      "cancel": "Отмена",
+      "apply": "Применить",
+      "validation": {
+        "bothRequired": "Выберите и начало, и конец.",
+        "startBeforeEnd": "Начало не может быть позже конца.",
+        "startTooEarly": "Начало раньше самой ранней допустимой даты.",
+        "endTooLate": "Конец позже самой поздней допустимой даты.",
+        "tooShort": "Период короче минимальной длительности.",
+        "tooLong": "Период превышает максимальную длительность."
+      },
+      "presets": {
+        "15m": "Последние 15 минут",
+        "1h": "Последний час",
+        "6h": "Последние 6 часов",
+        "24h": "Последние 24 часа",
+        "7d": "Последние 7 дней",
+        "30d": "Последние 30 дней",
+        "today": "Сегодня",
+        "yesterday": "Вчера"
+      },
+      "length": {
+        "minutes": "период {n} мин",
+        "hours": "период {n} ч",
+        "hoursMinutes": "период {h} ч {m} мин",
+        "days": "период {n} д",
+        "daysHours": "период {d} д {h} ч"
+      }
+    }
+  }
+}

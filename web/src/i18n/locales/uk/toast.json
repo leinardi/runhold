@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold оновлено — перезавантажте сторінку",
+    "release": {
+      "title": "Доступний новий реліз · для відома",
+      "body": "Опубліковано {ref} {tag}. Runhold не виконає перехід — оновіть свій IaC, щоб перейти."
+    },
+    "instances": {
+      "succeeded": "Дію для {name} надіслано",
+      "failed": "Дію для {name} не завершено — див. результати за екземплярами"
+    },
+    "workload": {
+      "restartStarted": "Перезапуск {name}",
+      "restartError": "Не вдалося перезапустити {name}",
+      "removeSuccess": "{name} видалено",
+      "removeError": "Не вдалося видалити {name}",
+      "idCopied": "ID навантаження скопійовано",
+      "idCopyError": "Не вдалося скопіювати ID навантаження",
+      "serviceNameCopied": "Назву сервісу скопійовано",
+      "containerNameCopied": "Назву контейнера скопійовано",
+      "digestRefresh": {
+        "success": "Оновлення дайджесту для {name} надіслано",
+        "failed": "Не вдалося оновити дайджест для {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Перезапуск {name}",
+      "restartError": "Не вдалося перезапустити {name}",
+      "stopSuccess": "{name} зупинено",
+      "stopError": "Не вдалося зупинити {name}",
+      "removeSuccess": "{name} видалено",
+      "removeError": "Не вдалося видалити {name}"
+    },
+    "data": {
+      "refreshed": "Дані оновлено",
+      "inSync": "Синхронізовано з контролером.",
+      "refreshFailed": "Не вдалося оновити",
+      "refreshFailedDetail": "Помилок читання: {failed} з {total}: {reason}",
+      "refreshFailedUnknown": "контролер не відповів"
+    },
+    "images": {
+      "recheckDone": "Перевірку образів завершено — перевірено {count} сервіс | Перевірку образів завершено — перевірено {count} сервіси | Перевірку образів завершено — перевірено {count} сервісів",
+      "recheckError": "Не вдалося перевірити образи",
+      "recheckFailedFor": "Не вдалося перевірити {ref}",
+      "recheckFailedDetail": "{reason} — Runhold не бачить, чи є оновлення.",
+      "registrySettings": "Налаштування реєстрів",
+      "checkAllDone": "Перевірено {checked} образ: з оновленням — {updates}, з помилкою — {failed} | Перевірено {checked} образи: з оновленням — {updates}, з помилкою — {failed} | Перевірено {checked} образів: з оновленням — {updates}, з помилкою — {failed}",
+      "checkAllError": "Перевірку образів не виконано"
+    },
+    "node": {
+      "pruneStarted": "Очищення {name}"
+    },
+    "terminalSessionEnded": "Запит на завершення сеансу термінала надіслано",
+    "terminalSessionEndFailed": "Не вдалося завершити сеанс термінала",
+    "agentRevoked": "Облікові дані {hostname} відкликано",
+    "agentRevokeFailed": "Не вдалося відкликати облікові дані агента",
+    "registryAuthFailed": "Помилка автентифікації в реєстрі для {name}",
+    "registryAuthFailedUnnamed": "Помилка автентифікації в реєстрі",
+    "regionAriaLabel": "Сповіщення",
+    "closeAriaLabel": "Закрити сповіщення",
+    "language": {
+      "failed": "Не вдалося завантажити: {language}",
+      "retryHint": "Консоль лишається поточною мовою. Перевірте з’єднання й спробуйте ще раз.",
+      "reloadHint": "Мову досі не вдається завантажити, як буває після оновлення. Перезавантажте сторінку, щоб отримати поточну версію.",
+      "retry": "Повторити",
+      "reload": "Перезавантажити"
+    }
+  }
+}

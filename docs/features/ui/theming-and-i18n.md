@@ -87,10 +87,10 @@ choice stored the operating system's preference applies and is followed as it ch
 ## Internationalisation
 
 The console ships in English, Czech, German, Spanish, French, Italian, Dutch, Polish, Brazilian
-Portuguese, Swedish and Simplified Chinese. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the
-one list of languages; Settings → Appearance offers them, each by its own name. The language
-controls the copy, the dates and the numbers. Each catalog is complete: a key or a plural form that
-is missing fails the `locales` test.
+Portuguese, Russian, Swedish, Ukrainian and Simplified Chinese. `SUPPORTED_LOCALES` in
+`web/src/i18n/index.ts` is the one list of languages; Settings → Appearance offers them, each by its
+own name. The language controls the copy, the dates and the numbers. Each catalog is complete: a key
+or a plural form that is missing fails the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the
@@ -202,7 +202,8 @@ stack hold the others: `… Ext` for Central European languages (Polish, Czech) 
 stack names them after its base family, and their `unicode-range` in `web/src/styles/tokens.css` lets
 a browser download one only for a page that shows such a letter. Chinese uses the system's fonts:
 no file is bundled for it. The `fonts` browser test draws every letter of every catalog in all three
-stacks, Chinese characters left out, and checks that an English console downloads neither.
+stacks, Chinese characters left out. It checks that an English console downloads neither, a Polish
+one the Ext files and no Cyrillic one, and a Russian or Ukrainian one the Cyrillic files.
 
 ### What does **not** need wrapping
 

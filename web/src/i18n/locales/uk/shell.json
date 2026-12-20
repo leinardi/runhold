@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Відкрити навігацію",
+      "closeNav": "Закрити навігацію",
+      "searchOrCommand": "Пошук або виконання команди…",
+      "searchAriaLabel": "Пошук або виконання команди",
+      "connected": "Під’єднано",
+      "controllerUnreachable": "Контролер недоступний",
+      "degraded": "Деградація",
+      "authRequired": "Потрібен вхід",
+      "statusAriaLabel": "Стан контролера: {state}. Відкрити подробиці.",
+      "statusDialogLabel": "Подробиці стану контролера",
+      "statusTitle": "Зв’язок із контролером — клацніть для діагностики",
+      "status": {
+        "readiness": "Готовність контролера",
+        "database": "База даних",
+        "dbOk": "відповідає",
+        "dbOkLatency": "відповідає · {ms} мс",
+        "dbDown": "не відповідає ({error})",
+        "version": "Версія",
+        "uptime": "Час роботи",
+        "uptimeSeconds": "{n} с",
+        "uptimeMinutes": "{n} хв",
+        "uptimeHours": "{n} год",
+        "uptimeDays": "{n} дн",
+        "auditSinks": "Приймачі аудиту",
+        "sinksNone": "лише база даних (без зовнішніх приймачів)",
+        "sinksHealthy": "{n} доставляє | {n} доставляють | {n} доставляють",
+        "sinksFailing": "збій: {targets}",
+        "eventStream": "Потік подій",
+        "state": "Стан",
+        "streamConnected": "під’єднано",
+        "streamReconnecting": "повторне під’єднання",
+        "streamDown": "призупинено",
+        "lastHeartbeat": "Останній пульс",
+        "never": "ніколи",
+        "cachedData": "Кешовані дані",
+        "updated": "Оновлено {freshness}",
+        "notLoaded": "Ще нічого не завантажено",
+        "agents": "Агенти",
+        "agentCounts": "{online} онлайн · {degraded} з деградацією · {offline} офлайн із {total}",
+        "agentsRevoked": "відкликано: {n}, не входять до підрахунку вище | відкликано: {n}, не входять до підрахунку вище | відкликано: {n}, не входять до підрахунку вище",
+        "agentsUnknown": "Кількість недоступна",
+        "lastScan": "Останнє сканування образів",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Сканування ще не виконувалося",
+        "scanStatus": {
+          "running": "виконується",
+          "completed": "завершено",
+          "partial": "частково",
+          "failed": "помилка",
+          "skipped": "пропущено"
+        },
+        "unknown": "невідомо"
+      },
+      "refreshTitle": "Перечитати контролер (оновлено {freshness}). Конфіги й секрети, створені поза Runhold, з’являються приблизно за 5 хвилин.",
+      "refreshTitleNever": "Перечитати контролер (ще нічого не завантажено). Конфіги й секрети, створені поза Runhold, з’являються приблизно за 5 хвилин.",
+      "refreshAriaLabel": "Оновити дані сервера, востаннє оновлено {freshness}",
+      "refreshAriaLabelNever": "Оновити дані сервера, ще нічого не завантажено",
+      "refreshing": "Оновлення…",
+      "refreshingAriaLabel": "Оновлення даних",
+      "controllerUnreachableTitle": "Контролер недоступний — оновити неможливо",
+      "theme": {
+        "label": "Тема: {label} · клацніть, щоб перемкнути",
+        "ariaLabel": "Тема: {label}. Клацніть, щоб перемкнути тему.",
+        "system": "Системна",
+        "light": "Світла",
+        "dark": "Темна"
+      },
+      "accountAriaLabel": "Обліковий запис: {name}, {role}. Відкрити подробиці облікового запису.",
+      "accountSignedOutAriaLabel": "Обліковий запис: вхід не виконано. Відкрити подробиці облікового запису.",
+      "account": {
+        "dialogLabel": "Подробиці облікового запису",
+        "signedInAs": "Ви ввійшли як",
+        "notSignedIn": "Вхід не виконано",
+        "name": "Ім’я",
+        "role": "Роль",
+        "source": "Автентифікація",
+        "sources": {
+          "localAdmin": "Локальний адміністратор",
+          "reverseProxy": "Зворотний проксі",
+          "apiToken": "API-токен",
+          "none": "Немає (без автентифікації)"
+        },
+        "authSettings": "Налаштування автентифікації"
+      }
+    },
+    "skipToContent": "Перейти до вмісту",
+    "auth": {
+      "heading": "Потрібен вхід",
+      "basic": "Цей контролер вимагає входу. Увійдіть, щоб продовжити; сторінка під’єднається знову без перезавантаження.",
+      "proxy": "Увійдіть через свій проксі; сторінка під’єднається знову сама.",
+      "bearer": "Цей контролер приймає лише API-токени, а консоль не може ввійти з токеном. Використайте API або контролер у режимі local_admin чи reverse_proxy.",
+      "signIn": "Увійти",
+      "checkAgain": "Перевірити знову"
+    },
+    "sidebar": {
+      "mainNav": "Головна навігація",
+      "mainLabel": "Головне",
+      "attentionTitle": "{count} елемент потребує уваги | {count} елементи потребують уваги | {count} елементів потребують уваги",
+      "attentionAria": "{name}, {count} елемент потребує уваги | {name}, {count} елементи потребують уваги | {name}, {count} елементів потребують уваги",
+      "demoState": {
+        "label": "Демо-стан",
+        "title": "Демо-стан — лише в демо-збірці",
+        "connectivity": "Зв’язок із контролером",
+        "connected": "Під’єднано",
+        "unreachable": "Контролер недоступний",
+        "footer": "Імітує роботу офлайн (банер, кешовані дані, вимкнені зміни). Елемент керування лише для демо-збірки."
+      },
+      "shortcutsHint": "{key} — гарячі клавіші · {nav}, потім клавіша — перехід",
+      "nav": {
+        "dashboard": "Огляд",
+        "workloads": "Навантаження",
+        "containers": "Контейнери",
+        "resources": "Ресурси",
+        "nodes": "Вузли",
+        "maintenance": "Обслуговування",
+        "activity": "Активність",
+        "settings": "Налаштування"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Агент на {subject} офлайн. Деякі дії недоступні.",
+      "agentMultiOffline": "{subject} офлайн. Деякі дії недоступні.",
+      "agentSingleDegraded": "Агент на {subject} не може зв’язатися з локальним демоном Docker. Дії на вузлі недоступні.",
+      "agentMultiDegraded": "{subject} не можуть зв’язатися з локальним демоном Docker. Дії на вузлах недоступні.",
+      "lastContact": "Останній контакт: {time}.",
+      "viewNode": "Переглянути вузол",
+      "viewAgent": "Переглянути агента",
+      "connectionLost": "З’єднання з контролером втрачено. Повторне під’єднання…",
+      "connectionLostDetail": "показано кешовані дані · дії, що вносять зміни, вимкнено",
+      "agentCount": "{count} агент | {count} агенти | {count} агентів",
+      "lastContactUnknown": "невідомо"
+    },
+    "commandPalette": {
+      "ariaLabel": "Палітра команд",
+      "searchPlaceholder": "Пошук навантажень, вузлів, ресурсів · або введіть команду…",
+      "searchAriaLabel": "Пошук команд",
+      "close": "Закрити палітру команд",
+      "destructiveNote": "Руйнівні команди відкривають підтвердження — вони ніколи не виконуються за Enter.",
+      "noMatches": "Немає збігів для «{query}»",
+      "confirm": "підтвердження",
+      "confirmBadge": "Перед виконанням відкриває підтвердження",
+      "group": {
+        "goto": "Перейти",
+        "workloads": "Робочі навантаження",
+        "containers": "Контейнери",
+        "nodes": "Вузли",
+        "resources": "Ресурси",
+        "actions": "Дії",
+        "events": "Нещодавні події",
+        "maintenance": "Обслуговування"
+      },
+      "goto": {
+        "dashboard": "Перейти до «Огляду»",
+        "workloads": "Перейти до «Робочих навантажень»",
+        "containers": "Перейти до «Контейнерів»",
+        "nodes": "Перейти до «Вузлів»",
+        "resources": "Перейти до «Ресурсів»",
+        "maintenance": "Перейти до «Обслуговування»",
+        "activity": "Перейти до «Активності»",
+        "settings": "Перейти до «Налаштувань»"
+      },
+      "view": {
+        "attention": "Показати навантаження, що потребують уваги",
+        "attentionKeywords": "збій помилка сервіси навантаження несправний відкат failed failing services workloads unhealthy rolling back",
+        "updates": "Показати навантаження з доступними оновленнями",
+        "updatesKeywords": "оновлення доступне застарілий сервіси дайджест update available outdated services digest refresh",
+        "problems": "Показати проблеми",
+        "problemsKeywords": "деградація нестача реплік несправний перезапуск офлайн проблеми огляд degraded replica deficit unhealthy restarting offline issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Запустити {name} зараз",
+        "dryRun": "Пробний запуск {name}",
+        "refreshOpportunity": "Оновити дайджест — {name}",
+        "checkAllImages": "Перевірити всі образи знову",
+        "allAgentsOffline": "Усі агенти офлайн — дія недоступна"
+      },
+      "action": {
+        "restart": "Перезапустити {name}",
+        "remove": "Видалити {name}",
+        "stop": "Зупинити {name}",
+        "logs": "Логи — {name}",
+        "inspect": "Інспекція — {name}",
+        "terminal": "Термінал — {name}",
+        "prunePreview": "Попередній перегляд очищення {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Агент офлайн — дія недоступна",
+        "controllerUnreachable": "Контролер недоступний — дії недоступні",
+        "notRunning": "Контейнер не працює",
+        "alreadyStopped": "Уже зупинено",
+        "updateInFlight": "Триває оновлення — дочекайтеся завершення",
+        "updatePaused": "Оновлення призупинено — відновіть або відкотіть сервіс перед перезапуском",
+        "rollbackPaused": "Відкат призупинено — розберіться з ним перед перезапуском",
+        "noRunningTask": "Немає запущеної задачі для під’єднання"
+      },
+      "footer": {
+        "navigate": "переміщення",
+        "select": "вибір"
+      },
+      "hint": {
+        "network": "мережа · {driver}",
+        "volume": "том · {driver}",
+        "config": "конфіг",
+        "secret": "секрет",
+        "image": "образ",
+        "imageState": {
+          "current": "current",
+          "update-available": "update-available",
+          "major-available": "major-available",
+          "pinned": "pinned",
+          "semver-pinned": "semver-pinned",
+          "monitor": "monitor",
+          "auth-failed": "auth-failed",
+          "forbidden": "forbidden",
+          "registry-error": "registry-error",
+          "manifest-mismatch": "manifest-mismatch",
+          "no-credential": "no-credential",
+          "unknown": "unknown",
+          "local-image": "local-image"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Гарячі клавіші",
+      "ariaLabel": "Гарячі клавіші",
+      "closeAriaLabel": "Закрити довідку з гарячих клавіш",
+      "description": {
+        "dashboard": "Перейти до «Огляду»",
+        "workloads": "Перейти до «Робочих навантажень»",
+        "containers": "Перейти до «Контейнерів»",
+        "nodes": "Перейти до «Вузлів»",
+        "resources": "Перейти до «Ресурсів»",
+        "maintenance": "Перейти до «Обслуговування»",
+        "activity": "Перейти до «Активності»",
+        "settings": "Перейти до «Налаштувань»",
+        "toggleSidebar": "Показати/сховати бічну панель",
+        "openCommandPalette": "Відкрити палітру команд",
+        "showOverlay": "Показати цю довідку",
+        "focusSearch": "Фокус на пошуку",
+        "nextRow": "Наступний рядок",
+        "prevRow": "Попередній рядок",
+        "openRow": "Відкрити вибраний рядок",
+        "expandRow": "Розгорнути вибраний рядок",
+        "clearFocus": "Вийти з вибраного рядка",
+        "toggleFullScreen": "Розгорнути панель на весь екран",
+        "logs": "Логи",
+        "terminal": "Термінал",
+        "inspect": "Інспекція",
+        "restart": "Перезапустити",
+        "refreshDigest": "Оновити дайджест",
+        "remove": "Видалити"
+      },
+      "group": {
+        "navigation": "Навігація",
+        "search": "Пошук",
+        "list": "Список",
+        "pane": "Панель",
+        "actions": "Дії з вибраним об’єктом ({entity})"
+      },
+      "entity": {
+        "workload": "навантаження",
+        "container": "контейнер",
+        "node": "вузол",
+        "resource": "ресурс"
+      }
+    },
+    "notFound": {
+      "heading": "Сторінку не знайдено",
+      "body": "Сторінки, яку ви шукаєте, не існує або її переміщено.",
+      "cta": "Повернутися до «Огляду»"
+    }
+  }
+}

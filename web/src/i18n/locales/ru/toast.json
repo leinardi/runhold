@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold обновлён — перезагрузите страницу",
+    "release": {
+      "title": "Доступна новая версия · для сведения",
+      "body": "Опубликована версия {ref} {tag}. Runhold не переходит на новые версии — чтобы перейти, обновите IaC."
+    },
+    "instances": {
+      "succeeded": "Действие для {name} отправлено",
+      "failed": "Действие для {name} не завершено — смотрите результаты по экземплярам"
+    },
+    "workload": {
+      "restartStarted": "Перезапуск {name}",
+      "restartError": "Не удалось перезапустить {name}",
+      "removeSuccess": "{name} удалён",
+      "removeError": "Не удалось удалить {name}",
+      "idCopied": "ID нагрузки скопирован",
+      "idCopyError": "Не удалось скопировать ID нагрузки",
+      "serviceNameCopied": "Имя сервиса скопировано",
+      "containerNameCopied": "Имя контейнера скопировано",
+      "digestRefresh": {
+        "success": "Обновление дайджеста для {name} отправлено",
+        "failed": "Не удалось обновить дайджест для {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Перезапуск {name}",
+      "restartError": "Не удалось перезапустить {name}",
+      "stopSuccess": "{name} остановлен",
+      "stopError": "Не удалось остановить {name}",
+      "removeSuccess": "{name} удалён",
+      "removeError": "Не удалось удалить {name}"
+    },
+    "data": {
+      "refreshed": "Данные обновлены",
+      "inSync": "Данные совпадают с контроллером.",
+      "refreshFailed": "Не удалось обновить",
+      "refreshFailedDetail": "Ошибок чтения: {failed} из {total}: {reason}",
+      "refreshFailedUnknown": "контроллер не ответил"
+    },
+    "images": {
+      "recheckDone": "Проверка образов завершена — проверен {count} сервис | Проверка образов завершена — проверено {count} сервиса | Проверка образов завершена — проверено {count} сервисов",
+      "recheckError": "Не удалось проверить образы",
+      "recheckFailedFor": "Не удалось проверить {ref}",
+      "recheckFailedDetail": "{reason} — Runhold не может понять, есть ли обновление.",
+      "registrySettings": "Настройки реестров",
+      "checkAllDone": "Проверен {checked} образ: с обновлением — {updates}, с ошибкой — {failed} | Проверено {checked} образа: с обновлением — {updates}, с ошибкой — {failed} | Проверено {checked} образов: с обновлением — {updates}, с ошибкой — {failed}",
+      "checkAllError": "Проверка образов не запустилась"
+    },
+    "node": {
+      "pruneStarted": "Очистка {name}"
+    },
+    "terminalSessionEnded": "Запрошено завершение сеанса терминала",
+    "terminalSessionEndFailed": "Не удалось завершить сеанс терминала",
+    "agentRevoked": "Учётные данные {hostname} отозваны",
+    "agentRevokeFailed": "Не удалось отозвать учётные данные агента",
+    "registryAuthFailed": "Ошибка аутентификации в реестре для {name}",
+    "registryAuthFailedUnnamed": "Ошибка аутентификации в реестре",
+    "regionAriaLabel": "Уведомления",
+    "closeAriaLabel": "Закрыть уведомление",
+    "language": {
+      "failed": "Не удалось загрузить: {language}",
+      "retryHint": "Консоль остаётся на текущем языке. Проверьте соединение и повторите.",
+      "reloadHint": "Загрузить всё ещё не удаётся — так бывает после обновления. Перезагрузите страницу, чтобы получить текущую версию.",
+      "retry": "Повторить",
+      "reload": "Перезагрузить"
+    }
+  }
+}
