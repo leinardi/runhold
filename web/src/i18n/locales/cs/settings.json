@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Nastavení",
+      "sub": "Konfigurace celého clusteru · většina operátorů sem chodí jen zřídka",
+      "subViewer": "Vaše předvolby vzhledu",
+      "navAriaLabel": "Části nastavení",
+      "sections": {
+        "authentication": "Ověřování",
+        "rbac": "RBAC",
+        "agents": "Agenti",
+        "registries": "Registry",
+        "notifications": "Oznámení",
+        "maintenance": "Zdroj konfigurace údržby",
+        "terminal": "Zásady terminálu",
+        "audit": "Cíle auditu",
+        "appearance": "Vzhled"
+      },
+      "placeholderBody": "Tato část patří ke struktuře nastavení ze specifikace — zastupuje skutečnou obrazovku konfigurace.",
+      "loadError": "Konfiguraci serveru se nepodařilo načíst."
+    },
+    "authentication": {
+      "desc": "Jak controller ověřuje příchozí požadavky.",
+      "modeLabel": "Režim ověřování",
+      "modeHelp": "Nastavuje se v konfiguračním souboru controlleru. V konzoli není editor.",
+      "modes": {
+        "reverse_proxy": "Reverzní proxy (důvěryhodná hlavička)",
+        "local_admin": "Místní správce (soubor s heslem bcrypt)",
+        "api_tokens": "Tokeny API (soubory s bearer tokeny)",
+        "none": "Žádné — bez ověřování (pouze pro vývoj)"
+      },
+      "headerUser": "Důvěryhodná hlavička",
+      "headerUserHelp": "Reverzní proxy před controllerem do této hlavičky vkládá jméno ověřeného uživatele.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Přiřazení rolí odvozená z nastaveného režimu ověřování.",
+      "tableActor": "Uživatel / název tokenu",
+      "tableRole": "Role",
+      "empty": "Nejsou nastavena žádná přiřazení rolí.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "desc": "Registrace a životní cyklus agentů uzlů.",
+      "help": "{health} agentů najdete na stránce {nodes} — tady je celá flotila: kdo je registrován, s jakým buildem a ke kterému uzlu je přiřazen.",
+      "helpHealth": "Zdraví",
+      "helpNodes": "Uzly",
+      "summary": "Registrováno: {n}. | Registrováno: {n}. | Registrováno: {n}.",
+      "summaryWithTarget": "Registrováno: {n} · cílový build {version}. | Registrováno: {n} · cílový build {version}. | Registrováno: {n} · cílový build {version}.",
+      "tableHostname": "Hostname",
+      "tableNode": "Uzel",
+      "tableStatus": "Stav",
+      "tableBuild": "Build",
+      "tableError": "Poslední chyba",
+      "tableActions": "Akce",
+      "tableEnrolled": "Registrace",
+      "tableSeen": "Poslední kontakt",
+      "notBound": "nepřiřazen",
+      "versionDiffers": "liší se",
+      "versionDiffersTitle": "Build controlleru je {version}",
+      "revoked": "zneplatněn",
+      "revokedTitle": "Správce zneplatnil přihlašovací údaje tohoto agenta. Jeho relace byla ukončena a jeho token už novou neotevře.",
+      "revokedAt": "Zneplatněno {time}",
+      "unboundCount": "{n} registrovaný agent není přiřazen k žádnému uzlu. | {n} registrovaní agenti nejsou přiřazeni k žádnému uzlu. | {n} registrovaných agentů není přiřazeno k žádnému uzlu.",
+      "unboundWhy": "Agent může být registrován dříve, než se připojí ke Swarmu, nebo může přežít uzel, na kterém běžel. V obou případech má stále přihlašovací údaje, takže se tu počítá a uvádí, místo aby byl skrytý.",
+      "differingCount": "{n} agent s jiným buildem než controller. | {n} agenti s jiným buildem než controller. | {n} agentů s jiným buildem než controller.",
+      "differingWhy": "Jiný build není chyba. Runhold upgrade agentů neprovádí; je to změna nasazení, která se dělá mimo něj.",
+      "revokedCount": "{n} agent se zneplatněnými přihlašovacími údaji. | {n} agenti se zneplatněnými přihlašovacími údaji. | {n} agentů se zneplatněnými přihlašovacími údaji.",
+      "revokedWhy": "Zneplatněný agent se ponechává, aby jeho historie zůstala čitelná. Nemůže se připojit a nová registrace jeho hostname použije téhož agenta a vydá nový token.",
+      "showError": "Zobrazit poslední chybu pro {hostname}",
+      "hideError": "Skrýt poslední chybu pro {hostname}",
+      "errorHeading": "Poslední chyba",
+      "errorWhat": "chybová zpráva",
+      "verbatimNote": "Chyby se uvádějí doslovně tak, jak je agent obdržel — Runhold zprávy démona ani přenosu nepřepisuje, protože právě přesný text pomáhá najít příčinu. Zneplatnění přihlašovacích údajů agenta je akce správce vyžadující potvrzení; nová registrace stejného hostname vydá nový token.",
+      "empty": "Zatím není registrován žádný agent.",
+      "revokeAction": "Zneplatnit přihlašovací údaje pro {hostname}",
+      "revokeButton": "Zneplatnit",
+      "revokeTitle": "Zneplatnit přihlašovací údaje tohoto agenta?",
+      "revokeDescription": "{hostname} se už k tomuto controlleru nebude moci připojit.",
+      "revokeConfirm": "Zneplatnit přihlašovací údaje",
+      "revokeNoteSession": "Relace agenta okamžitě skončí a jeho token přestane fungovat. Logy, terminály a místní akce na tomto hostiteli nebudou dostupné.",
+      "revokeNoteStale": "To, co agent naposledy nahlásil, zůstane uvedeno, ale už se nebude aktualizovat, takže zastará jako u každého agenta, který zmizel.",
+      "revokeNoteIacLead": "Na hostiteli se nic nezmění.",
+      "revokeNoteIac": "Jeho kontejnery a služby běží dál přesně tak, jak byly deklarovány; controller jen přestane důvěřovat tomu, co agent hlásí.",
+      "revokeNoteReenroll": "Nová registrace stejného hostname použije tohoto agenta a vydá nový token, takže jeho historie zůstane připojena.",
+      "revokeNoteAudit": "Zneplatnění se zaznamená do auditního protokolu.",
+      "revokeNodeScopedLead": "Rozsah uzlu:",
+      "revokeNodeScoped": "{lead} zneplatní se pouze přihlašovací údaje, které má {hostname}. Agentů jiných uzlů se to netýká."
+    },
+    "registries": {
+      "desc": "Soukromé registry, ve kterých se Runhold ověřuje při kontrole aktualizací digestů; nastavují se v konfiguračním souboru controlleru — v konzoli není editor. Registr, který tu není uveden, se kontroluje anonymně.",
+      "tableHost": "Hostitel",
+      "note": "Přihlašovací údaje se čtou ze souborů se secrety nebo z proměnných prostředí a nikdy se nezobrazují. Nefunkční registr blokuje kontroly aktualizací jen pro své vlastní obrazy.",
+      "empty": "Nejsou nastaveny žádné soukromé registry."
+    },
+    "audit": {
+      "desc": "Každá akce, která něco mění, se zapisuje do auditního protokolu.",
+      "heading": "Auditní protokol",
+      "body": "Všechny akce, které něco mění, se zapisují do auditního protokolu. Celou historii najdete na stránce Aktivita.",
+      "activityLink": "Přejít na Aktivitu"
+    },
+    "notifications": {
+      "desc": "Kam Runhold posílá provozní upozornění. Kanály a směrování se nastavují v souboru — v konzoli není editor.",
+      "emptyHeading": "Konfigurace v souboru",
+      "futureNote": "Nastavuje se pod klíčem notifications: v konfiguraci YAML controlleru — kanály Email, Webhook, Gotify a Apprise, s deduplikací a směrováním podle úloh."
+    },
+    "maintenance": {
+      "desc": "Kde se definují plánované úlohy údržby.",
+      "emptyHeading": "Konfigurace v souboru"
+    },
+    "terminal": {
+      "desc": "Řídí přístup k shellu kontejnerů v prohlížeči. Pouze pro správce.",
+      "attachNote": "K relaci se může připojit jen identita, která ji zahájila; kterýkoli správce ji tu může vidět a ukončit. Ukončení ukončí relaci i její shell; samotný kontejner běží dál. Obsah relací se nikdy nezaznamenává.",
+      "policyNote": "Zásady relací — nabízené shelly, limit nečinnosti, životnost a limity — jsou definovány v souboru a čtou se při startu. Tato stránka ukazuje, co právě běží.",
+      "empty": "Neběží žádné relace terminálu",
+      "emptyBody": "Relace otevřená z kontejneru nebo workloadu tu zůstane, dokud ji někdo neukončí, nevyprší nebo nezmizí její agent uzlu.",
+      "tableContainer": "Kontejner",
+      "tableNode": "Uzel",
+      "tableOwner": "Vlastník",
+      "tableShell": "Shell",
+      "tableState": "Stav",
+      "tableStarted": "Zahájeno",
+      "tableLastInput": "Poslední vstup",
+      "tableActions": "Akce",
+      "stateStarting": "spouští se",
+      "stateAttached": "připojena",
+      "stateDetached": "odpojena",
+      "stateEnding": "ukončuje se",
+      "stateEnded": "ukončena",
+      "endAction": "Ukončit relaci",
+      "endActionFor": "Ukončit relaci na {container}",
+      "sessionEnded": "Relace ukončena",
+      "adminOnly": "Relace terminálu jsou jen pro správce",
+      "adminOnlyBody": "Otevření terminálu, zobrazení běžících relací i jejich ukončení vyžadují roli správce.",
+      "loadError": "Relace terminálu se nepodařilo načíst."
+    },
+    "appearance": {
+      "desc": "Osobní předvolby zobrazení, uložené v každém prohlížeči zvlášť — nikdy nemění konfiguraci clusteru.",
+      "theme": {
+        "label": "Motiv",
+        "help": "Systémový se řídí vzhledem zařízení; Světlý a Tmavý ho přebíjejí.",
+        "system": "Systémový",
+        "light": "Světlý",
+        "dark": "Tmavý"
+      },
+      "density": {
+        "label": "Hustota",
+        "help": "Pohodlné rozestupy vyhovují většině operátorů; kompaktní zobrazí víc řádků.",
+        "comfortable": "Pohodlná",
+        "compact": "Kompaktní"
+      },
+      "reduceMotion": {
+        "label": "Omezit pohyb",
+        "help": "Třpyt při načítání a přechody nahradí prolínání; panel běhového prostředí se zobrazí okamžitě. Výchozí hodnota se řídí nastavením systému."
+      },
+      "language": {
+        "label": "Jazyk",
+        "help": "Jazyk rozhraní a formát data a času se ukládají v tomto prohlížeči."
+      }
+    }
+  }
+}

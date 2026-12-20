@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "z",
+    "utc": "UTC",
+    "yes": "Ano",
+    "no": "Ne",
+    "running": "Probíhá…",
+    "done": "Hotovo",
+    "loading": "Načítání…",
+    "close": "Zavřít",
+    "adminRequired": "Vyžadována role správce",
+    "roleRefused": "Vyžadována role správce: vaše role tuto změnu neumožňuje.",
+    "action": {
+      "viewInActivity": "Zobrazit v aktivitě",
+      "clearSearch": "Vymazat hledání"
+    },
+    "field": {
+      "image": "Obraz",
+      "update": "Aktualizace",
+      "node": "Uzel",
+      "nodes": "Uzel | Uzly | Uzly",
+      "uptime": "Doba běhu",
+      "agents": "Agenti"
+    },
+    "filters": {
+      "trigger": "Filtry",
+      "triggerActive": "Filtry ({count})",
+      "done": "Hotovo",
+      "clear": "Zrušit filtry"
+    },
+    "sort": {
+      "label": "Řazení"
+    },
+    "ahead": {
+      "minutes": "za {n} min",
+      "hours": "za {n} h",
+      "days": "za {n} d"
+    },
+    "ago": {
+      "now": "teď",
+      "seconds": "před {n} s",
+      "minutes": "před {n} min",
+      "hours": "před {n} h",
+      "days": "před {n} d"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "přihlašovací údaje tohoto agenta už byly zneplatněny",
+      "agentTooOld": "agent této služby je příliš starý a aktualizaci na připnutý digest nepodporuje; proveďte upgrade agenta",
+      "agentUnavailable": "agent není připojen",
+      "digestOnlyPinned": "obraz je připnutý na digest a nemá proměnlivý tag; vynucená aktualizace nemá cíl",
+      "inUse": "prostředek se stále používá; nejprve odeberte nebo odpojte vše, co ho používá",
+      "jobLocked": "kolidující úloha údržby už běží",
+      "noDispatcher": "tento controller nemůže odesílat akce",
+      "noPruneJob": "není nastavena žádná úloha prune, takže neexistují žádné zásady prune, které by šlo použít",
+      "noRemoteDigest": "registr je nedostupný; vzdálený digest nelze zjistit — pro pouhý restart použijte restart",
+      "platformUnknown": "engine pro tento workload neuvedl jedinou platformu a registr, takže kontrolu obrazu nelze spojit s tím, co běží",
+      "sessionEnding": "relace terminálu se už ukončuje",
+      "terminalDisabled": "relace terminálu jsou vypnuté",
+      "tooManyStreams": "je otevřeno příliš mnoho proudů logů tohoto agenta; zavřete jeden a zkuste to znovu",
+      "tooManyTickets": "příliš mnoho nevyužitých lístků; zkuste to znovu, až vyprší"
+    }
+  }
+}

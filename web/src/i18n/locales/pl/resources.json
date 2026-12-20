@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Zasoby",
+      "sub": "Sieci, wolumeny, configi, sekrety i obrazy · obserwacja i akcje w jednym miejscu",
+      "filterAriaLabel": "Filtruj {tab}",
+      "searchPlaceholder": "Filtruj {tab} według nazwy…",
+      "tabsAriaLabel": "Typy zasobów",
+      "tabs": {
+        "networks": "Sieci",
+        "volumes": "Wolumeny",
+        "configs": "Configi",
+        "secrets": "Sekrety",
+        "images": "Obrazy"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Nazwa",
+        "driver": "Sterownik",
+        "scope": "Zakres",
+        "attachable": "Attachable",
+        "internal": "Wewnętrzna",
+        "usedBy": "Używana przez",
+        "safeToRemove": "Można usunąć?",
+        "actions": "Akcje"
+      },
+      "volumes": {
+        "name": "Nazwa",
+        "driver": "Sterownik",
+        "mountpoint": "Punkt montowania",
+        "usedBy": "Używany przez",
+        "lastSeenUsed": "Ostatnio używany",
+        "protected": "Chroniony?",
+        "reclaimCandidate": "Do odzyskania?",
+        "protectedYes": "Chroniony",
+        "reclaimCandidateYes": "kandydat",
+        "actions": "Akcje"
+      },
+      "configs": {
+        "name": "Nazwa",
+        "created": "Utworzono",
+        "usedBy": "Używany przez usługi",
+        "labels": "Etykiety",
+        "safeToRemove": "Można usunąć?",
+        "actions": "Akcje"
+      },
+      "secrets": {
+        "name": "Nazwa",
+        "created": "Utworzono",
+        "usedBy": "Używany przez usługi",
+        "labels": "Etykiety",
+        "safeToRemove": "Można usunąć?",
+        "metadataOnly": "Tylko metadane — wartości sekretów nigdy nie są pokazywane.",
+        "actions": "Akcje"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "Sprawdzić ponownie aktualizacje wszystkich obrazów?",
+        "description": "Runhold pyta rejestr każdego obrazu o bieżący digest i wydanie, dla każdej usługi i każdego kontenera, tak jak zaplanowane sprawdzenie. Nic, co działa, nie zostanie zmienione.",
+        "confirm": "Sprawdź ponownie"
+      },
+      "col": {
+        "imageRef": "Referencja",
+        "registry": "Rejestr",
+        "updateState": "Stan aktualizacji",
+        "release": "Wydanie",
+        "size": "Rozmiar",
+        "failureClass": "Błąd",
+        "policySource": "Źródło polityki",
+        "digests": "Digest działający / zdalny",
+        "lastCheckAt": "Ostatnie sprawdzenie",
+        "usedBy": "Używany przez",
+        "actions": "Akcje"
+      },
+      "recheck": "Sprawdź aktualizacje ponownie",
+      "recheckTitle": "Sprawdź aktualizacje ponownie",
+      "anonymousLabel": "anon.",
+      "anonymousTooltip": "Ustalono anonimowo — dla tego rejestru nie skonfigurowano poświadczeń.",
+      "release": {
+        "none": "Aktualny",
+        "patchAvailable": "Patch",
+        "minorAvailable": "Minor",
+        "majorAvailable": "Major",
+        "schemeNotUnderstood": "Bez wersji",
+        "checkFailed": "Błąd sprawdzania",
+        "digestPinned": "Przypięty digest",
+        "disabled": "Wykrywanie wyłączone"
+      },
+      "lastCheckFailed": "błąd {time}",
+      "notChecked": "nie sprawdzono",
+      "multiArchTitle": "{what} za tą referencją",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} platforma | {n} platformy | {n} platform",
+        "digests": "{n} digest | {n} digesty | {n} digestów",
+        "nodes": "{n} węzeł | {n} węzły | {n} węzłów"
+      },
+      "failure": {
+        "auth": "Błąd uwierzytelniania",
+        "forbidden": "Brak dostępu",
+        "not_found": "Nie znaleziono",
+        "rate_limited": "Przekroczony limit",
+        "tls": "Błąd TLS",
+        "manifest_mismatch": "Niezgodny manifest",
+        "transport": "Nieosiągalny",
+        "no_credential": "Brak poświadczeń"
+      },
+      "indexDigest": "indeks",
+      "platform": "Platforma",
+      "platforms": "Platformy",
+      "digest": "Digest",
+      "node": "Węzeł",
+      "recheckPinnedTitle": "Sprawdź aktualizacje ponownie — polityka pomija ten tag, ale sprawdzenie i tak pokaże, na co wskazuje",
+      "recheckRunning": "Sprawdzanie rejestru…",
+      "recheckRunningLabel": "Sprawdzanie rejestru",
+      "recheckDone": "Sprawdzanie zakończone",
+      "checking": "sprawdzanie…",
+      "monitorOnly": "Sprawdzenia tylko monitorują — ponowne sprawdzenie odczytuje rejestr i nigdy nie zmienia tego, co działa.",
+      "runningDigestTitle": "Działający digest — {digest}",
+      "remoteSame": "ten sam",
+      "remoteSameTitle": "Rejestr wskazuje digest, który już działa.",
+      "remoteDiffTitle": "Rejestr wskazuje dla tej referencji inny digest — odświeżenie przeszłoby na niego.",
+      "remoteUncomparedTitle": "Rejestr wskazuje dla tej referencji ten digest. Nie udało się odczytać działającego digestu, więc nic nie porównano.",
+      "remoteNoneTitle": "Brak odpowiedzi — {reason}",
+      "remoteNotResolved": "Nie ustalono",
+      "checkFailedChip": "Błąd sprawdzania",
+      "policySource": {
+        "label": "etykieta",
+        "inferred": "wywnioskowana",
+        "config": "konfiguracja",
+        "default": "domyślna"
+      }
+    },
+    "action": {
+      "inspect": "Zbadaj",
+      "remove": "Usuń",
+      "showConsumers": "Pokaż konsumentów",
+      "removeNotYetAvailable": "Tego zasobu nie można usunąć",
+      "removeBlockedInUse": "W użyciu — usuwanie zablokowane",
+      "removeBlockedUnknown": "Konsumenci nieznani — usuwanie zablokowane",
+      "removeBlockedInUseNamed": "W użyciu przez {names} — usuwanie zablokowane"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Żadna sieć nie pasuje do tego filtra.",
+        "none": "Nie zgłoszono żadnych sieci."
+      },
+      "volumes": {
+        "noMatch": "Żaden wolumen nie pasuje do tego filtra.",
+        "none": "Nie zgłoszono żadnych wolumenów."
+      },
+      "configs": {
+        "noMatch": "Żaden config nie pasuje do tego filtra.",
+        "none": "Nie zgłoszono żadnych configów."
+      },
+      "secrets": {
+        "noMatch": "Żaden sekret nie pasuje do tego filtra.",
+        "none": "Nie zgłoszono żadnych sekretów."
+      },
+      "clearFilters": "Wyczyść filtry",
+      "noMatch": "Żadna pozycja nie pasuje do tego filtra.",
+      "images": {
+        "heading": "Brak śledzonych obrazów.",
+        "body": "Obrazy pojawią się tutaj, gdy zostaną wykryte usługi lub kontenery i zostaną wykonane sprawdzenia obrazów."
+      }
+    },
+    "safety": {
+      "safe": "Można usunąć",
+      "inUse": "W użyciu",
+      "unknown": "Nieznane",
+      "notRemovable": "Nie można usunąć",
+      "unknownFallback": "Lista konsumentów tego zasobu jest niepełna",
+      "filterChip": "Można usunąć"
+    },
+    "consumers": {
+      "typeContainer": "kontener",
+      "typeService": "usługa",
+      "typeComposeProject": "projekt Compose",
+      "andMore": "{names} +{count} więcej | {names} +{count} więcej | {names} +{count} więcej"
+    },
+    "removal": {
+      "title": "Usunąć {kind} „{name}”?",
+      "description": "Usunięcia zasobu „{name}” ({kind}) nie można cofnąć z poziomu Runhold.",
+      "confirm": "Usuń",
+      "accepted": "Przyjęto żądanie usunięcia {name}.",
+      "failed": "Nie udało się dokończyć usuwania.",
+      "kind": {
+        "network": "sieć",
+        "volume": "wolumen",
+        "config": "config",
+        "secret": "sekret"
+      },
+      "happens": {
+        "removed": "Zasób „{name}” ({kind}) zostanie usunięty z Dockera.",
+        "volumeData": "Wszystkie dane zapisane w wolumenie zostaną zniszczone razem z nim.",
+        "mayRecreate": "Jeśli zasób jest zadeklarowany w którymś wdrożeniu, następne wdrożenie może go odtworzyć."
+      },
+      "blocked": {
+        "inUse": "Nadal w użyciu przez konsumentów wymienionych powyżej — najpierw należy ich usunąć lub odłączyć."
+      },
+      "usedByUnknown": "nieznane — dane o konsumentach są niepełne",
+      "noConsumers": "brak aktywnych konsumentów"
+    },
+    "actionsForAriaLabel": "Akcje dla {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Karty panelu zasobu",
+        "consumers": "Konsumenci",
+        "inspect": "Inspekcja"
+      },
+      "kind": {
+        "network": "Sieć",
+        "volume": "Wolumen",
+        "config": "Config",
+        "secret": "Sekret",
+        "image": "Obraz"
+      },
+      "consumers": {
+        "heading": "Tego zasobu ({kind}) używa {count} konsument | Tego zasobu ({kind}) używa {count} konsumentów | Tego zasobu ({kind}) używa {count} konsumentów",
+        "emptyTitle": "Brak konsumentów.",
+        "emptyBody": "Żaden workload nie deklaruje {name}. Usunięcie nie wpłynie na nic, co działa.",
+        "footer": "Ustalono na podstawie zadeklarowanych specyfikacji workloadów — usuwanie pozostaje zablokowane, dopóki istnieje choć jeden konsument.",
+        "imageFooter": "Usługi i kontenery używające tej referencji, po jednym wpisie na workload. Runhold nie usuwa obrazów z tego widoku.",
+        "openWorkload": "Otwórz {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Tylko metadane — Docker nigdy nie zwraca wartości sekretu, więc nic tu nie może wyciec.",
+        "imageNote": "Własny zapis Runhold dla tej referencji. Docker nie ma inspekcji obrazu dla całego klastra, więc nie jest to dokument demona.",
+        "error": "Nie udało się odczytać tego obiektu z jego węzła."
+      }
+    }
+  }
+}

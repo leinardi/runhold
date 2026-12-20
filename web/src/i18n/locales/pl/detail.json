@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Kopiuj",
+    "copyWhat": "Kopiuj: {what}",
+    "copied": "Skopiowano: {what}",
+    "ports": {
+      "published": "Opublikowane",
+      "exposed": "Wystawione porty",
+      "bindings": "Opublikowane powiązania",
+      "target": "Port docelowy",
+      "proto": "Protokół"
+    },
+    "networks": {
+      "title": "Sieci",
+      "name": "Sieć",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Typ",
+      "source": "Źródło",
+      "dest": "Miejsce docelowe",
+      "mode": "Tryb",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Sterownik logów",
+      "available": "Odczyt logów przez API Dockera",
+      "yes": "Obsługiwany",
+      "no": "Nieobsługiwany przez ten sterownik",
+      "open": "Otwórz logi",
+      "unsupportedNote": "Sterownik {driver} nie udostępnia logów kontenera przez API Dockera. Starsze wiersze mogły zostać zrotowane lub wysłane gdzie indziej — aby czytać logi tutaj, należy zmienić sterownik w IaC. To nie jest awaria Runhold."
+    },
+    "siblings": {
+      "current": "ta instancja",
+      "taskOnly": "task",
+      "empty": "To jedyna instancja swojego workloadu."
+    },
+    "empty": {
+      "noPorts": "Brak opublikowanych portów.",
+      "noNetworks": "Brak sieci.",
+      "noMounts": "Brak montowań.",
+      "noItems": "Brak.",
+      "noLabels": "Brak etykiet.",
+      "noEnv": "Brak zmiennych środowiskowych."
+    },
+    "overflow": "+{n} więcej | +{n} więcej | +{n} więcej",
+    "activity": {
+      "lastAction": "Ostatnia akcja",
+      "noneRecorded": "Nie zapisano żadnych akcji Runhold."
+    },
+    "actions": {
+      "more": "Więcej akcji"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

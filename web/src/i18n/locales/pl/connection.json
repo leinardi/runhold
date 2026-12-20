@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Aktualizacje na żywo wstrzymane — trwa ponowne łączenie. Dane odświeżają się na żądanie.",
+    "retryIn": "ponowna próba za {seconds} s",
+    "freshness": {
+      "justNow": "przed chwilą",
+      "minutes": "{n} min temu",
+      "hours": "{n} godz. temu"
+    },
+    "attempt": "próba {n}"
+  },
+  "pager": {
+    "prev": "Poprzednia strona",
+    "next": "Następna strona",
+    "range": "{from}–{to} z {total}",
+    "loadOlder": "Wczytaj starsze",
+    "beginningOfLog": "Początek logu",
+    "beginningOfLogAt": "Początek logu · pierwszy wpis {time}",
+    "loadNewer": "Wczytaj nowsze",
+    "endOfLog": "Koniec logu",
+    "endOfLogAt": "Koniec logu · ostatni wpis {time}"
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "Online",
+      "degraded": "Omezený",
+      "offline": "Offline",
+      "unknown": "Neznámý"
+    },
+    "status": {
+      "running": "Běží",
+      "healthy": "V pořádku",
+      "complete": "Dokončeno",
+      "restarting": "Restartuje se",
+      "starting": "Spouští se",
+      "updating": "Aktualizuje se",
+      "pending": "Čeká",
+      "paused": "Pozastaveno",
+      "updatePaused": "Aktualizace pozastavena",
+      "failed": "Selhalo",
+      "rejected": "Odmítnuto",
+      "shutdown": "Vypnuto",
+      "exited": "Ukončeno",
+      "stopped": "Zastaveno",
+      "scaledDown": "Škálováno na 0",
+      "replaced": "Nahrazeno"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Odchylka digestu",
+        "title": "Běžící digest se liší od deklarované reference."
+      },
+      "rollback": {
+        "label": "Zjištěn rollback",
+        "title": "Aktualizace byla vrácena na předchozí specifikaci."
+      },
+      "agentOffline": {
+        "label": "Agent offline",
+        "title": "Agent uzlu je nedostupný; stav může být neaktuální."
+      },
+      "orphaned": {
+        "label": "Osiřelý kontejner",
+        "title": "Nakonfigurovaný projekt Compose tohoto kontejneru už jeho službu nedeklaruje."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Aktuální",
+        "title": "Běžící digest odpovídá deklarované referenci."
+      },
+      "available": {
+        "label": "Dostupná aktualizace",
+        "title": "Stejná reference, nový digest. Runhold ho může použít."
+      },
+      "majorAvailable": {
+        "label": "Dostupná verze major",
+        "title": "Existuje novější verze major — pouze pro informaci; zavádí se přes IaC.",
+        "range": "{label} — {from} → {to}"
+      },
+      "pinned": {
+        "label": "Připnuto",
+        "title": "Připnuto jen na digest; není žádný proměnlivý tag k vyhodnocení. Aktualizaci nelze vynutit."
+      },
+      "semverPinned": {
+        "label": "Připnuto semver",
+        "title": "Tag připnutý podle semver; zásady vypínají automatickou aktualizaci. Aktualizaci lze vynutit."
+      },
+      "monitor": {
+        "label": "Pouze sledování",
+        "title": "Zásady: sledovat, ale nikdy neaktualizovat."
+      },
+      "authFailed": {
+        "label": "Ověření v registru selhalo",
+        "title": "Registr odmítl nastavené přihlašovací údaje; kontrola digestu byla přeskočena.",
+        "short": "Ověření selhalo"
+      },
+      "noCredential": {
+        "label": "Chybí přihlašovací údaje",
+        "title": "Registr odmítl anonymní požadavek a nejsou pro něj nastaveny přihlašovací údaje. Přidejte pro tohoto hostitele položku registries[]."
+      },
+      "forbidden": {
+        "label": "Zakázáno",
+        "title": "Registr odmítl přístup (403); zkontrolujte přihlašovací údaje nebo viditelnost repozitáře."
+      },
+      "unknown": {
+        "label": "Neznámý",
+        "title": "Běžící digest se nepodařilo přečíst, takže se nic neporovnalo; Runhold ho nebude aktualizovat."
+      },
+      "localImage": {
+        "label": "Lokální obraz",
+        "title": "Sestaven nebo načten lokálně; žádný registr ho nemá, takže se nic nekontroluje ani neaktualizuje."
+      },
+      "registryError": {
+        "label": "Chyba registru",
+        "title": "Registr vrátil chybu; kontrolu digestu se nepodařilo dokončit."
+      },
+      "staleTooltip": "{base} Agent offline — kontrola digestu může být neaktuální."
+    },
+    "release": {
+      "none": {
+        "label": "Žádné novější vydání",
+        "title": "Repozitář nepublikuje žádnou verzi novější než běžící tag."
+      },
+      "patchAvailable": {
+        "label": "Dostupná verze patch",
+        "title": "Existuje novější verze patch — pouze pro informaci; zavádí se přes IaC."
+      },
+      "minorAvailable": {
+        "label": "Dostupná verze minor",
+        "title": "Existuje novější verze minor — pouze pro informaci; zavádí se přes IaC."
+      },
+      "majorAvailable": {
+        "label": "Dostupná verze major",
+        "title": "Existuje novější verze major — pouze pro informaci; zavádí se přes IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Nečitelné schéma verzí",
+        "title": "Běžící tag není verze, kterou Runhold umí přečíst, takže se nic neporovnalo."
+      },
+      "checkFailed": {
+        "label": "Kontrola vydání selhala",
+        "title": "Runhold nedokázal vypsat tagy repozitáře, takže neví, zda existuje novější verze."
+      },
+      "digestPinned": {
+        "label": "Připnutý digest",
+        "title": "Reference uvádí digest bez tagu, takže není co porovnávat."
+      },
+      "disabled": {
+        "label": "Kontrola vydání vypnuta",
+        "title": "Zjišťování vydání je pro tento cíl vypnuto zásadami."
+      },
+      "kind": {
+        "patch": "Patch",
+        "minor": "Minor",
+        "major": "Major"
+      },
+      "badgeTitle": "Upstream vydal {version} — pouze pro informaci; zaveďte ji ve svém IaC. Runhold tag nezmění.",
+      "badgeTitleNoVersion": "Upstream vydal novější verzi {kind} — pouze pro informaci; zaveďte ji ve svém IaC. Runhold tag nezmění."
+    },
+    "stale": {
+      "label": "neaktuální",
+      "noLastSeen": "Data mohou být neaktuální.",
+      "lastSeen": "Poslední kontakt {relative}"
+    },
+    "decision": {
+      "applied": "Použito",
+      "allowed": "Povoleno",
+      "blocked": "Zablokováno",
+      "informational": "Informativní",
+      "unknown": "Neznámé",
+      "skipped": "Přeskočeno",
+      "unsafe": "Nebezpečné"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Samostatný"
+    }
+  }
+}

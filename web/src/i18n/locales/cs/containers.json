@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Kontejnery",
+      "sub": "Skutečné instance běhového prostředí za workloady · hodí se, když se problém týká jednotlivé instance",
+      "filterAriaLabel": "Filtrovat kontejnery",
+      "filtersSheetTitle": "Filtrovat kontejnery podle stavu",
+      "searchPlaceholder": "Filtrovat: kontejner, workload, uzel…",
+      "listAriaLabel": "Kontejnery",
+      "filter": {
+        "all": "Vše",
+        "running": "Běžící",
+        "notRunning": "Neběžící"
+      },
+      "error": "Kontejnery se nepodařilo načíst.",
+      "empty": {
+        "noMatch": {
+          "heading": "Těmto filtrům neodpovídá žádný kontejner.",
+          "cta": "Zrušit filtry"
+        },
+        "none": {
+          "heading": "Zatím žádné kontejnery.",
+          "body": "Kontejnery se tu objeví, jakmile je agent nahlásí ze svého uzlu."
+        }
+      },
+      "stateAxisAriaLabel": "Stav kontejneru",
+      "nodeFacet": "Uzel",
+      "nodeFacetAll": "Všechny uzly",
+      "sort": {
+        "ariaLabel": "Řadit kontejnery",
+        "attention": "Nejdřív vyžadující pozornost",
+        "name": "Název A–Z",
+        "workload": "Workload",
+        "node": "Uzel",
+        "restarts": "Restarty sestupně",
+        "newest": "Od nejnovějších"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Otevřít podrobnosti kontejneru {name}",
+      "actionsAriaLabel": "Akce pro {name}",
+      "action": {
+        "logs": "Logy",
+        "terminal": "Terminál",
+        "restart": "Restartovat",
+        "inspect": "Prozkoumat"
+      },
+      "actionReason": {
+        "notRunning": "Kontejner neběží",
+        "paused": "Kontejner je pozastaven",
+        "agentOffline": "Agent offline — akce není dostupná",
+        "controllerUnreachable": "Controller nedostupný — akce nejsou dostupné",
+        "actionPending": "Akce probíhá"
+      }
+    },
+    "detail": {
+      "back": "Kontejnery",
+      "actionsAriaLabel": "Akce pro {name}",
+      "noActivity": "Pro tuto instanci zatím nejsou zaznamenány žádné události kontejneru či tasku ani akce Runhold.",
+      "sections": {
+        "identity": "Identita",
+        "ownership": "Příslušnost / zdroj",
+        "node": "Kontext uzlu",
+        "runtime": "Stav běhu",
+        "timing": "Časy",
+        "healthcheck": "Kontroly stavu",
+        "image": "Obraz",
+        "network": "Síť",
+        "storage": "Úložiště",
+        "process": "Proces",
+        "limits": "Limity prostředků",
+        "logs": "Podpora logů",
+        "siblings": "Sousední instance",
+        "metadata": "Metadata",
+        "activity": "Nedávná aktivita"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Kontejner spravovaný Swarmem.",
+          "body": "Restart, zastavení nebo odebrání jednotlivého tasku obvykle není správná akce. Restart proběhne na místě a služba se neslaďuje; zastavený nebo odebraný task Swarm znovu vytvoří. Raději použijte akci na úrovni služby v nadřazeném workloadu."
+        },
+        "compose": {
+          "title": "Kontejner spravovaný přes Compose.",
+          "body": "Přímý restart, zastavení nebo odebrání je přijatelné, ale Compose / IaC může tento kontejner při příštím nasazení znovu vytvořit. Vaše deklarovaná definice zůstává beze změny."
+        },
+        "standalone": {
+          "title": "Samostatný kontejner.",
+          "body": "Chybí metadata o příslušnosti ke Swarmu nebo Compose — akce se týkají přímo tohoto kontejneru a nic ho neuvede zpět."
+        }
+      },
+      "fields": {
+        "status": "Stav",
+        "health": "Zdraví",
+        "name": "Název",
+        "shortId": "Krátké ID",
+        "fullId": "Úplné ID",
+        "reference": "Reference",
+        "imageId": "ID obrazu",
+        "platform": "Platforma",
+        "repoDigests": "Digesty repozitáře",
+        "digestDrift": "Digest kontejneru se liší od deklarovaného digestu služby — možná právě probíhá aktualizace workloadu.",
+        "node": "Uzel",
+        "agent": "Agent",
+        "lastContact": "Poslední kontakt",
+        "engine": "Docker Engine",
+        "owner": "Spravuje",
+        "parentWorkload": "Nadřazený workload",
+        "taskId": "ID tasku",
+        "slot": "Slot",
+        "composeProject": "Projekt Compose",
+        "composeService": "Služba Compose",
+        "restartCount": "Počet restartů",
+        "desiredState": "Požadovaný stav",
+        "exitCode": "Návratový kód",
+        "taskError": "Chyba tasku",
+        "error": "Chyba",
+        "oomKilled": "Ukončen kvůli OOM",
+        "oomKilledYes": "Ano",
+        "cpuPct": "CPU",
+        "memUsage": "Paměť",
+        "created": "Vytvořeno",
+        "started": "Spuštěno",
+        "finished": "Ukončeno",
+        "uptime": "Doba běhu",
+        "entrypoint": "Entrypoint",
+        "command": "Příkaz",
+        "workdir": "Pracovní adresář",
+        "cpuLimit": "Limit CPU",
+        "memLimit": "Limit paměti",
+        "cpuReservation": "Rezervace CPU",
+        "memReservation": "Rezervace paměti",
+        "labels": "Štítky",
+        "envVars": "Proměnné prostředí",
+        "envRedacted": "· hodnoty skryty"
+      },
+      "ownerLabel": {
+        "swarm": "Task Swarmu",
+        "compose": "Kontejner Compose",
+        "standalone": "Samostatný kontejner"
+      },
+      "action": {
+        "logs": "Logy",
+        "terminal": "Terminál",
+        "restart": "Restartovat",
+        "stop": "Zastavit",
+        "inspect": "Prozkoumat",
+        "remove": "Odebrat",
+        "moreActions": "Další akce pro {name}",
+        "copyId": "Kopírovat ID kontejneru",
+        "openWorkload": "Otevřít nadřazený workload",
+        "openNamedWorkload": "Otevřít {name}",
+        "openNode": "Otevřít uzel"
+      },
+      "actionReason": {
+        "notRunning": "Kontejner neběží",
+        "paused": "Kontejner je pozastaven",
+        "alreadyStopped": "Již zastaven",
+        "agentOffline": "Agent offline — akce není dostupná",
+        "controllerUnreachable": "Controller nedostupný — akce nejsou dostupné"
+      },
+      "healthcheck": {
+        "show": "Zobrazit poslední kontroly",
+        "hide": "Skrýt kontroly",
+        "loading": "Načítání kontrol z uzlu",
+        "error": "Kontroly se z uzlu nepodařilo přečíst.",
+        "empty": "Zatím neproběhla žádná kontrola.",
+        "exitCode": "návratový kód {code}",
+        "truncated": "Zobrazen je jen začátek tohoto výstupu."
+      },
+      "stats": {
+        "unavailable": "Z tohoto kontejneru se nepodařilo změřit CPU a paměť.",
+        "accounting": {
+          "cgroup_driver_none": "Tyto hodnoty se mohou týkat celého enginu, nikoli tohoto kontejneru: engine neuvádí žádný ovladač cgroup (rootless bez systemd), takže měření po kontejnerech nelze potvrdit.",
+          "cgroup_driver_unknown": "Tyto hodnoty se mohou týkat celého enginu, nikoli tohoto kontejneru: engine uvádí ovladač cgroup, který Runhold nezná, takže měření po kontejnerech nelze potvrdit.",
+          "engine_info_failed": "Tyto hodnoty se mohou týkat celého enginu, nikoli tohoto kontejneru: agent nedokázal přečíst ovladač cgroup enginu, takže měření po kontejnerech nelze potvrdit.",
+          "agent_unchecked": "Tyto hodnoty se mohou týkat celého enginu, nikoli tohoto kontejneru: agent tohoto uzlu je starší než kontrola měření po kontejnerech. Potvrdíte je upgradem agenta."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Uzel {node} je nedostupný. Zobrazený stav může být neaktuální."
+        },
+        "agentDegraded": {
+          "title": "Agent je omezený",
+          "body": "Agent uzlu {node} hlásí chyby."
+        },
+        "failed": {
+          "title": "Kontejner selhal",
+          "body": "Návratový kód {code}.",
+          "bodyFinished": "Návratový kód {code} · ukončeno {time}."
+        },
+        "oomKilled": {
+          "title": "Ukončen: nedostatek paměti",
+          "body": "Jádro ukončilo poslední běh tohoto kontejneru, protože překročil svůj limit paměti."
+        },
+        "startFailed": {
+          "title": "Kontejner se nepodařilo spustit",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Kontejner zastaven",
+          "body": "Skončil s návratovým kódem {code}, tak jako při záměrném zastavení. Nejde o selhání.",
+          "bodyFinished": "Návratový kód {code} · ukončeno {time}. Takto končí kontejner zastavený záměrně; nejde o selhání."
+        },
+        "replaced": {
+          "title": "Task nahrazen",
+          "body": "Swarm tento task vypnul, aby místo něj spustil novější. Nejde o selhání."
+        },
+        "starting": {
+          "title": "Kontejner se spouští",
+          "body": "Probíhá spouštění kontejneru."
+        },
+        "notStarted": {
+          "title": "Kontejner vytvořen — zatím nespuštěn",
+          "body": "Nikdy neběžel. Logy, zdraví a terminál budou k dispozici po spuštění."
+        },
+        "unhealthy": {
+          "title": "Kontejner není zdravý",
+          "body": "Jeho kontrola stavu selhává. Výstup posledních kontrol najdete v části Kontroly stavu, hlášení kontejneru v logech."
+        },
+        "desiredMismatch": {
+          "title": "Neshoda s požadovaným stavem",
+          "body": "Aktuální stav je {current}, požadovaný je {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Nepodporovaný ovladač logů",
+          "body": "Ovladač „{driver}“ nepodporuje průběžné čtení."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Kontejner nenalezen",
+          "body": "Tento kontejner už neexistuje. Mohl být odebrán nebo nahrazen novým."
+        },
+        "failed": {
+          "heading": "Tento kontejner se nepodařilo načíst",
+          "body": "Controller teď tento kontejner nevrátil. Může stále existovat; zkuste to za chvíli znovu."
+        },
+        "cta": "Zpět na kontejnery"
+      },
+      "cores": "Jádra: {n}"
+    },
+    "dialog": {
+      "restart": {
+        "title": "Restartovat {name}?",
+        "bodySwarm": "Restartuje tento kontejner na místě. Swarm task zachová a služba {service} se nesladí ani znovu nenasadí.",
+        "bodyCompose": "Kontejner se restartuje přímo. Compose nebo vaše IaC ho může později znovu vytvořit, ale deklarovaná definice se nemění.",
+        "bodyStandalone": "Kontejner se restartuje přímo. Nic ho neuvede zpět — je samostatný.",
+        "noteLead": "Obvykle to není správná akce.",
+        "note": "Restartujte raději službu {service} — ta restartuje postupně všechny tasky.",
+        "confirm": "Restartovat kontejner"
+      },
+      "stop": {
+        "title": "Zastavit {name}?",
+        "bodySwarm": "Zastavení tasku služby {service} zastaví tento jeden kontejner.",
+        "body": "Zastavení {name} zastaví kontejner.",
+        "willHappenSwarm": "Task se zastaví a Swarm ho pak znovu vytvoří, aby služba měla požadovaný počet replik.",
+        "willHappenCompose": "Kontejner se zastaví. Compose nebo vaše IaC ho může při příštím nasazení znovu vytvořit.",
+        "willHappenStandalone": "Kontejner se zastaví. Neodebere se a lze ho znovu spustit.",
+        "noteLead": "Nedoporučuje se.",
+        "note": "Swarm task okamžitě znovu vytvoří, aby služba {service} měla požadovaný počet replik. Raději službu škálujte nebo zastavte.",
+        "confirm": "Zastavit"
+      },
+      "remove": {
+        "title": "Odebrat {name}?",
+        "bodySwarm": "Odebrání {name} smaže kontejner tohoto tasku.",
+        "body": "Odebrání {name} smaže kontejner.",
+        "willHappenSwarm": "Swarm službu okamžitě sladí a tento task znovu vytvoří.",
+        "willHappenCompose": "Kontejner se odebere. Compose nebo vaše IaC ho může při příštím nasazení znovu vytvořit.",
+        "willHappenStandalone": "Kontejner se odebere. Samostatný kontejner nic neuvede zpět.",
+        "noteLead": "Málokdy užitečné.",
+        "note": "Swarm task okamžitě znovu vytvoří. Pokud chcete službu zastavit natrvalo, odeberte ji v podrobnostech workloadu.",
+        "confirm": "Odebrat"
+      },
+      "usedBy": "{workload} · uzel {node}",
+      "usedByNode": "uzel {node}",
+      "lastSeenRunning": "teď běží",
+      "lastSeenPaused": "teď pozastaven",
+      "lastSeenStarted": "naposledy spuštěn {relative}"
+    }
+  }
+}

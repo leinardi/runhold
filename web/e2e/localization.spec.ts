@@ -21,22 +21,26 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 // What each language says on the Settings page: its heading and the name of the Language control.
 const LANGUAGES = [
   { tag: 'en', name: 'English', settings: 'Settings', language: 'Language' },
+  { tag: 'cs', name: 'Čeština', settings: 'Nastavení', language: 'Jazyk' },
   { tag: 'de', name: 'Deutsch', settings: 'Einstellungen', language: 'Sprache' },
   { tag: 'es', name: 'Español', settings: 'Ajustes', language: 'Idioma' },
   { tag: 'fr', name: 'Français', settings: 'Paramètres', language: 'Langue' },
   { tag: 'it', name: 'Italiano', settings: 'Impostazioni', language: 'Lingua' },
   { tag: 'nl', name: 'Nederlands', settings: 'Instellingen', language: 'Taal' },
+  { tag: 'pl', name: 'Polski', settings: 'Ustawienia', language: 'Język' },
   { tag: 'pt-BR', name: 'Português (Brasil)', settings: 'Configurações', language: 'Idioma' },
   { tag: 'sv', name: 'Svenska', settings: 'Inställningar', language: 'Språk' },
 ] as const
 
 // The browser that should open in each language, by what it asks for.
 const BROWSERS = [
+  { asks: 'cs-CZ', opens: 'cs' },
   { asks: 'de-AT', opens: 'de' },
   { asks: 'es-MX', opens: 'es' },
   { asks: 'fr-CA', opens: 'fr' },
   { asks: 'it-CH', opens: 'it' },
   { asks: 'nl-BE', opens: 'nl' },
+  { asks: 'pl-PL', opens: 'pl' },
   // Every Portuguese is the one that ships.
   { asks: 'pt', opens: 'pt-BR' },
   { asks: 'pt-PT', opens: 'pt-BR' },

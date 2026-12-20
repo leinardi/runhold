@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Konserwacja",
+      "sub": "Zaplanowane odświeżanie digestów obrazów, sprawdzanie obrazów i prune · zadania podlegające audytowi, działające tylko w środowisku uruchomieniowym",
+      "recentRuns": "Ostatnie przebiegi",
+      "newJobBlocked": "Skonfigurowano w pliku — edycja w interfejsie wyłączona",
+      "tableHeaders": {
+        "when": "Kiedy",
+        "job": "Zadanie",
+        "result": "Wynik",
+        "detail": "Szczegóły",
+        "duration": "Czas trwania",
+        "links": "Odnośniki"
+      },
+      "noRuns": "Brak przebiegów konserwacji.",
+      "openJobAriaLabel": "Otwórz zadanie {name}",
+      "auditAriaLabel": "Pokaż wpisy audytu tego przebiegu zadania {name}"
+    },
+    "group": {
+      "digestRefresh": "Zadania odświeżania digestów obrazów",
+      "scan": "Zadania sprawdzania obrazów / tylko monitorowanie",
+      "prune": "Zadania prune",
+      "empty": {
+        "digest_refresh": "Nie skonfigurowano zadań odświeżania digestów.",
+        "scan": "Nie skonfigurowano zadań sprawdzania.",
+        "prune": "Nie skonfigurowano zadań prune. Takie zadanie odzyskuje miejsce na dysku po zatrzymanych kontenerach, obrazach bez tagu i pamięci podręcznej budowania. Działające zasoby nigdy nie są naruszane."
+      }
+    },
+    "type": {
+      "digest_refresh": "Odświeżanie digestu",
+      "scan": "Sprawdzanie",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Częściowo",
+      "skip": "Pominięto",
+      "fail": "Niepowodzenie",
+      "would": "Do odświeżenia",
+      "wouldPrune": "Do usunięcia",
+      "running": "W toku…",
+      "interrupted": "Przerwano",
+      "notStarted": "Nie rozpoczęto",
+      "unresolved": "Nierozstrzygnięty"
+    },
+    "row": {
+      "enabled": "Włączone",
+      "disabled": "Wyłączone",
+      "paused": "Wstrzymane",
+      "noRunsYet": "Brak przebiegów",
+      "scanDryRunBlocked": "Tylko monitorowanie — żaden przebieg sprawdzania niczego nie zmienia",
+      "openAriaLabel": "Otwórz zadanie {name}",
+      "actionsAriaLabel": "Akcje dla {name}",
+      "targetsOffline": "{count} cel offline | {count} cele offline | {count} celów offline",
+      "lastRun": "ostatni przebieg",
+      "nextRun": "następny {time}",
+      "targetsOfflineTooltip": "Nieosiągalne: {hosts}",
+      "allTargetsOfflineReason": "Wszystkie węzły docelowe są nieosiągalne"
+    },
+    "action": {
+      "newJob": "Nowe zadanie",
+      "runNow": "Uruchom teraz",
+      "dryRun": "Przebieg próbny"
+    },
+    "dialog": {
+      "runTitle": "Uruchomić teraz {name}?",
+      "runDescription": "Rozpoczyna przebieg od razu, poza harmonogramem. Przebieg jest zapisywany w Aktywności i w historii przebiegów tego zadania.",
+      "runPruneDescription": "Usuwa nieużywane obiekty środowiska uruchomieniowego na węzłach docelowych od razu, poza harmonogramem. Najpierw warto wykonać przebieg próbny, aby zobaczyć dokładnie, co zostanie usunięte.",
+      "protectOverrideOptInLabel": "Pomiń etykietę ochronną",
+      "protectOverrideOptInDescription": "Usuwa również objęte tym przebiegiem zasoby z etykietą runhold.prune.protect=true. Zapisywane w Aktywności jako osobny wpis prune.protect_override.",
+      "digestRefreshNote": "Workloady przypięte i tylko monitorowane są pomijane."
+    },
+    "toast": {
+      "runStarted": "Rozpoczęto przebieg {name}",
+      "runFailed": "Nie udało się uruchomić {name}"
+    },
+    "targets": {
+      "col": {
+        "target": "Cel",
+        "node": "Węzeł",
+        "result": "Wynik",
+        "detail": "Szczegóły"
+      },
+      "empty": "Brak celów."
+    },
+    "history": {
+      "col": {
+        "when": "Kiedy",
+        "trigger": "Wyzwalacz",
+        "result": "Wynik",
+        "summary": "Podsumowanie",
+        "duration": "Czas trwania",
+        "links": "Odnośniki"
+      },
+      "empty": "Brak przebiegów.",
+      "expandAriaLabel": "Rozwiń wyniki poszczególnych celów dla przebiegu z {when}",
+      "collapseAriaLabel": "Zwiń wyniki poszczególnych celów dla przebiegu z {when}",
+      "auditAriaLabel": "Pokaż wpisy audytu dla przebiegu z {when}",
+      "resumedFrom": "Wznowiono po przerwanym przebiegu"
+    },
+    "dryRun": {
+      "title": "Przebieg próbny · {name}",
+      "computing": "Obliczanie podglądu…",
+      "error": "Nie udało się obliczyć podglądu przebiegu próbnego.",
+      "blast": "Do odświeżenia: {would} z {scanned} sprawdzonych usług",
+      "skipped": "pominięto {n}: {reasons} | pominięto {n}: {reasons} | pominięto {n}: {reasons}",
+      "skippedNoReasons": "pominięto {n} | pominięto {n} | pominięto {n}",
+      "noReason": "nie podano powodu",
+      "noteNoMutation": "Przebieg próbny niczego nie zmienia — ocenia te same warunki polityki, których użyłby rzeczywisty przebieg.",
+      "noteNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono) i obrazy z tagiem nigdy nie są naruszane.",
+      "noteIac": "Nie będzie to miało wpływu na IaC."
+    },
+    "detail": {
+      "back": "Konserwacja",
+      "actionsAriaLabel": "Akcje dla {name}",
+      "fileManagedReason": "Skonfigurowano w pliku — edycja w interfejsie wyłączona",
+      "schedulePaused": "harmonogram wstrzymany",
+      "viewAuditEntries": "Pokaż wpisy audytu",
+      "runNotFound": "Nie znaleziono wskazanego przebiegu ({runId}) tego zadania.",
+      "action": {
+        "enable": "Włącz",
+        "disable": "Wyłącz",
+        "editSchedule": "Edytuj harmonogram",
+        "moreActions": "Więcej akcji dla {name}",
+        "copyId": "Kopiuj ID zadania",
+        "delete": "Usuń zadanie"
+      },
+      "toast": {
+        "idCopied": "Skopiowano ID zadania"
+      },
+      "sections": {
+        "scope": "Zakres i cele",
+        "schedule": "Harmonogram",
+        "lastRunOutcome": "Wynik ostatniego przebiegu",
+        "runHistory": "Historia przebiegów"
+      },
+      "fields": {
+        "cadence": "Częstotliwość",
+        "nextRun": "Następny przebieg",
+        "overlap": "Nakładanie się",
+        "overlapValue": "Pomiń, jeśli poprzedni przebieg jest nadal w toku",
+        "configSource": "Źródło konfiguracji",
+        "neverTouched": "Nigdy nienaruszane",
+        "neverTouchedValue": "Działające kontenery, nazwane wolumeny (o ile nie włączono), obrazy z tagiem",
+        "scope": "Zakres",
+        "targets": "Cele",
+        "workloads": "Workloady",
+        "workloadsValue": "{workloads} na {count} węźle | {workloads} na {count} węzłach | {workloads} na {count} węzłach",
+        "nodes": "Węzły",
+        "policyExclusions": "Wyłączenia z polityki",
+        "policyExclusionsRefresh": "Workloady przypięte i tylko monitorowane są pomijane",
+        "policyExclusionsScan": "Workloady przypięte i tylko monitorowane są pomijane",
+        "whatRefresh": "Czym jest odświeżenie",
+        "whatRun": "Co robi przebieg",
+        "whatRunRefresh": "Pobiera nowy digest dla tej samej zadeklarowanej referencji i stopniowo restartuje taski, których to dotyczy. Nigdy nie jest to upgrade wersji — wersje major mają charakter informacyjny i wprowadza się je przez IaC.",
+        "whatRunScan": "Sprawdza każdą zadeklarowaną referencję w jej rejestrze i zapisuje, co znajdzie. Sprawdzanie nigdy nie zmienia stanu środowiska uruchomieniowego.",
+        "nextRunPaused": "wstrzymany — zadanie wyłączone",
+        "onFailure": "W razie niepowodzenia",
+        "onFailureNotify": "Powiadom i zapisz w Aktywności",
+        "onFailureRecord": "Zapisz w Aktywności",
+        "configKeyWhat": "klucz konfiguracji",
+        "configNote": "Edycja w interfejsie wyłączona — źródłem prawdy jest ten plik."
+      },
+      "policy": {
+        "until": {
+          "label": "Filtr wieku",
+          "onGloss": "kwalifikują się tylko obiekty nieużywane od co najmniej {value}",
+          "offGloss": "bez filtra wieku — kwalifikują się wszystkie nieużywane obiekty"
+        },
+        "containers": {
+          "label": "Kontenery",
+          "onGloss": "zatrzymane kontenery się kwalifikują",
+          "offGloss": "zatrzymane kontenery są pomijane"
+        },
+        "networks": {
+          "label": "Sieci",
+          "onGloss": "nieużywane sieci się kwalifikują",
+          "offGloss": "nieużywane sieci są pomijane"
+        },
+        "images": {
+          "label": "Obrazy",
+          "onGloss": "nieużywane obrazy się kwalifikują",
+          "offGloss": "nieużywane obrazy są pomijane"
+        },
+        "buildCache": {
+          "label": "Pamięć podręczna budowania",
+          "onGloss": "pamięć podręczna budowania się kwalifikuje",
+          "offGloss": "pamięć podręczna budowania jest pomijana"
+        },
+        "allImages": {
+          "label": "Zakres obrazów",
+          "onGloss": "wszystkie nieużywane obrazy, nie tylko te bez tagu",
+          "offGloss": "tylko obrazy bez tagu; obrazy z tagiem są zachowywane"
+        },
+        "volumes": {
+          "label": "Wolumeny",
+          "onGloss": "nazwane wolumeny są uwzględniane — trwale usuwa dane",
+          "offGloss": "nazwane wolumeny nigdy nie są czyszczone"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Ostatni przebieg nie powiódł się.",
+          "body": "Przebieg z {when} zakończył się błędami — {failures}. Wyniki poszczególnych celów są poniżej, w wyniku ostatniego przebiegu.",
+          "bodyNoDetail": "Przebieg z {when} zakończył się błędami. Wyniki poszczególnych celów są poniżej, w wyniku ostatniego przebiegu.",
+          "failure": "{detail} ({target})"
+        },
+        "registryAuthFailing": {
+          "title": "Uwierzytelnianie w rejestrze nie działa.",
+          "body": "Runhold nie może się uwierzytelnić w {registry} ({error}), więc nie można sprawdzić ani odświeżyć: {targets}. Przebiegi będą zgłaszać to jako niepowodzenie, dopóki token nie zostanie wymieniony w sekcji Ustawienia → Rejestry.",
+          "bodyNoError": "Runhold nie może się uwierzytelnić w {registry}, więc nie można sprawdzić ani odświeżyć: {targets}. Przebiegi będą zgłaszać to jako niepowodzenie, dopóki token nie zostanie wymieniony w sekcji Ustawienia → Rejestry.",
+          "bodyNoRegistry": "Runhold nie może się uwierzytelnić w rejestrze, więc nie można sprawdzić ani odświeżyć: {targets}. Przebiegi będą zgłaszać to jako niepowodzenie, dopóki token nie zostanie wymieniony w sekcji Ustawienia → Rejestry."
+        },
+        "nodeUnreachable": {
+          "title": "Węzeł nieosiągalny",
+          "body": "Agent co najmniej jednego celu był offline podczas ostatniego przebiegu i cel ten pominięto."
+        },
+        "targetNodeUnreachable": {
+          "title": "Węzeł docelowy jest nieosiągalny.",
+          "titleAll": "Wszystkie węzły docelowe są nieosiągalne.",
+          "host": "{host} — ostatni kontakt {when}",
+          "body": "{hosts}. Cele offline są pomijane w następnym przebiegu i wykazywane w jego wyniku — nigdy nie są ukrywane po cichu.",
+          "bodyAll": "{hosts}. Zadanie nie ma na czym działać, dopóki któryś agent nie połączy się ponownie.",
+          "viewNode": "Pokaż węzeł"
+        },
+        "jobDisabled": {
+          "title": "Zadanie wyłączone",
+          "body": "Zaplanowane przebiegi są wstrzymane. Uruchamianie ręczne nadal działa."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Wszystkie workloady",
+        "allNodes": "Wszystkie węzły",
+        "swarmServices": "Usługi Swarm",
+        "composeWorkloads": "Workloady Compose",
+        "where": "gdzie {labels}",
+        "except": "oprócz {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Każdy przebieg tworzy wpisy audytu z wykonawcą, celem i wynikiem.",
+        "more": "{n} cel więcej · bez zmian | {n} cele więcej · bez zmian | {n} celów więcej · bez zmian",
+        "moreDigestCurrent": "{n} cel więcej · digest aktualny · bez zmian | {n} cele więcej · digest aktualny · bez zmian | {n} celów więcej · digest aktualny · bez zmian"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nie znaleziono zadania",
+          "body": "Żadne zadanie konserwacji nie ma tej nazwy. Mogło zostać przemianowane lub usunięte z konfiguracji kontrolera."
+        },
+        "failed": {
+          "heading": "Nie udało się wczytać tego zadania",
+          "body": "Kontroler nie zwrócił teraz swoich zadań konserwacji. To zadanie może nadal istnieć; warto spróbować ponownie za chwilę."
+        },
+        "cta": "Wróć do konserwacji"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Kontenery",
+        "images": "Obrazy",
+        "networks": "Sieci",
+        "volumes": "Wolumeny",
+        "buildCache": "Pamięć podręczna budowania",
+        "excluded": "Wyłączone przez politykę",
+        "protectedSkipped": "pominięto chronione: {n} | pominięto chronione: {n} | pominięto chronione: {n}",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "co najmniej {size} pamięci podręcznej budowania",
+        "wouldDelete": "Do usunięcia: {parts}",
+        "acrossNodes": "{headline} na {nodes}",
+        "reclaimable": "{headline} · co najmniej {size} do odzyskania",
+        "skipped": "{headline} · agent offline, bez prune: {nodes}",
+        "nothingAnywhere": "Na żadnym węźle docelowym nie ma nic do wyczyszczenia.",
+        "nothingButSkipped": "Nic do wyczyszczenia · agent offline, bez prune: {nodes}",
+        "containers": "{count} zatrzymany kontener | {count} zatrzymane kontenery | {count} zatrzymanych kontenerów",
+        "networks": "{count} nieużywana sieć | {count} nieużywane sieci | {count} nieużywanych sieci",
+        "images": "{count} nieużywany obraz | {count} nieużywane obrazy | {count} nieużywanych obrazów",
+        "danglingImages": "{count} obraz bez tagu | {count} obrazy bez tagu | {count} obrazów bez tagu",
+        "volumes": "{count} nieużywany wolumen | {count} nieużywane wolumeny | {count} nieużywanych wolumenów"
+      },
+      "policy": {
+        "note": "Polityka: tylko obiekty {age} · {volumes} · {images}",
+        "ageAtLeast": "nieużywane od co najmniej {until}",
+        "noAgeFilter": "w dowolnym wieku",
+        "volumesIncluded": "z nazwanymi wolumenami",
+        "volumesExcluded": "bez nazwanych wolumenów",
+        "allImages": "wszystkie nieużywane obrazy",
+        "danglingOnly": "tylko obrazy bez tagu"
+      },
+      "result": {
+        "containers": "kontenery: {count} ({size})",
+        "networks": "sieci: {count} ({size})",
+        "images": "obrazy: {count} ({size})",
+        "buildCache": "pamięć podręczna budowania: {count} ({size})",
+        "volumes": "wolumeny: {count} ({size})",
+        "withProtected": "{result}, pominięto chronione: {n} | {result}, pominięto chronione: {n} | {result}, pominięto chronione: {n}",
+        "nothing": "nic do wyczyszczenia"
+      }
+    },
+    "trigger": {
+      "schedule": "Zaplanowany",
+      "apiToken": "Token API · {actor}",
+      "manual": "Ręcznie · {actor}"
+    },
+    "counts": {
+      "checked": "sprawdzono {n} | sprawdzono {n} | sprawdzono {n}",
+      "refreshed": "odświeżono {n} | odświeżono {n} | odświeżono {n}",
+      "wouldRefresh": "do odświeżenia {n} | do odświeżenia {n} | do odświeżenia {n}",
+      "pruned": "wyczyszczono {n} | wyczyszczono {n} | wyczyszczono {n}",
+      "wouldPrune": "do wyczyszczenia {n} | do wyczyszczenia {n} | do wyczyszczenia {n}",
+      "skipped": "pominięto {n} | pominięto {n} | pominięto {n}",
+      "failed": "niepowodzenia: {n} | niepowodzenia: {n} | niepowodzenia: {n}"
+    },
+    "schedule": {
+      "daily": "Codziennie · {time}",
+      "everyMinutes": "Co minutę | Co {n} minuty | Co {n} minut",
+      "everyHours": "Co godzinę | Co {n} godz. | Co {n} godz.",
+      "weekly": "Co tydzień · {day} {time}"
+    }
+  }
+}

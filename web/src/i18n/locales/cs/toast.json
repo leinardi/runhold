@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold byl aktualizován — načtěte stránku znovu",
+    "release": {
+      "title": "Dostupné nové vydání · pro informaci",
+      "body": "Bylo vydáno {ref} {tag}. Runhold upgrade neprovede — novou verzi zaveďte ve svém IaC."
+    },
+    "instances": {
+      "succeeded": "Akce pro {name} odeslána",
+      "failed": "Akce pro {name} nebyla dokončena — podívejte se na výsledky jednotlivých instancí"
+    },
+    "workload": {
+      "restartStarted": "Restartuje se {name}",
+      "restartError": "Restart {name} se nezdařil",
+      "removeSuccess": "Odebráno: {name}",
+      "removeError": "{name} se nepodařilo odebrat",
+      "idCopied": "ID workloadu zkopírováno",
+      "idCopyError": "ID workloadu se nepodařilo zkopírovat",
+      "serviceNameCopied": "Název služby zkopírován",
+      "containerNameCopied": "Název kontejneru zkopírován",
+      "digestRefresh": {
+        "success": "Aktualizace digestu pro {name} odeslána",
+        "failed": "Aktualizace digestu pro {name} selhala"
+      }
+    },
+    "container": {
+      "restartStarted": "Restartuje se {name}",
+      "restartError": "Restart {name} se nezdařil",
+      "stopSuccess": "Zastaveno: {name}",
+      "stopError": "{name} se nepodařilo zastavit",
+      "removeSuccess": "Odebráno: {name}",
+      "removeError": "{name} se nepodařilo odebrat"
+    },
+    "data": {
+      "refreshed": "Data obnovena",
+      "inSync": "Data jsou shodná s controllerem.",
+      "refreshFailed": "Obnovení selhalo",
+      "refreshFailedDetail": "Neúspěšná čtení: {failed} z {total}: {reason}",
+      "refreshFailedUnknown": "controller neodpověděl"
+    },
+    "images": {
+      "recheckDone": "Kontrola obrazu dokončena — zkontrolována {count} služba | Kontrola obrazu dokončena — zkontrolovány {count} služby | Kontrola obrazu dokončena — zkontrolováno {count} služeb",
+      "recheckError": "Kontrola obrazu selhala",
+      "recheckFailedFor": "Kontrola {ref} selhala",
+      "recheckFailedDetail": "{reason} — Runhold nezjistí, zda existuje aktualizace.",
+      "registrySettings": "Nastavení registrů",
+      "checkAllDone": "Zkontrolován {checked} obraz: {updates} s aktualizací, {failed} selhalo | Zkontrolovány {checked} obrazy: {updates} s aktualizací, {failed} selhalo | Zkontrolováno {checked} obrazů: {updates} s aktualizací, {failed} selhalo",
+      "checkAllError": "Kontrola obrazů neproběhla"
+    },
+    "node": {
+      "pruneStarted": "Probíhá prune na {name}"
+    },
+    "terminalSessionEnded": "Vyžádáno ukončení relace terminálu",
+    "terminalSessionEndFailed": "Relaci terminálu se nepodařilo ukončit",
+    "agentRevoked": "Přihlašovací údaje pro {hostname} byly zneplatněny",
+    "agentRevokeFailed": "Přihlašovací údaje agenta se nepodařilo zneplatnit",
+    "registryAuthFailed": "Ověření v registru selhalo pro {name}",
+    "registryAuthFailedUnnamed": "Ověření v registru selhalo",
+    "regionAriaLabel": "Oznámení",
+    "closeAriaLabel": "Zavřít oznámení",
+    "language": {
+      "failed": "Nepodařilo se načíst jazyk: {language}",
+      "retryHint": "Konzole zůstává v současném jazyce. Zkontrolujte připojení a zkuste to znovu.",
+      "reloadHint": "Jazyk stále nelze načíst, což se stává po upgradu. Načtěte stránku znovu, abyste získali aktuální verzi.",
+      "retry": "Zkusit znovu",
+      "reload": "Načíst znovu"
+    }
+  }
+}

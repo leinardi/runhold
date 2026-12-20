@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Přehled",
+      "sub": "Co vyžaduje vaši pozornost",
+      "lastChecked": "· poslední kontrola {relative}",
+      "problems": "Problémy",
+      "problemSince": "· {time}",
+      "problemLastContact": "· poslední kontakt {time}",
+      "problemsError": {
+        "message": "Problémy nejsou dostupné.",
+        "detail": "Aktuální problémy se nepodařilo načíst — neznamená to, že je vše v pořádku."
+      },
+      "problemKind": {
+        "replicaDeficit": "Chybí repliky",
+        "taskFailed": "Selhané tasky",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Nezdravý kontejner",
+        "containerRestarting": "Kontejner se restartuje",
+        "agentOffline": "Agent offline",
+        "agentDegraded": "Docker nedostupný",
+        "imageRefreshFailed": "Aktualizace obrazu",
+        "registryAuthFailed": "Ověření v registru",
+        "registryCheckFailed": "Kontrola registru",
+        "pruneFailed": "Selhání prune",
+        "nodeDiskPressure": "Málo místa na disku"
+      },
+      "availableMaintenance": "Dostupná údržba",
+      "recentActivity": "Nedávná aktivita",
+      "viewAll": "Zobrazit vše",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Dostupný náhled prune",
+          "description": "Před spuštěním prune zkontrolujte nastavené cíle a chráněné prostředky.",
+          "reclaimable": "≈ {size} k uvolnění na {count} uzlu | ≈ {size} k uvolnění na {count} uzlech | ≈ {size} k uvolnění na {count} uzlech",
+          "action": "Náhled a prune"
+        },
+        "digestUpdate": {
+          "name": "{name} · Dostupná aktualizace digestu",
+          "inProject": "{project} / {name}",
+          "description": "Stejná reference, nový digest — Runhold ho může použít.",
+          "action": "Aktualizovat digest",
+          "viewAction": "Zobrazit workload"
+        },
+        "newMajor": {
+          "title": "{name} · Dostupná nová verze major — {from} → {to}",
+          "detail": "Pro informaci: Runhold upgrade neprovede. Novou verzi zaveďte ve svém IaC.",
+          "howToAdopt": "Jak ji zavést"
+        },
+        "error": {
+          "message": "Možnosti údržby nejsou dostupné.",
+          "detail": "Nepodařilo se načíst služby ani úlohy údržby."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Nic nevyžaduje vaši pozornost.",
+          "body": "Žádné chybějící repliky, aktivní rollbacky, nezdravé ani restartující se kontejnery, výpadky agentů, chyby obrazů, nedostatek místa na disku ani selhané běhy údržby."
+        },
+        "noMaintenance": {
+          "heading": "Momentálně žádné možnosti údržby.",
+          "body": "Objeví se tu aktualizace digestů a zapnuté náhledy prune."
+        },
+        "noActivity": {
+          "heading": "Žádná nedávná aktivita.",
+          "body": "Auditní události se tu objeví, jakmile proběhnou nějaké akce."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inventář",
+      "hint": {
+        "nodes": "Zobrazit všechny uzly",
+        "workloads": "Zobrazit všechny workloady",
+        "containers": "Zobrazit všechny kontejnery",
+        "agents": "Zobrazit všechny agenty",
+        "agentsOnNodes": "Zobrazit agenty podle uzlů"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
+    }
+  }
+}

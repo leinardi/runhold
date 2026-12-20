@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Wybierz datę…",
+      "clearAriaLabel": "Wyczyść datę",
+      "chooseAriaLabel": "Wybierz datę",
+      "prevMonthAriaLabel": "Poprzedni miesiąc",
+      "nextMonthAriaLabel": "Następny miesiąc",
+      "calendarAriaLabel": "Kalendarz",
+      "invalidDate": "Nierozpoznana data."
+    },
+    "time": {
+      "clearAriaLabel": "Wyczyść godzinę",
+      "chooseAriaLabel": "Wybierz godzinę",
+      "hourAriaLabel": "Godzina",
+      "minuteAriaLabel": "Minuta",
+      "secondAriaLabel": "Sekunda",
+      "periodAriaLabel": "Pora dnia",
+      "invalidTime": "Nierozpoznana godzina.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Wybierz zakres…",
+      "popoverAriaLabel": "Własny zakres",
+      "presetsAriaLabel": "Gotowe zakresy",
+      "from": "Od",
+      "to": "Do",
+      "startDate": "Data początkowa",
+      "startTime": "Godzina początkowa",
+      "endDate": "Data końcowa",
+      "endTime": "Godzina końcowa",
+      "clear": "Wyczyść",
+      "cancel": "Anuluj",
+      "apply": "Zastosuj",
+      "validation": {
+        "bothRequired": "Należy wybrać początek i koniec.",
+        "startBeforeEnd": "Początek nie może być późniejszy niż koniec.",
+        "startTooEarly": "Początek jest wcześniejszy niż najwcześniejsza dozwolona data.",
+        "endTooLate": "Koniec jest późniejszy niż najpóźniejsza dozwolona data.",
+        "tooShort": "Zakres jest krótszy niż minimalny czas trwania.",
+        "tooLong": "Zakres przekracza maksymalny czas trwania."
+      },
+      "presets": {
+        "15m": "Ostatnie 15 minut",
+        "1h": "Ostatnia godzina",
+        "6h": "Ostatnie 6 godzin",
+        "24h": "Ostatnie 24 godziny",
+        "7d": "Ostatnie 7 dni",
+        "30d": "Ostatnie 30 dni",
+        "today": "Dzisiaj",
+        "yesterday": "Wczoraj"
+      },
+      "length": {
+        "minutes": "zakres {n} min",
+        "hours": "zakres {n} godz.",
+        "hoursMinutes": "zakres {h} godz. {m} min",
+        "days": "zakres {n} d",
+        "daysHours": "zakres {d} d {h} godz."
+      }
+    }
+  }
+}
