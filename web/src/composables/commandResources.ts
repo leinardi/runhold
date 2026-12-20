@@ -85,7 +85,8 @@ export function imageCandidate(img: Image, t: Translate): CommandCandidate {
     group: 'resources',
     label: img.imageRef,
     hint: imageHint(img.updateState, t),
-    keywords: [img.runningDigest, img.remoteDigest, img.registry, img.repository].filter(value => !!value) as string[],
+    // The raw state stays searchable in every language, as the controller and its logs name it.
+    keywords: [img.runningDigest, img.remoteDigest, img.registry, img.repository, img.updateState].filter(value => !!value) as string[],
     icon: Layers,
     route: `/resources/images?q=${encodeURIComponent(img.imageRef)}`,
   }
