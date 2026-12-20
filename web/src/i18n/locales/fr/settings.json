@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Paramètres",
+      "sub": "Configuration à l’échelle du cluster · la plupart des opérateurs en ont rarement besoin",
+      "subViewer": "Vos préférences d’apparence",
+      "navAriaLabel": "Sections des paramètres",
+      "sections": {
+        "authentication": "Authentification",
+        "rbac": "RBAC",
+        "agents": "Agents",
+        "registries": "Registres",
+        "notifications": "Notifications",
+        "maintenance": "Source de la config. de maintenance",
+        "terminal": "Politique de terminal",
+        "audit": "Destinations d’audit",
+        "appearance": "Apparence"
+      },
+      "placeholderBody": "Cette section fait partie de l’architecture des paramètres prévue par la spécification — un emplacement réservé pour la véritable interface de configuration.",
+      "loadError": "Échec du chargement de la configuration du serveur."
+    },
+    "authentication": {
+      "desc": "Comment le contrôleur authentifie les requêtes entrantes.",
+      "modeLabel": "Mode d’authentification",
+      "modeHelp": "Défini dans le fichier de configuration du contrôleur. La console n’a pas d’éditeur pour cela.",
+      "modes": {
+        "reverse_proxy": "Proxy inverse (en-tête de confiance)",
+        "local_admin": "Admin local (fichier de mot de passe bcrypt)",
+        "api_tokens": "Jetons d’API (fichiers de jetons bearer)",
+        "none": "Aucun — non authentifié (développement uniquement)"
+      },
+      "headerUser": "En-tête de confiance",
+      "headerUserHelp": "Le proxy inverse en amont place dans cet en-tête le nom de l’utilisateur authentifié.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Attributions de rôles déduites du mode d’authentification configuré.",
+      "tableActor": "Acteur / nom du jeton",
+      "tableRole": "Rôle",
+      "empty": "Aucune attribution de rôle configurée.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Lecteur"
+    },
+    "agents": {
+      "desc": "Inscription et cycle de vie des agents des nœuds.",
+      "help": "La {health} des agents se lit dans {nodes} — cette page montre la flotte : qui est inscrit, avec quel build et associé à quel nœud.",
+      "helpHealth": "santé",
+      "helpNodes": "Nœuds",
+      "summary": "{n} inscrit. | {n} inscrits.",
+      "summaryWithTarget": "{n} inscrit · build cible {version}. | {n} inscrits · build cible {version}.",
+      "tableHostname": "Nom d’hôte",
+      "tableNode": "Nœud",
+      "tableStatus": "Statut",
+      "tableBuild": "Build",
+      "tableError": "Dernière erreur",
+      "tableActions": "Actions",
+      "tableEnrolled": "Inscrit",
+      "tableSeen": "Vu",
+      "notBound": "non associé",
+      "versionDiffers": "différent",
+      "versionDiffersTitle": "Le build du contrôleur est {version}",
+      "revoked": "révoqué",
+      "revokedTitle": "Un admin a révoqué l’identifiant de cet agent. Sa session a été terminée et son jeton ne permet plus d’en ouvrir.",
+      "revokedAt": "Révoqué {time}",
+      "unboundCount": "{n} agent inscrit n’est associé à aucun nœud. | {n} agents inscrits ne sont associés à aucun nœud.",
+      "unboundWhy": "Un agent peut être inscrit avant de rejoindre le Swarm, ou survivre au nœud sur lequel il s’exécutait. Dans les deux cas, il détient encore un identifiant ; il est donc compté et listé ici plutôt que masqué.",
+      "differingCount": "{n} agent a un build différent de celui du contrôleur. | {n} agents ont un build différent de celui du contrôleur.",
+      "differingWhy": "Un build différent n’est pas une erreur. Runhold ne met pas les agents à niveau ; le faire est un changement de déploiement réalisé en dehors de Runhold.",
+      "revokedCount": "{n} agent dont l’identifiant a été révoqué. | {n} agents dont l’identifiant a été révoqué.",
+      "revokedWhy": "Un agent révoqué est conservé pour que l’historique qui lui est rattaché reste lisible. Il ne peut pas se connecter, et inscrire de nouveau son nom d’hôte réutilise le même agent et émet un nouveau jeton.",
+      "showError": "Afficher la dernière erreur de {hostname}",
+      "hideError": "Masquer la dernière erreur de {hostname}",
+      "errorHeading": "Dernière erreur",
+      "errorWhat": "message d’erreur",
+      "verbatimNote": "Les erreurs sont rapportées telles que l’agent les a reçues — Runhold ne reformule pas un message du démon ou du transport, car c’est le texte exact qui sert au diagnostic. Révoquer l’identifiant d’un agent est une action d’admin soumise à confirmation ; réinscrire le même nom d’hôte émet un nouveau jeton.",
+      "empty": "Aucun agent inscrit pour le moment.",
+      "revokeAction": "Révoquer l’identifiant de {hostname}",
+      "revokeButton": "Révoquer",
+      "revokeTitle": "Révoquer l’identifiant de cet agent ?",
+      "revokeDescription": "{hostname} ne pourra plus se connecter à ce contrôleur.",
+      "revokeConfirm": "Révoquer l’identifiant",
+      "revokeNoteSession": "La session de l’agent se termine immédiatement et son jeton cesse de fonctionner. Les journaux, les terminaux et les actions locales au nœud deviennent indisponibles sur cet hôte.",
+      "revokeNoteStale": "Ce que l’agent a signalé en dernier reste affiché mais n’est plus mis à jour, et vieillit donc comme pour tout autre agent disparu.",
+      "revokeNoteIacLead": "Rien n’est modifié sur l’hôte.",
+      "revokeNoteIac": "Ses conteneurs et services continuent de s’exécuter exactement comme déclaré ; seule la confiance du contrôleur dans ce qu’il signale est retirée.",
+      "revokeNoteReenroll": "Réinscrire le même nom d’hôte réutilise cet agent et émet un nouveau jeton, son historique reste donc rattaché.",
+      "revokeNoteAudit": "La révocation est consignée dans le journal d’audit.",
+      "revokeNodeScopedLead": "À l’échelle d’un nœud :",
+      "revokeNodeScoped": "{lead} seul l’identifiant détenu par {hostname} est révoqué. Les agents des autres nœuds ne sont pas affectés."
+    },
+    "registries": {
+      "desc": "Registres privés auprès desquels Runhold s’authentifie pour vérifier les mises à jour de digest, configurés dans le fichier de configuration du contrôleur — la console n’a pas d’éditeur pour cela. Un registre absent de cette liste est vérifié anonymement.",
+      "tableHost": "Hôte",
+      "note": "Les identifiants sont lus dans des fichiers secrets ou des variables d’environnement et ne sont jamais affichés. Un registre défaillant ne bloque que les vérifications de mise à jour de ses propres images.",
+      "empty": "Aucun registre privé configuré."
+    },
+    "audit": {
+      "desc": "Chaque action modifiante est écrite dans le journal d’audit.",
+      "heading": "Journal d’audit",
+      "body": "Toutes les actions modifiantes sont écrites dans le journal d’audit. Consultez l’historique complet sur la page Activité.",
+      "activityLink": "Aller à l’activité"
+    },
+    "notifications": {
+      "desc": "Où Runhold envoie les alertes d’exploitation. Les canaux et le routage sont configurés par fichier — la console n’a pas d’éditeur pour cela.",
+      "emptyHeading": "Configuration définie par fichier",
+      "futureNote": "Configuré sous la clé notifications: de la configuration YAML du contrôleur — canaux E-mail, Webhook, Gotify et Apprise, avec déduplication et routage par job."
+    },
+    "maintenance": {
+      "desc": "Où les jobs de maintenance planifiés sont définis.",
+      "emptyHeading": "Configuration définie par fichier"
+    },
+    "terminal": {
+      "desc": "Régit l’accès aux shells des conteneurs depuis le navigateur. Réservé aux admins.",
+      "attachNote": "Seule l’identité qui a démarré une session peut s’y attacher ; tout admin peut la voir ici et y mettre fin. Y mettre fin termine la session et son shell ; le conteneur lui-même continue de s’exécuter. Le contenu des sessions n’est jamais enregistré.",
+      "policyNote": "La politique de session — shells candidats, délai d’inactivité, durée de vie et limites — est définie par fichier et lue au démarrage. Cette page liste ce qui est en cours.",
+      "empty": "Aucune session de terminal en cours",
+      "emptyBody": "Une session ouverte depuis un conteneur ou un workload reste ici jusqu’à ce qu’elle soit terminée, qu’elle expire ou que l’agent de son nœud disparaisse.",
+      "tableContainer": "Conteneur",
+      "tableNode": "Nœud",
+      "tableOwner": "Propriétaire",
+      "tableShell": "Shell",
+      "tableState": "État",
+      "tableStarted": "Démarrée",
+      "tableLastInput": "Dernière saisie",
+      "tableActions": "Actions",
+      "stateStarting": "en démarrage",
+      "stateAttached": "attachée",
+      "stateDetached": "détachée",
+      "stateEnding": "en cours de fermeture",
+      "stateEnded": "terminée",
+      "endAction": "Terminer la session",
+      "endActionFor": "Terminer la session sur {container}",
+      "sessionEnded": "Session terminée",
+      "adminOnly": "Les sessions de terminal sont réservées aux admins",
+      "adminOnlyBody": "Ouvrir un terminal, voir les sessions en cours et y mettre fin : tout cela requiert le rôle admin.",
+      "loadError": "Échec du chargement des sessions de terminal."
+    },
+    "appearance": {
+      "desc": "Préférences d’affichage personnelles, enregistrées par navigateur — elles ne modifient jamais la configuration du cluster.",
+      "theme": {
+        "label": "Thème",
+        "help": "Système suit l’apparence de votre appareil ; Clair et Sombre la remplacent.",
+        "system": "Système",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "density": {
+        "label": "Densité",
+        "help": "L’espacement confortable convient à la plupart des opérateurs ; le compact affiche plus de lignes à l’écran.",
+        "comfortable": "Confortable",
+        "compact": "Compact"
+      },
+      "reduceMotion": {
+        "label": "Réduire les animations",
+        "help": "Les effets de chargement et les transitions deviennent de simples fondus ; le panneau d’exécution apparaît instantanément. Par défaut, suit la préférence de votre système."
+      },
+      "language": {
+        "label": "Langue",
+        "help": "La langue de l’interface et le format des dates et heures sont enregistrés dans ce navigateur."
+      }
+    }
+  }
+}

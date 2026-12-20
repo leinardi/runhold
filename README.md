@@ -51,6 +51,9 @@ must not change declared deployment intent.**
   plan to review first, a protect label, and one lock per job type.
 - **Every change audited:** each mutating action records who did what to which target, and the
   outcome; audit events can stream to a webhook or syslog sink.
+- **In your language:** the console follows the browser, or the choice in Settings: English, German,
+  Spanish, French, Italian or Dutch. The translations are written and reviewed by machine;
+  [corrections are welcome](CONTRIBUTING.md).
 
 ## 📦 Installation
 

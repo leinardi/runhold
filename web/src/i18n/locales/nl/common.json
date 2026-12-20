@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "van",
+    "utc": "UTC",
+    "yes": "Ja",
+    "no": "Nee",
+    "running": "Bezig…",
+    "done": "Klaar",
+    "loading": "Laden…",
+    "close": "Sluiten",
+    "adminRequired": "Adminrol vereist",
+    "roleRefused": "Adminrol vereist: je rol mag deze wijziging niet uitvoeren.",
+    "action": {
+      "viewInActivity": "Bekijken in activiteit",
+      "clearSearch": "Zoekopdracht wissen"
+    },
+    "field": {
+      "image": "Image",
+      "update": "Update",
+      "node": "Node",
+      "nodes": "Node | Nodes",
+      "uptime": "Uptime",
+      "agents": "Agents"
+    },
+    "filters": {
+      "trigger": "Filters",
+      "triggerActive": "Filters ({count})",
+      "done": "Klaar",
+      "clear": "Filters wissen"
+    },
+    "sort": {
+      "label": "Sorteren"
+    },
+    "ahead": {
+      "minutes": "over {n} min",
+      "hours": "over {n} u",
+      "days": "over {n} d"
+    },
+    "ago": {
+      "now": "nu",
+      "seconds": "{n} s geleden",
+      "minutes": "{n} min geleden",
+      "hours": "{n} u geleden",
+      "days": "{n} d geleden"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} u",
+      "days": "{n} d",
+      "hoursMinutes": "{h} u {m} min",
+      "hoursMinutesShort": "{h} u {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "de referenties van deze agent zijn al ingetrokken",
+      "agentTooOld": "de agent van de service is ouder dan het vernieuwen van vastgezette digests; upgrade de agent",
+      "agentUnavailable": "agent niet verbonden",
+      "digestOnlyPinned": "de image is op digest vastgezet zonder veranderlijke tag; geforceerd vernieuwen heeft geen doel",
+      "inUse": "de resource is nog in gebruik; verwijder of ontkoppel eerst de gebruikers ervan",
+      "jobLocked": "er draait al een conflicterende onderhoudsjob",
+      "noDispatcher": "deze controller kan geen acties versturen",
+      "noPruneJob": "er is geen prunejob geconfigureerd, dus er is geen prunebeleid om toe te passen",
+      "noRemoteDigest": "registry onbereikbaar; kan de externe digest niet oplossen — gebruik herstarten als je alleen wilt herstarten",
+      "platformUnknown": "de engine meldde voor deze workload niet één platform en registry, dus de gebruikte imagecontrole kan niet worden gekoppeld aan wat er draait",
+      "sessionEnding": "de terminalsessie wordt al beëindigd",
+      "terminalDisabled": "terminalsessies zijn uitgeschakeld",
+      "tooManyStreams": "er staan te veel logstreams van deze agent open; sluit er een en probeer het opnieuw",
+      "tooManyTickets": "te veel ongebruikte tickets; probeer het opnieuw als de openstaande zijn verlopen"
+    }
+  }
+}

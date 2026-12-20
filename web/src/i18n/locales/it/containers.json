@@ -134,8 +134,9 @@
         "envRedacted": "· valori oscurati"
       },
       "ownerLabel": {
-        "task": "task",
-        "container": "container"
+        "swarm": "Task Swarm",
+        "compose": "Container Compose",
+        "standalone": "Container standalone"
       },
       "action": {
         "logs": "Log",

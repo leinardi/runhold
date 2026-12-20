@@ -177,6 +177,7 @@ function goBack() {
             primary
             disabled
             :reason="runBlockedReason"
+            tip-start
           />
           <ActionBtn
             v-else
@@ -221,6 +222,7 @@ function goBack() {
               :label="t('maintenance.action.dryRun')"
               disabled
               :reason="t('maintenance.row.scanDryRunBlocked')"
+              tip-start
             />
             <ActionBtn
               v-else-if="runBlockedReason"
@@ -228,6 +230,7 @@ function goBack() {
               :label="t('maintenance.action.dryRun')"
               disabled
               :reason="runBlockedReason"
+              tip-start
             />
             <ActionBtn
               v-else
@@ -242,12 +245,14 @@ function goBack() {
             :label="job.enabled ? t('maintenance.detail.action.disable') : t('maintenance.detail.action.enable')"
             disabled
             :reason="t('maintenance.detail.fileManagedReason')"
+            tip-end
           />
           <ActionBtn
             :icon="PenLine"
             :label="t('maintenance.detail.action.editSchedule')"
             disabled
             :reason="t('maintenance.detail.fileManagedReason')"
+            tip-end
           />
 
           <DropdownMenu>

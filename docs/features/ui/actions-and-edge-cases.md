@@ -168,9 +168,11 @@ tooltip naming the reason — never hidden, never silently inert. Hiding it lose
 unexplained disabled button looks like a bug. The tooltip states the cause and, where relevant, when
 the action becomes available.
 
-A tooltip on a control near the page's right edge (an Actions column, a detail page's action bar)
-opens leftward from the control's right edge, so its reason is never clipped by the viewport and
-never widens the page (QA-138).
+A tooltip on a control near the page's right edge (an Actions column, the last actions of a detail
+page's action bar) opens leftward from the control's right edge, so its reason is never clipped by
+the viewport and never widens the page (QA-138). The first two actions of a detail page open theirs
+rightward, since the bar can wrap to the page's left edge, beside the sidebar (QA-204). Below
+1024 px, where the actions also wrap among themselves, every reason opens from the bar's left edge.
 
 | Disabled because | Tooltip reason |
 | --- | --- |

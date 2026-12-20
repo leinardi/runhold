@@ -86,10 +86,10 @@ choice stored the operating system's preference applies and is followed as it ch
 
 ## Internationalisation
 
-The console ships in English and Italian. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the one
-list of languages; Settings → Appearance offers them, each by its own name. The language controls
-the copy, the dates and the numbers. Each catalog is complete: a key or a plural form that is
-missing fails the `locales` test.
+The console ships in English, German, Spanish, French, Italian and Dutch. `SUPPORTED_LOCALES` in
+`web/src/i18n/index.ts` is the one list of languages; Settings → Appearance offers them, each by its
+own name. The language controls the copy, the dates and the numbers. Each catalog is complete: a key
+or a plural form that is missing fails the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the
@@ -147,12 +147,11 @@ A catalog is a download, so it can fail or stall. That never costs the operator 
 ### Plurals
 
 A message that shows a count holds one form per plural category of the language, separated by `|`:
-two in English and Italian, three in Polish or Russian, one in Chinese. The raw count is passed as
-the plural argument. Ratios ("2 of 3"), units and lines with several counts have one form.
+two in English and most others, three in Polish or Russian, one in Chinese. The raw count is passed
+as the plural argument. Ratios ("2 of 3"), units and lines with several counts have one form.
 
-**A form changes grammar only, never what the message says.** In Russian, 21 takes the same form as
-
-1. A confirmation for every instance therefore says so in its words, at any count: "Stop all
+**A form changes grammar only, never what the message says.** Russian uses one form for 1 and
+for 21. A confirmation for every instance therefore says so in its words, at any count: "Stop all
 instances of {name}? ({count})". A form may leave its count out only when it takes a single number.
 
 ### Controller text
@@ -164,7 +163,7 @@ language:
   (`web/src/api/errors.ts`). A message that names an operation, an agent or a label stays as it is.
 - A registry failure is worded from its update state or `failureClass`. The controller's sentence is
   the more specific one, so an English console shows that; another language shows its own words,
-  with the original on hover.
+  with the original on hover, or after them in a toast.
 - Text with no code stays in English: problem details, the reasons an action is blocked, event
   titles.
 

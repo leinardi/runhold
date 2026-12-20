@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Tableau de bord",
+      "sub": "Ce qui demande votre attention",
+      "lastChecked": "· dernière vérification {relative}",
+      "problems": "Problèmes",
+      "problemSince": "· {time}",
+      "problemLastContact": "· dernier contact {time}",
+      "problemsError": {
+        "message": "Problèmes indisponibles.",
+        "detail": "Impossible de lire les problèmes actuels — cela ne veut pas dire que tout va bien."
+      },
+      "problemKind": {
+        "replicaDeficit": "Réplicas manquants",
+        "taskFailed": "Tâches en échec",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Conteneur défaillant",
+        "containerRestarting": "Conteneur en redémarrage",
+        "agentOffline": "Agent hors ligne",
+        "agentDegraded": "Docker injoignable",
+        "imageRefreshFailed": "Actualisation d’image",
+        "registryAuthFailed": "Auth. au registre",
+        "registryCheckFailed": "Vérif. du registre",
+        "pruneFailed": "Échec du prune",
+        "nodeDiskPressure": "Espace disque faible"
+      },
+      "availableMaintenance": "Maintenance disponible",
+      "recentActivity": "Activité récente",
+      "viewAll": "Tout afficher",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Aperçu du prune disponible",
+          "description": "Vérifiez les cibles configurées et les ressources protégées avant de lancer le prune.",
+          "reclaimable": "≈ {size} récupérables sur {count} nœud | ≈ {size} récupérables sur {count} nœuds",
+          "action": "Aperçu et lancement"
+        },
+        "digestUpdate": {
+          "name": "{name} · Actualisation du digest disponible",
+          "inProject": "{project} / {name}",
+          "description": "Même référence, nouveau digest — Runhold peut l’appliquer.",
+          "action": "Actualiser le digest",
+          "viewAction": "Voir le workload"
+        },
+        "newMajor": {
+          "title": "{name} · Nouvelle majeure disponible — {from} → {to}",
+          "detail": "À titre informatif : Runhold n’effectuera pas la mise à niveau. Mettez à jour votre IaC pour l’adopter.",
+          "howToAdopt": "Comment l’adopter"
+        },
+        "error": {
+          "message": "Opérations de maintenance indisponibles.",
+          "detail": "Impossible de charger les services ou les jobs de maintenance."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Rien ne demande votre attention.",
+          "body": "Aucun réplica manquant, rollback actif, conteneur défaillant ou en redémarrage, agent hors ligne, échec d’image, espace disque faible ni maintenance en échec."
+        },
+        "noMaintenance": {
+          "heading": "Aucune opération de maintenance pour l’instant.",
+          "body": "Les actualisations de digest et les aperçus de prune activés apparaîtront ici."
+        },
+        "noActivity": {
+          "heading": "Aucune activité récente.",
+          "body": "Les événements d’audit apparaîtront ici au fil des actions."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inventaire",
+      "hint": {
+        "nodes": "Voir tous les nœuds",
+        "workloads": "Voir tous les workloads",
+        "containers": "Voir tous les conteneurs",
+        "agents": "Voir tous les agents",
+        "agentsOnNodes": "Voir les agents par nœud"
+      },
+      "tileAriaLabel": "{label} : {value} · {hint}"
+    }
+  }
+}

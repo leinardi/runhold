@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Correcto",
+      "failure": "Fallido",
+      "partial": "Aplicado parcialmente",
+      "indeterminate": "Resultado desconocido: la acción puede haber surtido efecto o no; el objetivo queda bloqueado hasta que se confirme el resultado",
+      "unknown": "Resultado no reconocido"
+    },
+    "list": {
+      "headers": {
+        "when": "Cuándo",
+        "actor": "Actor",
+        "action": "Acción",
+        "target": "Objetivo",
+        "detail": "Detalle"
+      },
+      "viewRunReport": "Ver el informe de ejecución",
+      "openWorkload": "Abrir el workload {name}",
+      "openContainer": "Abrir el contenedor {name}",
+      "openNode": "Abrir el nodo {name}"
+    },
+    "page": {
+      "heading": "Actividad",
+      "sub": "El registro de auditoría y eventos: quién hizo qué, cuándo y con qué resultado. Runhold tiene acceso privilegiado a Docker, así que cada acción queda aquí.",
+      "filterAriaLabel": "Filtrar la actividad",
+      "filtersSheetTitle": "Filtrar la actividad por recurso, nodo, acción, resultado, origen y fecha",
+      "searchPlaceholder": "Filtrar por actor, acción, objetivo…",
+      "runIdFilter": "Ejecución {id}…",
+      "runIdFilterClear": "Quitar el filtro de ejecución",
+      "export": "Exportar",
+      "exportCsv": "Exportar como CSV",
+      "exportNdjson": "Exportar como NDJSON",
+      "exportFailed": "No se ha podido exportar el registro de actividad.",
+      "empty": {
+        "noMatch": {
+          "heading": "Ninguna actividad coincide con estos filtros.",
+          "cta": "Borrar filtros"
+        },
+        "none": {
+          "heading": "Todavía no hay actividad.",
+          "body": "Las acciones, las ejecuciones de mantenimiento y los eventos del entorno se registran aquí a medida que ocurren."
+        }
+      },
+      "tallyUnit": "eventos",
+      "facet": {
+        "resource": {
+          "label": "Recurso",
+          "all": "Todos los recursos"
+        },
+        "node": {
+          "label": "Nodo",
+          "all": "Todos los nodos"
+        },
+        "action": {
+          "label": "Tipo de acción",
+          "all": "Todos los tipos de acción"
+        },
+        "result": {
+          "label": "Resultado",
+          "all": "Todos los resultados"
+        },
+        "trigger": {
+          "label": "Origen",
+          "all": "Todos los orígenes"
+        },
+        "range": {
+          "label": "Período",
+          "all": "Cualquier fecha"
+        }
+      },
+      "order": {
+        "ariaLabel": "Orden temporal",
+        "newest": "Más recientes primero",
+        "oldest": "Más antiguos primero"
+      }
+    },
+    "targetType": {
+      "service": "Servicio",
+      "compose_service": "Servicio de Compose",
+      "container": "Contenedor",
+      "node": "Nodo",
+      "agent": "Agente",
+      "agent_token": "Token de agente",
+      "job": "Job de mantenimiento",
+      "network": "Red",
+      "volume": "Volumen",
+      "config": "Config",
+      "secret": "Secret"
+    },
+    "trigger": {
+      "manual": "Manual",
+      "schedule": "Programación",
+      "api_token": "Token de API"
+    },
+    "range": {
+      "1h": "Última hora",
+      "24h": "Últimas 24 horas",
+      "7d": "Últimos 7 días"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Rechazado antes de ejecutar nada:",
+        "policy": "Omitido por la política:",
+        "blocked": "Bloqueado:",
+        "cleared": "Desbloqueado:"
+      },
+      "reason": {
+        "agentOffline": "el agente del nodo está sin conexión",
+        "quarantined": "en cuarentena tras un resultado sin resolver",
+        "policyBlocked": "política de actualización",
+        "targetBusy": "otra acción está en curso sobre este objetivo",
+        "protectOverridden": "etiquetas de protección anuladas",
+        "jobLocked": "hay otra ejecución de este job activa",
+        "current": "ya está al día",
+        "pinned": "digest fijado",
+        "semverPinned": "fijado a una versión",
+        "monitor": "solo supervisión",
+        "authFailed": "error de autenticación en el registry",
+        "forbidden": "acceso al registry prohibido",
+        "noCredential": "sin credencial para el registry",
+        "instanceStopped": "no todas las instancias están en ejecución",
+        "mixedImages": "las instancias usan imágenes diferentes",
+        "noImageCheck": "ninguna comprobación ha resuelto aún esta imagen",
+        "runningDigestUnknown": "no se ha podido leer el digest en ejecución, así que no se ha comparado nada",
+        "localImage": "la imagen se ha compilado o cargado localmente, así que ningún registry tiene una copia con la que compararla",
+        "registryHost": "registry {host}",
+        "dryRun": "solo vista previa, no se ha cambiado nada",
+        "protected": "protegido por runhold.prune.protect",
+        "noSinglePlatform": "el motor no ha indicado una única plataforma y un único registry",
+        "agentIneligible": "el agente de este nodo no puede actualizarlo",
+        "registryAuthFailed": "error de autenticación en el registry",
+        "noRegistryCredential": "sin credencial para el registry"
+      },
+      "reasonSlug": "motivo: {reason}",
+      "lifecycle": {
+        "rollingRestart": "reinicio gradual",
+        "restarted": "reinicio: {object}",
+        "stopped": "parada: {object}",
+        "removed": "eliminación: {object}",
+        "statefulObject": "{object} {state}"
+      },
+      "priorState": {
+        "created": "creado",
+        "running": "en ejecución",
+        "paused": "en pausa",
+        "restarting": "reiniciándose",
+        "removing": "eliminándose",
+        "stopped": "detenido",
+        "dead": "muerto"
+      },
+      "object": {
+        "service": "servicio",
+        "composeService": "servicio de Compose",
+        "container": "contenedor",
+        "node": "nodo",
+        "network": "red",
+        "volume": "volumen",
+        "config": "config",
+        "secret": "secret",
+        "resource": "recurso"
+      },
+      "digest": {
+        "refreshedFromTo": "actualizado {from} → {to}",
+        "refreshed": "actualizado a {to}",
+        "unchanged": "sin cambios · digest al día",
+        "mixed": "las instancias tienen ahora digests diferentes",
+        "unknown": "no se ha podido leer el digest resultante",
+        "instances": "{refreshed} de {total} instancias actualizadas",
+        "refreshedUnnamed": "actualizado, digest en ejecución sin confirmar"
+      },
+      "prune": {
+        "reclaimed": "{bytes} recuperados",
+        "wouldReclaim": "recuperaría {bytes}",
+        "removed": "{count} eliminado | {count} eliminados",
+        "wouldRemove": "eliminaría {count}",
+        "protectedSkipped": "{count} protegido | {count} protegidos",
+        "nothingToPrune": "nada que limpiar",
+        "nothingRemoved": "no se ha eliminado nada"
+      },
+      "run": {
+        "dryRun": "simulación",
+        "counts": "{scanned} analizados · {updated} actualizados · {skipped} omitidos · {failed} fallidos",
+        "countsDryRun": "{scanned} analizados · {updated} por actualizar · {skipped} omitidos · {failed} fallidos"
+      },
+      "terminal": {
+        "accepted": "sesión aceptada",
+        "acceptedOn": "sesión aceptada en {node}",
+        "custom": "comando personalizado",
+        "attached": "conectada",
+        "attachedTakeover": "conectada · relevo",
+        "detached": "desconectada",
+        "endRequested": "cierre solicitado",
+        "ended": "terminada",
+        "endedAfter": "terminada tras {duration}",
+        "exit": "código de salida {code}",
+        "noExit": "no se ha ejecutado ningún proceso",
+        "endReason": {
+          "endedByOperator": "terminada por un operador",
+          "idleTimeout": "inactiva demasiado tiempo",
+          "lifetimeExceeded": "duración máxima de la sesión alcanzada",
+          "agentDisconnected": "el agente del nodo se ha desconectado",
+          "superseded": "sustituida por otra sesión",
+          "controllerShutdown": "el controlador se ha apagado",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "tiempo agotado",
+        "canceled": "cancelado",
+        "agentDisconnected": "el agente se ha desconectado antes de responder",
+        "sendFailed": "nunca llegó al agente",
+        "orphaned": "el controlador se ha reiniciado antes de que esto concluyera",
+        "runFailed": "la ejecución ha fallado",
+        "unrecognizedStatus": "no se ha podido leer la respuesta del agente",
+        "malformedPayload": "no se ha podido leer la respuesta del agente",
+        "code": "error: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "tiempo agotado: resultado desconocido",
+        "canceledUnknown": "cancelado: resultado desconocido",
+        "agentDisconnectedUnknown": "el agente se ha desconectado antes de responder: resultado desconocido"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "servicio",
+        "compose_service": "servicio de Compose",
+        "container": "contenedor",
+        "node": "nodo",
+        "agent": "agente",
+        "agent_token": "token de agente",
+        "job": "job",
+        "network": "red",
+        "volume": "volumen",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "programación",
+        "api_token": "token de API"
+      }
+    }
+  }
+}

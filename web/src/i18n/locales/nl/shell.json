@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Navigatie openen",
+      "closeNav": "Navigatie sluiten",
+      "searchOrCommand": "Zoek of voer een opdracht uit…",
+      "searchAriaLabel": "Zoek of voer een opdracht uit",
+      "connected": "Verbonden",
+      "controllerUnreachable": "Controller onbereikbaar",
+      "degraded": "Beperkt",
+      "authRequired": "Aanmelden vereist",
+      "statusAriaLabel": "Controllerstatus: {state}. Details openen.",
+      "statusDialogLabel": "Details van de controllerstatus",
+      "statusTitle": "Verbinding met de controller — klik voor diagnose",
+      "status": {
+        "readiness": "Gereedheid van de controller",
+        "database": "Database",
+        "dbOk": "antwoordt",
+        "dbOkLatency": "antwoordt · {ms} ms",
+        "dbDown": "antwoordt niet ({error})",
+        "version": "Versie",
+        "uptime": "Uptime",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} u",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Auditbestemmingen",
+        "sinksNone": "alleen database (geen externe bestemmingen)",
+        "sinksHealthy": "{n} actief | {n} actief",
+        "sinksFailing": "fouten bij: {targets}",
+        "eventStream": "Gebeurtenissenstream",
+        "state": "Status",
+        "streamConnected": "verbonden",
+        "streamReconnecting": "opnieuw verbinden",
+        "streamDown": "onderbroken",
+        "lastHeartbeat": "Laatste heartbeat",
+        "never": "nooit",
+        "cachedData": "Gegevens in cache",
+        "updated": "Bijgewerkt {freshness}",
+        "notLoaded": "Er is nog niets geladen",
+        "agents": "Agents",
+        "agentCounts": "{online} online · {degraded} beperkt · {offline} offline van {total}",
+        "agentsRevoked": "{n} ingetrokken, niet meegeteld hierboven | {n} ingetrokken, niet meegeteld hierboven",
+        "agentsUnknown": "Aantallen niet beschikbaar",
+        "lastScan": "Laatste imagescan",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Nog geen scan uitgevoerd",
+        "scanStatus": {
+          "running": "bezig",
+          "completed": "voltooid",
+          "partial": "gedeeltelijk",
+          "failed": "mislukt",
+          "skipped": "overgeslagen"
+        },
+        "unknown": "onbekend"
+      },
+      "refreshTitle": "Controller opnieuw uitlezen (bijgewerkt {freshness}). Configs en secrets die buiten Runhold zijn gemaakt, verschijnen binnen ongeveer 5 minuten.",
+      "refreshTitleNever": "Controller opnieuw uitlezen (er is nog niets geladen). Configs en secrets die buiten Runhold zijn gemaakt, verschijnen binnen ongeveer 5 minuten.",
+      "refreshAriaLabel": "Backendgegevens vernieuwen, laatst bijgewerkt {freshness}",
+      "refreshAriaLabelNever": "Backendgegevens vernieuwen, er is nog niets geladen",
+      "refreshing": "Vernieuwen…",
+      "refreshingAriaLabel": "Gegevens vernieuwen",
+      "controllerUnreachableTitle": "Controller onbereikbaar — vernieuwen lukt niet",
+      "theme": {
+        "label": "Thema: {label} · klik om te wisselen",
+        "ariaLabel": "Thema: {label}. Klik om van thema te wisselen.",
+        "system": "Systeem",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "accountAriaLabel": "Account: {name}, {role}. Accountdetails openen.",
+      "accountSignedOutAriaLabel": "Account: niet aangemeld. Accountdetails openen.",
+      "account": {
+        "dialogLabel": "Accountdetails",
+        "signedInAs": "Aangemeld als",
+        "notSignedIn": "Niet aangemeld",
+        "name": "Naam",
+        "role": "Rol",
+        "source": "Authenticatie",
+        "sources": {
+          "localAdmin": "Lokale admin",
+          "reverseProxy": "Reverse proxy",
+          "apiToken": "API-token",
+          "none": "Geen (niet geauthenticeerd)"
+        },
+        "authSettings": "Authenticatie-instellingen"
+      }
+    },
+    "skipToContent": "Naar inhoud",
+    "auth": {
+      "heading": "Aanmelden vereist",
+      "basic": "Voor deze controller moet je je aanmelden. Meld je aan om door te gaan; deze pagina maakt opnieuw verbinding zonder te herladen.",
+      "proxy": "Meld je aan via je proxy; deze pagina maakt vanzelf opnieuw verbinding.",
+      "bearer": "Deze controller accepteert alleen API-tokens, en de console kan zich daar niet mee aanmelden. Gebruik de API, of een controller in de modus local_admin of reverse_proxy.",
+      "signIn": "Aanmelden",
+      "checkAgain": "Opnieuw controleren"
+    },
+    "sidebar": {
+      "mainNav": "Hoofdnavigatie",
+      "mainLabel": "Hoofdmenu",
+      "attentionTitle": "{count} item heeft aandacht nodig | {count} items hebben aandacht nodig",
+      "attentionAria": "{name}, {count} item heeft aandacht nodig | {name}, {count} items hebben aandacht nodig",
+      "demoState": {
+        "label": "Demostatus",
+        "title": "Demostatus — alleen in de demobuild",
+        "connectivity": "Verbinding met de controller",
+        "connected": "Verbonden",
+        "unreachable": "Controller onbereikbaar",
+        "footer": "Simuleert de offlinesituatie (banner, gegevens in cache, uitgeschakelde wijzigingen). Alleen in de demobuild."
+      },
+      "shortcutsHint": "{key} voor sneltoetsen · {nav} en dan een toets om te navigeren",
+      "nav": {
+        "dashboard": "Dashboard",
+        "workloads": "Workloads",
+        "containers": "Containers",
+        "resources": "Resources",
+        "nodes": "Nodes",
+        "maintenance": "Onderhoud",
+        "activity": "Activiteit",
+        "settings": "Instellingen"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "De agent op {subject} is offline. Sommige acties zijn niet beschikbaar.",
+      "agentMultiOffline": "{subject} zijn offline. Sommige acties zijn niet beschikbaar.",
+      "agentSingleDegraded": "De agent op {subject} kan zijn lokale Docker-daemon niet bereiken. Lokale nodeacties zijn niet beschikbaar.",
+      "agentMultiDegraded": "{subject} kunnen hun lokale Docker-daemon niet bereiken. Lokale nodeacties zijn niet beschikbaar.",
+      "lastContact": "Laatste contact: {time}.",
+      "viewNode": "Node bekijken",
+      "viewAgent": "Agent bekijken",
+      "connectionLost": "Verbinding met de controller verloren. Opnieuw verbinden…",
+      "connectionLostDetail": "gegevens uit cache getoond · wijzigende acties uitgeschakeld",
+      "agentCount": "{count} agent | {count} agents",
+      "lastContactUnknown": "onbekend"
+    },
+    "commandPalette": {
+      "ariaLabel": "Opdrachtenpalet",
+      "searchPlaceholder": "Zoek workloads, nodes, resources · of typ een opdracht…",
+      "searchAriaLabel": "Opdrachten zoeken",
+      "close": "Opdrachtenpalet sluiten",
+      "destructiveNote": "Destructieve opdrachten openen een bevestiging — ze worden nooit meteen met Enter uitgevoerd.",
+      "noMatches": "Geen resultaten voor “{query}”",
+      "confirm": "bevestigen",
+      "confirmBadge": "Opent een bevestiging voordat het wordt uitgevoerd",
+      "group": {
+        "goto": "Ga naar",
+        "workloads": "Workloads",
+        "containers": "Containers",
+        "nodes": "Nodes",
+        "resources": "Resources",
+        "actions": "Acties",
+        "events": "Recente gebeurtenissen",
+        "maintenance": "Onderhoud"
+      },
+      "goto": {
+        "dashboard": "Ga naar Dashboard",
+        "workloads": "Ga naar Workloads",
+        "containers": "Ga naar Containers",
+        "nodes": "Ga naar Nodes",
+        "resources": "Ga naar Resources",
+        "maintenance": "Ga naar Onderhoud",
+        "activity": "Ga naar Activiteit",
+        "settings": "Ga naar Instellingen"
+      },
+      "view": {
+        "attention": "Workloads tonen die aandacht nodig hebben",
+        "attentionKeywords": "mislukt fout services workloads ongezond rollback failed unhealthy",
+        "updates": "Workloads met beschikbare updates tonen",
+        "updatesKeywords": "update beschikbaar verouderd services digest vernieuwen refresh",
+        "problems": "Problemen tonen",
+        "problemsKeywords": "beperkt ontbrekende replica's ongezond herstart offline problemen dashboard degraded unhealthy"
+      },
+      "maintenanceJob": {
+        "runNow": "{name} nu uitvoeren",
+        "dryRun": "Proefrun van {name}",
+        "refreshOpportunity": "Digest vernieuwen — {name}",
+        "checkAllImages": "Alle images opnieuw controleren",
+        "allAgentsOffline": "Alle agents zijn offline — actie niet beschikbaar"
+      },
+      "action": {
+        "restart": "{name} herstarten",
+        "remove": "{name} verwijderen",
+        "stop": "{name} stoppen",
+        "logs": "Logs — {name}",
+        "inspect": "Inspecteren — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Prunevoorbeeld van {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — actie niet beschikbaar",
+        "controllerUnreachable": "Controller onbereikbaar — acties niet beschikbaar",
+        "notRunning": "Container is niet actief",
+        "alreadyStopped": "Al gestopt",
+        "updateInFlight": "Update bezig — wacht tot deze klaar is",
+        "updatePaused": "Update gepauzeerd — hervat de service of draai die terug voordat je herstart",
+        "rollbackPaused": "Rollback gepauzeerd — los dit op voordat je herstart",
+        "noRunningTask": "Geen actieve task om aan te koppelen"
+      },
+      "footer": {
+        "navigate": "navigeren",
+        "select": "selecteren"
+      },
+      "hint": {
+        "network": "netwerk · {driver}",
+        "volume": "volume · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "image",
+        "imageState": {
+          "current": "actueel",
+          "update-available": "update beschikbaar",
+          "major-available": "nieuwe major beschikbaar",
+          "pinned": "vastgezet",
+          "semver-pinned": "versie vastgezet",
+          "monitor": "alleen monitoren",
+          "auth-failed": "authenticatie mislukt",
+          "forbidden": "verboden",
+          "registry-error": "registryfout",
+          "manifest-mismatch": "manifest komt niet overeen",
+          "no-credential": "geen referenties",
+          "unknown": "onbekend",
+          "local-image": "lokale image"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Sneltoetsen",
+      "ariaLabel": "Sneltoetsen",
+      "closeAriaLabel": "Overzicht van sneltoetsen sluiten",
+      "description": {
+        "dashboard": "Ga naar Dashboard",
+        "workloads": "Ga naar Workloads",
+        "containers": "Ga naar Containers",
+        "nodes": "Ga naar Nodes",
+        "resources": "Ga naar Resources",
+        "maintenance": "Ga naar Onderhoud",
+        "activity": "Ga naar Activiteit",
+        "settings": "Ga naar Instellingen",
+        "toggleSidebar": "Zijbalk tonen/verbergen",
+        "openCommandPalette": "Opdrachtenpalet openen",
+        "showOverlay": "Dit overzicht tonen",
+        "focusSearch": "Naar de zoekbalk",
+        "nextRow": "Volgende rij",
+        "prevRow": "Vorige rij",
+        "openRow": "De actieve rij openen",
+        "expandRow": "De actieve rij uitklappen",
+        "clearFocus": "De actieve rij verlaten",
+        "toggleFullScreen": "Paneel uitbreiden naar volledig scherm",
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "inspect": "Inspecteren",
+        "restart": "Herstarten",
+        "refreshDigest": "Digest vernieuwen",
+        "remove": "Verwijderen"
+      },
+      "group": {
+        "navigation": "Navigatie",
+        "search": "Zoeken",
+        "list": "Lijst",
+        "pane": "Paneel",
+        "actions": "Acties op {entity}"
+      },
+      "entity": {
+        "workload": "de actieve workload",
+        "container": "de actieve container",
+        "node": "de actieve node",
+        "resource": "de actieve resource"
+      }
+    },
+    "notFound": {
+      "heading": "Pagina niet gevonden",
+      "body": "De pagina die je zoekt bestaat niet of is verplaatst.",
+      "cta": "Terug naar Dashboard"
+    }
+  }
+}

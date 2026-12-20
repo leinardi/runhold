@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Mises à jour en direct suspendues — reconnexion en cours. Les données s’actualisent à la demande.",
+    "retryIn": "nouvelle tentative dans {seconds} s",
+    "freshness": {
+      "justNow": "à l’instant",
+      "minutes": "il y a {n} min",
+      "hours": "il y a {n} h"
+    },
+    "attempt": "tentative {n}"
+  },
+  "pager": {
+    "prev": "Page précédente",
+    "next": "Page suivante",
+    "range": "{from}–{to} sur {total}",
+    "loadOlder": "Charger les plus anciens",
+    "beginningOfLog": "Début du journal",
+    "beginningOfLogAt": "Début du journal · première entrée {time}",
+    "loadNewer": "Charger les plus récents",
+    "endOfLog": "Fin du journal",
+    "endOfLogAt": "Fin du journal · dernière entrée {time}"
+  }
+}

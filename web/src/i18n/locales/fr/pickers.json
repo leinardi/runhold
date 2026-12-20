@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Choisir une date…",
+      "clearAriaLabel": "Effacer la date",
+      "chooseAriaLabel": "Choisir une date",
+      "prevMonthAriaLabel": "Mois précédent",
+      "nextMonthAriaLabel": "Mois suivant",
+      "calendarAriaLabel": "Calendrier",
+      "invalidDate": "Date non reconnue."
+    },
+    "time": {
+      "clearAriaLabel": "Effacer l’heure",
+      "chooseAriaLabel": "Choisir une heure",
+      "hourAriaLabel": "Heure",
+      "minuteAriaLabel": "Minute",
+      "secondAriaLabel": "Seconde",
+      "periodAriaLabel": "Matin ou après-midi",
+      "invalidTime": "Heure non reconnue.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Choisir une période…",
+      "popoverAriaLabel": "Période personnalisée",
+      "presetsAriaLabel": "Préréglages",
+      "from": "Du",
+      "to": "Au",
+      "startDate": "Date de début",
+      "startTime": "Heure de début",
+      "endDate": "Date de fin",
+      "endTime": "Heure de fin",
+      "clear": "Effacer",
+      "cancel": "Annuler",
+      "apply": "Appliquer",
+      "validation": {
+        "bothRequired": "Choisissez un début et une fin.",
+        "startBeforeEnd": "Le début doit précéder la fin ou coïncider avec elle.",
+        "startTooEarly": "Le début est antérieur à la première date autorisée.",
+        "endTooLate": "La fin est postérieure à la dernière date autorisée.",
+        "tooShort": "La période est plus courte que la durée minimale.",
+        "tooLong": "La période dépasse la durée maximale."
+      },
+      "presets": {
+        "15m": "15 dernières minutes",
+        "1h": "Dernière heure",
+        "6h": "6 dernières heures",
+        "24h": "24 dernières heures",
+        "7d": "7 derniers jours",
+        "30d": "30 derniers jours",
+        "today": "Aujourd’hui",
+        "yesterday": "Hier"
+      },
+      "length": {
+        "minutes": "Période de {n} min",
+        "hours": "Période de {n} h",
+        "hoursMinutes": "Période de {h} h {m} min",
+        "days": "Période de {n} j",
+        "daysHours": "Période de {d} j {h} h"
+      }
+    }
+  }
+}

@@ -76,7 +76,7 @@
 - Mobile / tablet viewports: full-feature parity across desktop (≥1280 px), tablet (768–1279 px),
   mobile (<768 px). See [UI — Viewports](ui/viewports.md).
 - WCAG 2.2 AA accessibility target. See [UI — Accessibility](ui/accessibility.md).
-- i18n helper wrapping all user-visible strings, with English and Italian available. See
+- i18n helper wrapping all user-visible strings, in the languages listed in
   [UI — Theming](ui/theming-and-i18n.md).
 
 **Frontend detail screens (ported to Vue 3 with v0.1 data):**

@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Nodes",
+      "sub": "Gezondheid van Swarm-nodes en verbinding van agents · meerdere nodes volledig ondersteund",
+      "filterAriaLabel": "Nodes filteren",
+      "searchPlaceholder": "Filteren op node, adres, rol…",
+      "listAriaLabel": "Nodes",
+      "error": "Kan nodes niet laden.",
+      "filter": {
+        "all": "Alle",
+        "online": "Online",
+        "offline": "Offline / beperkt"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Geen nodes voldoen aan deze filters.",
+          "cta": "Filters wissen"
+        },
+        "none": {
+          "heading": "Nog geen nodes.",
+          "body": "Nodes verschijnen hier zodra een agent zich inschrijft en verbinding maakt met de controller."
+        }
+      },
+      "stateAxisAriaLabel": "Verbinding van agents",
+      "roleFacet": "Rol",
+      "roleFacetAll": "Alle rollen",
+      "sort": {
+        "ariaLabel": "Nodes sorteren",
+        "attention": "Aandacht eerst",
+        "name": "Naam A–Z",
+        "disk": "Schijfgebruik hoog–laag",
+        "reclaim": "Vrij te maken hoog–laag",
+        "containers": "Containers hoog–laag"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Node {name} openen",
+      "actionsAriaLabel": "Acties voor {name}",
+      "leader": "leader",
+      "disk": "Schijf",
+      "diskUnknown": "onbekend",
+      "diskUsedPercent": "{percent}% gebruikt",
+      "diskOfflineStale": "agent offline · verouderd",
+      "diskReclaimable": "vrij te maken",
+      "diskPressure": {
+        "warn": "weinig ruimte",
+        "warnTitle": "Boven de waarschuwingsdrempel voor schijfruimte",
+        "danger": "kritiek",
+        "dangerTitle": "Boven de kritieke drempel voor schijfruimte"
+      },
+      "services": "services",
+      "containers": "containers",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "{name} inspecteren",
+        "inspectTitle": "Inspecteren",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune uitgeschakeld"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Acties voor {name}",
+      "back": "Nodes",
+      "role": {
+        "manager": "Swarm-manager",
+        "worker": "Swarm-worker",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "diskPressure": "Weinig schijfruimte",
+      "prune": {
+        "confirm": {
+          "title": "Prune uitvoeren op {name}?",
+          "description": "Verwijdert ongebruikte Docker-objecten op deze node, volgens het geconfigureerde beleid van de prunejob. Runhold wijzigt nooit wat er is uitgerold — alleen wat is achtergebleven.",
+          "plan": "{detail}",
+          "planUnknown": "Er is nu geen voorbeeld beschikbaar voor deze node, dus het is onbekend wat een prune hier zou verwijderen. Het beleid hieronder geldt nog steeds.",
+          "neverTouches": "Raakt nooit servicedefinities, Compose-bestanden, images in gebruik of iets wat een deployment declareert.",
+          "auditRecorded": "Wordt vastgelegd in de prunegeschiedenis en het auditlog, onder de prunejob met trigger handmatig."
+        },
+        "failed": "Kan prune op deze node niet starten.",
+        "inProgress": "Op deze node wordt al een prune gestart."
+      },
+      "offlineBanner": "De agent van deze node is onbereikbaar. Laatste contact {relative}. De alleen-lezen inventaris staat hieronder en kan verouderd zijn — logs, terminal, prune, herstarten en verwijderen zijn op deze node niet beschikbaar.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Docker-engine",
+        "swarmRole": "Swarm-rol",
+        "capacity": "Capaciteit",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} RAM",
+        "diskReclaimable": "Vrij te maken schijfruimte · hele engine",
+        "diskReclaimableHint": "Voor de hele engine, zoals docker system df het telt: niet de schatting van het prunevoorbeeld, die alleen telt wat het prunebeleid van deze node zou verwijderen",
+        "lastSeen": "laatst gezien {relative}",
+        "diskPending": "nog geen meting gemeld",
+        "diskUsed": "{used} van {total} gebruikt",
+        "diskUnknown": "onbekend · verouderd",
+        "availability": "beschikbaarheid {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloads op deze node",
+        "workloadCount": "{n} workload | {n} workloads",
+        "prunePreview": "Prunevoorbeeld",
+        "recentNodeEvents": "Recente nodegebeurtenissen",
+        "containerCount": "{n} container | {n} containers",
+        "containerCountUnknown": "— containers"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Image",
+        "state": "Status",
+        "replicas": "Replica’s"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Geen workloads op deze node.",
+      "openWorkload": "Workload {name} openen",
+      "pruneOffline": "Het prunevoorbeeld is niet beschikbaar zolang de agent van {hostname} offline is.",
+      "pruneNotRun": "Nog geen voorbeeld. Runhold vraagt de agent van {hostname} om een proefrun van docker system prune — er wordt niets verwijderd, en actieve resources worden nooit aangeraakt.",
+      "pruneDryRun": "Proefrun van docker system prune op {hostname}, uitgevoerd op {ranAt}. Bekijk die voordat je prune uitvoert.",
+      "prunePending": "Berekenen op basis van de huidige runtimestatus…",
+      "pruneError": "Kan het prunevoorbeeld niet berekenen.",
+      "pruneNeverTouched": "Actieve containers, benoemde volumes (tenzij ingeschakeld) en images met een tag worden nooit aangeraakt.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Vrij te maken: minstens {size} · volumes standaard uitgesloten · schatting van de proefrun",
+        "volumesIncluded": "Vrij te maken: minstens {size} · volumes inbegrepen · schatting van de proefrun"
+      },
+      "noEventsOffline": "Geen gebeurtenissen sinds de agent {relative} offline ging.",
+      "noEvents": "Geen gebeurtenissen vastgelegd voor deze node.",
+      "action": {
+        "inspect": "Inspecteren",
+        "inspectTitle": "Inspecteren",
+        "prunePreview": "Prunevoorbeeld",
+        "runPrunePreview": "Prunevoorbeeld uitvoeren",
+        "inspectOfflineTitle": "Agent offline — kan de Docker-engine niet bereiken",
+        "actionsOfflineTitle": "Agent offline — acties zijn op deze node uitgeschakeld",
+        "runPrune": "Prune uitvoeren",
+        "pruneRetry": "Opnieuw proberen",
+        "viewContainers": "Containers bekijken",
+        "viewAgentLogs": "Agentlogs bekijken",
+        "agentLogsOffline": "Agent offline — geen live logstream",
+        "agentLogsNoAgent": "Er is geen agent aan deze node gekoppeld — geen logstream"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Node niet gevonden",
+          "body": "Deze node bestaat niet meer. Mogelijk heeft hij het cluster verlaten of is zijn agent verwijderd."
+        },
+        "failed": {
+          "heading": "Kan deze node niet laden",
+          "body": "De controller gaf deze node zojuist niet terug. Mogelijk bestaat hij nog; probeer het zo opnieuw."
+        },
+        "cta": "Terug naar Nodes"
+      }
+    }
+  }
+}

@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Conteneurs",
+      "sub": "Les instances d’exécution derrière les workloads · pour traiter un problème au niveau d’une instance",
+      "filterAriaLabel": "Filtrer les conteneurs",
+      "filtersSheetTitle": "Filtrer les conteneurs par état",
+      "searchPlaceholder": "Filtrer par conteneur, workload, nœud, image…",
+      "listAriaLabel": "Conteneurs",
+      "filter": {
+        "all": "Tous",
+        "running": "En cours",
+        "notRunning": "Pas en cours"
+      },
+      "error": "Échec du chargement des conteneurs.",
+      "empty": {
+        "noMatch": {
+          "heading": "Aucun conteneur ne correspond à ces filtres.",
+          "cta": "Effacer les filtres"
+        },
+        "none": {
+          "heading": "Aucun conteneur pour le moment.",
+          "body": "Les conteneurs apparaissent ici dès qu’un agent les signale depuis son nœud."
+        }
+      },
+      "stateAxisAriaLabel": "État du conteneur",
+      "nodeFacet": "Nœud",
+      "nodeFacetAll": "Tous les nœuds",
+      "sort": {
+        "ariaLabel": "Trier les conteneurs",
+        "attention": "À surveiller d’abord",
+        "name": "Nom A–Z",
+        "workload": "Workload",
+        "node": "Nœud",
+        "restarts": "Redémarrages décroissants",
+        "newest": "Plus récents d’abord"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Ouvrir le détail du conteneur {name}",
+      "actionsAriaLabel": "Actions pour {name}",
+      "action": {
+        "logs": "Journaux",
+        "terminal": "Terminal",
+        "restart": "Redémarrer",
+        "inspect": "Inspecter"
+      },
+      "actionReason": {
+        "notRunning": "Le conteneur n’est pas en cours d’exécution",
+        "paused": "Le conteneur est en pause",
+        "agentOffline": "Agent hors ligne — action indisponible",
+        "controllerUnreachable": "Contrôleur injoignable — actions indisponibles",
+        "actionPending": "Action en attente"
+      }
+    },
+    "detail": {
+      "back": "Conteneurs",
+      "actionsAriaLabel": "Actions pour {name}",
+      "noActivity": "Aucun événement de conteneur ou de tâche ni action Runhold pour cette instance pour le moment.",
+      "sections": {
+        "identity": "Identité",
+        "ownership": "Appartenance / source",
+        "node": "Contexte du nœud",
+        "runtime": "État d’exécution",
+        "timing": "Chronologie",
+        "healthcheck": "Contrôles de santé",
+        "image": "Image",
+        "network": "Réseau",
+        "storage": "Stockage",
+        "process": "Processus",
+        "limits": "Limites de ressources",
+        "logs": "Prise en charge des journaux",
+        "siblings": "Instances sœurs",
+        "metadata": "Métadonnées",
+        "activity": "Activité récente"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Conteneur géré par Swarm.",
+          "body": "Redémarrer, arrêter ou supprimer une seule tâche n’est généralement pas la bonne action. Un redémarrage se fait sur place et le service n’est pas réconcilié ; Swarm recrée une tâche arrêtée ou supprimée. Préférez l’action au niveau du service, sur le workload parent."
+        },
+        "compose": {
+          "title": "Conteneur géré par Compose.",
+          "body": "Redémarrer, arrêter ou supprimer directement est acceptable, mais Compose ou l’IaC peut recréer ce conteneur à la prochaine application. Votre définition déclarée reste intacte."
+        },
+        "standalone": {
+          "title": "Conteneur autonome.",
+          "body": "Aucune métadonnée d’appartenance Swarm ou Compose — les actions s’appliquent directement à ce conteneur et rien ne le rétablit."
+        }
+      },
+      "fields": {
+        "status": "État",
+        "health": "Santé",
+        "name": "Nom",
+        "shortId": "ID court",
+        "fullId": "ID complet",
+        "reference": "Référence",
+        "imageId": "ID d’image",
+        "platform": "Plateforme",
+        "repoDigests": "Digests du dépôt",
+        "digestDrift": "Le digest du conteneur diffère de celui déclaré par le service — une mise à jour du workload est peut-être en cours.",
+        "node": "Nœud",
+        "agent": "Agent",
+        "lastContact": "Dernier contact",
+        "engine": "Moteur Docker",
+        "owner": "Propriétaire",
+        "parentWorkload": "Workload parent",
+        "taskId": "ID de tâche",
+        "slot": "Slot",
+        "composeProject": "Projet Compose",
+        "composeService": "Service Compose",
+        "restartCount": "Redémarrages",
+        "desiredState": "État souhaité",
+        "exitCode": "Code de sortie",
+        "taskError": "Erreur de la tâche",
+        "error": "Erreur",
+        "oomKilled": "Tué par OOM",
+        "oomKilledYes": "Oui",
+        "cpuPct": "CPU",
+        "memUsage": "Mémoire",
+        "created": "Créé",
+        "started": "Démarré",
+        "finished": "Terminé",
+        "uptime": "Durée d’activité",
+        "entrypoint": "Entrypoint",
+        "command": "Commande",
+        "workdir": "Répertoire de travail",
+        "cpuLimit": "Limite CPU",
+        "memLimit": "Limite mémoire",
+        "cpuReservation": "Réservation CPU",
+        "memReservation": "Réservation mémoire",
+        "labels": "Étiquettes",
+        "envVars": "Variables d’environnement",
+        "envRedacted": "· valeurs masquées"
+      },
+      "ownerLabel": {
+        "swarm": "Tâche Swarm",
+        "compose": "Conteneur Compose",
+        "standalone": "Conteneur autonome"
+      },
+      "action": {
+        "logs": "Journaux",
+        "terminal": "Terminal",
+        "restart": "Redémarrer",
+        "stop": "Arrêter",
+        "inspect": "Inspecter",
+        "remove": "Supprimer",
+        "moreActions": "Autres actions pour {name}",
+        "copyId": "Copier l’ID du conteneur",
+        "openWorkload": "Ouvrir le workload parent",
+        "openNamedWorkload": "Ouvrir {name}",
+        "openNode": "Ouvrir le nœud"
+      },
+      "actionReason": {
+        "notRunning": "Le conteneur n’est pas en cours d’exécution",
+        "paused": "Le conteneur est en pause",
+        "alreadyStopped": "Déjà arrêté",
+        "agentOffline": "Agent hors ligne — action indisponible",
+        "controllerUnreachable": "Contrôleur injoignable — actions indisponibles"
+      },
+      "healthcheck": {
+        "show": "Afficher les derniers contrôles",
+        "hide": "Masquer les contrôles",
+        "loading": "Lecture des contrôles depuis le nœud",
+        "error": "Les contrôles n’ont pas pu être lus depuis le nœud.",
+        "empty": "Aucun contrôle n’a encore été exécuté.",
+        "exitCode": "code de sortie {code}",
+        "truncated": "Seul le début de cette sortie est affiché."
+      },
+      "stats": {
+        "unavailable": "Le CPU et la mémoire de ce conteneur n’ont pas pu être mesurés.",
+        "accounting": {
+          "cgroup_driver_none": "Ces valeurs couvrent peut-être tout le moteur plutôt que ce conteneur : le moteur ne signale aucun pilote cgroup (rootless sans systemd), la mesure par conteneur ne peut donc pas être confirmée.",
+          "cgroup_driver_unknown": "Ces valeurs couvrent peut-être tout le moteur plutôt que ce conteneur : le moteur signale un pilote cgroup que Runhold ne reconnaît pas, la mesure par conteneur ne peut donc pas être confirmée.",
+          "engine_info_failed": "Ces valeurs couvrent peut-être tout le moteur plutôt que ce conteneur : l’agent n’a pas pu lire le pilote cgroup du moteur, la mesure par conteneur ne peut donc pas être confirmée.",
+          "agent_unchecked": "Ces valeurs couvrent peut-être tout le moteur plutôt que ce conteneur : l’agent de ce nœud est antérieur à la vérification de la mesure par conteneur. Mettez l’agent à niveau pour les confirmer."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent hors ligne",
+          "body": "Le nœud {node} est injoignable. L’état affiché est peut-être obsolète."
+        },
+        "agentDegraded": {
+          "title": "Agent dégradé",
+          "body": "L’agent du nœud {node} signale des erreurs."
+        },
+        "failed": {
+          "title": "Conteneur en échec",
+          "body": "Code de sortie {code}.",
+          "bodyFinished": "Code de sortie {code} · terminé {time}."
+        },
+        "oomKilled": {
+          "title": "Tué : mémoire insuffisante",
+          "body": "Le noyau a arrêté la dernière exécution de ce conteneur, car il dépassait sa limite de mémoire."
+        },
+        "startFailed": {
+          "title": "Le conteneur n’a pas pu démarrer",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Conteneur arrêté",
+          "body": "Il s’est terminé avec le code de sortie {code}, comme lors d’un arrêt volontaire. Ce n’est pas un échec.",
+          "bodyFinished": "Code de sortie {code} · terminé {time}. Un arrêt volontaire termine un conteneur de cette façon ; ce n’est pas un échec."
+        },
+        "replaced": {
+          "title": "Tâche remplacée",
+          "body": "Swarm a arrêté cette tâche pour en exécuter une plus récente à sa place. Ce n’est pas un échec."
+        },
+        "starting": {
+          "title": "Conteneur en cours de démarrage",
+          "body": "Le conteneur démarre."
+        },
+        "notStarted": {
+          "title": "Conteneur créé — pas encore démarré",
+          "body": "Il n’a jamais été exécuté. Les journaux, la santé et un terminal seront disponibles une fois qu’il aura démarré."
+        },
+        "unhealthy": {
+          "title": "Conteneur défaillant",
+          "body": "Son contrôle de santé échoue. Ouvrez Contrôles de santé pour lire la sortie des derniers contrôles, ou Journaux pour voir ce que dit le conteneur."
+        },
+        "desiredMismatch": {
+          "title": "État souhaité différent",
+          "body": "L’état actuel est {current}, l’état souhaité est {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Pilote de journalisation non pris en charge",
+          "body": "Le pilote « {driver} » ne prend pas en charge la diffusion en continu."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Conteneur introuvable",
+          "body": "Ce conteneur n’existe plus. Il a peut-être été supprimé ou remplacé par un nouveau."
+        },
+        "failed": {
+          "heading": "Impossible de charger ce conteneur",
+          "body": "Le contrôleur n’a pas renvoyé ce conteneur à l’instant. Il existe peut-être encore ; réessayez dans un instant."
+        },
+        "cta": "Retour aux conteneurs"
+      },
+      "cores": "{n} cœurs"
+    },
+    "dialog": {
+      "restart": {
+        "title": "Redémarrer {name} ?",
+        "bodySwarm": "Redémarre ce conteneur sur place. Swarm conserve la tâche, et le service {service} n’est ni réconcilié ni redéployé.",
+        "bodyCompose": "Le conteneur est redémarré directement. Compose ou votre IaC peut le recréer plus tard, mais la définition déclarée reste inchangée.",
+        "bodyStandalone": "Le conteneur est redémarré directement. Rien ne le rétablit — il est autonome.",
+        "noteLead": "Généralement pas la bonne action.",
+        "note": "Redémarrez plutôt le service {service} — toutes ses tâches sont alors redémarrées dans l’ordre.",
+        "confirm": "Redémarrer le conteneur"
+      },
+      "stop": {
+        "title": "Arrêter {name} ?",
+        "bodySwarm": "Arrêter une tâche de {service} interrompt ce seul conteneur.",
+        "body": "Arrêter {name} interrompt le conteneur.",
+        "willHappenSwarm": "La tâche est arrêtée, puis Swarm la recrée pour maintenir le nombre de réplicas souhaité du service.",
+        "willHappenCompose": "Le conteneur est arrêté. Compose ou votre IaC peut le recréer à la prochaine application.",
+        "willHappenStandalone": "Le conteneur est arrêté. Il n’est pas supprimé et peut être redémarré.",
+        "noteLead": "Déconseillé.",
+        "note": "Swarm recrée aussitôt la tâche pour maintenir le nombre de réplicas souhaité de {service}. Redimensionnez ou arrêtez plutôt le service.",
+        "confirm": "Arrêter"
+      },
+      "remove": {
+        "title": "Supprimer {name} ?",
+        "bodySwarm": "Supprimer {name} efface le conteneur de cette tâche.",
+        "body": "Supprimer {name} efface le conteneur.",
+        "willHappenSwarm": "Swarm réconcilie aussitôt le service et recrée cette tâche.",
+        "willHappenCompose": "Le conteneur est supprimé. Compose ou votre IaC peut le recréer à la prochaine application.",
+        "willHappenStandalone": "Le conteneur est supprimé. Rien ne rétablit un conteneur autonome.",
+        "noteLead": "Rarement utile.",
+        "note": "Swarm recrée aussitôt la tâche. Supprimez le service depuis le détail du workload si vous voulez l’arrêter définitivement.",
+        "confirm": "Supprimer"
+      },
+      "usedBy": "{workload} · nœud {node}",
+      "usedByNode": "nœud {node}",
+      "lastSeenRunning": "en cours d’exécution",
+      "lastSeenPaused": "actuellement en pause",
+      "lastSeenStarted": "dernier démarrage {relative}"
+    }
+  }
+}

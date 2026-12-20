@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Recursos",
+      "sub": "Redes, volúmenes, configs, secrets e imágenes · observación y acciones juntas",
+      "filterAriaLabel": "Filtrar {tab}",
+      "searchPlaceholder": "Filtrar {tab} por nombre…",
+      "tabsAriaLabel": "Tipos de recurso",
+      "tabs": {
+        "networks": "Redes",
+        "volumes": "Volúmenes",
+        "configs": "Configs",
+        "secrets": "Secrets",
+        "images": "Imágenes"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Nombre",
+        "driver": "Driver",
+        "scope": "Ámbito",
+        "attachable": "Conectable",
+        "internal": "Interna",
+        "usedBy": "Usada por",
+        "safeToRemove": "¿Se puede eliminar sin riesgo?",
+        "actions": "Acciones"
+      },
+      "volumes": {
+        "name": "Nombre",
+        "driver": "Driver",
+        "mountpoint": "Punto de montaje",
+        "usedBy": "Usado por",
+        "lastSeenUsed": "Último uso detectado",
+        "protected": "¿Protegido?",
+        "reclaimCandidate": "¿Recuperable?",
+        "protectedYes": "Protegido",
+        "reclaimCandidateYes": "candidato",
+        "actions": "Acciones"
+      },
+      "configs": {
+        "name": "Nombre",
+        "created": "Creada",
+        "usedBy": "Usada por los servicios",
+        "labels": "Etiquetas",
+        "safeToRemove": "¿Se puede eliminar sin riesgo?",
+        "actions": "Acciones"
+      },
+      "secrets": {
+        "name": "Nombre",
+        "created": "Creado",
+        "usedBy": "Usado por los servicios",
+        "labels": "Etiquetas",
+        "safeToRemove": "¿Se puede eliminar sin riesgo?",
+        "metadataOnly": "Solo metadatos: los valores de los secrets nunca se muestran.",
+        "actions": "Acciones"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "¿Volver a comprobar las actualizaciones de todas las imágenes?",
+        "description": "Runhold pide al registry de cada imagen su digest y su versión actuales, para cada servicio y contenedor, como hace la comprobación programada. No se cambia nada de lo que está en ejecución.",
+        "confirm": "Volver a comprobar las imágenes"
+      },
+      "col": {
+        "imageRef": "Referencia",
+        "registry": "Registry",
+        "updateState": "Estado de actualización",
+        "release": "Versión",
+        "size": "Tamaño",
+        "failureClass": "Error",
+        "policySource": "Origen de la política",
+        "digests": "Digest en ejecución / remoto",
+        "lastCheckAt": "Última comprobación",
+        "usedBy": "Usada por",
+        "actions": "Acciones"
+      },
+      "recheck": "Volver a comprobar las actualizaciones",
+      "recheckTitle": "Volver a comprobar las actualizaciones",
+      "anonymousLabel": "anón.",
+      "anonymousTooltip": "Resuelta de forma anónima: no hay ninguna credencial configurada para este registry.",
+      "release": {
+        "none": "Al día",
+        "patchAvailable": "Parche",
+        "minorAvailable": "Menor",
+        "majorAvailable": "Mayor",
+        "schemeNotUnderstood": "Sin versión",
+        "checkFailed": "Comprobación fallida",
+        "digestPinned": "Digest fijado",
+        "disabled": "Detección desactivada"
+      },
+      "lastCheckFailed": "error {time}",
+      "notChecked": "sin comprobar",
+      "multiArchTitle": "{what} de esta referencia",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} plataforma | {n} plataformas",
+        "digests": "{n} digest | {n} digests",
+        "nodes": "{n} nodo | {n} nodos"
+      },
+      "failure": {
+        "auth": "Error de autenticación",
+        "forbidden": "Prohibido",
+        "not_found": "No encontrada",
+        "rate_limited": "Demasiadas solicitudes",
+        "tls": "Error de TLS",
+        "manifest_mismatch": "El manifiesto no coincide",
+        "transport": "Inaccesible",
+        "no_credential": "Sin credencial"
+      },
+      "indexDigest": "índice",
+      "platform": "Plataforma",
+      "platforms": "Plataformas",
+      "digest": "Digest",
+      "node": "Nodo",
+      "recheckPinnedTitle": "Volver a comprobar las actualizaciones: la política omite este tag; una comprobación sigue indicando a qué se resuelve",
+      "recheckRunning": "Comprobando el registry…",
+      "recheckRunningLabel": "Comprobando el registry",
+      "recheckDone": "Comprobación completada",
+      "checking": "comprobando…",
+      "monitorOnly": "Las comprobaciones son de solo supervisión: volver a comprobar lee el registry y nunca cambia lo que está en ejecución.",
+      "runningDigestTitle": "Digest en ejecución: {digest}",
+      "remoteSame": "igual",
+      "remoteSameTitle": "El registry resuelve al digest que ya está en ejecución.",
+      "remoteDiffTitle": "El registry resuelve esta referencia a un digest diferente: una actualización pasaría a ese digest.",
+      "remoteUncomparedTitle": "El registry resuelve esta referencia a este digest. No se ha podido leer el digest en ejecución, así que no se ha comparado nada.",
+      "remoteNoneTitle": "Sin respuesta: {reason}",
+      "remoteNotResolved": "Sin resolver",
+      "checkFailedChip": "Comprobación fallida",
+      "policySource": {
+        "label": "etiqueta",
+        "inferred": "deducida",
+        "config": "configuración",
+        "default": "predeterminada"
+      }
+    },
+    "action": {
+      "inspect": "Inspeccionar",
+      "remove": "Eliminar",
+      "showConsumers": "Mostrar los consumidores",
+      "removeNotYetAvailable": "La eliminación no está disponible para este recurso",
+      "removeBlockedInUse": "En uso: eliminación bloqueada",
+      "removeBlockedUnknown": "Consumidores desconocidos: eliminación bloqueada",
+      "removeBlockedInUseNamed": "En uso por {names}: eliminación bloqueada"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Ninguna red coincide con este filtro.",
+        "none": "No se ha notificado ninguna red."
+      },
+      "volumes": {
+        "noMatch": "Ningún volumen coincide con este filtro.",
+        "none": "No se ha notificado ningún volumen."
+      },
+      "configs": {
+        "noMatch": "Ninguna config coincide con este filtro.",
+        "none": "No se ha notificado ninguna config."
+      },
+      "secrets": {
+        "noMatch": "Ningún secret coincide con este filtro.",
+        "none": "No se ha notificado ningún secret."
+      },
+      "clearFilters": "Borrar filtros",
+      "noMatch": "Ningún elemento coincide con este filtro.",
+      "images": {
+        "heading": "Todavía no hay imágenes en seguimiento.",
+        "body": "Las imágenes aparecen aquí cuando se detectan servicios o contenedores y se ejecutan comprobaciones de imágenes."
+      }
+    },
+    "safety": {
+      "safe": "Se puede eliminar sin riesgo",
+      "inUse": "En uso",
+      "unknown": "Desconocido",
+      "notRemovable": "No eliminable",
+      "unknownFallback": "El inventario de consumidores de este recurso está incompleto",
+      "filterChip": "Eliminable sin riesgo"
+    },
+    "consumers": {
+      "typeContainer": "contenedor",
+      "typeService": "servicio",
+      "typeComposeProject": "proyecto de Compose",
+      "andMore": "{names} +{count} más | {names} +{count} más"
+    },
+    "removal": {
+      "title": "¿Eliminar {kind} «{name}»?",
+      "description": "Eliminar {kind} «{name}» no se puede deshacer desde Runhold.",
+      "confirm": "Eliminar",
+      "accepted": "Eliminación de {name} aceptada.",
+      "failed": "No se ha podido completar la eliminación.",
+      "kind": {
+        "network": "la red",
+        "volume": "el volumen",
+        "config": "la config",
+        "secret": "el secret"
+      },
+      "happens": {
+        "removed": "Docker elimina {kind} «{name}».",
+        "volumeData": "Todos los datos que contenga el volumen se destruyen con él.",
+        "mayRecreate": "Si un despliegue declara este recurso, el próximo despliegue puede volver a crearlo."
+      },
+      "blocked": {
+        "inUse": "Los consumidores indicados arriba todavía lo usan: elimínelos o desvincúlelos primero."
+      },
+      "usedByUnknown": "desconocido: la información sobre los consumidores está incompleta",
+      "noConsumers": "sin consumidores activos"
+    },
+    "actionsForAriaLabel": "Acciones para {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Pestañas del panel de recurso",
+        "consumers": "Consumidores",
+        "inspect": "Inspeccionar"
+      },
+      "kind": {
+        "network": "Red",
+        "volume": "Volumen",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Imagen"
+      },
+      "consumers": {
+        "heading": "{count} consumidor usa este recurso ({kind}) | {count} consumidores usan este recurso ({kind})",
+        "emptyTitle": "Sin consumidores.",
+        "emptyBody": "Ningún workload declara {name}. Eliminar {name} no afecta a nada de lo que está en ejecución.",
+        "footer": "Se deduce de las specs declaradas de los workloads: la eliminación permanece bloqueada mientras exista algún consumidor.",
+        "imageFooter": "Los servicios y contenedores que usan esta referencia, una entrada por workload. Runhold no elimina imágenes desde esta vista.",
+        "openWorkload": "Abrir {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Solo metadatos: Docker nunca devuelve el valor de un secret, así que aquí no hay nada que pueda filtrarse.",
+        "imageNote": "El registro propio de Runhold para esta referencia. Docker no ofrece una inspección de imagen para todo el clúster, así que este no es un documento del daemon.",
+        "error": "No se ha podido leer este objeto de su nodo."
+      }
+    }
+  }
+}

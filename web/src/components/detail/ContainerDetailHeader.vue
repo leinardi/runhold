@@ -35,7 +35,7 @@ import {
 import type { Container } from '@/api/containers'
 import type { ContainerActionStates } from '@/composables/useContainerDetailActions'
 import { containerStatus } from '@/lib/containerStatus'
-import { ownerLabel, ownerType } from '@/components/detail/ownerType'
+import { ownedContainerLabel, ownerType } from '@/components/detail/ownerType'
 import { useToast } from '@/composables/useToast'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
@@ -122,7 +122,7 @@ function handleIdCopied() {
       <div class="dh-main">
         <h1 class="mono ctr-title">
           {{ container.name }}
-          <span class="typechip lg">{{ ownerLabel(t, owner) }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
+          <span class="typechip lg">{{ ownedContainerLabel(t, owner) }}</span>
         </h1>
         <div class="wl-substatus">
           <StatusBadge :status="containerStatus(container)" />
@@ -157,12 +157,14 @@ function handleIdCopied() {
           />
         </template>
 
+        <!-- The first two open their refusals rightward, as the workload's do (QA-204). -->
         <span class="detail-actionbar__wide-copy">
           <ActionBtn
             :icon="ScrollText"
             :label="t('containers.detail.action.logs')"
             :disabled="actions.logs.disabled"
             :reason="actions.logs.reason"
+            tip-start
             @click="emit('logs')"
           />
         </span>
@@ -171,6 +173,7 @@ function handleIdCopied() {
           :label="t('containers.detail.action.terminal')"
           :disabled="actions.terminal.disabled"
           :reason="actions.terminal.reason"
+          tip-start
           @click="emit('terminal')"
         />
         <ActionBtn
@@ -185,6 +188,7 @@ function handleIdCopied() {
           :label="t('containers.detail.action.stop')"
           :disabled="actions.stop.disabled"
           :reason="actions.stop.reason"
+          tip-end
           @click="emit('stop')"
         />
         <ActionBtn

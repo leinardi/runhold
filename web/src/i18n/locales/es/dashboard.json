@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Panel",
+      "sub": "Lo que requiere su atención",
+      "lastChecked": "· última comprobación {relative}",
+      "problems": "Problemas",
+      "problemSince": "· {time}",
+      "problemLastContact": "· último contacto {time}",
+      "problemsError": {
+        "message": "Problemas no disponibles.",
+        "detail": "No se han podido leer los problemas actuales: esto no significa que todo vaya bien."
+      },
+      "problemKind": {
+        "replicaDeficit": "Faltan réplicas",
+        "taskFailed": "Tareas fallidas",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Contenedor no saludable",
+        "containerRestarting": "Contenedor reiniciándose",
+        "agentOffline": "Agente sin conexión",
+        "agentDegraded": "Docker inaccesible",
+        "imageRefreshFailed": "Actualización de imagen",
+        "registryAuthFailed": "Autent. en el registry",
+        "registryCheckFailed": "Comprob. del registry",
+        "pruneFailed": "Error de prune",
+        "nodeDiskPressure": "Poco espacio en disco"
+      },
+      "availableMaintenance": "Mantenimiento disponible",
+      "recentActivity": "Actividad reciente",
+      "viewAll": "Ver todo",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Vista previa del prune disponible",
+          "description": "Revise los objetivos configurados y los recursos protegidos antes de ejecutar el prune.",
+          "reclaimable": "≈ {size} recuperables en {count} nodo | ≈ {size} recuperables en {count} nodos",
+          "action": "Ver y ejecutar prune"
+        },
+        "digestUpdate": {
+          "name": "{name} · Actualización de digest disponible",
+          "inProject": "{project} / {name}",
+          "description": "Misma referencia, nuevo digest: Runhold puede aplicarlo.",
+          "action": "Actualizar el digest",
+          "viewAction": "Ver el workload"
+        },
+        "newMajor": {
+          "title": "{name} · Nueva versión mayor disponible: {from} → {to}",
+          "detail": "Informativo: Runhold no cambiará la versión. Actualice su IaC para adoptarla.",
+          "howToAdopt": "Cómo adoptarla"
+        },
+        "error": {
+          "message": "Opciones de mantenimiento no disponibles.",
+          "detail": "No se han podido cargar los servicios o los jobs de mantenimiento."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Nada requiere su atención.",
+          "body": "No faltan réplicas ni hay rollbacks activos, contenedores con problemas de salud o reiniciándose, agentes sin conexión, fallos de imagen, poco espacio en disco ni ejecuciones de mantenimiento fallidas."
+        },
+        "noMaintenance": {
+          "heading": "No hay opciones de mantenimiento en este momento.",
+          "body": "Las actualizaciones de digest y las vistas previas de prune activadas aparecerán aquí."
+        },
+        "noActivity": {
+          "heading": "Sin actividad reciente.",
+          "body": "Los eventos de auditoría aparecerán aquí a medida que se realicen acciones."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inventario",
+      "hint": {
+        "nodes": "Ver todos los nodos",
+        "workloads": "Ver todos los workloads",
+        "containers": "Ver todos los contenedores",
+        "agents": "Ver todos los agentes",
+        "agentsOnNodes": "Ver los agentes por nodo"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
+    }
+  }
+}

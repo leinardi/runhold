@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Nœuds",
+      "sub": "Santé des nœuds Swarm et connexion des agents · le multi-nœud est pleinement pris en charge",
+      "filterAriaLabel": "Filtrer les nœuds",
+      "searchPlaceholder": "Filtrer par nœud, adresse, rôle…",
+      "listAriaLabel": "Nœuds",
+      "error": "Échec du chargement des nœuds.",
+      "filter": {
+        "all": "Tous",
+        "online": "En ligne",
+        "offline": "Hors ligne / dégradés"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Aucun nœud ne correspond à ces filtres.",
+          "cta": "Effacer les filtres"
+        },
+        "none": {
+          "heading": "Aucun nœud pour le moment.",
+          "body": "Les nœuds apparaissent ici dès qu’un agent s’inscrit et se connecte au contrôleur."
+        }
+      },
+      "stateAxisAriaLabel": "Connexion des agents",
+      "roleFacet": "Rôle",
+      "roleFacetAll": "Tous les rôles",
+      "sort": {
+        "ariaLabel": "Trier les nœuds",
+        "attention": "À surveiller d’abord",
+        "name": "Nom A–Z",
+        "disk": "Disque utilisé décroissant",
+        "reclaim": "Espace récupérable décroissant",
+        "containers": "Conteneurs décroissant"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Ouvrir le nœud {name}",
+      "actionsAriaLabel": "Actions pour {name}",
+      "leader": "leader",
+      "disk": "Disque",
+      "diskUnknown": "inconnu",
+      "diskUsedPercent": "{percent} % utilisés",
+      "diskOfflineStale": "agent hors ligne · obsolète",
+      "diskReclaimable": "récupérables",
+      "diskPressure": {
+        "warn": "espace faible",
+        "warnTitle": "Au-dessus du seuil d’avertissement d’espace disque",
+        "danger": "critique",
+        "dangerTitle": "Au-dessus du seuil critique d’espace disque"
+      },
+      "services": "services",
+      "containers": "conteneurs",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Inspecter {name}",
+        "inspectTitle": "Inspecter",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent hors ligne — prune désactivé"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Actions pour {name}",
+      "back": "Nœuds",
+      "role": {
+        "manager": "Manager Swarm",
+        "worker": "Worker Swarm",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "diskPressure": "Espace disque faible",
+      "prune": {
+        "confirm": {
+          "title": "Lancer le prune sur {name} ?",
+          "description": "Supprime les objets Docker inutilisés de ce nœud, selon la politique configurée du job de prune. Runhold ne modifie jamais ce qui est déployé — seulement ce qui reste après coup.",
+          "plan": "{detail}",
+          "planUnknown": "Aucun aperçu n’est disponible pour ce nœud pour l’instant ; on ignore donc ce qu’un prune supprimerait ici. La politique ci-dessous s’applique quand même.",
+          "neverTouches": "Ne touche jamais aux définitions de service, aux fichiers Compose, aux images utilisées ni à quoi que ce soit qu’un déploiement déclare.",
+          "auditRecorded": "Consigné dans l’historique de prune et dans le journal d’audit, sous le job de prune avec le déclencheur manuel."
+        },
+        "failed": "Impossible de lancer le prune sur ce nœud.",
+        "inProgress": "Un prune démarre déjà sur ce nœud."
+      },
+      "offlineBanner": "L’agent de ce nœud est injoignable. Dernier contact {relative}. L’inventaire en lecture seule est affiché ci-dessous et peut être obsolète — journaux, terminal, prune, redémarrage et suppression sont indisponibles sur ce nœud.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Moteur Docker",
+        "swarmRole": "Rôle Swarm",
+        "capacity": "Capacité",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} de RAM",
+        "diskReclaimable": "Disque récupérable · tout le moteur",
+        "diskReclaimableHint": "Pour tout le moteur, comme le compte docker system df : ce n’est pas l’estimation de l’aperçu du prune, qui ne compte que ce que la politique de prune de ce nœud supprimerait",
+        "lastSeen": "vu pour la dernière fois {relative}",
+        "diskPending": "aucune mesure signalée pour le moment",
+        "diskUsed": "{used} utilisés sur {total}",
+        "diskUnknown": "inconnu · obsolète",
+        "availability": "disponibilité {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloads sur ce nœud",
+        "workloadCount": "{n} workload | {n} workloads",
+        "prunePreview": "Aperçu du prune",
+        "recentNodeEvents": "Derniers événements du nœud",
+        "containerCount": "{n} conteneur | {n} conteneurs",
+        "containerCountUnknown": "— conteneurs"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Image",
+        "state": "État",
+        "replicas": "Réplicas"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Aucun workload sur ce nœud.",
+      "openWorkload": "Ouvrir le workload {name}",
+      "pruneOffline": "L’aperçu du prune est indisponible tant que l’agent de {hostname} est hors ligne.",
+      "pruneNotRun": "Pas encore d’aperçu. Runhold demande à l’agent de {hostname} une simulation de docker system prune — rien n’est supprimé, et les ressources en cours d’exécution ne sont jamais touchées.",
+      "pruneDryRun": "Simulation de docker system prune sur {hostname}, exécutée le {ranAt}. Vérifiez-la avant de lancer le prune.",
+      "prunePending": "Calcul à partir de l’état d’exécution actuel…",
+      "pruneError": "Échec du calcul de l’aperçu du prune.",
+      "pruneNeverTouched": "Les conteneurs en cours d’exécution, les volumes nommés (sauf s’ils sont activés) et les images avec tag ne sont jamais touchés.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Récupérable : au moins {size} · volumes exclus par défaut · estimation de la simulation",
+        "volumesIncluded": "Récupérable : au moins {size} · volumes inclus · estimation de la simulation"
+      },
+      "noEventsOffline": "Aucun événement depuis que l’agent est passé hors ligne {relative}.",
+      "noEvents": "Aucun événement enregistré pour ce nœud.",
+      "action": {
+        "inspect": "Inspecter",
+        "inspectTitle": "Inspecter",
+        "prunePreview": "Aperçu du prune",
+        "runPrunePreview": "Calculer l’aperçu du prune",
+        "inspectOfflineTitle": "Agent hors ligne — impossible de joindre le moteur Docker",
+        "actionsOfflineTitle": "Agent hors ligne — les actions sont désactivées sur ce nœud",
+        "runPrune": "Lancer le prune",
+        "pruneRetry": "Réessayer",
+        "viewContainers": "Voir les conteneurs",
+        "viewAgentLogs": "Voir les journaux de l’agent",
+        "agentLogsOffline": "Agent hors ligne — pas de flux de journaux en direct",
+        "agentLogsNoAgent": "Aucun agent n’est associé à ce nœud — pas de flux de journaux"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nœud introuvable",
+          "body": "Ce nœud n’existe plus. Il a peut-être quitté le cluster, ou son agent a été supprimé."
+        },
+        "failed": {
+          "heading": "Impossible de charger ce nœud",
+          "body": "Le contrôleur n’a pas renvoyé ce nœud à l’instant. Il existe peut-être encore ; réessayez dans un instant."
+        },
+        "cta": "Retour aux nœuds"
+      }
+    }
+  }
+}

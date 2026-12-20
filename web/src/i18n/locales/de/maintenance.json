@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Wartung",
+      "sub": "Geplante Digest-Aktualisierung von Images, Image-Scans und Prune · reine Laufzeitjobs, lückenlos im Audit-Log",
+      "recentRuns": "Letzte Läufe",
+      "newJobBlocked": "Per Datei konfiguriert – Bearbeitung in der UI deaktiviert",
+      "tableHeaders": {
+        "when": "Wann",
+        "job": "Job",
+        "result": "Ergebnis",
+        "detail": "Details",
+        "duration": "Dauer",
+        "links": "Links"
+      },
+      "noRuns": "Noch keine Wartungsläufe.",
+      "openJobAriaLabel": "Job {name} öffnen",
+      "auditAriaLabel": "Audit-Einträge für diesen Lauf von {name} anzeigen"
+    },
+    "group": {
+      "digestRefresh": "Jobs für Digest-Aktualisierung",
+      "scan": "Jobs für Image-Scan / nur Überwachung",
+      "prune": "Prune-Jobs",
+      "empty": {
+        "digest_refresh": "Keine Jobs für Digest-Aktualisierung konfiguriert.",
+        "scan": "Keine Scan-Jobs konfiguriert.",
+        "prune": "Keine Prune-Jobs konfiguriert. Erstelle einen, um Speicherplatz von gestoppten Containern, Dangling-Images und Build-Cache freizugeben. Laufende Ressourcen werden nie angetastet."
+      }
+    },
+    "type": {
+      "digest_refresh": "Digest-Aktualisierung",
+      "scan": "Scan",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Teilweise",
+      "skip": "Übersprungen",
+      "fail": "Fehlgeschlagen",
+      "would": "Zu aktualisieren",
+      "wouldPrune": "Zu löschen",
+      "running": "Läuft…",
+      "interrupted": "Unterbrochen",
+      "notStarted": "Nicht gestartet",
+      "unresolved": "Ungeklärt"
+    },
+    "row": {
+      "enabled": "Aktiviert",
+      "disabled": "Deaktiviert",
+      "paused": "Pausiert",
+      "noRunsYet": "Noch keine Läufe",
+      "scanDryRunBlocked": "Nur Überwachung – jeder Scan-Lauf ändert ohnehin nichts",
+      "openAriaLabel": "Job {name} öffnen",
+      "actionsAriaLabel": "Aktionen für {name}",
+      "targetsOffline": "{count} Ziel offline | {count} Ziele offline",
+      "lastRun": "letzter Lauf",
+      "nextRun": "nächster {time}",
+      "targetsOfflineTooltip": "Nicht erreichbar: {hosts}",
+      "allTargetsOfflineReason": "Alle Ziel-Nodes sind nicht erreichbar"
+    },
+    "action": {
+      "newJob": "Neuer Job",
+      "runNow": "Jetzt ausführen",
+      "dryRun": "Probelauf"
+    },
+    "dialog": {
+      "runTitle": "{name} jetzt ausführen?",
+      "runDescription": "Startet sofort einen Lauf außerhalb des Zeitplans. Der Lauf wird unter Aktivität und im Laufverlauf dieses Jobs erfasst.",
+      "runPruneDescription": "Löscht jetzt sofort, außerhalb des Zeitplans, unbenutzte Laufzeitobjekte auf den Ziel-Nodes. Führe zuerst einen Probelauf aus, um genau zu sehen, was entfernt würde.",
+      "protectOverrideOptInLabel": "Schutzlabel übergehen",
+      "protectOverrideOptInDescription": "Löscht auch Ressourcen mit dem Label runhold.prune.protect=true, auf die dieser Lauf zielt. Wird als eigener Eintrag prune.protect_override unter Aktivität erfasst.",
+      "digestRefreshNote": "Fixierte und nur überwachte Workloads werden übersprungen."
+    },
+    "toast": {
+      "runStarted": "Lauf von {name} gestartet",
+      "runFailed": "{name} konnte nicht gestartet werden"
+    },
+    "targets": {
+      "col": {
+        "target": "Ziel",
+        "node": "Node",
+        "result": "Ergebnis",
+        "detail": "Details"
+      },
+      "empty": "Keine Ziele."
+    },
+    "history": {
+      "col": {
+        "when": "Wann",
+        "trigger": "Auslöser",
+        "result": "Ergebnis",
+        "summary": "Zusammenfassung",
+        "duration": "Dauer",
+        "links": "Links"
+      },
+      "empty": "Noch keine Läufe.",
+      "expandAriaLabel": "Ergebnisse pro Ziel für den Lauf vom {when} ausklappen",
+      "collapseAriaLabel": "Ergebnisse pro Ziel für den Lauf vom {when} einklappen",
+      "auditAriaLabel": "Audit-Einträge für den Lauf vom {when} anzeigen",
+      "resumedFrom": "Nach einem unterbrochenen Lauf fortgesetzt"
+    },
+    "dryRun": {
+      "title": "Probelauf · {name}",
+      "computing": "Vorschau wird berechnet…",
+      "error": "Die Vorschau des Probelaufs konnte nicht berechnet werden.",
+      "blast": "Würde {would} von {scanned} geprüften Services aktualisieren",
+      "skipped": "{n} übersprungen: {reasons} | {n} übersprungen: {reasons}",
+      "skippedNoReasons": "{n} übersprungen | {n} übersprungen",
+      "noReason": "kein Grund angegeben",
+      "noteNoMutation": "Ein Probelauf ändert nichts – er wertet dieselben Richtlinienregeln aus wie ein echter Lauf.",
+      "noteNeverTouched": "Laufende Container, benannte Volumes (sofern nicht aktiviert) und Images mit Tag werden nie angetastet.",
+      "noteIac": "Die IaC wird nicht verändert."
+    },
+    "detail": {
+      "back": "Wartung",
+      "actionsAriaLabel": "Aktionen für {name}",
+      "fileManagedReason": "Per Datei konfiguriert – Bearbeitung in der UI deaktiviert",
+      "schedulePaused": "Zeitplan pausiert",
+      "viewAuditEntries": "Audit-Einträge anzeigen",
+      "runNotFound": "Der verlinkte Lauf ({runId}) wurde für diesen Job nicht gefunden.",
+      "action": {
+        "enable": "Aktivieren",
+        "disable": "Deaktivieren",
+        "editSchedule": "Zeitplan bearbeiten",
+        "moreActions": "Weitere Aktionen für {name}",
+        "copyId": "Job-ID kopieren",
+        "delete": "Job löschen"
+      },
+      "toast": {
+        "idCopied": "Job-ID kopiert"
+      },
+      "sections": {
+        "scope": "Umfang und Ziele",
+        "schedule": "Zeitplan",
+        "lastRunOutcome": "Ergebnis des letzten Laufs",
+        "runHistory": "Laufverlauf"
+      },
+      "fields": {
+        "cadence": "Rhythmus",
+        "nextRun": "Nächster Lauf",
+        "overlap": "Überschneidung",
+        "overlapValue": "Überspringen, wenn der vorherige Lauf noch aktiv ist",
+        "configSource": "Quelle der Konfiguration",
+        "neverTouched": "Nie angetastet",
+        "neverTouchedValue": "Laufende Container, benannte Volumes (sofern nicht aktiviert), Images mit Tag",
+        "scope": "Umfang",
+        "targets": "Ziele",
+        "workloads": "Workloads",
+        "workloadsValue": "{workloads} auf {count} Node | {workloads} auf {count} Nodes",
+        "nodes": "Nodes",
+        "policyExclusions": "Ausschlüsse durch Richtlinie",
+        "policyExclusionsRefresh": "Fixierte und nur überwachte Workloads werden übersprungen",
+        "policyExclusionsScan": "Fixierte und nur überwachte Workloads werden übersprungen",
+        "whatRefresh": "Was eine Aktualisierung ist",
+        "whatRun": "Was ein Lauf tut",
+        "whatRunRefresh": "Lädt den neuen Digest für dieselbe deklarierte Referenz und startet die betroffenen Tasks schrittweise neu. Nie ein Versions-Upgrade – Major-Versionen sind nur zur Information und werden über IaC übernommen.",
+        "whatRunScan": "Prüft jede deklarierte Referenz gegen ihre Registry und erfasst das Ergebnis. Ein Scan ändert nie den Laufzeitstatus.",
+        "nextRunPaused": "pausiert – Job deaktiviert",
+        "onFailure": "Bei Fehler",
+        "onFailureNotify": "Benachrichtigen und unter Aktivität erfassen",
+        "onFailureRecord": "Unter Aktivität erfassen",
+        "configKeyWhat": "Konfigurationsschlüssel",
+        "configNote": "Bearbeitung in der UI deaktiviert – diese Datei ist maßgeblich."
+      },
+      "policy": {
+        "until": {
+          "label": "Altersfilter",
+          "onGloss": "nur Objekte, die seit mindestens {value} unbenutzt sind, kommen infrage",
+          "offGloss": "kein Altersfilter – alle unbenutzten Objekte kommen infrage"
+        },
+        "containers": {
+          "label": "Container",
+          "onGloss": "gestoppte Container kommen infrage",
+          "offGloss": "gestoppte Container werden übersprungen"
+        },
+        "networks": {
+          "label": "Netzwerke",
+          "onGloss": "unbenutzte Netzwerke kommen infrage",
+          "offGloss": "unbenutzte Netzwerke werden übersprungen"
+        },
+        "images": {
+          "label": "Images",
+          "onGloss": "unbenutzte Images kommen infrage",
+          "offGloss": "unbenutzte Images werden übersprungen"
+        },
+        "buildCache": {
+          "label": "Build-Cache",
+          "onGloss": "Build-Cache kommt infrage",
+          "offGloss": "Build-Cache wird übersprungen"
+        },
+        "allImages": {
+          "label": "Umfang der Images",
+          "onGloss": "alle unbenutzten Images, nicht nur Dangling-Images",
+          "offGloss": "nur Dangling-Images; Images mit Tag bleiben erhalten"
+        },
+        "volumes": {
+          "label": "Volumes",
+          "onGloss": "benannte Volumes sind eingeschlossen – löscht Daten endgültig",
+          "offGloss": "benannte Volumes werden nie per Prune entfernt"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Letzter Lauf fehlgeschlagen.",
+          "body": "Der Lauf vom {when} endete mit Fehlern – {failures}. Die Ergebnisse pro Ziel stehen unten beim Ergebnis des letzten Laufs.",
+          "bodyNoDetail": "Der Lauf vom {when} endete mit Fehlern. Die Ergebnisse pro Ziel stehen unten beim Ergebnis des letzten Laufs.",
+          "failure": "{detail} für {target}"
+        },
+        "registryAuthFailing": {
+          "title": "Registry-Authentifizierung schlägt fehl.",
+          "body": "Runhold kann sich bei {registry} nicht authentifizieren ({error}), daher ist weder eine Prüfung noch eine Aktualisierung von {targets} möglich. Läufe melden dies weiter als fehlgeschlagen, bis das Token unter Einstellungen → Registries erneuert wird.",
+          "bodyNoError": "Runhold kann sich bei {registry} nicht authentifizieren, daher ist weder eine Prüfung noch eine Aktualisierung von {targets} möglich. Läufe melden dies weiter als fehlgeschlagen, bis das Token unter Einstellungen → Registries erneuert wird.",
+          "bodyNoRegistry": "Runhold kann sich bei der Registry nicht authentifizieren, daher ist weder eine Prüfung noch eine Aktualisierung von {targets} möglich. Läufe melden dies weiter als fehlgeschlagen, bis das Token unter Einstellungen → Registries erneuert wird."
+        },
+        "nodeUnreachable": {
+          "title": "Node nicht erreichbar",
+          "body": "Der Agent mindestens eines Ziels war beim letzten Lauf offline; das Ziel wurde übersprungen."
+        },
+        "targetNodeUnreachable": {
+          "title": "Ein Ziel-Node ist nicht erreichbar.",
+          "titleAll": "Alle Ziel-Nodes sind nicht erreichbar.",
+          "host": "{host} – letzter Kontakt {when}",
+          "body": "{hosts}. Ziele, die offline sind, werden beim nächsten Lauf übersprungen und im Laufergebnis gemeldet – nie stillschweigend ausgeblendet.",
+          "bodyAll": "{hosts}. Der Job hat kein erreichbares Ziel, bis sich ein Agent wieder verbindet.",
+          "viewNode": "Node anzeigen"
+        },
+        "jobDisabled": {
+          "title": "Job deaktiviert",
+          "body": "Geplante Läufe sind pausiert. Manuelle Läufe funktionieren weiterhin."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Alle Workloads",
+        "allNodes": "Alle Nodes",
+        "swarmServices": "Swarm-Services",
+        "composeWorkloads": "Compose-Workloads",
+        "where": "mit {labels}",
+        "except": "außer {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Jeder Lauf schreibt Audit-Einträge mit Akteur, Ziel und Ergebnis.",
+        "more": "{n} weiteres Ziel · keine Änderung | {n} weitere Ziele · keine Änderung",
+        "moreDigestCurrent": "{n} weiteres Ziel · Digest aktuell · keine Änderung | {n} weitere Ziele · Digest aktuell · keine Änderung"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Job nicht gefunden",
+          "body": "Kein Wartungsjob hat diesen Namen. Möglicherweise wurde er umbenannt oder aus der Konfiguration des Controllers entfernt."
+        },
+        "failed": {
+          "heading": "Dieser Job konnte nicht geladen werden",
+          "body": "Der Controller hat seine Wartungsjobs gerade nicht zurückgegeben. Möglicherweise existiert dieser Job noch; versuche es gleich noch einmal."
+        },
+        "cta": "Zurück zur Wartung"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Container",
+        "images": "Images",
+        "networks": "Netzwerke",
+        "volumes": "Volumes",
+        "buildCache": "Build-Cache",
+        "excluded": "Durch Richtlinie ausgeschlossen",
+        "protectedSkipped": "{n} geschützt, übersprungen | {n} geschützt, übersprungen",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "mindestens {size} Build-Cache",
+        "wouldDelete": "Würde löschen: {parts}",
+        "acrossNodes": "{headline} auf {nodes}",
+        "reclaimable": "{headline} · mindestens {size} freizugeben",
+        "skipped": "{headline} · {nodes} übersprungen: Agent offline",
+        "nothingAnywhere": "Auf keinem Ziel-Node gibt es etwas zu bereinigen.",
+        "nothingButSkipped": "Nichts zu bereinigen · {nodes} übersprungen: Agent offline",
+        "containers": "{count} gestoppter Container | {count} gestoppte Container",
+        "networks": "{count} unbenutztes Netzwerk | {count} unbenutzte Netzwerke",
+        "images": "{count} unbenutztes Image | {count} unbenutzte Images",
+        "danglingImages": "{count} Dangling-Image | {count} Dangling-Images",
+        "volumes": "{count} unbenutztes Volume | {count} unbenutzte Volumes"
+      },
+      "policy": {
+        "note": "Richtlinie: nur Objekte {age} · {volumes} · {images}",
+        "ageAtLeast": "unbenutzt seit ≥ {until}",
+        "noAgeFilter": "ohne Altersfilter",
+        "volumesIncluded": "benannte Volumes eingeschlossen",
+        "volumesExcluded": "benannte Volumes ausgeschlossen",
+        "allImages": "alle unbenutzten Images",
+        "danglingOnly": "nur Dangling-Images"
+      },
+      "result": {
+        "containers": "Container: {count} ({size})",
+        "networks": "Netzwerke: {count} ({size})",
+        "images": "Images: {count} ({size})",
+        "buildCache": "Build-Cache: {count} ({size})",
+        "volumes": "Volumes: {count} ({size})",
+        "withProtected": "{result}, {n} geschützt, übersprungen | {result}, {n} geschützt, übersprungen",
+        "nothing": "nichts zu bereinigen"
+      }
+    },
+    "trigger": {
+      "schedule": "Geplant",
+      "apiToken": "API-Token · {actor}",
+      "manual": "Manuell · {actor}"
+    },
+    "counts": {
+      "checked": "{n} geprüft | {n} geprüft",
+      "refreshed": "{n} aktualisiert | {n} aktualisiert",
+      "wouldRefresh": "{n} zu aktualisieren | {n} zu aktualisieren",
+      "pruned": "{n} bereinigt | {n} bereinigt",
+      "wouldPrune": "{n} zu bereinigen | {n} zu bereinigen",
+      "skipped": "{n} übersprungen | {n} übersprungen",
+      "failed": "{n} fehlgeschlagen | {n} fehlgeschlagen"
+    },
+    "schedule": {
+      "daily": "Täglich · {time}",
+      "everyMinutes": "Jede Minute | Alle {n} Minuten",
+      "everyHours": "Jede Stunde | Alle {n} h",
+      "weekly": "Wöchentlich · {day} {time}"
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "En ligne",
+      "degraded": "Dégradé",
+      "offline": "Hors ligne",
+      "unknown": "Inconnu"
+    },
+    "status": {
+      "running": "En cours",
+      "healthy": "Sain",
+      "complete": "Achevé",
+      "restarting": "Redémarrage",
+      "starting": "Démarrage",
+      "updating": "Mise à jour",
+      "pending": "En attente",
+      "paused": "En pause",
+      "updatePaused": "Mise à jour en pause",
+      "failed": "Échec",
+      "rejected": "Rejeté",
+      "shutdown": "Arrêt par Swarm",
+      "exited": "Terminé",
+      "stopped": "Arrêté",
+      "scaledDown": "Réduit à 0",
+      "replaced": "Remplacé"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Écart de digest",
+        "title": "Le digest en cours d’exécution diffère de la référence déclarée."
+      },
+      "rollback": {
+        "label": "Rollback détecté",
+        "title": "Une mise à jour a été annulée par un retour à la spec précédente."
+      },
+      "agentOffline": {
+        "label": "Agent hors ligne",
+        "title": "L’agent du nœud est injoignable ; l’état est peut-être obsolète."
+      },
+      "orphaned": {
+        "label": "Conteneur orphelin",
+        "title": "Le projet Compose configuré du conteneur ne déclare plus son service."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "À jour",
+        "title": "Le digest en cours d’exécution correspond à la référence déclarée."
+      },
+      "available": {
+        "label": "Mise à jour disponible",
+        "title": "Même référence, nouveau digest. Runhold peut l’appliquer."
+      },
+      "majorAvailable": {
+        "label": "Majeure disponible",
+        "title": "Une version majeure plus récente existe — à titre informatif ; à adopter via l’IaC.",
+        "range": "{label} — {from} → {to}"
+      },
+      "pinned": {
+        "label": "Épinglé",
+        "title": "Épinglé par digest seul ; aucun tag mutable à résoudre. L’actualisation ne peut pas être forcée."
+      },
+      "semverPinned": {
+        "label": "Version épinglée",
+        "title": "Tag épinglé à une version semver ; actualisation automatique désactivée par la politique. Actualisation forcée possible."
+      },
+      "monitor": {
+        "label": "Surveillance seule",
+        "title": "Politique : observer sans jamais actualiser."
+      },
+      "authFailed": {
+        "label": "Échec d’auth. au registre",
+        "title": "Le registre a refusé les identifiants configurés ; vérification du digest ignorée.",
+        "short": "Échec d’auth."
+      },
+      "noCredential": {
+        "label": "Aucun identifiant",
+        "title": "Le registre a refusé une requête anonyme et aucun identifiant n’est configuré pour lui. Ajoutez une entrée registries[] pour cet hôte."
+      },
+      "forbidden": {
+        "label": "Interdit",
+        "title": "Le registre a refusé l’accès (403) ; vérifiez les identifiants ou la visibilité du dépôt."
+      },
+      "unknown": {
+        "label": "Inconnu",
+        "title": "Le digest en cours d’exécution n’a pas pu être lu, rien n’a donc été comparé ; Runhold ne l’actualisera pas."
+      },
+      "localImage": {
+        "label": "Image locale",
+        "title": "Construite ou chargée localement ; aucun registre ne la détient, rien n’est donc vérifié ni actualisé."
+      },
+      "registryError": {
+        "label": "Erreur du registre",
+        "title": "Le registre a renvoyé une erreur ; la vérification du digest n’a pas pu aboutir."
+      },
+      "staleTooltip": "{base} Agent hors ligne — la vérification du digest est peut-être obsolète."
+    },
+    "release": {
+      "none": {
+        "label": "Aucune version plus récente",
+        "title": "Le dépôt ne publie aucune version plus récente que le tag en cours d’exécution."
+      },
+      "patchAvailable": {
+        "label": "Correctif disponible",
+        "title": "Une version corrective plus récente existe — à titre informatif ; à adopter via l’IaC."
+      },
+      "minorAvailable": {
+        "label": "Mineure disponible",
+        "title": "Une version mineure plus récente existe — à titre informatif ; à adopter via l’IaC."
+      },
+      "majorAvailable": {
+        "label": "Majeure disponible",
+        "title": "Une version majeure plus récente existe — à titre informatif ; à adopter via l’IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Schéma de version non reconnu",
+        "title": "Le tag en cours d’exécution n’est pas une version que Runhold sait lire, rien n’a donc été comparé."
+      },
+      "checkFailed": {
+        "label": "Échec de la vérification des versions",
+        "title": "Runhold n’a pas pu lister les tags du dépôt et ne sait donc pas si une version plus récente existe."
+      },
+      "digestPinned": {
+        "label": "Digest épinglé",
+        "title": "La référence désigne un digest et aucun tag, il n’y a donc pas de version à comparer."
+      },
+      "disabled": {
+        "label": "Vérification des versions désactivée",
+        "title": "La détection des versions est désactivée pour cette cible par la politique."
+      },
+      "kind": {
+        "patch": "Corrective",
+        "minor": "Mineure",
+        "major": "Majeure"
+      },
+      "badgeTitle": "L’éditeur a publié {version} — à titre informatif ; adoptez-la dans votre IaC. Runhold ne modifiera pas le tag.",
+      "badgeTitleNoVersion": "L’éditeur a publié une version {kind} plus récente — à titre informatif ; adoptez-la dans votre IaC. Runhold ne modifiera pas le tag."
+    },
+    "stale": {
+      "label": "obsolète",
+      "noLastSeen": "Les données sont peut-être obsolètes.",
+      "lastSeen": "Vu pour la dernière fois {relative}"
+    },
+    "decision": {
+      "applied": "Appliqué",
+      "allowed": "Autorisé",
+      "blocked": "Bloqué",
+      "informational": "Informatif",
+      "unknown": "Inconnu",
+      "skipped": "Ignoré",
+      "unsafe": "Risqué"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Autonome"
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold is bijgewerkt — laad de pagina opnieuw",
+    "release": {
+      "title": "Nieuwe release beschikbaar · ter informatie",
+      "body": "{ref} {tag} is gepubliceerd. Runhold voert de upgrade niet uit — werk je IaC bij om deze over te nemen."
+    },
+    "instances": {
+      "succeeded": "Actie verstuurd voor {name}",
+      "failed": "Actie niet voltooid voor {name} — bekijk de resultaten per instantie"
+    },
+    "workload": {
+      "restartStarted": "{name} wordt herstart",
+      "restartError": "Kan {name} niet herstarten",
+      "removeSuccess": "{name} verwijderd",
+      "removeError": "Kan {name} niet verwijderen",
+      "idCopied": "Workload-ID gekopieerd",
+      "idCopyError": "Kan workload-ID niet kopiëren",
+      "serviceNameCopied": "Servicenaam gekopieerd",
+      "containerNameCopied": "Containernaam gekopieerd",
+      "digestRefresh": {
+        "success": "Vernieuwen van de digest verstuurd voor {name}",
+        "failed": "Vernieuwen van de digest mislukt voor {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "{name} wordt herstart",
+      "restartError": "Kan {name} niet herstarten",
+      "stopSuccess": "{name} gestopt",
+      "stopError": "Kan {name} niet stoppen",
+      "removeSuccess": "{name} verwijderd",
+      "removeError": "Kan {name} niet verwijderen"
+    },
+    "data": {
+      "refreshed": "Gegevens vernieuwd",
+      "inSync": "Synchroon met de controller.",
+      "refreshFailed": "Vernieuwen mislukt",
+      "refreshFailedDetail": "{failed} van {total} leesbewerkingen mislukt: {reason}",
+      "refreshFailedUnknown": "de controller antwoordde niet"
+    },
+    "images": {
+      "recheckDone": "Imagecontrole voltooid — {count} service gecontroleerd | Imagecontrole voltooid — {count} services gecontroleerd",
+      "recheckError": "Imagecontrole mislukt",
+      "recheckFailedFor": "Controle mislukt voor {ref}",
+      "recheckFailedDetail": "{reason} — Runhold kan niet zien of er een update bestaat.",
+      "registrySettings": "Registry-instellingen",
+      "checkAllDone": "{checked} image gecontroleerd: {updates} met een update, {failed} mislukt | {checked} images gecontroleerd: {updates} met een update, {failed} mislukt",
+      "checkAllError": "De imagecontrole is niet uitgevoerd"
+    },
+    "node": {
+      "pruneStarted": "Prune op {name} gestart"
+    },
+    "terminalSessionEnded": "Beëindigen van terminalsessie aangevraagd",
+    "terminalSessionEndFailed": "Kan de terminalsessie niet beëindigen",
+    "agentRevoked": "Referenties van {hostname} ingetrokken",
+    "agentRevokeFailed": "Kan de referenties van de agent niet intrekken",
+    "registryAuthFailed": "Registry-authenticatie mislukt voor {name}",
+    "registryAuthFailedUnnamed": "Registry-authenticatie mislukt",
+    "regionAriaLabel": "Meldingen",
+    "closeAriaLabel": "Melding sluiten",
+    "language": {
+      "failed": "Kan {language} niet laden",
+      "retryHint": "De console blijft in de huidige taal. Controleer de verbinding en probeer het opnieuw.",
+      "reloadHint": "Laden lukt nog steeds niet, zoals na een upgrade gebeurt. Laad de pagina opnieuw om de huidige versie te krijgen.",
+      "retry": "Opnieuw proberen",
+      "reload": "Opnieuw laden"
+    }
+  }
+}

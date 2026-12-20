@@ -58,6 +58,7 @@ same (2026-12-05). Once a row lands upstream, its rule leaves the spec page for 
 | Empty-state body in `--fg-muted`, not `--fg-subtle` | [states.md § Empty states](../../features/ui/visual/states.md#empty-states) | `EmptyState.vue` |
 | A toast without a severity has a `--border-default` border; its actions are `--primary` links, not buttons | [states.md § Toasts](../../features/ui/visual/states.md#toasts) | `web/src/styles/main.css` |
 | The workload Release badge (`.relbadge`, violet, `arrow-up-circle`, the kind) and its Images-tab pill; never amber. The snapshot's Release badge is Runhold's own release | [badges.md § Release badge](../../features/ui/visual/badges.md#release-badge) | `ReleaseBadge.vue` |
+| A refusal's reason in a detail page's action bar wraps at 320 px; below 1024 px it opens from the bar's left edge. The snapshot's `.has-tip` never wraps | [states.md § Disabled with a reason](../../features/ui/visual/states.md#disabled-with-a-reason-blockedbtn) | `web/src/styles/overflow.css` |
 | Token usages: the phone navigation scrim starts below `--topbar-h`; a maintenance row's job icon tile mirrors `--modal-icon` | [tokens.md § Shell tokens](../../features/ui/visual/tokens.md#shell-tokens), [§ Modal tokens](../../features/ui/visual/tokens.md#modal-tokens) | `web/src/styles/` |
 
 The snapshot also disagrees with the spec on behaviour, where the spec wins; the design should be
@@ -87,7 +88,6 @@ props replace.
 | "Available maintenance" repeats one line; it lists each item with its action (Refresh digest, How to adopt, Preview & run prune) | `Dashboard.dc.html` | Each opportunity is actionable where it is read |
 | The account chip's name ends "Open account details." | `Main.dc.html` | It says what the button does |
 | No sort chip on Workloads, Containers and Nodes ("Sort …: Attention first"), nor Activity's time direction ("Time direction: Newest first") | list boards, `Activity.dc.html` | [badges.md § Filter-bar controls](../../features/ui/visual/badges.md#filter-bar-controls) |
-| Settings → Appearance has no Language choice | `Settings.dc.html` | The console ships English and Italian |
 | Maintenance lacks the disabled "New job" (configured by file), the section count, and says "2 refreshed next" for "2 would refresh next" | `Maintenance.dc.html` | Jobs are file-defined; a next run has not happened |
 | Recent activity prints the audit action key (`terminal.start`) | detail boards | In the words Activity uses (QA-100) |
 | A workload card omits its health word and says "Node(s)"; its quick actions are named "Logs" and "Restart" | `Workloads.dc.html` | Health is read first; "Node" agrees with the count; "Logs for traefik" is unique on the page |

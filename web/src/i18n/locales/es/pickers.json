@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Elegir una fecha…",
+      "clearAriaLabel": "Borrar la fecha",
+      "chooseAriaLabel": "Elegir una fecha",
+      "prevMonthAriaLabel": "Mes anterior",
+      "nextMonthAriaLabel": "Mes siguiente",
+      "calendarAriaLabel": "Calendario",
+      "invalidDate": "Fecha no reconocida."
+    },
+    "time": {
+      "clearAriaLabel": "Borrar la hora",
+      "chooseAriaLabel": "Elegir una hora",
+      "hourAriaLabel": "Hora",
+      "minuteAriaLabel": "Minuto",
+      "secondAriaLabel": "Segundo",
+      "periodAriaLabel": "Periodo (a. m. / p. m.)",
+      "invalidTime": "Hora no reconocida.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Elegir un período…",
+      "popoverAriaLabel": "Período personalizado",
+      "presetsAriaLabel": "Períodos predefinidos",
+      "from": "Desde",
+      "to": "Hasta",
+      "startDate": "Fecha de inicio",
+      "startTime": "Hora de inicio",
+      "endDate": "Fecha de fin",
+      "endTime": "Hora de fin",
+      "clear": "Borrar",
+      "cancel": "Cancelar",
+      "apply": "Aplicar",
+      "validation": {
+        "bothRequired": "Elija un inicio y un fin.",
+        "startBeforeEnd": "El inicio no puede ser posterior al fin.",
+        "startTooEarly": "El inicio es anterior a la primera fecha permitida.",
+        "endTooLate": "El fin es posterior a la última fecha permitida.",
+        "tooShort": "El período es más corto que la duración mínima.",
+        "tooLong": "El período supera la duración máxima."
+      },
+      "presets": {
+        "15m": "Últimos 15 minutos",
+        "1h": "Última hora",
+        "6h": "Últimas 6 horas",
+        "24h": "Últimas 24 horas",
+        "7d": "Últimos 7 días",
+        "30d": "Últimos 30 días",
+        "today": "Hoy",
+        "yesterday": "Ayer"
+      },
+      "length": {
+        "minutes": "Período de {n} min",
+        "hours": "Período de {n} h",
+        "hoursMinutes": "Período de {h} h {m} min",
+        "days": "Período de {n} d",
+        "daysHours": "Período de {d} d {h} h"
+      }
+    }
+  }
+}

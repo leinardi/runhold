@@ -134,8 +134,9 @@
         "envRedacted": "· values redacted"
       },
       "ownerLabel": {
-        "task": "task",
-        "container": "container"
+        "swarm": "Swarm task",
+        "compose": "Compose container",
+        "standalone": "Standalone container"
       },
       "action": {
         "logs": "Logs",

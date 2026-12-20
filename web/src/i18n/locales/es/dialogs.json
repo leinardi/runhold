@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Cancelar",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Elimina los objetos sin usar de los nodos objetivo, según la política de este job: de forma permanente para lo que se indica",
+          "neverTouches": "Los contenedores en ejecución, los volúmenes con nombre (salvo que se activen) y las imágenes con tag nunca se tocan",
+          "auditRecorded": "Se registra una entrada de auditoría con los resultados por nodo"
+        }
+      },
+      "scope": {
+        "cluster": "De ámbito de clúster: el recurso se elimina para todos los nodos del Swarm.",
+        "node": "De ámbito de nodo: el recurso se elimina solo en {node}. Otros nodos pueden tener un recurso distinto con el mismo nombre.",
+        "thisNode": "este nodo"
+      },
+      "removal": {
+        "overrideLabel": "Anular la etiqueta de protección",
+        "overrideDescription": "Elimina un recurso que su propietario marcó como protegido. Se registra como un evento de auditoría prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Usado por",
+        "protectedLabels": "Etiquetas de protección",
+        "policy": "Política de actualización",
+        "lastSeen": "Último uso detectado",
+        "willHappen": "Qué ocurrirá",
+        "blocked": "¿Bloqueado?",
+        "overrideDetail": "Solo admin · se registra en el registro de auditoría"
+      },
+      "verdict": {
+        "ok": "No: permitido con confirmación",
+        "blocked": "Sí: {reason}",
+        "overridden": "Anulado para esta acción: permitido con confirmación"
+      },
+      "hint": {
+        "override": "Bloqueado: un admin puede anularlo arriba.",
+        "resolve": "Bloqueado: resuelva el motivo indicado arriba para continuar."
+      },
+      "scopeLine": {
+        "runtime": "Acción sobre el entorno en ejecución: Runhold no cambiará sus archivos de Compose ni su IaC.",
+        "swarm": "Acción sobre el entorno en ejecución: Runhold no cambiará sus definiciones de servicio, sus archivos de stack ni su IaC.",
+        "runhold": "Cambio en Runhold: no se tocan sus archivos de Compose, su IaC ni los workloads en ejecución.",
+        "standalone": "Acción sobre el entorno en ejecución: nada declara un contenedor independiente, así que no hay IaC que Runhold pueda cambiar."
+      },
+      "protect": {
+        "reason": "protegido por la etiqueta runhold.prune.protect",
+        "remedy": "Quite la etiqueta en su definición de despliegue para permitir la eliminación."
+      }
+    },
+    "digestRefresh": {
+      "running": "En ejecución",
+      "resolved": "Resuelto",
+      "reference": "referencia",
+      "unchanged": "— sin cambios",
+      "resolvedAtExecution": "El último digest de destino se resolverá en el registry al ejecutar.",
+      "atExecution": "al ejecutar",
+      "taskCount": "{count} tarea | {count} tareas",
+      "taskCountOnNodes": "{count} tarea en {nodes} | {count} tareas en {nodes}",
+      "willHappen": "Runhold aplica el digest resuelto y reinicia gradualmente {count} tarea. | Runhold aplica el digest resuelto y reinicia gradualmente {count} tareas.",
+      "forceWillHappen": "Runhold resuelve el último digest y reinicia gradualmente {count}/{count} tarea, anulando la política solo para esta ejecución. | Runhold resuelve el último digest y reinicia gradualmente {count}/{count} tareas, anulando la política solo para esta ejecución.",
+      "policy": {
+        "pinned": "tag fijado",
+        "monitor": "solo supervisión",
+        "disabled": "sin actualización automática"
+      },
+      "forceNoteLead": "Solo esta ejecución:",
+      "forceNote": "la política vigente no cambia; la próxima comprobación programada se comportará exactamente igual que antes."
+    },
+    "composeRefresh": {
+      "title": "¿Actualizar el digest de {name}?",
+      "description": "Runhold ejecuta el plugin de Compose fijado en el nodo propietario de este proyecto y vuelve a resolver el mismo tag de imagen en su registry. Sus archivos de Compose no se editan.",
+      "project": "Proyecto",
+      "instancesLabel": "Instancias",
+      "instances": "{count} instancia en ejecución | {count} instancias en ejecución",
+      "instancesOnNodes": "{count} instancia en ejecución en {nodes} | {count} instancias en ejecución en {nodes}",
+      "image": "Imagen",
+      "willHappen": "Compose vuelve a descargar el tag y recrea el servicio con {count} instancia. Las dependencias y las compilaciones permanecen desactivadas, así que solo cambia el digest resuelto. | Compose vuelve a descargar el tag y recrea el servicio con {count} instancias. Las dependencias y las compilaciones permanecen desactivadas, así que solo cambia el digest resuelto.",
+      "commandLabel": "Comando que ejecutará el nodo",
+      "confirm": "Actualizar el digest"
+    }
+  }
+}

@@ -202,6 +202,7 @@ const imageLabel = computed(() => (props.workload ? workloadImageLabel(props.wor
           primary
           :disabled="actions.refresh.disabled"
           :reason="actions.refresh.reason"
+          tip-end
           @click="emit('refresh')"
         />
         <ActionBtn

@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Annuler",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Supprime les objets d’exécution inutilisés sur les nœuds ciblés, selon la politique de ce job — définitif pour ce qui est listé",
+          "neverTouches": "Les conteneurs en cours d’exécution, les volumes nommés (sauf s’ils sont activés) et les images avec tag ne sont jamais touchés",
+          "auditRecorded": "Entrée d’audit enregistrée avec les résultats par nœud"
+        }
+      },
+      "scope": {
+        "cluster": "À l’échelle du cluster : la ressource est supprimée pour tous les nœuds du Swarm.",
+        "node": "À l’échelle d’un nœud : la ressource est supprimée sur {node} uniquement. D’autres nœuds peuvent avoir une ressource différente du même nom.",
+        "thisNode": "ce nœud"
+      },
+      "removal": {
+        "overrideLabel": "Outrepasser l’étiquette de protection",
+        "overrideDescription": "Supprime une ressource que son propriétaire a marquée comme protégée. Enregistré comme événement d’audit prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Utilisé par",
+        "protectedLabels": "Étiquettes de protection",
+        "policy": "Politique de mise à jour",
+        "lastSeen": "Dernière utilisation constatée",
+        "willHappen": "Ce qui va se passer",
+        "blocked": "Bloqué ?",
+        "overrideDetail": "Admin uniquement · enregistré dans le journal d’audit"
+      },
+      "verdict": {
+        "ok": "Non — autorisé avec confirmation",
+        "blocked": "Oui — {reason}",
+        "overridden": "Outrepassé pour cette action — autorisé avec confirmation"
+      },
+      "hint": {
+        "override": "Bloqué — un admin peut l’outrepasser ci-dessus.",
+        "resolve": "Bloqué — réglez le motif ci-dessus pour continuer."
+      },
+      "scopeLine": {
+        "runtime": "Action sur l’environnement d’exécution — Runhold ne modifiera ni vos fichiers Compose ni votre IaC.",
+        "swarm": "Action sur l’environnement d’exécution — Runhold ne modifiera ni vos définitions de service, ni vos fichiers de stack, ni votre IaC.",
+        "runhold": "Changement côté Runhold — vos fichiers Compose, votre IaC et les workloads en cours ne sont pas touchés.",
+        "standalone": "Action sur l’environnement d’exécution — rien ne déclare un conteneur autonome, il n’y a donc pas d’IaC que Runhold pourrait modifier."
+      },
+      "protect": {
+        "reason": "protégé par l’étiquette runhold.prune.protect",
+        "remedy": "Retirez l’étiquette de votre définition de déploiement pour autoriser la suppression."
+      }
+    },
+    "digestRefresh": {
+      "running": "En cours",
+      "resolved": "Résolu",
+      "reference": "référence",
+      "unchanged": "— inchangée",
+      "resolvedAtExecution": "Le dernier digest cible sera résolu auprès du registre au moment de l’exécution.",
+      "atExecution": "à l’exécution",
+      "taskCount": "{count} tâche | {count} tâches",
+      "taskCountOnNodes": "{count} tâche sur {nodes} | {count} tâches sur {nodes}",
+      "willHappen": "Runhold applique le digest résolu et effectue un redémarrage progressif de {count} tâche. | Runhold applique le digest résolu et effectue un redémarrage progressif de {count} tâches.",
+      "forceWillHappen": "Runhold résout le dernier digest et redémarre progressivement {count}/{count} tâche, en outrepassant la politique pour cette exécution seulement. | Runhold résout le dernier digest et redémarre progressivement {count}/{count} tâches, en outrepassant la politique pour cette exécution seulement.",
+      "policy": {
+        "pinned": "tag épinglé",
+        "monitor": "surveillance seule",
+        "disabled": "pas de mise à jour automatique"
+      },
+      "forceNoteLead": "Cette exécution seulement :",
+      "forceNote": "la politique en vigueur n’est pas modifiée — la prochaine vérification planifiée se comportera exactement comme avant."
+    },
+    "composeRefresh": {
+      "title": "Actualiser le digest de {name} ?",
+      "description": "Runhold exécute le plugin Compose épinglé sur le nœud qui possède ce projet, en résolvant de nouveau le même tag d’image auprès de son registre. Vos fichiers Compose ne sont pas modifiés.",
+      "project": "Projet",
+      "instancesLabel": "Instances",
+      "instances": "{count} instance en cours | {count} instances en cours",
+      "instancesOnNodes": "{count} instance en cours sur {nodes} | {count} instances en cours sur {nodes}",
+      "image": "Image",
+      "willHappen": "Compose récupère de nouveau le tag et recrée le service avec {count} instance. Les dépendances et les builds restent désactivés, seul le digest résolu change donc. | Compose récupère de nouveau le tag et recrée le service avec {count} instances. Les dépendances et les builds restent désactivés, seul le digest résolu change donc.",
+      "commandLabel": "Commande que le nœud exécutera",
+      "confirm": "Actualiser le digest"
+    }
+  }
+}

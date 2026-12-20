@@ -146,6 +146,7 @@ const heartbeatAgo = useRelativeTime(() => props.heartbeatAt, { seconds: true })
       :label="t('nodes.detail.action.prunePreview')"
       :disabled="isOffline || pruneNotAdmin"
       :reason="isOffline ? t('nodes.detail.action.inspectOfflineTitle') : t('common.adminRequired')"
+      tip-start
       @click="emit('prunePreview')"
     />
 
@@ -173,6 +174,7 @@ const heartbeatAgo = useRelativeTime(() => props.heartbeatAt, { seconds: true })
       :label="t('nodes.detail.action.viewAgentLogs')"
       :disabled="agentLogsUnavailable"
       :reason="agentLogsReason"
+      tip-end
       @click="emit('agentLogs')"
     />
   </DetailActionBar>

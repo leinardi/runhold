@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Instellingen",
+      "sub": "Clusterbrede configuratie · de meeste operators hebben deze zelden nodig",
+      "subViewer": "Je weergavevoorkeuren",
+      "navAriaLabel": "Onderdelen van instellingen",
+      "sections": {
+        "authentication": "Authenticatie",
+        "rbac": "RBAC",
+        "agents": "Agents",
+        "registries": "Registry’s",
+        "notifications": "Meldingen",
+        "maintenance": "Bron van onderhoudsconfiguratie",
+        "terminal": "Terminalbeleid",
+        "audit": "Auditbestemmingen",
+        "appearance": "Weergave"
+      },
+      "placeholderBody": "Dit onderdeel hoort bij de opzet van de instellingen uit de specificatie — een plaatshouder voor de echte configuratiepagina.",
+      "loadError": "Kan de serverconfiguratie niet laden."
+    },
+    "authentication": {
+      "desc": "Hoe de controller inkomende verzoeken authenticeert.",
+      "modeLabel": "Authenticatiemodus",
+      "modeHelp": "Ingesteld in het configuratiebestand van de controller. De console heeft hier geen editor voor.",
+      "modes": {
+        "reverse_proxy": "Reverse proxy (vertrouwde header)",
+        "local_admin": "Lokale admin (bcrypt-wachtwoordbestand)",
+        "api_tokens": "API-tokens (bearertokenbestanden)",
+        "none": "Geen — niet geauthenticeerd (alleen voor ontwikkeling)"
+      },
+      "headerUser": "Vertrouwde header",
+      "headerUserHelp": "De voorliggende reverse proxy zet in deze header de geauthenticeerde gebruikersnaam.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Roltoewijzingen afgeleid van de geconfigureerde authenticatiemodus.",
+      "tableActor": "Actor / tokennaam",
+      "tableRole": "Rol",
+      "empty": "Geen roltoewijzingen geconfigureerd.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "desc": "Inschrijving en levenscyclus van de node-agents.",
+      "help": "De {health} van agents lees je af bij {nodes} — deze pagina toont de vloot: wie is ingeschreven, met welke build en aan welke node gekoppeld.",
+      "helpHealth": "gezondheid",
+      "helpNodes": "Nodes",
+      "summary": "{n} ingeschreven. | {n} ingeschreven.",
+      "summaryWithTarget": "{n} ingeschreven · doelbuild {version}. | {n} ingeschreven · doelbuild {version}.",
+      "tableHostname": "Hostnaam",
+      "tableNode": "Node",
+      "tableStatus": "Status",
+      "tableBuild": "Build",
+      "tableError": "Laatste fout",
+      "tableActions": "Acties",
+      "tableEnrolled": "Ingeschreven",
+      "tableSeen": "Laatst gezien",
+      "notBound": "niet gekoppeld",
+      "versionDiffers": "wijkt af",
+      "versionDiffersTitle": "De build van de controller is {version}",
+      "revoked": "ingetrokken",
+      "revokedTitle": "Een admin heeft de referenties van deze agent ingetrokken. Zijn sessie is beëindigd en met zijn token kan er geen nieuwe worden geopend.",
+      "revokedAt": "Ingetrokken {time}",
+      "unboundCount": "{n} ingeschreven agent is aan geen node gekoppeld. | {n} ingeschreven agents zijn aan geen node gekoppeld.",
+      "unboundWhy": "Een agent kan zijn ingeschreven voordat hij aan de Swarm deelneemt, of langer bestaan dan de node waarop hij draaide. In beide gevallen heeft hij nog referenties, dus hij wordt hier geteld en getoond in plaats van verborgen.",
+      "differingCount": "{n} agent heeft een andere build dan de controller. | {n} agents hebben een andere build dan de controller.",
+      "differingWhy": "Een andere build is geen fout. Runhold voert geen upgrades van agents uit; een upgrade is een deploymentwijziging die buiten Runhold gebeurt.",
+      "revokedCount": "{n} agent waarvan de referenties zijn ingetrokken. | {n} agents waarvan de referenties zijn ingetrokken.",
+      "revokedWhy": "Een ingetrokken agent wordt bewaard zodat de bijbehorende geschiedenis leesbaar blijft. Hij kan geen verbinding maken; als je zijn hostnaam opnieuw inschrijft, wordt dezelfde agent hergebruikt en een nieuw token uitgegeven.",
+      "showError": "Laatste fout van {hostname} tonen",
+      "hideError": "Laatste fout van {hostname} verbergen",
+      "errorHeading": "Laatste fout",
+      "errorWhat": "foutmelding",
+      "verbatimNote": "Fouten worden letterlijk getoond zoals de agent ze ontving — Runhold herschrijft geen meldingen van de daemon of het transport, want juist de exacte tekst is nodig voor de diagnose. De referenties van een agent intrekken is een adminactie met bevestiging; dezelfde hostnaam opnieuw inschrijven geeft een nieuw token uit.",
+      "empty": "Nog geen agents ingeschreven.",
+      "revokeAction": "Referenties van {hostname} intrekken",
+      "revokeButton": "Intrekken",
+      "revokeTitle": "Referenties van deze agent intrekken?",
+      "revokeDescription": "{hostname} kan geen verbinding meer maken met deze controller.",
+      "revokeConfirm": "Referenties intrekken",
+      "revokeNoteSession": "De sessie van de agent eindigt direct en zijn token werkt niet meer. Logs, terminals en lokale nodeacties op die host zijn dan niet meer beschikbaar.",
+      "revokeNoteStale": "Wat de agent het laatst heeft gemeld blijft zichtbaar maar wordt niet meer bijgewerkt, en veroudert dus zoals bij elke andere verdwenen agent.",
+      "revokeNoteIacLead": "Op de host wordt niets gewijzigd.",
+      "revokeNoteIac": "De containers en services blijven precies draaien zoals gedeclareerd; alleen het vertrouwen van de controller in wat de agent meldt wordt ingetrokken.",
+      "revokeNoteReenroll": "Dezelfde hostnaam opnieuw inschrijven hergebruikt deze agent en geeft een nieuw token uit, dus de geschiedenis blijft eraan gekoppeld.",
+      "revokeNoteAudit": "De intrekking wordt vastgelegd in het auditlog.",
+      "revokeNodeScopedLead": "Alleen op één node:",
+      "revokeNodeScoped": "{lead} hiermee worden alleen de referenties van {hostname} ingetrokken. Agents van andere nodes blijven ongemoeid."
+    },
+    "registries": {
+      "desc": "Privéregistry’s waarbij Runhold zich authenticeert om op nieuwe digests te controleren, ingesteld in het configuratiebestand van de controller — de console heeft hier geen editor voor. Een registry die hier niet staat, wordt anoniem gecontroleerd.",
+      "tableHost": "Host",
+      "note": "Referenties worden uit secretbestanden of omgevingsvariabelen gelezen en nooit getoond. Een falende registry blokkeert alleen updatecontroles voor zijn eigen images.",
+      "empty": "Geen privéregistry’s geconfigureerd."
+    },
+    "audit": {
+      "desc": "Elke wijzigende actie wordt in het auditlog geschreven.",
+      "heading": "Auditlog",
+      "body": "Alle wijzigende acties worden in het auditlog geschreven. Bekijk de volledige geschiedenis op de pagina Activiteit.",
+      "activityLink": "Naar Activiteit"
+    },
+    "notifications": {
+      "desc": "Waar Runhold operationele waarschuwingen naartoe stuurt. Kanalen en routering worden via een bestand geconfigureerd — de console heeft hier geen editor voor.",
+      "emptyHeading": "Configuratie via bestand",
+      "futureNote": "Geconfigureerd onder de sleutel notifications: in de YAML-configuratie van de controller — kanalen voor e-mail, Webhook, Gotify en Apprise, met ontdubbeling en routering per job."
+    },
+    "maintenance": {
+      "desc": "Waar geplande onderhoudsjobs zijn gedefinieerd.",
+      "emptyHeading": "Configuratie via bestand"
+    },
+    "terminal": {
+      "desc": "Regelt shelltoegang tot containers vanuit de browser. Alleen voor admins.",
+      "attachNote": "Alleen de identiteit die een sessie heeft gestart kan eraan koppelen; elke admin kan de sessie hier zien en beëindigen. Beëindigen sluit de sessie en de shell; de container zelf blijft draaien. De inhoud van sessies wordt nooit opgenomen.",
+      "policyNote": "Het sessiebeleid — kandidaat-shells, inactiviteitslimiet, levensduur en limieten — staat in een bestand en wordt bij het opstarten gelezen. Deze pagina toont wat er nu draait.",
+      "empty": "Er draaien geen terminalsessies",
+      "emptyBody": "Een sessie die vanuit een container of workload is geopend, blijft hier staan tot ze wordt beëindigd, verloopt of de agent van de node verdwijnt.",
+      "tableContainer": "Container",
+      "tableNode": "Node",
+      "tableOwner": "Eigenaar",
+      "tableShell": "Shell",
+      "tableState": "Status",
+      "tableStarted": "Gestart",
+      "tableLastInput": "Laatste invoer",
+      "tableActions": "Acties",
+      "stateStarting": "start op",
+      "stateAttached": "gekoppeld",
+      "stateDetached": "ontkoppeld",
+      "stateEnding": "wordt beëindigd",
+      "stateEnded": "beëindigd",
+      "endAction": "Sessie beëindigen",
+      "endActionFor": "Sessie op {container} beëindigen",
+      "sessionEnded": "Sessie beëindigd",
+      "adminOnly": "Terminalsessies zijn alleen voor admins",
+      "adminOnlyBody": "Een terminal openen, zien welke sessies draaien en er een beëindigen: voor alles is de adminrol vereist.",
+      "loadError": "Kan terminalsessies niet laden."
+    },
+    "appearance": {
+      "desc": "Persoonlijke weergavevoorkeuren, per browser opgeslagen — ze wijzigen nooit de clusterconfiguratie.",
+      "theme": {
+        "label": "Thema",
+        "help": "Systeem volgt de weergave van je apparaat; Licht en Donker overschrijven die.",
+        "system": "Systeem",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "density": {
+        "label": "Dichtheid",
+        "help": "Ruim past bij de meeste operators; compact toont meer rijen op het scherm.",
+        "comfortable": "Ruim",
+        "compact": "Compact"
+      },
+      "reduceMotion": {
+        "label": "Minder beweging",
+        "help": "Laadeffecten en overgangen worden eenvoudige vervagingen; het runtimepaneel verschijnt meteen. Standaard volgt dit de voorkeur van je systeem."
+      },
+      "language": {
+        "label": "Taal",
+        "help": "De taal van de interface en de notatie van datum en tijd worden in deze browser opgeslagen."
+      }
+    }
+  }
+}

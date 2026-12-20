@@ -50,7 +50,14 @@ async function title(locale: Locale, action: Action, scope: 'one' | 'all', count
 
 // What "all instances" is called in each language's confirmation. The scope is in the words, never in
 // the plural form: Russian takes the form of 1 for 21 as well.
-const ALL: Record<Locale, string> = { en: 'all instances', it: 'tutte le istanze' }
+const ALL: Record<Locale, string> = {
+  en: 'all instances',
+  de: 'Alle Instanzen',
+  es: 'todas las instancias',
+  fr: 'toutes les instances',
+  it: 'tutte le istanze',
+  nl: 'Alle instanties',
+}
 
 describe.each(SUPPORTED_LOCALES)('a confirmation for every instance, in %s', (locale) => {
   it.each<Action>(['restart', 'stop', 'remove'])('says so at 1 and at 21 for %s, and not for one instance', async (action) => {

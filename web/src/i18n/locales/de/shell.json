@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} – {app}",
+      "object": "{object} · {page} – {app}"
+    },
+    "topbar": {
+      "openNav": "Navigation öffnen",
+      "closeNav": "Navigation schließen",
+      "searchOrCommand": "Suchen oder Befehl ausführen…",
+      "searchAriaLabel": "Suchen oder Befehl ausführen",
+      "connected": "Verbunden",
+      "controllerUnreachable": "Controller nicht erreichbar",
+      "degraded": "Beeinträchtigt",
+      "authRequired": "Anmeldung erforderlich",
+      "statusAriaLabel": "Controllerstatus: {state}. Details öffnen.",
+      "statusDialogLabel": "Details zum Controllerstatus",
+      "statusTitle": "Verbindung zum Controller – für Diagnose klicken",
+      "status": {
+        "readiness": "Bereitschaft des Controllers",
+        "database": "Datenbank",
+        "dbOk": "antwortet",
+        "dbOkLatency": "antwortet · {ms} ms",
+        "dbDown": "antwortet nicht ({error})",
+        "version": "Version",
+        "uptime": "Laufzeit",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Audit-Ziele",
+        "sinksNone": "nur Datenbank (keine externen Ziele)",
+        "sinksHealthy": "{n} aktiv | {n} aktiv",
+        "sinksFailing": "fehlerhaft: {targets}",
+        "eventStream": "Ereignisstream",
+        "state": "Status",
+        "streamConnected": "verbunden",
+        "streamReconnecting": "Verbindung wird wiederhergestellt",
+        "streamDown": "angehalten",
+        "lastHeartbeat": "Letzter Heartbeat",
+        "never": "nie",
+        "cachedData": "Zwischengespeicherte Daten",
+        "updated": "Aktualisiert {freshness}",
+        "notLoaded": "Noch nichts geladen",
+        "agents": "Agents",
+        "agentCounts": "{online} online · {degraded} beeinträchtigt · {offline} offline von {total}",
+        "agentsRevoked": "{n} widerrufen, oben nicht mitgezählt | {n} widerrufen, oben nicht mitgezählt",
+        "agentsUnknown": "Zahlen nicht verfügbar",
+        "lastScan": "Letzter Image-Scan",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Noch kein Scan ausgeführt",
+        "scanStatus": {
+          "running": "läuft",
+          "completed": "abgeschlossen",
+          "partial": "teilweise",
+          "failed": "fehlgeschlagen",
+          "skipped": "übersprungen"
+        },
+        "unknown": "unbekannt"
+      },
+      "refreshTitle": "Controller neu einlesen (aktualisiert {freshness}). Außerhalb von Runhold erstellte Configs und Secrets erscheinen innerhalb von etwa 5 Minuten.",
+      "refreshTitleNever": "Controller neu einlesen (noch nichts geladen). Außerhalb von Runhold erstellte Configs und Secrets erscheinen innerhalb von etwa 5 Minuten.",
+      "refreshAriaLabel": "Backend-Daten aktualisieren, zuletzt aktualisiert {freshness}",
+      "refreshAriaLabelNever": "Backend-Daten aktualisieren, noch nichts geladen",
+      "refreshing": "Wird aktualisiert…",
+      "refreshingAriaLabel": "Daten werden aktualisiert",
+      "controllerUnreachableTitle": "Controller nicht erreichbar – Aktualisierung nicht möglich",
+      "theme": {
+        "label": "Design: {label} · zum Wechseln klicken",
+        "ariaLabel": "Design: {label}. Zum Wechseln des Designs klicken.",
+        "system": "System",
+        "light": "Hell",
+        "dark": "Dunkel"
+      },
+      "accountAriaLabel": "Konto: {name}, {role}. Kontodetails öffnen.",
+      "accountSignedOutAriaLabel": "Konto: nicht angemeldet. Kontodetails öffnen.",
+      "account": {
+        "dialogLabel": "Kontodetails",
+        "signedInAs": "Angemeldet als",
+        "notSignedIn": "Nicht angemeldet",
+        "name": "Name",
+        "role": "Rolle",
+        "source": "Authentifizierung",
+        "sources": {
+          "localAdmin": "Lokaler Admin",
+          "reverseProxy": "Reverse-Proxy",
+          "apiToken": "API-Token",
+          "none": "Keine (nicht authentifiziert)"
+        },
+        "authSettings": "Authentifizierungseinstellungen"
+      }
+    },
+    "skipToContent": "Zum Inhalt springen",
+    "auth": {
+      "heading": "Anmeldung erforderlich",
+      "basic": "Dieser Controller erfordert eine Anmeldung. Melde dich an, um fortzufahren; diese Seite verbindet sich ohne Neuladen wieder.",
+      "proxy": "Melde dich über deinen Proxy an; diese Seite verbindet sich von selbst wieder.",
+      "bearer": "Dieser Controller akzeptiert nur API-Tokens, und die Konsole kann sich damit nicht anmelden. Verwende die API oder einen Controller im Modus local_admin oder reverse_proxy.",
+      "signIn": "Anmelden",
+      "checkAgain": "Erneut prüfen"
+    },
+    "sidebar": {
+      "mainNav": "Hauptnavigation",
+      "mainLabel": "Hauptmenü",
+      "attentionTitle": "{count} Eintrag braucht Aufmerksamkeit | {count} Einträge brauchen Aufmerksamkeit",
+      "attentionAria": "{name}, {count} Eintrag braucht Aufmerksamkeit | {name}, {count} Einträge brauchen Aufmerksamkeit",
+      "demoState": {
+        "label": "Demo-Status",
+        "title": "Demo-Status – nur im Demo-Build",
+        "connectivity": "Verbindung zum Controller",
+        "connected": "Verbunden",
+        "unreachable": "Controller nicht erreichbar",
+        "footer": "Simuliert den Offline-Fall (Banner, zwischengespeicherte Daten, deaktivierte Änderungen). Nur im Demo-Build."
+      },
+      "shortcutsHint": "{key} für Tastenkürzel · {nav} und dann eine Taste zum Navigieren",
+      "nav": {
+        "dashboard": "Dashboard",
+        "workloads": "Workloads",
+        "containers": "Container",
+        "resources": "Ressourcen",
+        "nodes": "Nodes",
+        "maintenance": "Wartung",
+        "activity": "Aktivität",
+        "settings": "Einstellungen"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Der Agent auf {subject} ist offline. Einige Aktionen sind nicht verfügbar.",
+      "agentMultiOffline": "{subject} sind offline. Einige Aktionen sind nicht verfügbar.",
+      "agentSingleDegraded": "Der Agent auf {subject} kann seinen lokalen Docker-Daemon nicht erreichen. Lokale Node-Aktionen sind nicht verfügbar.",
+      "agentMultiDegraded": "{subject} können ihren lokalen Docker-Daemon nicht erreichen. Lokale Node-Aktionen sind nicht verfügbar.",
+      "lastContact": "Letzter Kontakt: {time}.",
+      "viewNode": "Node anzeigen",
+      "viewAgent": "Agent anzeigen",
+      "connectionLost": "Verbindung zum Controller verloren. Verbindung wird wiederhergestellt…",
+      "connectionLostDetail": "zwischengespeicherte Daten werden angezeigt · verändernde Aktionen deaktiviert",
+      "agentCount": "{count} Agent | {count} Agents",
+      "lastContactUnknown": "unbekannt"
+    },
+    "commandPalette": {
+      "ariaLabel": "Befehlspalette",
+      "searchPlaceholder": "Workloads, Nodes, Ressourcen suchen · oder Befehl eingeben…",
+      "searchAriaLabel": "Befehle suchen",
+      "close": "Befehlspalette schließen",
+      "destructiveNote": "Destruktive Befehle öffnen eine Bestätigung – sie werden nie direkt mit der Eingabetaste ausgeführt.",
+      "noMatches": "Keine Treffer für „{query}“",
+      "confirm": "bestätigen",
+      "confirmBadge": "Öffnet vor dem Ausführen eine Bestätigung",
+      "group": {
+        "goto": "Gehe zu",
+        "workloads": "Workloads",
+        "containers": "Container",
+        "nodes": "Nodes",
+        "resources": "Ressourcen",
+        "actions": "Aktionen",
+        "events": "Letzte Ereignisse",
+        "maintenance": "Wartung"
+      },
+      "goto": {
+        "dashboard": "Zum Dashboard",
+        "workloads": "Zu Workloads",
+        "containers": "Zu Containern",
+        "nodes": "Zu Nodes",
+        "resources": "Zu Ressourcen",
+        "maintenance": "Zur Wartung",
+        "activity": "Zur Aktivität",
+        "settings": "Zu Einstellungen"
+      },
+      "view": {
+        "attention": "Workloads mit Handlungsbedarf anzeigen",
+        "attentionKeywords": "fehlgeschlagen fehler services workloads nicht gesund rollback failed unhealthy",
+        "updates": "Workloads mit verfügbaren Updates anzeigen",
+        "updatesKeywords": "update verfügbar veraltet services digest aktualisieren refresh",
+        "problems": "Probleme anzeigen",
+        "problemsKeywords": "beeinträchtigt fehlende replikate nicht gesund neustart offline probleme dashboard degraded unhealthy"
+      },
+      "maintenanceJob": {
+        "runNow": "{name} jetzt ausführen",
+        "dryRun": "Probelauf: {name}",
+        "refreshOpportunity": "Digest aktualisieren – {name}",
+        "checkAllImages": "Alle Images erneut prüfen",
+        "allAgentsOffline": "Alle Agents sind offline – Aktion nicht verfügbar"
+      },
+      "action": {
+        "restart": "{name} neu starten",
+        "remove": "{name} entfernen",
+        "stop": "{name} stoppen",
+        "logs": "Logs – {name}",
+        "inspect": "Inspizieren – {name}",
+        "terminal": "Terminal – {name}",
+        "prunePreview": "Prune-Vorschau für {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline – Aktion nicht verfügbar",
+        "controllerUnreachable": "Controller nicht erreichbar – Aktionen nicht verfügbar",
+        "notRunning": "Container läuft nicht",
+        "alreadyStopped": "Bereits gestoppt",
+        "updateInFlight": "Update läuft – warte, bis es abgeschlossen ist",
+        "updatePaused": "Update pausiert – setze es fort oder führe ein Rollback des Services aus, bevor du neu startest",
+        "rollbackPaused": "Rollback pausiert – behebe das, bevor du neu startest",
+        "noRunningTask": "Kein laufender Task zum Verbinden"
+      },
+      "footer": {
+        "navigate": "navigieren",
+        "select": "auswählen"
+      },
+      "hint": {
+        "network": "Netzwerk · {driver}",
+        "volume": "Volume · {driver}",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Image",
+        "imageState": {
+          "current": "aktuell",
+          "update-available": "Update verfügbar",
+          "major-available": "neue Major-Version verfügbar",
+          "pinned": "fixiert",
+          "semver-pinned": "auf eine Version fixiert",
+          "monitor": "nur Überwachung",
+          "auth-failed": "Authentifizierung fehlgeschlagen",
+          "forbidden": "Zugriff verweigert",
+          "registry-error": "Registry-Fehler",
+          "manifest-mismatch": "Manifest passt nicht",
+          "no-credential": "keine Zugangsdaten",
+          "unknown": "unbekannt",
+          "local-image": "lokales Image"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Tastenkürzel",
+      "ariaLabel": "Tastenkürzel",
+      "closeAriaLabel": "Übersicht der Tastenkürzel schließen",
+      "description": {
+        "dashboard": "Zum Dashboard",
+        "workloads": "Zu Workloads",
+        "containers": "Zu Containern",
+        "nodes": "Zu Nodes",
+        "resources": "Zu Ressourcen",
+        "maintenance": "Zur Wartung",
+        "activity": "Zur Aktivität",
+        "settings": "Zu Einstellungen",
+        "toggleSidebar": "Seitenleiste ein-/ausblenden",
+        "openCommandPalette": "Befehlspalette öffnen",
+        "showOverlay": "Diese Übersicht anzeigen",
+        "focusSearch": "Suche fokussieren",
+        "nextRow": "Nächste Zeile",
+        "prevRow": "Vorherige Zeile",
+        "openRow": "Fokussierte Zeile öffnen",
+        "expandRow": "Fokussierte Zeile ausklappen",
+        "clearFocus": "Fokussierte Zeile verlassen",
+        "toggleFullScreen": "Panel auf Vollbild vergrößern",
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "inspect": "Inspizieren",
+        "restart": "Neu starten",
+        "refreshDigest": "Digest aktualisieren",
+        "remove": "Entfernen"
+      },
+      "group": {
+        "navigation": "Navigation",
+        "search": "Suche",
+        "list": "Liste",
+        "pane": "Panel",
+        "actions": "Aktionen für {entity}"
+      },
+      "entity": {
+        "workload": "den fokussierten Workload",
+        "container": "den fokussierten Container",
+        "node": "den fokussierten Node",
+        "resource": "die fokussierte Ressource"
+      }
+    },
+    "notFound": {
+      "heading": "Seite nicht gefunden",
+      "body": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
+      "cta": "Zurück zum Dashboard"
+    }
+  }
+}

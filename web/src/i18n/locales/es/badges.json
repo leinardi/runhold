@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "En línea",
+      "degraded": "Degradado",
+      "offline": "Sin conexión",
+      "unknown": "Desconocido"
+    },
+    "status": {
+      "running": "En ejecución",
+      "healthy": "Saludable",
+      "complete": "Completado",
+      "restarting": "Reiniciándose",
+      "starting": "Iniciándose",
+      "updating": "Actualizándose",
+      "pending": "Pendiente",
+      "paused": "En pausa",
+      "updatePaused": "Actualización en pausa",
+      "failed": "Fallido",
+      "rejected": "Rechazado",
+      "shutdown": "Apagado",
+      "exited": "Terminado",
+      "stopped": "Detenido",
+      "scaledDown": "Escalado a 0",
+      "replaced": "Sustituido"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Digest distinto",
+        "title": "El digest en ejecución difiere de la referencia declarada."
+      },
+      "rollback": {
+        "label": "Rollback detectado",
+        "title": "Una actualización se ha revertido a la spec anterior."
+      },
+      "agentOffline": {
+        "label": "Agente sin conexión",
+        "title": "No se puede acceder al agente del nodo; el estado puede estar desactualizado."
+      },
+      "orphaned": {
+        "label": "Contenedor huérfano",
+        "title": "El proyecto de Compose configurado en el contenedor ya no declara su servicio."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Al día",
+        "title": "El digest en ejecución coincide con la referencia declarada."
+      },
+      "available": {
+        "label": "Actualización disponible",
+        "title": "Misma referencia, nuevo digest. Runhold puede aplicarlo."
+      },
+      "majorAvailable": {
+        "label": "Versión mayor disponible",
+        "title": "Existe una versión mayor más reciente: informativo; se adopta mediante IaC.",
+        "range": "{label}: {from} → {to}"
+      },
+      "pinned": {
+        "label": "Fijado",
+        "title": "Fijado solo por digest; no hay un tag mutable que resolver. No se puede forzar su actualización."
+      },
+      "semverPinned": {
+        "label": "Versión fijada",
+        "title": "Tag fijado a una versión semver; actualización automática desactivada por la política. Se puede forzar la actualización."
+      },
+      "monitor": {
+        "label": "Solo supervisión",
+        "title": "Política: observar, pero nunca actualizar."
+      },
+      "authFailed": {
+        "label": "Error de autenticación en el registry",
+        "title": "El registry ha rechazado la credencial configurada; se ha omitido la comprobación del digest.",
+        "short": "Error de autent."
+      },
+      "noCredential": {
+        "label": "Sin credencial",
+        "title": "El registry ha rechazado una solicitud anónima y no hay ninguna credencial configurada para él. Añada una entrada registries[] para este host."
+      },
+      "forbidden": {
+        "label": "Prohibido",
+        "title": "El registry ha denegado el acceso (403); compruebe las credenciales o la visibilidad del repositorio."
+      },
+      "unknown": {
+        "label": "Desconocido",
+        "title": "No se ha podido leer el digest en ejecución, así que no se ha comparado nada; Runhold no lo actualizará."
+      },
+      "localImage": {
+        "label": "Imagen local",
+        "title": "Compilada o cargada localmente; ningún registry la contiene, así que no se comprueba ni se actualiza nada."
+      },
+      "registryError": {
+        "label": "Error del registry",
+        "title": "El registry ha devuelto un error; no se ha podido completar la comprobación del digest."
+      },
+      "staleTooltip": "{base} Agente sin conexión: la comprobación del digest puede estar desactualizada."
+    },
+    "release": {
+      "none": {
+        "label": "Sin versiones más recientes",
+        "title": "El repositorio no publica ninguna versión más reciente que el tag en ejecución."
+      },
+      "patchAvailable": {
+        "label": "Parche disponible",
+        "title": "Existe una versión de parche más reciente: informativo; se adopta mediante IaC."
+      },
+      "minorAvailable": {
+        "label": "Versión menor disponible",
+        "title": "Existe una versión menor más reciente: informativo; se adopta mediante IaC."
+      },
+      "majorAvailable": {
+        "label": "Versión mayor disponible",
+        "title": "Existe una versión mayor más reciente: informativo; se adopta mediante IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Esquema de versión no reconocido",
+        "title": "El tag en ejecución no es una versión que Runhold sepa leer, así que no se ha comparado nada."
+      },
+      "checkFailed": {
+        "label": "Error al comprobar versiones",
+        "title": "Runhold no ha podido listar los tags del repositorio, así que no sabe si existe una versión más reciente."
+      },
+      "digestPinned": {
+        "label": "Digest fijado",
+        "title": "La referencia indica un digest y ningún tag, así que no hay una versión que comparar."
+      },
+      "disabled": {
+        "label": "Comprobación de versiones desactivada",
+        "title": "La detección de versiones está desactivada para este objetivo por la política."
+      },
+      "kind": {
+        "patch": "Parche",
+        "minor": "Menor",
+        "major": "Mayor"
+      },
+      "badgeTitle": "Se ha publicado {version} en origen: informativo; adóptela en su IaC. Runhold no cambiará el tag.",
+      "badgeTitleNoVersion": "Se ha publicado en origen una versión más reciente ({kind}): informativo; adóptela en su IaC. Runhold no cambiará el tag."
+    },
+    "stale": {
+      "label": "desactualizado",
+      "noLastSeen": "Los datos pueden estar desactualizados.",
+      "lastSeen": "Visto por última vez {relative}"
+    },
+    "decision": {
+      "applied": "Aplicado",
+      "allowed": "Permitido",
+      "blocked": "Bloqueado",
+      "informational": "Informativo",
+      "unknown": "Desconocido",
+      "skipped": "Omitido",
+      "unsafe": "No seguro"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Independiente"
+    }
+  }
+}

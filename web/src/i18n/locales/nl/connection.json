@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Live-updates onderbroken — opnieuw verbinden. Gegevens worden op verzoek vernieuwd.",
+    "retryIn": "nieuwe poging over {seconds} s",
+    "freshness": {
+      "justNow": "zojuist",
+      "minutes": "{n} min geleden",
+      "hours": "{n} u geleden"
+    },
+    "attempt": "poging {n}"
+  },
+  "pager": {
+    "prev": "Vorige pagina",
+    "next": "Volgende pagina",
+    "range": "{from}–{to} van {total}",
+    "loadOlder": "Oudere regels laden",
+    "beginningOfLog": "Begin van het log",
+    "beginningOfLogAt": "Begin van het log · eerste regel {time}",
+    "loadNewer": "Nieuwere regels laden",
+    "endOfLog": "Einde van het log",
+    "endOfLogAt": "Einde van het log · laatste regel {time}"
+  }
+}
