@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import type { DisplayProblem } from '@/composables/useProblems'
 import { formatDateTimeWithZone, useRelativeTime } from '@/composables/useTimeFormat'
-import { joinSentences } from '@/lib/punctuation'
+import { withTrailer } from '@/lib/punctuation'
 
 const props = defineProps<{ problem: DisplayProblem }>()
 
@@ -67,7 +67,7 @@ const since = computed(() => {
       <span
         class="prob-main__dt"
         :title="since?.absolute"
-      >{{ joinSentences([problem.detail, since?.label]) }}</span>
+      >{{ withTrailer(problem.detail, since?.label) }}</span>
     </span>
     <span
       class="prob-tag"

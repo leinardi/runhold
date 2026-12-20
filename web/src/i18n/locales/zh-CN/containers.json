@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "容器",
+      "sub": "工作负载背后的原始运行时实例 · 在出现实例级问题时使用",
+      "filterAriaLabel": "筛选容器",
+      "filtersSheetTitle": "按状态筛选容器",
+      "searchPlaceholder": "按容器、工作负载、节点、镜像筛选…",
+      "listAriaLabel": "容器",
+      "filter": {
+        "all": "全部",
+        "running": "运行中",
+        "notRunning": "未运行"
+      },
+      "error": "加载容器失败。",
+      "empty": {
+        "noMatch": {
+          "heading": "没有符合这些筛选条件的容器。",
+          "cta": "清除筛选"
+        },
+        "none": {
+          "heading": "暂无容器。",
+          "body": "代理从其节点上报容器后，容器会显示在此。"
+        }
+      },
+      "stateAxisAriaLabel": "容器状态",
+      "nodeFacet": "节点",
+      "nodeFacetAll": "所有节点",
+      "sort": {
+        "ariaLabel": "容器排序",
+        "attention": "需关注优先",
+        "name": "名称 A–Z",
+        "workload": "工作负载",
+        "node": "节点",
+        "restarts": "重启次数从高到低",
+        "newest": "最新优先"
+      }
+    },
+    "card": {
+      "openAriaLabel": "打开 {name} 的容器详情",
+      "actionsAriaLabel": "{name} 的操作",
+      "action": {
+        "logs": "日志",
+        "terminal": "终端",
+        "restart": "重启",
+        "inspect": "检查"
+      },
+      "actionReason": {
+        "notRunning": "容器未运行",
+        "paused": "容器已暂停",
+        "agentOffline": "代理离线：操作不可用",
+        "controllerUnreachable": "控制器不可达：操作不可用",
+        "actionPending": "操作待处理"
+      }
+    },
+    "detail": {
+      "back": "容器",
+      "actionsAriaLabel": "{name} 的操作",
+      "noActivity": "尚未记录此实例的容器/任务事件或 Runhold 操作。",
+      "sections": {
+        "identity": "身份",
+        "ownership": "归属 / 来源",
+        "node": "节点上下文",
+        "runtime": "运行时状态",
+        "timing": "时间",
+        "healthcheck": "健康检查",
+        "image": "镜像",
+        "network": "网络",
+        "storage": "存储",
+        "process": "进程",
+        "limits": "资源限制",
+        "logs": "日志支持",
+        "siblings": "同级实例",
+        "metadata": "元数据",
+        "activity": "最近活动"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "由 Swarm 管理的容器。",
+          "body": "对单个任务执行重启/停止/删除通常不是正确的操作。重启在原地进行，服务不会被协调；Swarm 会重新创建已停止或已删除的任务。建议对父工作负载执行服务级操作。"
+        },
+        "compose": {
+          "title": "由 Compose 管理的容器。",
+          "body": "可以直接重启/停止/删除，但 Compose / IaC 可能会在下次应用时重新创建此容器。您声明的定义不受影响。"
+        },
+        "standalone": {
+          "title": "独立容器。",
+          "body": "没有 Swarm 或 Compose 的归属元数据：操作直接作用于此容器，也没有任何机制会将其恢复。"
+        }
+      },
+      "fields": {
+        "status": "状态",
+        "health": "健康",
+        "name": "名称",
+        "shortId": "短 ID",
+        "fullId": "完整 ID",
+        "reference": "引用",
+        "imageId": "镜像 ID",
+        "platform": "平台",
+        "repoDigests": "仓库摘要",
+        "digestDrift": "容器摘要与服务声明的摘要不同：工作负载可能正在更新。",
+        "node": "节点",
+        "agent": "代理",
+        "lastContact": "最后联系",
+        "engine": "Docker 引擎",
+        "owner": "管理者",
+        "parentWorkload": "父工作负载",
+        "taskId": "任务 ID",
+        "slot": "槽位",
+        "composeProject": "Compose 项目",
+        "composeService": "Compose 服务",
+        "restartCount": "重启次数",
+        "desiredState": "期望状态",
+        "exitCode": "退出码",
+        "taskError": "任务错误",
+        "error": "错误",
+        "oomKilled": "OOM 终止",
+        "oomKilledYes": "是",
+        "cpuPct": "CPU",
+        "memUsage": "内存",
+        "created": "创建时间",
+        "started": "启动时间",
+        "finished": "结束时间",
+        "uptime": "运行时长",
+        "entrypoint": "入口点",
+        "command": "命令",
+        "workdir": "工作目录",
+        "cpuLimit": "CPU 限制",
+        "memLimit": "内存限制",
+        "cpuReservation": "CPU 预留",
+        "memReservation": "内存预留",
+        "labels": "标签",
+        "envVars": "环境变量",
+        "envRedacted": "· 值已隐藏"
+      },
+      "ownerLabel": {
+        "swarm": "Swarm 任务",
+        "compose": "Compose 容器",
+        "standalone": "独立容器"
+      },
+      "action": {
+        "logs": "日志",
+        "terminal": "终端",
+        "restart": "重启",
+        "stop": "停止",
+        "inspect": "检查",
+        "remove": "删除",
+        "moreActions": "{name} 的更多操作",
+        "copyId": "复制容器 ID",
+        "openWorkload": "打开父工作负载",
+        "openNamedWorkload": "打开 {name}",
+        "openNode": "打开节点"
+      },
+      "actionReason": {
+        "notRunning": "容器未运行",
+        "paused": "容器已暂停",
+        "alreadyStopped": "已停止",
+        "agentOffline": "代理离线：操作不可用",
+        "controllerUnreachable": "控制器不可达：操作不可用"
+      },
+      "healthcheck": {
+        "show": "显示最近的探测",
+        "hide": "隐藏探测",
+        "loading": "正在从节点读取探测",
+        "error": "无法从节点读取探测。",
+        "empty": "尚未运行任何探测。",
+        "exitCode": "退出码 {code}",
+        "truncated": "仅显示此输出的开头部分。"
+      },
+      "stats": {
+        "unavailable": "无法采样此容器的 CPU 和内存。",
+        "accounting": {
+          "cgroup_driver_none": "这些数字可能涵盖整个引擎而非此容器：引擎未报告 cgroup 驱动（无 systemd 的 rootless 模式），因此无法确认按容器统计。",
+          "cgroup_driver_unknown": "这些数字可能涵盖整个引擎而非此容器：引擎报告的 cgroup 驱动 Runhold 无法识别，因此无法确认按容器统计。",
+          "engine_info_failed": "这些数字可能涵盖整个引擎而非此容器：代理无法读取引擎的 cgroup 驱动，因此无法确认按容器统计。",
+          "agent_unchecked": "这些数字可能涵盖整个引擎而非此容器：此节点的代理版本过旧，不支持按容器统计检查。请升级代理以确认这些数字。"
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "代理离线",
+          "body": "节点 {node} 不可达。显示的状态可能已过时。"
+        },
+        "agentDegraded": {
+          "title": "代理降级",
+          "body": "节点 {node} 的代理正在报告错误。"
+        },
+        "failed": {
+          "title": "容器失败",
+          "body": "退出码 {code}。",
+          "bodyFinished": "退出码 {code} · 结束于 {time}。"
+        },
+        "oomKilled": {
+          "title": "已终止：内存不足",
+          "body": "内核因超出内存限制而停止了此容器的上一次运行。"
+        },
+        "startFailed": {
+          "title": "容器无法启动",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "容器已停止",
+          "body": "它以退出码 {code} 结束，这是主动停止容器时的结束方式。不是故障。",
+          "bodyFinished": "退出码 {code} · 结束于 {time}。主动停止容器时会这样结束；不是故障。"
+        },
+        "replaced": {
+          "title": "任务已替换",
+          "body": "Swarm 关闭了此任务，以便运行一个更新的任务取而代之。不是故障。"
+        },
+        "starting": {
+          "title": "容器启动中",
+          "body": "容器正在启动。"
+        },
+        "notStarted": {
+          "title": "容器已创建，尚未启动",
+          "body": "它从未运行过。启动后才会有日志、健康状态和终端。"
+        },
+        "unhealthy": {
+          "title": "容器不健康",
+          "body": "其健康检查正在失败。打开“健康检查”查看最近探测的输出，或打开“日志”查看容器的输出。"
+        },
+        "desiredMismatch": {
+          "title": "期望状态不一致",
+          "body": "当前状态为 {current}，期望状态为 {desired}。"
+        },
+        "unsupportedLogDriver": {
+          "title": "不支持的日志驱动",
+          "body": "驱动“{driver}”不支持流式传输。"
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "未找到容器",
+          "body": "此容器已不存在。它可能已被删除，或被新容器替换。"
+        },
+        "failed": {
+          "heading": "无法加载此容器",
+          "body": "控制器刚才没有返回此容器。它可能仍然存在；请稍后重试。"
+        },
+        "cta": "返回容器"
+      },
+      "cores": "{n} 核"
+    },
+    "dialog": {
+      "restart": {
+        "title": "重启 {name}？",
+        "bodySwarm": "在原地重启此容器。Swarm 保留该任务，服务 {service} 不会被协调或重新部署。",
+        "bodyCompose": "这会直接重启容器。Compose 或您的 IaC 之后可能会重新创建它，但声明的定义不变。",
+        "bodyStandalone": "这会直接重启容器。它是独立容器，没有任何机制会将其恢复。",
+        "noteLead": "通常不是正确的操作。",
+        "note": "请改为重启服务 {service}：它会按顺序滚动重启每个任务。",
+        "confirm": "重启容器"
+      },
+      "stop": {
+        "title": "停止 {name}？",
+        "bodySwarm": "停止 {service} 的一个任务只会停下这一个容器。",
+        "body": "停止 {name} 会停下该容器。",
+        "willHappenSwarm": "任务被停止，然后 Swarm 会重新创建它，使服务保持期望的副本数。",
+        "willHappenCompose": "容器被停止。Compose 或您的 IaC 可能会在下次应用时重新创建它。",
+        "willHappenStandalone": "容器被停止。它不会被删除，可以再次启动。",
+        "noteLead": "不建议。",
+        "note": "Swarm 会立即重新创建该任务，使 {service} 保持期望的副本数。请改为缩容或停止该服务。",
+        "confirm": "停止"
+      },
+      "remove": {
+        "title": "删除 {name}？",
+        "bodySwarm": "删除 {name} 会删除此任务的容器。",
+        "body": "删除 {name} 会删除该容器。",
+        "willHappenSwarm": "Swarm 会立即协调服务并重新创建此任务。",
+        "willHappenCompose": "容器被删除。Compose 或您的 IaC 可能会在下次应用时重新创建它。",
+        "willHappenStandalone": "容器被删除。没有任何机制会恢复独立容器。",
+        "noteLead": "很少有用。",
+        "note": "Swarm 会立即重新创建该任务。如果要永久停止，请在工作负载详情中删除该服务。",
+        "confirm": "删除"
+      },
+      "usedBy": "{workload} · 节点 {node}",
+      "usedByNode": "节点 {node}",
+      "lastSeenRunning": "当前运行中",
+      "lastSeenPaused": "当前已暂停",
+      "lastSeenStarted": "上次启动于 {relative}"
+    }
+  }
+}

@@ -87,10 +87,10 @@ choice stored the operating system's preference applies and is followed as it ch
 ## Internationalisation
 
 The console ships in English, Czech, German, Spanish, French, Italian, Dutch, Polish, Brazilian
-Portuguese and Swedish. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the one list of
-languages; Settings → Appearance offers them, each by its own name. The language controls the copy,
-the dates and the numbers. Each catalog is complete: a key or a plural form that is missing fails
-the `locales` test.
+Portuguese, Swedish and Simplified Chinese. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the
+one list of languages; Settings → Appearance offers them, each by its own name. The language
+controls the copy, the dates and the numbers. Each catalog is complete: a key or a plural form that
+is missing fails the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the
@@ -135,9 +135,11 @@ A catalog is a download, so it can fail or stall. That never costs the operator 
   and writes the result with the language's decimal mark, ungrouped: 1,150 bytes are `1.1 KB` in
   English and `1,1 KB` in Italian. Size units are the language's (`web/src/lib/units.ts`); short
   durations are messages. Requests, exports and stored values never change.
-- Do not build a sentence out of pieces. Lists of names, and whole sentences set one after another,
-  are joined through `web/src/lib/punctuation.ts`, and a name put inside a sentence goes through
-  `midSentence`: Chinese has marks of its own, and German nouns keep their capital.
+- Do not build a sentence out of pieces. Lists of names, whole sentences set one after another, and
+  the parts of one phrase ("All nodes where env=prod") are joined through
+  `web/src/lib/punctuation.ts`, and a name put inside a sentence goes through `midSentence`:
+  Chinese has marks of its own, and German nouns keep their capital. The `joinedTexts` test reads
+  the joined texts in Chinese.
 - The calendar's week starts on Sunday in English and Brazilian Portuguese, on Monday elsewhere.
 - Two checks refuse English written in the code. ESLint's `no-raw-text` covers literal text in a
   template, between tags and in the text attributes and props that `web/src/test/textAttributes.ts`
@@ -196,8 +198,9 @@ language it was typed in. The change itself commits nothing.
 The embedded IBM Plex files hold the letters of Western European languages. Two more families per
 stack hold the others: `… Ext` for Central European languages (Polish, Czech) and `… Cyrillic`. Each
 stack names them after its base family, and their `unicode-range` in `web/src/styles/tokens.css` lets
-a browser download one only for a page that shows such a letter. The `fonts` browser test draws every
-letter of every catalog in all three stacks, and checks that an English console downloads neither.
+a browser download one only for a page that shows such a letter. Chinese uses the system's fonts:
+no file is bundled for it. The `fonts` browser test draws every letter of every catalog in all three
+stacks, Chinese characters left out, and checks that an English console downloads neither.
 
 ### What does **not** need wrapping
 

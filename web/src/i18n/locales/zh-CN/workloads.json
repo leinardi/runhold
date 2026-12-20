@@ -1,0 +1,449 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "工作负载",
+      "sub": "在集群中运行的应用 · 由 Swarm 服务、Compose 服务和独立容器归组而成",
+      "filterAriaLabel": "筛选工作负载",
+      "filtersSheetTitle": "按状态、类型、项目和分组筛选工作负载",
+      "searchPlaceholder": "按名称、镜像、节点筛选…",
+      "listAriaLabel": "工作负载",
+      "filter": {
+        "all": "全部",
+        "attention": "需要关注",
+        "updates": "有可用更新",
+        "newRelease": "有新版本"
+      },
+      "typeFacet": "类型",
+      "projectFacet": "项目",
+      "groupFacet": "分组",
+      "type": {
+        "all": "所有类型",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "独立"
+      },
+      "project": {
+        "all": "所有项目"
+      },
+      "group": {
+        "all": "所有分组"
+      },
+      "loadMore": "加载更多",
+      "error": "加载工作负载失败。",
+      "empty": {
+        "noMatch": {
+          "heading": "没有符合此筛选条件的工作负载。",
+          "cta": "清除筛选"
+        },
+        "none": {
+          "heading": "暂无工作负载。",
+          "body": "服务、Compose 栈或独立容器运行后，工作负载会显示在此。"
+        }
+      },
+      "stateAxisAriaLabel": "工作负载状态",
+      "sort": {
+        "ariaLabel": "工作负载排序",
+        "attention": "需关注优先",
+        "name": "名称 A–Z",
+        "project": "项目",
+        "lastAction": "上次操作"
+      }
+    },
+    "card": {
+      "openAriaLabel": "打开 {name}",
+      "actionsAriaLabel": "{name} 的操作",
+      "replicas": "{running}/{desired} 个副本",
+      "jobReplicas": "{running}/{desired}（已完成 {completed}/{total}）",
+      "action": {
+        "logsFor": "{name} 的日志",
+        "restartNamed": "重启 {name}",
+        "terminal": "终端",
+        "inspect": "检查",
+        "copyId": "复制工作负载 ID",
+        "forceRefresh": "绕过策略强制刷新",
+        "remove": "删除",
+        "refreshDigest": "刷新摘要",
+        "moreActions": "{name} 的更多操作"
+      },
+      "mixedImages": "{count} 个不同的镜像",
+      "hint": {
+        "agentOffline": "代理离线",
+        "inFlight": "正在更新：请等待完成",
+        "updatePaused": "更新已暂停：重启前请先恢复或回滚该服务",
+        "rollbackPaused": "回滚已暂停：重启前请先处理",
+        "refreshUpdatePaused": "更新已暂停：刷新前请先恢复或回滚该服务",
+        "refreshRollbackPaused": "回滚已暂停：刷新前请先处理",
+        "refreshUnsupported": "此工作负载类型不支持摘要刷新",
+        "refreshNoCommand": "此节点尚未上报刷新时要运行的命令",
+        "protected": "受 runhold.prune.protect 保护",
+        "noRunningTask": "没有可连接的运行中任务"
+      }
+    },
+    "detail": {
+      "back": "工作负载",
+      "jobReplicas": "{running} / {desired}（已完成 {completed}/{total}）",
+      "actionsAriaLabel": "{name} 的操作",
+      "noTasks": "未找到任务。",
+      "noChanges": "此工作负载尚无 Runhold 操作或审计记录。",
+      "noTimeline": "此时间段内没有 Docker 事件、任务变化或 Runhold 操作。",
+      "timelineError": "无法加载事件时间线。请稍后重试。",
+      "timelineLoading": "正在加载事件时间线…",
+      "timelineSource": {
+        "audit": "审计",
+        "task": "任务",
+        "docker": "事件",
+        "swarm": "swarm",
+        "notify": "通知"
+      },
+      "timelineAction": {
+        "updating": "更新开始",
+        "paused": "更新已暂停",
+        "completed": "更新完成",
+        "rollbackStarted": "回滚开始",
+        "rollbackPaused": "回滚已暂停",
+        "rollbackCompleted": "回滚完成"
+      },
+      "sections": {
+        "imageUpdate": "镜像与更新",
+        "identity": "身份与归属",
+        "forensics": "更新与回滚分析",
+        "placement": "部署位置",
+        "runtime": "运行时资源",
+        "configuration": "配置元数据",
+        "logs": "日志支持",
+        "instances": "实例",
+        "activity": "最近活动",
+        "timeline": "事件时间线"
+      },
+      "missing": {
+        "malformed": {
+          "heading": "没有这个工作负载",
+          "body": "此链接没有指向任何工作负载。它可能被截断或输入有误。"
+        },
+        "notFound": {
+          "heading": "未找到工作负载",
+          "body": "此工作负载已不存在。它可能已被删除，或其栈或项目已被移除。"
+        },
+        "failed": {
+          "heading": "无法加载此工作负载",
+          "body": "控制器刚才没有返回此工作负载。它可能仍然存在；请稍后重试。"
+        },
+        "cta": "返回工作负载"
+      },
+      "logsFromInstance": "此工作负载的日志从实例读取：请从“实例”分区中的某一行打开。",
+      "noInstances": "未找到实例。",
+      "runtimeFromInstance": "来自实例 {name}。此工作负载的其他实例可能不同。",
+      "emptyPorts": "没有已发布的端口。",
+      "emptyNetworks": "没有上报的网络。",
+      "emptyMounts": "没有挂载。",
+      "ownership": {
+        "swarm": "Swarm 服务",
+        "compose": "Compose 服务",
+        "standalone": "独立容器"
+      },
+      "fields": {
+        "imageNth": "镜像 {n}/{total}",
+        "networks": "网络",
+        "containerId": "容器 ID",
+        "containerName": "容器名称",
+        "instanceCount": "实例",
+        "ownership": "归属",
+        "declaredRef": "声明",
+        "noDeclaredRef": "—（没有声明的引用）",
+        "running": "运行中",
+        "specDigest": "规格",
+        "remote": "远程",
+        "serviceName": "服务名称",
+        "serviceId": "服务 ID",
+        "source": "来源",
+        "composeService": "Compose 服务",
+        "composeProject": "Compose 项目",
+        "stack": "栈",
+        "group": "分组",
+        "created": "创建时间",
+        "replicas": "副本",
+        "mode": "模式",
+        "nodes": "节点",
+        "placementConstraints": "部署约束",
+        "policySource": "策略来源",
+        "cpuPct": "CPU",
+        "memUsage": "内存",
+        "ports": "端口",
+        "publishedPorts": "已发布的端口",
+        "mounts": "挂载",
+        "runningNth": "运行中 {n}/{total}",
+        "taskCount": "{count} 个任务",
+        "rollout": "滚动更新"
+      },
+      "tableHeaders": {
+        "instance": "实例",
+        "node": "节点",
+        "state": "状态",
+        "health": "健康 / 错误",
+        "age": "存在时长",
+        "digest": "摘要"
+      },
+      "action": {
+        "logs": "日志",
+        "terminal": "终端",
+        "restart": "重启",
+        "refreshDigest": "刷新摘要",
+        "forceRefresh": "绕过策略强制刷新",
+        "inspect": "检查",
+        "moreActions": "{name} 的更多操作",
+        "copyServiceName": "复制服务名称",
+        "copyContainerName": "复制容器名称",
+        "stop": "停止",
+        "remove": "删除"
+      },
+      "actionReason": {
+        "agentOffline": "代理离线：操作不可用",
+        "agentOfflineLogs": "代理离线：日志流不可用",
+        "agentOfflineTerminal": "代理离线：终端不可用",
+        "noRunningTask": "没有可连接的运行中任务",
+        "agentOfflineRuntime": "代理离线：运行时操作已禁用",
+        "monitorOnly": "仅监控：Runhold 不会对此工作负载执行操作。",
+        "controllerUnreachable": "控制器不可达：操作不可用",
+        "reachabilityUnknown": "节点可达性未知：操作不可用",
+        "inFlight": "正在更新：请等待完成",
+        "updatePaused": "更新已暂停：重启前请先恢复或回滚该服务",
+        "rollbackPaused": "回滚已暂停：重启前请先处理",
+        "refreshUpdatePaused": "更新已暂停：刷新前请先恢复或回滚该服务",
+        "refreshRollbackPaused": "回滚已暂停：刷新前请先处理",
+        "useInstanceActions": "请从“实例”分区中的某个实例打开此操作",
+        "inspectFromInstance": "请从“实例”分区打开一个实例，然后在那里检查",
+        "workloadLevelOnly": "此工作负载类型不支持",
+        "noCheckYet": "尚未对此服务运行镜像检查",
+        "alreadyCurrent": "运行中的摘要与远程一致：没有可用更新",
+        "authFailed": "镜像仓库认证失败：请修复凭据以启用刷新",
+        "policyPin": "策略固定生效中：使用“强制刷新”可绕过",
+        "digestPinned": "仅按摘要固定：此服务不允许刷新",
+        "notOverrideEligible": "镜像仓库处于错误状态：请解决镜像仓库问题以启用刷新",
+        "refreshNoCommand": "此节点尚未上报刷新时要运行的命令",
+        "notLoaded": "仍在加载此工作负载",
+        "majorAvailable": "已是最新 · 主版本升级需要修改 IaC"
+      },
+      "release": {
+        "title": "发现更新的版本",
+        "available": "{tag} 可用",
+        "majorNote": "{tag} 可用：主版本升级需要修改 IaC",
+        "none": "仓库没有发布比运行中标签更新的内容。",
+        "schemeNotUnderstood": "运行中的标签不是 Runhold 能识别的版本，因此未作比较。",
+        "checkFailed": "Runhold 无法列出此仓库的标签，因此不知道是否存在更新的版本。",
+        "digestPinned": "引用指定的是摘要而非标签，因此没有可比较的版本。",
+        "disabled": "此工作负载的版本检测已被策略关闭。",
+        "upstream": "上游已发布 {latest} · 运行中 {running}：仅供参考；请在 IaC 中采用。",
+        "unanswered": "{label}：{note}",
+        "visible": "发现更新的版本（仅供参考，请通过 IaC 采用）：",
+        "majorChip": "{tag} 主版本"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "此工作负载运行在一个代理不可达的节点上。",
+          "lastContact": "最后联系 {relative}。",
+          "body": "下方的状态是最后已知状态，可能已过时；在代理重新连接之前，日志、终端、重启、刷新、停止和删除均不可用。只读清单仍然可见。",
+          "viewNode": "查看节点"
+        },
+        "reachabilityUnknown": {
+          "title": "可达性未知",
+          "body": "无法确认节点 {node} 是否可达。状态可能已过时。"
+        },
+        "failed": {
+          "title": "工作负载失败。",
+          "body": "{running}/{desired} 个副本在运行。查看下方失败的实例和时间线即可诊断，无需打开原始 JSON。"
+        },
+        "updating": {
+          "title": "正在更新。",
+          "body": "正在滚动重新创建任务。在其稳定之前，请避免再触发重启或刷新：下方的运行时更改操作已暂停。"
+        },
+        "rollback": {
+          "detected": "检测到回滚。",
+          "paused": "回滚已暂停。",
+          "completed": "回滚完成。"
+        },
+        "registryAuth": {
+          "title": "镜像检查失败：镜像仓库认证。",
+          "fallback": "无法向镜像仓库认证。",
+          "body": "{reason} Runhold 无法判断是否存在更新，因此更新状态显示为镜像仓库认证失败，而不是具有误导性的“最新”。"
+        },
+        "jobCompleted": {
+          "title": "作业已完成。",
+          "body": "这是一个 Swarm 作业（运行至完成）。Runhold 不会自动重启或更新它；重新运行需要显式操作。"
+        },
+        "unsupportedLogDriver": {
+          "title": "不支持的日志驱动。",
+          "body": "{driver} 驱动不向 Docker API 提供日志。打开日志时会显示此说明，而不是一个空的日志流。"
+        }
+      },
+      "stats": {
+        "noRunning": "没有可采样 CPU 和内存的运行中副本。",
+        "partial": "CPU 和内存只涵盖 {total} 个运行中副本中的 {sampled} 个：其余的无法采样。",
+        "unavailable": "CPU 和内存目前不可用：上一次采样失败。",
+        "unconfirmed": "在采样的副本中，有 {count} 个运行在无法确认按容器统计的引擎上，因此这些总数可能包含整个引擎的用量。"
+      },
+      "forensicsEmpty": "此工作负载尚无更新或回滚历史。",
+      "forensics": {
+        "requestedRef": "请求的引用",
+        "resolvedDigest": "解析出的摘要",
+        "previousSpec": "之前的规格",
+        "updateState": "更新状态",
+        "detail": "详情",
+        "window": "时间段",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "任务失败时间线",
+        "transitionsTitle": "滚动更新历史",
+        "transitionStep": "{from} → {to}",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "用于观察，而非编写部署。Runhold 展示更新/回滚记录：不提供任意的服务更新控制，也不会更改您的 IaC。"
+      },
+      "config": {
+        "noLabels": "没有标签。",
+        "noEnv": "没有环境变量。",
+        "labelsHeading": "标签",
+        "envHeading": "环境变量",
+        "envRedactedNote": "· 值已隐藏",
+        "configsSecretsHeading": "配置与机密",
+        "configsSecretsNote": "· 仅名称 / ID"
+      },
+      "instances": {
+        "restarts": "重启 {count} 次",
+        "oomKilled": "OOM 终止",
+        "taskBadge": "任务",
+        "desiredDiff": "→ {state}",
+        "exitCode": "退出码 {code}",
+        "startNotObserved": "未观察到启动：任务在两次采集之间运行并结束，因此 Runhold 从未看到它在运行。",
+        "ended": "结束于 {time}",
+        "openHint": "打开实例以查看完整的运行时详情 →",
+        "openContainer": "打开 {name} 的容器详情",
+        "openTask": "打开 {name} 的任务详情",
+        "historyFinished": "{open}：{state}，结束于 {time}",
+        "historyStarted": "{open}：{state}，启动于 {time}"
+      },
+      "updateNote": {
+        "current": "运行中的摘要与声明的引用一致。",
+        "available": "可刷新摘要 · 相同引用，新的摘要。Runhold 可以执行此刷新。",
+        "availableBlocked": "相同引用已发布新的摘要。",
+        "majorAvailable": "仅供参考：自动主版本升级已禁用。请更新 IaC 以采用。",
+        "semverPinned": "按语义版本固定的标签；自动刷新已被策略禁用。",
+        "localImage": "在本地构建或加载，从未从镜像仓库拉取，因此没有可比较或可刷新到的内容。",
+        "pinned": "不可变的按摘要固定镜像：同一引用下没有可刷新到的摘要。如需更换镜像，请在 IaC 中修改固定的摘要。",
+        "monitor": "Runhold 观察此工作负载，但不会对其执行操作。",
+        "checkFailed": "无法向镜像仓库认证以检查更新。"
+      },
+      "rollout": {
+        "rollingOut": "正在滚动更新",
+        "rollingBack": "正在回滚"
+      },
+      "serviceMode": {
+        "global": "全局",
+        "job": "作业（运行至完成）",
+        "replicated": "副本模式"
+      },
+      "policySource": {
+        "label": "标签",
+        "inferred": "推断",
+        "config": "配置",
+        "default": "默认"
+      }
+    },
+    "instances": {
+      "allInstances": "所有实例",
+      "actionsHeader": "操作",
+      "staleTag": "过时",
+      "running": "运行中…",
+      "abortedBy": "提前停止：{reason}。其余实例未被触及。",
+      "driftUnknown": "此次运行后无法重新读取实例列表，因此不知道成员是否有变化。",
+      "drift": "此次运行期间出现的实例：{added}。消失的实例：{removed}。两者均未被处理。",
+      "blocked": "并非所有实例都能执行此操作。请改为逐个对符合条件的实例执行。",
+      "action": {
+        "restart": "全部重启",
+        "stop": "全部停止",
+        "remove": "全部删除",
+        "restartOne": "重启此实例",
+        "stopOne": "停止此实例",
+        "removeOne": "删除此实例"
+      },
+      "reason": {
+        "protected": "受 {label} 保护",
+        "notRunning": "容器未运行"
+      },
+      "confirm": {
+        "description": "这会逐个作用于此工作负载的每个实例。",
+        "descriptionOne": "这只作用于此实例。此工作负载的其他实例不受影响。",
+        "descriptionStandalone": "这会直接作用于此容器。它是独立容器，不包含其他任何部分。",
+        "sequential": "按所示顺序逐个处理实例。",
+        "transient": "此运行在您的浏览器中进行。关闭或重新加载此标签页会让它停在当前位置：已处理的实例保持原样。",
+        "noRollback": "如果后面的实例失败，不会撤销任何操作。已完成的操作不会被撤回。",
+        "titleAll": {
+          "restart": "重启 {name} 的全部实例？（{count} 个）",
+          "stop": "停止 {name} 的全部实例？（{count} 个）",
+          "remove": "删除 {name} 的全部实例？（{count} 个）"
+        },
+        "targetsLabel": "目标（按顺序）",
+        "targetsLead": "目标（按顺序）："
+      },
+      "outcome": {
+        "pending": "等待中",
+        "succeeded": "成功",
+        "failed": "失败",
+        "vanished": "已消失",
+        "skipped": "已跳过",
+        "aborted": "未尝试"
+      },
+      "aggregate": {
+        "allSucceeded": "所有实例均成功",
+        "partial": "部分实例成功",
+        "allFailed": "没有实例成功",
+        "aborted": "运行提前停止"
+      }
+    },
+    "dialog": {
+      "refreshTitle": "刷新 {name} 的摘要？",
+      "refreshDescription": "这会为声明的标签解析最新摘要并应用它。声明的引用不变。",
+      "refreshConfirm": "刷新摘要",
+      "forceRefreshTitle": "强制刷新 {name} 的摘要？",
+      "forceRefreshDescription": "此服务受某个通常会阻止自动刷新的策略约束。强制刷新只在本次运行中覆盖该策略。",
+      "forceRefreshConfirm": "强制刷新",
+      "restart": {
+        "title": "重启 {name}？",
+        "body": "这会使用现有的服务定义强制滚动重新创建任务。不会更改声明的镜像、副本、挂载、标签或网络。",
+        "confirm": "重启"
+      },
+      "remove": {
+        "title": "删除 {name}？",
+        "body": "删除 {name} 会影响运行状态。继续之前，请检查依赖它的内容。",
+        "usedBy": "{nodes} 上的 {tasks} 个任务",
+        "usedByNoNodes": "{tasks} 个任务",
+        "lastSeen": "最后一个任务启动于 {relative}",
+        "willHappen": "服务被删除，其任务停止。Swarm 不会重新创建已删除的服务，但您的 IaC 可能会在下次应用时重新创建它。",
+        "confirm": "删除"
+      }
+    },
+    "refreshHistory": {
+      "sectionTitle": "刷新历史",
+      "empty": "尚未记录摘要刷新运行。",
+      "col": {
+        "startedAt": "开始时间",
+        "outcome": "结果",
+        "actor": "操作者",
+        "oldDigest": "旧摘要",
+        "newDigest": "新摘要",
+        "detail": "详情"
+      },
+      "outcome": {
+        "applied": "每个实例都在运行新摘要。",
+        "skipped": "无需操作：标签已解析为当前部署的内容。",
+        "failed": "刷新未发生；工作负载未改变。",
+        "partial": "部分实例以新摘要恢复运行，部分没有。",
+        "timeout": "Runhold 无法确定发生了什么。下一个清单周期会显示真实状态。"
+      },
+      "outcomeLabel": {
+        "applied": "已应用",
+        "skipped": "已跳过",
+        "failed": "失败",
+        "partial": "部分",
+        "timeout": "超时"
+      }
+    }
+  }
+}

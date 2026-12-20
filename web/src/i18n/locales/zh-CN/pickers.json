@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "选择日期…",
+      "clearAriaLabel": "清除日期",
+      "chooseAriaLabel": "选择日期",
+      "prevMonthAriaLabel": "上个月",
+      "nextMonthAriaLabel": "下个月",
+      "calendarAriaLabel": "日历",
+      "invalidDate": "无法识别的日期。"
+    },
+    "time": {
+      "clearAriaLabel": "清除时间",
+      "chooseAriaLabel": "选择时间",
+      "hourAriaLabel": "时",
+      "minuteAriaLabel": "分",
+      "secondAriaLabel": "秒",
+      "periodAriaLabel": "上午/下午",
+      "invalidTime": "无法识别的时间。",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "选择范围…",
+      "popoverAriaLabel": "自定义范围",
+      "presetsAriaLabel": "预设",
+      "from": "从",
+      "to": "到",
+      "startDate": "开始日期",
+      "startTime": "开始时间",
+      "endDate": "结束日期",
+      "endTime": "结束时间",
+      "clear": "清除",
+      "cancel": "取消",
+      "apply": "应用",
+      "validation": {
+        "bothRequired": "请同时选择开始和结束。",
+        "startBeforeEnd": "开始不能晚于结束。",
+        "startTooEarly": "开始早于允许的最早日期。",
+        "endTooLate": "结束晚于允许的最晚日期。",
+        "tooShort": "范围短于最短时长。",
+        "tooLong": "范围超过最长时长。"
+      },
+      "presets": {
+        "15m": "最近 15 分钟",
+        "1h": "最近 1 小时",
+        "6h": "最近 6 小时",
+        "24h": "最近 24 小时",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天",
+        "today": "今天",
+        "yesterday": "昨天"
+      },
+      "length": {
+        "minutes": "{n} 分钟范围",
+        "hours": "{n} 小时范围",
+        "hoursMinutes": "{h} 小时 {m} 分钟范围",
+        "days": "{n} 天范围",
+        "daysHours": "{d} 天 {h} 小时范围"
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ import { useRouter } from 'vue-router'
 import { Crosshair, WifiOff } from '@lucide/vue'
 import type { Job, JobTargetNode } from '@/api/maintenance'
 import { unreachableTargetNodes } from '@/lib/maintenanceOutcome'
-import { joinNames, joinSentences } from '@/lib/punctuation'
+import { joinNames, joinPhrases } from '@/lib/punctuation'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 
@@ -47,7 +47,7 @@ function pairs(labels: Record<string, string>): string {
 // A selector as the config states it: what it takes, narrowed by the labels it requires and the
 // ones it refuses.
 function selectorText(base: string, selector: Pick<LabelSelector, 'includeLabels' | 'excludeLabels'>): string {
-  return joinSentences([
+  return joinPhrases([
     base,
     Object.keys(selector.includeLabels).length ? t('maintenance.detail.scope.where', { labels: pairs(selector.includeLabels) }) : null,
     Object.keys(selector.excludeLabels).length ? t('maintenance.detail.scope.except', { labels: pairs(selector.excludeLabels) }) : null,

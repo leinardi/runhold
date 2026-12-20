@@ -30,6 +30,7 @@ const LANGUAGES = [
   { tag: 'pl', name: 'Polski', settings: 'Ustawienia', language: 'Język' },
   { tag: 'pt-BR', name: 'Português (Brasil)', settings: 'Configurações', language: 'Idioma' },
   { tag: 'sv', name: 'Svenska', settings: 'Inställningar', language: 'Språk' },
+  { tag: 'zh-CN', name: '简体中文', settings: '设置', language: '语言' },
 ] as const
 
 // The browser that should open in each language, by what it asks for.
@@ -45,6 +46,7 @@ const BROWSERS = [
   { asks: 'pt', opens: 'pt-BR' },
   { asks: 'pt-PT', opens: 'pt-BR' },
   { asks: 'sv-FI', opens: 'sv' },
+  { asks: 'zh-SG', opens: 'zh-CN' },
   { asks: 'ja-JP', opens: 'en' },
 ] as const
 
@@ -95,6 +97,16 @@ for (const { asks, opens } of BROWSERS) {
       await expectLanguage(page, opens)
       expect(await stored(page)).toBeNull()
     })
+  })
+}
+
+// Traditional Chinese is not the Chinese that ships: detection goes on to the browser's next language.
+for (const { languages, opens } of [{ languages: ['zh-TW', 'de'], opens: 'de' }, { languages: ['zh-TW'], opens: 'en' }]) {
+  test(`a first visit asking for ${languages.join(', ')} opens in ${opens}`, async ({ page }) => {
+    await page.addInitScript(list => Object.defineProperty(navigator, 'languages', { get: () => list }), languages)
+    await page.goto('/settings')
+    await expectLanguage(page, opens)
+    expect(await stored(page)).toBeNull()
   })
 }
 

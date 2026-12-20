@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold 已更新：请重新加载页面",
+    "release": {
+      "title": "有新版本发布 · 仅供参考",
+      "body": "{ref} {tag} 已发布。Runhold 不会升级：请更新 IaC 以采用。"
+    },
+    "instances": {
+      "succeeded": "已为 {name} 分派操作",
+      "failed": "{name} 的操作未完成：请查看各实例的结果"
+    },
+    "workload": {
+      "restartStarted": "正在重启 {name}",
+      "restartError": "重启 {name} 失败",
+      "removeSuccess": "已删除 {name}",
+      "removeError": "删除 {name} 失败",
+      "idCopied": "已复制工作负载 ID",
+      "idCopyError": "复制工作负载 ID 失败",
+      "serviceNameCopied": "已复制服务名称",
+      "containerNameCopied": "已复制容器名称",
+      "digestRefresh": {
+        "success": "已为 {name} 分派摘要刷新",
+        "failed": "{name} 的摘要刷新失败"
+      }
+    },
+    "container": {
+      "restartStarted": "正在重启 {name}",
+      "restartError": "重启 {name} 失败",
+      "stopSuccess": "已停止 {name}",
+      "stopError": "停止 {name} 失败",
+      "removeSuccess": "已删除 {name}",
+      "removeError": "删除 {name} 失败"
+    },
+    "data": {
+      "refreshed": "数据已刷新",
+      "inSync": "与控制器同步。",
+      "refreshFailed": "刷新失败",
+      "refreshFailedDetail": "{total} 次读取中有 {failed} 次失败：{reason}",
+      "refreshFailedUnknown": "控制器没有响应"
+    },
+    "images": {
+      "recheckDone": "镜像检查完成：已检查 {count} 个服务",
+      "recheckError": "镜像检查失败",
+      "recheckFailedFor": "{ref} 检查失败",
+      "recheckFailedDetail": "{reason}：Runhold 无法判断是否存在更新。",
+      "registrySettings": "镜像仓库设置",
+      "checkAllDone": "已检查 {checked} 个镜像：{updates} 个有更新，{failed} 个失败",
+      "checkAllError": "镜像检查未运行"
+    },
+    "node": {
+      "pruneStarted": "正在清理 {name}"
+    },
+    "terminalSessionEnded": "已请求结束终端会话",
+    "terminalSessionEndFailed": "无法结束终端会话",
+    "agentRevoked": "已吊销 {hostname} 的凭据",
+    "agentRevokeFailed": "无法吊销代理的凭据",
+    "registryAuthFailed": "{name} 的镜像仓库认证失败",
+    "registryAuthFailedUnnamed": "镜像仓库认证失败",
+    "regionAriaLabel": "通知",
+    "closeAriaLabel": "关闭通知",
+    "language": {
+      "failed": "无法加载 {language}",
+      "retryHint": "控制台保持当前语言。请检查网络连接后重试。",
+      "reloadHint": "仍然无法加载，升级后可能出现这种情况。请重新加载页面以获取当前版本。",
+      "retry": "重试",
+      "reload": "重新加载"
+    }
+  }
+}

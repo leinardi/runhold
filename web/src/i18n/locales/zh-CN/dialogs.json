@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "取消",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "按此作业的策略删除目标节点上未使用的运行时对象；所列内容将被永久删除",
+          "neverTouches": "运行中的容器、命名卷（除非启用了卷清理）和带标签的镜像永远不会被触及",
+          "auditRecorded": "审计记录包含每个节点的结果"
+        }
+      },
+      "scope": {
+        "cluster": "集群范围：这会为 Swarm 中的所有节点删除该资源。",
+        "node": "节点范围：这只会删除 {node} 上的该资源。其他节点上可能有同名的不同资源。",
+        "thisNode": "此节点"
+      },
+      "removal": {
+        "overrideLabel": "覆盖保护标签",
+        "overrideDescription": "删除所有者标记为受保护的资源。会记录为 prune.protect_override 审计事件。"
+      },
+      "preflight": {
+        "usedBy": "使用者",
+        "protectedLabels": "受保护的标签",
+        "policy": "更新策略",
+        "lastSeen": "最后使用",
+        "willHappen": "将会发生什么",
+        "blocked": "是否被阻止？",
+        "overrideDetail": "仅限管理员 · 记录在审计日志中"
+      },
+      "verdict": {
+        "ok": "否：确认后即可执行",
+        "blocked": "是：{reason}",
+        "overridden": "已为此操作覆盖：确认后即可执行"
+      },
+      "hint": {
+        "override": "已阻止：管理员可以在上方覆盖。",
+        "resolve": "已阻止：请先解决上方的判定再继续。"
+      },
+      "scopeLine": {
+        "runtime": "运行时操作：Runhold 不会更改您的 Compose 文件或 IaC。",
+        "swarm": "运行时操作：Runhold 不会更改您的服务定义、栈文件或 IaC。",
+        "runhold": "Runhold 侧的更改：不会触及您的 Compose 文件、IaC 和运行中的工作负载。",
+        "standalone": "运行时操作：独立容器没有声明，因此没有可供 Runhold 更改的 IaC。"
+      },
+      "protect": {
+        "reason": "受 runhold.prune.protect 标签保护",
+        "remedy": "在部署定义中删除该标签即可允许删除。"
+      }
+    },
+    "digestRefresh": {
+      "running": "运行中",
+      "resolved": "解析结果",
+      "reference": "引用",
+      "unchanged": "未变",
+      "resolvedAtExecution": "最新的目标摘要将在执行时从镜像仓库解析。",
+      "atExecution": "执行时",
+      "taskCount": "{count} 个任务",
+      "taskCountOnNodes": "{nodes} 上的 {count} 个任务",
+      "willHappen": "Runhold 应用解析出的摘要，并对 {count} 个任务执行滚动重启。",
+      "forceWillHappen": "Runhold 解析最新摘要并滚动更新 {count}/{count} 个任务，仅本次运行覆盖策略。",
+      "policy": {
+        "pinned": "已固定标签",
+        "monitor": "仅监控",
+        "disabled": "不自动更新"
+      },
+      "forceNoteLead": "仅限本次运行：",
+      "forceNote": "长期策略不会更改；下一次计划检查的行为与之前完全相同。"
+    },
+    "composeRefresh": {
+      "title": "刷新 {name} 的摘要？",
+      "description": "Runhold 在拥有此项目的节点上运行固定版本的 Compose 插件，针对镜像仓库重新解析同一镜像标签。不会编辑您的 Compose 文件。",
+      "project": "项目",
+      "instancesLabel": "实例",
+      "instances": "{count} 个运行中的实例",
+      "instancesOnNodes": "{nodes} 上的 {count} 个运行中的实例",
+      "image": "镜像",
+      "willHappen": "Compose 重新拉取该标签，并以 {count} 个实例重新创建服务。依赖和构建保持关闭，因此只有解析出的摘要会改变。",
+      "commandLabel": "节点将运行的命令",
+      "confirm": "刷新摘要"
+    }
+  }
+}

@@ -202,10 +202,10 @@ function toggleError(agentId: string) {
                     :title="t('settings.agents.versionDiffersTitle', { version: targetVersion })"
                   >{{ t('settings.agents.versionDiffers') }}</span>
                 </td>
-                <td class="faint">
+                <td class="faint when">
                   {{ formatUtcDate(agent.enrolledAt) }}
                 </td>
-                <td class="faint">
+                <td class="faint when">
                   <RelTime
                     :value="agent.lastSeenAt"
                     seconds
@@ -340,10 +340,12 @@ td > .mono.muted {
   margin-top: var(--space-0-5);
 }
 
-/* The status cell's two pills stay on one line; each carries its word, never colour alone. */
+/* The status cell's two pills stay on one line; each carries its word, never colour alone. A date
+   stays whole in Chinese, which would otherwise break it after any character. */
 .not-bound,
 .build,
-.status-cell {
+.status-cell,
+.when:lang(zh) {
   white-space: nowrap;
 }
 

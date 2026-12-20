@@ -30,15 +30,17 @@ interface Punctuation {
   clauses: string
   /** Between sentences, and between a phrase and what completes it. */
   sentences: string
+  /** Between the parts of one phrase that code puts together: "All nodes where env=prod". */
+  phrases: string
   /** Around an aside, with the space before it. */
   aside: readonly [string, string]
 }
 
-const COMMON: Punctuation = { names: ', ', clauses: '; ', sentences: ' ', aside: [' (', ')'] }
+const COMMON: Punctuation = { names: ', ', clauses: '; ', sentences: ' ', phrases: ' ', aside: [' (', ')'] }
 
 // Full-width marks bring their own space.
 const OWN: Readonly<Record<string, Punctuation>> = {
-  'zh-CN': { names: '、', clauses: '；', sentences: '', aside: ['（', '）'] },
+  'zh-CN': { names: '、', clauses: '；', sentences: '', phrases: '，', aside: ['（', '）'] },
 }
 
 function punctuation(): Punctuation {
@@ -56,6 +58,19 @@ export function joinClauses(clauses: readonly string[]): string {
 /** Sentences as one paragraph; the ones that do not apply are left out. */
 export function joinSentences(sentences: readonly (string | null | undefined)[]): string {
   return sentences.filter(Boolean).join(punctuation().sentences)
+}
+
+/** The parts of one phrase; the ones that do not apply are left out. */
+export function joinPhrases(parts: readonly (string | null | undefined)[]): string {
+  return parts.filter(Boolean).join(punctuation().phrases)
+}
+
+/**
+ * A text and a trailer that brings its own separator ("· 9h ago"): a space between them in every
+ * language, Chinese included, since the middle dot needs room on both sides.
+ */
+export function withTrailer(text: string | null | undefined, trailer: string | null | undefined): string {
+  return [text, trailer].filter(Boolean).join(' ')
 }
 
 /** A text with an aside after it: "semver pinned (12)". */
