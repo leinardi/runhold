@@ -231,7 +231,9 @@ export function overlayRelease(
   return settled ? 'major-available' : state
 }
 
-export function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DLWorkloadForensics } {
+type ServiceForensics = Omit<DLWorkloadForensics, 'lastStart' | 'lastEnd'> & { lastStart: string | null; lastEnd: string | null }
+
+export function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: ServiceForensics } {
   return {
     serviceId: serviceId(w.id),
     name: w.id,
@@ -256,8 +258,10 @@ export function toService(w: (typeof DL.workloads)[number]): Service & { forensi
   }
 }
 
-function formatFixtureDateTime(value: string): string {
-  if (value === '—') return value
+// The fixtures write a missing time as "—", where the API sends null; the console renders null as
+// the dash and could not parse the dash itself.
+function formatFixtureDateTime(value: string): string | null {
+  if (value === '—') return null
   return relativeToISO(value).replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC')
 }
 

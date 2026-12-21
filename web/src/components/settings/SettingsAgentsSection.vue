@@ -133,7 +133,7 @@ function toggleError(agentId: string) {
         </span>
       </div>
       <TableScrollWrap class="agents-tbl-wrap">
-        <table class="tbl">
+        <table class="tbl flip">
           <thead>
             <tr>
               <th>{{ t('settings.agents.tableHostname') }}</th>
@@ -163,7 +163,7 @@ function toggleError(agentId: string) {
                 >
                   {{ agent.hostname }}
                 </th>
-                <td>
+                <td :data-label="t('settings.agents.tableNode')">
                   <!-- Absent, not blank: an unbound agent is a state to name, not a gap. -->
                   <span
                     v-if="agent.nodeId"
@@ -178,40 +178,60 @@ function toggleError(agentId: string) {
                     {{ t('settings.agents.notBound') }}
                   </span>
                 </td>
-                <td class="status-cell">
-                  <AgentPill :status="agent.status" />
-                  <!-- Beside the connection status, never instead of it: the pill still answers
-                       "is this host talking to the controller", and this answers "may it". -->
-                  <span
-                    v-if="isRevoked(agent)"
-                    class="pill danger agent-revoked"
-                    :title="t('settings.agents.revokedTitle')"
-                  >
-                    <span class="d" />
-                    {{ t('settings.agents.revoked') }}
+                <td
+                  class="status-cell"
+                  :data-label="t('settings.agents.tableStatus')"
+                >
+                  <!-- One box, so a phone's card keeps the two pills together beside the label. -->
+                  <span>
+                    <AgentPill :status="agent.status" />
+                    <!-- Beside the connection status, never instead of it: the pill still answers
+                         "is this host talking to the controller", and this answers "may it". -->
+                    <span
+                      v-if="isRevoked(agent)"
+                      class="pill danger agent-revoked"
+                      :title="t('settings.agents.revokedTitle')"
+                    >
+                      <span class="d" />
+                      {{ t('settings.agents.revoked') }}
+                    </span>
                   </span>
                 </td>
-                <td class="build">
-                  <span
-                    class="mono muted"
-                    :class="{ faint: !agent.version }"
-                  >{{ agent.version ?? '—' }}</span>
-                  <span
-                    v-if="buildDiffers(agent)"
-                    class="agent-skew"
-                    :title="t('settings.agents.versionDiffersTitle', { version: targetVersion })"
-                  >{{ t('settings.agents.versionDiffers') }}</span>
+                <td
+                  class="build"
+                  :data-label="t('settings.agents.tableBuild')"
+                >
+                  <span>
+                    <span
+                      class="mono muted"
+                      :class="{ faint: !agent.version }"
+                    >{{ agent.version ?? '—' }}</span>
+                    <span
+                      v-if="buildDiffers(agent)"
+                      class="agent-skew"
+                      :title="t('settings.agents.versionDiffersTitle', { version: targetVersion })"
+                    >{{ t('settings.agents.versionDiffers') }}</span>
+                  </span>
                 </td>
-                <td class="faint when">
+                <td
+                  class="faint when"
+                  :data-label="t('settings.agents.tableEnrolled')"
+                >
                   {{ formatUtcDate(agent.enrolledAt) }}
                 </td>
-                <td class="faint when">
+                <td
+                  class="faint when"
+                  :data-label="t('settings.agents.tableSeen')"
+                >
                   <RelTime
                     :value="agent.lastSeenAt"
                     seconds
                   />
                 </td>
-                <td class="agent-err-cell">
+                <td
+                  class="agent-err-cell"
+                  :data-label="t('settings.agents.tableError')"
+                >
                   <AgentErrorButton
                     v-if="agent.lastError"
                     :hostname="agent.hostname"
@@ -229,6 +249,7 @@ function toggleError(agentId: string) {
                 <td
                   v-if="isAdmin"
                   class="col-actions"
+                  :data-label="t('settings.agents.tableActions')"
                 >
                   <Button
                     v-if="!isRevoked(agent)"
@@ -320,7 +341,7 @@ function toggleError(agentId: string) {
   color: var(--fg-muted);
 }
 
-td > .mono.muted {
+td .mono.muted {
   font-size: inherit;
 }
 

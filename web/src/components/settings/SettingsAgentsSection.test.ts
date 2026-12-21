@@ -287,9 +287,12 @@ describe('SettingsAgentsSection revocation', () => {
     // The danger pill's dot, as every status pill carries one, not an icon of its own.
     expect(revoked.find('.agent-revoked .d').exists()).toBe(true)
     expect(revoked.find('.agent-revoked svg').exists()).toBe(false)
-    // Side by side in the Status cell itself, which stays a table cell rather than a flex row.
-    expect(revoked.get('.agent-revoked').element.parentElement).toBe(revoked.get('.agent-pill').element.parentElement)
-    expect(revoked.get('.agent-revoked').element.parentElement?.tagName).toBe('TD')
+    // Side by side in one inline box of the Status cell, which stays a table cell rather than a flex
+    // row; on a phone's card the box keeps both pills together beside the label.
+    const box = revoked.get('.agent-revoked').element.parentElement
+    expect(box).toBe(revoked.get('.agent-pill').element.parentElement)
+    expect(box?.tagName).toBe('SPAN')
+    expect(box?.parentElement?.classList.contains('status-cell')).toBe(true)
     expect(wrapper.get('.agents-callout').text()).toContain('1 agent whose credential was revoked.')
   })
 

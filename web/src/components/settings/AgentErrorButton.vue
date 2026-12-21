@@ -62,10 +62,13 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
+/* min-width 0: in a phone's card the cell is a flex row, and the button must shrink there for its
+   text's ellipsis to keep the chevron in view. */
 .agent-err {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: none;
