@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Успішно",
+      "failure": "Помилка",
+      "partial": "Застосовано частково",
+      "indeterminate": "Результат невідомий: дія могла подіяти, а могла й ні; ціль заблоковано до підтвердження",
+      "unknown": "Нерозпізнаний результат"
+    },
+    "list": {
+      "headers": {
+        "when": "Коли",
+        "actor": "Виконавець",
+        "action": "Дія",
+        "target": "Ціль",
+        "detail": "Подробиці"
+      },
+      "viewRunReport": "Відкрити звіт про запуск",
+      "openWorkload": "Відкрити робоче навантаження {name}",
+      "openContainer": "Відкрити контейнер {name}",
+      "openNode": "Відкрити вузол {name}"
+    },
+    "page": {
+      "heading": "Активність",
+      "sub": "Журнал аудиту й подій: хто, що й коли зробив і з яким результатом. Runhold має привілейований доступ до Docker, тому сюди потрапляє кожна дія.",
+      "filterAriaLabel": "Фільтр активності",
+      "filtersSheetTitle": "Фільтр активності за ресурсом, вузлом, дією, результатом, джерелом і часом",
+      "searchPlaceholder": "Виконавець, дія, ціль…",
+      "runIdFilter": "Запуск {id}…",
+      "runIdFilterClear": "Скинути фільтр запуску",
+      "export": "Експорт",
+      "exportCsv": "Експорт у CSV",
+      "exportNdjson": "Експорт у NDJSON",
+      "exportFailed": "Не вдалося експортувати журнал активності.",
+      "empty": {
+        "noMatch": {
+          "heading": "Немає активності, що відповідає цим фільтрам.",
+          "cta": "Скинути фільтри"
+        },
+        "none": {
+          "heading": "Активності поки немає.",
+          "body": "Тут у міру появи записуються дії, запуски обслуговування й події середовища виконання."
+        }
+      },
+      "tallyUnit": "подій",
+      "facet": {
+        "resource": {
+          "label": "Ресурс",
+          "all": "Усі ресурси"
+        },
+        "node": {
+          "label": "Вузол",
+          "all": "Усі вузли"
+        },
+        "action": {
+          "label": "Тип дії",
+          "all": "Усі типи дій"
+        },
+        "result": {
+          "label": "Результат",
+          "all": "Усі результати"
+        },
+        "trigger": {
+          "label": "Джерело",
+          "all": "Усі джерела"
+        },
+        "range": {
+          "label": "Період",
+          "all": "За весь час"
+        }
+      },
+      "order": {
+        "ariaLabel": "Порядок за часом",
+        "newest": "Спочатку нові",
+        "oldest": "Спочатку старі"
+      }
+    },
+    "targetType": {
+      "service": "Сервіс",
+      "compose_service": "Сервіс Compose",
+      "container": "Контейнер",
+      "node": "Вузол",
+      "agent": "Агент",
+      "agent_token": "Токен агента",
+      "job": "Завдання обслуговування",
+      "network": "Мережа",
+      "volume": "Том",
+      "config": "Конфіг",
+      "secret": "Секрет"
+    },
+    "trigger": {
+      "manual": "Вручну",
+      "schedule": "За розкладом",
+      "api_token": "API-токен"
+    },
+    "range": {
+      "1h": "Остання година",
+      "24h": "Останні 24 години",
+      "7d": "Останні 7 днів"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Відхилено до виконання:",
+        "policy": "Пропущено політикою:",
+        "blocked": "Заблоковано:",
+        "cleared": "Знято:"
+      },
+      "reason": {
+        "agentOffline": "агент вузла офлайн",
+        "quarantined": "поміщено в карантин після невідомого результату",
+        "policyBlocked": "політика оновлень",
+        "targetBusy": "ціль зайнята іншою дією",
+        "protectOverridden": "захисні мітки перевизначено",
+        "jobLocked": "виконується інший запуск цього завдання",
+        "current": "уже актуально",
+        "pinned": "закріплений дайджест",
+        "semverPinned": "закріплено за semver",
+        "monitor": "лише моніторинг",
+        "authFailed": "помилка автентифікації в реєстрі",
+        "forbidden": "реєстр заборонив доступ",
+        "noCredential": "немає облікових даних для реєстру",
+        "instanceStopped": "не всі екземпляри запущено",
+        "mixedImages": "екземпляри використовують різні образи",
+        "noImageCheck": "жодна перевірка ще не визначила дайджест цього образу",
+        "runningDigestUnknown": "не вдалося прочитати робочий дайджест, тому нічого не порівнювалося",
+        "localImage": "образ зібрано або завантажено локально, тому в жодному реєстрі немає копії для порівняння",
+        "registryHost": "реєстр {host}",
+        "dryRun": "лише попередній перегляд, нічого не змінено",
+        "protected": "захищено runhold.prune.protect",
+        "noSinglePlatform": "рушій не повідомив єдину платформу й реєстр",
+        "agentIneligible": "агент цього вузла не може його оновити",
+        "registryAuthFailed": "помилка автентифікації в реєстрі",
+        "noRegistryCredential": "немає облікових даних для реєстру"
+      },
+      "reasonSlug": "причина: {reason}",
+      "lifecycle": {
+        "rollingRestart": "поетапний перезапуск",
+        "restarted": "перезапущено: {object}",
+        "stopped": "зупинено: {object}",
+        "removed": "видалено: {object}",
+        "statefulObject": "{object} (був: {state})"
+      },
+      "priorState": {
+        "created": "створений",
+        "running": "запущений",
+        "paused": "призупинений",
+        "restarting": "у процесі перезапуску",
+        "removing": "у процесі видалення",
+        "stopped": "зупинений",
+        "dead": "у стані dead"
+      },
+      "object": {
+        "service": "сервіс",
+        "composeService": "сервіс Compose",
+        "container": "контейнер",
+        "node": "вузол",
+        "network": "мережа",
+        "volume": "том",
+        "config": "конфіг",
+        "secret": "секрет",
+        "resource": "ресурс"
+      },
+      "digest": {
+        "refreshedFromTo": "оновлено {from} → {to}",
+        "refreshed": "оновлено до {to}",
+        "unchanged": "без змін · дайджест актуальний",
+        "mixed": "екземпляри залишилися на різних дайджестах",
+        "unknown": "не вдалося прочитати дайджест після дії",
+        "instances": "оновлено екземплярів: {refreshed} з {total}",
+        "refreshedUnnamed": "оновлено, робочий дайджест не підтверджено"
+      },
+      "prune": {
+        "reclaimed": "звільнено {bytes}",
+        "wouldReclaim": "буде звільнено {bytes}",
+        "removed": "видалено: {count} | видалено: {count} | видалено: {count}",
+        "wouldRemove": "буде видалено: {count}",
+        "protectedSkipped": "захищено: {count} | захищено: {count} | захищено: {count}",
+        "nothingToPrune": "нічого очищати",
+        "nothingRemoved": "нічого не видалено"
+      },
+      "run": {
+        "dryRun": "пробний запуск",
+        "counts": "перевірено {scanned} · оновлено {updated} · пропущено {skipped} · помилок {failed}",
+        "countsDryRun": "перевірено {scanned} · буде оновлено {updated} · пропущено {skipped} · помилок {failed}"
+      },
+      "terminal": {
+        "accepted": "сеанс прийнято",
+        "acceptedOn": "сеанс прийнято на {node}",
+        "custom": "власна команда",
+        "attached": "під’єднано",
+        "attachedTakeover": "під’єднано · перехоплення",
+        "detached": "від’єднано",
+        "endRequested": "запитано завершення",
+        "ended": "завершено",
+        "endedAfter": "завершено через {duration}",
+        "exit": "код виходу {code}",
+        "noExit": "процес не запускався",
+        "endReason": {
+          "endedByOperator": "завершено оператором",
+          "idleTimeout": "надто довгий простій",
+          "lifetimeExceeded": "досягнуто максимальної тривалості сеансу",
+          "agentDisconnected": "агент вузла від’єднався",
+          "superseded": "витіснено іншим сеансом",
+          "controllerShutdown": "контролер зупинено",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "час очікування вичерпано",
+        "canceled": "скасовано",
+        "agentDisconnected": "агент від’єднався, не відповівши",
+        "sendFailed": "не дійшло до агента",
+        "orphaned": "контролер перезапустився до завершення",
+        "runFailed": "запуск завершився помилкою",
+        "unrecognizedStatus": "не вдалося прочитати відповідь агента",
+        "malformedPayload": "не вдалося прочитати відповідь агента",
+        "code": "помилка: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "час очікування вичерпано — результат невідомий",
+        "canceledUnknown": "скасовано — результат невідомий",
+        "agentDisconnectedUnknown": "агент від’єднався, не відповівши, — результат невідомий"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
+    }
+  }
+}

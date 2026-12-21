@@ -113,3 +113,16 @@ test.describe('in a Polish browser', () => {
     expect(requests.filter(name => name.includes('-cyrillic-'))).toEqual([])
   })
 })
+
+for (const { browser, tag } of [{ browser: 'ru-RU', tag: 'ru' }, { browser: 'uk-UA', tag: 'uk' }]) {
+  test.describe(`in a ${browser} browser`, () => {
+    test.use({ locale: browser })
+
+    test('the dashboard downloads the Cyrillic files', async ({ page }) => {
+      const requests = fontRequests(page)
+      await page.goto('/')
+      await expect(page.locator('html')).toHaveAttribute('lang', tag)
+      await expect.poll(() => requests.filter(name => name.includes('-cyrillic-'))).not.toEqual([])
+    })
+  })
+}

@@ -52,8 +52,8 @@ must not change declared deployment intent.**
 - **Every change audited:** each mutating action records who did what to which target, and the
   outcome; audit events can stream to a webhook or syslog sink.
 - **In your language:** the console follows the browser, or the choice in Settings: English, Czech,
-  German, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Swedish or Simplified
-  Chinese. The translations are written and reviewed by machine;
+  German, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Russian, Swedish, Ukrainian
+  or Simplified Chinese. The translations are written and reviewed by machine;
   [corrections are welcome](CONTRIBUTING.md).
 
 ## 📦 Installation

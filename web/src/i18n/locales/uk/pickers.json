@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Виберіть дату…",
+      "clearAriaLabel": "Очистити дату",
+      "chooseAriaLabel": "Вибрати дату",
+      "prevMonthAriaLabel": "Попередній місяць",
+      "nextMonthAriaLabel": "Наступний місяць",
+      "calendarAriaLabel": "Календар",
+      "invalidDate": "Нерозпізнана дата."
+    },
+    "time": {
+      "clearAriaLabel": "Очистити час",
+      "chooseAriaLabel": "Вибрати час",
+      "hourAriaLabel": "Година",
+      "minuteAriaLabel": "Хвилина",
+      "secondAriaLabel": "Секунда",
+      "periodAriaLabel": "Період доби",
+      "invalidTime": "Нерозпізнаний час.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Виберіть період…",
+      "popoverAriaLabel": "Власний період",
+      "presetsAriaLabel": "Шаблони",
+      "from": "Від",
+      "to": "До",
+      "startDate": "Дата початку",
+      "startTime": "Час початку",
+      "endDate": "Дата завершення",
+      "endTime": "Час завершення",
+      "clear": "Очистити",
+      "cancel": "Скасувати",
+      "apply": "Застосувати",
+      "validation": {
+        "bothRequired": "Виберіть і початок, і кінець.",
+        "startBeforeEnd": "Початок має бути не пізніше за кінець.",
+        "startTooEarly": "Початок раніший за найранішу дозволену дату.",
+        "endTooLate": "Кінець пізніший за найпізнішу дозволену дату.",
+        "tooShort": "Період коротший за мінімальну тривалість.",
+        "tooLong": "Період перевищує максимальну тривалість."
+      },
+      "presets": {
+        "15m": "Останні 15 хвилин",
+        "1h": "Остання година",
+        "6h": "Останні 6 годин",
+        "24h": "Останні 24 години",
+        "7d": "Останні 7 днів",
+        "30d": "Останні 30 днів",
+        "today": "Сьогодні",
+        "yesterday": "Учора"
+      },
+      "length": {
+        "minutes": "період {n} хв",
+        "hours": "період {n} год",
+        "hoursMinutes": "період {h} год {m} хв",
+        "days": "період {n} дн",
+        "daysHours": "період {d} дн {h} год"
+      }
+    }
+  }
+}

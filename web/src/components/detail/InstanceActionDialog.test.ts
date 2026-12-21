@@ -60,7 +60,9 @@ const ALL: Record<Locale, string> = {
   nl: 'Alle instanties',
   pl: 'wszystkie instancje',
   'pt-BR': 'todas as instâncias',
+  ru: 'все экземпляры',
   sv: 'alla instanser',
+  uk: 'всі екземпляри',
   'zh-CN': '全部实例',
 }
 

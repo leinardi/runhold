@@ -51,10 +51,30 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
 }
 
 const FIELD_DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
+const NUMERIC_DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' }
 
-/** A date as a date field shows it: "Mar 5, 2026", "5 mar 2026". */
+/** The most characters a locale's short date takes, over every month. */
+function longestDate(locale: string): number {
+  const named = formatter(locale, FIELD_DATE)
+  return Math.max(...Array.from({ length: MONTHS_IN_YEAR }, (_, month) => named.format(new Date(CENTURY, month, 28)).length))
+}
+
+const fieldFormats = new Map<string, Intl.DateTimeFormatOptions>()
+
+// A date field is as wide as the English date. A language whose short date is longer ("3 de jun.
+// de 2026", "3 черв. 2026 р.") writes it in numbers instead, which the parser reads in its order.
+function fieldFormat(locale: string): Intl.DateTimeFormatOptions {
+  let found = fieldFormats.get(locale)
+  if (!found) {
+    found = longestDate(locale) > longestDate('en') ? NUMERIC_DATE : FIELD_DATE
+    fieldFormats.set(locale, found)
+  }
+  return found
+}
+
+/** A date as a date field shows it: "Mar 5, 2026", "5 mar 2026", "05.03.2026". */
 export function formatDate(value: Date | null, locale: string): string {
-  return value ? formatter(locale, FIELD_DATE).format(value) : ''
+  return value ? formatter(locale, fieldFormat(locale)).format(value) : ''
 }
 
 /** A date and 24-hour time without the year, for a range's ends: "Mar 5, 14:05". */

@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Открыть навигацию",
+      "closeNav": "Закрыть навигацию",
+      "searchOrCommand": "Поиск или команда…",
+      "searchAriaLabel": "Поиск или команда",
+      "connected": "Подключено",
+      "controllerUnreachable": "Контроллер недоступен",
+      "degraded": "Деградация",
+      "authRequired": "Нужен вход",
+      "statusAriaLabel": "Состояние контроллера: {state}. Открыть подробности.",
+      "statusDialogLabel": "Подробности состояния контроллера",
+      "statusTitle": "Связь с контроллером — щёлкните для диагностики",
+      "status": {
+        "readiness": "Готовность контроллера",
+        "database": "База данных",
+        "dbOk": "отвечает",
+        "dbOkLatency": "отвечает · {ms} мс",
+        "dbDown": "не отвечает ({error})",
+        "version": "Версия",
+        "uptime": "Время работы",
+        "uptimeSeconds": "{n} с",
+        "uptimeMinutes": "{n} мин",
+        "uptimeHours": "{n} ч",
+        "uptimeDays": "{n} д",
+        "auditSinks": "Приёмники аудита",
+        "sinksNone": "только база данных (без внешних приёмников)",
+        "sinksHealthy": "{n} доставляет | {n} доставляют | {n} доставляют",
+        "sinksFailing": "ошибки: {targets}",
+        "eventStream": "Поток событий",
+        "state": "Состояние",
+        "streamConnected": "подключён",
+        "streamReconnecting": "переподключение",
+        "streamDown": "приостановлен",
+        "lastHeartbeat": "Последний пульс",
+        "never": "никогда",
+        "cachedData": "Кэшированные данные",
+        "updated": "Обновлено {freshness}",
+        "notLoaded": "Пока ничего не загружено",
+        "agents": "Агенты",
+        "agentCounts": "{online} онлайн · {degraded} с деградацией · {offline} офлайн из {total}",
+        "agentsRevoked": "отозвано: {n}, не входят в счёт выше | отозвано: {n}, не входят в счёт выше | отозвано: {n}, не входят в счёт выше",
+        "agentsUnknown": "Данные недоступны",
+        "lastScan": "Последнее сканирование образов",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Сканирований ещё не было",
+        "scanStatus": {
+          "running": "выполняется",
+          "completed": "завершено",
+          "partial": "частично",
+          "failed": "ошибка",
+          "skipped": "пропущено"
+        },
+        "unknown": "неизвестно"
+      },
+      "refreshTitle": "Перечитать контроллер (обновлено {freshness}). Конфиги и секреты, созданные вне Runhold, появляются примерно через 5 минут.",
+      "refreshTitleNever": "Перечитать контроллер (пока ничего не загружено). Конфиги и секреты, созданные вне Runhold, появляются примерно через 5 минут.",
+      "refreshAriaLabel": "Обновить данные, последнее обновление {freshness}",
+      "refreshAriaLabelNever": "Обновить данные, пока ничего не загружено",
+      "refreshing": "Обновление…",
+      "refreshingAriaLabel": "Обновление данных",
+      "controllerUnreachableTitle": "Контроллер недоступен — обновить нельзя",
+      "theme": {
+        "label": "Тема: {label} · щёлкните, чтобы переключить",
+        "ariaLabel": "Тема: {label}. Щёлкните, чтобы переключить тему.",
+        "system": "Системная",
+        "light": "Светлая",
+        "dark": "Тёмная"
+      },
+      "accountAriaLabel": "Учётная запись: {name}, {role}. Открыть подробности.",
+      "accountSignedOutAriaLabel": "Учётная запись: вход не выполнен. Открыть подробности.",
+      "account": {
+        "dialogLabel": "Учётная запись",
+        "signedInAs": "Вы вошли как",
+        "notSignedIn": "Вход не выполнен",
+        "name": "Имя",
+        "role": "Роль",
+        "source": "Аутентификация",
+        "sources": {
+          "localAdmin": "Локальный администратор",
+          "reverseProxy": "Обратный прокси",
+          "apiToken": "API-токен",
+          "none": "Нет (без аутентификации)"
+        },
+        "authSettings": "Настройки аутентификации"
+      }
+    },
+    "skipToContent": "Перейти к содержимому",
+    "auth": {
+      "heading": "Нужен вход",
+      "basic": "Этот контроллер требует входа. Войдите, чтобы продолжить; страница переподключится без перезагрузки.",
+      "proxy": "Войдите через свой прокси; страница переподключится сама.",
+      "bearer": "Этот контроллер принимает только API-токены, а консоль не умеет входить с ними. Используйте API или контроллер в режиме local_admin или reverse_proxy.",
+      "signIn": "Войти",
+      "checkAgain": "Проверить снова"
+    },
+    "sidebar": {
+      "mainNav": "Основная навигация",
+      "mainLabel": "Основное",
+      "attentionTitle": "{count} пункт требует внимания | {count} пункта требуют внимания | {count} пунктов требуют внимания",
+      "attentionAria": "{name}, {count} пункт требует внимания | {name}, {count} пункта требуют внимания | {name}, {count} пунктов требуют внимания",
+      "demoState": {
+        "label": "Демо-состояние",
+        "title": "Демо-состояние — только в демо-сборке",
+        "connectivity": "Связь с контроллером",
+        "connected": "Подключено",
+        "unreachable": "Контроллер недоступен",
+        "footer": "Имитирует работу без связи (баннер, кэшированные данные, отключённые изменения). Элемент есть только в демо-сборке."
+      },
+      "shortcutsHint": "{key} — горячие клавиши · {nav}, затем клавиша — переход",
+      "nav": {
+        "dashboard": "Обзор",
+        "workloads": "Рабочие нагрузки",
+        "containers": "Контейнеры",
+        "resources": "Ресурсы",
+        "nodes": "Узлы",
+        "maintenance": "Обслуживание",
+        "activity": "Активность",
+        "settings": "Настройки"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Агент на {subject} офлайн. Некоторые действия недоступны.",
+      "agentMultiOffline": "{subject} офлайн. Некоторые действия недоступны.",
+      "agentSingleDegraded": "Агент на {subject} не может связаться со своим локальным демоном Docker. Действия на узле недоступны.",
+      "agentMultiDegraded": "{subject} не могут связаться со своими локальными демонами Docker. Действия на узлах недоступны.",
+      "lastContact": "Последний контакт: {time}.",
+      "viewNode": "Открыть узел",
+      "viewAgent": "Открыть агент",
+      "connectionLost": "Связь с контроллером потеряна. Переподключение…",
+      "connectionLostDetail": "показаны кэшированные данные · изменяющие действия отключены",
+      "agentCount": "{count} агент | {count} агента | {count} агентов",
+      "lastContactUnknown": "неизвестно"
+    },
+    "commandPalette": {
+      "ariaLabel": "Палитра команд",
+      "searchPlaceholder": "Поиск нагрузок, узлов, ресурсов · или введите команду…",
+      "searchAriaLabel": "Поиск команд",
+      "close": "Закрыть палитру команд",
+      "destructiveNote": "Разрушительные команды открывают подтверждение — по Enter они никогда не выполняются.",
+      "noMatches": "Ничего не найдено по запросу «{query}»",
+      "confirm": "подтверждение",
+      "confirmBadge": "Перед выполнением открывается подтверждение",
+      "group": {
+        "goto": "Перейти",
+        "workloads": "Рабочие нагрузки",
+        "containers": "Контейнеры",
+        "nodes": "Узлы",
+        "resources": "Ресурсы",
+        "actions": "Действия",
+        "events": "Недавние события",
+        "maintenance": "Обслуживание"
+      },
+      "goto": {
+        "dashboard": "Перейти к обзору",
+        "workloads": "Перейти к рабочим нагрузкам",
+        "containers": "Перейти к контейнерам",
+        "nodes": "Перейти к узлам",
+        "resources": "Перейти к ресурсам",
+        "maintenance": "Перейти к обслуживанию",
+        "activity": "Перейти к активности",
+        "settings": "Перейти к настройкам"
+      },
+      "view": {
+        "attention": "Показать нагрузки, требующие внимания",
+        "attentionKeywords": "сбой ошибка сервисы нагрузки нездоров откат failed failing services workloads unhealthy rolling back",
+        "updates": "Показать нагрузки с доступными обновлениями",
+        "updatesKeywords": "обновление доступно устарел сервисы дайджест update available outdated services digest refresh",
+        "problems": "Показать проблемы",
+        "problemsKeywords": "деградация нехватка реплик нездоров перезапуск офлайн проблемы обзор degraded replica deficit unhealthy restarting offline issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Запустить {name} сейчас",
+        "dryRun": "Пробный запуск {name}",
+        "refreshOpportunity": "Обновить дайджест — {name}",
+        "checkAllImages": "Проверить все образы заново",
+        "allAgentsOffline": "Все агенты офлайн — действие недоступно"
+      },
+      "action": {
+        "restart": "Перезапустить {name}",
+        "remove": "Удалить {name}",
+        "stop": "Остановить {name}",
+        "logs": "Логи — {name}",
+        "inspect": "Инспекция — {name}",
+        "terminal": "Терминал — {name}",
+        "prunePreview": "Предпросмотр очистки {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Агент офлайн — действие недоступно",
+        "controllerUnreachable": "Контроллер недоступен — действия недоступны",
+        "notRunning": "Контейнер не запущен",
+        "alreadyStopped": "Уже остановлен",
+        "updateInFlight": "Идёт обновление — дождитесь завершения",
+        "updatePaused": "Обновление приостановлено — перед перезапуском возобновите или откатите сервис",
+        "rollbackPaused": "Откат приостановлен — разберитесь с ним перед перезапуском",
+        "noRunningTask": "Нет работающей задачи для подключения"
+      },
+      "footer": {
+        "navigate": "перемещение",
+        "select": "выбрать"
+      },
+      "hint": {
+        "network": "сеть · {driver}",
+        "volume": "том · {driver}",
+        "config": "конфиг",
+        "secret": "секрет",
+        "image": "образ",
+        "imageState": {
+          "current": "current",
+          "update-available": "update-available",
+          "major-available": "major-available",
+          "pinned": "pinned",
+          "semver-pinned": "semver-pinned",
+          "monitor": "monitor",
+          "auth-failed": "auth-failed",
+          "forbidden": "forbidden",
+          "registry-error": "registry-error",
+          "manifest-mismatch": "manifest-mismatch",
+          "no-credential": "no-credential",
+          "unknown": "unknown",
+          "local-image": "local-image"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Горячие клавиши",
+      "ariaLabel": "Горячие клавиши",
+      "closeAriaLabel": "Закрыть список горячих клавиш",
+      "description": {
+        "dashboard": "Перейти к обзору",
+        "workloads": "Перейти к рабочим нагрузкам",
+        "containers": "Перейти к контейнерам",
+        "nodes": "Перейти к узлам",
+        "resources": "Перейти к ресурсам",
+        "maintenance": "Перейти к обслуживанию",
+        "activity": "Перейти к активности",
+        "settings": "Перейти к настройкам",
+        "toggleSidebar": "Показать или скрыть боковую панель",
+        "openCommandPalette": "Открыть палитру команд",
+        "showOverlay": "Показать горячие клавиши",
+        "focusSearch": "Перейти к поиску",
+        "nextRow": "Следующая строка",
+        "prevRow": "Предыдущая строка",
+        "openRow": "Открыть выбранную строку",
+        "expandRow": "Развернуть выбранную строку",
+        "clearFocus": "Снять выбор строки",
+        "toggleFullScreen": "Развернуть панель во весь экран",
+        "logs": "Логи",
+        "terminal": "Терминал",
+        "inspect": "Инспекция",
+        "restart": "Перезапустить",
+        "refreshDigest": "Обновить дайджест",
+        "remove": "Удалить"
+      },
+      "group": {
+        "navigation": "Навигация",
+        "search": "Поиск",
+        "list": "Список",
+        "pane": "Панель",
+        "actions": "Действия с выбранным объектом ({entity})"
+      },
+      "entity": {
+        "workload": "рабочая нагрузка",
+        "container": "контейнер",
+        "node": "узел",
+        "resource": "ресурс"
+      }
+    },
+    "notFound": {
+      "heading": "Страница не найдена",
+      "body": "Страница, которую вы ищете, не существует или была перемещена.",
+      "cta": "Вернуться к обзору"
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Успешно",
+      "failure": "Ошибка",
+      "partial": "Применено частично",
+      "indeterminate": "Результат неизвестен: действие могло подействовать, а могло и нет; цель заблокирована до подтверждения",
+      "unknown": "Нераспознанный результат"
+    },
+    "list": {
+      "headers": {
+        "when": "Когда",
+        "actor": "Исполнитель",
+        "action": "Действие",
+        "target": "Цель",
+        "detail": "Подробности"
+      },
+      "viewRunReport": "Открыть отчёт о запуске",
+      "openWorkload": "Открыть рабочую нагрузку {name}",
+      "openContainer": "Открыть контейнер {name}",
+      "openNode": "Открыть узел {name}"
+    },
+    "page": {
+      "heading": "Активность",
+      "sub": "Журнал аудита и событий: кто, что и когда сделал и с каким результатом. У Runhold привилегированный доступ к Docker, поэтому сюда попадает каждое действие.",
+      "filterAriaLabel": "Фильтр активности",
+      "filtersSheetTitle": "Фильтр активности по ресурсу, узлу, действию, результату, источнику и времени",
+      "searchPlaceholder": "Исполнитель, действие, цель…",
+      "runIdFilter": "Запуск {id}…",
+      "runIdFilterClear": "Сбросить фильтр запуска",
+      "export": "Экспорт",
+      "exportCsv": "Экспорт в CSV",
+      "exportNdjson": "Экспорт в NDJSON",
+      "exportFailed": "Не удалось экспортировать журнал активности.",
+      "empty": {
+        "noMatch": {
+          "heading": "Нет активности, подходящей под эти фильтры.",
+          "cta": "Сбросить фильтры"
+        },
+        "none": {
+          "heading": "Активности пока нет.",
+          "body": "Здесь по мере появления записываются действия, запуски обслуживания и события среды выполнения."
+        }
+      },
+      "tallyUnit": "событий",
+      "facet": {
+        "resource": {
+          "label": "Ресурс",
+          "all": "Все ресурсы"
+        },
+        "node": {
+          "label": "Узел",
+          "all": "Все узлы"
+        },
+        "action": {
+          "label": "Тип действия",
+          "all": "Все типы действий"
+        },
+        "result": {
+          "label": "Результат",
+          "all": "Все результаты"
+        },
+        "trigger": {
+          "label": "Источник",
+          "all": "Все источники"
+        },
+        "range": {
+          "label": "Период",
+          "all": "За всё время"
+        }
+      },
+      "order": {
+        "ariaLabel": "Порядок по времени",
+        "newest": "Сначала новые",
+        "oldest": "Сначала старые"
+      }
+    },
+    "targetType": {
+      "service": "Сервис",
+      "compose_service": "Сервис Compose",
+      "container": "Контейнер",
+      "node": "Узел",
+      "agent": "Агент",
+      "agent_token": "Токен агента",
+      "job": "Задание обслуживания",
+      "network": "Сеть",
+      "volume": "Том",
+      "config": "Конфиг",
+      "secret": "Секрет"
+    },
+    "trigger": {
+      "manual": "Вручную",
+      "schedule": "По расписанию",
+      "api_token": "API-токен"
+    },
+    "range": {
+      "1h": "Последний час",
+      "24h": "Последние 24 часа",
+      "7d": "Последние 7 дней"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Отклонено до выполнения:",
+        "policy": "Пропущено политикой:",
+        "blocked": "Заблокировано:",
+        "cleared": "Снято:"
+      },
+      "reason": {
+        "agentOffline": "агент узла офлайн",
+        "quarantined": "помещено в карантин после неизвестного результата",
+        "policyBlocked": "политика обновлений",
+        "targetBusy": "цель занята другим действием",
+        "protectOverridden": "защитные метки переопределены",
+        "jobLocked": "выполняется другой запуск этого задания",
+        "current": "уже актуально",
+        "pinned": "закреплённый дайджест",
+        "semverPinned": "закреплено по semver",
+        "monitor": "только мониторинг",
+        "authFailed": "ошибка аутентификации в реестре",
+        "forbidden": "реестр запретил доступ",
+        "noCredential": "нет учётных данных для реестра",
+        "instanceStopped": "не все экземпляры запущены",
+        "mixedImages": "экземпляры используют разные образы",
+        "noImageCheck": "ни одна проверка ещё не определила дайджест этого образа",
+        "runningDigestUnknown": "не удалось прочитать работающий дайджест, поэтому ничего не сравнивалось",
+        "localImage": "образ собран или загружен локально, поэтому ни в одном реестре нет копии для сравнения",
+        "registryHost": "реестр {host}",
+        "dryRun": "только предпросмотр, ничего не изменено",
+        "protected": "защищено runhold.prune.protect",
+        "noSinglePlatform": "движок не сообщил единственную платформу и реестр",
+        "agentIneligible": "агент этого узла не может его обновить",
+        "registryAuthFailed": "ошибка аутентификации в реестре",
+        "noRegistryCredential": "нет учётных данных для реестра"
+      },
+      "reasonSlug": "причина: {reason}",
+      "lifecycle": {
+        "rollingRestart": "поэтапный перезапуск",
+        "restarted": "перезапущено: {object}",
+        "stopped": "остановлено: {object}",
+        "removed": "удалено: {object}",
+        "statefulObject": "{object} (был: {state})"
+      },
+      "priorState": {
+        "created": "создан",
+        "running": "запущен",
+        "paused": "приостановлен",
+        "restarting": "в процессе перезапуска",
+        "removing": "в процессе удаления",
+        "stopped": "остановлен",
+        "dead": "в состоянии dead"
+      },
+      "object": {
+        "service": "сервис",
+        "composeService": "сервис Compose",
+        "container": "контейнер",
+        "node": "узел",
+        "network": "сеть",
+        "volume": "том",
+        "config": "конфиг",
+        "secret": "секрет",
+        "resource": "ресурс"
+      },
+      "digest": {
+        "refreshedFromTo": "обновлено {from} → {to}",
+        "refreshed": "обновлено до {to}",
+        "unchanged": "без изменений · дайджест актуален",
+        "mixed": "экземпляры остались на разных дайджестах",
+        "unknown": "не удалось прочитать дайджест после действия",
+        "instances": "обновлено экземпляров: {refreshed} из {total}",
+        "refreshedUnnamed": "обновлено, работающий дайджест не подтверждён"
+      },
+      "prune": {
+        "reclaimed": "освобождено {bytes}",
+        "wouldReclaim": "будет освобождено {bytes}",
+        "removed": "удалено: {count} | удалено: {count} | удалено: {count}",
+        "wouldRemove": "будет удалено: {count}",
+        "protectedSkipped": "защищено: {count} | защищено: {count} | защищено: {count}",
+        "nothingToPrune": "нечего очищать",
+        "nothingRemoved": "ничего не удалено"
+      },
+      "run": {
+        "dryRun": "пробный запуск",
+        "counts": "проверено {scanned} · обновлено {updated} · пропущено {skipped} · ошибок {failed}",
+        "countsDryRun": "проверено {scanned} · будет обновлено {updated} · пропущено {skipped} · ошибок {failed}"
+      },
+      "terminal": {
+        "accepted": "сеанс принят",
+        "acceptedOn": "сеанс принят на {node}",
+        "custom": "своя команда",
+        "attached": "подключён",
+        "attachedTakeover": "подключён · перехват",
+        "detached": "отключён",
+        "endRequested": "запрошено завершение",
+        "ended": "завершён",
+        "endedAfter": "завершён через {duration}",
+        "exit": "код выхода {code}",
+        "noExit": "процесс не запускался",
+        "endReason": {
+          "endedByOperator": "завершён оператором",
+          "idleTimeout": "слишком долгий простой",
+          "lifetimeExceeded": "достигнута максимальная длительность сеанса",
+          "agentDisconnected": "агент узла отключился",
+          "superseded": "вытеснен другим сеансом",
+          "controllerShutdown": "контроллер остановлен",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "истекло время ожидания",
+        "canceled": "отменено",
+        "agentDisconnected": "агент отключился, не ответив",
+        "sendFailed": "не дошло до агента",
+        "orphaned": "контроллер перезапустился до завершения",
+        "runFailed": "запуск завершился ошибкой",
+        "unrecognizedStatus": "не удалось прочитать ответ агента",
+        "malformedPayload": "не удалось прочитать ответ агента",
+        "code": "ошибка: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "истекло время ожидания — результат неизвестен",
+        "canceledUnknown": "отменено — результат неизвестен",
+        "agentDisconnectedUnknown": "агент отключился, не ответив, — результат неизвестен"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
+    }
+  }
+}

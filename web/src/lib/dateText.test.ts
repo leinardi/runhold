@@ -28,6 +28,19 @@ describe('a date as a field shows it', () => {
     expect(formatDate(MARCH_5, 'en')).toBe('Mar 5, 2026')
     expect(formatDate(MARCH_5, 'it')).toBe('5 mar 2026')
     expect(formatDate(null, 'en')).toBe('')
+  })
+
+  // The field is as wide as the English date: a longer short date is written in numbers.
+  it('writes a date in numbers where the short form is longer than English', () => {
+    expect(formatDate(MARCH_5, 'pt-BR')).toBe('05/03/2026')
+    expect(formatDate(MARCH_5, 'ru')).toBe('05.03.2026')
+    expect(formatDate(MARCH_5, 'uk')).toBe('05.03.2026')
+    expect(formatDate(MARCH_5, 'pl')).toBe('5 mar 2026')
+  })
+
+  it.each(Object.keys(datetimeFormats))('fits the field in %s, whatever the month', (locale) => {
+    const longest = (tag: string) => Math.max(...Array.from({ length: 12 }, (_, month) => formatDate(new Date(2000, month, 28), tag).length))
+    expect(longest(locale)).toBeLessThanOrEqual(longest('en'))
     expect(formatDayTime(MARCH_5, 'en')).toBe('Mar 5, 14:05')
     expect(formatDayTime(new Date(2026, 2, 5, 0, 5), 'en')).toBe('Mar 5, 00:05')
     expect(monthName(MARCH_5, 'en')).toBe('March 2026')

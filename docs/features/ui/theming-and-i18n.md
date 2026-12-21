@@ -87,10 +87,10 @@ choice stored the operating system's preference applies and is followed as it ch
 ## Internationalisation
 
 The console ships in English, Czech, German, Spanish, French, Italian, Dutch, Polish, Brazilian
-Portuguese, Swedish and Simplified Chinese. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the
-one list of languages; Settings → Appearance offers them, each by its own name. The language
-controls the copy, the dates and the numbers. Each catalog is complete: a key or a plural form that
-is missing fails the `locales` test.
+Portuguese, Russian, Swedish, Ukrainian and Simplified Chinese. `SUPPORTED_LOCALES` in
+`web/src/i18n/index.ts` is the one list of languages; Settings → Appearance offers them, each by its
+own name. The language controls the copy, the dates and the numbers. Each catalog is complete: a key
+or a plural form that is missing fails the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the
@@ -175,7 +175,9 @@ The console never matches on the controller's prose to translate it.
 ### Dates typed into a picker
 
 A date field shows a date as the UI's language writes it ("Mar 5, 2026", "5 mar 2026"), and reads
-back exactly that. It also reads:
+back exactly that. The field is as wide as the English date: a language whose short date is longer
+writes it in numbers ("05.03.2026"), as German, French and Brazilian Portuguese do in most browsers.
+The browser's own date library decides, so the list can differ by engine. It also reads:
 
 - `YYYY-MM-DD`, in every language;
 - a month written by its full name, or by enough of it to be told from the others;
@@ -200,7 +202,8 @@ stack hold the others: `… Ext` for Central European languages (Polish, Czech) 
 stack names them after its base family, and their `unicode-range` in `web/src/styles/tokens.css` lets
 a browser download one only for a page that shows such a letter. Chinese uses the system's fonts:
 no file is bundled for it. The `fonts` browser test draws every letter of every catalog in all three
-stacks, Chinese characters left out, and checks that an English console downloads neither.
+stacks, Chinese characters left out. It checks that an English console downloads neither, a Polish
+one the Ext files and no Cyrillic one, and a Russian or Ukrainian one the Cyrillic files.
 
 ### What does **not** need wrapping
 

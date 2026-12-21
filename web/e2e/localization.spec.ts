@@ -29,7 +29,9 @@ const LANGUAGES = [
   { tag: 'nl', name: 'Nederlands', settings: 'Instellingen', language: 'Taal' },
   { tag: 'pl', name: 'Polski', settings: 'Ustawienia', language: 'Język' },
   { tag: 'pt-BR', name: 'Português (Brasil)', settings: 'Configurações', language: 'Idioma' },
+  { tag: 'ru', name: 'Русский', settings: 'Настройки', language: 'Язык' },
   { tag: 'sv', name: 'Svenska', settings: 'Inställningar', language: 'Språk' },
+  { tag: 'uk', name: 'Українська', settings: 'Налаштування', language: 'Мова' },
   { tag: 'zh-CN', name: '简体中文', settings: '设置', language: '语言' },
 ] as const
 
@@ -45,7 +47,9 @@ const BROWSERS = [
   // Every Portuguese is the one that ships.
   { asks: 'pt', opens: 'pt-BR' },
   { asks: 'pt-PT', opens: 'pt-BR' },
+  { asks: 'ru-RU', opens: 'ru' },
   { asks: 'sv-FI', opens: 'sv' },
+  { asks: 'uk-UA', opens: 'uk' },
   { asks: 'zh-SG', opens: 'zh-CN' },
   { asks: 'ja-JP', opens: 'en' },
 ] as const
