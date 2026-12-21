@@ -35,6 +35,7 @@ import {
   inspectPorts,
   serviceCpuReservation,
 } from '@/lib/containerInspect'
+import { formatFixed } from '@/lib/numberFormat'
 import { formatMemorySize } from '@/lib/statsFormat'
 
 /**
@@ -95,7 +96,7 @@ export function useContainerInspectFacts(
   const cpuLimit = computed(() => {
     const cores = inspectCpuLimit(inspect.value)
 
-    return cores === null ? null : t('containers.detail.cores', { n: cores.toFixed(2) })
+    return cores === null ? null : t('containers.detail.cores', { n: formatFixed(cores, 2) })
   })
 
   // Docker writes 0 for "not set"; only a positive figure is one somebody declared.
@@ -111,7 +112,7 @@ export function useContainerInspectFacts(
   const cpuReservation = computed(() => {
     const cores = parentServiceId.value ? serviceCpuReservation(serviceInspect.value) : null
 
-    return cores === null ? null : t('containers.detail.cores', { n: cores.toFixed(2) })
+    return cores === null ? null : t('containers.detail.cores', { n: formatFixed(cores, 2) })
   })
 
   return {

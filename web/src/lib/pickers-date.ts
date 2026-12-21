@@ -71,7 +71,7 @@ export function clampDate(value: Date, min?: Date | null, max?: Date | null): Da
   return new Date(value)
 }
 
-export function monthGrid(month: Date, firstDayOfWeek = 0): Date[][] {
+export function monthGrid(month: Date, firstDayOfWeek: number): Date[][] {
   const first = new Date(month.getFullYear(), month.getMonth(), 1)
   const offset = (first.getDay() - firstDayOfWeek + 7) % 7
   const cursor = addDays(first, -offset)

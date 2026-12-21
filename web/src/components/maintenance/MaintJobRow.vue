@@ -27,6 +27,7 @@ import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
 import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable, jobNeedsConfirm } from '@/lib/maintenanceOutcome'
+import { joinNames } from '@/lib/punctuation'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import { Button } from '@/components/ui/button'
 import RunJobDialog from '@/components/maintenance/RunJobDialog.vue'
@@ -61,7 +62,7 @@ const runReason = computed(() => (isAdmin.value ? undefined : t('common.adminReq
 
 const offlineTargets = computed(() => unreachableTargetNodes(props.job))
 const allTargetsOffline = computed(() => allTargetNodesUnreachable(props.job))
-const offlineTargetsTooltip = computed(() => offlineTargets.value.map(n => n.hostname).join(', '))
+const offlineTargetsTooltip = computed(() => joinNames(offlineTargets.value.map(n => n.hostname)))
 const offlineBlockedReason = computed(() =>
   allTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
 )

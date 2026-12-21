@@ -132,9 +132,14 @@ Use a pragmatic frontend testing setup:
 ### Localisation smoke coverage
 
 **Additional languages get smoke coverage only.** The full flow, accessibility, theme and viewport
-matrices run in English, not once per locale. Add one quick smoke test per additional language in
-each configured browser: open a localised page, check a translated heading and `<html lang>`, then
-switch back to English.
+matrices run in English, not once per locale. Each additional language is a row in
+`web/e2e/localization.spec.ts`, which in each configured browser opens a page in it, checks a
+translated heading and `<html lang>`, and switches to another language. The same file covers a first
+visit by the browser's languages, and a catalog that fails or stalls.
+
+The catalogs themselves are unit-tested (`web/src/i18n/locales.test.ts`): the same keys and
+placeholders as English, as many plural forms as the language has, and a count passed wherever a
+plural message is used.
 
 Important UI workflows:
 

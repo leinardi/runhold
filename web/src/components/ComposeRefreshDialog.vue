@@ -38,6 +38,7 @@ import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
 import type { Workload } from '@/api/workloads'
 import { formatDigest } from '@/lib/digest'
+import { joinNames } from '@/lib/punctuation'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import PreflightRow from '@/components/confirm/PreflightRow.vue'
 
@@ -63,7 +64,7 @@ const nodes = computed(() => props.workload?.nodes ?? [])
 const instances = computed(() => (nodes.value.length
   ? t('dialogs.composeRefresh.instancesOnNodes', {
     count: instanceCount.value,
-    nodes: nodes.value.join(', '),
+    nodes: joinNames(nodes.value),
   }, instanceCount.value)
   : t('dialogs.composeRefresh.instances', { count: instanceCount.value }, instanceCount.value)))
 

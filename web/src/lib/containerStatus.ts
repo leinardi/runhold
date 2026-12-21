@@ -20,6 +20,7 @@
 import type { Container } from '@/api/containers'
 import type { Task } from '@/api/tasks'
 import { isTerminalTaskState, toStatus, type Status } from './statusMap'
+import type { Translate } from '@/lib/translate'
 
 export type ContainerStatus =
   | 'running'
@@ -114,7 +115,6 @@ export function taskStatus(task: Pick<Task, 'currentState' | 'desiredState' | 'e
   return 'failed'
 }
 
-type Translate = (key: string, named?: Record<string, unknown>) => string
 
 // A live container is one the Engine is running or restarting (containerstate.Live): only its
 // health verdict is about now. Docker keeps a stopped container's last verdict, which is history.
@@ -141,7 +141,7 @@ export function instanceSummary(
   if (container.oomKilled) return t('workloads.detail.instances.oomKilled')
   if (live && container.healthStatus) return container.healthStatus
   if (!live && container.exitCode != null) return t('workloads.detail.instances.exitCode', { code: container.exitCode })
-  if (container.restartCount > 0) return t('workloads.detail.instances.restarts', { count: container.restartCount })
+  if (container.restartCount > 0) return t('workloads.detail.instances.restarts', { count: container.restartCount }, container.restartCount)
 
   return '—'
 }

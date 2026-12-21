@@ -33,7 +33,7 @@ const CATEGORY_LABEL: Record<(typeof PRUNE_CATEGORIES)[number], string> = {
 export function controllerPruneDetail(result: PruneResult | undefined): string {
   const parts = PRUNE_CATEGORIES.filter(cat => result?.[cat]).map((cat) => {
     const entry = result![cat]!
-    const part = `${CATEGORY_LABEL[cat]}: ${entry.count} (${formatBytes(entry.spaceReclaimed)})`
+    const part = `${CATEGORY_LABEL[cat]}: ${entry.count} (${formatBytes(entry.spaceReclaimed, 'en')})`
     return entry.protectedSkipped ? `${part}, ${entry.protectedSkipped} protected skipped` : part
   })
   return parts.length ? parts.join('; ') : 'nothing to prune'

@@ -36,6 +36,17 @@ Use `@lucide/vue` for icons, with the stroke and sizing rules in
 [`docs/features/ui/visual/iconography.md`](../ui/visual/iconography.md). Use `vue-sonner` for toast
 notifications.
 
+## Languages
+
+The catalogs are JSON files under `web/src/i18n/locales/<tag>/`, compiled at build time. English is
+bundled; every other language is a chunk that `web/src/i18n/localeSwitch.ts` downloads when it is
+used. To add one: write its catalog, list its tag in `SUPPORTED_LOCALES` and its import in
+`CATALOGS`, and add its units, punctuation and first day of the week where they differ. The
+`locales` test then holds it to the English keys, placeholders and the plural forms of the language,
+and `make locale-screenshots LOCALE=<tag>` takes the whole console in it for a review, and reports
+text that is cut off. The rules for the strings are in [Theming and
+internationalisation](../ui/theming-and-i18n.md#internationalisation).
+
 ## Component Strategy
 
 Use small, focused Vue components.

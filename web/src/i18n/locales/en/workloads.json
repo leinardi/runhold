@@ -65,7 +65,7 @@
         "refreshDigest": "Refresh digest",
         "moreActions": "More actions for {name}"
       },
-      "mixedImages": "{count} different images",
+      "mixedImages": "{count} different image | {count} different images",
       "hint": {
         "agentOffline": "Agent offline",
         "inFlight": "Update in progress — wait for completion",
@@ -306,7 +306,7 @@
         "configsSecretsNote": "· name / ID only"
       },
       "instances": {
-        "restarts": "{count} restarts",
+        "restarts": "{count} restart | {count} restarts",
         "oomKilled": "OOM-killed",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
@@ -375,9 +375,9 @@
         "transient": "This run happens in your browser. Closing or reloading this tab stops it where it is — instances already acted on stay as they are.",
         "noRollback": "Nothing is undone if a later instance fails. Completed actions stay completed.",
         "titleAll": {
-          "restart": "Restart {count} instance of {name}? | Restart all {count} instances of {name}?",
-          "stop": "Stop {count} instance of {name}? | Stop all {count} instances of {name}?",
-          "remove": "Remove {count} instance of {name}? | Remove all {count} instances of {name}?"
+          "restart": "Restart all instances of {name}? ({count})",
+          "stop": "Stop all instances of {name}? ({count})",
+          "remove": "Remove all instances of {name}? ({count})"
         },
         "targetsLabel": "Targets, in order",
         "targetsLead": "Targets, in order:"

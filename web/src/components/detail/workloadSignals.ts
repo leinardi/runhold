@@ -20,11 +20,14 @@
 import type { Service } from '@/api/services'
 import type { Task } from '@/api/tasks'
 import { isCurrentTask } from '@/lib/statusMap'
+import { controllerText } from '@/lib/controllerText'
 
 export interface DetailSignal {
   variant: 'danger' | 'warn' | 'info' | 'ok'
   title: string
   body: string
+  /** The controller's own words, when the body says them in another language. */
+  original?: string
   /** The node whose agent is unreachable: the signal leads with its last contact and links to it. */
   node?: string
 }
@@ -90,6 +93,12 @@ function jobCompleted(input: SwarmSignalInput): boolean {
     && current.every((task) => task.currentState === 'complete')
 }
 
+function registryAuth(service: Service, t: Translate): DetailSignal {
+  const { text, original } = controllerText(service.reason, t('workloads.detail.signals.registryAuth.fallback'))
+
+  return { variant: 'danger', title: t('workloads.detail.signals.registryAuth.title'), body: t('workloads.detail.signals.registryAuth.body', { reason: text }), original }
+}
+
 /** The Swarm detail's state banners, in the spec's priority order (workloads.md § Signals). */
 export function swarmSignals(input: SwarmSignalInput, t: Translate): DetailSignal[] {
   const { service } = input
@@ -102,9 +111,7 @@ export function swarmSignals(input: SwarmSignalInput, t: Translate): DetailSigna
       ? { variant: 'info', title: t('workloads.detail.signals.updating.title'), body: t('workloads.detail.signals.updating.body') }
       : null,
     rollback(service, t),
-    service.updateState === 'auth-failed'
-      ? { variant: 'danger', title: t('workloads.detail.signals.registryAuth.title'), body: t('workloads.detail.signals.registryAuth.body', { reason: service.reason ?? t('workloads.detail.signals.registryAuth.fallback') }) }
-      : null,
+    service.updateState === 'auth-failed' ? registryAuth(service, t) : null,
     jobCompleted(input)
       ? { variant: 'info', title: t('workloads.detail.signals.jobCompleted.title'), body: t('workloads.detail.signals.jobCompleted.body') }
       : null,

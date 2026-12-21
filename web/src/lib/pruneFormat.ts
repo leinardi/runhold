@@ -18,23 +18,26 @@
  */
 
 import type { PruneResult, TargetResult } from '@/api/maintenance'
+import { formatFixed, uiLocale } from '@/lib/numberFormat'
+import { joinClauses } from '@/lib/punctuation'
 import type { Translate } from '@/lib/translate'
+import { unitLabels } from '@/lib/units'
 
 const BYTES_UNIT = 1000
-const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB']
 
 // Mirrors internal/maintenance/prune.go formatBytes — decimal (base-1000) units, one decimal
 // place above the base unit, so the UI and the backend-formatted TargetResult.detail strings
-// never disagree on the same number.
-export function formatBytes(bytesCount: number): string {
-  if (bytesCount < BYTES_UNIT) return `${bytesCount} B`
+// never disagree on the same number. Only the decimal mark and the unit are the language's.
+export function formatBytes(bytesCount: number, locale: string = uiLocale()): string {
+  const units = unitLabels(locale).decimal
+  if (bytesCount < BYTES_UNIT) return `${bytesCount} ${units[0]}`
   let value = bytesCount
   let unit = 0
-  while (value >= BYTES_UNIT * BYTES_UNIT && unit < UNITS.length - 1) {
+  while (value >= BYTES_UNIT * BYTES_UNIT && unit < units.length - 2) {
     value /= BYTES_UNIT
     unit++
   }
-  return `${(value / BYTES_UNIT).toFixed(1)} ${UNITS[unit + 1]}`
+  return `${formatFixed(value / BYTES_UNIT, 1, locale)} ${units[unit + 1]}`
 }
 
 export const PRUNE_CATEGORIES = ['containers', 'networks', 'images', 'buildCache', 'volumes'] as const
@@ -85,5 +88,5 @@ export function formatPruneResultDetail(t: Translate, result: PruneResult | unde
     const kept = entry.protectedSkipped
     return kept ? t('maintenance.prune.result.withProtected', { result: part, n: kept }, kept) : part
   })
-  return parts.length ? parts.join('; ') : t('maintenance.prune.result.nothing')
+  return parts.length ? joinClauses(parts) : t('maintenance.prune.result.nothing')
 }

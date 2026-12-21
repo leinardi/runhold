@@ -92,7 +92,7 @@ export function useLogsDisplay(options: { title: MaybeRefOrGetter<string> }) {
   const capLabel = computed(() => (
     lineCap.value === 'all'
       ? t('drawer.logs.capAll')
-      : t('drawer.logs.capLines', { count: lineCap.value })
+      : t('drawer.logs.capLines', { count: lineCap.value }, Number(lineCap.value))
   ))
 
   // True when the engine may hold more history than the selected tail retrieved — nudges the user

@@ -9,7 +9,7 @@
     "loading": "Caricamento…",
     "close": "Chiudi",
     "adminRequired": "Richiesto il ruolo Admin",
-    "roleRefused": "Ruolo admin richiesto: il tuo ruolo non può effettuare questa modifica.",
+    "roleRefused": "Richiesto il ruolo Admin: il tuo ruolo non può effettuare questa modifica.",
     "action": {
       "viewInActivity": "Vedi in Attività",
       "clearSearch": "Cancella ricerca"
@@ -50,6 +50,22 @@
       "days": "{n} g",
       "hoursMinutes": "{h} h {m} min",
       "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "la credenziale di questo agent è già stata revocata",
+      "agentTooOld": "l'agent del servizio è precedente all'aggiornamento del digest fissato; aggiorna l'agent",
+      "agentUnavailable": "agent non connesso",
+      "digestOnlyPinned": "l'immagine è fissata a un digest e non ha un tag mutabile; l'aggiornamento forzato non ha un target",
+      "inUse": "la risorsa è ancora in uso; prima rimuovi o scollega i suoi utilizzatori",
+      "jobLocked": "è già in esecuzione un job di manutenzione in conflitto",
+      "noDispatcher": "questo controller non può inviare azioni",
+      "noPruneJob": "nessun job di prune è configurato, quindi non c'è una policy di prune da applicare",
+      "noRemoteDigest": "registry non raggiungibile; impossibile risolvere il digest remoto — usa il riavvio per un'operazione di solo riavvio",
+      "platformUnknown": "l'engine non ha indicato una sola piattaforma e un solo registry per questo workload, quindi il controllo dell'immagine non può essere collegato a ciò che è in esecuzione",
+      "sessionEnding": "la sessione del terminale si sta già chiudendo",
+      "terminalDisabled": "le sessioni del terminale sono disattivate",
+      "tooManyStreams": "troppi flussi dei log di questo agent sono aperti; chiudine uno e riprova",
+      "tooManyTickets": "troppi ticket non ancora usati; riprova quando quelli in sospeso saranno scaduti"
     }
   }
 }

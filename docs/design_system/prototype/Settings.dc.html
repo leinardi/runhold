@@ -142,6 +142,8 @@ function MaintenanceSourceSection() {
     title: "File-defined configuration"
   }));
 }
+/* Every language by its own name, so an operator finds theirs whatever the console speaks. */
+const LANGUAGES = [["en", "English"], ["cs", "Čeština"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["it", "Italiano"], ["nl", "Nederlands"], ["pl", "Polski"], ["pt-BR", "Português (Brasil)"], ["ru", "Русский"], ["sv", "Svenska"], ["uk", "Українська"], ["zh-CN", "简体中文"]];
 function AppearanceSection({
   theme,
   onTheme,
@@ -162,6 +164,22 @@ function AppearanceSection({
     onChange: onTheme,
     options: [["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]
   })), /*#__PURE__*/React.createElement(SetRow, {
+    label: "Language",
+    help: "The interface language and date and time formatting are saved in this browser."
+  }, /*#__PURE__*/React.createElement("select", {
+    className: "je-input",
+    "aria-label": "Language",
+    defaultValue: "en",
+    style: {
+      flex: "none",
+      width: "200px",
+      maxWidth: "100%"
+    }
+  }, LANGUAGES.map(([tag, name]) => /*#__PURE__*/React.createElement("option", {
+    key: tag,
+    value: tag,
+    lang: tag
+  }, name)))), /*#__PURE__*/React.createElement(SetRow, {
     label: "Reduce motion",
     help: "Skeleton shimmer and transitions degrade to fades; the runtime panel appears instantly. Defaults to your system preference."
   }, /*#__PURE__*/React.createElement(Switch, {

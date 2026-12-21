@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   assign: vi.fn(),
 }))
 
-vi.mock('vue-sonner', () => ({ toast: { error: mocks.toastError } }))
+vi.mock('vue-sonner', () => ({ toast: { error: mocks.toastError, dismiss: vi.fn() } }))
 
 const realLocation = window.location
 
@@ -231,6 +231,71 @@ describe('stale chunks during a navigation', () => {
     expect(mocks.reload).not.toHaveBeenCalled()
     expect(mocks.toastError).toHaveBeenCalled()
     expect(new Set(mocks.toastError.mock.calls.map((call) => (call[1] as { id: string }).id))).toEqual(new Set(['stale-chunk']))
+  })
+})
+
+// Vite reports a catalog that failed to load as it does any chunk, before the language switch that
+// asked for it hears of it. Losing a language costs nobody the page.
+describe('a catalog on its way', () => {
+  const failure = () => new TypeError('Failed to fetch dynamically imported module: /assets/it-old.js')
+
+  function report(page: Awaited<ReturnType<typeof loadPage>>, payload: unknown): Event {
+    const event = Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload })
+    page.onPreloadError(event)
+
+    return event
+  }
+
+  // A page whose Italian catalog fails with error once fail is called.
+  async function loadingItalian(error: unknown) {
+    const page = await loadPage()
+    const { CATALOGS } = await import('@/i18n')
+    const { setLocale } = await import('@/i18n/localeSwitch')
+    let fail = () => {}
+    vi.spyOn(CATALOGS, 'it').mockImplementation(() => new Promise((_resolve, reject) => { fail = () => reject(error) }))
+    const switched = setLocale('it')
+
+    return { page, fail: () => { fail(); return switched } }
+  }
+
+  const aTask = () => new Promise(resolve => setTimeout(resolve))
+
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    for (const mock of Object.values(mocks)) mock.mockReset()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { href: 'http://localhost/workloads', pathname: '/workloads', search: '', hash: '', reload: mocks.reload, assign: mocks.assign },
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
+  })
+
+  it('does not reload the page when it fails, and lets the switch hear of it', async () => {
+    const error = failure()
+    const { page, fail } = await loadingItalian(error)
+
+    const event = report(page, error)
+    await fail()
+    await aTask()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(mocks.reload).not.toHaveBeenCalled()
+  })
+
+  it('still recovers from a page chunk that fails meanwhile', async () => {
+    const error = failure()
+    const { page, fail } = await loadingItalian(error)
+
+    report(page, error)
+    report(page, failure())
+    await fail()
+    await aTask()
+
+    expect(mocks.reload).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -70,7 +70,7 @@ const overflow = computed(() => Math.max(0, allRows.value.length - MAX))
     <span
       v-if="overflow > 0"
       class="speckip faint"
-    >{{ t('detail.overflow', { n: overflow }) }}</span>
+    >{{ t('detail.overflow', { n: overflow }, overflow) }}</span>
   </div>
   <p
     v-else

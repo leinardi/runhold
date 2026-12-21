@@ -26,6 +26,7 @@ import {
   addMonths,
   clampDate,
   daysForWeek,
+  firstDayOfWeek,
   formatDate,
   isoDate,
   isSameDay,
@@ -51,13 +52,11 @@ const props = withDefaults(defineProps<{
   clearable?: boolean
   presentation?: 'popover' | 'inline'
   align?: 'start' | 'end'
-  firstDayOfWeek?: number
   rangeFrom?: Date | null
   rangeTo?: Date | null
 }>(), {
   align: 'start',
   clearable: true,
-  firstDayOfWeek: 0,
   hint: undefined,
   label: undefined,
   max: undefined,
@@ -91,8 +90,8 @@ const minDate = computed(() => toDate(props.min))
 const maxDate = computed(() => toDate(props.max))
 const viewMonth = ref(startOfDay(selected.value ?? new Date()))
 const focusDate = ref(startOfDay(selected.value ?? new Date()))
-const weeks = computed(() => monthGrid(viewMonth.value, props.firstDayOfWeek))
-const weekDays = computed(() => daysForWeek(locale.value, props.firstDayOfWeek))
+const weeks = computed(() => monthGrid(viewMonth.value, firstDayOfWeek(locale.value)))
+const weekDays = computed(() => daysForWeek(locale.value))
 const effectiveState = computed(() => parseError.value ? 'error' : props.state)
 const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.date.placeholder'))
 

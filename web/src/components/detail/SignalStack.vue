@@ -60,6 +60,7 @@ function openNode(hostname: string) {
       :key="i"
       :variant="sig.variant"
       :title="sig.title"
+      :body-title="sig.original"
     >
       <template v-if="sig.node">
         {{ t('workloads.detail.signals.agentOffline.lastContact', { relative: formatRelative(nodeNamed(sig.node)?.lastSeenAt) }) }}

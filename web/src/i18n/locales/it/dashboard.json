@@ -33,7 +33,7 @@
           "name": "{name} · Anteprima del prune disponibile",
           "description": "Controlla i target configurati e le risorse protette prima di eseguire il prune.",
           "reclaimable": "≈ {size} recuperabili su {count} nodo | ≈ {size} recuperabili su {count} nodi",
-          "action": "Anteprima ed esegui prune"
+          "action": "Anteprima ed esecuzione"
         },
         "digestUpdate": {
           "name": "{name} · Aggiornamento del digest disponibile",

@@ -27,7 +27,7 @@
       "roleFacetAll": "Tutti i ruoli",
       "sort": {
         "ariaLabel": "Ordina i nodi",
-        "attention": "Prima quelli da verificare",
+        "attention": "Prima da controllare",
         "name": "Nome A–Z",
         "disk": "Disco usato decrescente",
         "reclaim": "Recuperabile decrescente",
@@ -41,7 +41,7 @@
       "disk": "Disco",
       "diskUnknown": "sconosciuto",
       "diskUsedPercent": "{percent}% usato",
-      "diskOfflineStale": "agent offline · non aggiornato",
+      "diskOfflineStale": "agent offline · obsoleto",
       "diskReclaimable": "recuperabile",
       "diskPressure": {
         "warn": "pressione",
@@ -96,19 +96,21 @@
         "capacity": "Capacità",
         "vcpu": "{n} vCPU",
         "ram": "{total} di RAM",
-        "diskReclaimable": "Disco recuperabile · intero motore",
-        "diskReclaimableHint": "Su tutto il motore, come lo conta docker system df: non è la stima dell'anteprima di prune, che conta solo ciò che la policy di prune di questo nodo rimuoverebbe",
+        "diskReclaimable": "Disco recuperabile · intero engine",
+        "diskReclaimableHint": "Su tutto l'engine, come lo conta docker system df: non è la stima dell'anteprima di prune, che conta solo ciò che la policy di prune di questo nodo rimuoverebbe",
         "lastSeen": "visto l'ultima volta {relative}",
         "diskPending": "nessuna lettura ancora ricevuta",
         "diskUsed": "{used} di {total} usati",
-        "diskUnknown": "sconosciuto · non aggiornato",
+        "diskUnknown": "sconosciuto · obsoleto",
         "availability": "disponibilità {value}"
       },
       "card": {
         "workloadsOnNode": "Workload su questo nodo",
-        "workloadCount": "{n} workload · {containers} container",
+        "workloadCount": "{n} workload | {n} workload",
         "prunePreview": "Anteprima del prune",
-        "recentNodeEvents": "Eventi recenti del nodo"
+        "recentNodeEvents": "Eventi recenti del nodo",
+        "containerCount": "{n} container | {n} container",
+        "containerCountUnknown": "— container"
       },
       "tableHeaders": {
         "workload": "Workload",

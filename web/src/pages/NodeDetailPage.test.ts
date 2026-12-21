@@ -677,7 +677,7 @@ describe('NodeDetailPage navigation and capacity', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('1 workloads · 5 containers')
+    expect(wrapper.text()).toContain('1 workload · 5 containers')
   })
 
   it('opens a workload from its row by click, Enter and Space', async () => {

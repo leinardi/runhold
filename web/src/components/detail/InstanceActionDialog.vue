@@ -30,6 +30,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RotateCw, Square, Trash2 } from '@lucide/vue'
 import type { InstanceTarget } from '@/lib/instanceRun'
+import { joinNames, joinSentences } from '@/lib/punctuation'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import PreflightRow from '@/components/confirm/PreflightRow.vue'
 import type { ConfirmBlock, ConfirmStep } from '@/components/confirm/types'
@@ -71,7 +72,7 @@ const action = computed(() => props.request?.action ?? 'restart')
 const isAll = computed(() => props.request?.scope === 'all')
 const subject = computed(() => props.request?.subject ?? '')
 const count = computed(() => props.request?.targets.length ?? 0)
-const names = computed(() => (props.request?.targets ?? []).map((target) => target.name).join(', '))
+const names = computed(() => joinNames((props.request?.targets ?? []).map((target) => target.name)))
 
 const icon = computed(() => {
   if (action.value === 'restart') return RotateCw
@@ -84,13 +85,13 @@ const icon = computed(() => {
 const title = computed(() => {
   if (isAll.value) {
     if (action.value === 'restart') {
-      return t('workloads.instances.confirm.titleAll.restart', { count: count.value, name: subject.value }, count.value)
+      return t('workloads.instances.confirm.titleAll.restart', { count: count.value, name: subject.value })
     }
     if (action.value === 'stop') {
-      return t('workloads.instances.confirm.titleAll.stop', { count: count.value, name: subject.value }, count.value)
+      return t('workloads.instances.confirm.titleAll.stop', { count: count.value, name: subject.value })
     }
 
-    return t('workloads.instances.confirm.titleAll.remove', { count: count.value, name: subject.value }, count.value)
+    return t('workloads.instances.confirm.titleAll.remove', { count: count.value, name: subject.value })
   }
   if (action.value === 'restart') return t('containers.dialog.restart.title', { name: subject.value })
   if (action.value === 'stop') return t('containers.dialog.stop.title', { name: subject.value })
@@ -101,7 +102,7 @@ const title = computed(() => {
 // A standalone container is its own workload, so there are no other instances to leave untouched,
 // and its restart reads as the container's own confirmation does (QA-100).
 const description = computed(() => {
-  if (isAll.value) return t('workloads.instances.confirm.description', { count: count.value })
+  if (isAll.value) return t('workloads.instances.confirm.description')
   if (props.isCompose) return t('workloads.instances.confirm.descriptionOne')
 
   return action.value === 'restart'
@@ -132,7 +133,7 @@ const runFacts = computed(() => (isAll.value
   ? [t('workloads.instances.confirm.sequential'), t('workloads.instances.confirm.noRollback')]
   : []))
 
-const willHappen = computed(() => [outcome.value, ...runFacts.value].filter((line) => !!line).join(' '))
+const willHappen = computed(() => joinSentences([outcome.value, ...runFacts.value]))
 
 // A restart has no preflight, so its account is a step list instead.
 const steps = computed<ConfirmStep[] | null>(() => {

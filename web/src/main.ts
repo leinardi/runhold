@@ -22,6 +22,7 @@ import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from './App.vue'
 import { router } from './router'
 import { i18n } from './i18n'
+import { initLocale } from './i18n/localeSwitch'
 import { ApiError } from './api/errors'
 import { onPreloadError } from './lib/chunkRecovery'
 import './styles/main.css'
@@ -48,4 +49,9 @@ app.use(VueQueryPlugin, {
   },
 })
 app.use(i18n)
-app.mount('#app')
+
+void initLocale().then((showFailure) => {
+  app.mount('#app')
+  // Its toast needs the mounted page to show in.
+  showFailure?.()
+})

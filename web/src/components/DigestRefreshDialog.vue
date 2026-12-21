@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
 import type { Service } from '@/api/services'
 import { formatDigest } from '@/lib/digest'
+import { joinNames } from '@/lib/punctuation'
 import ConfirmDialog from '@/components/confirm/ConfirmDialog.vue'
 import type { PreflightRows } from '@/components/confirm/types'
 
@@ -61,7 +62,7 @@ const resolvedDigest = computed(() => props.service?.remoteDigest)
 const digestsMatch = computed(() => resolvedCached.value && !!props.service?.imageDigest
   && props.service.imageDigest === resolvedDigest.value)
 const usedBy = computed(() => props.nodeNames.length
-  ? t('dialogs.digestRefresh.taskCountOnNodes', { count: taskCount.value, nodes: props.nodeNames.join(', ') }, taskCount.value)
+  ? t('dialogs.digestRefresh.taskCountOnNodes', { count: taskCount.value, nodes: joinNames(props.nodeNames) }, taskCount.value)
   : t('dialogs.digestRefresh.taskCount', { count: taskCount.value }, taskCount.value))
 const protectedLabels = computed(() => props.service?.stackName ? 'com.docker.stack.namespace' : '—')
 // The policy a forced run overrides has its own row: it is not a label (QA-195).

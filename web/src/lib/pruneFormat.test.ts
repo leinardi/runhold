@@ -20,7 +20,8 @@
 import { describe, it, expect } from 'vitest'
 import { formatBytes, aggregatePruneResult, formatPruneResultDetail } from './pruneFormat'
 import type { TargetResult } from '@/api/maintenance'
-import { appT, inLocale } from '@/test/i18n'
+import { appT } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 
 describe('formatBytes', () => {
   it('renders sub-1000 counts as bytes', () => {

@@ -60,6 +60,7 @@ node scripts/design-import.mjs --check  # the design snapshot and the app's toke
 make lab-up                # deploy the lab scenarios on the local engine (lab-down removes them)
 make lab-run               # the dev stack on the lab
 make lab-docker-run        # the same in containers; DOCKER_RUN_{CONTROLLER,AGENT}_IMAGE
+make locale-screenshots    # the console in one language (LOCALE=it), to review its translation
 make build                 # production: web-build, then dist/controller and dist/agent
 make demo-parity           # prototype vs Vue demo (on demand; MATRIX=full, SCENARIO=)
 ```
@@ -129,6 +130,10 @@ See [`docs/internal/release.md`](docs/internal/release.md).
   foundations](docs/design_system/README.md#visual-foundations) and the prototype's board before a
   UI change. A production file stays under ESLint's 400-line `max-lines`. Tests never re-declare
   a query-key factory in a mock.
+- **Translations ship with the string.** A new or changed UI string is translated into every
+  language in `SUPPORTED_LOCALES` in the same pull request, checked where it is shown
+  (`make locale-screenshots LOCALE=`), by the rules in
+  [`theming-and-i18n.md`](docs/features/ui/theming-and-i18n.md#internationalisation).
 - **The port's record.** [`docs/internal/history/rust-port.md`](docs/internal/history/rust-port.md)
   records the Go-to-Rust port (done 2026-11-27): the findings and the decisions. The intended
   differences from Go are numbered in

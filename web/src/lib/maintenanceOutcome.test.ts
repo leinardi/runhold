@@ -19,7 +19,8 @@
 
 import { describe, expect, it } from 'vitest'
 import type { JobTargetNode, MaintenanceRun } from '@/api/maintenance'
-import { appT, inLocale } from '@/test/i18n'
+import { appT } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 import {
   allTargetNodesUnreachable,
   runCountsLine,

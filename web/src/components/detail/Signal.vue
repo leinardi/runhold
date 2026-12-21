@@ -24,6 +24,8 @@ import { AlertCircle, Info, CheckCircle } from '@lucide/vue'
 const props = defineProps<{
   variant: 'danger' | 'warn' | 'info' | 'ok'
   title: string
+  /** The body's hover: the controller's own words, when the body says them in another language. */
+  bodyTitle?: string
   icon?: Component
 }>()
 
@@ -55,6 +57,7 @@ const resolvedIcon = computed(() => {
       <div
         v-if="$slots.default"
         class="sb"
+        :title="bodyTitle"
       >
         <slot />
       </div>

@@ -23,6 +23,9 @@ import { useI18n } from 'vue-i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
 import { useLocale } from '@/composables/useLocale'
+import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SUPPORTED_LOCALES } from '@/i18n'
+import { languageName } from '@/lib/languageName'
 
 // The reduced-motion preference is owned by the page, which follows the OS setting for as long as
 // Settings is open whichever section is showing; this section only shows and toggles it.
@@ -33,6 +36,11 @@ const { t } = useI18n()
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
 const { locale, setLocale } = useLocale()
+
+function choose(value: unknown) {
+  const tag = SUPPORTED_LOCALES.find(supported => supported === value)
+  if (tag) void setLocale(tag)
+}
 </script>
 
 <template>
@@ -102,32 +110,31 @@ const { locale, setLocale } = useLocale()
           {{ t('settings.appearance.language.help') }}
         </div>
       </div>
-      <div
-        class="seg"
-        role="radiogroup"
-        :aria-label="t('settings.appearance.language.label')"
+      <!-- Every language by its own name, so an operator finds theirs whatever this one is. Choosing
+           the one that shows still answers: it stores a detected language, and tries one that failed
+           to load again. -->
+      <SelectRoot
+        :model-value="locale"
+        @update:model-value="choose"
       >
-        <button
-          role="radio"
-          lang="en"
-          :aria-checked="locale === 'en'"
-          class="seg-btn"
-          :class="{ on: locale === 'en' }"
-          @click="setLocale('en')"
+        <SelectTrigger
+          class="lang-trigger"
+          :aria-label="t('settings.appearance.language.label')"
         >
-          {{ t('settings.appearance.language.english') }}
-        </button>
-        <button
-          role="radio"
-          lang="it"
-          :aria-checked="locale === 'it'"
-          class="seg-btn"
-          :class="{ on: locale === 'it' }"
-          @click="setLocale('it')"
-        >
-          {{ t('settings.appearance.language.italian') }}
-        </button>
-      </div>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem
+            v-for="tag in SUPPORTED_LOCALES"
+            :key="tag"
+            :value="tag"
+            :lang="tag"
+            class="lang-item"
+          >
+            {{ languageName(tag) }}
+          </SelectItem>
+        </SelectContent>
+      </SelectRoot>
     </div>
 
     <!-- Reduce motion -->
@@ -227,6 +234,18 @@ const { locale, setLocale } = useLocale()
   color: var(--primary);
 }
 
+.lang-trigger {
+  width: 200px;
+  height: 32px;
+  flex: none;
+  padding: 0 var(--space-2-5);
+  border-color: var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
 .switch {
   width: 42px;
   height: 24px;
@@ -265,8 +284,19 @@ const { locale, setLocale } = useLocale()
 /* Phone tap targets: 44 px, the viewports.md minimum. The switch keeps its look; an invisible box
    centred on it takes the taps around it. */
 @media (max-width: 768px) {
-  .seg-btn {
+  .seg-btn,
+  .lang-trigger,
+  .lang-item {
     min-height: 44px;
+  }
+
+  .seg {
+    width: 100%;
+  }
+
+  .seg-btn {
+    flex: 1;
+    justify-content: center;
   }
 
   .switch::before {

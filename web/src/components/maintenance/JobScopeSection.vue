@@ -29,6 +29,7 @@ import { useRouter } from 'vue-router'
 import { Crosshair, WifiOff } from '@lucide/vue'
 import type { Job, JobTargetNode } from '@/api/maintenance'
 import { unreachableTargetNodes } from '@/lib/maintenanceOutcome'
+import { joinNames, joinSentences } from '@/lib/punctuation'
 import Section from '@/components/detail/Section.vue'
 import KV from '@/components/detail/KV.vue'
 
@@ -46,10 +47,11 @@ function pairs(labels: Record<string, string>): string {
 // A selector as the config states it: what it takes, narrowed by the labels it requires and the
 // ones it refuses.
 function selectorText(base: string, selector: Pick<LabelSelector, 'includeLabels' | 'excludeLabels'>): string {
-  let text = base
-  if (Object.keys(selector.includeLabels).length) text += ` ${t('maintenance.detail.scope.where', { labels: pairs(selector.includeLabels) })}`
-  if (Object.keys(selector.excludeLabels).length) text += ` ${t('maintenance.detail.scope.except', { labels: pairs(selector.excludeLabels) })}`
-  return text
+  return joinSentences([
+    base,
+    Object.keys(selector.includeLabels).length ? t('maintenance.detail.scope.where', { labels: pairs(selector.includeLabels) }) : null,
+    Object.keys(selector.excludeLabels).length ? t('maintenance.detail.scope.except', { labels: pairs(selector.excludeLabels) }) : null,
+  ])
 }
 
 function unfiltered(selector: LabelSelector | undefined): boolean {
@@ -59,7 +61,7 @@ function unfiltered(selector: LabelSelector | undefined): boolean {
 const scopeText = computed(() => {
   const { swarmServices, composeContainers, nodes } = props.job.scope
   if (props.job.type === 'prune' && nodes) {
-    return selectorText(nodes.all ? t('maintenance.detail.scope.allNodes') : nodes.nodeIds.join(', '), nodes)
+    return selectorText(nodes.all ? t('maintenance.detail.scope.allNodes') : joinNames(nodes.nodeIds), nodes)
   }
   if (props.job.type === 'scan' || (unfiltered(swarmServices) && unfiltered(composeContainers))) {
     return t('maintenance.detail.scope.allWorkloads')

@@ -33,6 +33,8 @@ import { useConnectionState } from '@/composables/useConnectionState'
 import { controllerStatus } from '@/composables/useControllerProbe'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 import RetryCountdown from './RetryCountdown.vue'
+import { joinNames } from '@/lib/punctuation'
+import { formatFixed } from '@/lib/numberFormat'
 
 defineProps<{
   // The freshness the refresh button already shows. Passed in rather than recomputed so the two
@@ -67,7 +69,7 @@ const dbLabel = computed(() => {
   }
   if (db.latencyMs === undefined) return t('shell.topbar.status.dbOk')
 
-  return t('shell.topbar.status.dbOkLatency', { ms: db.latencyMs.toFixed(1) })
+  return t('shell.topbar.status.dbOkLatency', { ms: formatFixed(db.latencyMs, 1) })
 })
 
 // Uptime in the largest unit that still says something: seconds for a controller that just came
@@ -98,7 +100,7 @@ const sinkLabel = computed(() => {
   }
 
   return t('shell.topbar.status.sinksFailing', {
-    targets: failingSinks.value.map(sink => sink.type).join(', '),
+    targets: joinNames(failingSinks.value.map(sink => sink.type)),
   })
 })
 
@@ -211,7 +213,7 @@ const lastScan = useRelativeTime(() => {
           v-if="agents.revoked > 0"
           class="ctrl-pop__line ctrl-pop__muted"
         >
-          {{ t('shell.topbar.status.agentsRevoked', { n: agents.revoked }) }}
+          {{ t('shell.topbar.status.agentsRevoked', { n: agents.revoked }, agents.revoked) }}
         </p>
       </template>
       <p

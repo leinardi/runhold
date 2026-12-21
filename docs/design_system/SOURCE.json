@@ -1,7 +1,7 @@
 {
   "prototype": "https://claude.ai/artifact/Wwk3FcwA5WjtzPDWJUCnz3",
   "designSystem": "https://claude.ai/artifact/YGTtf3pb1p3iLnYzy5fHhu",
-  "retrieved": "2026-12-05",
+  "retrieved": "2026-12-20",
   "runtime": {
     "path": "artifact-type/dc-runtime.js",
     "sha256": "cf1dbaed3276bcb38bb24532d3c615875cb1859edf9c4a63534d60e6795513f3"
@@ -2136,7 +2136,7 @@
       "artifact": "prototype",
       "path": "project/Settings.dc.html",
       "dest": "docs/design_system/prototype/Settings.dc.html",
-      "sha256": "be229fd7b9d78e3ca973639a1b3f83c5e820e21a747db76ee8839e05cc7c9bb5"
+      "sha256": "1bb1f72700932b32883feb1f4dcd26f6a3df42802514a12fb33f267c8dd355c3"
     },
     {
       "artifact": "prototype",

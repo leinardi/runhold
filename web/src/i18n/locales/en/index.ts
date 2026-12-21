@@ -35,7 +35,7 @@ import shell from './shell.json'
 import toast from './toast.json'
 import workloads from './workloads.json'
 
-export const enMessages = {
+export default {
   ...activity,
   ...badges,
   ...common,

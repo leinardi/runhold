@@ -291,10 +291,13 @@ horizontally wrapping row of buttons.
 ### Appearance
 
 The Appearance section renders `.set-row` rows. Each row has a label + help text on the left and a
-control on the right:
+control on the right. On a phone a control too wide to sit beside its label goes below it:
 
 - **Theme** — segmented button group: System / Light / Dark. See [Theming and
   i18n](theming-and-i18n.md#dark-mode).
+- **Language** — a select listing every shipped language by its own name, whatever the console's
+  language is. Choosing the one already shown stores it, and tries again one that failed to load.
+  See [Theming and i18n — Internationalisation](theming-and-i18n.md#internationalisation).
 - **Reduce motion** — toggle switch, starting from the operating system's preference. A choice
   made here is stored in the browser and read back, so it holds when Settings is opened again
   (see [Theming and i18n — Reduced motion](theming-and-i18n.md#reduced-motion) and [Accessibility

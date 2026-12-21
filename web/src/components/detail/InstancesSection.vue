@@ -40,6 +40,7 @@ import { deleteContainer, restartContainer, stopContainer } from '@/api/mutation
 import { errorMessage } from '@/api/client'
 import { containerStatus, instanceSummary } from '@/lib/containerStatus'
 import { formatDigest } from '@/lib/digest'
+import { joinClauses, joinNames } from '@/lib/punctuation'
 import {
   blockingReasons,
   type InstanceOutcome,
@@ -204,7 +205,7 @@ const pendingBlockers = computed(() =>
 
 const dialogBlockedReason = computed(() =>
   pendingBlockers.value.length
-    ? pendingBlockers.value.join('; ')
+    ? joinClauses(pendingBlockers.value)
     : null,
 )
 
@@ -571,8 +572,8 @@ const busy = computed(() => run.running.value)
         class="runreport__drift"
       >
         {{ t('workloads.instances.drift', {
-          added: run.drift.value.added.join(', ') || '—',
-          removed: run.drift.value.removed.join(', ') || '—',
+          added: joinNames(run.drift.value.added) || '—',
+          removed: joinNames(run.drift.value.removed) || '—',
         }) }}
       </p>
     </div>

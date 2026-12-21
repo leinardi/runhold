@@ -67,6 +67,7 @@ import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import { swarmSignals } from './workloadSignals'
 import { isRolloutMoving } from '@/lib/workloadStatus'
 import { placementReplicasLabel } from '@/lib/workloadReplicas'
+import { joinSentences } from '@/lib/punctuation'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 
 const props = defineProps<{
@@ -172,7 +173,7 @@ const statsNote = computed(() => {
     notes.push(t('workloads.detail.stats.unconfirmed', { count: stats.unconfirmed }, stats.unconfirmed))
   }
 
-  return notes.length > 0 ? notes.join(' ') : null
+  return notes.length > 0 ? joinSentences(notes) : null
 })
 
 // TanStack keeps the last successful sample in cache when a background poll fails, so cpuText and

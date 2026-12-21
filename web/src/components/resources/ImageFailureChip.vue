@@ -26,19 +26,16 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Image } from '@/api/images'
+import { failureClassLabel } from '@/lib/registryFailure'
 
 const props = defineProps<{
   failureClass: NonNullable<Image['failureClass']>
   detail?: Image['failureDetail']
 }>()
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 
-const label = computed(() => {
-  const key = `resources.images.failure.${props.failureClass}`
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return te(key) ? t(key) : props.failureClass
-})
+const label = computed(() => failureClassLabel(t, props.failureClass))
 </script>
 
 <template>

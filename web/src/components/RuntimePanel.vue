@@ -150,7 +150,9 @@ const logsStreamHeader = computed(() => {
 })
 
 const logsTruncatedNote = computed(() => (
-  isNodeTarget.value ? t('drawer.logs.agentTruncatedNote', { count: logsLineCap.value }) : t('drawer.logs.truncatedNote', { count: logsLineCap.value })
+  isNodeTarget.value
+    ? t('drawer.logs.agentTruncatedNote', { count: logsLineCap.value }, Number(logsLineCap.value))
+    : t('drawer.logs.truncatedNote', { count: logsLineCap.value }, Number(logsLineCap.value))
 ))
 
 const isNodeTarget = computed(() => targetType.value === 'node')

@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { coarseUptime, compactDuration, elapsedClock, spacedDuration } from './duration'
-import { inLocale } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 
 // Every row is what the four formatters printed before they were collected here, taken from the
 // implementations this module replaces. The point of the table is that the four columns disagree:

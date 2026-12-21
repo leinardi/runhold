@@ -36,6 +36,7 @@ import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useSession } from '@/composables/useSession'
 import { formatUtcDate } from '@/composables/useTimeFormat'
 import type { SortDir } from '@/lib/sortRows'
+import { joinNames } from '@/lib/punctuation'
 import type { RemovableKind, RemovableRow } from '@/pages/resources/kinds'
 
 defineProps<{
@@ -79,10 +80,10 @@ function removeBlockedReason(row: RemovableRow): string {
   if (row.safeToRemove === 'in-use') {
     const names = row.usedBy.map((consumer) => consumer.name || consumer.id)
     if (names.length) {
-      const shown = names.slice(0, NAMED_CONSUMERS).join(', ')
+      const shown = joinNames(names.slice(0, NAMED_CONSUMERS))
       const rest = names.length - NAMED_CONSUMERS
       return t('resources.action.removeBlockedInUseNamed', {
-        names: rest > 0 ? t('resources.consumers.andMore', { names: shown, count: rest }) : shown,
+        names: rest > 0 ? t('resources.consumers.andMore', { names: shown, count: rest }, rest) : shown,
       })
     }
     return t('resources.action.removeBlockedInUse')

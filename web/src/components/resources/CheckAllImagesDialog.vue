@@ -55,7 +55,7 @@ async function confirm() {
     },
     success: () => {
       const counts = summary ? sweepCounts(summary) : { images: 0, updates: 0, failed: 0 }
-      return t('toast.images.checkAllDone', { checked: counts.images, updates: counts.updates, failed: counts.failed })
+      return t('toast.images.checkAllDone', { checked: counts.images, updates: counts.updates, failed: counts.failed }, counts.images)
     },
     // The update badges on the images, the services and the workload cards all read the result.
     invalidate: () => [imageKeys.all, serviceKeys.all, workloadKeys.all],

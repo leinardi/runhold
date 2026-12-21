@@ -104,8 +104,8 @@
       "computing": "Computing preview…",
       "error": "Failed to compute dry-run preview.",
       "blast": "Would refresh {would} of {scanned} scanned services",
-      "skipped": "{n} skipped: {reasons}",
-      "skippedNoReasons": "{n} skipped",
+      "skipped": "{n} skipped: {reasons} | {n} skipped: {reasons}",
+      "skippedNoReasons": "{n} skipped | {n} skipped",
       "noReason": "no reason given",
       "noteNoMutation": "Nothing is mutated by a dry run — it evaluates the same policy gates a real run would use.",
       "noteNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched.",
@@ -262,26 +262,22 @@
         "volumes": "Volumes",
         "buildCache": "Build cache",
         "excluded": "Excluded by policy",
-        "protectedSkipped": "{n} protected skipped",
+        "protectedSkipped": "{n} protected skipped | {n} protected skipped",
         "atLeast": "≥ {size}"
       },
       "blast": {
-        "label": {
-          "containers": "stopped containers",
-          "networks": "unused networks",
-          "images": "unused images",
-          "danglingImages": "dangling images",
-          "buildCache": "build cache",
-          "volumes": "unused volumes"
-        },
         "buildCache": "at least {size} of build cache",
-        "category": "{count} {label}",
         "wouldDelete": "Would delete {parts}",
         "acrossNodes": "{headline} across {nodes}",
         "reclaimable": "{headline} · at least {size} reclaimable",
         "skipped": "{headline} · {nodes} skipped: agent offline",
         "nothingAnywhere": "Nothing to prune on any targeted node.",
-        "nothingButSkipped": "Nothing to prune · {nodes} skipped: agent offline"
+        "nothingButSkipped": "Nothing to prune · {nodes} skipped: agent offline",
+        "containers": "{count} stopped container | {count} stopped containers",
+        "networks": "{count} unused network | {count} unused networks",
+        "images": "{count} unused image | {count} unused images",
+        "danglingImages": "{count} dangling image | {count} dangling images",
+        "volumes": "{count} unused volume | {count} unused volumes"
       },
       "policy": {
         "note": "Policy: only objects {age} · {volumes} · {images}",
@@ -298,7 +294,7 @@
         "images": "images: {count} ({size})",
         "buildCache": "build cache: {count} ({size})",
         "volumes": "volumes: {count} ({size})",
-        "withProtected": "{result}, {n} protected skipped",
+        "withProtected": "{result}, {n} protected skipped | {result}, {n} protected skipped",
         "nothing": "nothing to prune"
       }
     },
@@ -308,18 +304,18 @@
       "manual": "Manual · {actor}"
     },
     "counts": {
-      "checked": "{n} checked",
-      "refreshed": "{n} refreshed",
-      "wouldRefresh": "{n} would refresh",
-      "pruned": "{n} pruned",
-      "wouldPrune": "{n} would prune",
-      "skipped": "{n} skipped",
-      "failed": "{n} failed"
+      "checked": "{n} checked | {n} checked",
+      "refreshed": "{n} refreshed | {n} refreshed",
+      "wouldRefresh": "{n} would refresh | {n} would refresh",
+      "pruned": "{n} pruned | {n} pruned",
+      "wouldPrune": "{n} would prune | {n} would prune",
+      "skipped": "{n} skipped | {n} skipped",
+      "failed": "{n} failed | {n} failed"
     },
     "schedule": {
       "daily": "Daily · {time}",
       "everyMinutes": "Every {n} minute | Every {n} minutes",
-      "everyHours": "Every {n}h",
+      "everyHours": "Every {n}h | Every {n}h",
       "weekly": "Weekly · {day} {time}"
     }
   }

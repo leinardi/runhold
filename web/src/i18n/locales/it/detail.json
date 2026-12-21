@@ -44,7 +44,7 @@
       "noLabels": "Nessuna etichetta.",
       "noEnv": "Nessuna variabile d'ambiente."
     },
-    "overflow": "+{n} altri",
+    "overflow": "+{n} altro | +{n} altri",
     "activity": {
       "lastAction": "Ultima azione",
       "noneRecorded": "Nessuna azione di Runhold registrata."

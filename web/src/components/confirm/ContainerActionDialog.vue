@@ -32,6 +32,7 @@ import { formatRelative } from '@/composables/useTimeFormat'
 import { ownerType } from '@/components/detail/ownerType'
 import ConfirmDialog from './ConfirmDialog.vue'
 import type { ConfirmBlock, PreflightRows } from './types'
+import { joinNames } from '@/lib/punctuation'
 
 export type ContainerAction = 'restart' | 'stop' | 'remove'
 
@@ -181,7 +182,7 @@ const preflight = computed<PreflightRows | null>(() => {
 
   return {
     usedBy: usedBy.value,
-    protectedLabels: labels.length ? labels.join(', ') : '—',
+    protectedLabels: labels.length ? joinNames(labels) : '—',
     lastSeen: lastSeen.value,
     willHappen: willHappen.value,
   }

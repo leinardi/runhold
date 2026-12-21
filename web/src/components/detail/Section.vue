@@ -57,4 +57,11 @@ withDefaults(defineProps<{
 .card-h .right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .card-b { padding: var(--space-4); }
 .card-b--nopad { padding: 0; }
+
+/* An update badge is one line whatever its words: beside a title it leaves no room for, on a phone, it
+   goes below it rather than out of the card. The title gives way first. */
+@media (max-width: 768px) {
+  .card-h:has(.update-badge) { flex-wrap: wrap; }
+  .card-h:has(.update-badge) .t { flex: 1 1 min-content; max-width: max-content; }
+}
 </style>

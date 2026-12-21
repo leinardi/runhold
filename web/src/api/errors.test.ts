@@ -19,6 +19,7 @@
 
 
 import { describe, expect, it } from 'vitest'
+import { inLocale } from '@/test/inLocale'
 import { ApiError, errorMessage } from './errors'
 
 describe('errorMessage', () => {
@@ -35,5 +36,19 @@ describe('errorMessage', () => {
     expect(errorMessage(new ApiError(403, 'csrf_header_required', 'missing header'), 'x')).toBe('missing header')
     expect(errorMessage(new Error('boom'), 'x')).toBe('boom')
     expect(errorMessage(undefined, 'fallback')).toBe('fallback')
+  })
+
+  it('words a code that says it all in the UI language, and changes no English', () => {
+    const inUse = new ApiError(409, 'in_use', 'the resource is still in use; remove or detach its consumers first')
+
+    expect(errorMessage(inUse, 'x')).toBe(inUse.message)
+    expect(inLocale('it', () => errorMessage(inUse, 'x'))).toBe('la risorsa è ancora in uso; prima rimuovi o scollega i suoi utilizzatori')
+  })
+
+  // The message names the operation holding the target, which no code carries.
+  it('keeps the controller text of a code whose message says more', () => {
+    const busy = new ApiError(409, 'target_busy', 'target already has an action in flight: operation op-1')
+
+    expect(inLocale('it', () => errorMessage(busy, 'x'))).toBe(busy.message)
   })
 })
