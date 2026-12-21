@@ -18,6 +18,7 @@
  */
 
 import type { PruneResult, TargetResult } from '@/api/maintenance'
+import type { Translate } from '@/lib/translate'
 
 const BYTES_UNIT = 1000
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB']
@@ -63,25 +64,26 @@ export function totalReclaimed(result: PruneResult): number {
   return PRUNE_CATEGORIES.reduce((sum, cat) => sum + (result[cat]?.spaceReclaimed ?? 0), 0)
 }
 
-// The backend's own short labels, not UI copy: formatPruneResultDetail below reproduces a string
-// the controller writes, so it is in the controller's words and is deliberately not translated.
-const SHORT_CATEGORY_LABEL: Record<(typeof PRUNE_CATEGORIES)[number], string> = {
-  containers: 'containers',
-  networks: 'networks',
-  images: 'images',
-  buildCache: 'build cache',
-  volumes: 'volumes',
+// One category of a prune outcome: what it counted and what that frees. A key per category, since
+// each message names its own.
+function categoryResult(t: Translate, cat: (typeof PRUNE_CATEGORIES)[number], count: number, size: string): string {
+  switch (cat) {
+    case 'containers': return t('maintenance.prune.result.containers', { count, size })
+    case 'networks': return t('maintenance.prune.result.networks', { count, size })
+    case 'images': return t('maintenance.prune.result.images', { count, size })
+    case 'buildCache': return t('maintenance.prune.result.buildCache', { count, size })
+    case 'volumes': return t('maintenance.prune.result.volumes', { count, size })
+  }
 }
 
-// Mirrors internal/maintenance/prune.go formatPruneDetail — the human-readable per-category
-// summary carried on TargetResult.detail. Used by demo mode, where fixture data provides the
-// structured PruneResult but not always its own pre-authored detail string.
-export function formatPruneResultDetail(result: PruneResult | undefined): string {
+// The per-category summary of a prune outcome, worded from its numbers in the UI's language. The
+// controller's own sentence for the same numbers is TargetResult.detail, which is English.
+export function formatPruneResultDetail(t: Translate, result: PruneResult | undefined): string {
   const parts = PRUNE_CATEGORIES.filter(cat => result?.[cat]).map((cat) => {
     const entry = result![cat]!
-    let part = `${SHORT_CATEGORY_LABEL[cat]}: ${entry.count} (${formatBytes(entry.spaceReclaimed)})`
-    if (entry.protectedSkipped) part += `, ${entry.protectedSkipped} protected skipped`
-    return part
+    const part = categoryResult(t, cat, entry.count, formatBytes(entry.spaceReclaimed))
+    const kept = entry.protectedSkipped
+    return kept ? t('maintenance.prune.result.withProtected', { result: part, n: kept }, kept) : part
   })
-  return parts.length ? parts.join('; ') : 'nothing to prune'
+  return parts.length ? parts.join('; ') : t('maintenance.prune.result.nothing')
 }

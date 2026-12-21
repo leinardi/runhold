@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock, X } from '@lucide/vue'
 import { formatTime, normalizeTime, parseTime, type TimeValue } from '@/lib/pickers'
@@ -57,9 +57,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: TimeValue | null]
   change: [value: TimeValue | null, formatted: string]
+  /** Whether the field shows typed text it refused, which the value does not reflect. */
+  invalid: [value: boolean]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const inputId = useId()
 const popoverId = useId()
 
@@ -86,10 +88,13 @@ const selectedPeriod = computed(() => (selected.value?.h ?? 0) >= 12 ? 'PM' : 'A
 const { text, parseError, show, parseTyped } = useParsedInput({
   source: () => selected.value,
   format: (value) => formatTime(value, props.format, props.showSeconds),
+  same: (a, b) => a === b || (a !== null && b !== null && a.h === b.h && a.m === b.m && (a.s ?? 0) === (b.s ?? 0)),
   parse: parseTime,
+  locale: () => locale.value,
   onEmpty: () => commit(null),
   onParsed: (parsed) => commit({ h: parsed.h, m: parsed.m, s: props.showSeconds ? parsed.s ?? 0 : 0 }),
 })
+watch(parseError, (value) => emit('invalid', value))
 
 const { returnFocus } = usePickerPopover({
   open,

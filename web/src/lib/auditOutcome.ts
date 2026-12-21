@@ -21,15 +21,7 @@ import type { AuditEvent, AuditOutcome } from '@/api/audit'
 import { formatDigest } from '@/lib/digest'
 import { spacedDuration } from '@/lib/duration'
 import { formatBytes } from '@/lib/pruneFormat'
-
-/**
- * Translate is vue-i18n's `t`, narrowed to what this module uses.
- *
- * Passed in rather than reached for, so every function here is a pure mapping from an outcome to a
- * sentence and can be tested without mounting anything. The composable in
- * `composables/useAuditOutcomePhrase.ts` is the thin binding to the live translator.
- */
-export type Translate = (key: string, named?: Record<string, unknown>, plural?: number) => string
+import type { Translate } from '@/lib/translate'
 
 /**
  * auditOutcomePhrase renders an audit event's structured outcome as the sentence its Activity row
@@ -69,7 +61,23 @@ export function auditDetailText(t: Translate, event: AuditEvent): string {
 
   if (event.errorDetails) return event.errorDetails
 
-  return [event.targetType, event.trigger].filter(Boolean).join(' · ')
+  return [aboutTarget(t, event.targetType), aboutTrigger(t, event.trigger)].filter(Boolean).join(' · ')
+}
+
+const KNOWN_TARGETS: ReadonlySet<string> = new Set([
+  'service', 'compose_service', 'container', 'node', 'agent', 'agent_token', 'job', 'network', 'volume', 'config', 'secret',
+])
+const KNOWN_TRIGGERS: ReadonlySet<string> = new Set(['manual', 'schedule', 'api_token'])
+
+// A kind this build does not know is shown as the controller names it, rather than dropped.
+function aboutTarget(t: Translate, kind: string): string {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return KNOWN_TARGETS.has(kind) ? t(`activity.about.target.${kind}`) : kind
+}
+
+function aboutTrigger(t: Translate, trigger: string): string {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return KNOWN_TRIGGERS.has(trigger) ? t(`activity.about.trigger.${trigger}`) : trigger
 }
 
 // One builder per arm. A lookup rather than a switch because the kinds are data -- the union grows

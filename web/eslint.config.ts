@@ -21,6 +21,7 @@ import pluginVue from 'eslint-plugin-vue'
 import vueTsConfig from '@vue/eslint-config-typescript'
 import vueI18n from '@intlify/eslint-plugin-vue-i18n'
 import vueA11y from 'eslint-plugin-vuejs-accessibility'
+import { TEXT_ATTRIBUTES } from './src/test/textAttributes.ts'
 
 const maxLines = 400
 
@@ -102,7 +103,9 @@ export default [
       '@intlify/vue-i18n/no-dynamic-keys': 'error',
       '@intlify/vue-i18n/no-raw-text': ['error', {
         ignoreNodes: ['code', 'pre', 'kbd', 'script', 'style'],
-        ignorePattern: '^[·—…/:?#→]$',
+        ignorePattern: '^[·—…/:?#→]?$',
+        // Bound values are the hardcoded-text test's half (src/i18n/hardcodedText.test.ts).
+        attributes: { '/.+/': TEXT_ATTRIBUTES },
       }],
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-unused-keys': ['warn', {
@@ -125,7 +128,9 @@ export default [
           '/^settings\\.authentication\\.modes/',
           // Looked up from the release status the API returns, like badges.release above.
           '/^workloads\\.detail\\.release\\.(?:none|schemeNotUnderstood|checkFailed|digestPinned|disabled)$/',
-          '/^shell\\.commandPalette\\.(?:group|goto|action|actionReason)\\./',
+          '/^shell\\.commandPalette\\.(?:group|goto|action|actionReason|hint\\.imageState)\\./',
+          // Looked up from an audit event's target type and trigger.
+          '/^activity\\.about\\./',
         ],
       }],
       'vuejs-accessibility/label-has-for': ['warn', {

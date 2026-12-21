@@ -248,8 +248,8 @@ const identityRows = computed(() => {
 const placementRows = computed(() => {
   const svc = props.service
   const modeLabel = svc.mode === 'global'
-    ? 'Global'
-    : svc.mode?.endsWith('-job') ? 'Job (run-to-completion)' : 'Replicated'
+    ? t('workloads.detail.serviceMode.global')
+    : svc.mode?.endsWith('-job') ? t('workloads.detail.serviceMode.job') : t('workloads.detail.serviceMode.replicated')
 
   // No Platform row: the service reports none, and an unknown field is omitted rather than shown
   // as a dash. The update state is the Image & update card's, not placement's.

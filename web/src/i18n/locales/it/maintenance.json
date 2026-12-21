@@ -291,7 +291,36 @@
         "volumesExcluded": "volumi con nome esclusi",
         "allImages": "tutte le immagini inutilizzate",
         "danglingOnly": "solo immagini dangling"
+      },
+      "result": {
+        "containers": "container: {count} ({size})",
+        "networks": "reti: {count} ({size})",
+        "images": "immagini: {count} ({size})",
+        "buildCache": "cache di build: {count} ({size})",
+        "volumes": "volumi: {count} ({size})",
+        "withProtected": "{result}, {n} protetto saltato | {result}, {n} protetti saltati",
+        "nothing": "niente da eliminare"
       }
+    },
+    "trigger": {
+      "schedule": "Pianificata",
+      "apiToken": "Token API · {actor}",
+      "manual": "Manuale · {actor}"
+    },
+    "counts": {
+      "checked": "{n} controllato | {n} controllati",
+      "refreshed": "{n} aggiornato | {n} aggiornati",
+      "wouldRefresh": "{n} da aggiornare",
+      "pruned": "{n} ripulito | {n} ripuliti",
+      "wouldPrune": "{n} da ripulire",
+      "skipped": "{n} saltato | {n} saltati",
+      "failed": "{n} non riuscito | {n} non riusciti"
+    },
+    "schedule": {
+      "daily": "Ogni giorno · {time}",
+      "everyMinutes": "Ogni minuto | Ogni {n} minuti",
+      "everyHours": "Ogni ora | Ogni {n} ore",
+      "weekly": "Ogni settimana · {day} {time}"
     }
   }
 }

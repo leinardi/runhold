@@ -33,7 +33,7 @@ import LocalStamp from '@/components/LocalStamp.vue'
 
 const props = defineProps<{ job: Job }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const nextIn = useRelativeTime(() => props.job.nextRun)
 </script>
@@ -47,7 +47,7 @@ const nextIn = useRelativeTime(() => props.job.nextRun)
       {{ job.enabled ? t('maintenance.row.enabled') : t('maintenance.row.disabled') }}
     </span>
     <span class="sep">·</span>
-    <span class="mono">{{ describeCron(job.schedule, job.timezone) }}</span>
+    <span class="mono">{{ describeCron(t, locale, job.schedule, job.timezone) }}</span>
     <span class="sep">·</span>
     <span class="mono">{{ job.enabled ? t('maintenance.row.nextRun', { time: nextIn ?? '—' }) : t('maintenance.detail.schedulePaused') }}</span>
     <template v-if="job.lastRun">

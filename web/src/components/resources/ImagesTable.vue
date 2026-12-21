@@ -36,6 +36,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import type { SortDir } from '@/lib/sortRows'
 import { compactDigest, runningIsCurrent } from '@/lib/digest'
+import { policySourceLabel } from '@/lib/policySource'
 import { formatBytes } from '@/lib/pruneFormat'
 import { releaseLatestTag, releasePillLabelKey } from '@/lib/releaseStatus'
 import ImagesTableHead from './ImagesTableHead.vue'
@@ -241,7 +242,7 @@ function releasePillClass(status: string): string {
                 :data-label="t('resources.images.col.policySource')"
                 class="faint"
               >
-                {{ img.policySource ?? '—' }}
+                {{ policySourceLabel(t, img.policySource) }}
               </td>
               <!-- One column for both digests: the running one above, the registry's answer below. -->
               <td :data-label="t('resources.images.col.digests')">

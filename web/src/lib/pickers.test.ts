@@ -22,10 +22,8 @@ import {
   addDays,
   addMonths,
   clampDate,
-  formatDate,
   humanDuration,
   isSameDay,
-  parseDate,
   resolvePreset,
   startOfDay,
   toDate,
@@ -37,6 +35,7 @@ import {
   timeOf,
   withTime,
 } from './pickers-time'
+import { appT as t } from '@/test/i18n'
 
 // ---------------------------------------------------------------------------
 // pickers-date
@@ -127,63 +126,28 @@ describe('startOfDay', () => {
   })
 })
 
-describe('formatDate', () => {
-  const d = new Date(2024, 2, 5) // March 5 2024
-
-  it('uses default format', () => {
-    expect(formatDate(d)).toBe('Mar 5, 2024')
-  })
-
-  it('returns empty string for null', () => {
-    expect(formatDate(null)).toBe('')
-  })
-
-  it('respects custom format tokens', () => {
-    expect(formatDate(d, 'YYYY-MM-DD')).toBe('2024-03-05')
-  })
-})
-
-describe('parseDate', () => {
-  it('parses ISO YYYY-MM-DD', () => {
-    const d = parseDate('2024-03-10')
-    expect(d?.getFullYear()).toBe(2024)
-    expect(d?.getMonth()).toBe(2)
-    expect(d?.getDate()).toBe(10)
-  })
-
-  it('parses MM/DD/YYYY', () => {
-    const d = parseDate('3/10/2024')
-    expect(d?.getFullYear()).toBe(2024)
-    expect(d?.getMonth()).toBe(2)
-    expect(d?.getDate()).toBe(10)
-  })
-
-  it('returns null for empty string', () => {
-    expect(parseDate('')).toBeNull()
-  })
-
-  it('returns null for invalid date numbers', () => {
-    expect(parseDate('2024-13-01')).toBeNull()
-  })
-})
-
 describe('humanDuration', () => {
   it('shows minutes for ranges under 1 h', () => {
-    expect(humanDuration(30 * 60_000)).toBe('30 min range')
+    expect(humanDuration(t, 30 * 60_000)).toBe('30 min range')
   })
 
   it('shows hours for ranges under 48 h', () => {
-    expect(humanDuration(3 * 60 * 60_000)).toBe('3h range')
+    expect(humanDuration(t, 3 * 60 * 60_000)).toBe('3h range')
+  })
+
+  it('adds the smaller unit when there is one', () => {
+    expect(humanDuration(t, 3 * 60 * 60_000 + 20 * 60_000)).toBe('3h 20m range')
+    expect(humanDuration(t, (3 * 24 + 4) * 60 * 60_000)).toBe('3d 4h range')
   })
 
   it('shows days for longer ranges', () => {
-    expect(humanDuration(3 * 24 * 60 * 60_000)).toBe('3d range')
+    expect(humanDuration(t, 3 * 24 * 60 * 60_000)).toBe('3d range')
   })
 })
 
 describe('resolvePreset', () => {
   it('resolves a known duration key', () => {
-    const p = resolvePreset('1h')
+    const p = resolvePreset(t, '1h')
     expect(p.key).toBe('1h')
     expect(p.label).toBe('Last 1 hour')
     const { from, to } = p.getRange()
@@ -191,14 +155,14 @@ describe('resolvePreset', () => {
   })
 
   it('resolves "today"', () => {
-    const p = resolvePreset('today')
+    const p = resolvePreset(t, 'today')
     expect(p.key).toBe('today')
     const { from } = p.getRange()
     expect(from?.getHours()).toBe(0)
   })
 
   it('resolves "yesterday"', () => {
-    const p = resolvePreset('yesterday')
+    const p = resolvePreset(t, 'yesterday')
     expect(p.key).toBe('yesterday')
     const { from, to } = p.getRange()
     expect(from?.getHours()).toBe(0)
@@ -206,14 +170,14 @@ describe('resolvePreset', () => {
   })
 
   it('returns a passthrough preset for unknown string', () => {
-    const p = resolvePreset('custom')
+    const p = resolvePreset(t, 'custom')
     expect(p.key).toBe('custom')
     expect(p.getRange()).toEqual({ from: null, to: null })
   })
 
   it('passes through an existing RangePreset object', () => {
     const existing = { key: 'x', label: 'X', getRange: () => ({ from: null, to: null }) }
-    expect(resolvePreset(existing)).toBe(existing)
+    expect(resolvePreset(t, existing)).toBe(existing)
   })
 })
 

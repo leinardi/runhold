@@ -34,15 +34,15 @@ const emit = defineEmits<{ refresh: [] }>()
 
 const { t } = useI18n()
 
-const policySourceLabels: Record<string, string> = {
-  label: 'Label',
-  inferred: 'Inferred',
-  config: 'Config',
-  default: 'Default',
-}
+const policySourceLabels = computed<Record<string, string>>(() => ({
+  label: t('workloads.detail.policySource.label'),
+  inferred: t('workloads.detail.policySource.inferred'),
+  config: t('workloads.detail.policySource.config'),
+  default: t('workloads.detail.policySource.default'),
+}))
 const policySourceLabel = computed(() => {
   const src = props.service.policySource
-  return src ? (policySourceLabels[src] ?? src) : ''
+  return src ? (policySourceLabels.value[src] ?? src) : ''
 })
 </script>
 

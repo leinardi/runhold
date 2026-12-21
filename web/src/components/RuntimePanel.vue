@@ -287,7 +287,7 @@ function buildLogsOptions(): LogsStartOptions {
 // fallow-ignore-next-line complexity
 async function startLogs() {
   if (activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
-  if (!isNodeTarget.value && logsRangePreset.value) logsRange.value = resolvePreset(logsRangePreset.value).getRange()
+  if (!isNodeTarget.value && logsRangePreset.value) logsRange.value = resolvePreset(t, logsRangePreset.value).getRange()
   const request = ++logsRequest
   logsLoading.value = true
   logsError.value = null

@@ -21,7 +21,7 @@ import { computed, toValue } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { useIntervalFn, useNow } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
-import { coarseUptime } from '@/lib/duration'
+import { coarseUptime, durationMinutes } from '@/lib/duration'
 import { formatDateAs } from '@/lib/dateFormat'
 import { i18n } from '@/i18n'
 
@@ -151,7 +151,7 @@ export function formatUptime(
   if (isMissing(startedAt)) return MISSING
   const ms = new Date(options.now ?? Date.now()).getTime() - new Date(startedAt).getTime()
   if (!(ms >= 0)) {
-    if (options.future === 'minutes') return `${Math.floor(ms / 60_000)}m`
+    if (options.future === 'minutes') return durationMinutes(Math.floor(ms / 60_000))
     if (ms < 0) return MISSING
   }
 

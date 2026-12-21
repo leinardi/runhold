@@ -46,7 +46,17 @@
         "1h": "Last 1 hour",
         "6h": "Last 6 hours",
         "24h": "Last 24 hours",
-        "7d": "Last 7 days"
+        "7d": "Last 7 days",
+        "30d": "Last 30 days",
+        "today": "Today",
+        "yesterday": "Yesterday"
+      },
+      "length": {
+        "minutes": "{n} min range",
+        "hours": "{n}h range",
+        "hoursMinutes": "{h}h {m}m range",
+        "days": "{n}d range",
+        "daysHours": "{d}d {h}h range"
       }
     }
   }

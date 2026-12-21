@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import type { Translate } from '@/lib/translate'
+
 export interface DateRangeValue {
   from: Date | null
   to: Date | null
@@ -27,27 +29,6 @@ export interface RangePreset {
   label: string
   getRange: () => DateRangeValue
   disabled?: boolean
-}
-
-const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const monthLong = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-const dayNarrow = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0')
 }
 
 // fallow-ignore-next-line complexity
@@ -99,69 +80,36 @@ export function monthGrid(month: Date, firstDayOfWeek = 0): Date[][] {
   ))
 }
 
-export function daysForWeek(firstDayOfWeek = 0): string[] {
-  return Array.from({ length: 7 }, (_, index) => dayNarrow[(index + firstDayOfWeek) % 7] ?? '')
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+const RELATIVE_PRESETS: Record<string, { ms: number; label: (t: Translate) => string }> = {
+  '15m': { ms: 15 * MINUTE, label: t => t('pickers.range.presets.15m') },
+  '1h': { ms: HOUR, label: t => t('pickers.range.presets.1h') },
+  '6h': { ms: 6 * HOUR, label: t => t('pickers.range.presets.6h') },
+  '24h': { ms: DAY, label: t => t('pickers.range.presets.24h') },
+  '7d': { ms: 7 * DAY, label: t => t('pickers.range.presets.7d') },
+  '30d': { ms: 30 * DAY, label: t => t('pickers.range.presets.30d') },
 }
 
-export function monthName(month: Date): string {
-  return `${monthLong[month.getMonth()]} ${month.getFullYear()}`
-}
-
-export function formatDate(value: Date | null, format = 'MMM D, YYYY'): string {
-  if (!value) return ''
-  return format
-    .replace('YYYY', String(value.getFullYear()))
-    .replace('MMM', monthShort[value.getMonth()] ?? '')
-    .replace('MM', pad(value.getMonth() + 1))
-    .replace('DD', pad(value.getDate()))
-    .replace('D', String(value.getDate()))
-    .replace('HH', pad(value.getHours()))
-    .replace('mm', pad(value.getMinutes()))
-}
-
-// fallow-ignore-next-line complexity
-export function parseDate(value: string): Date | null {
-  const trimmed = value.trim()
-  if (!trimmed) return null
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
-  if (iso) return validDate(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
-  const slash = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/.exec(trimmed)
-  if (slash) {
-    const year = Number(slash[3]) < 100 ? 2000 + Number(slash[3]) : Number(slash[3])
-    return validDate(year, Number(slash[1]) - 1, Number(slash[2]))
-  }
-  return toDate(trimmed)
-}
-
-function validDate(year: number, month: number, day: number): Date | null {
-  const date = new Date(year, month, day)
-  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) return null
-  return date
-}
-
-// fallow-ignore-next-line complexity
-export function resolvePreset(preset: string | RangePreset): RangePreset {
+export function resolvePreset(t: Translate, preset: string | RangePreset): RangePreset {
   if (typeof preset !== 'string') return preset
-  const duration = {
-    '15m': ['Last 15 minutes', 15 * 60_000],
-    '1h': ['Last 1 hour', 60 * 60_000],
-    '6h': ['Last 6 hours', 6 * 60 * 60_000],
-    '24h': ['Last 24 hours', 24 * 60 * 60_000],
-    '7d': ['Last 7 days', 7 * 24 * 60 * 60_000],
-    '30d': ['Last 30 days', 30 * 24 * 60 * 60_000],
-  }[preset] as [string, number] | undefined
-  if (duration) {
+  const relative = RELATIVE_PRESETS[preset]
+  if (relative) {
     return {
       key: preset,
-      label: duration[0],
-      getRange: () => ({ from: new Date(Date.now() - duration[1]), to: new Date() }),
+      label: relative.label(t),
+      getRange: () => ({ from: new Date(Date.now() - relative.ms), to: new Date() }),
     }
   }
-  if (preset === 'today') return { key: preset, label: 'Today', getRange: () => ({ from: startOfDay(new Date()), to: new Date() }) }
+  if (preset === 'today') {
+    return { key: preset, label: t('pickers.range.presets.today'), getRange: () => ({ from: startOfDay(new Date()), to: new Date() }) }
+  }
   if (preset === 'yesterday') {
     return {
       key: preset,
-      label: 'Yesterday',
+      label: t('pickers.range.presets.yesterday'),
       getRange: () => {
         const yesterday = addDays(new Date(), -1)
         return { from: startOfDay(yesterday), to: endOfDay(yesterday) }
@@ -171,14 +119,16 @@ export function resolvePreset(preset: string | RangePreset): RangePreset {
   return { key: preset, label: preset, getRange: () => ({ from: null, to: null }) }
 }
 
-// fallow-ignore-next-line complexity
-export function humanDuration(ms: number): string {
-  const minutes = Math.max(0, Math.round(ms / 60_000))
-  if (minutes < 60) return `${minutes} min range`
+/** How long a chosen range is, in its two largest units. */
+export function humanDuration(t: Translate, ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / MINUTE))
+  if (minutes < 60) return t('pickers.range.length.minutes', { n: minutes })
   const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  if (hours < 48) return `${hours}h${remainingMinutes ? ` ${remainingMinutes}m` : ''} range`
+  if (hours < 48) {
+    const m = minutes % 60
+    return m ? t('pickers.range.length.hoursMinutes', { h: hours, m }) : t('pickers.range.length.hours', { n: hours })
+  }
   const days = Math.floor(hours / 24)
-  const remainingHours = hours % 24
-  return `${days}d${remainingHours ? ` ${remainingHours}h` : ''} range`
+  const h = hours % 24
+  return h ? t('pickers.range.length.daysHours', { d: days, h }) : t('pickers.range.length.days', { n: days })
 }

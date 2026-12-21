@@ -27,6 +27,7 @@ import {
   clampDate,
   daysForWeek,
   formatDate,
+  isoDate,
   isSameDay,
   monthGrid,
   monthName,
@@ -72,9 +73,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: Date | null]
   change: [value: Date | null, formatted: string]
+  /** Whether the field shows typed text it refused, which the value does not reflect. */
+  invalid: [value: boolean]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const inputId = useId()
 const popoverId = useId()
 
@@ -89,17 +92,27 @@ const maxDate = computed(() => toDate(props.max))
 const viewMonth = ref(startOfDay(selected.value ?? new Date()))
 const focusDate = ref(startOfDay(selected.value ?? new Date()))
 const weeks = computed(() => monthGrid(viewMonth.value, props.firstDayOfWeek))
-const weekDays = computed(() => daysForWeek(props.firstDayOfWeek))
+const weekDays = computed(() => daysForWeek(locale.value, props.firstDayOfWeek))
 const effectiveState = computed(() => parseError.value ? 'error' : props.state)
 const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.date.placeholder'))
 
 const { text, parseError, show, parseTyped } = useParsedInput({
   source: () => selected.value,
-  format: (value) => formatDate(value),
+  format: formatDate,
+  same: (a, b) => (a?.getTime() ?? null) === (b?.getTime() ?? null),
   parse: parseDate,
+  locale: () => locale.value,
   onEmpty: () => commit(null),
-  onParsed: (parsed) => choose(parsed),
+  onParsed: (parsed) => {
+    // A date outside the bounds is refused like one that could not be read, not dropped unseen.
+    if (disabledDate(parsed)) {
+      parseError.value = true
+      return
+    }
+    choose(parsed)
+  },
 })
+watch(parseError, (value) => emit('invalid', value))
 
 // A press outside closes the popover; the inline calendar has none to close.
 const { returnFocus } = usePickerPopover({
@@ -134,7 +147,7 @@ function commit(value: Date | null) {
   const clamped = value ? clampDate(value, minDate.value, maxDate.value) : null
   show(clamped)
   emit('update:modelValue', clamped)
-  emit('change', clamped, formatDate(clamped, 'YYYY-MM-DD'))
+  emit('change', clamped, isoDate(clamped))
 }
 
 function choose(value: Date) {
@@ -296,7 +309,7 @@ function inRange(value: Date): boolean {
             >
               <ChevronLeft :size="16" />
             </button>
-            <span class="dl-cal-title">{{ monthName(viewMonth) }}</span>
+            <span class="dl-cal-title">{{ monthName(viewMonth, locale) }}</span>
             <button
               class="dl-cal-nav"
               type="button"
@@ -314,8 +327,8 @@ function inRange(value: Date): boolean {
             <thead>
               <tr>
                 <th
-                  v-for="day in weekDays"
-                  :key="day"
+                  v-for="(day, index) in weekDays"
+                  :key="index"
                   scope="col"
                 >
                   {{ day }}
@@ -374,7 +387,7 @@ function inRange(value: Date): boolean {
           >
             <ChevronLeft :size="16" />
           </button>
-          <span class="dl-cal-title">{{ monthName(viewMonth) }}</span>
+          <span class="dl-cal-title">{{ monthName(viewMonth, locale) }}</span>
           <button
             class="dl-cal-nav"
             type="button"
@@ -392,8 +405,8 @@ function inRange(value: Date): boolean {
           <thead>
             <tr>
               <th
-                v-for="day in weekDays"
-                :key="day"
+                v-for="(day, index) in weekDays"
+                :key="index"
                 scope="col"
               >
                 {{ day }}

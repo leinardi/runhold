@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { coarseUptime, compactDuration, elapsedClock, spacedDuration } from './duration'
+import { inLocale } from '@/test/i18n'
 
 // Every row is what the four formatters printed before they were collected here, taken from the
 // implementations this module replaces. The point of the table is that the four columns disagree:
@@ -59,5 +60,14 @@ describe('duration styles', () => {
     expect(spacedDuration(row.ms)).toBe(row.spaced)
     expect(coarseUptime(row.ms)).toBe(row.coarse)
     expect(coarseUptime(row.ms, { seconds: true })).toBe(row.coarseSeconds)
+  })
+
+  it('writes the units of the language of the console', () => {
+    inLocale('it', () => {
+      expect(compactDuration(12_000_000)).toBe('3 h 20 min')
+      expect(spacedDuration(45_000)).toBe('45 s')
+      expect(spacedDuration(3_600_000)).toBe('1 h 0 min')
+      expect(coarseUptime(172_800_000)).toBe('2 g')
+    })
   })
 })

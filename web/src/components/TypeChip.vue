@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 type WorkloadType = 'swarm' | 'compose' | 'standalone'
 
@@ -27,11 +28,13 @@ const props = defineProps<{
   size?: 'sm' | 'lg'
 }>()
 
+const { t } = useI18n()
+
 const label = computed(() => {
   switch (props.workloadType) {
-    case 'swarm': return 'Swarm'
-    case 'compose': return 'Compose'
-    default: return 'Standalone'
+    case 'swarm': return t('badges.workloadType.swarm')
+    case 'compose': return t('badges.workloadType.compose')
+    default: return t('badges.workloadType.standalone')
   }
 })
 </script>

@@ -27,7 +27,8 @@ import { getWorkloadData, listWorkloadsData } from '@/demo/adapter/workloads'
 // pair ambiguous to resolve.
 import { auditId, containerId, nodeId, serviceId, type AuditEvent } from '@/demo/adapter/mappers'
 import { DL } from '@/demo/dataset'
-import { auditDetailText, type Translate } from '@/lib/auditOutcome'
+import { auditDetailText } from '@/lib/auditOutcome'
+import type { Translate } from '@/lib/translate'
 import { makeTestI18n } from '@/test/i18n'
 
 function events(): AuditEvent[] {

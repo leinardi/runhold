@@ -78,7 +78,7 @@ const auditLink = computed(() => (header.value ? { path: '/activity', query: { r
           v-else
           class="run-outcome would"
         >{{ t('maintenance.outcome.running') }}</span>
-        <span class="lr-when"><LocalStamp :value="header.startedAt" /> · {{ triggerLabel(header) }} · {{ durationLabel(header) }}</span>
+        <span class="lr-when"><LocalStamp :value="header.startedAt" /> · {{ triggerLabel(t, header) }} · {{ durationLabel(header) }}</span>
       </span>
     </template>
     <!-- A job with no run has no report to wait for, though its disabled query reads pending. -->
@@ -90,10 +90,10 @@ const auditLink = computed(() => (header.value ? { path: '/activity', query: { r
     </div>
     <template v-else-if="run">
       <div
-        v-if="runCountsLine(run)"
+        v-if="runCountsLine(t, run)"
         class="lr-summary"
       >
-        {{ runCountsLine(run) }}
+        {{ runCountsLine(t, run) }}
       </div>
       <TargetResultsTable
         :rows="run.targets ?? []"

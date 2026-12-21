@@ -149,6 +149,11 @@
       "unknown": "Unknown",
       "skipped": "Skipped",
       "unsafe": "Unsafe"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Standalone"
     }
   }
 }

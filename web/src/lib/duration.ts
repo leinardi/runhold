@@ -17,6 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { i18n } from '@/i18n'
+
 /*
  * How long something took, in the four shapes this console reads it in.
  *
@@ -29,6 +31,8 @@
  * Each takes a millisecond count and renders exactly what its old home rendered, down to the
  * rounding: `elapsedClock` and `spacedDuration` round to the nearest second, `compactDuration`
  * rounds to the nearest minute (so 90 s reads as "2m"), and `coarseUptime` truncates every unit.
+ * The units are the UI language's (common.duration), read from the i18n instance as formatRelative
+ * reads common.ago; the shapes quoted below are the English ones.
  */
 
 const MS_PER_SECOND = 1000
@@ -50,15 +54,21 @@ export function elapsedClock(ms: number): string {
   return `${Math.floor(totalSeconds / SECONDS_PER_MINUTE)}:${String(totalSeconds % SECONDS_PER_MINUTE).padStart(SECONDS_PAD, '0')}`
 }
 
+/** `45m`, also for a negative count, which is what a clock ahead of this one yields. */
+export function durationMinutes(minutes: number): string {
+  return i18n.global.t('common.duration.minutes', { n: minutes })
+}
+
 /** `45m` / `3h` / `3h20m` — the terminal session's badge, where the space would not fit. */
 export function compactDuration(ms: number): string {
   const minutes = Math.round(ms / MS_PER_MINUTE)
-  if (minutes < MINUTES_PER_HOUR) return `${minutes}m`
+  if (minutes < MINUTES_PER_HOUR) return durationMinutes(minutes)
 
+  const { t } = i18n.global
   const hours = Math.floor(minutes / MINUTES_PER_HOUR)
   const rest = minutes % MINUTES_PER_HOUR
 
-  return rest === 0 ? `${hours}h` : `${hours}h${rest}m`
+  return rest === 0 ? t('common.duration.hours', { n: hours }) : t('common.duration.hoursMinutesShort', { h: hours, m: rest })
 }
 
 /**
@@ -66,13 +76,14 @@ export function compactDuration(ms: number): string {
  * Hours keep their minutes even at zero ("1h 0m"), because the pair is the unit here.
  */
 export function spacedDuration(ms: number): string {
+  const { t } = i18n.global
   const seconds = Math.round(ms / MS_PER_SECOND)
-  if (seconds < SECONDS_PER_MINUTE) return `${seconds}s`
+  if (seconds < SECONDS_PER_MINUTE) return t('common.duration.seconds', { n: seconds })
 
   const minutes = Math.floor(seconds / SECONDS_PER_MINUTE)
-  if (minutes < MINUTES_PER_HOUR) return `${minutes}m`
+  if (minutes < MINUTES_PER_HOUR) return durationMinutes(minutes)
 
-  return `${Math.floor(minutes / MINUTES_PER_HOUR)}h ${minutes % MINUTES_PER_HOUR}m`
+  return t('common.duration.hoursMinutes', { h: Math.floor(minutes / MINUTES_PER_HOUR), m: minutes % MINUTES_PER_HOUR })
 }
 
 /**
@@ -80,14 +91,15 @@ export function spacedDuration(ms: number): string {
  * the smallest unit unless `seconds` is set, and every unit truncates: 90 minutes is "1h".
  */
 export function coarseUptime(ms: number, options: { seconds?: boolean } = {}): string {
+  const { t } = i18n.global
   const secs = Math.floor(ms / MS_PER_SECOND)
-  if (options.seconds && secs < SECONDS_PER_MINUTE) return `${secs}s`
+  if (options.seconds && secs < SECONDS_PER_MINUTE) return t('common.duration.seconds', { n: secs })
 
   const mins = Math.floor(ms / MS_PER_MINUTE)
-  if (mins < MINUTES_PER_HOUR) return `${mins}m`
+  if (mins < MINUTES_PER_HOUR) return durationMinutes(mins)
 
   const hours = Math.floor(ms / MS_PER_HOUR)
-  if (hours < HOURS_PER_DAY) return `${hours}h`
+  if (hours < HOURS_PER_DAY) return t('common.duration.hours', { n: hours })
 
-  return `${Math.floor(ms / MS_PER_DAY)}d`
+  return t('common.duration.days', { n: Math.floor(ms / MS_PER_DAY) })
 }

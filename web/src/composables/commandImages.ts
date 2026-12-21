@@ -20,7 +20,8 @@
 
 import { RefreshCw } from '@lucide/vue'
 import type { Image } from '@/api/images'
-import type { CommandCandidate, Translate } from './useCommandRegistry'
+import type { Translate } from '@/lib/translate'
+import type { CommandCandidate } from './useCommandRegistry'
 
 // The palette's image maintenance: a refresh for each service an available update applies to, and
 // the full re-check of every image. Both are the admin's, like the routes behind them.

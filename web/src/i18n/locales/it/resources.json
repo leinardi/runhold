@@ -126,7 +126,13 @@
       "remoteUncomparedTitle": "Il registry risolve questo riferimento a questo digest. Il digest in esecuzione non è leggibile, quindi non è stato confrontato nulla.",
       "remoteNoneTitle": "Nessuna risposta — {reason}",
       "remoteNotResolved": "Non risolto",
-      "checkFailedChip": "Controllo non riuscito"
+      "checkFailedChip": "Controllo non riuscito",
+      "policySource": {
+        "label": "etichetta",
+        "inferred": "dedotta",
+        "config": "configurazione",
+        "default": "predefinita"
+      }
     },
     "action": {
       "inspect": "Ispeziona",

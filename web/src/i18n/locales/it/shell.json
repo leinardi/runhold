@@ -203,6 +203,28 @@
       "footer": {
         "navigate": "naviga",
         "select": "seleziona"
+      },
+      "hint": {
+        "network": "rete · {driver}",
+        "volume": "volume · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "immagine",
+        "imageState": {
+          "current": "aggiornata",
+          "update-available": "aggiornamento disponibile",
+          "major-available": "nuova major disponibile",
+          "pinned": "fissata",
+          "semver-pinned": "fissata a una versione",
+          "monitor": "solo monitoraggio",
+          "auth-failed": "autenticazione non riuscita",
+          "forbidden": "accesso negato",
+          "registry-error": "errore del registry",
+          "manifest-mismatch": "manifest non corrispondente",
+          "no-credential": "credenziali mancanti",
+          "unknown": "sconosciuto",
+          "local-image": "immagine locale"
+        }
       }
     },
     "shortcuts": {

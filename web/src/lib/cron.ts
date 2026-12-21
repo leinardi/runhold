@@ -17,12 +17,16 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import type { Translate } from '@/lib/translate'
+
+const STEP = /^\*\/\d+$/
+
 // Best-effort human description of a 5-field standard cron expression. Falls back to the raw
 // expression for anything beyond the common daily/hourly/interval shapes. A time of day is the
 // schedule's zone's (maintenance.timezone), and is marked with it when the job names one, so it
 // never reads as the viewer's local time beside run times that are (QA-205).
 // fallow-ignore-next-line complexity
-export function describeCron(expr: string, zone?: string | null): string {
+export function describeCron(t: Translate, locale: string, expr: string, zone?: string | null): string {
   const fields = expr.trim().split(/\s+/)
   if (fields.length !== 5) return expr
 
@@ -30,23 +34,28 @@ export function describeCron(expr: string, zone?: string | null): string {
 
   if (dom === '*' && month === '*' && dow === '*') {
     if (/^\d+$/.test(minute) && /^\d+$/.test(hour)) {
-      return `Daily · ${clock(hour, minute, zone)}`
+      return t('maintenance.schedule.daily', { time: clock(hour, minute, zone) })
     }
-    if (minute.startsWith('*/') && hour === '*') {
-      return `Every ${minute.slice(2)} minutes`
+    if (STEP.test(minute) && hour === '*') {
+      const n = Number(minute.slice(2))
+      return t('maintenance.schedule.everyMinutes', { n }, n)
     }
-    if (minute === '0' && hour.startsWith('*/')) {
-      return `Every ${hour.slice(2)}h`
+    if (minute === '0' && STEP.test(hour)) {
+      const n = Number(hour.slice(2))
+      return t('maintenance.schedule.everyHours', { n }, n)
     }
   }
 
-  if (/^\d+$/.test(minute) && /^\d+$/.test(hour) && dom === '*' && month === '*' && /^\d+$/.test(dow)) {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-    const dayName = days[Number(dow)] ?? dow
-    return `Weekly · ${dayName} ${clock(hour, minute, zone)}`
+  if (/^\d+$/.test(minute) && /^\d+$/.test(hour) && dom === '*' && month === '*' && /^[0-6]$/.test(dow)) {
+    return t('maintenance.schedule.weekly', { day: weekday(Number(dow), locale), time: clock(hour, minute, zone) })
   }
 
   return expr
+}
+
+// Cron counts the week from Sunday as 0; 4 January 1970 was one.
+function weekday(day: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(1970, 0, 4 + day))
 }
 
 function clock(hour: string, minute: string, zone?: string | null): string {

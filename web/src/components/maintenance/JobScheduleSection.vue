@@ -35,7 +35,7 @@ import CopyableId from '@/components/detail/CopyableId.vue'
 
 const props = defineProps<{ job: Job }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const rows = computed(() => {
   const job = props.job
@@ -69,7 +69,7 @@ const rows = computed(() => {
     <KV :rows="rows">
       <template #cadence>
         <!-- Cron and its human form together: cron literacy varies across operators. -->
-        <span class="mono">{{ job.schedule }}</span><span class="subtle"> — {{ describeCron(job.schedule, job.timezone) }}</span>
+        <span class="mono">{{ job.schedule }}</span><span class="subtle"> — {{ describeCron(t, locale, job.schedule, job.timezone) }}</span>
       </template>
       <!-- The config key, never the file's path, which would tell every viewer where the controller
            keeps its configuration. -->

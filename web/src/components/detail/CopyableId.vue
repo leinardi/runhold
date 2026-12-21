@@ -32,13 +32,15 @@ const props = withDefaults(defineProps<{
   // names what it copies instead of repeating the value.
   iconOnly?: boolean
 }>(), {
-  what: 'ID',
+  what: undefined,
   chars: undefined,
 })
 
 const emit = defineEmits<{ copied: [] }>()
 
 const { t } = useI18n()
+
+const whatLabel = computed(() => props.what ?? t('detail.copyDefaultWhat'))
 
 const copied = ref(false)
 let resetTimer: ReturnType<typeof setTimeout> | null = null
@@ -66,7 +68,7 @@ async function copy() {
   <button
     class="idline mono"
     :title="t('detail.copy')"
-    :aria-label="iconOnly ? t('detail.copyWhat', { what: props.what }) : undefined"
+    :aria-label="iconOnly ? t('detail.copyWhat', { what: whatLabel }) : undefined"
     @click="copy"
   >
     <template v-if="!iconOnly">
@@ -87,7 +89,7 @@ async function copy() {
     class="sr-only"
     role="status"
     aria-live="polite"
-    :aria-label="copied ? t('detail.copied', { what: props.what }) : undefined"
+    :aria-label="copied ? t('detail.copied', { what: whatLabel }) : undefined"
   />
 </template>
 

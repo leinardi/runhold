@@ -220,6 +220,26 @@
         "canceledUnknown": "canceled — outcome unknown",
         "agentDisconnectedUnknown": "the agent disconnected before replying — outcome unknown"
       }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
     }
   }
 }

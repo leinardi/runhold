@@ -46,7 +46,17 @@
         "1h": "Ultima ora",
         "6h": "Ultime 6 ore",
         "24h": "Ultime 24 ore",
-        "7d": "Ultimi 7 giorni"
+        "7d": "Ultimi 7 giorni",
+        "30d": "Ultimi 30 giorni",
+        "today": "Oggi",
+        "yesterday": "Ieri"
+      },
+      "length": {
+        "minutes": "intervallo di {n} min",
+        "hours": "intervallo di {n} h",
+        "hoursMinutes": "intervallo di {h} h {m} min",
+        "days": "intervallo di {n} g",
+        "daysHours": "intervallo di {d} g {h} h"
       }
     }
   }

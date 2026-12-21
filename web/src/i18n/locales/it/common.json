@@ -42,6 +42,14 @@
       "minutes": "{n} min fa",
       "hours": "{n} h fa",
       "days": "{n} g fa"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} g",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
     }
   }
 }

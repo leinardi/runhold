@@ -50,6 +50,14 @@ const outcomeHints = computed<Record<string, string>>(() => ({
   timeout: t('workloads.refreshHistory.outcome.timeout'),
 }))
 
+const outcomeLabels = computed<Record<RefreshRun['outcome'], string>>(() => ({
+  applied: t('workloads.refreshHistory.outcomeLabel.applied'),
+  skipped: t('workloads.refreshHistory.outcomeLabel.skipped'),
+  failed: t('workloads.refreshHistory.outcomeLabel.failed'),
+  partial: t('workloads.refreshHistory.outcomeLabel.partial'),
+  timeout: t('workloads.refreshHistory.outcomeLabel.timeout'),
+}))
+
 function outcomeHint(outcome: string): string | undefined {
   return outcomeHints.value[outcome]
 }
@@ -93,7 +101,7 @@ function outcomeHint(outcome: string): string | undefined {
               class="outcome-chip"
               :class="`outcome--${run.outcome}`"
               :title="outcomeHint(run.outcome)"
-            >{{ run.outcome }}</span>
+            >{{ outcomeLabels[run.outcome] ?? run.outcome }}</span>
           </td>
           <td :data-label="t('workloads.refreshHistory.col.actor')">
             {{ run.actor }}

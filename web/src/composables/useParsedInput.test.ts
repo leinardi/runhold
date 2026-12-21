@@ -21,18 +21,27 @@ import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { useParsedInput } from './useParsedInput'
 
+const MARK: Record<string, string> = { en: '#', it: '@' }
+
 function setup() {
   const value = ref<number | null>(4)
+  const locale = ref('en')
   const onEmpty = vi.fn()
   const onParsed = vi.fn()
   const input = effectScope().run(() => useParsedInput({
     source: () => value.value,
-    format: (current) => current === null ? '' : `#${current}`,
-    parse: (text) => /^\d+$/.test(text.trim()) ? Number(text) : null,
+    // Each language writes and reads its own mark.
+    format: (current, lang) => current === null ? '' : `${MARK[lang]}${current}`,
+    same: (a, b) => a === b,
+    parse: (text, lang) => {
+      const digits = text.trim().replace(MARK[lang]!, '')
+      return /^\d+$/.test(digits) ? Number(digits) : null
+    },
+    locale: () => locale.value,
     onEmpty,
     onParsed,
   }))!
-  return { value, onEmpty, onParsed, input }
+  return { value, locale, onEmpty, onParsed, input }
 }
 
 describe('useParsedInput', () => {
@@ -61,6 +70,57 @@ describe('useParsedInput', () => {
     input.text.value = '12'
     input.parseTyped()
     expect(onParsed).toHaveBeenCalledWith(12)
+  })
+
+  it('rewrites what it displayed when the language changes, and hands nothing on', async () => {
+    const { locale, input, onEmpty, onParsed } = setup()
+    locale.value = 'it'
+    await nextTick()
+    expect(input.text.value).toBe('@4')
+    expect(onEmpty).not.toHaveBeenCalled()
+    expect(onParsed).not.toHaveBeenCalled()
+
+    input.parseTyped()
+    expect(onParsed).toHaveBeenCalledWith(4)
+  })
+
+  it('keeps an entry being typed, and reads it by the language it was typed in', async () => {
+    const { locale, input, onParsed } = setup()
+    input.text.value = '#12'
+    locale.value = 'it'
+    await nextTick()
+    expect(input.text.value).toBe('#12')
+
+    input.parseTyped()
+    expect(onParsed).toHaveBeenCalledWith(12)
+    input.show(12)
+    expect(input.text.value).toBe('@12')
+  })
+
+  it('reads an entry edited after the change by the new language', async () => {
+    const { locale, input, onParsed } = setup()
+    input.text.value = '#1'
+    locale.value = 'it'
+    await nextTick()
+    input.text.value = '@13'
+    input.parseTyped()
+    expect(onParsed).toHaveBeenCalledWith(13)
+  })
+
+  it('keeps an entry it could not read, with its error, and an empty field empty', async () => {
+    const { value, locale, input } = setup()
+    input.text.value = 'nope'
+    input.parseTyped()
+    locale.value = 'it'
+    await nextTick()
+    expect(input.text.value).toBe('nope')
+    expect(input.parseError.value).toBe(true)
+
+    value.value = null
+    await nextTick()
+    locale.value = 'en'
+    await nextTick()
+    expect(input.text.value).toBe('')
   })
 
   it('show replaces the text and clears an earlier parse error', () => {
