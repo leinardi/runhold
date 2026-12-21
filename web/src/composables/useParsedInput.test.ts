@@ -32,6 +32,7 @@ function setup() {
     source: () => value.value,
     // Each language writes and reads its own mark.
     format: (current, lang) => current === null ? '' : `${MARK[lang]}${current}`,
+    same: (a, b) => a === b,
     parse: (text, lang) => {
       const digits = text.trim().replace(MARK[lang]!, '')
       return /^\d+$/.test(digits) ? Number(digits) : null

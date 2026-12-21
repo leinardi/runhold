@@ -88,6 +88,7 @@ const selectedPeriod = computed(() => (selected.value?.h ?? 0) >= 12 ? 'PM' : 'A
 const { text, parseError, show, parseTyped } = useParsedInput({
   source: () => selected.value,
   format: (value) => formatTime(value, props.format, props.showSeconds),
+  same: (a, b) => a === b || (a !== null && b !== null && a.h === b.h && a.m === b.m && (a.s ?? 0) === (b.s ?? 0)),
   parse: parseTime,
   locale: () => locale.value,
   onEmpty: () => commit(null),

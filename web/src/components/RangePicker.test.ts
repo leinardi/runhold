@@ -162,6 +162,32 @@ describe('RangePicker', () => {
     wrapper.unmount()
   })
 
+  it('lets a preset replace a refused entry', async () => {
+    const wrapper = mountWithI18n(RangePicker, {
+      props: {
+        modelValue: { from: new Date(MOUNTED_AT.getTime() - 60 * 60_000), to: MOUNTED_AT },
+        presets: ['6h'],
+      },
+      attach: true,
+    })
+    await wrapper.get('.dl-range-trigger').trigger('click')
+    const start = document.body.querySelector<HTMLInputElement>('.dl-range-row input')
+    if (!start) throw new Error('no start field')
+
+    start.value = 'not a date'
+    start.dispatchEvent(new Event('input'))
+    start.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(button('Apply').disabled).toBe(true)
+
+    button('Last 6 hours').click()
+    await flushPromises()
+
+    expect(start.value).not.toBe('not a date')
+    expect(button('Apply').disabled).toBe(false)
+    wrapper.unmount()
+  })
+
   it('refuses Apply while a field shows a date outside its bounds', async () => {
     const wrapper = mountWithI18n(RangePicker, {
       props: {

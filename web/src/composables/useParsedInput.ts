@@ -23,6 +23,8 @@ export interface ParsedInputOptions<T, P> {
   /** The committed value the field displays. */
   source: () => T | null
   format: (value: T | null, locale: string) => string
+  /** Whether two values are the same, which a new object from the parent may still be. */
+  same: (a: T | null, b: T | null) => boolean
   /** Reads typed text as the given locale writes it; null means it could not be understood. */
   parse: (text: string, locale: string) => P | null
   /** The UI's language, which the text is written in and read by. */
@@ -59,13 +61,15 @@ export function useParsedInput<T, P>(options: ParsedInputOptions<T, P>) {
   }
 
   // A new value from outside replaces the text, so an error about the text it replaced goes too. A
-  // parent may hand over an equal value as a new object on each render: that replaces nothing, and
+  // parent may hand over the same value as a new object on each render: that replaces nothing, and
   // a refused entry stays on screen with its error.
+  let started = false
   watch(options.source, (value) => {
-    if (options.locale() === shownIn && options.format(value, shownIn) === shownText) {
+    if (started && options.same(value, shownValue)) {
       shownValue = value
       return
     }
+    started = true
     parseError.value = false
     display(value)
   }, { immediate: true })

@@ -99,6 +99,7 @@ const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.date
 const { text, parseError, show, parseTyped } = useParsedInput({
   source: () => selected.value,
   format: formatDate,
+  same: (a, b) => (a?.getTime() ?? null) === (b?.getTime() ?? null),
   parse: parseDate,
   locale: () => locale.value,
   onEmpty: () => commit(null),
