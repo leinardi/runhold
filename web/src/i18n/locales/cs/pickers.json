@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Vyberte datum…",
+      "clearAriaLabel": "Vymazat datum",
+      "chooseAriaLabel": "Vybrat datum",
+      "prevMonthAriaLabel": "Předchozí měsíc",
+      "nextMonthAriaLabel": "Další měsíc",
+      "calendarAriaLabel": "Kalendář",
+      "invalidDate": "Nerozpoznané datum."
+    },
+    "time": {
+      "clearAriaLabel": "Vymazat čas",
+      "chooseAriaLabel": "Vybrat čas",
+      "hourAriaLabel": "Hodina",
+      "minuteAriaLabel": "Minuta",
+      "secondAriaLabel": "Sekunda",
+      "periodAriaLabel": "Část dne",
+      "invalidTime": "Nerozpoznaný čas.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Vyberte rozsah…",
+      "popoverAriaLabel": "Vlastní rozsah",
+      "presetsAriaLabel": "Předvolby",
+      "from": "Od",
+      "to": "Do",
+      "startDate": "Počáteční datum",
+      "startTime": "Počáteční čas",
+      "endDate": "Koncové datum",
+      "endTime": "Koncový čas",
+      "clear": "Vymazat",
+      "cancel": "Zrušit",
+      "apply": "Použít",
+      "validation": {
+        "bothRequired": "Vyberte začátek i konec.",
+        "startBeforeEnd": "Začátek nesmí být později než konec.",
+        "startTooEarly": "Začátek je před nejdřívějším povoleným datem.",
+        "endTooLate": "Konec je po nejpozdějším povoleném datu.",
+        "tooShort": "Rozsah je kratší než minimální délka.",
+        "tooLong": "Rozsah překračuje maximální délku."
+      },
+      "presets": {
+        "15m": "Posledních 15 minut",
+        "1h": "Poslední hodina",
+        "6h": "Posledních 6 hodin",
+        "24h": "Posledních 24 hodin",
+        "7d": "Posledních 7 dní",
+        "30d": "Posledních 30 dní",
+        "today": "Dnes",
+        "yesterday": "Včera"
+      },
+      "length": {
+        "minutes": "rozsah {n} min",
+        "hours": "rozsah {n} h",
+        "hoursMinutes": "rozsah {h} h {m} min",
+        "days": "rozsah {n} d",
+        "daysHours": "rozsah {d} d {h} h"
+      }
+    }
+  }
+}

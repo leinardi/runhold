@@ -22,7 +22,9 @@ import { mount } from '@vue/test-utils'
 import { toValue } from 'vue'
 import NodeCard from './NodeCard.vue'
 import { makeNode } from '@/test/fixtures'
+import { i18n } from '@/i18n'
 import { makeTestI18n } from '@/test/i18n'
+import { inLocale } from '@/test/inLocale'
 import type { Node } from '@/api/nodes'
 
 vi.mock('vue-router', () => ({
@@ -155,6 +157,16 @@ describe('NodeCard stats', () => {
     const wrapper = mountCard({ serviceCount: null, containerCount: null, cpuCount: null, memBytes: null })
 
     expect(stats(wrapper)).toEqual(['— services', '— containers', '— vCPU', '— RAM'])
+  })
+
+  // French takes the singular for 0, which must not stand for "unknown".
+  it('names an unknown count in the plural in French too', () => {
+    const text = inLocale('fr', () => stats(mount(NodeCard, {
+      props: { node: makeNode({ ...node, serviceCount: null, containerCount: null }) },
+      global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [i18n] },
+    })))
+
+    expect(text.slice(0, 2)).toEqual(['— services', '— conteneurs'])
   })
 })
 

@@ -24,7 +24,7 @@
       "artifact": "design-system",
       "path": "project/README.md",
       "dest": "docs/design_system/README.md",
-      "sha256": "8841121abf45fb326d228a5708a76ea79df4c03ab0486a3858db63261249a0e4"
+      "sha256": "000d135ec9bb18612b7c2316c3ba7d0e3208f1f6676661dc2b39d0cc10affc66"
     },
     {
       "artifact": "design-system",
@@ -2172,13 +2172,13 @@
       "artifact": "design-system",
       "path": "project/tokens.css",
       "dest": "docs/design_system/tokens.css",
-      "sha256": "14c09007e78057e57580188c26636bf61539d93b11c49c7d148c05b3c2008ab5"
+      "sha256": "238dd29b1aa396b2d3bd2b46cf61af551d9e0b30d86ab760e739051d0d8957e5"
     },
     {
       "artifact": "design-system",
       "path": "project/tokens.json",
       "dest": "docs/design_system/tokens.json",
-      "sha256": "c137ecf2173cae06c3f9560fda565d5af1ad1163caad9b4ccba43811021c4eeb"
+      "sha256": "e578ebc874330101aad59540c8581d9945b75e9093c59ef563ac9d957faceda7"
     },
     {
       "artifact": "design-system",
@@ -2209,6 +2209,42 @@
       "path": "project/fonts/ibm-plex-mono-600.woff2",
       "dest": "web/src/assets/fonts/ibm-plex-mono-600.woff2",
       "sha256": "0d1f0b8d0722224e32e9f28261bdc86c79115be73444ae5eceb73976a1bcdf83"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-cyrillic-400.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-cyrillic-400.woff2",
+      "sha256": "44e877f4d7718832f438809250ec677f75b0bba9dcb3b0076aaf00f08d9385d4"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-cyrillic-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-cyrillic-500.woff2",
+      "sha256": "b7b352381265d31cc4845ca9d6321b869ae5913c4504bf61aed30baedab77a27"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-cyrillic-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-cyrillic-600.woff2",
+      "sha256": "52159d6f3dd7f498f4d3574502d5ef821c0b4cec08c809822dfb2f424efd48e8"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-ext-400.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-ext-400.woff2",
+      "sha256": "8c5e48e4c6ee60346744db62fd8bbf530c21e531e1a1498c3a410ed8f7d3986e"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-ext-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-ext-500.woff2",
+      "sha256": "86208dbe8e00256a77bc3edd09aa6a584b0da393caa1fb200d44eac1d578512c"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-mono-ext-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-mono-ext-600.woff2",
+      "sha256": "68730f933dc5bbd8b011abaf59fdc151bd1eeb8461979aafa84c14c33f5869d2"
     },
     {
       "artifact": "design-system",
@@ -2245,6 +2281,78 @@
       "path": "project/fonts/ibm-plex-sans-condensed-600.woff2",
       "dest": "web/src/assets/fonts/ibm-plex-sans-condensed-600.woff2",
       "sha256": "3d72a0923c5830358b0a8e25b258aecadbecbf542b6ee9a25f387803e37d56b9"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-condensed-cyrillic-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-condensed-cyrillic-500.woff2",
+      "sha256": "d62d196c32abfc1dcfe704e6249bfb425233916e0423973310ce0ade264848ca"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-condensed-cyrillic-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-condensed-cyrillic-600.woff2",
+      "sha256": "c6d982291f76458e0d209426bcfd2bf08cde3536ba517bbea637dcd10649326f"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-condensed-ext-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-condensed-ext-500.woff2",
+      "sha256": "96331782aa15242268403d8715dba86fab79d071643b1240ca8a3906cf2097c5"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-condensed-ext-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-condensed-ext-600.woff2",
+      "sha256": "9e9aedf86e60a1ecc79ea22d35b4550e54aaf06c5c7effbf5b93582fabfcded8"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-cyrillic-400.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-cyrillic-400.woff2",
+      "sha256": "2804840e6fa0c80f22fb6bf105858ba86aa2bc46b7b90d924c92dfe4963417fc"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-cyrillic-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-cyrillic-500.woff2",
+      "sha256": "082b17a5952f5547b33f83b3bf8cca50758d7090b5ff048707d4e22075f870a0"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-cyrillic-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-cyrillic-600.woff2",
+      "sha256": "9a2121c31fabc01d507bb521caf18d2208ea6ac2d1ebb64276163ddbd9d9589c"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-cyrillic-700.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-cyrillic-700.woff2",
+      "sha256": "52d4e2d0dbe253c88962bd34653faf8e7bc6b52b3d70e326670c3c8ed3dd9f24"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-ext-400.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-ext-400.woff2",
+      "sha256": "2fac6fc2f7e8436eee0d86a14f753e0382f27cb303eda6e92c247b9ffde2c52d"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-ext-500.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-ext-500.woff2",
+      "sha256": "c683e49d0110eeca722ec0d97e6ed96282a4b14c257ec0140af169db13652e4d"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-ext-600.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-ext-600.woff2",
+      "sha256": "d32864469edfe58b5f5b5b4d8a31a80779a93a26fddb545b60a0774291a98df5"
+    },
+    {
+      "artifact": "design-system",
+      "path": "project/fonts/ibm-plex-sans-ext-700.woff2",
+      "dest": "web/src/assets/fonts/ibm-plex-sans-ext-700.woff2",
+      "sha256": "55081368b8644d4e60b1e7b1f42078c1304e230f1c5b236cf5bb6ce1969fa6c0"
     },
     {
       "artifact": "design-system",

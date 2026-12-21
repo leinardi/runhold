@@ -86,10 +86,11 @@ choice stored the operating system's preference applies and is followed as it ch
 
 ## Internationalisation
 
-The console ships in English, German, Spanish, French, Italian, Dutch, Brazilian Portuguese and
-Swedish. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the one list of languages; Settings →
-Appearance offers them, each by its own name. The language controls the copy, the dates and the
-numbers. Each catalog is complete: a key or a plural form that is missing fails the `locales` test.
+The console ships in English, Czech, German, Spanish, French, Italian, Dutch, Polish, Brazilian
+Portuguese and Swedish. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the one list of
+languages; Settings → Appearance offers them, each by its own name. The language controls the copy,
+the dates and the numbers. Each catalog is complete: a key or a plural form that is missing fails
+the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the
@@ -189,6 +190,14 @@ same in every language.
 When the language changes while a field holds a date, the date is written again in the new language.
 Text typed and not yet committed stays as typed, with its error if it has one, and is read by the
 language it was typed in. The change itself commits nothing.
+
+### Fonts
+
+The embedded IBM Plex files hold the letters of Western European languages. Two more families per
+stack hold the others: `… Ext` for Central European languages (Polish, Czech) and `… Cyrillic`. Each
+stack names them after its base family, and their `unicode-range` in `web/src/styles/tokens.css` lets
+a browser download one only for a page that shows such a letter. The `fonts` browser test draws every
+letter of every catalog in all three stacks, and checks that an English console downloads neither.
 
 ### What does **not** need wrapping
 

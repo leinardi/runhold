@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Otevřít navigaci",
+      "closeNav": "Zavřít navigaci",
+      "searchOrCommand": "Hledat nebo spustit příkaz…",
+      "searchAriaLabel": "Hledat nebo spustit příkaz",
+      "connected": "Připojeno",
+      "controllerUnreachable": "Controller nedostupný",
+      "degraded": "Omezený provoz",
+      "authRequired": "Vyžadováno přihlášení",
+      "statusAriaLabel": "Stav controlleru: {state}. Otevřít podrobnosti.",
+      "statusDialogLabel": "Podrobnosti o stavu controlleru",
+      "statusTitle": "Připojení ke controlleru — kliknutím zobrazíte diagnostiku",
+      "status": {
+        "readiness": "Připravenost controlleru",
+        "database": "Databáze",
+        "dbOk": "odpovídá",
+        "dbOkLatency": "odpovídá · {ms} ms",
+        "dbDown": "neodpovídá ({error})",
+        "version": "Verze",
+        "uptime": "Doba běhu",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Cíle auditu",
+        "sinksNone": "pouze databáze (žádné externí cíle)",
+        "sinksHealthy": "doručuje: {n} | doručují: {n} | doručuje: {n}",
+        "sinksFailing": "selhává: {targets}",
+        "eventStream": "Proud událostí",
+        "state": "Stav",
+        "streamConnected": "připojen",
+        "streamReconnecting": "opětovné připojování",
+        "streamDown": "pozastaven",
+        "lastHeartbeat": "Poslední heartbeat",
+        "never": "nikdy",
+        "cachedData": "Data v mezipaměti",
+        "updated": "Aktualizováno {freshness}",
+        "notLoaded": "Zatím se nic nenačetlo",
+        "agents": "Agenti",
+        "agentCounts": "{online} online · {degraded} omezených · {offline} offline z {total}",
+        "agentsRevoked": "zneplatněno: {n}, mimo počty výše | zneplatněno: {n}, mimo počty výše | zneplatněno: {n}, mimo počty výše",
+        "agentsUnknown": "Počty nejsou dostupné",
+        "lastScan": "Poslední kontrola obrazů",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Zatím neproběhla žádná kontrola",
+        "scanStatus": {
+          "running": "probíhá",
+          "completed": "dokončeno",
+          "partial": "částečně",
+          "failed": "selhalo",
+          "skipped": "přeskočeno"
+        },
+        "unknown": "neznámý"
+      },
+      "refreshTitle": "Znovu načíst data z controlleru (aktualizováno {freshness}). Configy a secrety vytvořené mimo Runhold se objeví zhruba do 5 minut.",
+      "refreshTitleNever": "Znovu načíst data z controlleru (zatím se nic nenačetlo). Configy a secrety vytvořené mimo Runhold se objeví zhruba do 5 minut.",
+      "refreshAriaLabel": "Obnovit data controlleru, naposledy aktualizováno {freshness}",
+      "refreshAriaLabelNever": "Obnovit data controlleru, zatím se nic nenačetlo",
+      "refreshing": "Obnovování…",
+      "refreshingAriaLabel": "Obnovování dat",
+      "controllerUnreachableTitle": "Controller nedostupný — nelze obnovit",
+      "theme": {
+        "label": "Motiv: {label} · kliknutím přepnete",
+        "ariaLabel": "Motiv: {label}. Kliknutím motiv přepnete.",
+        "system": "Systémový",
+        "light": "Světlý",
+        "dark": "Tmavý"
+      },
+      "accountAriaLabel": "Účet: {name}, {role}. Otevřít podrobnosti účtu.",
+      "accountSignedOutAriaLabel": "Účet: nepřihlášen. Otevřít podrobnosti účtu.",
+      "account": {
+        "dialogLabel": "Podrobnosti účtu",
+        "signedInAs": "Přihlášen jako",
+        "notSignedIn": "Nepřihlášen",
+        "name": "Jméno",
+        "role": "Role",
+        "source": "Ověřování",
+        "sources": {
+          "localAdmin": "Místní správce",
+          "reverseProxy": "Reverzní proxy",
+          "apiToken": "Token API",
+          "none": "Žádné (bez ověřování)"
+        },
+        "authSettings": "Nastavení ověřování"
+      }
+    },
+    "skipToContent": "Přejít na obsah",
+    "auth": {
+      "heading": "Vyžadováno přihlášení",
+      "basic": "Tento controller vyžaduje přihlášení. Přihlaste se; stránka se znovu připojí bez opětovného načtení.",
+      "proxy": "Přihlaste se přes svou proxy; tato stránka se znovu připojí sama.",
+      "bearer": "Tento controller přijímá pouze tokeny API a konzole se jimi přihlásit neumí. Použijte API nebo controller v režimu local_admin či reverse_proxy.",
+      "signIn": "Přihlásit se",
+      "checkAgain": "Zkontrolovat znovu"
+    },
+    "sidebar": {
+      "mainNav": "Hlavní navigace",
+      "mainLabel": "Hlavní",
+      "attentionTitle": "{count} položka vyžaduje pozornost | {count} položky vyžadují pozornost | {count} položek vyžaduje pozornost",
+      "attentionAria": "{name}, {count} položka vyžaduje pozornost | {name}, {count} položky vyžadují pozornost | {name}, {count} položek vyžaduje pozornost",
+      "demoState": {
+        "label": "Stav dema",
+        "title": "Stav dema — pouze v demo verzi",
+        "connectivity": "Připojení ke controlleru",
+        "connected": "Připojeno",
+        "unreachable": "Controller nedostupný",
+        "footer": "Simuluje provoz offline (banner, data z mezipaměti, vypnuté změny). Ovládací prvek jen v demo verzi."
+      },
+      "shortcutsHint": "{key} zobrazí zkratky · {nav} a pak klávesa pro navigaci",
+      "nav": {
+        "dashboard": "Přehled",
+        "workloads": "Workloady",
+        "containers": "Kontejnery",
+        "resources": "Prostředky",
+        "nodes": "Uzly",
+        "maintenance": "Údržba",
+        "activity": "Aktivita",
+        "settings": "Nastavení"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Agent na {subject} je offline. Některé akce nejsou dostupné.",
+      "agentMultiOffline": "Offline: {subject}. Některé akce nejsou dostupné.",
+      "agentSingleDegraded": "Agent na {subject} se nemůže připojit ke svému místnímu démonu Dockeru. Místní akce uzlu nejsou dostupné.",
+      "agentMultiDegraded": "Bez připojení k místnímu démonu Dockeru: {subject}. Místní akce uzlů nejsou dostupné.",
+      "lastContact": "Poslední kontakt: {time}.",
+      "viewNode": "Zobrazit uzel",
+      "viewAgent": "Zobrazit agenta",
+      "connectionLost": "Spojení s controllerem bylo ztraceno. Probíhá opětovné připojování…",
+      "connectionLostDetail": "zobrazena data z mezipaměti · akce, které něco mění, jsou vypnuté",
+      "agentCount": "{count} agent | {count} agenti | {count} agentů",
+      "lastContactUnknown": "neznámý"
+    },
+    "commandPalette": {
+      "ariaLabel": "Paleta příkazů",
+      "searchPlaceholder": "Hledejte workloady, uzly, prostředky · nebo napište příkaz…",
+      "searchAriaLabel": "Hledat příkazy",
+      "close": "Zavřít paletu příkazů",
+      "destructiveNote": "Destruktivní příkazy otevřou potvrzení — klávesou Enter se nikdy nespustí.",
+      "noMatches": "Žádné výsledky pro „{query}“",
+      "confirm": "potvrzení",
+      "confirmBadge": "Před spuštěním otevře potvrzení",
+      "group": {
+        "goto": "Přejít na",
+        "workloads": "Workloady",
+        "containers": "Kontejnery",
+        "nodes": "Uzly",
+        "resources": "Prostředky",
+        "actions": "Akce",
+        "events": "Nedávné události",
+        "maintenance": "Údržba"
+      },
+      "goto": {
+        "dashboard": "Přejít na Přehled",
+        "workloads": "Přejít na Workloady",
+        "containers": "Přejít na Kontejnery",
+        "nodes": "Přejít na Uzly",
+        "resources": "Přejít na Prostředky",
+        "maintenance": "Přejít na Údržbu",
+        "activity": "Přejít na Aktivitu",
+        "settings": "Přejít na Nastavení"
+      },
+      "view": {
+        "attention": "Zobrazit workloady vyžadující pozornost",
+        "attentionKeywords": "selhalo selhává chyba služby workloady nezdravé rollback vracení failed failing unhealthy",
+        "updates": "Zobrazit workloady s dostupnými aktualizacemi",
+        "updatesKeywords": "aktualizace dostupná zastaralé služby digest aktualizovat update outdated refresh",
+        "problems": "Zobrazit problémy",
+        "problemsKeywords": "omezený chybí repliky nezdravé restartuje offline problémy přehled degraded unhealthy restarting issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Spustit teď {name}",
+        "dryRun": "Zkušební běh {name}",
+        "refreshOpportunity": "Aktualizovat digest — {name}",
+        "checkAllImages": "Znovu zkontrolovat obrazy (všechny)",
+        "allAgentsOffline": "Všichni agenti jsou offline — akce není dostupná"
+      },
+      "action": {
+        "restart": "Restartovat {name}",
+        "remove": "Odebrat {name}",
+        "stop": "Zastavit {name}",
+        "logs": "Logy — {name}",
+        "inspect": "Prozkoumat — {name}",
+        "terminal": "Terminál — {name}",
+        "prunePreview": "Náhled prune {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — akce není dostupná",
+        "controllerUnreachable": "Controller nedostupný — akce nejsou dostupné",
+        "notRunning": "Kontejner neběží",
+        "alreadyStopped": "Již zastaven",
+        "updateInFlight": "Probíhá aktualizace — počkejte na dokončení",
+        "updatePaused": "Aktualizace je pozastavena — před restartem ji obnovte nebo službu vraťte zpět",
+        "rollbackPaused": "Rollback je pozastaven — před restartem ho vyřešte",
+        "noRunningTask": "Neběží žádný task, ke kterému by se dalo připojit"
+      },
+      "footer": {
+        "navigate": "navigace",
+        "select": "výběr"
+      },
+      "hint": {
+        "network": "síť · {driver}",
+        "volume": "svazek · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "obraz",
+        "imageState": {
+          "current": "aktuální",
+          "update-available": "dostupná aktualizace",
+          "major-available": "dostupná verze major",
+          "pinned": "připnuto",
+          "semver-pinned": "připnuto semver",
+          "monitor": "pouze sledování",
+          "auth-failed": "ověření selhalo",
+          "forbidden": "zakázáno",
+          "registry-error": "chyba registru",
+          "manifest-mismatch": "neshoda manifestu",
+          "no-credential": "chybí přihlašovací údaje",
+          "unknown": "neznámý",
+          "local-image": "lokální obraz"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Klávesové zkratky",
+      "ariaLabel": "Klávesové zkratky",
+      "closeAriaLabel": "Zavřít přehled zkratek",
+      "description": {
+        "dashboard": "Přejít na Přehled",
+        "workloads": "Přejít na Workloady",
+        "containers": "Přejít na Kontejnery",
+        "nodes": "Přejít na Uzly",
+        "resources": "Přejít na Prostředky",
+        "maintenance": "Přejít na Údržbu",
+        "activity": "Přejít na Aktivitu",
+        "settings": "Přejít na Nastavení",
+        "toggleSidebar": "Zobrazit nebo skrýt postranní panel",
+        "openCommandPalette": "Otevřít paletu příkazů",
+        "showOverlay": "Zobrazit přehled zkratek",
+        "focusSearch": "Přejít do hledání",
+        "nextRow": "Další řádek",
+        "prevRow": "Předchozí řádek",
+        "openRow": "Otevřít označený řádek",
+        "expandRow": "Rozbalit označený řádek",
+        "clearFocus": "Opustit označený řádek",
+        "toggleFullScreen": "Rozšířit panel na celou obrazovku",
+        "logs": "Logy",
+        "terminal": "Terminál",
+        "inspect": "Prozkoumat",
+        "restart": "Restartovat",
+        "refreshDigest": "Aktualizovat digest",
+        "remove": "Odebrat"
+      },
+      "group": {
+        "navigation": "Navigace",
+        "search": "Hledání",
+        "list": "Seznam",
+        "pane": "Panel",
+        "actions": "Akce pro označený řádek: {entity}"
+      },
+      "entity": {
+        "workload": "workload",
+        "container": "kontejner",
+        "node": "uzel",
+        "resource": "prostředek"
+      }
+    },
+    "notFound": {
+      "heading": "Stránka nenalezena",
+      "body": "Hledaná stránka neexistuje nebo byla přesunuta.",
+      "cta": "Zpět na Přehled"
+    }
+  }
+}

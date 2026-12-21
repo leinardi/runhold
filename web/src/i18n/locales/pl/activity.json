@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Powodzenie",
+      "failure": "Niepowodzenie",
+      "partial": "Zastosowano częściowo",
+      "indeterminate": "Wynik nieznany — akcja mogła odnieść skutek lub nie; cel jest zablokowany do czasu potwierdzenia",
+      "unknown": "Nierozpoznany wynik"
+    },
+    "list": {
+      "headers": {
+        "when": "Kiedy",
+        "actor": "Wykonawca",
+        "action": "Akcja",
+        "target": "Cel",
+        "detail": "Szczegóły"
+      },
+      "viewRunReport": "Pokaż raport przebiegu",
+      "openWorkload": "Otwórz workload {name}",
+      "openContainer": "Otwórz kontener {name}",
+      "openNode": "Otwórz węzeł {name}"
+    },
+    "page": {
+      "heading": "Aktywność",
+      "sub": "Dziennik audytu i zdarzeń — kto, co i kiedy zrobił oraz z jakim wynikiem. Runhold ma uprzywilejowany dostęp do Dockera, więc trafia tu każda akcja.",
+      "filterAriaLabel": "Filtruj aktywność",
+      "filtersSheetTitle": "Filtruj aktywność według zasobu, węzła, akcji, wyniku, wyzwalacza i czasu",
+      "searchPlaceholder": "Filtruj: wykonawca, akcja, cel…",
+      "runIdFilter": "Przebieg {id}…",
+      "runIdFilterClear": "Wyczyść filtr przebiegu",
+      "export": "Eksportuj",
+      "exportCsv": "Eksportuj jako CSV",
+      "exportNdjson": "Eksportuj jako NDJSON",
+      "exportFailed": "Nie udało się wyeksportować dziennika aktywności.",
+      "empty": {
+        "noMatch": {
+          "heading": "Żadna aktywność nie pasuje do tych filtrów.",
+          "cta": "Wyczyść filtry"
+        },
+        "none": {
+          "heading": "Brak aktywności.",
+          "body": "Akcje, przebiegi konserwacji i zdarzenia środowiska uruchomieniowego są zapisywane tutaj na bieżąco."
+        }
+      },
+      "tallyUnit": "zdarzeń",
+      "facet": {
+        "resource": {
+          "label": "Zasób",
+          "all": "Wszystkie zasoby"
+        },
+        "node": {
+          "label": "Węzeł",
+          "all": "Wszystkie węzły"
+        },
+        "action": {
+          "label": "Typ akcji",
+          "all": "Wszystkie typy akcji"
+        },
+        "result": {
+          "label": "Wynik",
+          "all": "Wszystkie wyniki"
+        },
+        "trigger": {
+          "label": "Wyzwalacz",
+          "all": "Wszystkie wyzwalacze"
+        },
+        "range": {
+          "label": "Zakres czasu",
+          "all": "Dowolny czas"
+        }
+      },
+      "order": {
+        "ariaLabel": "Kierunek czasu",
+        "newest": "Najpierw najnowsze",
+        "oldest": "Najpierw najstarsze"
+      }
+    },
+    "targetType": {
+      "service": "Usługa",
+      "compose_service": "Usługa Compose",
+      "container": "Kontener",
+      "node": "Węzeł",
+      "agent": "Agent",
+      "agent_token": "Token agenta",
+      "job": "Zadanie konserwacji",
+      "network": "Sieć",
+      "volume": "Wolumen",
+      "config": "Config",
+      "secret": "Sekret"
+    },
+    "trigger": {
+      "manual": "Ręcznie",
+      "schedule": "Harmonogram",
+      "api_token": "Token API"
+    },
+    "range": {
+      "1h": "Ostatnia godzina",
+      "24h": "Ostatnie 24 godziny",
+      "7d": "Ostatnie 7 dni"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Odrzucono przed uruchomieniem czegokolwiek:",
+        "policy": "Pominięto zgodnie z polityką:",
+        "blocked": "Zablokowano:",
+        "cleared": "Odblokowano:"
+      },
+      "reason": {
+        "agentOffline": "agent węzła jest offline",
+        "quarantined": "kwarantanna po nierozstrzygniętym wyniku",
+        "policyBlocked": "polityka aktualizacji",
+        "targetBusy": "ten cel jest zajęty przez inną akcję",
+        "protectOverridden": "etykiety ochronne zostały pominięte",
+        "jobLocked": "inny przebieg tego zadania jest w toku",
+        "current": "już aktualny",
+        "pinned": "przypięty digest",
+        "semverPinned": "przypięta wersja semver",
+        "monitor": "tylko monitorowanie",
+        "authFailed": "uwierzytelnianie w rejestrze nie powiodło się",
+        "forbidden": "brak uprawnień dostępu do rejestru",
+        "noCredential": "brak poświadczeń do rejestru",
+        "instanceStopped": "nie wszystkie instancje działają",
+        "mixedImages": "instancje działają na różnych obrazach",
+        "noImageCheck": "żadne sprawdzenie obrazów nie rozpoznało jeszcze tego obrazu",
+        "runningDigestUnknown": "nie udało się odczytać działającego digestu, więc nic nie porównano",
+        "localImage": "obraz zbudowano lub załadowano lokalnie, więc żaden rejestr nie ma kopii do porównania",
+        "registryHost": "rejestr {host}",
+        "dryRun": "tylko podgląd, nic nie zmieniono",
+        "protected": "chronione przez runhold.prune.protect",
+        "noSinglePlatform": "silnik nie podał jednej platformy i jednego rejestru",
+        "agentIneligible": "agent tego węzła nie może go odświeżyć",
+        "registryAuthFailed": "uwierzytelnianie w rejestrze nie powiodło się",
+        "noRegistryCredential": "brak poświadczeń do rejestru"
+      },
+      "reasonSlug": "powód: {reason}",
+      "lifecycle": {
+        "rollingRestart": "stopniowy restart",
+        "restarted": "uruchomiono ponownie {object}",
+        "stopped": "zatrzymano {object}",
+        "removed": "usunięto {object}",
+        "statefulObject": "{object} (poprzedni stan: {state})"
+      },
+      "priorState": {
+        "created": "utworzony",
+        "running": "działa",
+        "paused": "wstrzymany",
+        "restarting": "w trakcie restartu",
+        "removing": "w trakcie usuwania",
+        "stopped": "zatrzymany",
+        "dead": "martwy"
+      },
+      "object": {
+        "service": "usługę",
+        "composeService": "usługę Compose",
+        "container": "kontener",
+        "node": "węzeł",
+        "network": "sieć",
+        "volume": "wolumen",
+        "config": "config",
+        "secret": "sekret",
+        "resource": "zasób"
+      },
+      "digest": {
+        "refreshedFromTo": "zaktualizowano {from} → {to}",
+        "refreshed": "zaktualizowano do {to}",
+        "unchanged": "bez zmian · digest aktualny",
+        "mixed": "po operacji instancje mają różne digesty",
+        "unknown": "nie udało się odczytać digestu po operacji",
+        "instances": "odświeżono {refreshed} z {total} instancji",
+        "refreshedUnnamed": "zaktualizowano, działający digest niepotwierdzony"
+      },
+      "prune": {
+        "reclaimed": "odzyskano {bytes}",
+        "wouldReclaim": "można by odzyskać {bytes}",
+        "removed": "usunięto {count} | usunięto {count} | usunięto {count}",
+        "wouldRemove": "do usunięcia: {count}",
+        "protectedSkipped": "chronione: {count} | chronione: {count} | chronione: {count}",
+        "nothingToPrune": "nic do wyczyszczenia",
+        "nothingRemoved": "nic nie usunięto"
+      },
+      "run": {
+        "dryRun": "przebieg próbny",
+        "counts": "przejrzano {scanned} · zaktualizowano {updated} · pominięto {skipped} · niepowodzenia: {failed}",
+        "countsDryRun": "przejrzano {scanned} · do aktualizacji {updated} · pominięto {skipped} · niepowodzenia: {failed}"
+      },
+      "terminal": {
+        "accepted": "sesja przyjęta",
+        "acceptedOn": "sesja przyjęta na {node}",
+        "custom": "własne polecenie",
+        "attached": "podłączono",
+        "attachedTakeover": "podłączono · przejęcie",
+        "detached": "odłączono",
+        "endRequested": "zażądano zakończenia",
+        "ended": "zakończono",
+        "endedAfter": "zakończono po {duration}",
+        "exit": "kod wyjścia {code}",
+        "noExit": "nie uruchomiono żadnego procesu",
+        "endReason": {
+          "endedByOperator": "zakończona przez operatora",
+          "idleTimeout": "zbyt długa bezczynność",
+          "lifetimeExceeded": "osiągnięto maksymalny czas sesji",
+          "agentDisconnected": "agent węzła się rozłączył",
+          "superseded": "zastąpiona przez inną sesję",
+          "controllerShutdown": "kontroler został zamknięty",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "przekroczono limit czasu",
+        "canceled": "anulowano",
+        "agentDisconnected": "agent rozłączył się przed udzieleniem odpowiedzi",
+        "sendFailed": "nie dotarło do agenta",
+        "orphaned": "kontroler uruchomił się ponownie przed rozstrzygnięciem",
+        "runFailed": "przebieg się nie powiódł",
+        "unrecognizedStatus": "nie udało się odczytać odpowiedzi agenta",
+        "malformedPayload": "nie udało się odczytać odpowiedzi agenta",
+        "code": "niepowodzenie: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "przekroczono limit czasu — wynik nieznany",
+        "canceledUnknown": "anulowano — wynik nieznany",
+        "agentDisconnectedUnknown": "agent rozłączył się przed udzieleniem odpowiedzi — wynik nieznany"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
+    }
+  }
+}

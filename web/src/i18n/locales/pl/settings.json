@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Ustawienia",
+      "sub": "Konfiguracja całego klastra · większość operatorów rzadko musi tu zaglądać",
+      "subViewer": "Ustawienia wyglądu",
+      "navAriaLabel": "Sekcje ustawień",
+      "sections": {
+        "authentication": "Uwierzytelnianie",
+        "rbac": "RBAC",
+        "agents": "Agenty",
+        "registries": "Rejestry",
+        "notifications": "Powiadomienia",
+        "maintenance": "Źródło konfiguracji konserwacji",
+        "terminal": "Polityka terminala",
+        "audit": "Odbiorniki audytu",
+        "appearance": "Wygląd"
+      },
+      "placeholderBody": "Ta sekcja należy do układu ustawień ze specyfikacji — zastępuje właściwy ekran konfiguracji.",
+      "loadError": "Nie udało się wczytać konfiguracji serwera."
+    },
+    "authentication": {
+      "desc": "Jak kontroler uwierzytelnia przychodzące żądania.",
+      "modeLabel": "Tryb uwierzytelniania",
+      "modeHelp": "Ustawiany w pliku konfiguracyjnym kontrolera. W konsoli nie ma edytora.",
+      "modes": {
+        "reverse_proxy": "Reverse proxy (zaufany nagłówek)",
+        "local_admin": "Lokalny administrator (plik hasła bcrypt)",
+        "api_tokens": "Tokeny API (pliki tokenów bearer)",
+        "none": "Brak — bez uwierzytelniania (tylko do celów deweloperskich)"
+      },
+      "headerUser": "Zaufany nagłówek",
+      "headerUserHelp": "Reverse proxy przed kontrolerem wpisuje w tym nagłówku nazwę uwierzytelnionego użytkownika.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Przypisania ról wynikające ze skonfigurowanego trybu uwierzytelniania.",
+      "tableActor": "Wykonawca / nazwa tokenu",
+      "tableRole": "Rola",
+      "empty": "Nie skonfigurowano przypisań ról.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "desc": "Rejestracja i cykl życia agentów węzłów.",
+      "help": "{health} agentów pokazuje strona {nodes} — tutaj jest cała flota: kto jest zarejestrowany, z jakim buildem i z którym węzłem powiązany.",
+      "helpHealth": "Kondycję",
+      "helpNodes": "Węzły",
+      "summary": "Zarejestrowane: {n}. | Zarejestrowane: {n}. | Zarejestrowane: {n}.",
+      "summaryWithTarget": "Zarejestrowane: {n} · docelowy build {version}. | Zarejestrowane: {n} · docelowy build {version}. | Zarejestrowane: {n} · docelowy build {version}.",
+      "tableHostname": "Hostname",
+      "tableNode": "Węzeł",
+      "tableStatus": "Status",
+      "tableBuild": "Build",
+      "tableError": "Ostatni błąd",
+      "tableActions": "Akcje",
+      "tableEnrolled": "Rejestracja",
+      "tableSeen": "Ostatni kontakt",
+      "notBound": "niepowiązany",
+      "versionDiffers": "różni się",
+      "versionDiffersTitle": "Build kontrolera to {version}",
+      "revoked": "unieważniony",
+      "revokedTitle": "Administrator unieważnił poświadczenia tego agenta. Jego sesję zakończono, a token nie otwiera już nowej.",
+      "revokedAt": "Unieważniono {time}",
+      "unboundCount": "{n} zarejestrowany agent niepowiązany z żadnym węzłem. | {n} zarejestrowane agenty niepowiązane z żadnym węzłem. | {n} zarejestrowanych agentów niepowiązanych z żadnym węzłem.",
+      "unboundWhy": "Agent może zostać zarejestrowany, zanim dołączy do Swarm, albo istnieć dłużej niż węzeł, na którym działał. W obu przypadkach nadal ma poświadczenia, więc jest liczony i wymieniany tutaj, a nie ukrywany.",
+      "differingCount": "{n} agent z innym buildem niż kontroler. | {n} agenty z innym buildem niż kontroler. | {n} agentów z innym buildem niż kontroler.",
+      "differingWhy": "Inny build to nie błąd. Runhold nie wykonuje upgrade’u agentów; to zmiana wdrożenia wprowadzana poza nim.",
+      "revokedCount": "{n} agent z unieważnionymi poświadczeniami. | {n} agenty z unieważnionymi poświadczeniami. | {n} agentów z unieważnionymi poświadczeniami.",
+      "revokedWhy": "Agent z unieważnionymi poświadczeniami jest zachowywany, aby powiązana z nim historia pozostała czytelna. Nie może się połączyć, a ponowna rejestracja tego samego hostname używa tego samego agenta i wydaje nowy token.",
+      "showError": "Pokaż ostatni błąd dla {hostname}",
+      "hideError": "Ukryj ostatni błąd dla {hostname}",
+      "errorHeading": "Ostatni błąd",
+      "errorWhat": "komunikat błędu",
+      "verbatimNote": "Błędy są podawane dosłownie, tak jak otrzymał je agent — Runhold nie zmienia komunikatów demona ani transportu, bo to dokładny tekst pozwala ustalić przyczynę. Unieważnienie poświadczeń agenta to akcja administratora wymagająca potwierdzenia; ponowna rejestracja tego samego hostname wydaje nowy token.",
+      "empty": "Nie zarejestrowano jeszcze żadnych agentów.",
+      "revokeAction": "Unieważnij poświadczenia {hostname}",
+      "revokeButton": "Unieważnij",
+      "revokeTitle": "Unieważnić poświadczenia tego agenta?",
+      "revokeDescription": "{hostname} nie będzie już mógł łączyć się z tym kontrolerem.",
+      "revokeConfirm": "Unieważnij poświadczenia",
+      "revokeNoteSession": "Sesja agenta kończy się natychmiast, a jego token przestaje działać. Logi, terminale i akcje lokalne na tym hoście stają się niedostępne.",
+      "revokeNoteStale": "To, co agent zgłosił ostatnio, pozostaje na listach, ale nie jest już aktualizowane, więc starzeje się tak jak dane każdego innego agenta, który zniknął.",
+      "revokeNoteIacLead": "Na hoście nic się nie zmienia.",
+      "revokeNoteIac": "Jego kontenery i usługi działają dalej dokładnie tak, jak je zadeklarowano; kontroler przestaje jedynie ufać temu, co ten agent zgłasza.",
+      "revokeNoteReenroll": "Ponowna rejestracja tego samego hostname używa tego agenta i wydaje nowy token, więc jego historia pozostaje powiązana.",
+      "revokeNoteAudit": "Unieważnienie jest zapisywane w dzienniku audytu.",
+      "revokeNodeScopedLead": "Zakres węzła:",
+      "revokeNodeScoped": "{lead} unieważnia tylko poświadczenia należące do {hostname}. Nie wpływa to na agenty innych węzłów."
+    },
+    "registries": {
+      "desc": "Prywatne rejestry, w których Runhold się uwierzytelnia, sprawdzając aktualizacje digestów; skonfigurowane w pliku konfiguracyjnym kontrolera — w konsoli nie ma edytora. Rejestr niewymieniony tutaj jest sprawdzany anonimowo.",
+      "tableHost": "Host",
+      "note": "Poświadczenia są odczytywane z plików sekretów lub zmiennych środowiskowych i nigdy nie są wyświetlane. Niedziałający rejestr blokuje sprawdzanie aktualizacji tylko dla własnych obrazów.",
+      "empty": "Nie skonfigurowano prywatnych rejestrów."
+    },
+    "audit": {
+      "desc": "Każda akcja zmieniająca stan jest zapisywana w dzienniku audytu.",
+      "heading": "Dziennik audytu",
+      "body": "Wszystkie akcje zmieniające stan są zapisywane w dzienniku audytu. Pełna historia jest na stronie Aktywność.",
+      "activityLink": "Przejdź do Aktywności"
+    },
+    "notifications": {
+      "desc": "Dokąd Runhold wysyła alerty operacyjne. Kanały i routing są konfigurowane w pliku — w konsoli nie ma edytora.",
+      "emptyHeading": "Konfiguracja w pliku",
+      "futureNote": "Konfigurowane pod kluczem notifications: w konfiguracji YAML kontrolera — kanały Email, Webhook, Gotify i Apprise, z deduplikacją i routingiem dla każdego zadania."
+    },
+    "maintenance": {
+      "desc": "Gdzie są definiowane zaplanowane zadania konserwacji.",
+      "emptyHeading": "Konfiguracja w pliku"
+    },
+    "terminal": {
+      "desc": "Określa dostęp do powłoki kontenerów w przeglądarce. Tylko dla administratorów.",
+      "attachNote": "Do sesji może podłączyć się tylko tożsamość, która ją rozpoczęła; każdy administrator może ją tu zobaczyć i zakończyć. Zakończenie kończy sesję i jej powłokę; sam kontener działa dalej. Zawartość sesji nigdy nie jest zapisywana.",
+      "policyNote": "Polityka sesji — kandydaci na powłokę, limit bezczynności, czas życia i limity — jest zdefiniowana w pliku i odczytywana przy starcie. Ta strona pokazuje, co działa teraz.",
+      "empty": "Nie działają żadne sesje terminala",
+      "emptyBody": "Sesja otwarta z kontenera lub workloadu pozostaje tutaj, dopóki nie zostanie zakończona, nie przekroczy limitu czasu lub jej agent węzła nie zniknie.",
+      "tableContainer": "Kontener",
+      "tableNode": "Węzeł",
+      "tableOwner": "Właściciel",
+      "tableShell": "Powłoka",
+      "tableState": "Stan",
+      "tableStarted": "Rozpoczęto",
+      "tableLastInput": "Ostatnie wejście",
+      "tableActions": "Akcje",
+      "stateStarting": "uruchamia się",
+      "stateAttached": "podłączona",
+      "stateDetached": "odłączona",
+      "stateEnding": "kończy się",
+      "stateEnded": "zakończona",
+      "endAction": "Zakończ sesję",
+      "endActionFor": "Zakończ sesję na {container}",
+      "sessionEnded": "Sesja zakończona",
+      "adminOnly": "Sesje terminala są tylko dla administratorów",
+      "adminOnlyBody": "Otwarcie terminala, podgląd działających sesji i ich kończenie wymagają roli administratora.",
+      "loadError": "Nie udało się wczytać sesji terminala."
+    },
+    "appearance": {
+      "desc": "Osobiste ustawienia wyświetlania, zapisywane w każdej przeglądarce osobno — nigdy nie zmieniają konfiguracji klastra.",
+      "theme": {
+        "label": "Motyw",
+        "help": "Systemowy podąża za wyglądem urządzenia; Jasny i Ciemny go zastępują.",
+        "system": "Systemowy",
+        "light": "Jasny",
+        "dark": "Ciemny"
+      },
+      "density": {
+        "label": "Gęstość",
+        "help": "Wygodne odstępy pasują większości operatorów; zwarty układ mieści więcej wierszy na ekranie.",
+        "comfortable": "Wygodna",
+        "compact": "Zwarta"
+      },
+      "reduceMotion": {
+        "label": "Ogranicz ruch",
+        "help": "Migotanie szkieletów i przejścia zastępuje łagodne zanikanie; panel środowiska uruchomieniowego pojawia się od razu. Domyślnie zgodnie z ustawieniem systemu."
+      },
+      "language": {
+        "label": "Język",
+        "help": "Język interfejsu oraz format daty i godziny są zapisywane w tej przeglądarce."
+      }
+    }
+  }
+}

@@ -22,17 +22,19 @@ import { pluralRules } from './plurals'
 import type { MessageSchema } from './schema'
 
 /** The shipped languages, the one list everything else follows. Settings offers them in this order. */
-export const SUPPORTED_LOCALES = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pt-BR', 'sv'] as const
+export const SUPPORTED_LOCALES = ['en', 'cs', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt-BR', 'sv'] as const
 export type Locale = (typeof SUPPORTED_LOCALES)[number]
 
 // English is in the bundle, as the source and the fallback. Every other catalog is its own chunk,
 // downloaded when its language is chosen (localeSwitch.ts).
 export const CATALOGS: Readonly<Record<Exclude<Locale, 'en'>, () => Promise<{ default: MessageSchema }>>> = {
+  cs: () => import('./locales/cs'),
   de: () => import('./locales/de'),
   es: () => import('./locales/es'),
   fr: () => import('./locales/fr'),
   it: () => import('./locales/it'),
   nl: () => import('./locales/nl'),
+  pl: () => import('./locales/pl'),
   'pt-BR': () => import('./locales/pt-BR'),
   sv: () => import('./locales/sv'),
 }

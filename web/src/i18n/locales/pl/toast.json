@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold został zaktualizowany — należy przeładować stronę",
+    "release": {
+      "title": "Dostępne nowe wydanie · informacja",
+      "body": "Opublikowano {ref} {tag}. Runhold nie zrobi upgrade’u — nową wersję wprowadza się w swoim IaC."
+    },
+    "instances": {
+      "succeeded": "Wysłano akcję dla {name}",
+      "failed": "Akcja dla {name} nie została ukończona — szczegóły w wynikach poszczególnych instancji"
+    },
+    "workload": {
+      "restartStarted": "Ponowne uruchamianie {name}",
+      "restartError": "Nie udało się ponownie uruchomić {name}",
+      "removeSuccess": "Usunięto {name}",
+      "removeError": "Nie udało się usunąć {name}",
+      "idCopied": "Skopiowano ID workloadu",
+      "idCopyError": "Nie udało się skopiować ID workloadu",
+      "serviceNameCopied": "Skopiowano nazwę usługi",
+      "containerNameCopied": "Skopiowano nazwę kontenera",
+      "digestRefresh": {
+        "success": "Wysłano odświeżenie digestu dla {name}",
+        "failed": "Odświeżenie digestu nie powiodło się dla {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Ponowne uruchamianie {name}",
+      "restartError": "Nie udało się ponownie uruchomić {name}",
+      "stopSuccess": "Zatrzymano {name}",
+      "stopError": "Nie udało się zatrzymać {name}",
+      "removeSuccess": "Usunięto {name}",
+      "removeError": "Nie udało się usunąć {name}"
+    },
+    "data": {
+      "refreshed": "Odświeżono dane",
+      "inSync": "Zgodne z kontrolerem.",
+      "refreshFailed": "Odświeżanie nie powiodło się",
+      "refreshFailedDetail": "Nieudane odczyty: {failed} z {total}: {reason}",
+      "refreshFailedUnknown": "kontroler nie odpowiedział"
+    },
+    "images": {
+      "recheckDone": "Sprawdzanie obrazu zakończone — sprawdzono {count} usługę | Sprawdzanie obrazu zakończone — sprawdzono {count} usługi | Sprawdzanie obrazu zakończone — sprawdzono {count} usług",
+      "recheckError": "Sprawdzanie obrazu nie powiodło się",
+      "recheckFailedFor": "Sprawdzanie {ref} nie powiodło się",
+      "recheckFailedDetail": "{reason} — Runhold nie wie, czy istnieje aktualizacja.",
+      "registrySettings": "Ustawienia rejestrów",
+      "checkAllDone": "Sprawdzono {checked} obraz: {updates} z aktualizacją, niepowodzenia: {failed} | Sprawdzono {checked} obrazy: {updates} z aktualizacją, niepowodzenia: {failed} | Sprawdzono {checked} obrazów: {updates} z aktualizacją, niepowodzenia: {failed}",
+      "checkAllError": "Nie wykonano sprawdzenia obrazów"
+    },
+    "node": {
+      "pruneStarted": "Prune na {name} w toku"
+    },
+    "terminalSessionEnded": "Zażądano zakończenia sesji terminala",
+    "terminalSessionEndFailed": "Nie udało się zakończyć sesji terminala",
+    "agentRevoked": "Unieważniono poświadczenia {hostname}",
+    "agentRevokeFailed": "Nie udało się unieważnić poświadczeń agenta",
+    "registryAuthFailed": "Uwierzytelnianie w rejestrze nie powiodło się dla {name}",
+    "registryAuthFailedUnnamed": "Uwierzytelnianie w rejestrze nie powiodło się",
+    "regionAriaLabel": "Powiadomienia",
+    "closeAriaLabel": "Zamknij powiadomienie",
+    "language": {
+      "failed": "Nie udało się wczytać języka: {language}",
+      "retryHint": "Konsola pozostaje w bieżącym języku. Należy sprawdzić połączenie i spróbować ponownie.",
+      "reloadHint": "Języka nadal nie można wczytać, co zdarza się po upgrade. Przeładowanie strony wczyta bieżącą wersję.",
+      "retry": "Spróbuj ponownie",
+      "reload": "Przeładuj"
+    }
+  }
+}

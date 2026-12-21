@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Węzły",
+      "sub": "Kondycja węzłów Swarm i łączność agentów · z myślą o wielu węzłach",
+      "filterAriaLabel": "Filtruj węzły",
+      "searchPlaceholder": "Filtruj: węzeł, adres, rola…",
+      "listAriaLabel": "Węzły",
+      "error": "Nie udało się wczytać węzłów.",
+      "filter": {
+        "all": "Wszystkie",
+        "online": "Online",
+        "offline": "Offline / ograniczone"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Żaden węzeł nie pasuje do tych filtrów.",
+          "cta": "Wyczyść filtry"
+        },
+        "none": {
+          "heading": "Brak węzłów.",
+          "body": "Węzły pojawią się tutaj, gdy agent zarejestruje się i połączy z kontrolerem."
+        }
+      },
+      "stateAxisAriaLabel": "Łączność agenta",
+      "roleFacet": "Rola",
+      "roleFacetAll": "Wszystkie role",
+      "sort": {
+        "ariaLabel": "Sortuj węzły",
+        "attention": "Najpierw wymagające uwagi",
+        "name": "Nazwa A–Z",
+        "disk": "Zajętość dysku malejąco",
+        "reclaim": "Miejsce do odzyskania malejąco",
+        "containers": "Kontenery malejąco"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Otwórz węzeł {name}",
+      "actionsAriaLabel": "Akcje dla {name}",
+      "leader": "lider",
+      "disk": "Dysk",
+      "diskUnknown": "nieznane",
+      "diskUsedPercent": "zajęte {percent}%",
+      "diskOfflineStale": "agent offline · nieaktualne",
+      "diskReclaimable": "do odzyskania",
+      "diskPressure": {
+        "warn": "mało miejsca",
+        "warnTitle": "Powyżej progu ostrzegawczego zajętości dysku",
+        "danger": "krytyczne",
+        "dangerTitle": "Powyżej krytycznego progu zajętości dysku"
+      },
+      "services": "usługa | usługi | usług",
+      "containers": "kontener | kontenery | kontenerów",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Zbadaj {name}",
+        "inspectTitle": "Zbadaj",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune wyłączone"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Akcje dla {name}",
+      "back": "Węzły",
+      "role": {
+        "manager": "Manager Swarm",
+        "worker": "Worker Swarm",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "lider"
+      },
+      "diskPressure": "Mało miejsca na dysku",
+      "prune": {
+        "confirm": {
+          "title": "Uruchomić prune na {name}?",
+          "description": "Usuwa nieużywane obiekty Dockera na tym węźle, zgodnie ze skonfigurowaną polityką zadania prune. Runhold nigdy nie zmienia tego, co jest wdrożone — tylko to, co pozostało po wdrożeniach.",
+          "plan": "{detail}",
+          "planUnknown": "Podgląd dla tego węzła jest teraz niedostępny, więc nie wiadomo, co prune by tu usunęło. Poniższa polityka nadal obowiązuje.",
+          "neverTouches": "Nigdy nie narusza definicji usług, plików Compose, używanych obrazów ani niczego, co deklaruje wdrożenie.",
+          "auditRecorded": "Zapisywane w historii prune i w dzienniku audytu, w zadaniu prune z wyzwalaczem ręcznym."
+        },
+        "failed": "Nie udało się uruchomić prune na tym węźle.",
+        "inProgress": "Prune już się uruchamia na tym węźle."
+      },
+      "offlineBanner": "Agent tego węzła jest nieosiągalny. Ostatni kontakt {relative}. Poniżej pokazano inwentarz tylko do odczytu, który może być nieaktualny — logi, terminal, prune, ponowne uruchamianie i usuwanie są na tym węźle niedostępne.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Silnik Docker",
+        "swarmRole": "Rola w Swarm",
+        "capacity": "Zasoby",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} RAM",
+        "diskReclaimable": "Dysk do odzyskania · cały silnik",
+        "diskReclaimableHint": "Dla całego silnika, tak jak liczy to docker system df: to nie jest szacunek z podglądu prune, który obejmuje tylko to, co usunęłaby polityka prune tego węzła",
+        "lastSeen": "ostatni kontakt {relative}",
+        "diskPending": "brak odczytu",
+        "diskUsed": "zajęte {used} z {total}",
+        "diskUnknown": "nieznane · nieaktualne",
+        "availability": "dostępność {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloady na tym węźle",
+        "workloadCount": "{n} workload | {n} workloady | {n} workloadów",
+        "prunePreview": "Podgląd prune",
+        "recentNodeEvents": "Ostatnie zdarzenia węzła",
+        "containerCount": "{n} kontener | {n} kontenery | {n} kontenerów",
+        "containerCountUnknown": "— kontenerów"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Obraz",
+        "state": "Stan",
+        "replicas": "Repliki"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Brak workloadów na tym węźle.",
+      "openWorkload": "Otwórz workload {name}",
+      "pruneOffline": "Podgląd prune jest niedostępny, gdy agent węzła {hostname} jest offline.",
+      "pruneNotRun": "Brak podglądu. Runhold prosi agenta węzła {hostname} o przebieg próbny docker system prune — nic nie jest usuwane, a działające zasoby nigdy nie są naruszane.",
+      "pruneDryRun": "Przebieg próbny docker system prune na {hostname} z {ranAt}. Warto przejrzeć wynik przed uruchomieniem.",
+      "prunePending": "Obliczanie na podstawie bieżącego stanu…",
+      "pruneError": "Nie udało się obliczyć podglądu prune.",
+      "pruneNeverTouched": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia) i obrazy z tagiem nigdy nie są naruszane.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Do odzyskania: co najmniej {size} · domyślnie bez wolumenów · szacunek z przebiegu próbnego",
+        "volumesIncluded": "Do odzyskania: co najmniej {size} · z wolumenami · szacunek z przebiegu próbnego"
+      },
+      "noEventsOffline": "Brak zdarzeń, odkąd agent przeszedł w tryb offline {relative}.",
+      "noEvents": "Nie zapisano zdarzeń dla tego węzła.",
+      "action": {
+        "inspect": "Zbadaj",
+        "inspectTitle": "Zbadaj",
+        "prunePreview": "Podgląd prune",
+        "runPrunePreview": "Wykonaj podgląd prune",
+        "inspectOfflineTitle": "Agent offline — nie można połączyć się z silnikiem Docker",
+        "actionsOfflineTitle": "Agent offline — akcje na tym węźle są wyłączone",
+        "runPrune": "Uruchom prune",
+        "pruneRetry": "Spróbuj ponownie",
+        "viewContainers": "Pokaż kontenery",
+        "viewAgentLogs": "Pokaż logi agenta",
+        "agentLogsOffline": "Agent offline — brak strumienia logów na żywo",
+        "agentLogsNoAgent": "Z tym węzłem nie jest powiązany żaden agent — brak strumienia logów"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nie znaleziono węzła",
+          "body": "Ten węzeł już nie istnieje. Mógł opuścić klaster albo jego agent został usunięty."
+        },
+        "failed": {
+          "heading": "Nie udało się wczytać tego węzła",
+          "body": "Kontroler nie zwrócił teraz tego węzła. Może nadal istnieć; warto spróbować ponownie za chwilę."
+        },
+        "cta": "Wróć do węzłów"
+      }
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Pulpit",
+      "sub": "Co wymaga uwagi",
+      "lastChecked": "· ostatnie sprawdzenie {relative}",
+      "problems": "Problemy",
+      "problemSince": "· {time}",
+      "problemLastContact": "· ostatni kontakt {time}",
+      "problemsError": {
+        "message": "Problemy niedostępne.",
+        "detail": "Nie udało się odczytać bieżących problemów — to nie oznacza, że wszystko jest w porządku."
+      },
+      "problemKind": {
+        "replicaDeficit": "Niedobór replik",
+        "taskFailed": "Błędy tasków",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Kontener niezdrowy",
+        "containerRestarting": "Kontener się restartuje",
+        "agentOffline": "Agent offline",
+        "agentDegraded": "Docker nieosiągalny",
+        "imageRefreshFailed": "Odświeżanie obrazu",
+        "registryAuthFailed": "Uwierz. w rejestrze",
+        "registryCheckFailed": "Kontrola rejestru",
+        "pruneFailed": "Błąd prune",
+        "nodeDiskPressure": "Mało miejsca na dysku"
+      },
+      "availableMaintenance": "Dostępna konserwacja",
+      "recentActivity": "Ostatnia aktywność",
+      "viewAll": "Pokaż wszystko",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Dostępny podgląd prune",
+          "description": "Przed uruchomieniem prune należy sprawdzić skonfigurowane cele i chronione zasoby.",
+          "reclaimable": "≈ {size} do odzyskania na {count} węźle | ≈ {size} do odzyskania na {count} węzłach | ≈ {size} do odzyskania na {count} węzłach",
+          "action": "Podgląd i prune"
+        },
+        "digestUpdate": {
+          "name": "{name} · Dostępne odświeżenie digestu",
+          "inProject": "{project} / {name}",
+          "description": "Ta sama referencja, nowy digest — Runhold może go zastosować.",
+          "action": "Odśwież digest",
+          "viewAction": "Pokaż workload"
+        },
+        "newMajor": {
+          "title": "{name} · Dostępna nowa wersja major — {from} → {to}",
+          "detail": "Informacja: Runhold nie zrobi upgrade’u. Nową wersję wprowadza się w swoim IaC.",
+          "howToAdopt": "Jak wprowadzić"
+        },
+        "error": {
+          "message": "Propozycje konserwacji niedostępne.",
+          "detail": "Nie udało się wczytać usług ani zadań konserwacji."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Nic nie wymaga uwagi.",
+          "body": "Nie ma brakujących replik, aktywnych rollbacków, niezdrowych ani restartujących się kontenerów, agentów offline, błędów obrazów, małej ilości miejsca na dysku ani nieudanych przebiegów konserwacji."
+        },
+        "noMaintenance": {
+          "heading": "Obecnie brak propozycji konserwacji.",
+          "body": "Tutaj pojawią się odświeżenia digestów i włączone podglądy prune."
+        },
+        "noActivity": {
+          "heading": "Brak ostatniej aktywności.",
+          "body": "Zdarzenia audytu pojawią się tutaj w miarę wykonywania akcji."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inwentarz",
+      "hint": {
+        "nodes": "Pokaż wszystkie węzły",
+        "workloads": "Pokaż wszystkie workloady",
+        "containers": "Pokaż wszystkie kontenery",
+        "agents": "Pokaż wszystkie agenty",
+        "agentsOnNodes": "Pokaż agenty według węzłów"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
+    }
+  }
+}

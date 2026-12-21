@@ -18,7 +18,7 @@
  */
 
 import { onMounted, type Ref } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -114,15 +114,25 @@ export function useXterm(el: Ref<HTMLElement | null>, options: XtermOptions) {
   // a fallback face and the grid is the wrong size once the real one arrives. When it has loaded,
   // the family is set again so xterm measures it anew — through another value first, because
   // setting an option to the value it already holds changes nothing — and the grid is refitted.
-  function remeasureWhenFontLoads(font: ReturnType<typeof buildFont>) {
-    void document.fonts?.load(`${font.fontSize}px ${font.fontFamily}`).then(() => {
-      if (!term) return
-      term.options.fontFamily = FALLBACK_FONT_FAMILY
-      term.options.fontFamily = font.fontFamily
-      fit()
-      void reportSettled()
-    }, () => undefined)
+  function remeasure(fontFamily: string) {
+    if (!term) return
+    term.options.fontFamily = FALLBACK_FONT_FAMILY
+    term.options.fontFamily = fontFamily
+    fit()
+    void reportSettled()
   }
+
+  function remeasureWhenFontLoads({ fontSize, fontFamily }: ReturnType<typeof buildFont>) {
+    void document.fonts?.load(`${fontSize}px ${fontFamily}`).then(() => remeasure(fontFamily), () => undefined)
+  }
+
+  // The family's Central European and Cyrillic files load only once the output holds such a letter.
+  // xterm keeps the width each letter had before, so every column after it is off until it measures
+  // again.
+  useEventListener(() => document.fonts, 'loadingdone', ({ fontfaces }: FontFaceSetLoadEvent) => {
+    const { fontFamily } = buildFont()
+    if (fontfaces.some(face => fontFamily.includes(face.family.replaceAll('"', '')))) remeasure(fontFamily)
+  })
 
   onMounted(() => {
     const font = buildFont()

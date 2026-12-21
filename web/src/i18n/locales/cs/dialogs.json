@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Zrušit",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Smaže nepoužívané objekty běhového prostředí na cílových uzlech podle zásad této úlohy — u uvedených položek natrvalo",
+          "neverTouches": "Běžící kontejnery, pojmenované svazky (pokud není zapnuto jejich čištění) a obrazy s tagem zůstanou vždy nedotčené",
+          "auditRecorded": "Auditní záznam obsahuje výsledky pro jednotlivé uzly"
+        }
+      },
+      "scope": {
+        "cluster": "Rozsah clusteru: odebere prostředek pro každý uzel ve Swarmu.",
+        "node": "Rozsah uzlu: odebere prostředek pouze na uzlu {node}. Jiné uzly mohou mít jiný prostředek se stejným názvem.",
+        "thisNode": "tento uzel"
+      },
+      "removal": {
+        "overrideLabel": "Potlačit ochranný štítek",
+        "overrideDescription": "Odebere prostředek, který jeho vlastník označil jako chráněný. Zaznamená se jako auditní událost prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Používáno",
+        "protectedLabels": "Ochranné štítky",
+        "policy": "Zásady aktualizací",
+        "lastSeen": "Naposledy použito",
+        "willHappen": "Co se stane",
+        "blocked": "Blokováno?",
+        "overrideDetail": "Jen pro správce · zaznamená se do auditního protokolu"
+      },
+      "verdict": {
+        "ok": "Ne — povoleno po potvrzení",
+        "blocked": "Ano — {reason}",
+        "overridden": "Pro tuto akci potlačeno — povoleno po potvrzení"
+      },
+      "hint": {
+        "override": "Blokováno — správce může blokování výše potlačit.",
+        "resolve": "Blokováno — nejprve vyřešte důvod uvedený výše."
+      },
+      "scopeLine": {
+        "runtime": "Akce v běhovém prostředí — Runhold nezmění vaše soubory Compose ani IaC.",
+        "swarm": "Akce v běhovém prostředí — Runhold nezmění vaše definice služeb, soubory stacků ani IaC.",
+        "runhold": "Změna na straně Runhold — vaše soubory Compose, IaC ani běžící workloady se nezmění.",
+        "standalone": "Akce v běhovém prostředí — samostatný kontejner nic nedeklaruje, takže není žádné IaC, které by Runhold mohl změnit."
+      },
+      "protect": {
+        "reason": "chráněno štítkem runhold.prune.protect",
+        "remedy": "Chcete-li odebrání povolit, odstraňte štítek ve své definici nasazení."
+      }
+    },
+    "digestRefresh": {
+      "running": "Běžící",
+      "resolved": "Zjištěný",
+      "reference": "reference",
+      "unchanged": "— beze změny",
+      "resolvedAtExecution": "Nejnovější cílový digest se zjistí z registru při provedení.",
+      "atExecution": "při provedení",
+      "taskCount": "{count} task | {count} tasky | {count} tasků",
+      "taskCountOnNodes": "{count} task na {nodes} | {count} tasky na {nodes} | {count} tasků na {nodes}",
+      "willHappen": "Runhold použije zjištěný digest a postupně restartuje {count} task. | Runhold použije zjištěný digest a postupně restartuje {count} tasky. | Runhold použije zjištěný digest a postupně restartuje {count} tasků.",
+      "forceWillHappen": "Runhold zjistí nejnovější digest a postupně restartuje {count}/{count} task; zásady potlačí pouze pro tento běh. | Runhold zjistí nejnovější digest a postupně restartuje {count}/{count} tasky; zásady potlačí pouze pro tento běh. | Runhold zjistí nejnovější digest a postupně restartuje {count}/{count} tasků; zásady potlačí pouze pro tento běh.",
+      "policy": {
+        "pinned": "připnutý tag",
+        "monitor": "pouze sledování",
+        "disabled": "bez automatických aktualizací"
+      },
+      "forceNoteLead": "Pouze tento běh:",
+      "forceNote": "trvalé zásady se nemění — příští plánovaná kontrola proběhne přesně jako dosud."
+    },
+    "composeRefresh": {
+      "title": "Aktualizovat digest pro {name}?",
+      "description": "Runhold spustí připnutý plugin Compose na uzlu, kterému tento projekt patří, a znovu vyhodnotí stejný tag obrazu v jeho registru. Vaše soubory Compose se neupravují.",
+      "project": "Projekt",
+      "instancesLabel": "Instance",
+      "instances": "{count} běžící instance | {count} běžící instance | {count} běžících instancí",
+      "instancesOnNodes": "{count} běžící instance na {nodes} | {count} běžící instance na {nodes} | {count} běžících instancí na {nodes}",
+      "image": "Obraz",
+      "willHappen": "Compose tag znovu stáhne a službu znovu vytvoří s {count} instancí. Závislosti a sestavování zůstávají vypnuté, takže se změní jen zjištěný digest. | Compose tag znovu stáhne a službu znovu vytvoří s {count} instancemi. Závislosti a sestavování zůstávají vypnuté, takže se změní jen zjištěný digest. | Compose tag znovu stáhne a službu znovu vytvoří s {count} instancemi. Závislosti a sestavování zůstávají vypnuté, takže se změní jen zjištěný digest.",
+      "commandLabel": "Příkaz, který uzel spustí",
+      "confirm": "Aktualizovat digest"
+    }
+  }
+}

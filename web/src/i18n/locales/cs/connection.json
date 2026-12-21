@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Živé aktualizace jsou pozastaveny — probíhá opětovné připojování. Data se obnovují na vyžádání.",
+    "retryIn": "další pokus za {seconds} s",
+    "freshness": {
+      "justNow": "právě teď",
+      "minutes": "před {n} min",
+      "hours": "před {n} h"
+    },
+    "attempt": "pokus {n}"
+  },
+  "pager": {
+    "prev": "Předchozí stránka",
+    "next": "Další stránka",
+    "range": "{from}–{to} z {total}",
+    "loadOlder": "Načíst starší",
+    "beginningOfLog": "Začátek logu",
+    "beginningOfLogAt": "Začátek logu · první záznam {time}",
+    "loadNewer": "Načíst novější",
+    "endOfLog": "Konec logu",
+    "endOfLogAt": "Konec logu · poslední záznam {time}"
+  }
+}

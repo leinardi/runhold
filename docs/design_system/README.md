@@ -437,7 +437,7 @@ Every path named below is under `project/` in this design system: read `project/
 
 Fonts: `tokens.css` loads each font from its file, by path.
 
-- **Design canvas:** copy `fonts/ibm-plex-sans-400.woff2`, `fonts/ibm-plex-sans-500.woff2`, `fonts/ibm-plex-sans-600.woff2`, `fonts/ibm-plex-sans-700.woff2`, `fonts/ibm-plex-sans-condensed-500.woff2`, `fonts/ibm-plex-sans-condensed-600.woff2`, `fonts/ibm-plex-mono-400.woff2`, `fonts/ibm-plex-mono-500.woff2` and `fonts/ibm-plex-mono-600.woff2` to the same paths under the canvas’s `project/ds/<folder>/` (`<folder>` is the folder you install this system under; `fonts/ibm-plex-sans-400.woff2` lands on `project/ds/<folder>/fonts/ibm-plex-sans-400.woff2`), in the same call that installs this system; the copy of `tokens.css` that each artboard links loads them from there. If the install’s reply leaves a font out, bring that font in as for any other page.
+- **Design canvas:** copy `fonts/ibm-plex-sans-400.woff2`, `fonts/ibm-plex-sans-500.woff2`, `fonts/ibm-plex-sans-600.woff2`, `fonts/ibm-plex-sans-700.woff2`, `fonts/ibm-plex-sans-condensed-500.woff2`, `fonts/ibm-plex-sans-condensed-600.woff2`, `fonts/ibm-plex-mono-400.woff2`, `fonts/ibm-plex-mono-500.woff2`, `fonts/ibm-plex-mono-600.woff2`, `fonts/ibm-plex-sans-ext-400.woff2`, `fonts/ibm-plex-sans-ext-500.woff2`, `fonts/ibm-plex-sans-ext-600.woff2`, `fonts/ibm-plex-sans-ext-700.woff2`, `fonts/ibm-plex-sans-condensed-ext-500.woff2`, `fonts/ibm-plex-sans-condensed-ext-600.woff2`, `fonts/ibm-plex-mono-ext-400.woff2`, `fonts/ibm-plex-mono-ext-500.woff2`, `fonts/ibm-plex-mono-ext-600.woff2`, `fonts/ibm-plex-sans-cyrillic-400.woff2`, `fonts/ibm-plex-sans-cyrillic-500.woff2`, `fonts/ibm-plex-sans-cyrillic-600.woff2`, `fonts/ibm-plex-sans-cyrillic-700.woff2`, `fonts/ibm-plex-sans-condensed-cyrillic-500.woff2`, `fonts/ibm-plex-sans-condensed-cyrillic-600.woff2`, `fonts/ibm-plex-mono-cyrillic-400.woff2`, `fonts/ibm-plex-mono-cyrillic-500.woff2` and `fonts/ibm-plex-mono-cyrillic-600.woff2` to the same paths under the canvas’s `project/ds/<folder>/` (`<folder>` is the folder you install this system under; `fonts/ibm-plex-sans-400.woff2` lands on `project/ds/<folder>/fonts/ibm-plex-sans-400.woff2`), in the same call that installs this system; the copy of `tokens.css` that each artboard links loads them from there. If the install’s reply leaves a font out, bring that font in as for any other page.
 - **Slides deck:** for each family you use in the deck (`faces` holds at most the number of typefaces Slides’ `deck-files.md` gives), install its file with the system and name the path it lands on as that family’s `src` in `project/deck.json` `faces`, under the key in the Slides column. A deck takes a font as a file only under the rule in Slides’ `fonts.md` (no space or leading underscore in its path, for two): any other font, or one kept by id, is uploaded as `fonts.md` says.
 - **Any other page:** one file per family is enough (below: the upright face nearest regular weight; bold and italic synthesize). Fetch it as the fetch column says (Artifact tool `read`, that id or path as `path`), upload it as an asset (`publish`, `file_path`, `asset:true`) and declare it with an `@font-face { font-family: "<family>"; src: url(<uploaded>) }` rule.
 
@@ -446,6 +446,12 @@ Fonts: `tokens.css` loads each font from its file, by path.
 | IBM Plex Sans | `fonts/ibm-plex-sans-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-sans)` | `ibm-plex-sans` |
 | IBM Plex Sans Condensed | `fonts/ibm-plex-sans-condensed-500.woff2` (weight 500) | `read` the file with `project/` in front | `var(--font-cond)` | `ibm-plex-sans-condensed` |
 | IBM Plex Mono | `fonts/ibm-plex-mono-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-mono)` | `ibm-plex-mono` |
+| IBM Plex Sans Ext | `fonts/ibm-plex-sans-ext-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-sans)` | `ibm-plex-sans-ext` |
+| IBM Plex Sans Condensed Ext | `fonts/ibm-plex-sans-condensed-ext-500.woff2` (weight 500) | `read` the file with `project/` in front | `var(--font-cond)` | `ibm-plex-sans-condensed-ext` |
+| IBM Plex Mono Ext | `fonts/ibm-plex-mono-ext-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-mono)` | `ibm-plex-mono-ext` |
+| IBM Plex Sans Cyrillic | `fonts/ibm-plex-sans-cyrillic-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-sans)` | `ibm-plex-sans-cyrillic` |
+| IBM Plex Sans Condensed Cyrillic | `fonts/ibm-plex-sans-condensed-cyrillic-500.woff2` (weight 500) | `read` the file with `project/` in front | `var(--font-cond)` | `ibm-plex-sans-condensed-cyrillic` |
+| IBM Plex Mono Cyrillic | `fonts/ibm-plex-mono-cyrillic-400.woff2` (weight 400) | `read` the file with `project/` in front | `var(--font-mono)` | `ibm-plex-mono-cyrillic` |
 
 **Read, per thing:** a component’s props, parts and examples: `api/components/<Comp>.md`; token values: `api/tokens.md`; stored assets and their paths: `api/assets/<Group>.md`. After this README, fetch the cards and fonts you need in ONE message as parallel calls — none depends on another.
 
@@ -455,7 +461,7 @@ Fonts: `tokens.css` loads each font from its file, by path.
 
 **Tokens**
 
-- `api/tokens.md` — Every token: surface, text, fill, border, palette, type, spacing, radius, shadow, size, font-size, line-height, font-weight, letter-spacing, z-index. (32.9k)
+- `api/tokens.md` — Every token: surface, text, fill, border, palette, type, spacing, radius, shadow, size, font-size, line-height, font-weight, letter-spacing, z-index. (36.2k)
 
 **Icons and assets**
 

@@ -1,0 +1,449 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "Workloady",
+      "sub": "Aplikace běžící v clusteru · seskupené ze služeb Swarmu, služeb Compose a samostatných kontejnerů",
+      "filterAriaLabel": "Filtrovat workloady",
+      "filtersSheetTitle": "Filtrovat workloady podle stavu, typu, projektu a skupiny",
+      "searchPlaceholder": "Filtrovat: název, obraz, uzel…",
+      "listAriaLabel": "Workloady",
+      "filter": {
+        "all": "Vše",
+        "attention": "Vyžadují pozornost",
+        "updates": "S aktualizacemi",
+        "newRelease": "Nová vydání"
+      },
+      "typeFacet": "Typ",
+      "projectFacet": "Projekt",
+      "groupFacet": "Skupina",
+      "type": {
+        "all": "Všechny typy",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "Samostatné"
+      },
+      "project": {
+        "all": "Všechny projekty"
+      },
+      "group": {
+        "all": "Všechny skupiny"
+      },
+      "loadMore": "Načíst další",
+      "error": "Workloady se nepodařilo načíst.",
+      "empty": {
+        "noMatch": {
+          "heading": "Tomuto filtru neodpovídá žádný workload.",
+          "cta": "Zrušit filtry"
+        },
+        "none": {
+          "heading": "Zatím žádné workloady.",
+          "body": "Workloady se objeví, když běží služby, stacky Compose nebo samostatné kontejnery."
+        }
+      },
+      "stateAxisAriaLabel": "Stav workloadu",
+      "sort": {
+        "ariaLabel": "Řadit workloady",
+        "attention": "Nejdřív vyžadující pozornost",
+        "name": "Název A–Z",
+        "project": "Projekt",
+        "lastAction": "Poslední akce"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Otevřít {name}",
+      "actionsAriaLabel": "Akce pro {name}",
+      "replicas": "{running}/{desired} replik",
+      "jobReplicas": "{running}/{desired} (dokončeno {completed}/{total})",
+      "action": {
+        "logsFor": "Logy {name}",
+        "restartNamed": "Restartovat {name}",
+        "terminal": "Terminál",
+        "inspect": "Prozkoumat",
+        "copyId": "Kopírovat ID workloadu",
+        "forceRefresh": "Vynutit aktualizaci navzdory zásadám",
+        "remove": "Odebrat",
+        "refreshDigest": "Aktualizovat digest",
+        "moreActions": "Další akce pro {name}"
+      },
+      "mixedImages": "{count} různý obraz | {count} různé obrazy | {count} různých obrazů",
+      "hint": {
+        "agentOffline": "Agent offline",
+        "inFlight": "Probíhá aktualizace — počkejte na dokončení",
+        "updatePaused": "Aktualizace je pozastavena — před restartem ji obnovte nebo službu vraťte zpět",
+        "rollbackPaused": "Rollback je pozastaven — před restartem ho vyřešte",
+        "refreshUpdatePaused": "Aktualizace je pozastavena — před aktualizací digestu ji obnovte nebo službu vraťte zpět",
+        "refreshRollbackPaused": "Rollback je pozastaven — před aktualizací digestu ho vyřešte",
+        "refreshUnsupported": "Aktualizace digestu není pro tento typ workloadu dostupná",
+        "refreshNoCommand": "Tento uzel nenahlásil příkaz, který by aktualizace spustila",
+        "protected": "Chráněno pomocí runhold.prune.protect",
+        "noRunningTask": "Neběží žádný task, ke kterému by se dalo připojit"
+      }
+    },
+    "detail": {
+      "back": "Workloady",
+      "jobReplicas": "{running} / {desired} (dokončeno {completed}/{total})",
+      "actionsAriaLabel": "Akce pro {name}",
+      "noTasks": "Nenalezeny žádné tasky.",
+      "noChanges": "Pro tento workload zatím nejsou žádné akce Runhold ani auditní záznamy.",
+      "noTimeline": "V tomto období nejsou žádné události Dockeru, změny tasků ani operace Runhold.",
+      "timelineError": "Časovou osu událostí se nepodařilo načíst. Zkuste to za chvíli znovu.",
+      "timelineLoading": "Načítání časové osy událostí…",
+      "timelineSource": {
+        "audit": "audit",
+        "task": "task",
+        "docker": "událost",
+        "swarm": "swarm",
+        "notify": "oznámení"
+      },
+      "timelineAction": {
+        "updating": "Aktualizace zahájena",
+        "paused": "Aktualizace pozastavena",
+        "completed": "Aktualizace dokončena",
+        "rollbackStarted": "Rollback zahájen",
+        "rollbackPaused": "Rollback pozastaven",
+        "rollbackCompleted": "Rollback dokončen"
+      },
+      "sections": {
+        "imageUpdate": "Obraz a aktualizace",
+        "identity": "Identita a příslušnost",
+        "forensics": "Analýza aktualizací a rollbacků",
+        "placement": "Umístění",
+        "runtime": "Prostředky běhového prostředí",
+        "configuration": "Metadata konfigurace",
+        "logs": "Podpora logů",
+        "instances": "Instance",
+        "activity": "Nedávná aktivita",
+        "timeline": "Časová osa událostí"
+      },
+      "missing": {
+        "malformed": {
+          "heading": "Takový workload neexistuje",
+          "body": "Tento odkaz neoznačuje žádný workload. Mohl být zkrácen nebo chybně zapsán."
+        },
+        "notFound": {
+          "heading": "Workload nenalezen",
+          "body": "Tento workload už neexistuje. Mohl být odebrán nebo byl vypnut jeho stack či projekt."
+        },
+        "failed": {
+          "heading": "Tento workload se nepodařilo načíst",
+          "body": "Controller teď tento workload nevrátil. Může stále existovat; zkuste to za chvíli znovu."
+        },
+        "cta": "Zpět na workloady"
+      },
+      "logsFromInstance": "Logy tohoto workloadu se čtou z instance — otevřete je z řádku v části Instance.",
+      "noInstances": "Nenalezeny žádné instance.",
+      "runtimeFromInstance": "Z instance {name}. Jiné instance tohoto workloadu se mohou lišit.",
+      "emptyPorts": "Žádné publikované porty.",
+      "emptyNetworks": "Nejsou hlášeny žádné sítě.",
+      "emptyMounts": "Žádná připojení.",
+      "ownership": {
+        "swarm": "Služba Swarmu",
+        "compose": "Služba Compose",
+        "standalone": "Samostatný kontejner"
+      },
+      "fields": {
+        "imageNth": "Obraz {n} z {total}",
+        "networks": "Sítě",
+        "containerId": "ID kontejneru",
+        "containerName": "Název kontejneru",
+        "instanceCount": "Instance",
+        "ownership": "Příslušnost",
+        "declaredRef": "Deklarace",
+        "noDeclaredRef": "— (žádná deklarovaná reference)",
+        "running": "Běžící",
+        "specDigest": "Specifikace",
+        "remote": "Vzdálený",
+        "serviceName": "Název služby",
+        "serviceId": "ID služby",
+        "source": "Zdroj",
+        "composeService": "Služba Compose",
+        "composeProject": "Projekt Compose",
+        "stack": "Stack",
+        "group": "Skupina",
+        "created": "Vytvořeno",
+        "replicas": "Repliky",
+        "mode": "Režim",
+        "nodes": "Uzly",
+        "placementConstraints": "Omezení umístění",
+        "policySource": "Zdroj zásad",
+        "cpuPct": "CPU",
+        "memUsage": "Paměť",
+        "ports": "Porty",
+        "publishedPorts": "Publikované porty",
+        "mounts": "Připojení",
+        "runningNth": "Běžící {n} z {total}",
+        "taskCount": "{count} task | {count} tasky | {count} tasků",
+        "rollout": "Nasazování"
+      },
+      "tableHeaders": {
+        "instance": "Instance",
+        "node": "Uzel",
+        "state": "Stav",
+        "health": "Zdraví / chyba",
+        "age": "Stáří",
+        "digest": "Digest"
+      },
+      "action": {
+        "logs": "Logy",
+        "terminal": "Terminál",
+        "restart": "Restartovat",
+        "refreshDigest": "Aktualizovat digest",
+        "forceRefresh": "Vynutit aktualizaci navzdory zásadám",
+        "inspect": "Prozkoumat",
+        "moreActions": "Další akce pro {name}",
+        "copyServiceName": "Kopírovat název služby",
+        "copyContainerName": "Kopírovat název kontejneru",
+        "stop": "Zastavit",
+        "remove": "Odebrat"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — akce není dostupná",
+        "agentOfflineLogs": "Agent offline — proud logů není dostupný",
+        "agentOfflineTerminal": "Agent offline — terminál není dostupný",
+        "noRunningTask": "Neběží žádný task, ke kterému by se dalo připojit",
+        "agentOfflineRuntime": "Agent offline — akce v běhovém prostředí jsou vypnuté",
+        "monitorOnly": "Pouze sledování — Runhold s tímto workloadem nic neprovede.",
+        "controllerUnreachable": "Controller nedostupný — akce nejsou dostupné",
+        "reachabilityUnknown": "Není známo, zda je uzel dostupný — akci nelze použít",
+        "inFlight": "Probíhá aktualizace — počkejte na dokončení",
+        "updatePaused": "Aktualizace je pozastavena — před restartem ji obnovte nebo službu vraťte zpět",
+        "rollbackPaused": "Rollback je pozastaven — před restartem ho vyřešte",
+        "refreshUpdatePaused": "Aktualizace je pozastavena — před aktualizací digestu ji obnovte nebo službu vraťte zpět",
+        "refreshRollbackPaused": "Rollback je pozastaven — před aktualizací digestu ho vyřešte",
+        "useInstanceActions": "Otevřete to z instance v části Instance",
+        "inspectFromInstance": "Otevřete instanci v části Instance a tam zvolte Prozkoumat",
+        "workloadLevelOnly": "Pro tento typ workloadu není dostupné",
+        "noCheckYet": "Pro tuto službu zatím neproběhla žádná kontrola obrazu",
+        "alreadyCurrent": "Běžící digest odpovídá vzdálenému — žádná aktualizace není k dispozici",
+        "authFailed": "Ověření v registru selhalo — aktualizaci umožní oprava přihlašovacích údajů",
+        "policyPin": "Platí připnutí podle zásad — obejdete ho vynucenou aktualizací",
+        "digestPinned": "Připnuto jen na digest — aktualizace této služby není povolena",
+        "notOverrideEligible": "Chyba registru — aktualizaci umožní vyřešení problému s registrem",
+        "refreshNoCommand": "Tento uzel nenahlásil příkaz, který by aktualizace spustila",
+        "notLoaded": "Tento workload se ještě načítá",
+        "majorAvailable": "Již aktuální · upgrade na verzi major vyžaduje změnu IaC"
+      },
+      "release": {
+        "title": "Je vidět novější vydání",
+        "available": "Dostupná verze {tag}",
+        "majorNote": "Dostupná verze {tag} — upgrade na verzi major vyžaduje změnu IaC",
+        "none": "Repozitář nepublikuje nic novějšího než běžící tag.",
+        "schemeNotUnderstood": "Běžící tag není verze, kterou Runhold umí přečíst, takže se nic neporovnalo.",
+        "checkFailed": "Runhold nedokázal vypsat tagy tohoto repozitáře, takže neví, zda existuje novější verze.",
+        "digestPinned": "Reference uvádí digest bez tagu, takže není co porovnávat.",
+        "disabled": "Zjišťování vydání je pro tento workload vypnuto zásadami.",
+        "upstream": "Upstream vydal {latest} · běží {running} — pouze pro informaci; novou verzi zaveďte ve svém IaC.",
+        "unanswered": "{label} — {note}",
+        "visible": "Jsou vidět novější vydání (pro informaci — zavádějí se přes IaC):",
+        "majorChip": "{tag} major"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Tento workload běží na uzlu, jehož agent je nedostupný.",
+          "lastContact": "Poslední kontakt {relative}.",
+          "body": "Níže je poslední známý stav, který může být neaktuální — logy, terminál, restart, aktualizace, zastavení a odebrání nejsou dostupné, dokud se agent znovu nepřipojí. Inventář pouze pro čtení zůstává viditelný.",
+          "viewNode": "Zobrazit uzel"
+        },
+        "reachabilityUnknown": {
+          "title": "Dostupnost není známa",
+          "body": "Nepodařilo se ověřit, zda je uzel {node} dostupný. Stav může být neaktuální."
+        },
+        "failed": {
+          "title": "Workload selhal.",
+          "body": "Běží {running}/{desired} replik. Příčinu najdete v selhaných instancích a časové ose níže, aniž byste otevírali nezpracovaný JSON."
+        },
+        "updating": {
+          "title": "Probíhá aktualizace.",
+          "body": "Probíhá postupné znovuvytváření tasků. Dokud neskončí, nespouštějte další restart ani aktualizaci — akce, které mění běhové prostředí, jsou níže pozastaveny."
+        },
+        "rollback": {
+          "detected": "Zjištěn rollback.",
+          "paused": "Rollback je pozastaven.",
+          "completed": "Rollback dokončen."
+        },
+        "registryAuth": {
+          "title": "Kontrola obrazu selhala — ověření v registru.",
+          "fallback": "Ověření v registru se nezdařilo.",
+          "body": "{reason} Runhold nedokáže určit, zda existuje aktualizace, proto jako stav aktualizace uvádí selhání ověření v registru, a ne zavádějící „aktuální“."
+        },
+        "jobCompleted": {
+          "title": "Job dokončen.",
+          "body": "Toto je job Swarmu (běží do dokončení). Runhold ho automaticky nerestartuje ani neaktualizuje; opětovné spuštění je výslovná akce."
+        },
+        "unsupportedLogDriver": {
+          "title": "Nepodporovaný ovladač logů.",
+          "body": "Ovladač {driver} nezpřístupňuje logy přes Docker API. Logy místo prázdného proudu zobrazí toto vysvětlení."
+        }
+      },
+      "stats": {
+        "noRunning": "Neběží žádná replika, takže CPU a paměť nelze změřit.",
+        "partial": "CPU a paměť zahrnují {sampled} z {total} běžících replik — ostatní se nepodařilo změřit.",
+        "unavailable": "CPU a paměť teď nejsou k dispozici — poslední pokus o měření selhal.",
+        "unconfirmed": "{count} z měřených replik běží na enginu, který nedokáže potvrdit měření po kontejnerech, takže tyto součty mohou zahrnovat využití celého enginu. | {count} z měřených replik běží na enginech, které nedokážou potvrdit měření po kontejnerech, takže tyto součty mohou zahrnovat využití celého enginu. | {count} z měřených replik běží na enginech, které nedokážou potvrdit měření po kontejnerech, takže tyto součty mohou zahrnovat využití celého enginu."
+      },
+      "forensicsEmpty": "Pro tento workload zatím není žádná historie aktualizací ani rollbacků.",
+      "forensics": {
+        "requestedRef": "Požadovaná reference",
+        "resolvedDigest": "Zjištěný digest",
+        "previousSpec": "Předchozí specifikace",
+        "updateState": "Stav aktualizace",
+        "detail": "Podrobnosti",
+        "window": "Období",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "Časová osa selhání tasků",
+        "transitionsTitle": "Historie nasazování",
+        "transitionStep": "{from} → {to}",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "Pozorovatelnost, nikoli tvorba nasazení. Runhold zobrazuje záznam aktualizací a rollbacků — nenabízí libovolné ovládání aktualizací služby a nemění vaše IaC."
+      },
+      "config": {
+        "noLabels": "Žádné štítky.",
+        "noEnv": "Žádné proměnné prostředí.",
+        "labelsHeading": "Štítky",
+        "envHeading": "Proměnné prostředí",
+        "envRedactedNote": "· hodnoty skryty",
+        "configsSecretsHeading": "Configy a secrety",
+        "configsSecretsNote": "· pouze název / ID"
+      },
+      "instances": {
+        "restarts": "{count} restart | {count} restarty | {count} restartů",
+        "oomKilled": "Ukončen kvůli OOM",
+        "taskBadge": "task",
+        "desiredDiff": "→ {state}",
+        "exitCode": "návratový kód {code}",
+        "startNotObserved": "Spuštění nebylo zaznamenáno: task se spustil i skončil mezi dvěma sběry dat, takže ho Runhold nikdy neviděl běžet.",
+        "ended": "ukončeno {time}",
+        "openHint": "všechny podrobnosti o běhu najdete po otevření instance →",
+        "openContainer": "Otevřít podrobnosti kontejneru {name}",
+        "openTask": "Otevřít podrobnosti tasku {name}",
+        "historyFinished": "{open} — {state}, ukončeno {time}",
+        "historyStarted": "{open} — {state}, spuštěno {time}"
+      },
+      "updateNote": {
+        "current": "Běžící digest odpovídá deklarované referenci.",
+        "available": "Dostupná aktualizace digestu · stejná reference, nový digest. Runhold ji může použít.",
+        "availableBlocked": "Stejná reference, byl publikován nový digest.",
+        "majorAvailable": "Pouze pro informaci: automatické upgrady na verzi major jsou vypnuté. Novou verzi zaveďte ve svém IaC.",
+        "semverPinned": "Tag připnutý podle semver; zásady vypínají automatickou aktualizaci.",
+        "localImage": "Sestaven nebo načten lokálně a nikdy nestažen z registru, takže ho není s čím porovnat ani na co aktualizovat.",
+        "pinned": "Neměnný obraz připnutý na digest — pro stejnou referenci neexistuje digest, na který by šlo aktualizovat. Chcete-li obraz posunout, změňte připnutý digest ve svém IaC.",
+        "monitor": "Runhold tento workload sleduje, ale nic s ním neprovede.",
+        "checkFailed": "Při kontrole aktualizací se nepodařilo ověřit v registru."
+      },
+      "rollout": {
+        "rollingOut": "Nasazuje se",
+        "rollingBack": "Vrací se zpět"
+      },
+      "serviceMode": {
+        "global": "Globální",
+        "job": "Job (do dokončení)",
+        "replicated": "Replikovaný"
+      },
+      "policySource": {
+        "label": "Štítek",
+        "inferred": "Odvozeno",
+        "config": "Konfigurace",
+        "default": "Výchozí"
+      }
+    },
+    "instances": {
+      "allInstances": "Všechny instance",
+      "actionsHeader": "Akce",
+      "staleTag": "neaktuální",
+      "running": "Probíhá…",
+      "abortedBy": "Přerušeno před koncem: {reason}. Zbývajících instancí se to nedotklo.",
+      "driftUnknown": "Po tomto běhu se nepodařilo znovu načíst seznam instancí, takže není známo, zda se změnilo jeho složení.",
+      "drift": "Instance, které se během tohoto běhu objevily: {added}. Instance, které zmizely: {removed}. S žádnou z nich se nic neprovedlo.",
+      "blocked": "Ne všechny instance mohou tuto akci přijmout. Proveďte ji raději na těch, které mohou, po jedné.",
+      "action": {
+        "restart": "Restartovat všechny",
+        "stop": "Zastavit všechny",
+        "remove": "Odebrat všechny",
+        "restartOne": "Restartovat tuto instanci",
+        "stopOne": "Zastavit tuto instanci",
+        "removeOne": "Odebrat tuto instanci"
+      },
+      "reason": {
+        "protected": "Chráněno pomocí {label}",
+        "notRunning": "Kontejner neběží"
+      },
+      "confirm": {
+        "description": "Akce se provede na každé instanci workloadu, po jedné.",
+        "descriptionOne": "Akce se provede pouze na této instanci. Ostatních instancí workloadu se nedotkne.",
+        "descriptionStandalone": "Akce se provede přímo na tomto kontejneru. Je samostatný, takže k němu nic dalšího nepatří.",
+        "sequential": "Akce se na instancích provádí po jedné, v uvedeném pořadí.",
+        "transient": "Tento běh probíhá ve vašem prohlížeči. Zavření nebo opětovné načtení této karty ho zastaví tam, kde právě je — instance, na kterých už akce proběhla, zůstanou, jak jsou.",
+        "noRollback": "Pokud některá z dalších instancí selže, nic se nevrací zpět. Dokončené akce zůstanou dokončené.",
+        "titleAll": {
+          "restart": "Restartovat všechny instance {name}? ({count})",
+          "stop": "Zastavit všechny instance {name}? ({count})",
+          "remove": "Odebrat všechny instance {name}? ({count})"
+        },
+        "targetsLabel": "Cíle, v pořadí",
+        "targetsLead": "Cíle, v pořadí:"
+      },
+      "outcome": {
+        "pending": "Čeká",
+        "succeeded": "Úspěch",
+        "failed": "Selhání",
+        "vanished": "Zmizela",
+        "skipped": "Přeskočeno",
+        "aborted": "Neprovedeno"
+      },
+      "aggregate": {
+        "allSucceeded": "Všechny instance uspěly",
+        "partial": "Některé instance uspěly",
+        "allFailed": "Žádná instance neuspěla",
+        "aborted": "Běh byl přerušen před koncem"
+      }
+    },
+    "dialog": {
+      "refreshTitle": "Aktualizovat digest pro {name}?",
+      "refreshDescription": "Zjistí nejnovější digest pro deklarovaný tag a použije ho. Deklarovaná reference se nemění.",
+      "refreshConfirm": "Aktualizovat digest",
+      "forceRefreshTitle": "Vynutit aktualizaci digestu pro {name}?",
+      "forceRefreshDescription": "Tuto službu řídí zásady, které běžně blokují automatickou aktualizaci. Vynucení tyto zásady potlačí pouze pro tento běh.",
+      "forceRefreshConfirm": "Vynutit aktualizaci",
+      "restart": {
+        "title": "Restartovat {name}?",
+        "body": "Vynutí postupné znovuvytvoření tasků podle stávající definice služby. Nemění deklarovaný obraz, repliky, připojení, štítky ani sítě.",
+        "confirm": "Restartovat"
+      },
+      "remove": {
+        "title": "Odebrat {name}?",
+        "body": "Odebrání {name} ovlivní to, co právě běží. Než budete pokračovat, zkontrolujte, co na něm závisí.",
+        "usedBy": "{tasks} task na {nodes} | {tasks} tasky na {nodes} | {tasks} tasků na {nodes}",
+        "usedByNoNodes": "{tasks} task | {tasks} tasky | {tasks} tasků",
+        "lastSeen": "poslední task spuštěn {relative}",
+        "willHappen": "Služba se odebere a její tasky se zastaví. Swarm odebranou službu znovu nevytvoří — vaše IaC ji ale při příštím nasazení vytvořit může.",
+        "confirm": "Odebrat"
+      }
+    },
+    "refreshHistory": {
+      "sectionTitle": "Historie aktualizací",
+      "empty": "Zatím nejsou zaznamenány žádné aktualizace digestu.",
+      "col": {
+        "startedAt": "Zahájeno",
+        "outcome": "Výsledek",
+        "actor": "Kdo",
+        "oldDigest": "Starý digest",
+        "newDigest": "Nový digest",
+        "detail": "Podrobnosti"
+      },
+      "outcome": {
+        "applied": "Na každé instanci běží nový digest.",
+        "skipped": "Není co dělat: tag už odkazuje na to, co je nasazeno.",
+        "failed": "Aktualizace neproběhla; workload zůstává beze změny.",
+        "partial": "Některé instance se vrátily s novým digestem a některé ne.",
+        "timeout": "Runhold nedokázal zjistit, co se stalo. Skutečný stav ukáže příští cyklus inventarizace."
+      },
+      "outcomeLabel": {
+        "applied": "použito",
+        "skipped": "přeskočeno",
+        "failed": "selhalo",
+        "partial": "částečně",
+        "timeout": "vypršel čas"
+      }
+    }
+  }
+}

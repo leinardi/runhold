@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Kontenery",
+      "sub": "Surowe instancje środowiska uruchomieniowego stojące za workloadami · przydatne, gdy problem dotyczy pojedynczej instancji",
+      "filterAriaLabel": "Filtruj kontenery",
+      "filtersSheetTitle": "Filtruj kontenery według stanu",
+      "searchPlaceholder": "Filtruj: kontener, workload, węzeł…",
+      "listAriaLabel": "Kontenery",
+      "filter": {
+        "all": "Wszystkie",
+        "running": "Działające",
+        "notRunning": "Niedziałające"
+      },
+      "error": "Nie udało się wczytać kontenerów.",
+      "empty": {
+        "noMatch": {
+          "heading": "Żaden kontener nie pasuje do tych filtrów.",
+          "cta": "Wyczyść filtry"
+        },
+        "none": {
+          "heading": "Brak kontenerów.",
+          "body": "Kontenery pojawią się tutaj, gdy agent zgłosi je ze swojego węzła."
+        }
+      },
+      "stateAxisAriaLabel": "Stan kontenera",
+      "nodeFacet": "Węzeł",
+      "nodeFacetAll": "Wszystkie węzły",
+      "sort": {
+        "ariaLabel": "Sortuj kontenery",
+        "attention": "Najpierw wymagające uwagi",
+        "name": "Nazwa A–Z",
+        "workload": "Workload",
+        "node": "Węzeł",
+        "restarts": "Restarty malejąco",
+        "newest": "Najpierw najnowsze"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Otwórz szczegóły kontenera {name}",
+      "actionsAriaLabel": "Akcje dla {name}",
+      "action": {
+        "logs": "Logi",
+        "terminal": "Terminal",
+        "restart": "Uruchom ponownie",
+        "inspect": "Zbadaj"
+      },
+      "actionReason": {
+        "notRunning": "Kontener nie działa",
+        "paused": "Kontener jest wstrzymany",
+        "agentOffline": "Agent offline — akcja niedostępna",
+        "controllerUnreachable": "Kontroler nieosiągalny — akcje niedostępne",
+        "actionPending": "Akcja w toku"
+      }
+    },
+    "detail": {
+      "back": "Kontenery",
+      "actionsAriaLabel": "Akcje dla {name}",
+      "noActivity": "Nie zapisano jeszcze zdarzeń kontenera ani taska, ani akcji Runhold dla tej instancji.",
+      "sections": {
+        "identity": "Tożsamość",
+        "ownership": "Przynależność / źródło",
+        "node": "Kontekst węzła",
+        "runtime": "Stan działania",
+        "timing": "Czasy",
+        "healthcheck": "Kontrole kondycji",
+        "image": "Obraz",
+        "network": "Sieć",
+        "storage": "Magazyn",
+        "process": "Proces",
+        "limits": "Limity zasobów",
+        "logs": "Obsługa logów",
+        "siblings": "Instancje równoległe",
+        "metadata": "Metadane",
+        "activity": "Ostatnia aktywność"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Kontener zarządzany przez Swarm.",
+          "body": "Ponowne uruchomienie, zatrzymanie lub usunięcie pojedynczego taska zwykle nie jest właściwą akcją. Ponowne uruchomienie odbywa się w miejscu, a usługa nie jest uzgadniana; zatrzymany lub usunięty task Swarm odtwarza. Lepsza jest akcja na poziomie usługi, w nadrzędnym workloadzie."
+        },
+        "compose": {
+          "title": "Kontener zarządzany przez Compose.",
+          "body": "Bezpośrednie ponowne uruchomienie, zatrzymanie lub usunięcie jest dopuszczalne, ale Compose / IaC może odtworzyć ten kontener przy następnym zastosowaniu. Zadeklarowana definicja pozostaje nienaruszona."
+        },
+        "standalone": {
+          "title": "Samodzielny kontener.",
+          "body": "Brak metadanych przynależności do Swarm lub Compose — akcje działają bezpośrednio na ten kontener i nic go nie przywraca."
+        }
+      },
+      "fields": {
+        "status": "Stan",
+        "health": "Kondycja",
+        "name": "Nazwa",
+        "shortId": "Krótki ID",
+        "fullId": "Pełny ID",
+        "reference": "Referencja",
+        "imageId": "ID obrazu",
+        "platform": "Platforma",
+        "repoDigests": "Digesty repo",
+        "digestDrift": "Digest kontenera różni się od zadeklarowanego digestu usługi — aktualizacja workloadu może być w toku.",
+        "node": "Węzeł",
+        "agent": "Agent",
+        "lastContact": "Ostatni kontakt",
+        "engine": "Silnik Docker",
+        "owner": "Zarządzany przez",
+        "parentWorkload": "Nadrzędny workload",
+        "taskId": "ID taska",
+        "slot": "Slot",
+        "composeProject": "Projekt Compose",
+        "composeService": "Usługa Compose",
+        "restartCount": "Liczba restartów",
+        "desiredState": "Stan docelowy",
+        "exitCode": "Kod wyjścia",
+        "taskError": "Błąd taska",
+        "error": "Błąd",
+        "oomKilled": "Zabity przez OOM",
+        "oomKilledYes": "Tak",
+        "cpuPct": "CPU",
+        "memUsage": "Pamięć",
+        "created": "Utworzono",
+        "started": "Uruchomiono",
+        "finished": "Zakończono",
+        "uptime": "Czas działania",
+        "entrypoint": "Entrypoint",
+        "command": "Polecenie",
+        "workdir": "Katalog roboczy",
+        "cpuLimit": "Limit CPU",
+        "memLimit": "Limit pamięci",
+        "cpuReservation": "Rezerwacja CPU",
+        "memReservation": "Rezerwacja pamięci",
+        "labels": "Etykiety",
+        "envVars": "Zmienne środowiskowe",
+        "envRedacted": "· wartości ukryte"
+      },
+      "ownerLabel": {
+        "swarm": "Task Swarm",
+        "compose": "Kontener Compose",
+        "standalone": "Samodzielny kontener"
+      },
+      "action": {
+        "logs": "Logi",
+        "terminal": "Terminal",
+        "restart": "Uruchom ponownie",
+        "stop": "Zatrzymaj",
+        "inspect": "Zbadaj",
+        "remove": "Usuń",
+        "moreActions": "Więcej akcji dla {name}",
+        "copyId": "Kopiuj ID kontenera",
+        "openWorkload": "Otwórz nadrzędny workload",
+        "openNamedWorkload": "Otwórz {name}",
+        "openNode": "Otwórz węzeł"
+      },
+      "actionReason": {
+        "notRunning": "Kontener nie działa",
+        "paused": "Kontener jest wstrzymany",
+        "alreadyStopped": "Już zatrzymany",
+        "agentOffline": "Agent offline — akcja niedostępna",
+        "controllerUnreachable": "Kontroler nieosiągalny — akcje niedostępne"
+      },
+      "healthcheck": {
+        "show": "Pokaż ostatnie próby",
+        "hide": "Ukryj próby",
+        "loading": "Odczytywanie prób z węzła",
+        "error": "Nie udało się odczytać prób z węzła.",
+        "empty": "Nie wykonano jeszcze żadnej próby.",
+        "exitCode": "kod wyjścia {code}",
+        "truncated": "Pokazano tylko początek tego wyjścia."
+      },
+      "stats": {
+        "unavailable": "Nie udało się pobrać próbek CPU i pamięci z tego kontenera.",
+        "accounting": {
+          "cgroup_driver_none": "Te wartości mogą dotyczyć całego silnika, a nie tego kontenera: silnik nie zgłasza sterownika cgroup (rootless bez systemd), więc nie można potwierdzić rozliczania na kontener.",
+          "cgroup_driver_unknown": "Te wartości mogą dotyczyć całego silnika, a nie tego kontenera: silnik zgłasza sterownik cgroup, którego Runhold nie rozpoznaje, więc nie można potwierdzić rozliczania na kontener.",
+          "engine_info_failed": "Te wartości mogą dotyczyć całego silnika, a nie tego kontenera: agent nie mógł odczytać sterownika cgroup silnika, więc nie można potwierdzić rozliczania na kontener.",
+          "agent_unchecked": "Te wartości mogą dotyczyć całego silnika, a nie tego kontenera: agent tego węzła jest starszy niż kontrola rozliczania na kontener. Upgrade agenta pozwoli je potwierdzić."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Węzeł {node} jest nieosiągalny. Pokazany stan może być nieaktualny."
+        },
+        "agentDegraded": {
+          "title": "Agent ograniczony",
+          "body": "Agent węzła {node} zgłasza błędy."
+        },
+        "failed": {
+          "title": "Kontener zakończył się niepowodzeniem",
+          "body": "Kod wyjścia {code}.",
+          "bodyFinished": "Kod wyjścia {code} · zakończono {time}."
+        },
+        "oomKilled": {
+          "title": "Zabity: brak pamięci",
+          "body": "Jądro przerwało ostatnie działanie tego kontenera z powodu przekroczenia limitu pamięci."
+        },
+        "startFailed": {
+          "title": "Nie udało się uruchomić kontenera",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Kontener zatrzymany",
+          "body": "Zakończył się z kodem wyjścia {code}, tak jak przy celowym zatrzymaniu. To nie jest awaria.",
+          "bodyFinished": "Kod wyjścia {code} · zakończono {time}. Tak kończy się kontener zatrzymany celowo; to nie jest awaria."
+        },
+        "replaced": {
+          "title": "Task zastąpiony",
+          "body": "Swarm zamknął ten task, aby uruchomić w jego miejsce nowszy. To nie jest awaria."
+        },
+        "starting": {
+          "title": "Kontener się uruchamia",
+          "body": "Trwa uruchamianie kontenera."
+        },
+        "notStarted": {
+          "title": "Kontener utworzony — jeszcze nieuruchomiony",
+          "body": "Nigdy nie działał. Logi, kondycja i terminal będą dostępne po uruchomieniu."
+        },
+        "unhealthy": {
+          "title": "Kontener niezdrowy",
+          "body": "Jego kontrola kondycji kończy się błędem. Wyniki ostatnich prób są w sekcji Kontrole kondycji, a komunikaty kontenera w logach."
+        },
+        "desiredMismatch": {
+          "title": "Niezgodność ze stanem docelowym",
+          "body": "Bieżący stan to {current}, docelowy to {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Nieobsługiwany sterownik logów",
+          "body": "Sterownik „{driver}” nie obsługuje strumieniowania."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Nie znaleziono kontenera",
+          "body": "Ten kontener już nie istnieje. Mógł zostać usunięty lub zastąpiony nowym."
+        },
+        "failed": {
+          "heading": "Nie udało się wczytać tego kontenera",
+          "body": "Kontroler nie zwrócił teraz tego kontenera. Może nadal istnieć; warto spróbować ponownie za chwilę."
+        },
+        "cta": "Wróć do kontenerów"
+      },
+      "cores": "Rdzenie: {n}"
+    },
+    "dialog": {
+      "restart": {
+        "title": "Uruchomić ponownie {name}?",
+        "bodySwarm": "Uruchamia ten kontener ponownie w miejscu. Swarm zachowuje task, a usługa {service} nie jest uzgadniana ani wdrażana ponownie.",
+        "bodyCompose": "Kontener zostanie uruchomiony ponownie bezpośrednio. Compose lub IaC może go później odtworzyć, ale zadeklarowana definicja pozostaje bez zmian.",
+        "bodyStandalone": "Kontener zostanie uruchomiony ponownie bezpośrednio. Nic go nie przywróci — jest samodzielny.",
+        "noteLead": "Zwykle nie jest to właściwa akcja.",
+        "note": "Lepiej uruchomić ponownie usługę {service} — restartuje ona po kolei wszystkie taski.",
+        "confirm": "Uruchom ponownie kontener"
+      },
+      "stop": {
+        "title": "Zatrzymać {name}?",
+        "bodySwarm": "Zatrzymanie taska usługi {service} zatrzymuje ten jeden kontener.",
+        "body": "Zatrzymanie {name} zatrzymuje kontener.",
+        "willHappenSwarm": "Task zostanie zatrzymany, a następnie Swarm go odtworzy, aby utrzymać docelową liczbę replik usługi.",
+        "willHappenCompose": "Kontener zostanie zatrzymany. Compose lub IaC może go odtworzyć przy następnym zastosowaniu.",
+        "willHappenStandalone": "Kontener zostanie zatrzymany. Nie zostanie usunięty i można go uruchomić ponownie.",
+        "noteLead": "Odradzane.",
+        "note": "Swarm natychmiast odtworzy task, aby utrzymać docelową liczbę replik usługi {service}. Lepiej przeskalować lub zatrzymać usługę.",
+        "confirm": "Zatrzymaj"
+      },
+      "remove": {
+        "title": "Usunąć {name}?",
+        "bodySwarm": "Usunięcie {name} usuwa kontener tego taska.",
+        "body": "Usunięcie {name} usuwa kontener.",
+        "willHappenSwarm": "Swarm natychmiast uzgodni usługę i odtworzy ten task.",
+        "willHappenCompose": "Kontener zostanie usunięty. Compose lub IaC może go odtworzyć przy następnym zastosowaniu.",
+        "willHappenStandalone": "Kontener zostanie usunięty. Nic nie przywróci samodzielnego kontenera.",
+        "noteLead": "Rzadko przydatne.",
+        "note": "Swarm natychmiast odtworzy task. Aby zatrzymać usługę na stałe, należy ją usunąć w szczegółach workloadu.",
+        "confirm": "Usuń"
+      },
+      "usedBy": "{workload} · węzeł {node}",
+      "usedByNode": "węzeł {node}",
+      "lastSeenRunning": "teraz działa",
+      "lastSeenPaused": "teraz wstrzymany",
+      "lastSeenStarted": "ostatnio uruchomiony {relative}"
+    }
+  }
+}

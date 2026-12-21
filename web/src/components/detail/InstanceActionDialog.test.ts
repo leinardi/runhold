@@ -52,11 +52,13 @@ async function title(locale: Locale, action: Action, scope: 'one' | 'all', count
 // the plural form: Russian takes the form of 1 for 21 as well.
 const ALL: Record<Locale, string> = {
   en: 'all instances',
+  cs: 'všechny instance',
   de: 'Alle Instanzen',
   es: 'todas las instancias',
   fr: 'toutes les instances',
   it: 'tutte le istanze',
   nl: 'Alle instanties',
+  pl: 'wszystkie instancje',
   'pt-BR': 'todas as instâncias',
   sv: 'alla instanser',
 }

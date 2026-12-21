@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Úspěch",
+      "failure": "Selhání",
+      "partial": "Částečně provedeno",
+      "indeterminate": "Výsledek neznámý — akce se mohla, ale nemusela projevit; cíl je zablokován, dokud výsledek nepotvrdíte",
+      "unknown": "Nerozpoznaný výsledek"
+    },
+    "list": {
+      "headers": {
+        "when": "Kdy",
+        "actor": "Kdo",
+        "action": "Akce",
+        "target": "Cíl",
+        "detail": "Podrobnosti"
+      },
+      "viewRunReport": "Zobrazit zprávu o běhu",
+      "openWorkload": "Otevřít workload {name}",
+      "openContainer": "Otevřít kontejner {name}",
+      "openNode": "Otevřít uzel {name}"
+    },
+    "page": {
+      "heading": "Aktivita",
+      "sub": "Auditní protokol a události — kdo co udělal, kdy a s jakým výsledkem. Runhold má privilegovaný přístup k Dockeru, takže se sem zapisuje každá akce.",
+      "filterAriaLabel": "Filtrovat aktivitu",
+      "filtersSheetTitle": "Filtrovat aktivitu podle prostředku, uzlu, akce, výsledku, spouštěče a času",
+      "searchPlaceholder": "Filtrovat: kdo, akce, cíl…",
+      "runIdFilter": "Běh {id}…",
+      "runIdFilterClear": "Zrušit filtr běhu",
+      "export": "Exportovat",
+      "exportCsv": "Exportovat jako CSV",
+      "exportNdjson": "Exportovat jako NDJSON",
+      "exportFailed": "Protokol aktivity se nepodařilo exportovat.",
+      "empty": {
+        "noMatch": {
+          "heading": "Těmto filtrům neodpovídá žádná aktivita.",
+          "cta": "Zrušit filtry"
+        },
+        "none": {
+          "heading": "Zatím žádná aktivita.",
+          "body": "Akce, běhy údržby a události běhového prostředí se sem zapisují průběžně."
+        }
+      },
+      "tallyUnit": "událostí",
+      "facet": {
+        "resource": {
+          "label": "Prostředek",
+          "all": "Všechny prostředky"
+        },
+        "node": {
+          "label": "Uzel",
+          "all": "Všechny uzly"
+        },
+        "action": {
+          "label": "Typ akce",
+          "all": "Všechny typy akcí"
+        },
+        "result": {
+          "label": "Výsledek",
+          "all": "Všechny výsledky"
+        },
+        "trigger": {
+          "label": "Spouštěč",
+          "all": "Všechny spouštěče"
+        },
+        "range": {
+          "label": "Časový rozsah",
+          "all": "Kdykoli"
+        }
+      },
+      "order": {
+        "ariaLabel": "Směr času",
+        "newest": "Od nejnovějších",
+        "oldest": "Od nejstarších"
+      }
+    },
+    "targetType": {
+      "service": "Služba",
+      "compose_service": "Služba Compose",
+      "container": "Kontejner",
+      "node": "Uzel",
+      "agent": "Agent",
+      "agent_token": "Token agenta",
+      "job": "Úloha údržby",
+      "network": "Síť",
+      "volume": "Svazek",
+      "config": "Config",
+      "secret": "Secret"
+    },
+    "trigger": {
+      "manual": "Ručně",
+      "schedule": "Plán",
+      "api_token": "Token API"
+    },
+    "range": {
+      "1h": "Poslední hodina",
+      "24h": "Posledních 24 hodin",
+      "7d": "Posledních 7 dní"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Odmítnuto dříve, než se cokoli spustilo:",
+        "policy": "Přeskočeno podle zásad:",
+        "blocked": "Zablokováno:",
+        "cleared": "Odblokováno:"
+      },
+      "reason": {
+        "agentOffline": "agent uzlu je offline",
+        "quarantined": "karanténa po nevyřešeném výsledku",
+        "policyBlocked": "zásady aktualizací",
+        "targetBusy": "s tímto cílem pracuje jiná akce",
+        "protectOverridden": "ochranné štítky byly potlačeny",
+        "jobLocked": "probíhá jiný běh této úlohy",
+        "current": "již aktuální",
+        "pinned": "připnutý digest",
+        "semverPinned": "připnutá verze semver",
+        "monitor": "pouze sledování",
+        "authFailed": "ověření v registru selhalo",
+        "forbidden": "přístup k registru zakázán",
+        "noCredential": "chybí přihlašovací údaje k registru",
+        "instanceStopped": "ne všechny instance běží",
+        "mixedImages": "instance používají různé obrazy",
+        "noImageCheck": "žádná kontrola obrazů tento obraz zatím nevyhodnotila",
+        "runningDigestUnknown": "běžící digest se nepodařilo přečíst, takže se nic neporovnalo",
+        "localImage": "obraz byl sestaven nebo načten lokálně, takže žádný registr nemá kopii k porovnání",
+        "registryHost": "registr {host}",
+        "dryRun": "pouze náhled, nic se nezměnilo",
+        "protected": "chráněno pomocí runhold.prune.protect",
+        "noSinglePlatform": "engine neuvedl jedinou platformu a registr",
+        "agentIneligible": "agent tohoto uzlu ho nemůže aktualizovat",
+        "registryAuthFailed": "ověření v registru selhalo",
+        "noRegistryCredential": "chybí přihlašovací údaje k registru"
+      },
+      "reasonSlug": "důvod: {reason}",
+      "lifecycle": {
+        "rollingRestart": "postupný restart",
+        "restarted": "restartováno: {object}",
+        "stopped": "zastaveno: {object}",
+        "removed": "odebráno: {object}",
+        "statefulObject": "{object} (předchozí stav: {state})"
+      },
+      "priorState": {
+        "created": "vytvořeno",
+        "running": "běží",
+        "paused": "pozastaveno",
+        "restarting": "restartování",
+        "removing": "odebírání",
+        "stopped": "zastaveno",
+        "dead": "mrtvý"
+      },
+      "object": {
+        "service": "služba",
+        "composeService": "služba Compose",
+        "container": "kontejner",
+        "node": "uzel",
+        "network": "síť",
+        "volume": "svazek",
+        "config": "config",
+        "secret": "secret",
+        "resource": "prostředek"
+      },
+      "digest": {
+        "refreshedFromTo": "aktualizováno {from} → {to}",
+        "refreshed": "aktualizováno na {to}",
+        "unchanged": "beze změny · digest je aktuální",
+        "mixed": "instance skončily na různých digestech",
+        "unknown": "digest po operaci se nepodařilo přečíst",
+        "instances": "aktualizované instance: {refreshed} z {total}",
+        "refreshedUnnamed": "aktualizováno, běžící digest nepotvrzen"
+      },
+      "prune": {
+        "reclaimed": "uvolněno {bytes}",
+        "wouldReclaim": "uvolnilo by se {bytes}",
+        "removed": "odebráno: {count} | odebráno: {count} | odebráno: {count}",
+        "wouldRemove": "odebralo by se: {count}",
+        "protectedSkipped": "chráněno: {count} | chráněno: {count} | chráněno: {count}",
+        "nothingToPrune": "není co čistit",
+        "nothingRemoved": "nic nebylo odebráno"
+      },
+      "run": {
+        "dryRun": "zkušební běh",
+        "counts": "prohledáno {scanned} · aktualizováno {updated} · přeskočeno {skipped} · selhalo {failed}",
+        "countsDryRun": "prohledáno {scanned} · aktualizovalo by se {updated} · přeskočeno {skipped} · selhalo {failed}"
+      },
+      "terminal": {
+        "accepted": "relace přijata",
+        "acceptedOn": "relace přijata na {node}",
+        "custom": "vlastní příkaz",
+        "attached": "připojeno",
+        "attachedTakeover": "připojeno · převzetí",
+        "detached": "odpojeno",
+        "endRequested": "vyžádáno ukončení",
+        "ended": "ukončeno",
+        "endedAfter": "ukončeno po {duration}",
+        "exit": "návratový kód {code}",
+        "noExit": "nespustil se žádný proces",
+        "endReason": {
+          "endedByOperator": "ukončena operátorem",
+          "idleTimeout": "příliš dlouhá nečinnost",
+          "lifetimeExceeded": "dosažena maximální délka relace",
+          "agentDisconnected": "agent uzlu se odpojil",
+          "superseded": "nahrazena jinou relací",
+          "controllerShutdown": "controller se vypnul",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "vypršel časový limit",
+        "canceled": "zrušeno",
+        "agentDisconnected": "agent se odpojil dříve, než odpověděl",
+        "sendFailed": "nedorazilo k agentovi",
+        "orphaned": "controller se restartoval dříve, než se to vyřešilo",
+        "runFailed": "běh selhal",
+        "unrecognizedStatus": "odpověď agenta se nepodařilo přečíst",
+        "malformedPayload": "odpověď agenta se nepodařilo přečíst",
+        "code": "selhání: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "vypršel časový limit — výsledek neznámý",
+        "canceledUnknown": "zrušeno — výsledek neznámý",
+        "agentDisconnectedUnknown": "agent se odpojil dříve, než odpověděl — výsledek neznámý"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
+    }
+  }
+}

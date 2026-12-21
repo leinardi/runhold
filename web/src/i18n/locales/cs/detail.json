@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Kopírovat",
+    "copyWhat": "Kopírovat: {what}",
+    "copied": "Zkopírováno: {what}",
+    "ports": {
+      "published": "Publikovaný",
+      "exposed": "Vystavené porty",
+      "bindings": "Publikované vazby",
+      "target": "Cílový port",
+      "proto": "Protokol"
+    },
+    "networks": {
+      "title": "Sítě",
+      "name": "Síť",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Typ",
+      "source": "Zdroj",
+      "dest": "Cíl",
+      "mode": "Režim",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Ovladač logů",
+      "available": "Čtení logů přes Docker API",
+      "yes": "Podporováno",
+      "no": "Tento ovladač nepodporuje",
+      "open": "Otevřít logy",
+      "unsupportedNote": "Ovladač {driver} nezpřístupňuje logy kontejneru přes Docker API. Starší řádky mohly být rotovány nebo odeslány jinam — chcete-li číst logy zde, změňte ovladač ve svém IaC. Nejde o selhání Runhold."
+    },
+    "siblings": {
+      "current": "tato instance",
+      "taskOnly": "task",
+      "empty": "Toto je jediná instance svého workloadu."
+    },
+    "empty": {
+      "noPorts": "Žádné publikované porty.",
+      "noNetworks": "Žádné sítě.",
+      "noMounts": "Žádná připojení.",
+      "noItems": "Nic.",
+      "noLabels": "Žádné štítky.",
+      "noEnv": "Žádné proměnné prostředí."
+    },
+    "overflow": "+{n} další | +{n} další | +{n} dalších",
+    "activity": {
+      "lastAction": "Poslední akce",
+      "noneRecorded": "Nejsou zaznamenány žádné akce Runhold."
+    },
+    "actions": {
+      "more": "Další akce"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

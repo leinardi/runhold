@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "z",
+    "utc": "UTC",
+    "yes": "Tak",
+    "no": "Nie",
+    "running": "Trwa…",
+    "done": "Gotowe",
+    "loading": "Wczytywanie…",
+    "close": "Zamknij",
+    "adminRequired": "Wymagana rola administratora",
+    "roleRefused": "Wymagana rola administratora: bieżąca rola nie pozwala na tę zmianę.",
+    "action": {
+      "viewInActivity": "Pokaż w aktywności",
+      "clearSearch": "Wyczyść wyszukiwanie"
+    },
+    "field": {
+      "image": "Obraz",
+      "update": "Aktualizacja",
+      "node": "Węzeł",
+      "nodes": "Węzeł | Węzły | Węzły",
+      "uptime": "Czas działania",
+      "agents": "Agenty"
+    },
+    "filters": {
+      "trigger": "Filtry",
+      "triggerActive": "Filtry ({count})",
+      "done": "Gotowe",
+      "clear": "Wyczyść filtry"
+    },
+    "sort": {
+      "label": "Sortowanie"
+    },
+    "ahead": {
+      "minutes": "za {n} min",
+      "hours": "za {n} godz.",
+      "days": "za {n} d"
+    },
+    "ago": {
+      "now": "teraz",
+      "seconds": "{n} s temu",
+      "minutes": "{n} min temu",
+      "hours": "{n} godz. temu",
+      "days": "{n} d temu"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} godz.",
+      "days": "{n} d",
+      "hoursMinutes": "{h} godz. {m} min",
+      "hoursMinutesShort": "{h} godz. {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "poświadczenia tego agenta zostały już unieważnione",
+      "agentTooOld": "agent tej usługi jest zbyt stary i nie obsługuje odświeżania przypiętego digestu; należy wykonać upgrade agenta",
+      "agentUnavailable": "agent nie jest połączony",
+      "digestOnlyPinned": "obraz jest przypięty do digestu i nie ma zmiennego tagu; wymuszone odświeżenie nie ma celu",
+      "inUse": "zasób jest nadal używany; najpierw należy usunąć lub odłączyć jego konsumentów",
+      "jobLocked": "kolidujące zadanie konserwacji jest już w toku",
+      "noDispatcher": "ten kontroler nie może wysyłać akcji",
+      "noPruneJob": "nie skonfigurowano zadania prune, więc nie ma polityki prune do zastosowania",
+      "noRemoteDigest": "rejestr nieosiągalny; nie można ustalić zdalnego digestu — do samego restartu służy ponowne uruchomienie",
+      "platformUnknown": "silnik nie podał jednej platformy i jednego rejestru dla tego workloadu, więc sprawdzenia obrazu nie da się powiązać z tym, co działa",
+      "sessionEnding": "sesja terminala już się kończy",
+      "terminalDisabled": "sesje terminala są wyłączone",
+      "tooManyStreams": "otwarto zbyt wiele strumieni logów tego agenta; należy zamknąć jeden i spróbować ponownie",
+      "tooManyTickets": "zbyt wiele niewykorzystanych biletów; należy spróbować ponownie, gdy wygasną"
+    }
+  }
+}

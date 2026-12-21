@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Anuluj",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Usuwa nieużywane obiekty środowiska uruchomieniowego na węzłach docelowych, zgodnie z polityką tego zadania — trwale dla wymienionych pozycji",
+          "neverTouches": "Działające kontenery, nazwane wolumeny (o ile nie włączono ich czyszczenia) i obrazy z tagiem nigdy nie są naruszane",
+          "auditRecorded": "Wpis audytu zawiera wyniki dla każdego węzła"
+        }
+      },
+      "scope": {
+        "cluster": "Zakres klastra: usuwa zasób dla każdego węzła w Swarm.",
+        "node": "Zakres węzła: usuwa zasób tylko na węźle {node}. Inne węzły mogą mieć inny zasób o tej samej nazwie.",
+        "thisNode": "ten węzeł"
+      },
+      "removal": {
+        "overrideLabel": "Pomiń etykietę ochronną",
+        "overrideDescription": "Usuwa zasób, który jego właściciel oznaczył jako chroniony. Zapisywane jako zdarzenie audytu prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Używany przez",
+        "protectedLabels": "Etykiety ochronne",
+        "policy": "Polityka aktualizacji",
+        "lastSeen": "Ostatnio używany",
+        "willHappen": "Co się stanie",
+        "blocked": "Zablokowane?",
+        "overrideDetail": "Tylko administrator · zapisywane w dzienniku audytu"
+      },
+      "verdict": {
+        "ok": "Nie — dozwolone po potwierdzeniu",
+        "blocked": "Tak — {reason}",
+        "overridden": "Blokada pominięta dla tej akcji — dozwolone po potwierdzeniu"
+      },
+      "hint": {
+        "override": "Zablokowane — administrator może pominąć blokadę powyżej.",
+        "resolve": "Zablokowane — aby kontynuować, należy usunąć przyczynę podaną powyżej."
+      },
+      "scopeLine": {
+        "runtime": "Akcja w środowisku uruchomieniowym — Runhold nie zmieni plików Compose ani IaC.",
+        "swarm": "Akcja w środowisku uruchomieniowym — Runhold nie zmieni definicji usług, plików stacków ani IaC.",
+        "runhold": "Zmiana po stronie Runhold — pliki Compose, IaC i działające workloady pozostają nienaruszone.",
+        "standalone": "Akcja w środowisku uruchomieniowym — nic nie deklaruje samodzielnego kontenera, więc nie ma IaC, które Runhold mógłby zmienić."
+      },
+      "protect": {
+        "reason": "chronione etykietą runhold.prune.protect",
+        "remedy": "Aby umożliwić usunięcie, należy usunąć etykietę w definicji wdrożenia."
+      }
+    },
+    "digestRefresh": {
+      "running": "Działa",
+      "resolved": "Ustalony",
+      "reference": "referencja",
+      "unchanged": "— bez zmian",
+      "resolvedAtExecution": "Najnowszy digest docelowy zostanie ustalony w rejestrze w chwili wykonania.",
+      "atExecution": "przy wykonaniu",
+      "taskCount": "{count} task | {count} taski | {count} tasków",
+      "taskCountOnNodes": "{count} task na {nodes} | {count} taski na {nodes} | {count} tasków na {nodes}",
+      "willHappen": "Runhold stosuje ustalony digest i stopniowo restartuje {count} task. | Runhold stosuje ustalony digest i stopniowo restartuje {count} taski. | Runhold stosuje ustalony digest i stopniowo restartuje {count} tasków.",
+      "forceWillHappen": "Runhold ustala najnowszy digest i stopniowo restartuje {count}/{count} task, pomijając politykę tylko w tym przebiegu. | Runhold ustala najnowszy digest i stopniowo restartuje {count}/{count} taski, pomijając politykę tylko w tym przebiegu. | Runhold ustala najnowszy digest i stopniowo restartuje {count}/{count} tasków, pomijając politykę tylko w tym przebiegu.",
+      "policy": {
+        "pinned": "przypięty tag",
+        "monitor": "tylko monitorowanie",
+        "disabled": "bez automatycznych aktualizacji"
+      },
+      "forceNoteLead": "Tylko ten przebieg:",
+      "forceNote": "stała polityka się nie zmienia — następne zaplanowane sprawdzenie działa dokładnie tak jak dotąd."
+    },
+    "composeRefresh": {
+      "title": "Odświeżyć digest {name}?",
+      "description": "Runhold uruchamia przypiętą wtyczkę Compose na węźle, do którego należy ten projekt, i ponownie ustala ten sam tag obrazu w jego rejestrze. Pliki Compose nie są edytowane.",
+      "project": "Projekt",
+      "instancesLabel": "Instancje",
+      "instances": "{count} działająca instancja | {count} działające instancje | {count} działających instancji",
+      "instancesOnNodes": "{count} działająca instancja na {nodes} | {count} działające instancje na {nodes} | {count} działających instancji na {nodes}",
+      "image": "Obraz",
+      "willHappen": "Compose ponownie pobiera tag i odtwarza usługę z {count} instancją. Zależności i budowanie pozostają wyłączone, więc zmienia się tylko ustalony digest. | Compose ponownie pobiera tag i odtwarza usługę z {count} instancjami. Zależności i budowanie pozostają wyłączone, więc zmienia się tylko ustalony digest. | Compose ponownie pobiera tag i odtwarza usługę z {count} instancjami. Zależności i budowanie pozostają wyłączone, więc zmienia się tylko ustalony digest.",
+      "commandLabel": "Polecenie, które wykona węzeł",
+      "confirm": "Odśwież digest"
+    }
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Údržba",
+      "sub": "Plánovaná aktualizace digestů obrazů, kontrola obrazů a prune · auditovatelné úlohy, které mění jen běhové prostředí",
+      "recentRuns": "Nedávné běhy",
+      "newJobBlocked": "Nastaveno v souboru — úpravy v rozhraní jsou vypnuté",
+      "tableHeaders": {
+        "when": "Kdy",
+        "job": "Úloha",
+        "result": "Výsledek",
+        "detail": "Podrobnosti",
+        "duration": "Trvání",
+        "links": "Odkazy"
+      },
+      "noRuns": "Zatím žádné běhy údržby.",
+      "openJobAriaLabel": "Otevřít úlohu {name}",
+      "auditAriaLabel": "Zobrazit auditní záznamy tohoto běhu úlohy {name}"
+    },
+    "group": {
+      "digestRefresh": "Úlohy aktualizace digestů obrazů",
+      "scan": "Úlohy kontroly obrazů / pouze sledování",
+      "prune": "Úlohy prune",
+      "empty": {
+        "digest_refresh": "Nejsou nastaveny žádné úlohy aktualizace digestů.",
+        "scan": "Nejsou nastaveny žádné úlohy kontroly.",
+        "prune": "Nejsou nastaveny žádné úlohy prune. Taková úloha uvolní místo na disku po zastavených kontejnerech, obrazech bez tagu a mezipaměti sestavení. Běžících prostředků se nikdy nedotkne."
+      }
+    },
+    "type": {
+      "digest_refresh": "Aktualizace digestu",
+      "scan": "Kontrola",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Částečně",
+      "skip": "Přeskočeno",
+      "fail": "Selhalo",
+      "would": "Aktualizovalo by se",
+      "wouldPrune": "Smazalo by se",
+      "running": "Probíhá…",
+      "interrupted": "Přerušeno",
+      "notStarted": "Nezahájeno",
+      "unresolved": "Nevyřešeno"
+    },
+    "row": {
+      "enabled": "Zapnuto",
+      "disabled": "Vypnuto",
+      "paused": "Pozastaveno",
+      "noRunsYet": "Zatím žádné běhy",
+      "scanDryRunBlocked": "Pouze sledování — žádný běh kontroly nic nemění",
+      "openAriaLabel": "Otevřít úlohu {name}",
+      "actionsAriaLabel": "Akce pro {name}",
+      "targetsOffline": "{count} cíl offline | {count} cíle offline | {count} cílů offline",
+      "lastRun": "poslední běh",
+      "nextRun": "další {time}",
+      "targetsOfflineTooltip": "Nedostupné: {hosts}",
+      "allTargetsOfflineReason": "Všechny cílové uzly jsou nedostupné"
+    },
+    "action": {
+      "newJob": "Nová úloha",
+      "runNow": "Spustit teď",
+      "dryRun": "Zkušební běh"
+    },
+    "dialog": {
+      "runTitle": "Spustit teď {name}?",
+      "runDescription": "Spustí běh okamžitě, mimo plán. Běh se zaznamená v Aktivitě a v historii běhů této úlohy.",
+      "runPruneDescription": "Smaže nepoužívané objekty běhového prostředí na cílových uzlech hned teď, mimo plán. Nejprve proveďte zkušební běh, abyste přesně viděli, co by se odebralo.",
+      "protectOverrideOptInLabel": "Potlačit ochranný štítek",
+      "protectOverrideOptInDescription": "Smaže i prostředky se štítkem runhold.prune.protect=true, na které tento běh cílí. Zaznamená se v Aktivitě jako samostatný záznam prune.protect_override.",
+      "digestRefreshNote": "Připnuté a pouze sledované workloady se přeskakují."
+    },
+    "toast": {
+      "runStarted": "Běh {name} byl spuštěn",
+      "runFailed": "{name} se nepodařilo spustit"
+    },
+    "targets": {
+      "col": {
+        "target": "Cíl",
+        "node": "Uzel",
+        "result": "Výsledek",
+        "detail": "Podrobnosti"
+      },
+      "empty": "Žádné cíle."
+    },
+    "history": {
+      "col": {
+        "when": "Kdy",
+        "trigger": "Spouštěč",
+        "result": "Výsledek",
+        "summary": "Souhrn",
+        "duration": "Trvání",
+        "links": "Odkazy"
+      },
+      "empty": "Zatím žádné běhy.",
+      "expandAriaLabel": "Rozbalit výsledky jednotlivých cílů pro běh z {when}",
+      "collapseAriaLabel": "Sbalit výsledky jednotlivých cílů pro běh z {when}",
+      "auditAriaLabel": "Zobrazit auditní záznamy pro běh z {when}",
+      "resumedFrom": "Navazuje na přerušený běh"
+    },
+    "dryRun": {
+      "title": "Zkušební běh · {name}",
+      "computing": "Výpočet náhledu…",
+      "error": "Náhled zkušebního běhu se nepodařilo vypočítat.",
+      "blast": "Zkontrolováno služeb: {scanned}, aktualizovalo by se: {would}",
+      "skipped": "přeskočeno {n}: {reasons} | přeskočeno {n}: {reasons} | přeskočeno {n}: {reasons}",
+      "skippedNoReasons": "přeskočeno {n} | přeskočeno {n} | přeskočeno {n}",
+      "noReason": "důvod neuveden",
+      "noteNoMutation": "Zkušební běh nic nemění — vyhodnocuje stejné podmínky zásad, jaké by použil skutečný běh.",
+      "noteNeverTouched": "Běžící kontejnery, pojmenované svazky (pokud není zapnuto jejich čištění) a obrazy s tagem zůstanou vždy nedotčené.",
+      "noteIac": "IaC to nijak neovlivní."
+    },
+    "detail": {
+      "back": "Údržba",
+      "actionsAriaLabel": "Akce pro {name}",
+      "fileManagedReason": "Nastaveno v souboru — úpravy v rozhraní jsou vypnuté",
+      "schedulePaused": "plán pozastaven",
+      "viewAuditEntries": "Zobrazit auditní záznamy",
+      "runNotFound": "Odkazovaný běh ({runId}) nebyl u této úlohy nalezen.",
+      "action": {
+        "enable": "Zapnout",
+        "disable": "Vypnout",
+        "editSchedule": "Upravit plán",
+        "moreActions": "Další akce pro {name}",
+        "copyId": "Kopírovat ID úlohy",
+        "delete": "Smazat úlohu"
+      },
+      "toast": {
+        "idCopied": "ID úlohy zkopírováno"
+      },
+      "sections": {
+        "scope": "Rozsah a cíle",
+        "schedule": "Plán",
+        "lastRunOutcome": "Výsledek posledního běhu",
+        "runHistory": "Historie běhů"
+      },
+      "fields": {
+        "cadence": "Frekvence",
+        "nextRun": "Další běh",
+        "overlap": "Překryv",
+        "overlapValue": "Přeskočit, pokud předchozí běh ještě probíhá",
+        "configSource": "Zdroj konfigurace",
+        "neverTouched": "Vždy nedotčeno",
+        "neverTouchedValue": "Běžící kontejnery, pojmenované svazky (pokud není zapnuto jejich čištění), obrazy s tagem",
+        "scope": "Rozsah",
+        "targets": "Cíle",
+        "workloads": "Workloady",
+        "workloadsValue": "{workloads} na {count} uzlu | {workloads} na {count} uzlech | {workloads} na {count} uzlech",
+        "nodes": "Uzly",
+        "policyExclusions": "Výjimky podle zásad",
+        "policyExclusionsRefresh": "Připnuté a pouze sledované workloady se přeskakují",
+        "policyExclusionsScan": "Připnuté a pouze sledované workloady se přeskakují",
+        "whatRefresh": "Co je aktualizace",
+        "whatRun": "Co běh dělá",
+        "whatRunRefresh": "Stáhne nový digest pro stejnou deklarovanou referenci a postupně restartuje dotčené tasky. Nikdy nejde o upgrade verze — verze major jsou jen informativní a zavádějí se přes IaC.",
+        "whatRunScan": "Zkontroluje každou deklarovanou referenci v jejím registru a zaznamená, co zjistí. Kontrola nikdy nemění stav běhového prostředí.",
+        "nextRunPaused": "pozastaven — úloha je vypnutá",
+        "onFailure": "Při selhání",
+        "onFailureNotify": "Upozornit a zaznamenat v Aktivitě",
+        "onFailureRecord": "Zaznamenat v Aktivitě",
+        "configKeyWhat": "konfigurační klíč",
+        "configNote": "Úpravy v rozhraní jsou vypnuté — zdrojem pravdy je tento soubor."
+      },
+      "policy": {
+        "until": {
+          "label": "Filtr stáří",
+          "onGloss": "zahrnou se jen objekty nepoužívané alespoň {value}",
+          "offGloss": "bez filtru stáří — zahrnou se všechny nepoužívané objekty"
+        },
+        "containers": {
+          "label": "Kontejnery",
+          "onGloss": "zastavené kontejnery se zahrnou",
+          "offGloss": "zastavené kontejnery se přeskočí"
+        },
+        "networks": {
+          "label": "Sítě",
+          "onGloss": "nepoužívané sítě se zahrnou",
+          "offGloss": "nepoužívané sítě se přeskočí"
+        },
+        "images": {
+          "label": "Obrazy",
+          "onGloss": "nepoužívané obrazy se zahrnou",
+          "offGloss": "nepoužívané obrazy se přeskočí"
+        },
+        "buildCache": {
+          "label": "Mezipaměť sestavení",
+          "onGloss": "mezipaměť sestavení se zahrne",
+          "offGloss": "mezipaměť sestavení se přeskočí"
+        },
+        "allImages": {
+          "label": "Rozsah obrazů",
+          "onGloss": "všechny nepoužívané obrazy, nejen obrazy bez tagu",
+          "offGloss": "jen obrazy bez tagu; obrazy s tagem se ponechají"
+        },
+        "volumes": {
+          "label": "Svazky",
+          "onGloss": "pojmenované svazky se zahrnou — data se smažou natrvalo",
+          "offGloss": "pojmenované svazky se nikdy nečistí"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Poslední běh selhal.",
+          "body": "Běh z {when} skončil s chybami — {failures}. Výsledky jednotlivých cílů jsou níže ve výsledku posledního běhu.",
+          "bodyNoDetail": "Běh z {when} skončil s chybami. Výsledky jednotlivých cílů jsou níže ve výsledku posledního běhu.",
+          "failure": "{detail} ({target})"
+        },
+        "registryAuthFailing": {
+          "title": "Ověření v registru selhává.",
+          "body": "Runhold se nemůže ověřit v {registry} ({error}), takže nelze zkontrolovat ani aktualizovat: {targets}. Běhy to budou hlásit jako selhání, dokud token nevyměníte v Nastavení → Registry.",
+          "bodyNoError": "Runhold se nemůže ověřit v {registry}, takže nelze zkontrolovat ani aktualizovat: {targets}. Běhy to budou hlásit jako selhání, dokud token nevyměníte v Nastavení → Registry.",
+          "bodyNoRegistry": "Runhold se nemůže ověřit v registru, takže nelze zkontrolovat ani aktualizovat: {targets}. Běhy to budou hlásit jako selhání, dokud token nevyměníte v Nastavení → Registry."
+        },
+        "nodeUnreachable": {
+          "title": "Uzel je nedostupný",
+          "body": "Agent alespoň jednoho cíle byl při posledním běhu offline a cíl byl přeskočen."
+        },
+        "targetNodeUnreachable": {
+          "title": "Cílový uzel je nedostupný.",
+          "titleAll": "Všechny cílové uzly jsou nedostupné.",
+          "host": "{host} — poslední kontakt {when}",
+          "body": "{hosts}. Cíle offline se při příštím běhu přeskočí a uvedou se v jeho výsledku — nikdy se tiše neskryjí.",
+          "bodyAll": "{hosts}. Dokud se některý agent znovu nepřipojí, nemá úloha na čem běžet.",
+          "viewNode": "Zobrazit uzel"
+        },
+        "jobDisabled": {
+          "title": "Úloha je vypnutá",
+          "body": "Plánované běhy jsou pozastavené. Ruční spuštění stále funguje."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Všechny workloady",
+        "allNodes": "Všechny uzly",
+        "swarmServices": "Služby Swarmu",
+        "composeWorkloads": "Workloady Compose",
+        "where": "kde {labels}",
+        "except": "kromě {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Každý běh vytvoří auditní záznamy s aktérem, cílem a výsledkem.",
+        "more": "{n} další cíl · beze změny | {n} další cíle · beze změny | {n} dalších cílů · beze změny",
+        "moreDigestCurrent": "{n} další cíl · digest aktuální · beze změny | {n} další cíle · digest aktuální · beze změny | {n} dalších cílů · digest aktuální · beze změny"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Úloha nenalezena",
+          "body": "Žádná úloha údržby nemá tento název. Mohla být přejmenována nebo odstraněna z konfigurace controlleru."
+        },
+        "failed": {
+          "heading": "Tuto úlohu se nepodařilo načíst",
+          "body": "Controller teď své úlohy údržby nevrátil. Úloha může stále existovat; zkuste to za chvíli znovu."
+        },
+        "cta": "Zpět na údržbu"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Kontejnery",
+        "images": "Obrazy",
+        "networks": "Sítě",
+        "volumes": "Svazky",
+        "buildCache": "Mezipaměť sestavení",
+        "excluded": "Vyloučeno zásadami",
+        "protectedSkipped": "přeskočeno chráněných: {n} | přeskočeno chráněných: {n} | přeskočeno chráněných: {n}",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "alespoň {size} mezipaměti sestavení",
+        "wouldDelete": "Smazalo by se: {parts}",
+        "acrossNodes": "{headline} na {nodes}",
+        "reclaimable": "{headline} · k uvolnění alespoň {size}",
+        "skipped": "{headline} · agent offline, bez prune: {nodes}",
+        "nothingAnywhere": "Na žádném cílovém uzlu není co čistit.",
+        "nothingButSkipped": "Není co čistit · agent offline, bez prune: {nodes}",
+        "containers": "{count} zastavený kontejner | {count} zastavené kontejnery | {count} zastavených kontejnerů",
+        "networks": "{count} nepoužívaná síť | {count} nepoužívané sítě | {count} nepoužívaných sítí",
+        "images": "{count} nepoužívaný obraz | {count} nepoužívané obrazy | {count} nepoužívaných obrazů",
+        "danglingImages": "{count} obraz bez tagu | {count} obrazy bez tagu | {count} obrazů bez tagu",
+        "volumes": "{count} nepoužívaný svazek | {count} nepoužívané svazky | {count} nepoužívaných svazků"
+      },
+      "policy": {
+        "note": "Zásady: pouze objekty {age} · {volumes} · {images}",
+        "ageAtLeast": "nepoužívané alespoň {until}",
+        "noAgeFilter": "jakéhokoli stáří",
+        "volumesIncluded": "včetně pojmenovaných svazků",
+        "volumesExcluded": "bez pojmenovaných svazků",
+        "allImages": "všechny nepoužívané obrazy",
+        "danglingOnly": "pouze obrazy bez tagu"
+      },
+      "result": {
+        "containers": "kontejnery: {count} ({size})",
+        "networks": "sítě: {count} ({size})",
+        "images": "obrazy: {count} ({size})",
+        "buildCache": "mezipaměť sestavení: {count} ({size})",
+        "volumes": "svazky: {count} ({size})",
+        "withProtected": "{result}, přeskočeno chráněných: {n} | {result}, přeskočeno chráněných: {n} | {result}, přeskočeno chráněných: {n}",
+        "nothing": "není co čistit"
+      }
+    },
+    "trigger": {
+      "schedule": "Plánovaný",
+      "apiToken": "Token API · {actor}",
+      "manual": "Ručně · {actor}"
+    },
+    "counts": {
+      "checked": "zkontrolováno {n} | zkontrolováno {n} | zkontrolováno {n}",
+      "refreshed": "aktualizováno {n} | aktualizováno {n} | aktualizováno {n}",
+      "wouldRefresh": "aktualizovalo by se {n} | aktualizovalo by se {n} | aktualizovalo by se {n}",
+      "pruned": "vyčištěno {n} | vyčištěno {n} | vyčištěno {n}",
+      "wouldPrune": "vyčistilo by se {n} | vyčistilo by se {n} | vyčistilo by se {n}",
+      "skipped": "přeskočeno {n} | přeskočeno {n} | přeskočeno {n}",
+      "failed": "selhalo {n} | selhalo {n} | selhalo {n}"
+    },
+    "schedule": {
+      "daily": "Denně · {time}",
+      "everyMinutes": "Každou minutu | Každé {n} minuty | Každých {n} minut",
+      "everyHours": "Každou hodinu | Každé {n} h | Každých {n} h",
+      "weekly": "Týdně · {day} {time}"
+    }
+  }
+}

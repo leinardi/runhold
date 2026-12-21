@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Prostředky",
+      "sub": "Sítě, svazky, configy, secrety a obrazy · sledování i akce na jednom místě",
+      "filterAriaLabel": "Filtrovat {tab}",
+      "searchPlaceholder": "Filtrovat {tab} podle názvu…",
+      "tabsAriaLabel": "Typy prostředků",
+      "tabs": {
+        "networks": "Sítě",
+        "volumes": "Svazky",
+        "configs": "Configy",
+        "secrets": "Secrety",
+        "images": "Obrazy"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Název",
+        "driver": "Ovladač",
+        "scope": "Rozsah",
+        "attachable": "Attachable",
+        "internal": "Interní",
+        "usedBy": "Používáno",
+        "safeToRemove": "Lze odebrat?",
+        "actions": "Akce"
+      },
+      "volumes": {
+        "name": "Název",
+        "driver": "Ovladač",
+        "mountpoint": "Přípojný bod",
+        "usedBy": "Používáno",
+        "lastSeenUsed": "Naposledy použito",
+        "protected": "Chráněno?",
+        "reclaimCandidate": "K uvolnění?",
+        "protectedYes": "Chráněno",
+        "reclaimCandidateYes": "kandidát",
+        "actions": "Akce"
+      },
+      "configs": {
+        "name": "Název",
+        "created": "Vytvořeno",
+        "usedBy": "Používáno službami",
+        "labels": "Štítky",
+        "safeToRemove": "Lze odebrat?",
+        "actions": "Akce"
+      },
+      "secrets": {
+        "name": "Název",
+        "created": "Vytvořeno",
+        "usedBy": "Používáno službami",
+        "labels": "Štítky",
+        "safeToRemove": "Lze odebrat?",
+        "metadataOnly": "Pouze metadata — hodnoty secretů se nikdy nezobrazují.",
+        "actions": "Akce"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "Znovu zkontrolovat aktualizace všech obrazů?",
+        "description": "Runhold se registru každého obrazu zeptá na aktuální digest a vydání, pro každou službu a každý kontejner, stejně jako plánovaná kontrola. Nic z toho, co běží, se nezmění.",
+        "confirm": "Zkontrolovat znovu"
+      },
+      "col": {
+        "imageRef": "Reference",
+        "registry": "Registr",
+        "updateState": "Stav aktualizace",
+        "release": "Vydání",
+        "size": "Velikost",
+        "failureClass": "Chyba",
+        "policySource": "Zdroj zásad",
+        "digests": "Digest běžící / vzdálený",
+        "lastCheckAt": "Poslední kontrola",
+        "usedBy": "Používáno",
+        "actions": "Akce"
+      },
+      "recheck": "Znovu zkontrolovat aktualizace",
+      "recheckTitle": "Znovu zkontrolovat aktualizace",
+      "anonymousLabel": "anon.",
+      "anonymousTooltip": "Zjištěno anonymně — pro tento registr nejsou nastaveny přihlašovací údaje.",
+      "release": {
+        "none": "Aktuální",
+        "patchAvailable": "Patch",
+        "minorAvailable": "Minor",
+        "majorAvailable": "Major",
+        "schemeNotUnderstood": "Bez verze",
+        "checkFailed": "Kontrola selhala",
+        "digestPinned": "Připnutý digest",
+        "disabled": "Zjišťování vypnuto"
+      },
+      "lastCheckFailed": "selhalo {time}",
+      "notChecked": "nezkontrolováno",
+      "multiArchTitle": "{what} za touto referencí",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} platforma | {n} platformy | {n} platforem",
+        "digests": "{n} digest | {n} digesty | {n} digestů",
+        "nodes": "{n} uzel | {n} uzly | {n} uzlů"
+      },
+      "failure": {
+        "auth": "Ověření selhalo",
+        "forbidden": "Zakázáno",
+        "not_found": "Nenalezeno",
+        "rate_limited": "Překročen limit",
+        "tls": "Chyba TLS",
+        "manifest_mismatch": "Neshoda manifestu",
+        "transport": "Nedostupný",
+        "no_credential": "Chybí přihlašovací údaje"
+      },
+      "indexDigest": "index",
+      "platform": "Platforma",
+      "platforms": "Platformy",
+      "digest": "Digest",
+      "node": "Uzel",
+      "recheckPinnedTitle": "Znovu zkontrolovat aktualizace — zásady tento tag přeskakují, kontrola však ukáže, na co odkazuje",
+      "recheckRunning": "Kontrola registru…",
+      "recheckRunningLabel": "Kontrola registru",
+      "recheckDone": "Kontrola dokončena",
+      "checking": "kontrola…",
+      "monitorOnly": "Kontroly pouze sledují — opětovná kontrola čte registr a nikdy nemění to, co běží.",
+      "runningDigestTitle": "Běžící digest — {digest}",
+      "remoteSame": "stejný",
+      "remoteSameTitle": "Registr odkazuje na digest, který už běží.",
+      "remoteDiffTitle": "Registr pro tuto referenci odkazuje na jiný digest — aktualizace by na něj přešla.",
+      "remoteUncomparedTitle": "Registr pro tuto referenci odkazuje na tento digest. Běžící digest se nepodařilo přečíst, takže se nic neporovnalo.",
+      "remoteNoneTitle": "Bez odpovědi — {reason}",
+      "remoteNotResolved": "Nezjištěno",
+      "checkFailedChip": "Kontrola selhala",
+      "policySource": {
+        "label": "štítek",
+        "inferred": "odvozeno",
+        "config": "konfigurace",
+        "default": "výchozí"
+      }
+    },
+    "action": {
+      "inspect": "Prozkoumat",
+      "remove": "Odebrat",
+      "showConsumers": "Zobrazit, kdo používá",
+      "removeNotYetAvailable": "Tento prostředek nelze odebrat",
+      "removeBlockedInUse": "Používá se — odebrání je blokováno",
+      "removeBlockedUnknown": "Není známo, kdo používá — odebrání je blokováno",
+      "removeBlockedInUseNamed": "Používáno: {names} — odebrání je blokováno"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Tomuto filtru neodpovídá žádná síť.",
+        "none": "Nejsou hlášeny žádné sítě."
+      },
+      "volumes": {
+        "noMatch": "Tomuto filtru neodpovídá žádný svazek.",
+        "none": "Nejsou hlášeny žádné svazky."
+      },
+      "configs": {
+        "noMatch": "Tomuto filtru neodpovídá žádný config.",
+        "none": "Nejsou hlášeny žádné configy."
+      },
+      "secrets": {
+        "noMatch": "Tomuto filtru neodpovídá žádný secret.",
+        "none": "Nejsou hlášeny žádné secrety."
+      },
+      "clearFilters": "Zrušit filtry",
+      "noMatch": "Tomuto filtru neodpovídá žádná položka.",
+      "images": {
+        "heading": "Zatím žádné sledované obrazy.",
+        "body": "Obrazy se tu objeví, jakmile budou nalezeny služby nebo kontejnery a proběhnou kontroly obrazů."
+      }
+    },
+    "safety": {
+      "safe": "Lze odebrat",
+      "inUse": "Používá se",
+      "unknown": "Neznámé",
+      "notRemovable": "Nelze odebrat",
+      "unknownFallback": "Přehled toho, co tento prostředek používá, je neúplný",
+      "filterChip": "Lze odebrat"
+    },
+    "consumers": {
+      "typeContainer": "kontejner",
+      "typeService": "služba",
+      "typeComposeProject": "projekt Compose",
+      "andMore": "{names} +{count} další | {names} +{count} další | {names} +{count} dalších"
+    },
+    "removal": {
+      "title": "Odebrat {kind} „{name}“?",
+      "description": "Odebrání prostředku „{name}“ ({kind}) nelze v Runhold vrátit zpět.",
+      "confirm": "Odebrat",
+      "accepted": "Požadavek na odebrání {name} byl přijat.",
+      "failed": "Odebrání se nepodařilo dokončit.",
+      "kind": {
+        "network": "síť",
+        "volume": "svazek",
+        "config": "config",
+        "secret": "secret"
+      },
+      "happens": {
+        "removed": "Prostředek „{name}“ ({kind}) se z Dockeru smaže.",
+        "volumeData": "Všechna data uložená ve svazku se zničí spolu s ním.",
+        "mayRecreate": "Pokud je prostředek deklarován v některém nasazení, příští nasazení ho může znovu vytvořit."
+      },
+      "blocked": {
+        "inUse": "Stále ho používají výše uvedené položky — nejprve je odeberte nebo odpojte."
+      },
+      "usedByUnknown": "neznámé — údaje o tom, kdo ho používá, jsou neúplné",
+      "noConsumers": "nic ho aktivně nepoužívá"
+    },
+    "actionsForAriaLabel": "Akce pro {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Karty panelu prostředku",
+        "consumers": "Kdo používá",
+        "inspect": "Prozkoumat"
+      },
+      "kind": {
+        "network": "Síť",
+        "volume": "Svazek",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Obraz"
+      },
+      "consumers": {
+        "heading": "Tento prostředek ({kind}) používá {count} položka | Tento prostředek ({kind}) používají {count} položky | Tento prostředek ({kind}) používá {count} položek",
+        "emptyTitle": "Nic ho nepoužívá.",
+        "emptyBody": "Žádný workload {name} nedeklaruje. Odebrání neovlivní nic, co běží.",
+        "footer": "Odvozeno z deklarovaných specifikací workloadů — odebrání zůstává blokované, dokud prostředek něco používá.",
+        "imageFooter": "Služby a kontejnery používající tuto referenci, jeden záznam na workload. Runhold z tohoto zobrazení obrazy neodebírá.",
+        "openWorkload": "Otevřít {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Pouze metadata — Docker hodnotu secretu nikdy nevrací, takže tu nemá co uniknout.",
+        "imageNote": "Vlastní záznam Runhold pro tuto referenci. Docker nemá inspekci obrazu pro celý cluster, takže nejde o dokument démona.",
+        "error": "Tento objekt se z jeho uzlu nepodařilo přečíst."
+      }
+    }
+  }
+}

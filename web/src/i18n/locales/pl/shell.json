@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Otwórz nawigację",
+      "closeNav": "Zamknij nawigację",
+      "searchOrCommand": "Szukaj lub wykonaj polecenie…",
+      "searchAriaLabel": "Szukaj lub wykonaj polecenie",
+      "connected": "Połączono",
+      "controllerUnreachable": "Kontroler nieosiągalny",
+      "degraded": "Ograniczone działanie",
+      "authRequired": "Wymagane logowanie",
+      "statusAriaLabel": "Stan kontrolera: {state}. Otwórz szczegóły.",
+      "statusDialogLabel": "Szczegóły stanu kontrolera",
+      "statusTitle": "Łączność z kontrolerem — kliknięcie pokazuje diagnostykę",
+      "status": {
+        "readiness": "Gotowość kontrolera",
+        "database": "Baza danych",
+        "dbOk": "odpowiada",
+        "dbOkLatency": "odpowiada · {ms} ms",
+        "dbDown": "nie odpowiada ({error})",
+        "version": "Wersja",
+        "uptime": "Czas działania",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} godz.",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Odbiorniki audytu",
+        "sinksNone": "tylko baza danych (bez zewnętrznych odbiorników)",
+        "sinksHealthy": "działający: {n} | działające: {n} | działające: {n}",
+        "sinksFailing": "błędy: {targets}",
+        "eventStream": "Strumień zdarzeń",
+        "state": "Stan",
+        "streamConnected": "połączony",
+        "streamReconnecting": "ponowne łączenie",
+        "streamDown": "wstrzymany",
+        "lastHeartbeat": "Ostatni heartbeat",
+        "never": "nigdy",
+        "cachedData": "Dane w pamięci podręcznej",
+        "updated": "Aktualizacja: {freshness}",
+        "notLoaded": "Nic jeszcze nie wczytano",
+        "agents": "Agenty",
+        "agentCounts": "{online} online · {degraded} ograniczone · {offline} offline z {total}",
+        "agentsRevoked": "unieważnione: {n}, poza powyższymi liczbami | unieważnione: {n}, poza powyższymi liczbami | unieważnione: {n}, poza powyższymi liczbami",
+        "agentsUnknown": "Liczby niedostępne",
+        "lastScan": "Ostatnie sprawdzenie obrazów",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Nie wykonano jeszcze sprawdzenia",
+        "scanStatus": {
+          "running": "w toku",
+          "completed": "ukończono",
+          "partial": "częściowo",
+          "failed": "niepowodzenie",
+          "skipped": "pominięto"
+        },
+        "unknown": "nieznany"
+      },
+      "refreshTitle": "Odczytaj kontroler ponownie (aktualizacja: {freshness}). Configi i sekrety utworzone poza Runhold pojawiają się w ciągu około 5 minut.",
+      "refreshTitleNever": "Odczytaj kontroler ponownie (nic jeszcze nie wczytano). Configi i sekrety utworzone poza Runhold pojawiają się w ciągu około 5 minut.",
+      "refreshAriaLabel": "Odśwież dane kontrolera, ostatnia aktualizacja: {freshness}",
+      "refreshAriaLabelNever": "Odśwież dane kontrolera, nic jeszcze nie wczytano",
+      "refreshing": "Odświeżanie…",
+      "refreshingAriaLabel": "Odświeżanie danych",
+      "controllerUnreachableTitle": "Kontroler nieosiągalny — nie można odświeżyć",
+      "theme": {
+        "label": "Motyw: {label} · kliknięcie go przełącza",
+        "ariaLabel": "Motyw: {label}. Kliknięcie przełącza motyw.",
+        "system": "Systemowy",
+        "light": "Jasny",
+        "dark": "Ciemny"
+      },
+      "accountAriaLabel": "Konto: {name}, {role}. Otwórz szczegóły konta.",
+      "accountSignedOutAriaLabel": "Konto: niezalogowane. Otwórz szczegóły konta.",
+      "account": {
+        "dialogLabel": "Szczegóły konta",
+        "signedInAs": "Zalogowano jako",
+        "notSignedIn": "Nie zalogowano",
+        "name": "Nazwa",
+        "role": "Rola",
+        "source": "Uwierzytelnianie",
+        "sources": {
+          "localAdmin": "Lokalny administrator",
+          "reverseProxy": "Reverse proxy",
+          "apiToken": "Token API",
+          "none": "Brak (bez uwierzytelniania)"
+        },
+        "authSettings": "Ustawienia uwierzytelniania"
+      }
+    },
+    "skipToContent": "Przejdź do treści",
+    "auth": {
+      "heading": "Wymagane logowanie",
+      "basic": "Ten kontroler wymaga zalogowania. Po zalogowaniu ta strona połączy się ponownie bez przeładowania.",
+      "proxy": "Logowanie odbywa się przez proxy; ta strona połączy się ponownie sama.",
+      "bearer": "Ten kontroler przyjmuje tylko tokeny API, a konsola nie może się nimi zalogować. Należy użyć API albo kontrolera w trybie local_admin lub reverse_proxy.",
+      "signIn": "Zaloguj się",
+      "checkAgain": "Sprawdź ponownie"
+    },
+    "sidebar": {
+      "mainNav": "Główna nawigacja",
+      "mainLabel": "Główne",
+      "attentionTitle": "{count} pozycja wymaga uwagi | {count} pozycje wymagają uwagi | {count} pozycji wymaga uwagi",
+      "attentionAria": "{name}, {count} pozycja wymaga uwagi | {name}, {count} pozycje wymagają uwagi | {name}, {count} pozycji wymaga uwagi",
+      "demoState": {
+        "label": "Stan demo",
+        "title": "Stan demo — tylko w wersji demo",
+        "connectivity": "Łączność z kontrolerem",
+        "connected": "Połączono",
+        "unreachable": "Kontroler nieosiągalny",
+        "footer": "Symuluje pracę offline (baner, dane z pamięci podręcznej, wyłączone zmiany). Element dostępny tylko w wersji demo."
+      },
+      "shortcutsHint": "{key} pokazuje skróty · {nav}, a potem klawisz — nawigacja",
+      "nav": {
+        "dashboard": "Pulpit",
+        "workloads": "Workloady",
+        "containers": "Kontenery",
+        "resources": "Zasoby",
+        "nodes": "Węzły",
+        "maintenance": "Konserwacja",
+        "activity": "Aktywność",
+        "settings": "Ustawienia"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "Agent na {subject} jest offline. Niektóre akcje są niedostępne.",
+      "agentMultiOffline": "Offline: {subject}. Niektóre akcje są niedostępne.",
+      "agentSingleDegraded": "Agent na {subject} nie może połączyć się z lokalnym demonem Dockera. Akcje lokalne węzła są niedostępne.",
+      "agentMultiDegraded": "Brak połączenia z lokalnym demonem Dockera: {subject}. Akcje lokalne węzłów są niedostępne.",
+      "lastContact": "Ostatni kontakt: {time}.",
+      "viewNode": "Pokaż węzeł",
+      "viewAgent": "Pokaż agenta",
+      "connectionLost": "Utracono połączenie z kontrolerem. Trwa ponowne łączenie…",
+      "connectionLostDetail": "pokazano dane z pamięci podręcznej · akcje zmieniające stan wyłączone",
+      "agentCount": "{count} agent | {count} agenty | {count} agentów",
+      "lastContactUnknown": "nieznany"
+    },
+    "commandPalette": {
+      "ariaLabel": "Paleta poleceń",
+      "searchPlaceholder": "Szukaj workloadów, węzłów, zasobów · lub wpisz polecenie…",
+      "searchAriaLabel": "Szukaj poleceń",
+      "close": "Zamknij paletę poleceń",
+      "destructiveNote": "Polecenia destrukcyjne otwierają potwierdzenie — nigdy nie są wykonywane klawiszem Enter.",
+      "noMatches": "Brak wyników dla „{query}”",
+      "confirm": "potwierdzenie",
+      "confirmBadge": "Przed wykonaniem otwiera potwierdzenie",
+      "group": {
+        "goto": "Przejdź do",
+        "workloads": "Workloady",
+        "containers": "Kontenery",
+        "nodes": "Węzły",
+        "resources": "Zasoby",
+        "actions": "Akcje",
+        "events": "Ostatnie zdarzenia",
+        "maintenance": "Konserwacja"
+      },
+      "goto": {
+        "dashboard": "Przejdź do pulpitu",
+        "workloads": "Przejdź do workloadów",
+        "containers": "Przejdź do kontenerów",
+        "nodes": "Przejdź do węzłów",
+        "resources": "Przejdź do zasobów",
+        "maintenance": "Przejdź do konserwacji",
+        "activity": "Przejdź do aktywności",
+        "settings": "Przejdź do ustawień"
+      },
+      "view": {
+        "attention": "Pokaż workloady wymagające uwagi",
+        "attentionKeywords": "błąd błędy niepowodzenie usługi workloady niezdrowy rollback wycofywanie failed failing unhealthy",
+        "updates": "Pokaż workloady z dostępnymi aktualizacjami",
+        "updatesKeywords": "aktualizacja dostępna nieaktualne usługi digest odśwież update outdated refresh",
+        "problems": "Pokaż problemy",
+        "problemsKeywords": "ograniczony brak replik niezdrowy restartuje offline problemy pulpit degraded unhealthy restarting issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Uruchom teraz {name}",
+        "dryRun": "Przebieg próbny {name}",
+        "refreshOpportunity": "Odśwież digest — {name}",
+        "checkAllImages": "Sprawdź obrazy ponownie (wszystkie)",
+        "allAgentsOffline": "Wszystkie agenty są offline — akcja niedostępna"
+      },
+      "action": {
+        "restart": "Uruchom ponownie {name}",
+        "remove": "Usuń {name}",
+        "stop": "Zatrzymaj {name}",
+        "logs": "Logi — {name}",
+        "inspect": "Zbadaj — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Podgląd prune {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — akcja niedostępna",
+        "controllerUnreachable": "Kontroler nieosiągalny — akcje niedostępne",
+        "notRunning": "Kontener nie działa",
+        "alreadyStopped": "Już zatrzymany",
+        "updateInFlight": "Trwa aktualizacja — należy poczekać na jej zakończenie",
+        "updatePaused": "Aktualizacja wstrzymana — przed ponownym uruchomieniem należy ją wznowić lub wycofać",
+        "rollbackPaused": "Rollback wstrzymany — przed ponownym uruchomieniem należy go rozstrzygnąć",
+        "noRunningTask": "Brak działającego taska, do którego można się podłączyć"
+      },
+      "footer": {
+        "navigate": "nawigacja",
+        "select": "wybór"
+      },
+      "hint": {
+        "network": "sieć · {driver}",
+        "volume": "wolumen · {driver}",
+        "config": "config",
+        "secret": "sekret",
+        "image": "obraz",
+        "imageState": {
+          "current": "aktualny",
+          "update-available": "dostępna aktualizacja",
+          "major-available": "dostępna wersja major",
+          "pinned": "przypięty",
+          "semver-pinned": "przypięty semver",
+          "monitor": "tylko monitorowanie",
+          "auth-failed": "błąd uwierzytelniania",
+          "forbidden": "brak dostępu",
+          "registry-error": "błąd rejestru",
+          "manifest-mismatch": "niezgodny manifest",
+          "no-credential": "brak poświadczeń",
+          "unknown": "nieznany",
+          "local-image": "obraz lokalny"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Skróty klawiszowe",
+      "ariaLabel": "Skróty klawiszowe",
+      "closeAriaLabel": "Zamknij okno skrótów",
+      "description": {
+        "dashboard": "Przejdź do pulpitu",
+        "workloads": "Przejdź do workloadów",
+        "containers": "Przejdź do kontenerów",
+        "nodes": "Przejdź do węzłów",
+        "resources": "Przejdź do zasobów",
+        "maintenance": "Przejdź do konserwacji",
+        "activity": "Przejdź do aktywności",
+        "settings": "Przejdź do ustawień",
+        "toggleSidebar": "Pokaż lub ukryj panel boczny",
+        "openCommandPalette": "Otwórz paletę poleceń",
+        "showOverlay": "Pokaż to okno",
+        "focusSearch": "Przejdź do wyszukiwania",
+        "nextRow": "Następny wiersz",
+        "prevRow": "Poprzedni wiersz",
+        "openRow": "Otwórz zaznaczony wiersz",
+        "expandRow": "Rozwiń zaznaczony wiersz",
+        "clearFocus": "Opuść zaznaczony wiersz",
+        "toggleFullScreen": "Rozwiń panel na pełny ekran",
+        "logs": "Logi",
+        "terminal": "Terminal",
+        "inspect": "Zbadaj",
+        "restart": "Uruchom ponownie",
+        "refreshDigest": "Odśwież digest",
+        "remove": "Usuń"
+      },
+      "group": {
+        "navigation": "Nawigacja",
+        "search": "Wyszukiwanie",
+        "list": "Lista",
+        "pane": "Panel",
+        "actions": "Akcje dla zaznaczonego wiersza: {entity}"
+      },
+      "entity": {
+        "workload": "workload",
+        "container": "kontener",
+        "node": "węzeł",
+        "resource": "zasób"
+      }
+    },
+    "notFound": {
+      "heading": "Nie znaleziono strony",
+      "body": "Ta strona nie istnieje lub została przeniesiona.",
+      "cta": "Wróć do pulpitu"
+    }
+  }
+}

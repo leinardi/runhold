@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Uzly",
+      "sub": "Stav uzlů Swarmu a připojení agentů · navrženo pro více uzlů",
+      "filterAriaLabel": "Filtrovat uzly",
+      "searchPlaceholder": "Filtrovat: uzel, adresa, role…",
+      "listAriaLabel": "Uzly",
+      "error": "Uzly se nepodařilo načíst.",
+      "filter": {
+        "all": "Vše",
+        "online": "Online",
+        "offline": "Offline / omezené"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Těmto filtrům neodpovídá žádný uzel.",
+          "cta": "Zrušit filtry"
+        },
+        "none": {
+          "heading": "Zatím žádné uzly.",
+          "body": "Uzly se tu objeví, jakmile se agent zaregistruje a připojí ke controlleru."
+        }
+      },
+      "stateAxisAriaLabel": "Připojení agenta",
+      "roleFacet": "Role",
+      "roleFacetAll": "Všechny role",
+      "sort": {
+        "ariaLabel": "Řadit uzly",
+        "attention": "Nejdřív vyžadující pozornost",
+        "name": "Název A–Z",
+        "disk": "Zaplnění disku sestupně",
+        "reclaim": "Místo k uvolnění sestupně",
+        "containers": "Kontejnery sestupně"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Otevřít uzel {name}",
+      "actionsAriaLabel": "Akce pro {name}",
+      "leader": "leader",
+      "disk": "Disk",
+      "diskUnknown": "neznámé",
+      "diskUsedPercent": "využito {percent} %",
+      "diskOfflineStale": "agent offline · neaktuální",
+      "diskReclaimable": "k uvolnění",
+      "diskPressure": {
+        "warn": "málo místa",
+        "warnTitle": "Nad výstražnou mezí zaplnění disku",
+        "danger": "kritické",
+        "dangerTitle": "Nad kritickou mezí zaplnění disku"
+      },
+      "services": "služba | služby | služeb",
+      "containers": "kontejner | kontejnery | kontejnerů",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Prozkoumat {name}",
+        "inspectTitle": "Prozkoumat",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune není dostupné"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Akce pro {name}",
+      "back": "Uzly",
+      "role": {
+        "manager": "Swarm manager",
+        "worker": "Swarm worker",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "diskPressure": "Málo místa na disku",
+      "prune": {
+        "confirm": {
+          "title": "Spustit prune na {name}?",
+          "description": "Smaže nepoužívané objekty Dockeru na tomto uzlu podle nastavených zásad úlohy prune. Runhold nikdy nemění to, co je nasazeno — jen to, co po tom zbylo.",
+          "plan": "{detail}",
+          "planUnknown": "Náhled pro tento uzel teď není k dispozici, takže není známo, co by tu prune smazalo. Níže uvedené zásady platí i tak.",
+          "neverTouches": "Nikdy se nedotkne definic služeb, souborů Compose, používaných obrazů ani ničeho, co deklaruje nasazení.",
+          "auditRecorded": "Zaznamená se v historii prune a v auditním protokolu, pod úlohou prune s ručním spouštěčem."
+        },
+        "failed": "Prune se na tomto uzlu nepodařilo spustit.",
+        "inProgress": "Prune se na tomto uzlu už spouští."
+      },
+      "offlineBanner": "Agent tohoto uzlu je nedostupný. Poslední kontakt {relative}. Níže je inventář pouze pro čtení, který může být neaktuální — logy, terminál, prune, restart a odebrání nejsou na tomto uzlu dostupné.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Docker Engine",
+        "swarmRole": "Role ve Swarmu",
+        "capacity": "Kapacita",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} RAM",
+        "diskReclaimable": "Disk k uvolnění · celý engine",
+        "diskReclaimableHint": "Pro celý engine, jak to počítá docker system df: nejde o odhad z náhledu prune, který zahrnuje jen to, co by odebraly zásady prune tohoto uzlu",
+        "lastSeen": "poslední kontakt {relative}",
+        "diskPending": "zatím bez údaje",
+        "diskUsed": "využito {used} z {total}",
+        "diskUnknown": "neznámé · neaktuální",
+        "availability": "dostupnost {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloady na tomto uzlu",
+        "workloadCount": "{n} workload | {n} workloady | {n} workloadů",
+        "prunePreview": "Náhled prune",
+        "recentNodeEvents": "Nedávné události uzlu",
+        "containerCount": "{n} kontejner | {n} kontejnery | {n} kontejnerů",
+        "containerCountUnknown": "— kontejnerů"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Obraz",
+        "state": "Stav",
+        "replicas": "Repliky"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Na tomto uzlu nejsou žádné workloady.",
+      "openWorkload": "Otevřít workload {name}",
+      "pruneOffline": "Náhled prune není dostupný, dokud je agent uzlu {hostname} offline.",
+      "pruneNotRun": "Zatím žádný náhled. Runhold požádá agenta uzlu {hostname} o zkušební běh docker system prune — nic se nesmaže a běžících prostředků se nikdy nedotkne.",
+      "pruneDryRun": "Zkušební běh docker system prune na {hostname} z {ranAt}. Před spuštěním zkontrolujte výsledek.",
+      "prunePending": "Výpočet podle aktuálního stavu…",
+      "pruneError": "Náhled prune se nepodařilo vypočítat.",
+      "pruneNeverTouched": "Běžící kontejnery, pojmenované svazky (pokud není zapnuto jejich čištění) a obrazy s tagem zůstanou vždy nedotčené.",
+      "pruneReclaimable": {
+        "volumesExcluded": "K uvolnění: alespoň {size} · ve výchozím nastavení bez svazků · odhad ze zkušebního běhu",
+        "volumesIncluded": "K uvolnění: alespoň {size} · včetně svazků · odhad ze zkušebního běhu"
+      },
+      "noEventsOffline": "Žádné události od chvíle, kdy agent přešel do stavu offline ({relative}).",
+      "noEvents": "Pro tento uzel nejsou zaznamenány žádné události.",
+      "action": {
+        "inspect": "Prozkoumat",
+        "inspectTitle": "Prozkoumat",
+        "prunePreview": "Náhled prune",
+        "runPrunePreview": "Spustit náhled prune",
+        "inspectOfflineTitle": "Agent offline — k Docker Engine se nelze připojit",
+        "actionsOfflineTitle": "Agent offline — akce jsou na tomto uzlu vypnuté",
+        "runPrune": "Spustit prune",
+        "pruneRetry": "Zkusit znovu",
+        "viewContainers": "Zobrazit kontejnery",
+        "viewAgentLogs": "Zobrazit logy agenta",
+        "agentLogsOffline": "Agent offline — žádný živý proud logů",
+        "agentLogsNoAgent": "K tomuto uzlu není přiřazen žádný agent — žádný proud logů"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Uzel nenalezen",
+          "body": "Tento uzel už neexistuje. Možná opustil cluster nebo byl odebrán jeho agent."
+        },
+        "failed": {
+          "heading": "Tento uzel se nepodařilo načíst",
+          "body": "Controller teď tento uzel nevrátil. Může stále existovat; zkuste to za chvíli znovu."
+        },
+        "cta": "Zpět na uzly"
+      }
+    }
+  }
+}
