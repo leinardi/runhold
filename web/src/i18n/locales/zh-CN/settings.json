@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "设置",
+      "sub": "集群范围的配置 · 大多数操作员很少需要来这里",
+      "subViewer": "您的外观偏好",
+      "navAriaLabel": "设置分区",
+      "sections": {
+        "authentication": "认证",
+        "rbac": "RBAC",
+        "agents": "代理",
+        "registries": "镜像仓库",
+        "notifications": "通知",
+        "maintenance": "维护配置来源",
+        "terminal": "终端策略",
+        "audit": "审计输出",
+        "appearance": "外观"
+      },
+      "placeholderBody": "此分区属于规范中的设置信息架构，是实际配置界面的占位符。",
+      "loadError": "加载服务器配置失败。"
+    },
+    "authentication": {
+      "desc": "控制器如何认证传入的请求。",
+      "modeLabel": "认证模式",
+      "modeHelp": "在控制器的配置文件中设置。控制台内没有编辑器。",
+      "modes": {
+        "reverse_proxy": "反向代理（受信任的请求头）",
+        "local_admin": "本地管理员（bcrypt 密码文件）",
+        "api_tokens": "API 令牌（bearer 令牌文件）",
+        "none": "无：不认证（仅用于开发）"
+      },
+      "headerUser": "受信任的请求头",
+      "headerUserHelp": "上游反向代理在此请求头中设置已认证的用户名。",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "根据配置的认证模式得出的角色分配。",
+      "tableActor": "操作者 / 令牌名称",
+      "tableRole": "角色",
+      "empty": "未配置角色分配。",
+      "roleAdmin": "管理员",
+      "roleViewer": "查看者"
+    },
+    "agents": {
+      "desc": "节点代理的注册与生命周期。",
+      "help": "代理的{health}在{nodes}页面查看；本页列出全部代理：谁已注册、运行哪个构建、绑定到哪个节点。",
+      "helpHealth": "健康状况",
+      "helpNodes": "节点",
+      "summary": "已注册 {n} 个。",
+      "summaryWithTarget": "已注册 {n} 个 · 目标构建 {version}。",
+      "tableHostname": "主机名",
+      "tableNode": "节点",
+      "tableStatus": "状态",
+      "tableBuild": "构建",
+      "tableError": "最近错误",
+      "tableActions": "操作",
+      "tableEnrolled": "注册时间",
+      "tableSeen": "最后在线",
+      "notBound": "未绑定",
+      "versionDiffers": "不同",
+      "versionDiffersTitle": "控制器的构建为 {version}",
+      "revoked": "已吊销",
+      "revokedTitle": "管理员吊销了此代理的凭据。其会话已被结束，其令牌也无法再建立会话。",
+      "revokedAt": "吊销于 {time}",
+      "unboundCount": "{n} 个已注册的代理未绑定到任何节点。",
+      "unboundWhy": "代理可以在加入 Swarm 之前注册，也可能比其运行的节点存在得更久。无论哪种情况，它仍持有凭据，因此会被计数并列在此处，而不会被隐藏。",
+      "differingCount": "{n} 个代理的构建与控制器不同。",
+      "differingWhy": "构建不同并不是错误。Runhold 不会升级代理；升级代理是在 Runhold 之外进行的部署变更。",
+      "revokedCount": "{n} 个代理的凭据已被吊销。",
+      "revokedWhy": "已吊销的代理会被保留，以便与其关联的历史记录仍可阅读。它无法连接；用其主机名重新注册会复用同一个代理并签发新令牌。",
+      "showError": "显示 {hostname} 的最近错误",
+      "hideError": "隐藏 {hostname} 的最近错误",
+      "errorHeading": "最近错误",
+      "errorWhat": "错误信息",
+      "verbatimNote": "错误按代理收到的原文报告：Runhold 不会改写守护进程或传输层的消息，因为确切的文字本身就是诊断依据。吊销代理的凭据是需要确认的管理员操作；重新注册同一主机名会签发新令牌。",
+      "empty": "尚未注册任何代理。",
+      "revokeAction": "吊销 {hostname} 的凭据",
+      "revokeButton": "吊销",
+      "revokeTitle": "吊销此代理的凭据？",
+      "revokeDescription": "{hostname} 将无法再连接到此控制器。",
+      "revokeConfirm": "吊销凭据",
+      "revokeNoteSession": "代理的会话会立即结束，其令牌随即失效。该主机上的日志、终端和节点本地操作将不可用。",
+      "revokeNoteStale": "代理最后上报的内容仍会列出，但不再更新，因此会像任何已消失的代理的数据一样逐渐过时。",
+      "revokeNoteIacLead": "主机上的任何内容都不会改变。",
+      "revokeNoteIac": "其容器和服务继续完全按照声明运行；只是控制器不再信任它上报的内容。",
+      "revokeNoteReenroll": "用同一主机名重新注册会复用此代理并签发新令牌，因此其历史记录仍保持关联。",
+      "revokeNoteAudit": "吊销会记录在审计日志中。",
+      "revokeNodeScopedLead": "节点范围：",
+      "revokeNodeScoped": "{lead}只吊销 {hostname} 持有的凭据。其他节点的代理不受影响。"
+    },
+    "registries": {
+      "desc": "Runhold 检查摘要更新时需要认证的私有镜像仓库，在控制器的配置文件中配置，控制台内没有编辑器。未列在此处的镜像仓库以匿名方式检查。",
+      "tableHost": "主机",
+      "note": "凭据从机密文件或环境变量中读取，从不显示。某个镜像仓库出错只会阻止其自身镜像的更新检查。",
+      "empty": "未配置私有镜像仓库。"
+    },
+    "audit": {
+      "desc": "每个更改操作都会写入审计日志。",
+      "heading": "审计日志",
+      "body": "所有更改操作都会写入审计日志。在“活动”页面查看完整历史。",
+      "activityLink": "前往活动"
+    },
+    "notifications": {
+      "desc": "Runhold 发送运维告警的位置。通道和路由由文件定义，控制台内没有编辑器。",
+      "emptyHeading": "由文件定义的配置",
+      "futureNote": "在控制器 YAML 配置的 notifications: 键下配置：支持 Email、Webhook、Gotify 和 Apprise 通道，提供去重和按作业路由。"
+    },
+    "maintenance": {
+      "desc": "计划维护作业的定义位置。",
+      "emptyHeading": "由文件定义的配置"
+    },
+    "terminal": {
+      "desc": "管理浏览器内对容器的 shell 访问。仅限管理员。",
+      "attachNote": "只有启动会话的身份才能连接该会话；任何管理员都可以在此查看并结束会话。结束会终止会话及其 shell；容器本身继续运行。会话内容从不记录。",
+      "policyNote": "会话策略（候选 shell、空闲超时、最长时长和数量上限）由文件定义，在启动时读取。本页列出当前正在运行的会话。",
+      "empty": "没有正在运行的终端会话",
+      "emptyBody": "从容器或工作负载打开的会话会一直显示在此，直到被结束、超时或其节点代理离开。",
+      "tableContainer": "容器",
+      "tableNode": "节点",
+      "tableOwner": "所有者",
+      "tableShell": "Shell",
+      "tableState": "状态",
+      "tableStarted": "启动时间",
+      "tableLastInput": "最后输入",
+      "tableActions": "操作",
+      "stateStarting": "启动中",
+      "stateAttached": "已连接",
+      "stateDetached": "已断开",
+      "stateEnding": "结束中",
+      "stateEnded": "已结束",
+      "endAction": "结束会话",
+      "endActionFor": "结束 {container} 上的会话",
+      "sessionEnded": "会话已结束",
+      "adminOnly": "终端会话仅限管理员",
+      "adminOnlyBody": "打开终端、查看正在运行的会话以及结束会话都需要管理员角色。",
+      "loadError": "加载终端会话失败。"
+    },
+    "appearance": {
+      "desc": "个人显示偏好，按浏览器保存，从不更改集群配置。",
+      "theme": {
+        "label": "主题",
+        "help": "“系统”跟随设备外观；“浅色”和“深色”会覆盖它。",
+        "system": "系统",
+        "light": "浅色",
+        "dark": "深色"
+      },
+      "density": {
+        "label": "密度",
+        "help": "舒适间距适合大多数操作员；紧凑模式可在屏幕上显示更多行。",
+        "comfortable": "舒适",
+        "compact": "紧凑"
+      },
+      "reduceMotion": {
+        "label": "减少动效",
+        "help": "骨架屏闪烁和过渡效果降级为淡入淡出；运行时面板立即出现。默认跟随系统偏好。"
+      },
+      "language": {
+        "label": "语言",
+        "help": "界面语言以及日期和时间格式保存在此浏览器中。"
+      }
+    }
+  }
+}

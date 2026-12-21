@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "复制",
+    "copyWhat": "复制{what}",
+    "copied": "已复制{what}",
+    "ports": {
+      "published": "已发布",
+      "exposed": "暴露的端口",
+      "bindings": "已发布的绑定",
+      "target": "目标",
+      "proto": "协议"
+    },
+    "networks": {
+      "title": "网络",
+      "name": "网络",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "类型",
+      "source": "来源",
+      "dest": "目标路径",
+      "mode": "模式",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "日志驱动",
+      "available": "通过 Docker API 读取日志",
+      "yes": "支持",
+      "no": "此驱动不支持",
+      "open": "打开日志",
+      "unsupportedNote": "{driver} 驱动不向 Docker API 提供容器日志。历史日志可能已被轮转或发送到别处。如需在此读取日志，请在 IaC 中更换驱动。这不是 Runhold 的故障。"
+    },
+    "siblings": {
+      "current": "此实例",
+      "taskOnly": "任务",
+      "empty": "这是其工作负载的唯一实例。"
+    },
+    "empty": {
+      "noPorts": "没有已发布的端口。",
+      "noNetworks": "没有网络。",
+      "noMounts": "没有挂载。",
+      "noItems": "无。",
+      "noLabels": "没有标签。",
+      "noEnv": "没有环境变量。"
+    },
+    "overflow": "另外 {n} 项",
+    "activity": {
+      "lastAction": "上一次操作",
+      "noneRecorded": "没有记录 Runhold 操作。"
+    },
+    "actions": {
+      "more": "更多操作"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

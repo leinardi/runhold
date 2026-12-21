@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "资源",
+      "sub": "网络、卷、配置、机密和镜像 · 观察与操作合而为一",
+      "filterAriaLabel": "筛选{tab}",
+      "searchPlaceholder": "按名称筛选{tab}…",
+      "tabsAriaLabel": "资源类型",
+      "tabs": {
+        "networks": "网络",
+        "volumes": "卷",
+        "configs": "配置",
+        "secrets": "机密",
+        "images": "镜像"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "名称",
+        "driver": "驱动",
+        "scope": "范围",
+        "attachable": "Attachable",
+        "internal": "内部",
+        "usedBy": "使用者",
+        "safeToRemove": "可安全删除？",
+        "actions": "操作"
+      },
+      "volumes": {
+        "name": "名称",
+        "driver": "驱动",
+        "mountpoint": "挂载点",
+        "usedBy": "使用者",
+        "lastSeenUsed": "最后使用",
+        "protected": "受保护？",
+        "reclaimCandidate": "可回收候选？",
+        "protectedYes": "受保护",
+        "reclaimCandidateYes": "候选",
+        "actions": "操作"
+      },
+      "configs": {
+        "name": "名称",
+        "created": "创建时间",
+        "usedBy": "使用的服务",
+        "labels": "标签",
+        "safeToRemove": "可安全删除？",
+        "actions": "操作"
+      },
+      "secrets": {
+        "name": "名称",
+        "created": "创建时间",
+        "usedBy": "使用的服务",
+        "labels": "标签",
+        "safeToRemove": "可安全删除？",
+        "metadataOnly": "仅元数据：从不显示机密的值。",
+        "actions": "操作"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "重新检查所有镜像的更新？",
+        "description": "Runhold 会像计划检查一样，为每个服务和容器向各镜像的仓库查询当前摘要和版本。不会更改任何运行中的内容。",
+        "confirm": "重新检查镜像"
+      },
+      "col": {
+        "imageRef": "引用",
+        "registry": "镜像仓库",
+        "updateState": "更新状态",
+        "release": "版本",
+        "size": "大小",
+        "failureClass": "故障",
+        "policySource": "策略来源",
+        "digests": "运行中 / 远程摘要",
+        "lastCheckAt": "上次检查",
+        "usedBy": "使用者",
+        "actions": "操作"
+      },
+      "recheck": "重新检查更新",
+      "recheckTitle": "重新检查更新",
+      "anonymousLabel": "匿名",
+      "anonymousTooltip": "已匿名解析：没有为此镜像仓库配置凭据。",
+      "release": {
+        "none": "最新",
+        "patchAvailable": "补丁版本",
+        "minorAvailable": "次版本",
+        "majorAvailable": "主版本",
+        "schemeNotUnderstood": "无版本号",
+        "checkFailed": "检查失败",
+        "digestPinned": "按摘要固定",
+        "disabled": "检测已关闭"
+      },
+      "lastCheckFailed": "{time}失败",
+      "notChecked": "未检查",
+      "multiArchTitle": "此引用对应 {what}",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} 个平台",
+        "digests": "{n} 个摘要",
+        "nodes": "{n} 个节点"
+      },
+      "failure": {
+        "auth": "认证失败",
+        "forbidden": "禁止访问",
+        "not_found": "未找到",
+        "rate_limited": "请求受限",
+        "tls": "TLS 错误",
+        "manifest_mismatch": "清单不匹配",
+        "transport": "不可达",
+        "no_credential": "无凭据"
+      },
+      "indexDigest": "index",
+      "platform": "平台",
+      "platforms": "平台",
+      "digest": "摘要",
+      "node": "节点",
+      "recheckPinnedTitle": "重新检查更新：策略会跳过此标签；检查仍会报告其解析结果",
+      "recheckRunning": "正在检查镜像仓库…",
+      "recheckRunningLabel": "正在检查镜像仓库",
+      "recheckDone": "检查完成",
+      "checking": "检查中…",
+      "monitorOnly": "检查仅用于监控：重新检查只读取镜像仓库，从不更改运行中的内容。",
+      "runningDigestTitle": "运行中的摘要：{digest}",
+      "remoteSame": "相同",
+      "remoteSameTitle": "镜像仓库解析出的摘要与运行中的相同。",
+      "remoteDiffTitle": "镜像仓库将此引用解析为不同的摘要：刷新会切换到该摘要。",
+      "remoteUncomparedTitle": "镜像仓库将此引用解析为此摘要。无法读取运行中的摘要，因此未作比较。",
+      "remoteNoneTitle": "无响应：{reason}",
+      "remoteNotResolved": "未解析",
+      "checkFailedChip": "检查失败",
+      "policySource": {
+        "label": "标签",
+        "inferred": "推断",
+        "config": "配置",
+        "default": "默认"
+      }
+    },
+    "action": {
+      "inspect": "检查",
+      "remove": "删除",
+      "showConsumers": "显示使用者",
+      "removeNotYetAvailable": "此资源不支持删除",
+      "removeBlockedInUse": "使用中：删除已阻止",
+      "removeBlockedUnknown": "使用者未知：删除已阻止",
+      "removeBlockedInUseNamed": "被 {names} 使用：删除已阻止"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "没有符合此筛选条件的网络。",
+        "none": "没有上报的网络。"
+      },
+      "volumes": {
+        "noMatch": "没有符合此筛选条件的卷。",
+        "none": "没有上报的卷。"
+      },
+      "configs": {
+        "noMatch": "没有符合此筛选条件的配置。",
+        "none": "没有上报的配置。"
+      },
+      "secrets": {
+        "noMatch": "没有符合此筛选条件的机密。",
+        "none": "没有上报的机密。"
+      },
+      "clearFilters": "清除筛选",
+      "noMatch": "没有符合此筛选条件的项目。",
+      "images": {
+        "heading": "暂无跟踪的镜像。",
+        "body": "发现服务或容器并运行镜像检查后，镜像会显示在此。"
+      }
+    },
+    "safety": {
+      "safe": "可安全删除",
+      "inUse": "使用中",
+      "unknown": "未知",
+      "notRemovable": "不可删除",
+      "unknownFallback": "此资源的使用者清单不完整",
+      "filterChip": "可安全删除"
+    },
+    "consumers": {
+      "typeContainer": "容器",
+      "typeService": "服务",
+      "typeComposeProject": "Compose 项目",
+      "andMore": "{names} 及另外 {count} 个"
+    },
+    "removal": {
+      "title": "删除{kind}“{name}”？",
+      "description": "在 Runhold 中删除{kind}“{name}”后无法撤销。",
+      "confirm": "删除",
+      "accepted": "已接受删除 {name}。",
+      "failed": "删除未能完成。",
+      "kind": {
+        "network": "网络",
+        "volume": "卷",
+        "config": "配置",
+        "secret": "机密"
+      },
+      "happens": {
+        "removed": "{kind}“{name}”会从 Docker 中删除。",
+        "volumeData": "卷中保存的所有数据会随之销毁。",
+        "mayRecreate": "如果某个部署声明了它，下次部署可能会重新创建它。"
+      },
+      "blocked": {
+        "inUse": "仍在被上方列出的使用者使用：请先删除或分离它们。"
+      },
+      "usedByUnknown": "未知：使用者信息不完整",
+      "noConsumers": "没有活动的使用者"
+    },
+    "actionsForAriaLabel": "{name} 的操作",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "资源面板标签页",
+        "consumers": "使用者",
+        "inspect": "检查"
+      },
+      "kind": {
+        "network": "网络",
+        "volume": "卷",
+        "config": "配置",
+        "secret": "机密",
+        "image": "镜像"
+      },
+      "consumers": {
+        "heading": "有 {count} 个使用者在使用此{kind}",
+        "emptyTitle": "没有使用者。",
+        "emptyBody": "没有工作负载声明 {name}。删除它不会影响任何运行中的内容。",
+        "footer": "根据声明的工作负载规格得出：只要还有使用者，删除就会被阻止。",
+        "imageFooter": "使用此引用的服务和容器，每个工作负载一条。Runhold 不会从此视图删除镜像。",
+        "openWorkload": "打开 {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "仅元数据：Docker 从不返回机密的值，因此这里没有可泄露的内容。",
+        "imageNote": "Runhold 自己为此引用保存的记录。Docker 没有集群范围的镜像 inspect，因此这不是守护进程返回的文档。",
+        "error": "无法从其节点读取此对象。"
+      }
+    }
+  }
+}

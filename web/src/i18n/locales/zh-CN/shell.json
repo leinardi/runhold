@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "打开导航",
+      "closeNav": "关闭导航",
+      "searchOrCommand": "搜索或运行命令…",
+      "searchAriaLabel": "搜索或运行命令",
+      "connected": "已连接",
+      "controllerUnreachable": "控制器不可达",
+      "degraded": "降级",
+      "authRequired": "需要登录",
+      "statusAriaLabel": "控制器状态：{state}。打开详情。",
+      "statusDialogLabel": "控制器状态详情",
+      "statusTitle": "控制器连接：点击查看诊断",
+      "status": {
+        "readiness": "控制器就绪状态",
+        "database": "数据库",
+        "dbOk": "正常响应",
+        "dbOkLatency": "正常响应 · {ms} ms",
+        "dbDown": "无响应（{error}）",
+        "version": "版本",
+        "uptime": "运行时长",
+        "uptimeSeconds": "{n} 秒",
+        "uptimeMinutes": "{n} 分钟",
+        "uptimeHours": "{n} 小时",
+        "uptimeDays": "{n} 天",
+        "auditSinks": "审计输出",
+        "sinksNone": "仅数据库（无外部输出）",
+        "sinksHealthy": "{n} 个正常投递",
+        "sinksFailing": "失败：{targets}",
+        "eventStream": "事件流",
+        "state": "状态",
+        "streamConnected": "已连接",
+        "streamReconnecting": "正在重新连接",
+        "streamDown": "已暂停",
+        "lastHeartbeat": "最近心跳",
+        "never": "从未",
+        "cachedData": "缓存数据",
+        "updated": "更新于 {freshness}",
+        "notLoaded": "尚未加载任何内容",
+        "agents": "代理",
+        "agentCounts": "共 {total} 个：在线 {online} · 降级 {degraded} · 离线 {offline}",
+        "agentsRevoked": "另有 {n} 个已吊销，不计入上述数量",
+        "agentsUnknown": "数量不可用",
+        "lastScan": "最近一次镜像扫描",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "尚未运行任何扫描",
+        "scanStatus": {
+          "running": "运行中",
+          "completed": "已完成",
+          "partial": "部分完成",
+          "failed": "失败",
+          "skipped": "已跳过"
+        },
+        "unknown": "未知"
+      },
+      "refreshTitle": "重新读取控制器（更新于 {freshness}）。在 Runhold 之外创建的配置和机密约 5 分钟内出现。",
+      "refreshTitleNever": "重新读取控制器（尚未加载任何内容）。在 Runhold 之外创建的配置和机密约 5 分钟内出现。",
+      "refreshAriaLabel": "刷新后端数据，上次更新于 {freshness}",
+      "refreshAriaLabelNever": "刷新后端数据，尚未加载任何内容",
+      "refreshing": "正在刷新…",
+      "refreshingAriaLabel": "正在刷新数据",
+      "controllerUnreachableTitle": "控制器不可达：无法刷新",
+      "theme": {
+        "label": "主题：{label} · 点击切换",
+        "ariaLabel": "主题：{label}。点击切换主题。",
+        "system": "系统",
+        "light": "浅色",
+        "dark": "深色"
+      },
+      "accountAriaLabel": "账户：{name}，{role}。打开账户详情。",
+      "accountSignedOutAriaLabel": "账户：未登录。打开账户详情。",
+      "account": {
+        "dialogLabel": "账户详情",
+        "signedInAs": "登录身份",
+        "notSignedIn": "未登录",
+        "name": "名称",
+        "role": "角色",
+        "source": "认证方式",
+        "sources": {
+          "localAdmin": "本地管理员",
+          "reverseProxy": "反向代理",
+          "apiToken": "API 令牌",
+          "none": "无（不认证）"
+        },
+        "authSettings": "认证设置"
+      }
+    },
+    "skipToContent": "跳到内容",
+    "auth": {
+      "heading": "需要登录",
+      "basic": "此控制器需要登录。请登录以继续；此页面无需重新加载即可重新连接。",
+      "proxy": "请通过您的代理登录；此页面会自动重新连接。",
+      "bearer": "此控制器只接受 API 令牌，而控制台无法使用令牌登录。请使用 API，或使用 local_admin 或 reverse_proxy 模式的控制器。",
+      "signIn": "登录",
+      "checkAgain": "再次检查"
+    },
+    "sidebar": {
+      "mainNav": "主导航",
+      "mainLabel": "主要",
+      "attentionTitle": "{count} 项需要关注",
+      "attentionAria": "{name}，{count} 项需要关注",
+      "demoState": {
+        "label": "演示状态",
+        "title": "演示状态：仅限演示构建",
+        "connectivity": "控制器连接",
+        "connected": "已连接",
+        "unreachable": "控制器不可达",
+        "footer": "模拟离线路径（横幅、缓存数据、禁用更改操作）。仅演示构建提供此控件。"
+      },
+      "shortcutsHint": "按 {key} 查看快捷键 · 先按 {nav} 再按一个键进行导航",
+      "nav": {
+        "dashboard": "概览",
+        "workloads": "工作负载",
+        "containers": "容器",
+        "resources": "资源",
+        "nodes": "节点",
+        "maintenance": "维护",
+        "activity": "活动",
+        "settings": "设置"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "{subject} 上的代理离线。部分操作不可用。",
+      "agentMultiOffline": "{subject}离线。部分操作不可用。",
+      "agentSingleDegraded": "{subject} 上的代理无法访问其本地 Docker 守护进程。节点本地操作不可用。",
+      "agentMultiDegraded": "{subject}无法访问其本地 Docker 守护进程。节点本地操作不可用。",
+      "lastContact": "最后联系：{time}。",
+      "viewNode": "查看节点",
+      "viewAgent": "查看代理",
+      "connectionLost": "与控制器的连接已断开。正在重新连接…",
+      "connectionLostDetail": "显示缓存数据 · 更改操作已禁用",
+      "agentCount": "{count} 个代理",
+      "lastContactUnknown": "未知"
+    },
+    "commandPalette": {
+      "ariaLabel": "命令面板",
+      "searchPlaceholder": "搜索工作负载、节点、资源 · 或输入命令…",
+      "searchAriaLabel": "搜索命令",
+      "close": "关闭命令面板",
+      "destructiveNote": "有破坏性的命令会先打开确认框，按 Enter 永远不会直接执行。",
+      "noMatches": "没有与“{query}”匹配的结果",
+      "confirm": "确认",
+      "confirmBadge": "运行前会打开确认框",
+      "group": {
+        "goto": "前往",
+        "workloads": "工作负载",
+        "containers": "容器",
+        "nodes": "节点",
+        "resources": "资源",
+        "actions": "操作",
+        "events": "最近事件",
+        "maintenance": "维护"
+      },
+      "goto": {
+        "dashboard": "前往概览",
+        "workloads": "前往工作负载",
+        "containers": "前往容器",
+        "nodes": "前往节点",
+        "resources": "前往资源",
+        "maintenance": "前往维护",
+        "activity": "前往活动",
+        "settings": "前往设置"
+      },
+      "view": {
+        "attention": "显示需要关注的工作负载",
+        "attentionKeywords": "失败 故障 服务 工作负载 不健康 回滚 failed failing services workloads unhealthy rolling back",
+        "updates": "显示有可用更新的工作负载",
+        "updatesKeywords": "更新 可用 过期 服务 摘要 刷新 update available outdated services digest refresh",
+        "problems": "显示问题",
+        "problemsKeywords": "降级 副本不足 不健康 重启 离线 问题 概览 degraded replica deficit unhealthy restarting offline issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "立即运行 {name}",
+        "dryRun": "试运行 {name}",
+        "refreshOpportunity": "刷新摘要：{name}",
+        "checkAllImages": "重新检查所有镜像",
+        "allAgentsOffline": "所有代理均离线：操作不可用"
+      },
+      "action": {
+        "restart": "重启 {name}",
+        "remove": "删除 {name}",
+        "stop": "停止 {name}",
+        "logs": "日志：{name}",
+        "inspect": "检查：{name}",
+        "terminal": "终端：{name}",
+        "prunePreview": "清理预览 {name}"
+      },
+      "actionReason": {
+        "agentOffline": "代理离线：操作不可用",
+        "controllerUnreachable": "控制器不可达：操作不可用",
+        "notRunning": "容器未运行",
+        "alreadyStopped": "已停止",
+        "updateInFlight": "正在更新：请等待完成",
+        "updatePaused": "更新已暂停：重启前请先恢复或回滚该服务",
+        "rollbackPaused": "回滚已暂停：重启前请先处理",
+        "noRunningTask": "没有可连接的运行中任务"
+      },
+      "footer": {
+        "navigate": "导航",
+        "select": "选择"
+      },
+      "hint": {
+        "network": "网络 · {driver}",
+        "volume": "卷 · {driver}",
+        "config": "配置",
+        "secret": "机密",
+        "image": "镜像",
+        "imageState": {
+          "current": "current",
+          "update-available": "update-available",
+          "major-available": "major-available",
+          "pinned": "pinned",
+          "semver-pinned": "semver-pinned",
+          "monitor": "monitor",
+          "auth-failed": "auth-failed",
+          "forbidden": "forbidden",
+          "registry-error": "registry-error",
+          "manifest-mismatch": "manifest-mismatch",
+          "no-credential": "no-credential",
+          "unknown": "unknown",
+          "local-image": "local-image"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "键盘快捷键",
+      "ariaLabel": "键盘快捷键",
+      "closeAriaLabel": "关闭快捷键浮层",
+      "description": {
+        "dashboard": "前往概览",
+        "workloads": "前往工作负载",
+        "containers": "前往容器",
+        "nodes": "前往节点",
+        "resources": "前往资源",
+        "maintenance": "前往维护",
+        "activity": "前往活动",
+        "settings": "前往设置",
+        "toggleSidebar": "切换侧边栏",
+        "openCommandPalette": "打开命令面板",
+        "showOverlay": "显示快捷键一览",
+        "focusSearch": "聚焦搜索",
+        "nextRow": "下一行",
+        "prevRow": "上一行",
+        "openRow": "打开当前行",
+        "expandRow": "展开当前行",
+        "clearFocus": "离开当前行",
+        "toggleFullScreen": "将面板展开为全屏",
+        "logs": "日志",
+        "terminal": "终端",
+        "inspect": "检查",
+        "restart": "重启",
+        "refreshDigest": "刷新摘要",
+        "remove": "删除"
+      },
+      "group": {
+        "navigation": "导航",
+        "search": "搜索",
+        "list": "列表",
+        "pane": "面板",
+        "actions": "对当前{entity}的操作"
+      },
+      "entity": {
+        "workload": "工作负载",
+        "container": "容器",
+        "node": "节点",
+        "resource": "资源"
+      }
+    },
+    "notFound": {
+      "heading": "页面不存在",
+      "body": "您要找的页面不存在或已被移动。",
+      "cta": "返回概览"
+    }
+  }
+}

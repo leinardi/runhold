@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "概览",
+      "sub": "需要您关注的事项",
+      "lastChecked": "· 上次检查 {relative}",
+      "problems": "问题",
+      "problemSince": "· {time}",
+      "problemLastContact": "· 最后联系 {time}",
+      "problemsError": {
+        "message": "问题不可用。",
+        "detail": "无法读取当前的问题列表：这并不表示一切正常。"
+      },
+      "problemKind": {
+        "replicaDeficit": "副本不足",
+        "taskFailed": "任务失败",
+        "rollbackActive": "回滚",
+        "containerUnhealthy": "容器不健康",
+        "containerRestarting": "容器重启中",
+        "agentOffline": "代理离线",
+        "agentDegraded": "Docker 不可达",
+        "imageRefreshFailed": "镜像刷新",
+        "registryAuthFailed": "镜像仓库认证",
+        "registryCheckFailed": "镜像仓库检查",
+        "pruneFailed": "清理失败",
+        "nodeDiskPressure": "磁盘空间不足"
+      },
+      "availableMaintenance": "可用维护",
+      "recentActivity": "最近活动",
+      "viewAll": "查看全部",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · 可预览清理",
+          "description": "运行清理前，请检查配置的目标和受保护的资源。",
+          "reclaimable": "约 {size} 可回收，涉及 {count} 个节点",
+          "action": "预览并清理"
+        },
+        "digestUpdate": {
+          "name": "{name} · 可刷新摘要",
+          "inProject": "{project} / {name}",
+          "description": "相同引用，新的摘要：Runhold 可以应用它。",
+          "action": "刷新摘要",
+          "viewAction": "查看工作负载"
+        },
+        "newMajor": {
+          "title": "{name} · 有新主版本：{from} → {to}",
+          "detail": "仅供参考：Runhold 不会升级。请更新 IaC 以采用。",
+          "howToAdopt": "如何采用"
+        },
+        "error": {
+          "message": "维护机会不可用。",
+          "detail": "无法加载服务或维护作业。"
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "没有需要您关注的事项。",
+          "body": "没有副本不足、进行中的回滚、不健康或重启中的容器、离线代理、镜像故障、磁盘空间不足或失败的维护运行。"
+        },
+        "noMaintenance": {
+          "heading": "目前没有维护机会。",
+          "body": "摘要刷新和已启用的清理预览会显示在此。"
+        },
+        "noActivity": {
+          "heading": "暂无最近活动。",
+          "body": "执行操作后，审计事件会显示在此。"
+        }
+      }
+    },
+    "inventory": {
+      "label": "资产清单",
+      "hint": {
+        "nodes": "查看所有节点",
+        "workloads": "查看所有工作负载",
+        "containers": "查看所有容器",
+        "agents": "查看所有代理",
+        "agentsOnNodes": "按节点查看代理"
+      },
+      "tileAriaLabel": "{label}：{value} · {hint}"
+    }
+  }
+}

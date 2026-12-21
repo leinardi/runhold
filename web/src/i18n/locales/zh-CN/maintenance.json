@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "维护",
+      "sub": "计划的镜像摘要刷新、镜像扫描和清理 · 仅作用于运行时、可审计的作业",
+      "recentRuns": "最近运行",
+      "newJobBlocked": "由文件配置：界面编辑已禁用",
+      "tableHeaders": {
+        "when": "时间",
+        "job": "作业",
+        "result": "结果",
+        "detail": "详情",
+        "duration": "时长",
+        "links": "链接"
+      },
+      "noRuns": "暂无维护运行。",
+      "openJobAriaLabel": "打开作业 {name}",
+      "auditAriaLabel": "查看 {name} 此次运行的审计记录"
+    },
+    "group": {
+      "digestRefresh": "镜像摘要刷新作业",
+      "scan": "镜像扫描 / 仅监控作业",
+      "prune": "清理作业",
+      "empty": {
+        "digest_refresh": "未配置摘要刷新作业。",
+        "scan": "未配置扫描作业。",
+        "prune": "未配置清理作业。创建一个即可回收已停止容器、悬空镜像和构建缓存占用的磁盘空间。运行中的资源永远不会被触及。"
+      }
+    },
+    "type": {
+      "digest_refresh": "摘要刷新",
+      "scan": "扫描",
+      "prune": "清理"
+    },
+    "outcome": {
+      "ok": "正常",
+      "warn": "部分",
+      "skip": "已跳过",
+      "fail": "失败",
+      "would": "将刷新",
+      "wouldPrune": "将删除",
+      "running": "运行中…",
+      "interrupted": "已中断",
+      "notStarted": "未开始",
+      "unresolved": "未解决"
+    },
+    "row": {
+      "enabled": "已启用",
+      "disabled": "已禁用",
+      "paused": "已暂停",
+      "noRunsYet": "暂无运行",
+      "scanDryRunBlocked": "仅监控：每次扫描运行本来就不会做任何更改",
+      "openAriaLabel": "打开作业 {name}",
+      "actionsAriaLabel": "{name} 的操作",
+      "targetsOffline": "{count} 个目标离线",
+      "lastRun": "上次运行",
+      "nextRun": "下次 {time}",
+      "targetsOfflineTooltip": "不可达：{hosts}",
+      "allTargetsOfflineReason": "所有目标节点均不可达"
+    },
+    "action": {
+      "newJob": "新建作业",
+      "runNow": "立即运行",
+      "dryRun": "试运行"
+    },
+    "dialog": {
+      "runTitle": "立即运行 {name}？",
+      "runDescription": "在计划之外立即触发一次运行。此次运行会记录在“活动”和此作业的运行历史中。",
+      "runPruneDescription": "立即在目标节点上删除未使用的运行时对象，不受计划限制。请先试运行，以准确查看将删除哪些内容。",
+      "protectOverrideOptInLabel": "覆盖保护标签",
+      "protectOverrideOptInDescription": "同时删除此次运行所针对的、标记为 runhold.prune.protect=true 的资源。会在“活动”中单独记录为 prune.protect_override 条目。",
+      "digestRefreshNote": "已固定和仅监控的工作负载会被跳过。"
+    },
+    "toast": {
+      "runStarted": "{name} 运行已开始",
+      "runFailed": "无法启动 {name}"
+    },
+    "targets": {
+      "col": {
+        "target": "目标",
+        "node": "节点",
+        "result": "结果",
+        "detail": "详情"
+      },
+      "empty": "没有目标。"
+    },
+    "history": {
+      "col": {
+        "when": "时间",
+        "trigger": "触发方式",
+        "result": "结果",
+        "summary": "摘要",
+        "duration": "时长",
+        "links": "链接"
+      },
+      "empty": "暂无运行。",
+      "expandAriaLabel": "展开 {when} 那次运行的各目标结果",
+      "collapseAriaLabel": "收起 {when} 那次运行的各目标结果",
+      "auditAriaLabel": "查看 {when} 那次运行的审计记录",
+      "resumedFrom": "从一次中断的运行恢复"
+    },
+    "dryRun": {
+      "title": "试运行 · {name}",
+      "computing": "正在计算预览…",
+      "error": "计算试运行预览失败。",
+      "blast": "已检查服务：{scanned}，将刷新：{would}",
+      "skipped": "已跳过 {n}：{reasons}",
+      "skippedNoReasons": "已跳过 {n}",
+      "noReason": "未给出原因",
+      "noteNoMutation": "试运行不会做任何更改：它评估的策略关卡与真实运行完全相同。",
+      "noteNeverTouched": "运行中的容器、命名卷（除非启用了卷清理）和带标签的镜像永远不会被触及。",
+      "noteIac": "IaC 不会受到影响。"
+    },
+    "detail": {
+      "back": "维护",
+      "actionsAriaLabel": "{name} 的操作",
+      "fileManagedReason": "由文件配置：界面编辑已禁用",
+      "schedulePaused": "计划已暂停",
+      "viewAuditEntries": "查看审计记录",
+      "runNotFound": "找不到此作业的关联运行（{runId}）。",
+      "action": {
+        "enable": "启用",
+        "disable": "禁用",
+        "editSchedule": "编辑计划",
+        "moreActions": "{name} 的更多操作",
+        "copyId": "复制作业 ID",
+        "delete": "删除作业"
+      },
+      "toast": {
+        "idCopied": "已复制作业 ID"
+      },
+      "sections": {
+        "scope": "范围与目标",
+        "schedule": "计划",
+        "lastRunOutcome": "上次运行结果",
+        "runHistory": "运行历史"
+      },
+      "fields": {
+        "cadence": "频率",
+        "nextRun": "下次运行",
+        "overlap": "重叠",
+        "overlapValue": "如果上一次运行仍在进行则跳过",
+        "configSource": "配置来源",
+        "neverTouched": "永不触及",
+        "neverTouchedValue": "运行中的容器、命名卷（除非启用了卷清理）、带标签的镜像",
+        "scope": "范围",
+        "targets": "目标",
+        "workloads": "工作负载",
+        "workloadsValue": "{workloads} 个，分布在 {count} 个节点上",
+        "nodes": "节点",
+        "policyExclusions": "策略排除",
+        "policyExclusionsRefresh": "已固定和仅监控的工作负载会被跳过",
+        "policyExclusionsScan": "已固定和仅监控的工作负载会被跳过",
+        "whatRefresh": "刷新是什么",
+        "whatRun": "一次运行做什么",
+        "whatRunRefresh": "为同一声明的引用拉取新摘要，并滚动更新受影响的任务。从不进行版本升级：主版本仅供参考，需通过 IaC 采用。",
+        "whatRunScan": "针对镜像仓库检查每个声明的引用并记录结果。扫描从不更改运行时状态。",
+        "nextRunPaused": "已暂停：作业已禁用",
+        "onFailure": "失败时",
+        "onFailureNotify": "通知并记录到“活动”",
+        "onFailureRecord": "记录到“活动”",
+        "configKeyWhat": "配置键",
+        "configNote": "界面编辑已禁用：此文件是唯一可信来源。"
+      },
+      "policy": {
+        "until": {
+          "label": "时长筛选",
+          "onGloss": "只有未使用达 {value} 及以上的对象才符合条件",
+          "offGloss": "无时长筛选：所有未使用的对象都符合条件"
+        },
+        "containers": {
+          "label": "容器",
+          "onGloss": "已停止的容器符合条件",
+          "offGloss": "已停止的容器会被跳过"
+        },
+        "networks": {
+          "label": "网络",
+          "onGloss": "未使用的网络符合条件",
+          "offGloss": "未使用的网络会被跳过"
+        },
+        "images": {
+          "label": "镜像",
+          "onGloss": "未使用的镜像符合条件",
+          "offGloss": "未使用的镜像会被跳过"
+        },
+        "buildCache": {
+          "label": "构建缓存",
+          "onGloss": "构建缓存符合条件",
+          "offGloss": "构建缓存会被跳过"
+        },
+        "allImages": {
+          "label": "镜像范围",
+          "onGloss": "所有未使用的镜像，而不仅是悬空镜像",
+          "offGloss": "仅悬空镜像；带标签的镜像会被保留"
+        },
+        "volumes": {
+          "label": "卷",
+          "onGloss": "包含命名卷：会永久删除数据",
+          "offGloss": "命名卷永远不会被清理"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "上次运行失败。",
+          "body": "{when} 的运行以失败结束：{failures}。各目标的结果见下方的上次运行结果。",
+          "bodyNoDetail": "{when} 的运行以失败结束。各目标的结果见下方的上次运行结果。",
+          "failure": "{target}：{detail}"
+        },
+        "registryAuthFailing": {
+          "title": "镜像仓库认证持续失败。",
+          "body": "Runhold 无法向 {registry} 认证（{error}），因此无法检查或刷新：{targets}。在“设置 → 镜像仓库”中轮换令牌之前，运行会一直报告失败。",
+          "bodyNoError": "Runhold 无法向 {registry} 认证，因此无法检查或刷新：{targets}。在“设置 → 镜像仓库”中轮换令牌之前，运行会一直报告失败。",
+          "bodyNoRegistry": "Runhold 无法向镜像仓库认证，因此无法检查或刷新：{targets}。在“设置 → 镜像仓库”中轮换令牌之前，运行会一直报告失败。"
+        },
+        "nodeUnreachable": {
+          "title": "节点不可达",
+          "body": "上次运行期间至少有一个目标的代理离线，已被跳过。"
+        },
+        "targetNodeUnreachable": {
+          "title": "有一个目标节点不可达。",
+          "titleAll": "所有目标节点均不可达。",
+          "host": "{host}：最后联系 {when}",
+          "body": "{hosts}。离线的目标会在下次运行时被跳过，并在运行结果中报告，绝不会被悄悄隐藏。",
+          "bodyAll": "{hosts}。在有代理重新连接之前，此作业没有可运行的对象。",
+          "viewNode": "查看节点"
+        },
+        "jobDisabled": {
+          "title": "作业已禁用",
+          "body": "计划运行已暂停。手动运行仍然可用。"
+        }
+      },
+      "scope": {
+        "allWorkloads": "所有工作负载",
+        "allNodes": "所有节点",
+        "swarmServices": "Swarm 服务",
+        "composeWorkloads": "Compose 工作负载",
+        "where": "匹配 {labels}",
+        "except": "排除 {labels}"
+      },
+      "lastRun": {
+        "auditNote": "每次运行都会写入包含操作者、目标和结果的审计记录。",
+        "more": "另外 {n} 个目标 · 无变化",
+        "moreDigestCurrent": "另外 {n} 个目标 · 摘要已是最新 · 无变化"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "未找到作业",
+          "body": "没有使用此名称的维护作业。它可能已在控制器配置中被重命名或删除。"
+        },
+        "failed": {
+          "heading": "无法加载此作业",
+          "body": "控制器刚才没有返回其维护作业。此作业可能仍然存在；请稍后重试。"
+        },
+        "cta": "返回维护"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "容器",
+        "images": "镜像",
+        "networks": "网络",
+        "volumes": "卷",
+        "buildCache": "构建缓存",
+        "excluded": "被策略排除",
+        "protectedSkipped": "跳过了 {n} 个受保护项",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "至少 {size} 的构建缓存",
+        "wouldDelete": "将删除 {parts}",
+        "acrossNodes": "{headline}，涉及 {nodes}",
+        "reclaimable": "{headline} · 至少可回收 {size}",
+        "skipped": "{headline} · 已跳过 {nodes}：代理离线",
+        "nothingAnywhere": "所有目标节点上都没有可清理的内容。",
+        "nothingButSkipped": "没有可清理的内容 · 已跳过 {nodes}：代理离线",
+        "containers": "{count} 个已停止的容器",
+        "networks": "{count} 个未使用的网络",
+        "images": "{count} 个未使用的镜像",
+        "danglingImages": "{count} 个悬空镜像",
+        "volumes": "{count} 个未使用的卷"
+      },
+      "policy": {
+        "note": "策略：仅限{age}对象 · {volumes} · {images}",
+        "ageAtLeast": "未使用 ≥ {until} 的",
+        "noAgeFilter": "任意时长的",
+        "volumesIncluded": "包含命名卷",
+        "volumesExcluded": "排除命名卷",
+        "allImages": "所有未使用的镜像",
+        "danglingOnly": "仅悬空镜像"
+      },
+      "result": {
+        "containers": "容器：{count} ({size})",
+        "networks": "网络：{count} ({size})",
+        "images": "镜像：{count} ({size})",
+        "buildCache": "构建缓存：{count} ({size})",
+        "volumes": "卷：{count} ({size})",
+        "withProtected": "{result}，跳过了 {n} 个受保护项",
+        "nothing": "没有可清理的内容"
+      }
+    },
+    "trigger": {
+      "schedule": "计划",
+      "apiToken": "API 令牌 · {actor}",
+      "manual": "手动 · {actor}"
+    },
+    "counts": {
+      "checked": "已检查 {n}",
+      "refreshed": "已刷新 {n}",
+      "wouldRefresh": "将刷新 {n}",
+      "pruned": "已清理 {n}",
+      "wouldPrune": "将清理 {n}",
+      "skipped": "已跳过 {n}",
+      "failed": "失败 {n}"
+    },
+    "schedule": {
+      "daily": "每天 · {time}",
+      "everyMinutes": "每 {n} 分钟",
+      "everyHours": "每 {n} 小时",
+      "weekly": "每周 · {day} {time}"
+    }
+  }
+}

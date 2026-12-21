@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "成功",
+      "failure": "失败",
+      "partial": "部分完成",
+      "indeterminate": "结果未知：操作可能已生效，也可能未生效；在确认之前，目标会被阻止操作",
+      "unknown": "无法识别的结果"
+    },
+    "list": {
+      "headers": {
+        "when": "时间",
+        "actor": "操作者",
+        "action": "操作",
+        "target": "目标",
+        "detail": "详情"
+      },
+      "viewRunReport": "查看运行报告",
+      "openWorkload": "打开工作负载 {name}",
+      "openContainer": "打开容器 {name}",
+      "openNode": "打开节点 {name}"
+    },
+    "page": {
+      "heading": "活动",
+      "sub": "审计与事件日志：谁在何时做了什么，结果如何。Runhold 拥有 Docker 的特权访问，因此每个操作都会记录在此。",
+      "filterAriaLabel": "筛选活动",
+      "filtersSheetTitle": "按资源、节点、操作、结果、触发方式和时间筛选活动",
+      "searchPlaceholder": "按操作者、操作、目标筛选…",
+      "runIdFilter": "运行 {id}…",
+      "runIdFilterClear": "清除运行筛选",
+      "export": "导出",
+      "exportCsv": "导出为 CSV",
+      "exportNdjson": "导出为 NDJSON",
+      "exportFailed": "无法导出活动日志。",
+      "empty": {
+        "noMatch": {
+          "heading": "没有符合这些筛选条件的活动。",
+          "cta": "清除筛选"
+        },
+        "none": {
+          "heading": "暂无活动。",
+          "body": "操作、维护运行和运行时事件发生时会记录在此。"
+        }
+      },
+      "tallyUnit": "个事件",
+      "facet": {
+        "resource": {
+          "label": "资源",
+          "all": "所有资源"
+        },
+        "node": {
+          "label": "节点",
+          "all": "所有节点"
+        },
+        "action": {
+          "label": "操作类型",
+          "all": "所有操作类型"
+        },
+        "result": {
+          "label": "结果",
+          "all": "所有结果"
+        },
+        "trigger": {
+          "label": "触发方式",
+          "all": "所有触发方式"
+        },
+        "range": {
+          "label": "时间范围",
+          "all": "任意时间"
+        }
+      },
+      "order": {
+        "ariaLabel": "时间顺序",
+        "newest": "最新优先",
+        "oldest": "最早优先"
+      }
+    },
+    "targetType": {
+      "service": "服务",
+      "compose_service": "Compose 服务",
+      "container": "容器",
+      "node": "节点",
+      "agent": "代理",
+      "agent_token": "代理令牌",
+      "job": "维护作业",
+      "network": "网络",
+      "volume": "卷",
+      "config": "配置",
+      "secret": "机密"
+    },
+    "trigger": {
+      "manual": "手动",
+      "schedule": "计划",
+      "api_token": "API 令牌"
+    },
+    "range": {
+      "1h": "最近 1 小时",
+      "24h": "最近 24 小时",
+      "7d": "最近 7 天"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "在执行任何操作之前被拒绝：",
+        "policy": "因策略跳过：",
+        "blocked": "已阻止：",
+        "cleared": "已清除："
+      },
+      "reason": {
+        "agentOffline": "节点的代理离线",
+        "quarantined": "在结果未明后被隔离",
+        "policyBlocked": "更新策略",
+        "targetBusy": "另一个操作正占用此目标",
+        "protectOverridden": "保护标签已被覆盖",
+        "jobLocked": "此作业的另一次运行正在进行",
+        "current": "已是最新",
+        "pinned": "已固定摘要",
+        "semverPinned": "语义版本固定",
+        "monitor": "仅监控",
+        "authFailed": "镜像仓库认证失败",
+        "forbidden": "镜像仓库拒绝访问",
+        "noCredential": "没有镜像仓库凭据",
+        "instanceStopped": "并非所有实例都在运行",
+        "mixedImages": "各实例运行的镜像不同",
+        "noImageCheck": "尚无镜像检查解析过此镜像",
+        "runningDigestUnknown": "无法读取运行中的摘要，因此未作比较",
+        "localImage": "该镜像是在本地构建或加载的，没有镜像仓库保存可供比较的副本",
+        "registryHost": "镜像仓库 {host}",
+        "dryRun": "仅预览，未做任何更改",
+        "protected": "受 runhold.prune.protect 保护",
+        "noSinglePlatform": "引擎未报告单一的平台和镜像仓库",
+        "agentIneligible": "此节点的代理无法刷新它",
+        "registryAuthFailed": "镜像仓库认证失败",
+        "noRegistryCredential": "没有镜像仓库凭据"
+      },
+      "reasonSlug": "原因：{reason}",
+      "lifecycle": {
+        "rollingRestart": "滚动重启",
+        "restarted": "{object}已重启",
+        "stopped": "{object}已停止",
+        "removed": "{object}已删除",
+        "statefulObject": "{object}（此前{state}）"
+      },
+      "priorState": {
+        "created": "已创建",
+        "running": "运行中",
+        "paused": "已暂停",
+        "restarting": "重启中",
+        "removing": "删除中",
+        "stopped": "已停止",
+        "dead": "已失效"
+      },
+      "object": {
+        "service": "服务",
+        "composeService": "Compose 服务",
+        "container": "容器",
+        "node": "节点",
+        "network": "网络",
+        "volume": "卷",
+        "config": "配置",
+        "secret": "机密",
+        "resource": "资源"
+      },
+      "digest": {
+        "refreshedFromTo": "已更新 {from} → {to}",
+        "refreshed": "已更新为 {to}",
+        "unchanged": "无变化 · 摘要已是最新",
+        "mixed": "各实例最终的摘要不同",
+        "unknown": "之后无法读取摘要",
+        "instances": "已刷新实例：{refreshed} / {total}",
+        "refreshedUnnamed": "已更新，运行中的摘要未确认"
+      },
+      "prune": {
+        "reclaimed": "已回收 {bytes}",
+        "wouldReclaim": "将回收 {bytes}",
+        "removed": "已删除 {count} 个",
+        "wouldRemove": "将删除 {count} 个",
+        "protectedSkipped": "受保护 {count} 个",
+        "nothingToPrune": "没有可清理的内容",
+        "nothingRemoved": "未删除任何内容"
+      },
+      "run": {
+        "dryRun": "试运行",
+        "counts": "已检查 {scanned} · 已更新 {updated} · 已跳过 {skipped} · 失败 {failed}",
+        "countsDryRun": "已检查 {scanned} · 将更新 {updated} · 已跳过 {skipped} · 失败 {failed}"
+      },
+      "terminal": {
+        "accepted": "会话已接受",
+        "acceptedOn": "会话已在 {node} 上接受",
+        "custom": "自定义命令",
+        "attached": "已连接",
+        "attachedTakeover": "已连接 · 接管",
+        "detached": "已断开",
+        "endRequested": "已请求结束",
+        "ended": "已结束",
+        "endedAfter": "在 {duration} 后结束",
+        "exit": "退出码 {code}",
+        "noExit": "未运行任何进程",
+        "endReason": {
+          "endedByOperator": "由操作员结束",
+          "idleTimeout": "空闲时间过长",
+          "lifetimeExceeded": "已达到最长会话时长",
+          "agentDisconnected": "节点的代理已断开",
+          "superseded": "已被另一个会话取代",
+          "controllerShutdown": "控制器已关闭",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "已超时",
+        "canceled": "已取消",
+        "agentDisconnected": "代理在回复前断开",
+        "sendFailed": "从未到达代理",
+        "orphaned": "控制器在此操作完成前重启",
+        "runFailed": "运行失败",
+        "unrecognizedStatus": "无法读取代理的回复",
+        "malformedPayload": "无法读取代理的回复",
+        "code": "失败：{code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "已超时：结果未知",
+        "canceledUnknown": "已取消：结果未知",
+        "agentDisconnectedUnknown": "代理在回复前断开：结果未知"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "compose_service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agent_token",
+        "job": "job",
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "manual",
+        "schedule": "schedule",
+        "api_token": "api_token"
+      }
+    }
+  }
+}

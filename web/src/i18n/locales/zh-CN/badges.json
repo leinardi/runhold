@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "在线",
+      "degraded": "降级",
+      "offline": "离线",
+      "unknown": "未知"
+    },
+    "status": {
+      "running": "运行中",
+      "healthy": "健康",
+      "complete": "已完成",
+      "restarting": "重启中",
+      "starting": "启动中",
+      "updating": "更新中",
+      "pending": "等待中",
+      "paused": "已暂停",
+      "updatePaused": "更新已暂停",
+      "failed": "失败",
+      "rejected": "已拒绝",
+      "shutdown": "已关闭",
+      "exited": "已退出",
+      "stopped": "已停止",
+      "scaledDown": "已缩容至 0",
+      "replaced": "已替换"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "摘要偏移",
+        "title": "运行中的摘要与声明的引用不一致。"
+      },
+      "rollback": {
+        "label": "检测到回滚",
+        "title": "一次更新已回滚到之前的规格。"
+      },
+      "agentOffline": {
+        "label": "代理离线",
+        "title": "节点的代理不可达；状态可能已过时。"
+      },
+      "orphaned": {
+        "label": "孤立容器",
+        "title": "该容器配置的 Compose 项目已不再声明其服务。"
+      }
+    },
+    "update": {
+      "current": {
+        "label": "最新",
+        "title": "运行中的摘要与声明的引用一致。"
+      },
+      "available": {
+        "label": "有可用更新",
+        "title": "相同引用，新的摘要。Runhold 可以应用它。"
+      },
+      "majorAvailable": {
+        "label": "有新主版本",
+        "title": "存在更新的主版本：仅供参考；请通过 IaC 采用。",
+        "range": "{label}：{from} → {to}"
+      },
+      "pinned": {
+        "label": "已固定",
+        "title": "仅按摘要固定；没有可解析的可变标签。无法强制刷新。"
+      },
+      "semverPinned": {
+        "label": "语义版本固定",
+        "title": "按语义版本固定的标签；自动刷新已被策略禁用。可以强制刷新。"
+      },
+      "monitor": {
+        "label": "仅监控",
+        "title": "策略：只观察，从不刷新。"
+      },
+      "authFailed": {
+        "label": "镜像仓库认证失败",
+        "title": "镜像仓库拒绝了配置的凭据；已跳过摘要检查。",
+        "short": "认证失败"
+      },
+      "noCredential": {
+        "label": "无凭据",
+        "title": "镜像仓库拒绝了匿名请求，且没有为其配置凭据。请为此主机添加一个 registries[] 条目。"
+      },
+      "forbidden": {
+        "label": "禁止访问",
+        "title": "镜像仓库拒绝访问（403）；请检查凭据或仓库的可见性。"
+      },
+      "unknown": {
+        "label": "未知",
+        "title": "无法读取运行中的摘要，因此未作比较；Runhold 不会刷新它。"
+      },
+      "localImage": {
+        "label": "本地镜像",
+        "title": "在本地构建或加载；没有镜像仓库保存它，因此不会检查或刷新。"
+      },
+      "registryError": {
+        "label": "镜像仓库错误",
+        "title": "镜像仓库返回错误；摘要检查未能完成。"
+      },
+      "staleTooltip": "{base} 代理离线：摘要检查结果可能已过时。"
+    },
+    "release": {
+      "none": {
+        "label": "无新版本",
+        "title": "仓库没有发布比运行中标签更新的版本。"
+      },
+      "patchAvailable": {
+        "label": "有补丁版本",
+        "title": "存在更新的补丁版本：仅供参考；请通过 IaC 采用。"
+      },
+      "minorAvailable": {
+        "label": "有次版本",
+        "title": "存在更新的次版本：仅供参考；请通过 IaC 采用。"
+      },
+      "majorAvailable": {
+        "label": "有主版本",
+        "title": "存在更新的主版本：仅供参考；请通过 IaC 采用。"
+      },
+      "schemeNotUnderstood": {
+        "label": "无法识别版本方案",
+        "title": "运行中的标签不是 Runhold 能识别的版本，因此未作比较。"
+      },
+      "checkFailed": {
+        "label": "版本检查失败",
+        "title": "Runhold 无法列出仓库的标签，因此不知道是否存在更新的版本。"
+      },
+      "digestPinned": {
+        "label": "按摘要固定",
+        "title": "引用指定的是摘要而非标签，因此没有可比较的版本。"
+      },
+      "disabled": {
+        "label": "版本检查已关闭",
+        "title": "此目标的版本检测已被策略关闭。"
+      },
+      "kind": {
+        "patch": "补丁版本",
+        "minor": "次版本",
+        "major": "主版本"
+      },
+      "badgeTitle": "上游已发布 {version}：仅供参考；请在 IaC 中采用。Runhold 不会更改标签。",
+      "badgeTitleNoVersion": "上游已发布更新的{kind}：仅供参考；请在 IaC 中采用。Runhold 不会更改标签。"
+    },
+    "stale": {
+      "label": "过时",
+      "noLastSeen": "数据可能已过时。",
+      "lastSeen": "最后在线：{relative}"
+    },
+    "decision": {
+      "applied": "已应用",
+      "allowed": "已允许",
+      "blocked": "已阻止",
+      "informational": "仅供参考",
+      "unknown": "未知",
+      "skipped": "已跳过",
+      "unsafe": "不安全"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "独立"
+    }
+  }
+}

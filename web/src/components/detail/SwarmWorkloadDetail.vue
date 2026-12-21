@@ -67,7 +67,7 @@ import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import { swarmSignals } from './workloadSignals'
 import { isRolloutMoving } from '@/lib/workloadStatus'
 import { placementReplicasLabel } from '@/lib/workloadReplicas'
-import { joinSentences } from '@/lib/punctuation'
+import { statsNoteText } from '@/lib/statsNote'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 
 const props = defineProps<{
@@ -158,22 +158,11 @@ const memText = computed(() =>
 // Explains an em dash instead of hiding it: a failed sample attempt, no running replica to sample,
 // or replicas we could not reach. A fully sampled service needs no note. Error takes priority over
 // the pending/stale cache TanStack Query keeps around after a failed refetch — otherwise a timeout
-// or HTTP 500 would render identically to "no data yet". Replicas on an engine that cannot confirm
-// per-container accounting add their own sentence, since partial and unconfirmed can both hold.
+// or HTTP 500 would render identically to "no data yet".
 const statsNote = computed(() => {
   if (statsErrored.value) return t('workloads.detail.stats.unavailable')
   const stats = statsData.value
-  if (!stats) return null
-  if (stats.containers === 0) return t('workloads.detail.stats.noRunning')
-  const notes: string[] = []
-  if (stats.sampled < stats.containers) {
-    notes.push(t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers }))
-  }
-  if (stats.unconfirmed > 0) {
-    notes.push(t('workloads.detail.stats.unconfirmed', { count: stats.unconfirmed }, stats.unconfirmed))
-  }
-
-  return notes.length > 0 ? joinSentences(notes) : null
+  return stats ? statsNoteText(t, stats) : null
 })
 
 // TanStack keeps the last successful sample in cache when a background poll fails, so cpuText and

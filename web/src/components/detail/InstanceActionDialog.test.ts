@@ -61,6 +61,7 @@ const ALL: Record<Locale, string> = {
   pl: 'wszystkie instancje',
   'pt-BR': 'todas as instâncias',
   sv: 'alla instanser',
+  'zh-CN': '全部实例',
 }
 
 describe.each(SUPPORTED_LOCALES)('a confirmation for every instance, in %s', (locale) => {
@@ -68,7 +69,8 @@ describe.each(SUPPORTED_LOCALES)('a confirmation for every instance, in %s', (lo
     for (const count of [1, 21]) {
       const text = await title(locale, action, 'all', count)
       expect(text).toContain(ALL[locale])
-      expect(text).toContain(`(${count})`)
+      // In brackets, full-width ones in Chinese.
+      expect(text).toMatch(new RegExp(`[(（]${count}\\b`))
       expect(text).toContain('web')
     }
     expect(await title(locale, action, 'one', 1)).not.toContain(ALL[locale])

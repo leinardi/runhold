@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "节点",
+      "sub": "Swarm 节点健康状况与代理连接 · 原生支持多节点",
+      "filterAriaLabel": "筛选节点",
+      "searchPlaceholder": "按节点、地址、角色筛选…",
+      "listAriaLabel": "节点",
+      "error": "加载节点失败。",
+      "filter": {
+        "all": "全部",
+        "online": "在线",
+        "offline": "离线 / 降级"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "没有符合这些筛选条件的节点。",
+          "cta": "清除筛选"
+        },
+        "none": {
+          "heading": "暂无节点。",
+          "body": "代理注册并连接到控制器后，节点会显示在此。"
+        }
+      },
+      "stateAxisAriaLabel": "代理连接",
+      "roleFacet": "角色",
+      "roleFacetAll": "所有角色",
+      "sort": {
+        "ariaLabel": "节点排序",
+        "attention": "需关注优先",
+        "name": "名称 A–Z",
+        "disk": "磁盘使用率从高到低",
+        "reclaim": "可回收空间从高到低",
+        "containers": "容器数从高到低"
+      }
+    },
+    "card": {
+      "openAriaLabel": "打开节点 {name}",
+      "actionsAriaLabel": "{name} 的操作",
+      "leader": "leader",
+      "disk": "磁盘",
+      "diskUnknown": "未知",
+      "diskUsedPercent": "已用 {percent}%",
+      "diskOfflineStale": "代理离线 · 过时",
+      "diskReclaimable": "可回收",
+      "diskPressure": {
+        "warn": "空间紧张",
+        "warnTitle": "超过磁盘空间警告阈值",
+        "danger": "严重",
+        "dangerTitle": "超过磁盘空间严重阈值"
+      },
+      "services": "个服务",
+      "containers": "个容器",
+      "vcpu": "vCPU",
+      "ram": "内存",
+      "action": {
+        "inspect": "检查 {name}",
+        "inspectTitle": "检查",
+        "prune": "清理",
+        "pruneTitle": "清理",
+        "pruneDisabledTitle": "代理离线：清理已禁用"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "{name} 的操作",
+      "back": "节点",
+      "role": {
+        "manager": "Swarm manager",
+        "worker": "Swarm worker",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "diskPressure": "磁盘空间不足",
+      "prune": {
+        "confirm": {
+          "title": "在 {name} 上运行清理？",
+          "description": "按清理作业配置的策略删除此节点上未使用的 Docker 对象。Runhold 从不更改已部署的内容，只处理部署后遗留下来的内容。",
+          "plan": "{detail}",
+          "planUnknown": "此节点目前没有可用的预览，因此不知道清理会在此删除什么。下方的策略仍然适用。",
+          "neverTouches": "从不触及服务定义、Compose 文件、正在使用的镜像或任何部署声明的内容。",
+          "auditRecorded": "记录在清理历史和审计日志中，归属清理作业，触发方式为手动。"
+        },
+        "failed": "无法在此节点上启动清理。",
+        "inProgress": "此节点上已有一次清理正在启动。"
+      },
+      "offlineBanner": "此节点的代理不可达。最后联系 {relative}。下方显示的是只读清单，可能已过时；此节点上的日志、终端、清理、重启和删除均不可用。",
+      "sumcard": {
+        "agent": "代理",
+        "dockerEngine": "Docker 引擎",
+        "swarmRole": "Swarm 角色",
+        "capacity": "容量",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} 内存",
+        "diskReclaimable": "可回收磁盘 · 整个引擎",
+        "diskReclaimableHint": "整个引擎范围，按 docker system df 的统计：并非清理预览的估算值，后者只计算此节点的清理策略会删除的内容",
+        "lastSeen": "最后在线 {relative}",
+        "diskPending": "尚未上报读数",
+        "diskUsed": "已用 {used} / {total}",
+        "diskUnknown": "未知 · 过时",
+        "availability": "可用性 {value}"
+      },
+      "card": {
+        "workloadsOnNode": "此节点上的工作负载",
+        "workloadCount": "{n} 个工作负载",
+        "prunePreview": "清理预览",
+        "recentNodeEvents": "最近的节点事件",
+        "containerCount": "{n} 个容器",
+        "containerCountUnknown": "— 个容器"
+      },
+      "tableHeaders": {
+        "workload": "工作负载",
+        "image": "镜像",
+        "state": "状态",
+        "replicas": "副本"
+      },
+      "heartbeat": "心跳",
+      "noWorkloads": "此节点上没有工作负载。",
+      "openWorkload": "打开工作负载 {name}",
+      "pruneOffline": "{hostname} 的代理离线时无法预览清理。",
+      "pruneNotRun": "暂无预览。Runhold 会请求 {hostname} 的代理试运行 docker system prune：不会删除任何内容，运行中的资源也永远不会被触及。",
+      "pruneDryRun": "{hostname} 上 docker system prune 的试运行，运行于 {ranAt}。运行前请先检查结果。",
+      "prunePending": "正在根据实时运行时状态计算…",
+      "pruneError": "计算清理预览失败。",
+      "pruneNeverTouched": "运行中的容器、命名卷（除非启用了卷清理）和带标签的镜像永远不会被触及。",
+      "pruneReclaimable": {
+        "volumesExcluded": "可回收：至少 {size} · 默认排除卷 · 试运行估算",
+        "volumesIncluded": "可回收：至少 {size} · 包含卷 · 试运行估算"
+      },
+      "noEventsOffline": "自代理于 {relative}离线以来没有事件。",
+      "noEvents": "没有记录此节点的事件。",
+      "action": {
+        "inspect": "检查",
+        "inspectTitle": "检查",
+        "prunePreview": "清理预览",
+        "runPrunePreview": "运行清理预览",
+        "inspectOfflineTitle": "代理离线：无法访问 Docker 引擎",
+        "actionsOfflineTitle": "代理离线：此节点上的操作已禁用",
+        "runPrune": "运行清理",
+        "pruneRetry": "重试",
+        "viewContainers": "查看容器",
+        "viewAgentLogs": "查看代理日志",
+        "agentLogsOffline": "代理离线：没有实时日志流",
+        "agentLogsNoAgent": "此节点未绑定代理：没有日志流"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "未找到节点",
+          "body": "此节点已不存在。它可能已离开集群，或其代理已被删除。"
+        },
+        "failed": {
+          "heading": "无法加载此节点",
+          "body": "控制器刚才没有返回此节点。它可能仍然存在；请稍后重试。"
+        },
+        "cta": "返回节点"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "实时更新已暂停，正在重新连接。数据按需刷新。",
+    "retryIn": "{seconds} 秒后重试",
+    "freshness": {
+      "justNow": "刚刚",
+      "minutes": "{n} 分钟前",
+      "hours": "{n} 小时前"
+    },
+    "attempt": "第 {n} 次尝试"
+  },
+  "pager": {
+    "prev": "上一页",
+    "next": "下一页",
+    "range": "第 {from}–{to} 条，共 {total} 条",
+    "loadOlder": "加载更早的记录",
+    "beginningOfLog": "日志开头",
+    "beginningOfLogAt": "日志开头 · 第一条记录 {time}",
+    "loadNewer": "加载更新的记录",
+    "endOfLog": "日志末尾",
+    "endOfLogAt": "日志末尾 · 最新记录 {time}"
+  }
+}
