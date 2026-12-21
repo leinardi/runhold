@@ -1,0 +1,449 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "Workloads",
+      "sub": "Applikationer som körs i klustret · grupperade från Swarm-tjänster, Compose-tjänster och fristående containrar",
+      "filterAriaLabel": "Filtrera workloads",
+      "filtersSheetTitle": "Filtrera workloads efter status, typ, projekt och grupp",
+      "searchPlaceholder": "Filtrera efter namn, avbildning, nod…",
+      "listAriaLabel": "Workloads",
+      "filter": {
+        "all": "Alla",
+        "attention": "Kräver uppmärksamhet",
+        "updates": "Uppdateringar tillgängliga",
+        "newRelease": "Nya releaser"
+      },
+      "typeFacet": "Typ",
+      "projectFacet": "Projekt",
+      "groupFacet": "Grupp",
+      "type": {
+        "all": "Alla typer",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "Fristående"
+      },
+      "project": {
+        "all": "Alla projekt"
+      },
+      "group": {
+        "all": "Alla grupper"
+      },
+      "loadMore": "Läs in fler",
+      "error": "Det gick inte att läsa in workloads.",
+      "empty": {
+        "noMatch": {
+          "heading": "Inga workloads matchar filtret.",
+          "cta": "Rensa filter"
+        },
+        "none": {
+          "heading": "Inga workloads ännu.",
+          "body": "Workloads visas när tjänster, Compose-stackar eller fristående containrar körs."
+        }
+      },
+      "stateAxisAriaLabel": "Status för workload",
+      "sort": {
+        "ariaLabel": "Sortera workloads",
+        "attention": "Behöver åtgärd först",
+        "name": "Namn A–Ö",
+        "project": "Projekt",
+        "lastAction": "Senaste åtgärd"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Öppna {name}",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "replicas": "{running}/{desired} repliker",
+      "jobReplicas": "{running}/{desired} ({completed}/{total} slutförda)",
+      "action": {
+        "logsFor": "Loggar för {name}",
+        "restartNamed": "Starta om {name}",
+        "terminal": "Terminal",
+        "inspect": "Inspektera",
+        "copyId": "Kopiera workload-ID",
+        "forceRefresh": "Tvinga uppdatering trots policyn",
+        "remove": "Ta bort",
+        "refreshDigest": "Uppdatera digest",
+        "moreActions": "Fler åtgärder för {name}"
+      },
+      "mixedImages": "{count} annan avbildning | {count} olika avbildningar",
+      "hint": {
+        "agentOffline": "Agent offline",
+        "inFlight": "Uppdatering pågår — vänta tills den är klar",
+        "updatePaused": "Uppdateringen är pausad — återuppta eller återställ tjänsten före omstart",
+        "rollbackPaused": "Rollbacken är pausad — lös den före omstart",
+        "refreshUpdatePaused": "Uppdateringen är pausad — återuppta eller återställ tjänsten innan du uppdaterar digesten",
+        "refreshRollbackPaused": "Rollbacken är pausad — lös den innan du uppdaterar digesten",
+        "refreshUnsupported": "Digestuppdatering är inte tillgänglig för den här typen av workload",
+        "refreshNoCommand": "Noden har inte rapporterat kommandot som en uppdatering skulle köra",
+        "protected": "Skyddad av runhold.prune.protect",
+        "noRunningTask": "Ingen task körs som går att ansluta till"
+      }
+    },
+    "detail": {
+      "back": "Workloads",
+      "jobReplicas": "{running} / {desired} ({completed}/{total} slutförda)",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "noTasks": "Inga tasks hittades.",
+      "noChanges": "Inga Runhold-åtgärder eller granskningsposter för den här workloaden ännu.",
+      "noTimeline": "Inga Docker-händelser, taskändringar eller Runhold-åtgärder under den här perioden.",
+      "timelineError": "Det gick inte att läsa in händelsernas tidslinje. Försök igen om en stund.",
+      "timelineLoading": "Läser in händelsernas tidslinje…",
+      "timelineSource": {
+        "audit": "granskning",
+        "task": "task",
+        "docker": "händelse",
+        "swarm": "swarm",
+        "notify": "avisering"
+      },
+      "timelineAction": {
+        "updating": "Uppdatering startad",
+        "paused": "Uppdatering pausad",
+        "completed": "Uppdatering slutförd",
+        "rollbackStarted": "Rollback startad",
+        "rollbackPaused": "Rollback pausad",
+        "rollbackCompleted": "Rollback slutförd"
+      },
+      "sections": {
+        "imageUpdate": "Avbildning och uppdatering",
+        "identity": "Identitet och tillhörighet",
+        "forensics": "Analys av uppdateringar och rollbacks",
+        "placement": "Placering",
+        "runtime": "Körtidsresurser",
+        "configuration": "Konfigurationsmetadata",
+        "logs": "Loggstöd",
+        "instances": "Instanser",
+        "activity": "Senaste aktivitet",
+        "timeline": "Händelsernas tidslinje"
+      },
+      "missing": {
+        "malformed": {
+          "heading": "Ingen sådan workload",
+          "body": "Länken anger ingen workload. Den kan ha klippts av eller skrivits fel."
+        },
+        "notFound": {
+          "heading": "Workloaden hittades inte",
+          "body": "Den här workloaden finns inte längre. Den kan ha tagits bort, eller så kan dess stack eller projekt ha tagits ned."
+        },
+        "failed": {
+          "heading": "Det gick inte att läsa in workloaden",
+          "body": "Controllern returnerade inte den här workloaden just nu. Den kan fortfarande finnas; försök igen om en stund."
+        },
+        "cta": "Tillbaka till Workloads"
+      },
+      "logsFromInstance": "Workloadens loggar läses från en instans — öppna dem från en rad i avsnittet Instanser.",
+      "noInstances": "Inga instanser hittades.",
+      "runtimeFromInstance": "Från instansen {name}. Andra instanser av workloaden kan skilja sig.",
+      "emptyPorts": "Inga publicerade portar.",
+      "emptyNetworks": "Inga nätverk rapporterade.",
+      "emptyMounts": "Inga monteringar.",
+      "ownership": {
+        "swarm": "Swarm-tjänst",
+        "compose": "Compose-tjänst",
+        "standalone": "Fristående container"
+      },
+      "fields": {
+        "imageNth": "Avbildning {n} av {total}",
+        "networks": "Nätverk",
+        "containerId": "Container-ID",
+        "containerName": "Containernamn",
+        "instanceCount": "Instanser",
+        "ownership": "Tillhörighet",
+        "declaredRef": "Deklarerad",
+        "noDeclaredRef": "— (ingen deklarerad referens)",
+        "running": "Körs",
+        "specDigest": "Spec",
+        "remote": "Fjärr",
+        "serviceName": "Tjänstnamn",
+        "serviceId": "Tjänst-ID",
+        "source": "Källa",
+        "composeService": "Compose-tjänst",
+        "composeProject": "Compose-projekt",
+        "stack": "Stack",
+        "group": "Grupp",
+        "created": "Skapad",
+        "replicas": "Repliker",
+        "mode": "Läge",
+        "nodes": "Noder",
+        "placementConstraints": "Placeringsvillkor",
+        "policySource": "Policykälla",
+        "cpuPct": "CPU",
+        "memUsage": "Minne",
+        "ports": "Portar",
+        "publishedPorts": "Publicerade portar",
+        "mounts": "Monteringar",
+        "runningNth": "Körs {n} av {total}",
+        "taskCount": "{count} task | {count} tasks",
+        "rollout": "Utrullning"
+      },
+      "tableHeaders": {
+        "instance": "Instans",
+        "node": "Nod",
+        "state": "Status",
+        "health": "Hälsa / fel",
+        "age": "Ålder",
+        "digest": "Digest"
+      },
+      "action": {
+        "logs": "Loggar",
+        "terminal": "Terminal",
+        "restart": "Starta om",
+        "refreshDigest": "Uppdatera digest",
+        "forceRefresh": "Tvinga uppdatering trots policyn",
+        "inspect": "Inspektera",
+        "moreActions": "Fler åtgärder för {name}",
+        "copyServiceName": "Kopiera tjänstnamn",
+        "copyContainerName": "Kopiera containernamn",
+        "stop": "Stoppa",
+        "remove": "Ta bort"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — åtgärden är inte tillgänglig",
+        "agentOfflineLogs": "Agent offline — loggströmmen är inte tillgänglig",
+        "agentOfflineTerminal": "Agent offline — terminalen är inte tillgänglig",
+        "noRunningTask": "Ingen task körs som går att ansluta till",
+        "agentOfflineRuntime": "Agent offline — körtidsåtgärder är inaktiverade",
+        "monitorOnly": "Endast övervakning — Runhold gör inget med den här workloaden.",
+        "controllerUnreachable": "Controllern kan inte nås — åtgärder är inte tillgängliga",
+        "reachabilityUnknown": "Okänt om noden kan nås — åtgärden är inte tillgänglig",
+        "inFlight": "Uppdatering pågår — vänta tills den är klar",
+        "updatePaused": "Uppdateringen är pausad — återuppta eller återställ tjänsten före omstart",
+        "rollbackPaused": "Rollbacken är pausad — lös den före omstart",
+        "refreshUpdatePaused": "Uppdateringen är pausad — återuppta eller återställ tjänsten innan du uppdaterar digesten",
+        "refreshRollbackPaused": "Rollbacken är pausad — lös den innan du uppdaterar digesten",
+        "useInstanceActions": "Öppna detta från en instans i avsnittet Instanser",
+        "inspectFromInstance": "Öppna en instans i avsnittet Instanser och välj Inspektera där",
+        "workloadLevelOnly": "Inte tillgängligt för den här typen av workload",
+        "noCheckYet": "Ingen avbildningskontroll har körts för tjänsten ännu",
+        "alreadyCurrent": "Digesten som körs matchar fjärrdigesten — ingen uppdatering tillgänglig",
+        "authFailed": "Registryautentiseringen misslyckades — rätta inloggningsuppgifterna för att kunna uppdatera",
+        "policyPin": "Låst av policyn — använd Tvinga uppdatering för att kringgå den",
+        "digestPinned": "Låst enbart till digest — uppdatering är inte tillåten för tjänsten",
+        "notOverrideEligible": "Registryt har ett fel — åtgärda registryproblemet för att kunna uppdatera",
+        "refreshNoCommand": "Noden har inte rapporterat kommandot som en uppdatering skulle köra",
+        "notLoaded": "Workloaden läses fortfarande in",
+        "majorAvailable": "Redan aktuell · en major-uppgradering kräver en ändring i IaC"
+      },
+      "release": {
+        "title": "Nyare release finns",
+        "available": "{tag} tillgänglig",
+        "majorNote": "{tag} tillgänglig — en major-uppgradering kräver en ändring i IaC",
+        "none": "Repositoryt publicerar ingenting som är nyare än taggen som körs.",
+        "schemeNotUnderstood": "Taggen som körs är inte en version som Runhold kan läsa, så inget jämfördes.",
+        "checkFailed": "Runhold kunde inte lista repositoryts taggar, så det är okänt om en nyare version finns.",
+        "digestPinned": "Referensen anger en digest och ingen tagg, så det finns ingen version att jämföra.",
+        "disabled": "Releasekontrollen är avstängd för den här workloaden av policyn.",
+        "upstream": "{latest} har publicerats uppströms · {running} körs — endast information; inför den i din IaC.",
+        "unanswered": "{label} — {note}",
+        "visible": "Nyare releaser finns (endast information — inför via IaC):",
+        "majorChip": "{tag} major"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Den här workloaden körs på en nod vars agent inte kan nås.",
+          "lastContact": "Senaste kontakt {relative}.",
+          "body": "Statusen nedan är den senast kända och kan vara inaktuell — loggar, terminal, omstart, uppdatering, stopp och borttagning är inte tillgängliga förrän agenten återansluter. Det skrivskyddade inventariet visas fortfarande.",
+          "viewNode": "Visa nod"
+        },
+        "reachabilityUnknown": {
+          "title": "Okänt om noden kan nås",
+          "body": "Det gick inte att bekräfta om nod {node} kan nås. Statusen kan vara inaktuell."
+        },
+        "failed": {
+          "title": "Workloaden har misslyckats.",
+          "body": "{running}/{desired} repliker körs. Granska de misslyckade instanserna och tidslinjen nedan för att felsöka utan att öppna rå JSON."
+        },
+        "updating": {
+          "title": "Uppdatering pågår.",
+          "body": "Tasks återskapas i en rullande uppdatering. Undvik att starta en ny omstart eller uppdatering tills den är klar — körtidsåtgärder som ändrar något är pausade nedan."
+        },
+        "rollback": {
+          "detected": "Rollback upptäckt.",
+          "paused": "Rollbacken är pausad.",
+          "completed": "Rollbacken är slutförd."
+        },
+        "registryAuth": {
+          "title": "Avbildningskontrollen misslyckades — registryautentisering.",
+          "fallback": "Det gick inte att autentisera mot registryt.",
+          "body": "{reason} Runhold kan inte avgöra om det finns en uppdatering, så uppdateringsstatusen visas som misslyckad registryautentisering i stället för ett missvisande ”aktuell”."
+        },
+        "jobCompleted": {
+          "title": "Jobbet är slutfört.",
+          "body": "Det här är ett Swarm-jobb (körs tills det är klart). Runhold varken startar om eller uppdaterar det automatiskt; att köra det igen är en uttrycklig åtgärd."
+        },
+        "unsupportedLogDriver": {
+          "title": "Loggdrivrutinen stöds inte.",
+          "body": "Drivrutinen {driver} gör inte loggar tillgängliga via Docker-API:et. Loggar öppnas med den här förklaringen i stället för en tom ström."
+        }
+      },
+      "stats": {
+        "noRunning": "Ingen replik körs, så CPU och minne kan inte mätas.",
+        "partial": "CPU och minne omfattar {sampled} av {total} repliker som körs — resten kunde inte mätas.",
+        "unavailable": "CPU och minne är inte tillgängliga just nu — det senaste mätförsöket misslyckades.",
+        "unconfirmed": "{count} av de mätta replikerna körs på en motor som inte kan bekräfta mätning per container, så summorna kan innehålla användning för hela motorn. | {count} av de mätta replikerna körs på motorer som inte kan bekräfta mätning per container, så summorna kan innehålla användning för hela motorn."
+      },
+      "forensicsEmpty": "Ingen uppdaterings- eller rollbackhistorik för den här workloaden ännu.",
+      "forensics": {
+        "requestedRef": "Begärd referens",
+        "resolvedDigest": "Upplöst digest",
+        "previousSpec": "Föregående spec",
+        "updateState": "Uppdateringsstatus",
+        "detail": "Detalj",
+        "window": "Period",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "Tidslinje för taskfel",
+        "transitionsTitle": "Utrullningshistorik",
+        "transitionStep": "{from} → {to}",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "Observerbarhet, inte skapande av driftsättningar. Runhold visar posten över uppdateringar och rollbacks — det finns inga fria reglage för tjänstuppdateringar och din IaC ändras inte."
+      },
+      "config": {
+        "noLabels": "Inga etiketter.",
+        "noEnv": "Inga miljövariabler.",
+        "labelsHeading": "Etiketter",
+        "envHeading": "Miljövariabler",
+        "envRedactedNote": "· dolda värden",
+        "configsSecretsHeading": "Configs och secrets",
+        "configsSecretsNote": "· endast namn / ID"
+      },
+      "instances": {
+        "restarts": "{count} omstart | {count} omstarter",
+        "oomKilled": "Stoppad av OOM",
+        "taskBadge": "task",
+        "desiredDiff": "→ {state}",
+        "exitCode": "slutkod {code}",
+        "startNotObserved": "Starten observerades inte: tasken kördes och avslutades mellan två insamlingar, så Runhold såg den aldrig köra.",
+        "ended": "avslutad {time}",
+        "openHint": "öppna en instans för alla körtidsdetaljer →",
+        "openContainer": "Öppna containerdetaljer för {name}",
+        "openTask": "Öppna taskdetaljer för {name}",
+        "historyFinished": "{open} — {state}, avslutad {time}",
+        "historyStarted": "{open} — {state}, startad {time}"
+      },
+      "updateNote": {
+        "current": "Digesten som körs matchar den deklarerade referensen.",
+        "available": "Digestuppdatering tillgänglig · samma referens, ny digest. Runhold kan tillämpa den.",
+        "availableBlocked": "Samma referens, ny digest publicerad.",
+        "majorAvailable": "Endast information: automatiska major-uppgraderingar är avstängda. Uppdatera din IaC för att införa den nya versionen.",
+        "semverPinned": "Taggen är låst till en semver-version; automatisk uppdatering är avstängd av policyn.",
+        "localImage": "Byggd eller inläst lokalt och aldrig hämtad från ett registry, så det finns inget att jämföra med eller uppdatera till.",
+        "pinned": "Avbildningen är låst till en oföränderlig digest — det finns ingen digest för samma referens att uppdatera till. Ändra den låsta digesten i din IaC för att flytta den.",
+        "monitor": "Runhold observerar den här workloaden men gör inget med den.",
+        "checkFailed": "Det gick inte att autentisera mot registryt för att söka efter uppdateringar."
+      },
+      "rollout": {
+        "rollingOut": "Rullar ut",
+        "rollingBack": "Rullar tillbaka"
+      },
+      "serviceMode": {
+        "global": "Global",
+        "job": "Jobb (körs tills det är klart)",
+        "replicated": "Replikerad"
+      },
+      "policySource": {
+        "label": "Etikett",
+        "inferred": "Härledd",
+        "config": "Konfiguration",
+        "default": "Standard"
+      }
+    },
+    "instances": {
+      "allInstances": "Alla instanser",
+      "actionsHeader": "Åtgärder",
+      "staleTag": "inaktuell",
+      "running": "Körs…",
+      "abortedBy": "Avbröts i förtid: {reason}. De återstående instanserna rördes inte.",
+      "driftUnknown": "Det gick inte att läsa instanslistan på nytt efter körningen, så det är okänt om sammansättningen har ändrats.",
+      "drift": "Instanser som tillkom under körningen: {added}. Instanser som försvann: {removed}. Ingen av dem berördes av åtgärden.",
+      "blocked": "Inte alla instanser kan ta emot åtgärden. Utför den i stället på de instanser som kan, en i taget.",
+      "action": {
+        "restart": "Starta om alla",
+        "stop": "Stoppa alla",
+        "remove": "Ta bort alla",
+        "restartOne": "Starta om den här instansen",
+        "stopOne": "Stoppa den här instansen",
+        "removeOne": "Ta bort den här instansen"
+      },
+      "reason": {
+        "protected": "Skyddad av {label}",
+        "notRunning": "Containern körs inte"
+      },
+      "confirm": {
+        "description": "Åtgärden gäller varje instans av workloaden, en i taget.",
+        "descriptionOne": "Åtgärden gäller endast den här instansen. Andra instanser av workloaden rörs inte.",
+        "descriptionStandalone": "Åtgärden gäller den här containern direkt. Den är fristående, så inget annat ingår.",
+        "sequential": "Åtgärden utförs på en instans i taget, i den ordning som visas.",
+        "transient": "Körningen sker i din webbläsare. Om du stänger eller läser om fliken stannar den där den är — instanser som redan har behandlats förblir som de är.",
+        "noRollback": "Inget ångras om en senare instans misslyckas. Slutförda åtgärder förblir slutförda.",
+        "titleAll": {
+          "restart": "Starta om alla instanser av {name}? ({count})",
+          "stop": "Stoppa alla instanser av {name}? ({count})",
+          "remove": "Ta bort alla instanser av {name}? ({count})"
+        },
+        "targetsLabel": "Mål, i ordning",
+        "targetsLead": "Mål, i ordning:"
+      },
+      "outcome": {
+        "pending": "Väntar",
+        "succeeded": "Lyckades",
+        "failed": "Misslyckades",
+        "vanished": "Försvunnen",
+        "skipped": "Överhoppad",
+        "aborted": "Inte försökt"
+      },
+      "aggregate": {
+        "allSucceeded": "Alla instanser lyckades",
+        "partial": "Vissa instanser lyckades",
+        "allFailed": "Ingen instans lyckades",
+        "aborted": "Körningen avbröts i förtid"
+      }
+    },
+    "dialog": {
+      "refreshTitle": "Uppdatera digest för {name}?",
+      "refreshDescription": "Detta löser upp den senaste digesten för den deklarerade taggen och tillämpar den. Den deklarerade referensen ändras inte.",
+      "refreshConfirm": "Uppdatera digest",
+      "forceRefreshTitle": "Tvinga digestuppdatering för {name}?",
+      "forceRefreshDescription": "Tjänsten styrs av en policy som normalt blockerar automatisk uppdatering. Om du tvingar den åsidosätts policyn endast för den här körningen.",
+      "forceRefreshConfirm": "Tvinga uppdatering",
+      "restart": {
+        "title": "Starta om {name}?",
+        "body": "Detta tvingar fram ett rullande återskapande av tasks med den befintliga tjänstdefinitionen. Deklarerad avbildning, repliker, monteringar, etiketter och nätverk ändras inte.",
+        "confirm": "Starta om"
+      },
+      "remove": {
+        "title": "Ta bort {name}?",
+        "body": "Att ta bort {name} påverkar det som körs. Granska vad som är beroende av den innan du fortsätter.",
+        "usedBy": "{tasks} task på {nodes} | {tasks} tasks på {nodes}",
+        "usedByNoNodes": "{tasks} task | {tasks} tasks",
+        "lastSeen": "senaste task startad {relative}",
+        "willHappen": "Tjänsten tas bort och dess tasks stoppas. Swarm återskapar inte en borttagen tjänst — men din IaC kan återskapa den vid nästa tillämpning.",
+        "confirm": "Ta bort"
+      }
+    },
+    "refreshHistory": {
+      "sectionTitle": "Uppdateringshistorik",
+      "empty": "Inga digestuppdateringar registrerade ännu.",
+      "col": {
+        "startedAt": "Startad",
+        "outcome": "Utfall",
+        "actor": "Aktör",
+        "oldDigest": "Gammal digest",
+        "newDigest": "Ny digest",
+        "detail": "Detalj"
+      },
+      "outcome": {
+        "applied": "Varje instans kör den nya digesten.",
+        "skipped": "Inget att göra: taggen löses redan upp till det som är driftsatt.",
+        "failed": "Uppdateringen genomfördes inte; workloaden är oförändrad.",
+        "partial": "Vissa instanser kom tillbaka på den nya digesten och andra inte.",
+        "timeout": "Runhold kunde inte fastställa vad som hände. Nästa inventeringscykel visar den verkliga statusen."
+      },
+      "outcomeLabel": {
+        "applied": "tillämpad",
+        "skipped": "överhoppad",
+        "failed": "misslyckad",
+        "partial": "delvis",
+        "timeout": "tidsgräns"
+      }
+    }
+  }
+}

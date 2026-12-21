@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "de",
+    "utc": "UTC",
+    "yes": "Sim",
+    "no": "Não",
+    "running": "Em execução…",
+    "done": "Concluído",
+    "loading": "Carregando…",
+    "close": "Fechar",
+    "adminRequired": "Função de admin obrigatória",
+    "roleRefused": "Função de admin obrigatória: sua função não permite fazer esta alteração.",
+    "action": {
+      "viewInActivity": "Ver na atividade",
+      "clearSearch": "Limpar a busca"
+    },
+    "field": {
+      "image": "Imagem",
+      "update": "Atualização",
+      "node": "Nó",
+      "nodes": "Nó | Nós",
+      "uptime": "Tempo ativo",
+      "agents": "Agentes"
+    },
+    "filters": {
+      "trigger": "Filtros",
+      "triggerActive": "Filtros ({count})",
+      "done": "Concluído",
+      "clear": "Limpar filtros"
+    },
+    "sort": {
+      "label": "Ordenar"
+    },
+    "ahead": {
+      "minutes": "em {n} min",
+      "hours": "em {n} h",
+      "days": "em {n} d"
+    },
+    "ago": {
+      "now": "agora",
+      "seconds": "há {n} s",
+      "minutes": "há {n} min",
+      "hours": "há {n} h",
+      "days": "há {n} d"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "a credencial deste agente já foi revogada",
+      "agentTooOld": "o agente do serviço é anterior à atualização do digest fixado; atualize o agente",
+      "agentUnavailable": "agente não conectado",
+      "digestOnlyPinned": "a imagem está fixada por digest, sem tag mutável; a atualização forçada não tem alvo",
+      "inUse": "o recurso ainda está em uso; remova ou desvincule primeiro os consumidores dele",
+      "jobLocked": "um job de manutenção conflitante já está em execução",
+      "noDispatcher": "este controlador não consegue enviar ações",
+      "noPruneJob": "nenhum job de prune está configurado, então não há política de prune para aplicar",
+      "noRemoteDigest": "registry inacessível; não é possível resolver o digest remoto — use o reinício se quiser apenas reiniciar",
+      "platformUnknown": "a engine não informou uma única plataforma e um único registry para este workload, então a verificação de imagem usada não pode ser vinculada ao que está em execução",
+      "sessionEnding": "a sessão de terminal já está sendo encerrada",
+      "terminalDisabled": "as sessões de terminal estão desativadas",
+      "tooManyStreams": "há fluxos de logs demais deste agente abertos; feche um e tente novamente",
+      "tooManyTickets": "há tickets não usados demais; tente novamente quando os pendentes expirarem"
+    }
+  }
+}

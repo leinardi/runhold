@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Contêineres",
+      "sub": "As instâncias do ambiente de execução por trás dos workloads · para problemas no nível da instância",
+      "filterAriaLabel": "Filtrar contêineres",
+      "filtersSheetTitle": "Filtrar contêineres por estado",
+      "searchPlaceholder": "Filtrar por contêiner, workload, nó, imagem…",
+      "listAriaLabel": "Contêineres",
+      "filter": {
+        "all": "Todos",
+        "running": "Em execução",
+        "notRunning": "Fora de execução"
+      },
+      "error": "Falha ao carregar os contêineres.",
+      "empty": {
+        "noMatch": {
+          "heading": "Nenhum contêiner corresponde a estes filtros.",
+          "cta": "Limpar filtros"
+        },
+        "none": {
+          "heading": "Ainda não há contêineres.",
+          "body": "Os contêineres aparecem aqui quando um agente os informa a partir do seu nó."
+        }
+      },
+      "stateAxisAriaLabel": "Estado do contêiner",
+      "nodeFacet": "Nó",
+      "nodeFacetAll": "Todos os nós",
+      "sort": {
+        "ariaLabel": "Ordenar contêineres",
+        "attention": "Atenção primeiro",
+        "name": "Nome A–Z",
+        "workload": "Workload",
+        "node": "Nó",
+        "restarts": "Mais reinícios primeiro",
+        "newest": "Mais recentes primeiro"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Abrir os detalhes do contêiner {name}",
+      "actionsAriaLabel": "Ações de {name}",
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Reiniciar",
+        "inspect": "Inspecionar"
+      },
+      "actionReason": {
+        "notRunning": "O contêiner não está em execução",
+        "paused": "O contêiner está pausado",
+        "agentOffline": "Agente offline — ação indisponível",
+        "controllerUnreachable": "Controlador inacessível — ações indisponíveis",
+        "actionPending": "Ação pendente"
+      }
+    },
+    "detail": {
+      "back": "Contêineres",
+      "actionsAriaLabel": "Ações de {name}",
+      "noActivity": "Ainda não há eventos de contêiner/tarefa nem ações do Runhold registrados para esta instância.",
+      "sections": {
+        "identity": "Identidade",
+        "ownership": "Vínculo / origem",
+        "node": "Contexto do nó",
+        "runtime": "Estado de execução",
+        "timing": "Tempos",
+        "healthcheck": "Verificações de integridade",
+        "image": "Imagem",
+        "network": "Rede",
+        "storage": "Armazenamento",
+        "process": "Processo",
+        "limits": "Limites de recursos",
+        "logs": "Suporte a logs",
+        "siblings": "Instâncias irmãs",
+        "metadata": "Metadados",
+        "activity": "Atividade recente"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Contêiner gerenciado pelo Swarm.",
+          "body": "Reiniciar, parar ou remover uma única tarefa geralmente não é a ação certa. O reinício acontece no próprio contêiner e o serviço não é reconciliado; o Swarm recria uma tarefa parada ou removida. Prefira a ação no nível do serviço, no workload pai."
+        },
+        "compose": {
+          "title": "Contêiner gerenciado pelo Compose.",
+          "body": "Reiniciar, parar ou remover diretamente é aceitável, mas o Compose ou o IaC pode recriar este contêiner na próxima aplicação. Sua definição declarada não é alterada."
+        },
+        "standalone": {
+          "title": "Contêiner avulso.",
+          "body": "Sem metadados de vínculo com o Swarm ou o Compose — as ações se aplicam diretamente a este contêiner e nada o restaura."
+        }
+      },
+      "fields": {
+        "status": "Estado",
+        "health": "Integridade",
+        "name": "Nome",
+        "shortId": "ID curto",
+        "fullId": "ID completo",
+        "reference": "Referência",
+        "imageId": "ID da imagem",
+        "platform": "Plataforma",
+        "repoDigests": "Digests do repositório",
+        "digestDrift": "O digest do contêiner difere do digest declarado do serviço — pode haver uma atualização do workload em andamento.",
+        "node": "Nó",
+        "agent": "Agente",
+        "lastContact": "Último contato",
+        "engine": "Docker Engine",
+        "owner": "Gerenciado por",
+        "parentWorkload": "Workload pai",
+        "taskId": "ID da tarefa",
+        "slot": "Slot",
+        "composeProject": "Projeto do Compose",
+        "composeService": "Serviço do Compose",
+        "restartCount": "Reinícios",
+        "desiredState": "Estado desejado",
+        "exitCode": "Código de saída",
+        "taskError": "Erro da tarefa",
+        "error": "Erro",
+        "oomKilled": "Encerrado por OOM",
+        "oomKilledYes": "Sim",
+        "cpuPct": "CPU",
+        "memUsage": "Memória",
+        "created": "Criado",
+        "started": "Iniciado",
+        "finished": "Encerrado",
+        "uptime": "Tempo ativo",
+        "entrypoint": "Entrypoint",
+        "command": "Comando",
+        "workdir": "Diretório de trabalho",
+        "cpuLimit": "Limite de CPU",
+        "memLimit": "Limite de memória",
+        "cpuReservation": "Reserva de CPU",
+        "memReservation": "Reserva de memória",
+        "labels": "Rótulos",
+        "envVars": "Variáveis de ambiente",
+        "envRedacted": "· valores ocultos"
+      },
+      "ownerLabel": {
+        "swarm": "Tarefa do Swarm",
+        "compose": "Contêiner do Compose",
+        "standalone": "Contêiner avulso"
+      },
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Reiniciar",
+        "stop": "Parar",
+        "inspect": "Inspecionar",
+        "remove": "Remover",
+        "moreActions": "Mais ações de {name}",
+        "copyId": "Copiar o ID do contêiner",
+        "openWorkload": "Abrir o workload pai",
+        "openNamedWorkload": "Abrir {name}",
+        "openNode": "Abrir o nó"
+      },
+      "actionReason": {
+        "notRunning": "O contêiner não está em execução",
+        "paused": "O contêiner está pausado",
+        "alreadyStopped": "Já está parado",
+        "agentOffline": "Agente offline — ação indisponível",
+        "controllerUnreachable": "Controlador inacessível — ações indisponíveis"
+      },
+      "healthcheck": {
+        "show": "Mostrar as últimas verificações",
+        "hide": "Ocultar as verificações",
+        "loading": "Lendo as verificações do nó",
+        "error": "Não foi possível ler as verificações do nó.",
+        "empty": "Nenhuma verificação foi executada ainda.",
+        "exitCode": "código de saída {code}",
+        "truncated": "Apenas o início desta saída é exibido."
+      },
+      "stats": {
+        "unavailable": "Não foi possível medir a CPU e a memória deste contêiner.",
+        "accounting": {
+          "cgroup_driver_none": "Estes números podem abranger toda a engine, e não apenas este contêiner: a engine não informa nenhum driver de cgroup (rootless sem systemd), então a medição por contêiner não pode ser confirmada.",
+          "cgroup_driver_unknown": "Estes números podem abranger toda a engine, e não apenas este contêiner: a engine informa um driver de cgroup que o Runhold não reconhece, então a medição por contêiner não pode ser confirmada.",
+          "engine_info_failed": "Estes números podem abranger toda a engine, e não apenas este contêiner: o agente não conseguiu ler o driver de cgroup da engine, então a medição por contêiner não pode ser confirmada.",
+          "agent_unchecked": "Estes números podem abranger toda a engine, e não apenas este contêiner: o agente deste nó é anterior à checagem da medição por contêiner. Atualize o agente para confirmá-los."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agente offline",
+          "body": "O nó {node} está inacessível. O estado exibido pode estar desatualizado."
+        },
+        "agentDegraded": {
+          "title": "Agente degradado",
+          "body": "O agente do nó {node} está relatando erros."
+        },
+        "failed": {
+          "title": "O contêiner falhou",
+          "body": "Código de saída {code}.",
+          "bodyFinished": "Código de saída {code} · encerrado {time}."
+        },
+        "oomKilled": {
+          "title": "Encerrado: sem memória",
+          "body": "O kernel interrompeu a última execução deste contêiner por exceder o limite de memória."
+        },
+        "startFailed": {
+          "title": "O contêiner não conseguiu iniciar",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Contêiner parado",
+          "body": "Ele terminou com o código de saída {code}, como acontece quando um contêiner é parado de propósito. Não é uma falha.",
+          "bodyFinished": "Código de saída {code} · encerrado {time}. Uma parada proposital encerra um contêiner dessa forma; não é uma falha."
+        },
+        "replaced": {
+          "title": "Tarefa substituída",
+          "body": "O Swarm desligou esta tarefa para executar uma mais recente no lugar dela. Não é uma falha."
+        },
+        "starting": {
+          "title": "Contêiner iniciando",
+          "body": "O contêiner está sendo iniciado."
+        },
+        "notStarted": {
+          "title": "Contêiner criado — ainda não iniciado",
+          "body": "Ele nunca foi executado. Logs, integridade e terminal ficam disponíveis quando ele for iniciado."
+        },
+        "unhealthy": {
+          "title": "Contêiner não íntegro",
+          "body": "A verificação de integridade dele está falhando. Abra Verificações de integridade para ler a saída das últimas verificações, ou Logs para ver o que o contêiner diz."
+        },
+        "desiredMismatch": {
+          "title": "Estado diferente do desejado",
+          "body": "O estado atual é {current}; o desejado é {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Driver de log não compatível",
+          "body": "O driver “{driver}” não oferece suporte a streaming."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Contêiner não encontrado",
+          "body": "Este contêiner não existe mais. Ele pode ter sido removido ou substituído por um novo."
+        },
+        "failed": {
+          "heading": "Não foi possível carregar este contêiner",
+          "body": "O controlador não retornou este contêiner agora. Ele ainda pode existir; tente novamente em instantes."
+        },
+        "cta": "Voltar para Contêineres"
+      },
+      "cores": "{n} núcleos"
+    },
+    "dialog": {
+      "restart": {
+        "title": "Reiniciar {name}?",
+        "bodySwarm": "Reinicia este contêiner no lugar. O Swarm mantém a tarefa, e o serviço {service} não é reconciliado nem reimplantado.",
+        "bodyCompose": "O contêiner é reiniciado diretamente. O Compose ou o seu IaC pode recriá-lo mais tarde, mas a definição declarada não muda.",
+        "bodyStandalone": "O contêiner é reiniciado diretamente. Nada o restaura — ele é avulso.",
+        "noteLead": "Geralmente não é a ação certa.",
+        "note": "Reinicie o serviço {service} em vez disso — ele substitui todas as tarefas em ordem.",
+        "confirm": "Reiniciar contêiner"
+      },
+      "stop": {
+        "title": "Parar {name}?",
+        "bodySwarm": "Parar uma tarefa de {service} interrompe apenas este contêiner.",
+        "body": "Parar {name} interrompe o contêiner.",
+        "willHappenSwarm": "A tarefa é parada e o Swarm a recria para manter o serviço com o número desejado de réplicas.",
+        "willHappenCompose": "O contêiner é parado. O Compose ou o seu IaC pode recriá-lo na próxima aplicação.",
+        "willHappenStandalone": "O contêiner é parado. Ele não é removido e pode ser iniciado novamente.",
+        "noteLead": "Não recomendado.",
+        "note": "O Swarm recria a tarefa imediatamente para manter {service} com o número desejado de réplicas. Em vez disso, altere a escala do serviço ou pare-o.",
+        "confirm": "Parar"
+      },
+      "remove": {
+        "title": "Remover {name}?",
+        "bodySwarm": "Remover {name} exclui o contêiner desta tarefa.",
+        "body": "Remover {name} exclui o contêiner.",
+        "willHappenSwarm": "O Swarm reconcilia o serviço imediatamente e recria esta tarefa.",
+        "willHappenCompose": "O contêiner é removido. O Compose ou o seu IaC pode recriá-lo na próxima aplicação.",
+        "willHappenStandalone": "O contêiner é removido. Nada restaura um contêiner avulso.",
+        "noteLead": "Raramente útil.",
+        "note": "O Swarm recria a tarefa imediatamente. Remova o serviço nos detalhes do workload se quiser pará-lo de vez.",
+        "confirm": "Remover"
+      },
+      "usedBy": "{workload} · nó {node}",
+      "usedByNode": "nó {node}",
+      "lastSeenRunning": "em execução agora",
+      "lastSeenPaused": "pausado agora",
+      "lastSeenStarted": "último início {relative}"
+    }
+  }
+}

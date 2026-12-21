@@ -2,7 +2,7 @@
   "containers": {
     "page": {
       "heading": "Contenedores",
-      "sub": "Las instancias en ejecución que hay detrás de los workloads · para problemas a nivel de instancia",
+      "sub": "Las instancias del entorno de ejecución que hay detrás de los workloads · para problemas a nivel de instancia",
       "filterAriaLabel": "Filtrar contenedores",
       "filtersSheetTitle": "Filtrar contenedores por estado",
       "searchPlaceholder": "Filtrar por contenedor, workload, nodo, imagen…",

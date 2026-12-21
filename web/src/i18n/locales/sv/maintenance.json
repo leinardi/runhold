@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Underhåll",
+      "sub": "Schemalagd uppdatering av avbildningsdigests, avbildningskontroller och prune · granskningsbara jobb som bara påverkar körtiden",
+      "recentRuns": "Senaste körningar",
+      "newJobBlocked": "Konfigureras via fil — redigering i gränssnittet är avstängd",
+      "tableHeaders": {
+        "when": "När",
+        "job": "Jobb",
+        "result": "Resultat",
+        "detail": "Detalj",
+        "duration": "Längd",
+        "links": "Länkar"
+      },
+      "noRuns": "Inga underhållskörningar ännu.",
+      "openJobAriaLabel": "Öppna jobb {name}",
+      "auditAriaLabel": "Visa granskningsposter för den här körningen av {name}"
+    },
+    "group": {
+      "digestRefresh": "Jobb för digestuppdatering av avbildningar",
+      "scan": "Jobb för avbildningskontroll / endast övervakning",
+      "prune": "Prune-jobb",
+      "empty": {
+        "digest_refresh": "Inga jobb för digestuppdatering konfigurerade.",
+        "scan": "Inga kontrolljobb konfigurerade.",
+        "prune": "Inga prune-jobb konfigurerade. Skapa ett för att frigöra diskutrymme från stoppade containrar, avbildningar utan tagg och byggcache. Resurser som körs rörs aldrig."
+      }
+    },
+    "type": {
+      "digest_refresh": "Digestuppdatering",
+      "scan": "Kontroll",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Delvis",
+      "skip": "Överhoppad",
+      "fail": "Misslyckad",
+      "would": "Skulle uppdatera",
+      "wouldPrune": "Skulle radera",
+      "running": "Körs…",
+      "interrupted": "Avbruten",
+      "notStarted": "Inte startad",
+      "unresolved": "Olöst"
+    },
+    "row": {
+      "enabled": "Aktiverad",
+      "disabled": "Inaktiverad",
+      "paused": "Pausad",
+      "noRunsYet": "Inga körningar ännu",
+      "scanDryRunBlocked": "Endast övervakning — ingen kontrollkörning ändrar något",
+      "openAriaLabel": "Öppna jobb {name}",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "targetsOffline": "{count} mål offline | {count} mål offline",
+      "lastRun": "senaste körning",
+      "nextRun": "nästa {time}",
+      "targetsOfflineTooltip": "Kan inte nås: {hosts}",
+      "allTargetsOfflineReason": "Ingen av målnoderna kan nås"
+    },
+    "action": {
+      "newJob": "Nytt jobb",
+      "runNow": "Kör nu",
+      "dryRun": "Testkörning"
+    },
+    "dialog": {
+      "runTitle": "Köra {name} nu?",
+      "runDescription": "Startar en körning direkt, utanför schemat. Körningen registreras under Aktivitet och i jobbets körningshistorik.",
+      "runPruneDescription": "Raderar oanvända körtidsobjekt på målnoderna nu direkt, utanför schemat. Gör först en testkörning för att se exakt vad som skulle tas bort.",
+      "protectOverrideOptInLabel": "Åsidosätt skyddsetiketten",
+      "protectOverrideOptInDescription": "Raderar även resurser med etiketten runhold.prune.protect=true som den här körningen omfattar. Registreras som en separat prune.protect_override-post under Aktivitet.",
+      "digestRefreshNote": "Låsta workloads och workloads med endast övervakning hoppas över."
+    },
+    "toast": {
+      "runStarted": "Körning av {name} startad",
+      "runFailed": "Det gick inte att starta {name}"
+    },
+    "targets": {
+      "col": {
+        "target": "Mål",
+        "node": "Nod",
+        "result": "Resultat",
+        "detail": "Detalj"
+      },
+      "empty": "Inga mål."
+    },
+    "history": {
+      "col": {
+        "when": "När",
+        "trigger": "Utlösare",
+        "result": "Resultat",
+        "summary": "Sammanfattning",
+        "duration": "Längd",
+        "links": "Länkar"
+      },
+      "empty": "Inga körningar ännu.",
+      "expandAriaLabel": "Visa resultat per mål för körningen {when}",
+      "collapseAriaLabel": "Dölj resultat per mål för körningen {when}",
+      "auditAriaLabel": "Visa granskningsposter för körningen {when}",
+      "resumedFrom": "Återupptagen från en avbruten körning"
+    },
+    "dryRun": {
+      "title": "Testkörning · {name}",
+      "computing": "Beräknar förhandsgranskning…",
+      "error": "Det gick inte att beräkna testkörningens förhandsgranskning.",
+      "blast": "Skulle uppdatera {would} av {scanned} kontrollerade tjänster",
+      "skipped": "{n} överhoppad: {reasons} | {n} överhoppade: {reasons}",
+      "skippedNoReasons": "{n} överhoppad | {n} överhoppade",
+      "noReason": "ingen orsak angiven",
+      "noteNoMutation": "En testkörning ändrar inget — den tillämpar samma policyregler som en riktig körning.",
+      "noteNeverTouched": "Containrar som körs, namngivna volymer (om de inte är aktiverade) och taggade avbildningar rörs aldrig.",
+      "noteIac": "IaC påverkas inte."
+    },
+    "detail": {
+      "back": "Underhåll",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "fileManagedReason": "Konfigureras via fil — redigering i gränssnittet är avstängd",
+      "schedulePaused": "schemat är pausat",
+      "viewAuditEntries": "Visa granskningsposter",
+      "runNotFound": "Den länkade körningen ({runId}) hittades inte för det här jobbet.",
+      "action": {
+        "enable": "Aktivera",
+        "disable": "Inaktivera",
+        "editSchedule": "Redigera schema",
+        "moreActions": "Fler åtgärder för {name}",
+        "copyId": "Kopiera jobb-ID",
+        "delete": "Radera jobb"
+      },
+      "toast": {
+        "idCopied": "Jobb-ID kopierat"
+      },
+      "sections": {
+        "scope": "Omfattning och mål",
+        "schedule": "Schema",
+        "lastRunOutcome": "Senaste körningens utfall",
+        "runHistory": "Körningshistorik"
+      },
+      "fields": {
+        "cadence": "Intervall",
+        "nextRun": "Nästa körning",
+        "overlap": "Överlappning",
+        "overlapValue": "Hoppa över om föregående körning fortfarande är aktiv",
+        "configSource": "Konfigurationskälla",
+        "neverTouched": "Rörs aldrig",
+        "neverTouchedValue": "Containrar som körs, namngivna volymer (om de inte är aktiverade), taggade avbildningar",
+        "scope": "Omfattning",
+        "targets": "Mål",
+        "workloads": "Workloads",
+        "workloadsValue": "{workloads} på {count} nod | {workloads} på {count} noder",
+        "nodes": "Noder",
+        "policyExclusions": "Undantag enligt policy",
+        "policyExclusionsRefresh": "Låsta workloads och workloads med endast övervakning hoppas över",
+        "policyExclusionsScan": "Låsta workloads och workloads med endast övervakning hoppas över",
+        "whatRefresh": "Vad en uppdatering är",
+        "whatRun": "Vad en körning gör",
+        "whatRunRefresh": "Hämtar den nya digesten för samma deklarerade referens och gör en rullande omstart av berörda tasks. Aldrig en versionsuppgradering — major-versioner är endast information och införs via IaC.",
+        "whatRunScan": "Kontrollerar varje deklarerad referens mot dess registry och registrerar vad den hittar. En kontroll ändrar aldrig körtidsstatusen.",
+        "nextRunPaused": "pausad — jobbet är inaktiverat",
+        "onFailure": "Vid fel",
+        "onFailureNotify": "Meddela och registrera under Aktivitet",
+        "onFailureRecord": "Registrera under Aktivitet",
+        "configKeyWhat": "konfigurationsnyckel",
+        "configNote": "Redigering i gränssnittet är avstängd — den här filen är källan som gäller."
+      },
+      "policy": {
+        "until": {
+          "label": "Åldersfilter",
+          "onGloss": "endast objekt som varit oanvända i minst {value} omfattas",
+          "offGloss": "inget åldersfilter — alla oanvända objekt omfattas"
+        },
+        "containers": {
+          "label": "Containrar",
+          "onGloss": "stoppade containrar omfattas",
+          "offGloss": "stoppade containrar hoppas över"
+        },
+        "networks": {
+          "label": "Nätverk",
+          "onGloss": "oanvända nätverk omfattas",
+          "offGloss": "oanvända nätverk hoppas över"
+        },
+        "images": {
+          "label": "Avbildningar",
+          "onGloss": "oanvända avbildningar omfattas",
+          "offGloss": "oanvända avbildningar hoppas över"
+        },
+        "buildCache": {
+          "label": "Byggcache",
+          "onGloss": "byggcachen omfattas",
+          "offGloss": "byggcachen hoppas över"
+        },
+        "allImages": {
+          "label": "Avbildningarnas omfattning",
+          "onGloss": "alla oanvända avbildningar, inte bara de utan tagg",
+          "offGloss": "endast avbildningar utan tagg; taggade avbildningar behålls"
+        },
+        "volumes": {
+          "label": "Volymer",
+          "onGloss": "namngivna volymer ingår — raderar data permanent",
+          "offGloss": "namngivna volymer tas aldrig bort av prune"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Den senaste körningen misslyckades.",
+          "body": "Körningen {when} avslutades med fel — {failures}. Resultaten per mål finns nedan, under den senaste körningens utfall.",
+          "bodyNoDetail": "Körningen {when} avslutades med fel. Resultaten per mål finns nedan, under den senaste körningens utfall.",
+          "failure": "{detail} för {target}"
+        },
+        "registryAuthFailing": {
+          "title": "Autentiseringen mot registryt misslyckas.",
+          "body": "Runhold kan inte autentisera mot {registry} ({error}), så det går inte att kontrollera eller uppdatera {targets}. Körningar fortsätter att rapportera detta som misslyckat tills tokenen byts ut i Inställningar → Registryn.",
+          "bodyNoError": "Runhold kan inte autentisera mot {registry}, så det går inte att kontrollera eller uppdatera {targets}. Körningar fortsätter att rapportera detta som misslyckat tills tokenen byts ut i Inställningar → Registryn.",
+          "bodyNoRegistry": "Runhold kan inte autentisera mot registryt, så det går inte att kontrollera eller uppdatera {targets}. Körningar fortsätter att rapportera detta som misslyckat tills tokenen byts ut i Inställningar → Registryn."
+        },
+        "nodeUnreachable": {
+          "title": "Noden kan inte nås",
+          "body": "Agenten för minst ett mål var offline under den senaste körningen, och målet hoppades över."
+        },
+        "targetNodeUnreachable": {
+          "title": "En målnod kan inte nås.",
+          "titleAll": "Ingen av målnoderna kan nås.",
+          "host": "{host} — senaste kontakt {when}",
+          "body": "{hosts}. Mål som är offline hoppas över vid nästa körning och rapporteras i dess resultat — de döljs aldrig i tysthet.",
+          "bodyAll": "{hosts}. Jobbet har inget att köra mot förrän en agent återansluter.",
+          "viewNode": "Visa nod"
+        },
+        "jobDisabled": {
+          "title": "Jobbet är inaktiverat",
+          "body": "Schemalagda körningar är pausade. Manuella körningar fungerar fortfarande."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Alla workloads",
+        "allNodes": "Alla noder",
+        "swarmServices": "Swarm-tjänster",
+        "composeWorkloads": "Compose-workloads",
+        "where": "där {labels}",
+        "except": "utom {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Varje körning skriver granskningsposter med aktör, mål och resultat.",
+        "more": "{n} mål till · ingen ändring | {n} mål till · ingen ändring",
+        "moreDigestCurrent": "{n} mål till · digesten är aktuell · ingen ändring | {n} mål till · digesten är aktuell · ingen ändring"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Jobbet hittades inte",
+          "body": "Inget underhållsjobb har det här namnet. Det kan ha bytt namn eller tagits bort från controllerns konfiguration."
+        },
+        "failed": {
+          "heading": "Det gick inte att läsa in jobbet",
+          "body": "Controllern returnerade inte sina underhållsjobb just nu. Jobbet kan fortfarande finnas; försök igen om en stund."
+        },
+        "cta": "Tillbaka till Underhåll"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Containrar",
+        "images": "Avbildningar",
+        "networks": "Nätverk",
+        "volumes": "Volymer",
+        "buildCache": "Byggcache",
+        "excluded": "Undantagna av policyn",
+        "protectedSkipped": "{n} skyddat objekt överhoppat | {n} skyddade objekt överhoppade",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "minst {size} byggcache",
+        "wouldDelete": "Skulle radera {parts}",
+        "acrossNodes": "{headline} på {nodes}",
+        "reclaimable": "{headline} · minst {size} kan frigöras",
+        "skipped": "{headline} · agent offline, ingen prune: {nodes}",
+        "nothingAnywhere": "Inget att rensa på någon målnod.",
+        "nothingButSkipped": "Inget att rensa · agent offline, ingen prune: {nodes}",
+        "containers": "{count} stoppad container | {count} stoppade containrar",
+        "networks": "{count} oanvänt nätverk | {count} oanvända nätverk",
+        "images": "{count} oanvänd avbildning | {count} oanvända avbildningar",
+        "danglingImages": "{count} avbildning utan tagg | {count} avbildningar utan tagg",
+        "volumes": "{count} oanvänd volym | {count} oanvända volymer"
+      },
+      "policy": {
+        "note": "Policy: endast objekt {age} · {volumes} · {images}",
+        "ageAtLeast": "oanvända i minst {until}",
+        "noAgeFilter": "oavsett ålder",
+        "volumesIncluded": "namngivna volymer ingår",
+        "volumesExcluded": "namngivna volymer undantas",
+        "allImages": "alla oanvända avbildningar",
+        "danglingOnly": "endast avbildningar utan tagg"
+      },
+      "result": {
+        "containers": "containrar: {count} ({size})",
+        "networks": "nätverk: {count} ({size})",
+        "images": "avbildningar: {count} ({size})",
+        "buildCache": "byggcache: {count} ({size})",
+        "volumes": "volymer: {count} ({size})",
+        "withProtected": "{result}, {n} skyddat objekt överhoppat | {result}, {n} skyddade objekt överhoppade",
+        "nothing": "inget att rensa"
+      }
+    },
+    "trigger": {
+      "schedule": "Schemalagd",
+      "apiToken": "API-token · {actor}",
+      "manual": "Manuell · {actor}"
+    },
+    "counts": {
+      "checked": "{n} kontrollerad | {n} kontrollerade",
+      "refreshed": "{n} uppdaterad | {n} uppdaterade",
+      "wouldRefresh": "{n} skulle uppdateras | {n} skulle uppdateras",
+      "pruned": "{n} rensad | {n} rensade",
+      "wouldPrune": "{n} skulle rensas | {n} skulle rensas",
+      "skipped": "{n} överhoppad | {n} överhoppade",
+      "failed": "{n} misslyckad | {n} misslyckade"
+    },
+    "schedule": {
+      "daily": "Dagligen · {time}",
+      "everyMinutes": "Varje minut | Med {n} minuters mellanrum",
+      "everyHours": "Varje timme | Med {n} timmars mellanrum",
+      "weekly": "Varje vecka · {day} {time}"
+    }
+  }
+}

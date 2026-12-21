@@ -282,7 +282,7 @@
       "policy": {
         "note": "Beleid: alleen objecten {age} · {volumes} · {images}",
         "ageAtLeast": "minstens {until} ongebruikt",
-        "noAgeFilter": "zonder leeftijdsfilter",
+        "noAgeFilter": "van elke leeftijd",
         "volumesIncluded": "benoemde volumes inbegrepen",
         "volumesExcluded": "benoemde volumes uitgesloten",
         "allImages": "alle ongebruikte images",

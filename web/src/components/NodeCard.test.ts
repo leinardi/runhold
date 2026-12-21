@@ -145,6 +145,12 @@ describe('NodeCard stats', () => {
     expect(stats(wrapper).slice(0, 2)).toEqual(['0 services', '0 containers'])
   })
 
+  it('names a single service and container in the singular', () => {
+    const wrapper = mountCard({ serviceCount: 1, containerCount: 1 })
+
+    expect(stats(wrapper).slice(0, 2)).toEqual(['1 service', '1 container'])
+  })
+
   it('shows a dash for anything unknown', () => {
     const wrapper = mountCard({ serviceCount: null, containerCount: null, cpuCount: null, memBytes: null })
 

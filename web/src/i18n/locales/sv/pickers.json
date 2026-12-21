@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Välj datum…",
+      "clearAriaLabel": "Rensa datum",
+      "chooseAriaLabel": "Välj datum",
+      "prevMonthAriaLabel": "Föregående månad",
+      "nextMonthAriaLabel": "Nästa månad",
+      "calendarAriaLabel": "Kalender",
+      "invalidDate": "Datumet känns inte igen."
+    },
+    "time": {
+      "clearAriaLabel": "Rensa tid",
+      "chooseAriaLabel": "Välj tid",
+      "hourAriaLabel": "Timme",
+      "minuteAriaLabel": "Minut",
+      "secondAriaLabel": "Sekund",
+      "periodAriaLabel": "Förmiddag eller eftermiddag",
+      "invalidTime": "Tiden känns inte igen.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Välj period…",
+      "popoverAriaLabel": "Egen period",
+      "presetsAriaLabel": "Förval",
+      "from": "Från",
+      "to": "Till",
+      "startDate": "Startdatum",
+      "startTime": "Starttid",
+      "endDate": "Slutdatum",
+      "endTime": "Sluttid",
+      "clear": "Rensa",
+      "cancel": "Avbryt",
+      "apply": "Använd",
+      "validation": {
+        "bothRequired": "Välj både start och slut.",
+        "startBeforeEnd": "Starten får inte ligga efter slutet.",
+        "startTooEarly": "Starten ligger före det tidigaste tillåtna datumet.",
+        "endTooLate": "Slutet ligger efter det senaste tillåtna datumet.",
+        "tooShort": "Perioden är kortare än den minsta tillåtna längden.",
+        "tooLong": "Perioden är längre än den största tillåtna längden."
+      },
+      "presets": {
+        "15m": "Senaste 15 minuterna",
+        "1h": "Senaste timmen",
+        "6h": "Senaste 6 timmarna",
+        "24h": "Senaste 24 timmarna",
+        "7d": "Senaste 7 dagarna",
+        "30d": "Senaste 30 dagarna",
+        "today": "I dag",
+        "yesterday": "I går"
+      },
+      "length": {
+        "minutes": "period på {n} min",
+        "hours": "period på {n} h",
+        "hoursMinutes": "period på {h} h {m} min",
+        "days": "period på {n} d",
+        "daysHours": "period på {d} d {h} h"
+      }
+    }
+  }
+}

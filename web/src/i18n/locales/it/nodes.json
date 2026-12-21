@@ -49,8 +49,8 @@
         "danger": "critico",
         "dangerTitle": "Sopra la soglia critica per la pressione del disco"
       },
-      "services": "servizi",
-      "containers": "container",
+      "services": "servizio | servizi",
+      "containers": "container | container",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {

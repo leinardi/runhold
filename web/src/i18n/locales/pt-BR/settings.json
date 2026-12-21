@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Configurações",
+      "sub": "Configuração de todo o cluster · a maioria dos operadores raramente precisa vir aqui",
+      "subViewer": "Suas preferências de aparência",
+      "navAriaLabel": "Seções das configurações",
+      "sections": {
+        "authentication": "Autenticação",
+        "rbac": "RBAC",
+        "agents": "Agentes",
+        "registries": "Registries",
+        "notifications": "Notificações",
+        "maintenance": "Origem da configuração de manutenção",
+        "terminal": "Política de terminal",
+        "audit": "Destinos de auditoria",
+        "appearance": "Aparência"
+      },
+      "placeholderBody": "Esta seção faz parte da arquitetura de informação das configurações definida na especificação — um espaço reservado para a tela de configuração real.",
+      "loadError": "Falha ao carregar a configuração do servidor."
+    },
+    "authentication": {
+      "desc": "Como o controlador autentica as solicitações recebidas.",
+      "modeLabel": "Modo de autenticação",
+      "modeHelp": "Definido no arquivo de configuração do controlador. Não há editor no console.",
+      "modes": {
+        "reverse_proxy": "Proxy reverso (cabeçalho confiável)",
+        "local_admin": "Admin local (arquivo de senhas bcrypt)",
+        "api_tokens": "Tokens de API (arquivos de bearer tokens)",
+        "none": "Nenhum — sem autenticação (somente para desenvolvimento)"
+      },
+      "headerUser": "Cabeçalho confiável",
+      "headerUserHelp": "O proxy reverso upstream define neste cabeçalho o nome do usuário autenticado.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Atribuições de função derivadas do modo de autenticação configurado.",
+      "tableActor": "Ator / nome do token",
+      "tableRole": "Função",
+      "empty": "Nenhuma atribuição de função configurada.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Visualizador"
+    },
+    "agents": {
+      "desc": "Registro e ciclo de vida dos agentes dos nós.",
+      "help": "A {health} dos agentes é exibida em {nodes} — esta página mostra a frota: quem está registrado, com qual build e vinculado a qual nó.",
+      "helpHealth": "integridade",
+      "helpNodes": "Nós",
+      "summary": "{n} registrado. | {n} registrados.",
+      "summaryWithTarget": "{n} registrado · build de destino {version}. | {n} registrados · build de destino {version}.",
+      "tableHostname": "Hostname",
+      "tableNode": "Nó",
+      "tableStatus": "Status",
+      "tableBuild": "Build",
+      "tableError": "Último erro",
+      "tableActions": "Ações",
+      "tableEnrolled": "Registrado",
+      "tableSeen": "Último contato",
+      "notBound": "não vinculado",
+      "versionDiffers": "difere",
+      "versionDiffersTitle": "O build do controlador é {version}",
+      "revoked": "revogado",
+      "revokedTitle": "Um admin revogou a credencial deste agente. A sessão dele foi encerrada e o token não abre mais nenhuma.",
+      "revokedAt": "Revogado {time}",
+      "unboundCount": "{n} agente registrado sem vínculo com nenhum nó. | {n} agentes registrados sem vínculo com nenhum nó.",
+      "unboundWhy": "Um agente pode ser registrado antes de entrar no Swarm ou durar mais que o nó em que era executado. Em ambos os casos ele ainda tem uma credencial, então é contado e listado aqui em vez de ficar oculto.",
+      "differingCount": "{n} agente com um build diferente do controlador. | {n} agentes com um build diferente do controlador.",
+      "differingWhy": "Um build diferente não é um erro. O Runhold não faz o upgrade de agentes; isso é uma alteração de implantação feita fora dele.",
+      "revokedCount": "{n} agente com a credencial revogada. | {n} agentes com a credencial revogada.",
+      "revokedWhy": "Um agente revogado é mantido para que o histórico vinculado a ele continue legível. Ele não consegue se conectar, e registrar o hostname novamente reutiliza o mesmo agente e emite um novo token.",
+      "showError": "Mostrar o último erro de {hostname}",
+      "hideError": "Ocultar o último erro de {hostname}",
+      "errorHeading": "Último erro",
+      "errorWhat": "mensagem de erro",
+      "verbatimNote": "Os erros são reproduzidos literalmente, como o agente os recebeu — o Runhold não reescreve mensagens do daemon ou do transporte, porque o texto exato é o diagnóstico. Revogar a credencial de um agente é uma ação de admin que exige confirmação; registrar o mesmo hostname novamente emite um novo token.",
+      "empty": "Ainda não há agentes registrados.",
+      "revokeAction": "Revogar a credencial de {hostname}",
+      "revokeButton": "Revogar",
+      "revokeTitle": "Revogar a credencial deste agente?",
+      "revokeDescription": "{hostname} não poderá mais se conectar a este controlador.",
+      "revokeConfirm": "Revogar credencial",
+      "revokeNoteSession": "A sessão do agente termina imediatamente e o token dele deixa de funcionar. Logs, terminais e ações locais do nó nesse host ficam indisponíveis.",
+      "revokeNoteStale": "O que o agente informou por último continua listado, mas deixa de ser atualizado e vai ficando desatualizado, como os dados de qualquer outro agente que tenha desaparecido.",
+      "revokeNoteIacLead": "Nada no host é alterado.",
+      "revokeNoteIac": "Os contêineres e serviços dele continuam em execução exatamente como declarados; apenas a confiança do controlador no que ele informa é retirada.",
+      "revokeNoteReenroll": "Registrar o mesmo hostname novamente reutiliza este agente e emite um novo token, então o histórico dele continua vinculado.",
+      "revokeNoteAudit": "A revogação é registrada no log de auditoria.",
+      "revokeNodeScopedLead": "Escopo do nó:",
+      "revokeNodeScoped": "{lead} isto revoga somente a credencial de {hostname}. Os agentes dos outros nós não são afetados."
+    },
+    "registries": {
+      "desc": "Registries privados nos quais o Runhold se autentica ao verificar atualizações de digest, configurados no arquivo de configuração do controlador — não há editor no console. Um registry que não esteja listado aqui é verificado anonimamente.",
+      "tableHost": "Host",
+      "note": "As credenciais são lidas de arquivos de secret ou variáveis de ambiente e nunca são exibidas. Um registry com falha bloqueia apenas as verificações de atualização das próprias imagens.",
+      "empty": "Nenhum registry privado configurado."
+    },
+    "audit": {
+      "desc": "Toda ação que altera algo é gravada no log de auditoria.",
+      "heading": "Log de auditoria",
+      "body": "Todas as ações que alteram algo são gravadas no log de auditoria. Veja o histórico completo na página Atividade.",
+      "activityLink": "Ir para Atividade"
+    },
+    "notifications": {
+      "desc": "Para onde o Runhold envia alertas operacionais. Os canais e o roteamento são definidos em arquivo — não há editor no console.",
+      "emptyHeading": "Configuração definida em arquivo",
+      "futureNote": "Configurado na chave notifications: da configuração YAML do controlador — canais de e-mail, Webhook, Gotify e Apprise, com deduplicação e roteamento por job."
+    },
+    "maintenance": {
+      "desc": "Onde os jobs de manutenção agendados são definidos.",
+      "emptyHeading": "Configuração definida em arquivo"
+    },
+    "terminal": {
+      "desc": "Controla o acesso ao shell dos contêineres pelo navegador. Somente admin.",
+      "attachNote": "Somente a identidade que iniciou uma sessão pode se anexar a ela; qualquer admin pode ver uma sessão aqui e encerrá-la. Encerrar termina a sessão e o shell dela; o contêiner continua em execução. O conteúdo das sessões nunca é gravado.",
+      "policyNote": "A política de sessão — shells candidatos, limite de inatividade, duração e limites — é definida em arquivo e lida na inicialização. Esta página lista o que está em execução agora.",
+      "empty": "Nenhuma sessão de terminal em execução",
+      "emptyBody": "Uma sessão aberta a partir de um contêiner ou workload permanece aqui até ser encerrada, expirar ou o agente do nó dela desaparecer.",
+      "tableContainer": "Contêiner",
+      "tableNode": "Nó",
+      "tableOwner": "Responsável",
+      "tableShell": "Shell",
+      "tableState": "Estado",
+      "tableStarted": "Iniciada",
+      "tableLastInput": "Última entrada",
+      "tableActions": "Ações",
+      "stateStarting": "iniciando",
+      "stateAttached": "anexada",
+      "stateDetached": "desanexada",
+      "stateEnding": "encerrando",
+      "stateEnded": "encerrada",
+      "endAction": "Encerrar sessão",
+      "endActionFor": "Encerrar a sessão em {container}",
+      "sessionEnded": "Sessão encerrada",
+      "adminOnly": "As sessões de terminal são exclusivas para admins",
+      "adminOnlyBody": "Abrir um terminal, ver quais sessões estão em execução e encerrar uma delas exigem a função de admin.",
+      "loadError": "Falha ao carregar as sessões de terminal."
+    },
+    "appearance": {
+      "desc": "Preferências de exibição pessoais, armazenadas por navegador — elas nunca alteram a configuração do cluster.",
+      "theme": {
+        "label": "Tema",
+        "help": "Sistema segue a aparência do seu dispositivo; Claro e Escuro a substituem.",
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Escuro"
+      },
+      "density": {
+        "label": "Densidade",
+        "help": "O espaçamento confortável atende à maioria dos operadores; o compacto mostra mais linhas na tela.",
+        "comfortable": "Confortável",
+        "compact": "Compacta"
+      },
+      "reduceMotion": {
+        "label": "Reduzir movimento",
+        "help": "O brilho de carregamento e as transições viram esmaecimentos simples; o painel de execução aparece instantaneamente. O padrão é a preferência do seu sistema."
+      },
+      "language": {
+        "label": "Idioma",
+        "help": "O idioma da interface e o formato de data e hora são salvos neste navegador."
+      }
+    }
+  }
+}

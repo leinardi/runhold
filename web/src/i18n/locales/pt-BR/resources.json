@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Recursos",
+      "sub": "Redes, volumes, configs, secrets e imagens · observação e ações no mesmo lugar",
+      "filterAriaLabel": "Filtrar {tab}",
+      "searchPlaceholder": "Filtrar {tab} por nome…",
+      "tabsAriaLabel": "Tipos de recurso",
+      "tabs": {
+        "networks": "Redes",
+        "volumes": "Volumes",
+        "configs": "Configs",
+        "secrets": "Secrets",
+        "images": "Imagens"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Nome",
+        "driver": "Driver",
+        "scope": "Escopo",
+        "attachable": "Attachable",
+        "internal": "Interna",
+        "usedBy": "Usada por",
+        "safeToRemove": "Remoção segura?",
+        "actions": "Ações"
+      },
+      "volumes": {
+        "name": "Nome",
+        "driver": "Driver",
+        "mountpoint": "Ponto de montagem",
+        "usedBy": "Usado por",
+        "lastSeenUsed": "Último uso observado",
+        "protected": "Protegido?",
+        "reclaimCandidate": "Candidato à limpeza?",
+        "protectedYes": "Protegido",
+        "reclaimCandidateYes": "candidato",
+        "actions": "Ações"
+      },
+      "configs": {
+        "name": "Nome",
+        "created": "Criada",
+        "usedBy": "Usada pelos serviços",
+        "labels": "Rótulos",
+        "safeToRemove": "Remoção segura?",
+        "actions": "Ações"
+      },
+      "secrets": {
+        "name": "Nome",
+        "created": "Criado",
+        "usedBy": "Usado pelos serviços",
+        "labels": "Rótulos",
+        "safeToRemove": "Remoção segura?",
+        "metadataOnly": "Somente metadados — os valores dos secrets nunca são exibidos.",
+        "actions": "Ações"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "Verificar novamente se há atualizações para todas as imagens?",
+        "description": "O Runhold consulta no registry de cada imagem o digest e a versão atuais, para cada serviço e contêiner, como faz a verificação agendada. Nada do que está em execução é alterado.",
+        "confirm": "Verificar novamente"
+      },
+      "col": {
+        "imageRef": "Referência",
+        "registry": "Registry",
+        "updateState": "Estado da atualização",
+        "release": "Versão",
+        "size": "Tamanho",
+        "failureClass": "Falha",
+        "policySource": "Origem da política",
+        "digests": "Digest em execução / remoto",
+        "lastCheckAt": "Última verificação",
+        "usedBy": "Usada por",
+        "actions": "Ações"
+      },
+      "recheck": "Verificar atualizações novamente",
+      "recheckTitle": "Verificar atualizações novamente",
+      "anonymousLabel": "anôn.",
+      "anonymousTooltip": "Resolvida anonimamente — nenhuma credencial configurada para este registry.",
+      "release": {
+        "none": "Atual",
+        "patchAvailable": "Patch",
+        "minorAvailable": "Minor",
+        "majorAvailable": "Major",
+        "schemeNotUnderstood": "Sem versão",
+        "checkFailed": "Verificação falhou",
+        "digestPinned": "Digest fixado",
+        "disabled": "Detecção desativada"
+      },
+      "lastCheckFailed": "falhou {time}",
+      "notChecked": "não verificada",
+      "multiArchTitle": "{what} por trás desta referência",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} plataforma | {n} plataformas",
+        "digests": "{n} digest | {n} digests",
+        "nodes": "{n} nó | {n} nós"
+      },
+      "failure": {
+        "auth": "Falha de autenticação",
+        "forbidden": "Proibido",
+        "not_found": "Não encontrada",
+        "rate_limited": "Limite excedido",
+        "tls": "Erro de TLS",
+        "manifest_mismatch": "Manifesto divergente",
+        "transport": "Inacessível",
+        "no_credential": "Sem credencial"
+      },
+      "indexDigest": "índice",
+      "platform": "Plataforma",
+      "platforms": "Plataformas",
+      "digest": "Digest",
+      "node": "Nó",
+      "recheckPinnedTitle": "Verificar atualizações novamente — a política ignora esta tag, mas a verificação ainda informa o digest ao qual ela corresponde",
+      "recheckRunning": "Verificando o registry…",
+      "recheckRunningLabel": "Verificando o registry",
+      "recheckDone": "Verificação concluída",
+      "checking": "verificando…",
+      "monitorOnly": "As verificações são somente monitoramento — verificar novamente consulta o registry e nunca altera o que está em execução.",
+      "runningDigestTitle": "Digest em execução — {digest}",
+      "remoteSame": "igual",
+      "remoteSameTitle": "O registry resolve para o digest que já está em execução.",
+      "remoteDiffTitle": "O registry resolve esta referência para um digest diferente — uma atualização passaria para ele.",
+      "remoteUncomparedTitle": "O registry resolve esta referência para este digest. Não foi possível ler o digest em execução, então nada foi comparado.",
+      "remoteNoneTitle": "Sem resposta — {reason}",
+      "remoteNotResolved": "Não resolvido",
+      "checkFailedChip": "Verificação falhou",
+      "policySource": {
+        "label": "rótulo",
+        "inferred": "inferida",
+        "config": "configuração",
+        "default": "padrão"
+      }
+    },
+    "action": {
+      "inspect": "Inspecionar",
+      "remove": "Remover",
+      "showConsumers": "Mostrar consumidores",
+      "removeNotYetAvailable": "A remoção não está disponível para este recurso",
+      "removeBlockedInUse": "Em uso — remoção bloqueada",
+      "removeBlockedUnknown": "Consumidores desconhecidos — remoção bloqueada",
+      "removeBlockedInUseNamed": "Em uso por {names} — remoção bloqueada"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Nenhuma rede corresponde a este filtro.",
+        "none": "Nenhuma rede informada."
+      },
+      "volumes": {
+        "noMatch": "Nenhum volume corresponde a este filtro.",
+        "none": "Nenhum volume informado."
+      },
+      "configs": {
+        "noMatch": "Nenhuma config corresponde a este filtro.",
+        "none": "Nenhuma config informada."
+      },
+      "secrets": {
+        "noMatch": "Nenhum secret corresponde a este filtro.",
+        "none": "Nenhum secret informado."
+      },
+      "clearFilters": "Limpar filtros",
+      "noMatch": "Nenhum item corresponde a este filtro.",
+      "images": {
+        "heading": "Ainda não há imagens acompanhadas.",
+        "body": "As imagens aparecem aqui quando serviços ou contêineres são descobertos e as verificações de imagem são executadas."
+      }
+    },
+    "safety": {
+      "safe": "Remoção segura",
+      "inUse": "Em uso",
+      "unknown": "Desconhecido",
+      "notRemovable": "Não removível",
+      "unknownFallback": "O inventário de consumidores deste recurso está incompleto",
+      "filterChip": "Remoção segura"
+    },
+    "consumers": {
+      "typeContainer": "contêiner",
+      "typeService": "serviço",
+      "typeComposeProject": "projeto do Compose",
+      "andMore": "{names} e mais {count} | {names} e mais {count}"
+    },
+    "removal": {
+      "title": "Remover {kind} “{name}”?",
+      "description": "A remoção de “{name}” ({kind}) não pode ser desfeita no Runhold.",
+      "confirm": "Remover",
+      "accepted": "Remoção de {name} aceita.",
+      "failed": "Não foi possível concluir a remoção.",
+      "kind": {
+        "network": "rede",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "happens": {
+        "removed": "O recurso “{name}” ({kind}) é excluído do Docker.",
+        "volumeData": "Todos os dados contidos no volume são destruídos com ele.",
+        "mayRecreate": "Se uma implantação declarar o recurso, a próxima implantação pode recriá-lo."
+      },
+      "blocked": {
+        "inUse": "Ainda em uso pelos consumidores listados acima — remova-os ou desvincule-os primeiro."
+      },
+      "usedByUnknown": "desconhecido — as evidências sobre os consumidores estão incompletas",
+      "noConsumers": "nenhum consumidor ativo"
+    },
+    "actionsForAriaLabel": "Ações de {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Abas do painel de recurso",
+        "consumers": "Consumidores",
+        "inspect": "Inspecionar"
+      },
+      "kind": {
+        "network": "Rede",
+        "volume": "Volume",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Imagem"
+      },
+      "consumers": {
+        "heading": "{count} consumidor usa o recurso ({kind}) | {count} consumidores usam o recurso ({kind})",
+        "emptyTitle": "Nenhum consumidor.",
+        "emptyBody": "Nenhum workload declara {name}. Removê-lo não afeta nada do que está em execução.",
+        "footer": "Obtido das specs declaradas dos workloads — a remoção permanece bloqueada enquanto houver algum consumidor.",
+        "imageFooter": "Os serviços e contêineres que usam esta referência, uma entrada por workload. O Runhold não remove imagens a partir desta visualização.",
+        "openWorkload": "Abrir {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Somente metadados — o Docker nunca retorna o valor de um secret, então não há nada que possa vazar aqui.",
+        "imageNote": "O registro do próprio Runhold para esta referência. O Docker não tem um inspect de imagem para todo o cluster, então este não é um documento do daemon.",
+        "error": "Não foi possível ler este objeto no nó dele."
+      }
+    }
+  }
+}

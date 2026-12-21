@@ -282,7 +282,7 @@
       "policy": {
         "note": "Richtlinie: nur Objekte {age} · {volumes} · {images}",
         "ageAtLeast": "unbenutzt seit ≥ {until}",
-        "noAgeFilter": "ohne Altersfilter",
+        "noAgeFilter": "jeden Alters",
         "volumesIncluded": "benannte Volumes eingeschlossen",
         "volumesExcluded": "benannte Volumes ausgeschlossen",
         "allImages": "alle unbenutzten Images",

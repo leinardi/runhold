@@ -1,0 +1,163 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Noder",
+      "sub": "Swarm-nodernas hälsa och agenternas anslutning · byggt för flera noder",
+      "filterAriaLabel": "Filtrera noder",
+      "searchPlaceholder": "Filtrera efter nod, adress, roll…",
+      "listAriaLabel": "Noder",
+      "error": "Det gick inte att läsa in noderna.",
+      "filter": {
+        "all": "Alla",
+        "online": "Online",
+        "offline": "Offline / nedsatta"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "Inga noder matchar de här filtren.",
+          "cta": "Rensa filter"
+        },
+        "none": {
+          "heading": "Inga noder ännu.",
+          "body": "Noder visas här när en agent har registrerats och anslutit till controllern."
+        }
+      },
+      "stateAxisAriaLabel": "Agentanslutning",
+      "roleFacet": "Roll",
+      "roleFacetAll": "Alla roller",
+      "sort": {
+        "ariaLabel": "Sortera noder",
+        "attention": "Behöver åtgärd först",
+        "name": "Namn A–Ö",
+        "disk": "Mest använd disk först",
+        "reclaim": "Mest att frigöra först",
+        "containers": "Flest containrar först"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Öppna nod {name}",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "leader": "ledare",
+      "disk": "Disk",
+      "diskUnknown": "okänt",
+      "diskUsedPercent": "{percent}% använt",
+      "diskOfflineStale": "agent offline · inaktuellt",
+      "diskReclaimable": "kan frigöras",
+      "diskPressure": {
+        "warn": "lågt utrymme",
+        "warnTitle": "Över varningsgränsen för diskutrymme",
+        "danger": "kritiskt",
+        "dangerTitle": "Över den kritiska gränsen för diskutrymme"
+      },
+      "services": "tjänst | tjänster",
+      "containers": "container | containrar",
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "action": {
+        "inspect": "Inspektera {name}",
+        "inspectTitle": "Inspektera",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune är inaktiverad"
+      },
+      "role": {
+        "manager": "manager",
+        "worker": "worker"
+      }
+    },
+    "detail": {
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "back": "Noder",
+      "role": {
+        "manager": "Swarm-manager",
+        "worker": "Swarm-worker",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "ledare"
+      },
+      "diskPressure": "Ont om diskutrymme",
+      "prune": {
+        "confirm": {
+          "title": "Köra prune på {name}?",
+          "description": "Raderar oanvända Docker-objekt på noden enligt prune-jobbets konfigurerade policy. Runhold ändrar aldrig det som är driftsatt — bara det som har blivit kvar.",
+          "plan": "{detail}",
+          "planUnknown": "Ingen förhandsgranskning är tillgänglig för noden just nu, så det är okänt vad en prune skulle radera här. Policyn nedan gäller fortfarande.",
+          "neverTouches": "Rör aldrig tjänstdefinitioner, Compose-filer, avbildningar som används eller något som en driftsättning deklarerar.",
+          "auditRecorded": "Registreras i prune-historiken och granskningsloggen, under prune-jobbet med manuell utlösare."
+        },
+        "failed": "Det gick inte att starta prune på noden.",
+        "inProgress": "En prune håller redan på att starta på noden."
+      },
+      "offlineBanner": "Nodens agent kan inte nås. Senaste kontakt {relative}. Det skrivskyddade inventariet visas nedan och kan vara inaktuellt — loggar, terminal, prune, omstart och borttagning är inte tillgängliga på noden.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Docker Engine",
+        "swarmRole": "Swarm-roll",
+        "capacity": "Kapacitet",
+        "vcpu": "{n} vCPU",
+        "ram": "{total} RAM",
+        "diskReclaimable": "Disk som kan frigöras · hela motorn",
+        "diskReclaimableHint": "För hela motorn, så som docker system df räknar: inte uppskattningen i förhandsgranskningen av prune, som bara räknar det nodens prune-policy skulle ta bort",
+        "lastSeen": "senast sedd {relative}",
+        "diskPending": "ingen mätning rapporterad ännu",
+        "diskUsed": "{used} av {total} använt",
+        "diskUnknown": "okänt · inaktuellt",
+        "availability": "tillgänglighet {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloads på noden",
+        "workloadCount": "{n} workload | {n} workloads",
+        "prunePreview": "Förhandsgranskning av prune",
+        "recentNodeEvents": "Senaste nodhändelser",
+        "containerCount": "{n} container | {n} containrar",
+        "containerCountUnknown": "— containrar"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Avbildning",
+        "state": "Status",
+        "replicas": "Repliker"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "Inga workloads på noden.",
+      "openWorkload": "Öppna workload {name}",
+      "pruneOffline": "Förhandsgranskning av prune är inte tillgänglig medan agenten på {hostname} är offline.",
+      "pruneNotRun": "Ingen förhandsgranskning ännu. Runhold ber agenten på {hostname} om en testkörning av docker system prune — inget raderas, och resurser som körs rörs aldrig.",
+      "pruneDryRun": "Testkörning av docker system prune på {hostname}, utförd {ranAt}. Granska den innan du kör.",
+      "prunePending": "Beräknar mot aktuell körtidsstatus…",
+      "pruneError": "Det gick inte att beräkna förhandsgranskningen av prune.",
+      "pruneNeverTouched": "Containrar som körs, namngivna volymer (om de inte är aktiverade) och taggade avbildningar rörs aldrig.",
+      "pruneReclaimable": {
+        "volumesExcluded": "Kan frigöras: minst {size} · volymer undantas som standard · uppskattning från testkörning",
+        "volumesIncluded": "Kan frigöras: minst {size} · volymer ingår · uppskattning från testkörning"
+      },
+      "noEventsOffline": "Inga händelser sedan agenten gick offline {relative}.",
+      "noEvents": "Inga händelser registrerade för noden.",
+      "action": {
+        "inspect": "Inspektera",
+        "inspectTitle": "Inspektera",
+        "prunePreview": "Förhandsgranska prune",
+        "runPrunePreview": "Skapa förhandsgranskning av prune",
+        "inspectOfflineTitle": "Agent offline — Docker Engine kan inte nås",
+        "actionsOfflineTitle": "Agent offline — åtgärder är inaktiverade på noden",
+        "runPrune": "Kör prune",
+        "pruneRetry": "Försök igen",
+        "viewContainers": "Visa containrar",
+        "viewAgentLogs": "Visa agentloggar",
+        "agentLogsOffline": "Agent offline — ingen live-loggström",
+        "agentLogsNoAgent": "Ingen agent är kopplad till noden — ingen loggström"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Noden hittades inte",
+          "body": "Den här noden finns inte längre. Den kan ha lämnat klustret, eller så kan dess agent ha tagits bort."
+        },
+        "failed": {
+          "heading": "Det gick inte att läsa in noden",
+          "body": "Controllern returnerade inte noden just nu. Den kan fortfarande finnas; försök igen om en stund."
+        },
+        "cta": "Tillbaka till Noder"
+      }
+    }
+  }
+}

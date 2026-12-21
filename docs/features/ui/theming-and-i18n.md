@@ -86,10 +86,10 @@ choice stored the operating system's preference applies and is followed as it ch
 
 ## Internationalisation
 
-The console ships in English, German, Spanish, French, Italian and Dutch. `SUPPORTED_LOCALES` in
-`web/src/i18n/index.ts` is the one list of languages; Settings → Appearance offers them, each by its
-own name. The language controls the copy, the dates and the numbers. Each catalog is complete: a key
-or a plural form that is missing fails the `locales` test.
+The console ships in English, German, Spanish, French, Italian, Dutch, Brazilian Portuguese and
+Swedish. `SUPPORTED_LOCALES` in `web/src/i18n/index.ts` is the one list of languages; Settings →
+Appearance offers them, each by its own name. The language controls the copy, the dates and the
+numbers. Each catalog is complete: a key or a plural form that is missing fails the `locales` test.
 
 English is the source, and part of the bundle. Any other catalog is a file of its own, downloaded
 when its language is used. The translations are written and reviewed by machine, each text in the

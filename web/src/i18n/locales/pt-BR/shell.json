@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Abrir navegação",
+      "closeNav": "Fechar navegação",
+      "searchOrCommand": "Buscar ou executar um comando…",
+      "searchAriaLabel": "Buscar ou executar um comando",
+      "connected": "Conectado",
+      "controllerUnreachable": "Controlador inacessível",
+      "degraded": "Degradado",
+      "authRequired": "Login necessário",
+      "statusAriaLabel": "Status do controlador: {state}. Abrir detalhes.",
+      "statusDialogLabel": "Detalhes do status do controlador",
+      "statusTitle": "Conectividade do controlador — clique para ver o diagnóstico",
+      "status": {
+        "readiness": "Prontidão do controlador",
+        "database": "Banco de dados",
+        "dbOk": "respondendo",
+        "dbOkLatency": "respondendo · {ms} ms",
+        "dbDown": "sem resposta ({error})",
+        "version": "Versão",
+        "uptime": "Tempo ativo",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} d",
+        "auditSinks": "Destinos de auditoria",
+        "sinksNone": "somente banco de dados (sem destinos externos)",
+        "sinksHealthy": "{n} entregando | {n} entregando",
+        "sinksFailing": "com falha: {targets}",
+        "eventStream": "Fluxo de eventos",
+        "state": "Estado",
+        "streamConnected": "conectado",
+        "streamReconnecting": "reconectando",
+        "streamDown": "pausado",
+        "lastHeartbeat": "Último heartbeat",
+        "never": "nunca",
+        "cachedData": "Dados em cache",
+        "updated": "Atualizados {freshness}",
+        "notLoaded": "Nada foi carregado ainda",
+        "agents": "Agentes",
+        "agentCounts": "{online} online · {degraded} degradados · {offline} offline de {total}",
+        "agentsRevoked": "{n} revogado, fora das contagens acima | {n} revogados, fora das contagens acima",
+        "agentsUnknown": "Contagens indisponíveis",
+        "lastScan": "Última verificação de imagens",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Nenhuma verificação foi executada ainda",
+        "scanStatus": {
+          "running": "em execução",
+          "completed": "concluída",
+          "partial": "parcial",
+          "failed": "com falha",
+          "skipped": "ignorada"
+        },
+        "unknown": "desconhecido"
+      },
+      "refreshTitle": "Ler o controlador novamente (atualizado {freshness}). Configs e secrets criados fora do Runhold aparecem em cerca de 5 minutos.",
+      "refreshTitleNever": "Ler o controlador novamente (nada foi carregado ainda). Configs e secrets criados fora do Runhold aparecem em cerca de 5 minutos.",
+      "refreshAriaLabel": "Atualizar os dados do backend, última atualização {freshness}",
+      "refreshAriaLabelNever": "Atualizar os dados do backend, nada carregado ainda",
+      "refreshing": "Atualizando…",
+      "refreshingAriaLabel": "Atualizando dados",
+      "controllerUnreachableTitle": "Controlador inacessível — não é possível atualizar",
+      "theme": {
+        "label": "Tema: {label} · clique para alternar",
+        "ariaLabel": "Tema: {label}. Clique para alternar o tema.",
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Escuro"
+      },
+      "accountAriaLabel": "Conta: {name}, {role}. Abrir detalhes da conta.",
+      "accountSignedOutAriaLabel": "Conta: sem login. Abrir detalhes da conta.",
+      "account": {
+        "dialogLabel": "Detalhes da conta",
+        "signedInAs": "Conectado como",
+        "notSignedIn": "Sem login",
+        "name": "Nome",
+        "role": "Função",
+        "source": "Autenticação",
+        "sources": {
+          "localAdmin": "Admin local",
+          "reverseProxy": "Proxy reverso",
+          "apiToken": "Token de API",
+          "none": "Nenhuma (sem autenticação)"
+        },
+        "authSettings": "Configurações de autenticação"
+      }
+    },
+    "skipToContent": "Ir para o conteúdo",
+    "auth": {
+      "heading": "Login necessário",
+      "basic": "Este controlador exige login. Entre para continuar; esta página se reconecta sem recarregar.",
+      "proxy": "Entre pelo seu proxy; esta página se reconecta sozinha.",
+      "bearer": "Este controlador aceita apenas tokens de API, e o console não consegue fazer login com um. Use a API ou um controlador no modo local_admin ou reverse_proxy.",
+      "signIn": "Entrar",
+      "checkAgain": "Verificar novamente"
+    },
+    "sidebar": {
+      "mainNav": "Navegação principal",
+      "mainLabel": "Principal",
+      "attentionTitle": "{count} item precisa de atenção | {count} itens precisam de atenção",
+      "attentionAria": "{name}, {count} item precisa de atenção | {name}, {count} itens precisam de atenção",
+      "demoState": {
+        "label": "Estado da demo",
+        "title": "Estado da demo — somente no build de demonstração",
+        "connectivity": "Conectividade do controlador",
+        "connected": "Conectado",
+        "unreachable": "Controlador inacessível",
+        "footer": "Simula o caminho offline (banner, dados em cache, alterações desativadas). Controle exclusivo do build de demonstração."
+      },
+      "shortcutsHint": "Pressione {key} para ver os atalhos · {nav} e depois uma tecla para navegar",
+      "nav": {
+        "dashboard": "Painel",
+        "workloads": "Workloads",
+        "containers": "Contêineres",
+        "resources": "Recursos",
+        "nodes": "Nós",
+        "maintenance": "Manutenção",
+        "activity": "Atividade",
+        "settings": "Configurações"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "O agente em {subject} está offline. Algumas ações não estão disponíveis.",
+      "agentMultiOffline": "{subject} estão offline. Algumas ações não estão disponíveis.",
+      "agentSingleDegraded": "O agente em {subject} não consegue acessar o daemon Docker local. As ações locais do nó não estão disponíveis.",
+      "agentMultiDegraded": "{subject} não conseguem acessar o daemon Docker local. As ações locais dos nós não estão disponíveis.",
+      "lastContact": "Último contato: {time}.",
+      "viewNode": "Ver nó",
+      "viewAgent": "Ver agente",
+      "connectionLost": "Conexão com o controlador perdida. Reconectando…",
+      "connectionLostDetail": "exibindo dados em cache · ações de alteração desativadas",
+      "agentCount": "{count} agente | {count} agentes",
+      "lastContactUnknown": "desconhecido"
+    },
+    "commandPalette": {
+      "ariaLabel": "Paleta de comandos",
+      "searchPlaceholder": "Busque workloads, nós, recursos · ou digite um comando…",
+      "searchAriaLabel": "Buscar comandos",
+      "close": "Fechar a paleta de comandos",
+      "destructiveNote": "Os comandos destrutivos abrem uma confirmação — eles nunca são executados com Enter.",
+      "noMatches": "Nenhum resultado para “{query}”",
+      "confirm": "confirmar",
+      "confirmBadge": "Abre uma confirmação antes de executar",
+      "group": {
+        "goto": "Ir para",
+        "workloads": "Workloads",
+        "containers": "Contêineres",
+        "nodes": "Nós",
+        "resources": "Recursos",
+        "actions": "Ações",
+        "events": "Eventos recentes",
+        "maintenance": "Manutenção"
+      },
+      "goto": {
+        "dashboard": "Ir para Painel",
+        "workloads": "Ir para Workloads",
+        "containers": "Ir para Contêineres",
+        "nodes": "Ir para Nós",
+        "resources": "Ir para Recursos",
+        "maintenance": "Ir para Manutenção",
+        "activity": "Ir para Atividade",
+        "settings": "Ir para Configurações"
+      },
+      "view": {
+        "attention": "Mostrar workloads que precisam de atenção",
+        "attentionKeywords": "falha falhando falhou serviços workloads não íntegro rollback revertendo failed failing unhealthy",
+        "updates": "Mostrar workloads com atualizações disponíveis",
+        "updatesKeywords": "atualização disponível desatualizado serviços digest atualizar update outdated refresh",
+        "problems": "Mostrar problemas",
+        "problemsKeywords": "degradado réplicas faltando não íntegro reiniciando offline problemas painel degraded unhealthy restarting issues dashboard"
+      },
+      "maintenanceJob": {
+        "runNow": "Executar {name} agora",
+        "dryRun": "Simular {name}",
+        "refreshOpportunity": "Atualizar digest — {name}",
+        "checkAllImages": "Verificar imagens novamente (todas)",
+        "allAgentsOffline": "Todos os agentes estão offline — ação indisponível"
+      },
+      "action": {
+        "restart": "Reiniciar {name}",
+        "remove": "Remover {name}",
+        "stop": "Parar {name}",
+        "logs": "Logs — {name}",
+        "inspect": "Inspecionar — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Prévia do prune de {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agente offline — ação indisponível",
+        "controllerUnreachable": "Controlador inacessível — ações indisponíveis",
+        "notRunning": "O contêiner não está em execução",
+        "alreadyStopped": "Já está parado",
+        "updateInFlight": "Atualização em andamento — aguarde a conclusão",
+        "updatePaused": "Atualização pausada — retome ou reverta o serviço antes de reiniciar",
+        "rollbackPaused": "Rollback pausado — resolva-o antes de reiniciar",
+        "noRunningTask": "Nenhuma tarefa em execução para anexar"
+      },
+      "footer": {
+        "navigate": "navegar",
+        "select": "selecionar"
+      },
+      "hint": {
+        "network": "rede · {driver}",
+        "volume": "volume · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "imagem",
+        "imageState": {
+          "current": "atual",
+          "update-available": "atualização disponível",
+          "major-available": "versão major disponível",
+          "pinned": "fixada",
+          "semver-pinned": "versão fixada",
+          "monitor": "monitoramento",
+          "auth-failed": "falha de autenticação",
+          "forbidden": "proibido",
+          "registry-error": "erro do registry",
+          "manifest-mismatch": "manifesto divergente",
+          "no-credential": "sem credencial",
+          "unknown": "desconhecido",
+          "local-image": "imagem local"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Atalhos de teclado",
+      "ariaLabel": "Atalhos de teclado",
+      "closeAriaLabel": "Fechar a janela de atalhos",
+      "description": {
+        "dashboard": "Ir para Painel",
+        "workloads": "Ir para Workloads",
+        "containers": "Ir para Contêineres",
+        "nodes": "Ir para Nós",
+        "resources": "Ir para Recursos",
+        "maintenance": "Ir para Manutenção",
+        "activity": "Ir para Atividade",
+        "settings": "Ir para Configurações",
+        "toggleSidebar": "Alternar a barra lateral",
+        "openCommandPalette": "Abrir a paleta de comandos",
+        "showOverlay": "Mostrar esta janela",
+        "focusSearch": "Focar a busca",
+        "nextRow": "Próxima linha",
+        "prevRow": "Linha anterior",
+        "openRow": "Abrir a linha em foco",
+        "expandRow": "Expandir a linha em foco",
+        "clearFocus": "Sair da linha em foco",
+        "toggleFullScreen": "Expandir o painel para tela cheia",
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "inspect": "Inspecionar",
+        "restart": "Reiniciar",
+        "refreshDigest": "Atualizar digest",
+        "remove": "Remover"
+      },
+      "group": {
+        "navigation": "Navegação",
+        "search": "Busca",
+        "list": "Lista",
+        "pane": "Painel de execução",
+        "actions": "Ações no item em foco: {entity}"
+      },
+      "entity": {
+        "workload": "workload",
+        "container": "contêiner",
+        "node": "nó",
+        "resource": "recurso"
+      }
+    },
+    "notFound": {
+      "heading": "Página não encontrada",
+      "body": "A página que você procura não existe ou foi movida.",
+      "cta": "Voltar ao Painel"
+    }
+  }
+}

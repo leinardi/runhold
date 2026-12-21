@@ -49,8 +49,8 @@
         "danger": "crítico",
         "dangerTitle": "Por encima del umbral crítico de espacio en disco"
       },
-      "services": "servicios",
-      "containers": "contenedores",
+      "services": "servicio | servicios",
+      "containers": "contenedor | contenedores",
       "vcpu": "vCPU",
       "ram": "RAM",
       "action": {

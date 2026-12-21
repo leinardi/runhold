@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Containrar",
+      "sub": "Körtidsinstanserna bakom workloads · för problem på instansnivå",
+      "filterAriaLabel": "Filtrera containrar",
+      "filtersSheetTitle": "Filtrera containrar efter status",
+      "searchPlaceholder": "Filtrera efter container, workload, nod, avbildning…",
+      "listAriaLabel": "Containrar",
+      "filter": {
+        "all": "Alla",
+        "running": "Körs",
+        "notRunning": "Körs inte"
+      },
+      "error": "Det gick inte att läsa in containrarna.",
+      "empty": {
+        "noMatch": {
+          "heading": "Inga containrar matchar de här filtren.",
+          "cta": "Rensa filter"
+        },
+        "none": {
+          "heading": "Inga containrar ännu.",
+          "body": "Containrar visas här när en agent rapporterar dem från sin nod."
+        }
+      },
+      "stateAxisAriaLabel": "Containerstatus",
+      "nodeFacet": "Nod",
+      "nodeFacetAll": "Alla noder",
+      "sort": {
+        "ariaLabel": "Sortera containrar",
+        "attention": "Behöver åtgärd först",
+        "name": "Namn A–Ö",
+        "workload": "Workload",
+        "node": "Nod",
+        "restarts": "Flest omstarter först",
+        "newest": "Nyast först"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Öppna detaljer för container {name}",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "action": {
+        "logs": "Loggar",
+        "terminal": "Terminal",
+        "restart": "Starta om",
+        "inspect": "Inspektera"
+      },
+      "actionReason": {
+        "notRunning": "Containern körs inte",
+        "paused": "Containern är pausad",
+        "agentOffline": "Agent offline — åtgärden är inte tillgänglig",
+        "controllerUnreachable": "Controllern kan inte nås — åtgärder är inte tillgängliga",
+        "actionPending": "Åtgärd väntar"
+      }
+    },
+    "detail": {
+      "back": "Containrar",
+      "actionsAriaLabel": "Åtgärder för {name}",
+      "noActivity": "Inga container- eller taskhändelser eller Runhold-åtgärder har registrerats för den här instansen ännu.",
+      "sections": {
+        "identity": "Identitet",
+        "ownership": "Tillhörighet / källa",
+        "node": "Nodkontext",
+        "runtime": "Körningsstatus",
+        "timing": "Tider",
+        "healthcheck": "Hälsokontroller",
+        "image": "Avbildning",
+        "network": "Nätverk",
+        "storage": "Lagring",
+        "process": "Process",
+        "limits": "Resursgränser",
+        "logs": "Loggstöd",
+        "siblings": "Syskoninstanser",
+        "metadata": "Metadata",
+        "activity": "Senaste aktivitet"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Container som hanteras av Swarm.",
+          "body": "Att starta om, stoppa eller ta bort en enskild task är oftast inte rätt åtgärd. En omstart sker på plats och tjänsten stäms inte av; Swarm återskapar en task som stoppas eller tas bort. Välj hellre åtgärden på tjänstnivå i den överordnade workloaden."
+        },
+        "compose": {
+          "title": "Container som hanteras av Compose.",
+          "body": "Att starta om, stoppa eller ta bort direkt går bra, men Compose eller din IaC kan återskapa containern vid nästa tillämpning. Din deklarerade definition ändras inte."
+        },
+        "standalone": {
+          "title": "Fristående container.",
+          "body": "Inga metadata om tillhörighet till Swarm eller Compose — åtgärder gäller direkt för den här containern och inget återställer den."
+        }
+      },
+      "fields": {
+        "status": "Status",
+        "health": "Hälsa",
+        "name": "Namn",
+        "shortId": "Kort ID",
+        "fullId": "Fullständigt ID",
+        "reference": "Referens",
+        "imageId": "Avbildnings-ID",
+        "platform": "Plattform",
+        "repoDigests": "Repo-digests",
+        "digestDrift": "Containerns digest skiljer sig från tjänstens deklarerade digest — en uppdatering av workloaden kan pågå.",
+        "node": "Nod",
+        "agent": "Agent",
+        "lastContact": "Senaste kontakt",
+        "engine": "Docker Engine",
+        "owner": "Ägare",
+        "parentWorkload": "Överordnad workload",
+        "taskId": "Task-ID",
+        "slot": "Plats",
+        "composeProject": "Compose-projekt",
+        "composeService": "Compose-tjänst",
+        "restartCount": "Antal omstarter",
+        "desiredState": "Önskad status",
+        "exitCode": "Slutkod",
+        "taskError": "Taskfel",
+        "error": "Fel",
+        "oomKilled": "Stoppad av OOM",
+        "oomKilledYes": "Ja",
+        "cpuPct": "CPU",
+        "memUsage": "Minne",
+        "created": "Skapad",
+        "started": "Startad",
+        "finished": "Avslutad",
+        "uptime": "Drifttid",
+        "entrypoint": "Entrypoint",
+        "command": "Kommando",
+        "workdir": "Arbetskatalog",
+        "cpuLimit": "CPU-gräns",
+        "memLimit": "Minnesgräns",
+        "cpuReservation": "CPU-reservation",
+        "memReservation": "Minnesreservation",
+        "labels": "Etiketter",
+        "envVars": "Miljövariabler",
+        "envRedacted": "· dolda värden"
+      },
+      "ownerLabel": {
+        "swarm": "Swarm-task",
+        "compose": "Compose-container",
+        "standalone": "Fristående container"
+      },
+      "action": {
+        "logs": "Loggar",
+        "terminal": "Terminal",
+        "restart": "Starta om",
+        "stop": "Stoppa",
+        "inspect": "Inspektera",
+        "remove": "Ta bort",
+        "moreActions": "Fler åtgärder för {name}",
+        "copyId": "Kopiera container-ID",
+        "openWorkload": "Öppna överordnad workload",
+        "openNamedWorkload": "Öppna {name}",
+        "openNode": "Öppna nod"
+      },
+      "actionReason": {
+        "notRunning": "Containern körs inte",
+        "paused": "Containern är pausad",
+        "alreadyStopped": "Redan stoppad",
+        "agentOffline": "Agent offline — åtgärden är inte tillgänglig",
+        "controllerUnreachable": "Controllern kan inte nås — åtgärder är inte tillgängliga"
+      },
+      "healthcheck": {
+        "show": "Visa de senaste kontrollerna",
+        "hide": "Dölj kontrollerna",
+        "loading": "Läser kontrollerna från noden",
+        "error": "Det gick inte att läsa kontrollerna från noden.",
+        "empty": "Ingen kontroll har körts ännu.",
+        "exitCode": "slutkod {code}",
+        "truncated": "Endast början av utdata visas."
+      },
+      "stats": {
+        "unavailable": "CPU och minne kunde inte mätas för den här containern.",
+        "accounting": {
+          "cgroup_driver_none": "Siffrorna kan gälla hela motorn i stället för den här containern: motorn rapporterar ingen cgroup-drivrutin (rootless utan systemd), så mätningen per container kan inte bekräftas.",
+          "cgroup_driver_unknown": "Siffrorna kan gälla hela motorn i stället för den här containern: motorn rapporterar en cgroup-drivrutin som Runhold inte känner igen, så mätningen per container kan inte bekräftas.",
+          "engine_info_failed": "Siffrorna kan gälla hela motorn i stället för den här containern: agenten kunde inte läsa motorns cgroup-drivrutin, så mätningen per container kan inte bekräftas.",
+          "agent_unchecked": "Siffrorna kan gälla hela motorn i stället för den här containern: nodens agent är äldre än kontrollen av mätning per container. Uppgradera agenten för att bekräfta dem."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Nod {node} kan inte nås. Statusen som visas kan vara inaktuell."
+        },
+        "agentDegraded": {
+          "title": "Nedsatt agent",
+          "body": "Agenten på nod {node} rapporterar fel."
+        },
+        "failed": {
+          "title": "Containern misslyckades",
+          "body": "Slutkod {code}.",
+          "bodyFinished": "Slutkod {code} · avslutad {time}."
+        },
+        "oomKilled": {
+          "title": "Stoppad: slut på minne",
+          "body": "Kärnan stoppade containerns senaste körning för att den överskred minnesgränsen."
+        },
+        "startFailed": {
+          "title": "Containern kunde inte starta",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Containern är stoppad",
+          "body": "Den avslutades med slutkod {code}, så som en container avslutas när den stoppas avsiktligt. Inte ett fel.",
+          "bodyFinished": "Slutkod {code} · avslutad {time}. En container avslutas så här när den stoppas avsiktligt; inte ett fel."
+        },
+        "replaced": {
+          "title": "Tasken är ersatt",
+          "body": "Swarm stängde ned tasken för att köra en nyare i dess ställe. Inte ett fel."
+        },
+        "starting": {
+          "title": "Containern startar",
+          "body": "Containern håller på att starta."
+        },
+        "notStarted": {
+          "title": "Containern är skapad — inte startad ännu",
+          "body": "Den har aldrig körts. Loggar, hälsa och terminal blir tillgängliga när den har startats."
+        },
+        "unhealthy": {
+          "title": "Containern är inte frisk",
+          "body": "Hälsokontrollen misslyckas. Öppna Hälsokontroller för att läsa de senaste kontrollernas utdata, eller Loggar för att se vad containern säger."
+        },
+        "desiredMismatch": {
+          "title": "Avviker från önskad status",
+          "body": "Aktuell status är {current}, önskad är {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Loggdrivrutinen stöds inte",
+          "body": "Drivrutinen ”{driver}” stöder inte strömning."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Containern hittades inte",
+          "body": "Den här containern finns inte längre. Den kan ha tagits bort eller ersatts av en ny."
+        },
+        "failed": {
+          "heading": "Det gick inte att läsa in containern",
+          "body": "Controllern returnerade inte den här containern just nu. Den kan fortfarande finnas; försök igen om en stund."
+        },
+        "cta": "Tillbaka till Containrar"
+      },
+      "cores": "{n} kärnor"
+    },
+    "dialog": {
+      "restart": {
+        "title": "Starta om {name}?",
+        "bodySwarm": "Startar om containern på plats. Swarm behåller tasken, och tjänsten {service} varken stäms av eller driftsätts på nytt.",
+        "bodyCompose": "Containern startas om direkt. Compose eller din IaC kan återskapa den senare, men den deklarerade definitionen ändras inte.",
+        "bodyStandalone": "Containern startas om direkt. Inget återställer den — den är fristående.",
+        "noteLead": "Oftast inte rätt åtgärd.",
+        "note": "Starta om tjänsten {service} i stället — den startar om alla tasks i ordning.",
+        "confirm": "Starta om containern"
+      },
+      "stop": {
+        "title": "Stoppa {name}?",
+        "bodySwarm": "Om du stoppar en task i {service} stoppas bara den här containern.",
+        "body": "Om du stoppar {name} stoppas containern.",
+        "willHappenSwarm": "Tasken stoppas och sedan återskapar Swarm den för att tjänsten ska ha önskat antal repliker.",
+        "willHappenCompose": "Containern stoppas. Compose eller din IaC kan återskapa den vid nästa tillämpning.",
+        "willHappenStandalone": "Containern stoppas. Den tas inte bort och kan startas igen.",
+        "noteLead": "Avrådes.",
+        "note": "Swarm återskapar tasken direkt för att {service} ska ha önskat antal repliker. Skala eller stoppa tjänsten i stället.",
+        "confirm": "Stoppa"
+      },
+      "remove": {
+        "title": "Ta bort {name}?",
+        "bodySwarm": "Om du tar bort {name} raderas den här taskens container.",
+        "body": "Om du tar bort {name} raderas containern.",
+        "willHappenSwarm": "Swarm stämmer av tjänsten direkt och återskapar den här tasken.",
+        "willHappenCompose": "Containern tas bort. Compose eller din IaC kan återskapa den vid nästa tillämpning.",
+        "willHappenStandalone": "Containern tas bort. Inget återställer en fristående container.",
+        "noteLead": "Sällan till nytta.",
+        "note": "Swarm återskapar tasken direkt. Ta bort tjänsten på workloadens detaljsida om du vill stoppa den för gott.",
+        "confirm": "Ta bort"
+      },
+      "usedBy": "{workload} · nod {node}",
+      "usedByNode": "nod {node}",
+      "lastSeenRunning": "körs nu",
+      "lastSeenPaused": "pausad nu",
+      "lastSeenStarted": "senast startad {relative}"
+    }
+  }
+}

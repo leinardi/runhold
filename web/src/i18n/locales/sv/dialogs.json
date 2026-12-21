@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Avbryt",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Raderar oanvända körtidsobjekt på målnoderna enligt jobbets policy — permanent för det som listas",
+          "neverTouches": "Containrar som körs, namngivna volymer (om de inte är aktiverade) och taggade avbildningar rörs aldrig",
+          "auditRecorded": "En granskningspost registreras med resultat per nod"
+        }
+      },
+      "scope": {
+        "cluster": "Gäller klustret: resursen tas bort för alla noder i Swarm.",
+        "node": "Gäller noden: resursen tas bort endast på {node}. Andra noder kan ha en annan resurs med samma namn.",
+        "thisNode": "den här noden"
+      },
+      "removal": {
+        "overrideLabel": "Åsidosätt skyddsetiketten",
+        "overrideDescription": "Tar bort en resurs som ägaren har markerat som skyddad. Registreras som granskningshändelsen prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Används av",
+        "protectedLabels": "Skyddsetiketter",
+        "policy": "Uppdateringspolicy",
+        "lastSeen": "Senast använd",
+        "willHappen": "Detta händer",
+        "blocked": "Blockerad?",
+        "overrideDetail": "Endast administratör · registreras i granskningsloggen"
+      },
+      "verdict": {
+        "ok": "Nej — tillåten med bekräftelse",
+        "blocked": "Ja — {reason}",
+        "overridden": "Åsidosatt för den här åtgärden — tillåten med bekräftelse"
+      },
+      "hint": {
+        "override": "Blockerad — en administratör kan åsidosätta ovan.",
+        "resolve": "Blockerad — åtgärda orsaken ovan för att fortsätta."
+      },
+      "scopeLine": {
+        "runtime": "Körtidsåtgärd — Runhold ändrar varken dina Compose-filer eller din IaC.",
+        "swarm": "Körtidsåtgärd — Runhold ändrar varken dina tjänstdefinitioner, stackfiler eller din IaC.",
+        "runhold": "Ändring i Runhold — dina Compose-filer, din IaC och dina körande workloads rörs inte.",
+        "standalone": "Körtidsåtgärd — inget deklarerar en fristående container, så det finns ingen IaC för Runhold att ändra."
+      },
+      "protect": {
+        "reason": "skyddad av etiketten runhold.prune.protect",
+        "remedy": "Ta bort etiketten i din driftsättningsdefinition för att tillåta borttagning."
+      }
+    },
+    "digestRefresh": {
+      "running": "Körs",
+      "resolved": "Upplöst",
+      "reference": "referens",
+      "unchanged": "— oförändrad",
+      "resolvedAtExecution": "Den senaste måldigesten löses upp från registryt vid körningen.",
+      "atExecution": "vid körning",
+      "taskCount": "{count} task | {count} tasks",
+      "taskCountOnNodes": "{count} task på {nodes} | {count} tasks på {nodes}",
+      "willHappen": "Runhold tillämpar den upplösta digesten och gör en rullande omstart av {count} task. | Runhold tillämpar den upplösta digesten och gör en rullande omstart av {count} tasks.",
+      "forceWillHappen": "Runhold löser upp den senaste digesten och gör en rullande omstart av {count}/{count} task, och åsidosätter policyn endast för den här körningen. | Runhold löser upp den senaste digesten och gör en rullande omstart av {count}/{count} tasks, och åsidosätter policyn endast för den här körningen.",
+      "policy": {
+        "pinned": "låst tagg",
+        "monitor": "endast övervakning",
+        "disabled": "uppdatera inte automatiskt"
+      },
+      "forceNoteLead": "Endast den här körningen:",
+      "forceNote": "den gällande policyn ändras inte — nästa schemalagda kontroll fungerar precis som förut."
+    },
+    "composeRefresh": {
+      "title": "Uppdatera digest för {name}?",
+      "description": "Runhold kör den låsta Compose-pluginen på noden som äger projektet och löser upp samma avbildningstagg på nytt mot dess registry. Dina Compose-filer redigeras inte.",
+      "project": "Projekt",
+      "instancesLabel": "Instanser",
+      "instances": "{count} instans körs | {count} instanser körs",
+      "instancesOnNodes": "{count} instans körs på {nodes} | {count} instanser körs på {nodes}",
+      "image": "Avbildning",
+      "willHappen": "Compose hämtar taggen på nytt och återskapar tjänsten med {count} instans. Beroenden och byggen är avstängda, så bara den upplösta digesten ändras. | Compose hämtar taggen på nytt och återskapar tjänsten med {count} instanser. Beroenden och byggen är avstängda, så bara den upplösta digesten ändras.",
+      "commandLabel": "Kommando som noden kör",
+      "confirm": "Uppdatera digest"
+    }
+  }
+}

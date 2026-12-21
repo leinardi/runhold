@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Kopiera",
+    "copyWhat": "Kopiera {what}",
+    "copied": "Kopierat: {what}",
+    "ports": {
+      "published": "Publicerad",
+      "exposed": "Exponerade portar",
+      "bindings": "Publicerade bindningar",
+      "target": "Mål",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Nätverk",
+      "name": "Nätverk",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Typ",
+      "source": "Källa",
+      "dest": "Mål",
+      "mode": "Läge",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Loggdrivrutin",
+      "available": "Loggläsning via Docker-API",
+      "yes": "Stöds",
+      "no": "Stöds inte av den här drivrutinen",
+      "open": "Öppna loggar",
+      "unsupportedNote": "Drivrutinen {driver} gör inte containerns loggar tillgängliga via Docker-API:et. Äldre rader kan ha roterats eller skickats någon annanstans — byt drivrutin i din IaC för att läsa loggar här. Detta är inte ett fel i Runhold."
+    },
+    "siblings": {
+      "current": "den här instansen",
+      "taskOnly": "task",
+      "empty": "Det här är workloadens enda instans."
+    },
+    "empty": {
+      "noPorts": "Inga publicerade portar.",
+      "noNetworks": "Inga nätverk.",
+      "noMounts": "Inga monteringar.",
+      "noItems": "Inga.",
+      "noLabels": "Inga etiketter.",
+      "noEnv": "Inga miljövariabler."
+    },
+    "overflow": "+{n} till | +{n} till",
+    "activity": {
+      "lastAction": "Senaste åtgärd",
+      "noneRecorded": "Inga Runhold-åtgärder registrerade."
+    },
+    "actions": {
+      "more": "Fler åtgärder"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}
