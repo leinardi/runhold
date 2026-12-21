@@ -19,7 +19,8 @@
 
 import { describe, it, expect } from 'vitest'
 
-import { overlayRelease } from '@/demo/adapter/mappers'
+import { overlayRelease, toService } from '@/demo/adapter/mappers'
+import { DL } from '@/demo/dataset'
 import type { DLRelease } from '@/demo/dataset'
 
 const newerMajor = { status: 'major-available', runningTag: '16.2', latestMajor: '17.0', candidates: [], policySource: 'default' } as DLRelease
@@ -43,5 +44,15 @@ describe('overlayRelease', () => {
     expect(overlayRelease(null, newerMajor, 'updating')).toBeNull()
     expect(overlayRelease('current', { ...newerMajor, status: 'minor-available' }, 'current')).toBe('current')
     expect(overlayRelease('current', undefined, 'current')).toBe('current')
+  })
+})
+
+// The fixtures write a rollout that has not ended as "—"; the API sends null, which the console
+// renders as the dash, and the dash itself would read as "Invalid Date".
+describe('toService', () => {
+  it('hands on an unfinished rollout window the way the API does', () => {
+    const open = DL.workloads.filter((w) => w.forensics?.lastEnd === '—')
+    expect(open.length).toBeGreaterThan(0)
+    for (const w of open) expect(toService(w).forensics?.lastEnd).toBeNull()
   })
 })
