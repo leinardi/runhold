@@ -2,7 +2,7 @@
   "containers": {
     "page": {
       "heading": "Containrar",
-      "sub": "Instanserna som körs bakom workloads · för problem på instansnivå",
+      "sub": "Körtidsinstanserna bakom workloads · för problem på instansnivå",
       "filterAriaLabel": "Filtrera containrar",
       "filtersSheetTitle": "Filtrera containrar efter status",
       "searchPlaceholder": "Filtrera efter container, workload, nod, avbildning…",

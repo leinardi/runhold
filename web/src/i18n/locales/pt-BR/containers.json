@@ -2,7 +2,7 @@
   "containers": {
     "page": {
       "heading": "Contêineres",
-      "sub": "As instâncias em execução por trás dos workloads · para problemas no nível da instância",
+      "sub": "As instâncias do ambiente de execução por trás dos workloads · para problemas no nível da instância",
       "filterAriaLabel": "Filtrar contêineres",
       "filtersSheetTitle": "Filtrar contêineres por estado",
       "searchPlaceholder": "Filtrar por contêiner, workload, nó, imagem…",

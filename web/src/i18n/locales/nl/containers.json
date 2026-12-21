@@ -2,7 +2,7 @@
   "containers": {
     "page": {
       "heading": "Containers",
-      "sub": "De draaiende instanties achter de workloads · voor problemen op instantieniveau",
+      "sub": "De runtime-instanties achter de workloads · voor problemen op instantieniveau",
       "filterAriaLabel": "Containers filteren",
       "filtersSheetTitle": "Containers filteren op status",
       "searchPlaceholder": "Filteren op container, workload, node, image…",
