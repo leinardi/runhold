@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock, X } from '@lucide/vue'
 import { formatTime, normalizeTime, parseTime, type TimeValue } from '@/lib/pickers'
@@ -57,6 +57,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: TimeValue | null]
   change: [value: TimeValue | null, formatted: string]
+  /** Whether the field shows typed text it refused, which the value does not reflect. */
+  invalid: [value: boolean]
 }>()
 
 const { t, locale } = useI18n()
@@ -91,6 +93,7 @@ const { text, parseError, show, parseTyped } = useParsedInput({
   onEmpty: () => commit(null),
   onParsed: (parsed) => commit({ h: parsed.h, m: parsed.m, s: props.showSeconds ? parsed.s ?? 0 : 0 }),
 })
+watch(parseError, (value) => emit('invalid', value))
 
 const { returnFocus } = usePickerPopover({
   open,

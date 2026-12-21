@@ -58,7 +58,11 @@ export function useParsedInput<T, P>(options: ParsedInputOptions<T, P>) {
     text.value = shownText
   }
 
-  watch(options.source, display, { immediate: true })
+  // A new value from outside replaces the text, so an error about the text it replaced goes too.
+  watch(options.source, (value) => {
+    parseError.value = false
+    display(value)
+  }, { immediate: true })
 
   // Synchronous, so a language change right after a keystroke still finds which one it was typed in.
   watch(text, (value) => {

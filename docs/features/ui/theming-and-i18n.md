@@ -122,6 +122,9 @@ back exactly that. It also reads:
 - numbers alone, only in the order of the language: month first in English, day first in Italian,
   year first in Chinese and Swedish. Another order is refused, not guessed at.
 
+A refused entry stays on screen with its error. While a range picker's field shows one, Apply is
+off, so the range applied is always the one the fields show.
+
 The calendar's month and weekday names follow the language too. The value a picker hands on is the
 same in every language.
 

@@ -118,6 +118,14 @@ function latestDate(): Date | null {
   return new Date()
 }
 const validation = computed(() => validateRange(draft.value))
+// A field that refused its typed text still shows it while the draft keeps the value before it, so
+// Apply waits until the operator fixes or clears the text: the range applied is the one on screen.
+const refusedFields = ref<Record<string, boolean>>({})
+const canApply = computed(() => validation.value.ok && !Object.values(refusedFields.value).some(Boolean))
+
+function setRefused(field: string, refused: boolean) {
+  refusedFields.value = { ...refusedFields.value, [field]: refused }
+}
 // fallow-ignore-next-line complexity
 const triggerLabel = computed(() => {
   if (committedPreset.value) {
@@ -156,6 +164,7 @@ function openPicker() {
   const preset = committedPreset.value ? resolvedPresets.value.find((item) => item.key === committedPreset.value) : undefined
   draft.value = preset?.getRange() ?? committed.value ?? { from: null, to: null }
   activePreset.value = committedPreset.value
+  refusedFields.value = {}
   touched.value = false
   open.value = true
   void nextTick(placePopover)
@@ -175,7 +184,7 @@ function cancel() {
 function commit(value = draft.value, presetKey = activePreset.value) {
   const checked = validateRange(value)
   touched.value = true
-  if (!checked.ok) return
+  if (!checked.ok || !canApply.value) return
   committed.value = { from: value.from, to: value.to }
   committedPreset.value = presetKey
   emit('update:modelValue', committed.value)
@@ -336,6 +345,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                     :clearable="false"
                     :placeholder="t('pickers.range.startDate')"
                     @update:model-value="setFromDate"
+                    @invalid="setRefused('fromDate', $event)"
                   />
                   <TimePicker
                     v-if="mode === 'datetime'"
@@ -344,6 +354,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                     :clearable="false"
                     :placeholder="t('pickers.range.startTime')"
                     @update:model-value="setFromTime"
+                    @invalid="setRefused('fromTime', $event)"
                   />
                 </div>
               </div>
@@ -358,6 +369,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                     :clearable="false"
                     :placeholder="t('pickers.range.endDate')"
                     @update:model-value="setToDate"
+                    @invalid="setRefused('toDate', $event)"
                   />
                   <TimePicker
                     v-if="mode === 'datetime'"
@@ -366,6 +378,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                     :clearable="false"
                     :placeholder="t('pickers.range.endTime')"
                     @update:model-value="setToTime"
+                    @invalid="setRefused('toTime', $event)"
                   />
                 </div>
               </div>
@@ -415,7 +428,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
                 <button
                   class="btn primary sm"
                   type="button"
-                  :disabled="!validation.ok"
+                  :disabled="!canApply"
                   @click="commit()"
                 >
                   {{ t('pickers.range.apply') }}

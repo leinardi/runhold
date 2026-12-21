@@ -73,6 +73,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: Date | null]
   change: [value: Date | null, formatted: string]
+  /** Whether the field shows typed text it refused, which the value does not reflect. */
+  invalid: [value: boolean]
 }>()
 
 const { t, locale } = useI18n()
@@ -102,6 +104,7 @@ const { text, parseError, show, parseTyped } = useParsedInput({
   onEmpty: () => commit(null),
   onParsed: (parsed) => choose(parsed),
 })
+watch(parseError, (value) => emit('invalid', value))
 
 // A press outside closes the popover; the inline calendar has none to close.
 const { returnFocus } = usePickerPopover({

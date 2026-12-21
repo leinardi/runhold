@@ -105,4 +105,37 @@ describe('RangePicker', () => {
     expect(wrapper.emitted('change')).toBeUndefined()
     wrapper.unmount()
   })
+
+  // The draft keeps the old start while the field shows the refused text, so applying would restart
+  // the stream with dates the operator no longer sees.
+  it('refuses Apply while a field shows a date it could not read', async () => {
+    const wrapper = mountWithI18n(RangePicker, {
+      props: {
+        modelValue: { from: new Date(MOUNTED_AT.getTime() - 60 * 60_000), to: MOUNTED_AT },
+      },
+      attach: true,
+    })
+    await wrapper.get('.dl-range-trigger').trigger('click')
+    const start = document.body.querySelector<HTMLInputElement>('.dl-range-row input')
+    if (!start) throw new Error('no start field')
+    expect(button('Apply').disabled).toBe(false)
+
+    start.value = 'not a date'
+    start.dispatchEvent(new Event('input'))
+    start.dispatchEvent(new Event('blur'))
+    await flushPromises()
+
+    expect(button('Apply').disabled).toBe(true)
+    button('Apply').click()
+    await flushPromises()
+    expect(wrapper.emitted('change')).toBeUndefined()
+
+    start.value = 'Dec 1, 2026'
+    start.dispatchEvent(new Event('input'))
+    start.dispatchEvent(new Event('blur'))
+    await flushPromises()
+
+    expect(button('Apply').disabled).toBe(false)
+    wrapper.unmount()
+  })
 })
