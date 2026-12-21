@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "von",
+    "utc": "UTC",
+    "yes": "Ja",
+    "no": "Nein",
+    "running": "Läuft…",
+    "done": "Fertig",
+    "loading": "Wird geladen…",
+    "close": "Schließen",
+    "adminRequired": "Admin-Rolle erforderlich",
+    "roleRefused": "Admin-Rolle erforderlich: Deine Rolle darf diese Änderung nicht vornehmen.",
+    "action": {
+      "viewInActivity": "In Aktivität anzeigen",
+      "clearSearch": "Suche leeren"
+    },
+    "field": {
+      "image": "Image",
+      "update": "Update",
+      "node": "Node",
+      "nodes": "Node | Nodes",
+      "uptime": "Laufzeit",
+      "agents": "Agents"
+    },
+    "filters": {
+      "trigger": "Filter",
+      "triggerActive": "Filter ({count})",
+      "done": "Fertig",
+      "clear": "Filter zurücksetzen"
+    },
+    "sort": {
+      "label": "Sortieren"
+    },
+    "ahead": {
+      "minutes": "in {n} min",
+      "hours": "in {n} h",
+      "days": "in {n} d"
+    },
+    "ago": {
+      "now": "jetzt",
+      "seconds": "vor {n} s",
+      "minutes": "vor {n} min",
+      "hours": "vor {n} h",
+      "days": "vor {n} d"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "die Zugangsdaten dieses Agents wurden bereits widerrufen",
+      "agentTooOld": "der Agent des Services ist älter als die fixierte Digest-Aktualisierung; führe ein Upgrade des Agents durch",
+      "agentUnavailable": "Agent nicht verbunden",
+      "digestOnlyPinned": "das Image ist auf einen Digest ohne veränderlichen Tag fixiert; für eine erzwungene Aktualisierung gibt es kein Ziel",
+      "inUse": "die Ressource wird noch verwendet; entferne oder trenne zuerst ihre Verwender",
+      "jobLocked": "ein kollidierender Wartungsjob läuft bereits",
+      "noDispatcher": "dieser Controller kann keine Aktionen senden",
+      "noPruneJob": "es ist kein Prune-Job konfiguriert, daher gibt es keine Prune-Richtlinie zum Anwenden",
+      "noRemoteDigest": "Registry nicht erreichbar; der Remote-Digest kann nicht aufgelöst werden – verwende Neu starten, wenn nur ein Neustart nötig ist",
+      "platformUnknown": "die Engine hat für diesen Workload keine eindeutige Plattform und Registry gemeldet, daher lässt sich die zugrunde liegende Image-Prüfung nicht dem zuordnen, was läuft",
+      "sessionEnding": "die Terminalsitzung wird bereits beendet",
+      "terminalDisabled": "Terminalsitzungen sind deaktiviert",
+      "tooManyStreams": "zu viele Log-Streams dieses Agents sind offen; schließe einen und versuche es erneut",
+      "tooManyTickets": "zu viele nicht eingelöste Tickets; versuche es erneut, sobald die ausstehenden abgelaufen sind"
+    }
+  }
+}

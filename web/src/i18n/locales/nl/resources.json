@@ -1,0 +1,237 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Resources",
+      "sub": "Netwerken, volumes, configs, secrets en images · observatie en acties samen",
+      "filterAriaLabel": "Filter {tab}",
+      "searchPlaceholder": "Filter {tab} op naam…",
+      "tabsAriaLabel": "Resourcetypen",
+      "tabs": {
+        "networks": "Netwerken",
+        "volumes": "Volumes",
+        "configs": "Configs",
+        "secrets": "Secrets",
+        "images": "Images"
+      }
+    },
+    "table": {
+      "networks": {
+        "name": "Naam",
+        "driver": "Driver",
+        "scope": "Bereik",
+        "attachable": "Koppelbaar",
+        "internal": "Intern",
+        "usedBy": "Gebruikt door",
+        "safeToRemove": "Veilig te verwijderen?",
+        "actions": "Acties"
+      },
+      "volumes": {
+        "name": "Naam",
+        "driver": "Driver",
+        "mountpoint": "Mountpoint",
+        "usedBy": "Gebruikt door",
+        "lastSeenUsed": "Laatst in gebruik gezien",
+        "protected": "Beschermd?",
+        "reclaimCandidate": "Vrij te maken?",
+        "protectedYes": "Beschermd",
+        "reclaimCandidateYes": "kandidaat",
+        "actions": "Acties"
+      },
+      "configs": {
+        "name": "Naam",
+        "created": "Aangemaakt",
+        "usedBy": "Gebruikt door services",
+        "labels": "Labels",
+        "safeToRemove": "Veilig te verwijderen?",
+        "actions": "Acties"
+      },
+      "secrets": {
+        "name": "Naam",
+        "created": "Aangemaakt",
+        "usedBy": "Gebruikt door services",
+        "labels": "Labels",
+        "safeToRemove": "Veilig te verwijderen?",
+        "metadataOnly": "Alleen metadata — waarden van secrets worden nooit getoond.",
+        "actions": "Acties"
+      }
+    },
+    "images": {
+      "checkAll": {
+        "title": "Alle images opnieuw op updates controleren?",
+        "description": "Runhold vraagt de registry van elke image naar de huidige digest en release, voor elke service en container, net als de geplande controle. Aan wat er draait wordt niets gewijzigd.",
+        "confirm": "Images opnieuw controleren"
+      },
+      "col": {
+        "imageRef": "Referentie",
+        "registry": "Registry",
+        "updateState": "Updatestatus",
+        "release": "Release",
+        "size": "Grootte",
+        "failureClass": "Fout",
+        "policySource": "Bron van beleid",
+        "digests": "Actieve / externe digest",
+        "lastCheckAt": "Laatst gecontroleerd",
+        "usedBy": "Gebruikt door",
+        "actions": "Acties"
+      },
+      "recheck": "Opnieuw op updates controleren",
+      "recheckTitle": "Opnieuw op updates controleren",
+      "anonymousLabel": "anon.",
+      "anonymousTooltip": "Anoniem opgelost — geen referenties geconfigureerd voor deze registry.",
+      "release": {
+        "none": "Actueel",
+        "patchAvailable": "Patch",
+        "minorAvailable": "Minor",
+        "majorAvailable": "Major",
+        "schemeNotUnderstood": "Geen versie",
+        "checkFailed": "Controle mislukt",
+        "digestPinned": "Digest vastgezet",
+        "disabled": "Detectie uit"
+      },
+      "lastCheckFailed": "mislukt {time}",
+      "notChecked": "niet gecontroleerd",
+      "multiArchTitle": "{what} achter deze referentie",
+      "multiArchExpand": "+ {what}",
+      "multiArchCollapse": "- {what}",
+      "spread": {
+        "platforms": "{n} platform | {n} platformen",
+        "digests": "{n} digest | {n} digests",
+        "nodes": "{n} node | {n} nodes"
+      },
+      "failure": {
+        "auth": "Authenticatie mislukt",
+        "forbidden": "Verboden",
+        "not_found": "Niet gevonden",
+        "rate_limited": "Te veel verzoeken",
+        "tls": "TLS-fout",
+        "manifest_mismatch": "Manifest komt niet overeen",
+        "transport": "Onbereikbaar",
+        "no_credential": "Geen referenties"
+      },
+      "indexDigest": "index",
+      "platform": "Platform",
+      "platforms": "Platformen",
+      "digest": "Digest",
+      "node": "Node",
+      "recheckPinnedTitle": "Opnieuw op updates controleren — het beleid slaat deze tag over; een controle meldt nog steeds waar hij naar verwijst",
+      "recheckRunning": "Registry controleren…",
+      "recheckRunningLabel": "Registry controleren",
+      "recheckDone": "Controle voltooid",
+      "checking": "controleren…",
+      "monitorOnly": "Controles zijn alleen voor monitoring — opnieuw controleren leest de registry en wijzigt nooit wat er draait.",
+      "runningDigestTitle": "Actieve digest — {digest}",
+      "remoteSame": "gelijk",
+      "remoteSameTitle": "De registry verwijst naar de digest die al draait.",
+      "remoteDiffTitle": "De registry verwijst voor deze referentie naar een andere digest — vernieuwen zou daarnaar overstappen.",
+      "remoteUncomparedTitle": "De registry verwijst voor deze referentie naar deze digest. De actieve digest kon niet worden gelezen, dus er is niets vergeleken.",
+      "remoteNoneTitle": "Geen antwoord — {reason}",
+      "remoteNotResolved": "Niet opgelost",
+      "checkFailedChip": "Controle mislukt",
+      "policySource": {
+        "label": "label",
+        "inferred": "afgeleid",
+        "config": "configuratie",
+        "default": "standaard"
+      }
+    },
+    "action": {
+      "inspect": "Inspecteren",
+      "remove": "Verwijderen",
+      "showConsumers": "Gebruikers tonen",
+      "removeNotYetAvailable": "Verwijderen is niet beschikbaar voor deze resource",
+      "removeBlockedInUse": "In gebruik — verwijderen geblokkeerd",
+      "removeBlockedUnknown": "Gebruikers onbekend — verwijderen geblokkeerd",
+      "removeBlockedInUseNamed": "In gebruik door {names} — verwijderen geblokkeerd"
+    },
+    "empty": {
+      "networks": {
+        "noMatch": "Geen netwerken voldoen aan dit filter.",
+        "none": "Geen netwerken gemeld."
+      },
+      "volumes": {
+        "noMatch": "Geen volumes voldoen aan dit filter.",
+        "none": "Geen volumes gemeld."
+      },
+      "configs": {
+        "noMatch": "Geen configs voldoen aan dit filter.",
+        "none": "Geen configs gemeld."
+      },
+      "secrets": {
+        "noMatch": "Geen secrets voldoen aan dit filter.",
+        "none": "Geen secrets gemeld."
+      },
+      "clearFilters": "Filters wissen",
+      "noMatch": "Geen items voldoen aan dit filter.",
+      "images": {
+        "heading": "Nog geen gevolgde images.",
+        "body": "Images verschijnen hier zodra services of containers zijn ontdekt en imagecontroles zijn uitgevoerd."
+      }
+    },
+    "safety": {
+      "safe": "Veilig te verwijderen",
+      "inUse": "In gebruik",
+      "unknown": "Onbekend",
+      "notRemovable": "Niet verwijderbaar",
+      "unknownFallback": "De inventaris van gebruikers van deze resource is onvolledig",
+      "filterChip": "Veilig te verwijderen"
+    },
+    "consumers": {
+      "typeContainer": "container",
+      "typeService": "service",
+      "typeComposeProject": "Compose-project",
+      "andMore": "{names} en nog {count} | {names} en nog {count}"
+    },
+    "removal": {
+      "title": "Wil je {kind} “{name}” verwijderen?",
+      "description": "Het verwijderen van {kind} “{name}” kan vanuit Runhold niet ongedaan worden gemaakt.",
+      "confirm": "Verwijderen",
+      "accepted": "Verwijderen van {name} geaccepteerd.",
+      "failed": "Het verwijderen kon niet worden voltooid.",
+      "kind": {
+        "network": "het netwerk",
+        "volume": "het volume",
+        "config": "de config",
+        "secret": "het secret"
+      },
+      "happens": {
+        "removed": "Docker verwijdert {kind} “{name}”.",
+        "volumeData": "Alle gegevens in het volume worden daarmee vernietigd.",
+        "mayRecreate": "Als een deployment deze resource declareert, kan de volgende deployment hem opnieuw aanmaken."
+      },
+      "blocked": {
+        "inUse": "Nog in gebruik door de gebruikers hierboven — verwijder of ontkoppel die eerst."
+      },
+      "usedByUnknown": "onbekend — de gegevens over gebruikers zijn onvolledig",
+      "noConsumers": "geen actieve gebruikers"
+    },
+    "actionsForAriaLabel": "Acties voor {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Tabbladen van het resourcepaneel",
+        "consumers": "Gebruikers",
+        "inspect": "Inspecteren"
+      },
+      "kind": {
+        "network": "Netwerk",
+        "volume": "Volume",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Image"
+      },
+      "consumers": {
+        "heading": "{count} gebruiker van deze resource ({kind}) | {count} gebruikers van deze resource ({kind})",
+        "emptyTitle": "Geen gebruikers.",
+        "emptyBody": "Geen workload declareert {name}. {name} verwijderen heeft geen invloed op wat er draait.",
+        "footer": "Afgeleid van de gedeclareerde workloadspecs — verwijderen blijft geblokkeerd zolang er een gebruiker is.",
+        "imageFooter": "De services en containers die deze referentie gebruiken, één vermelding per workload. Runhold verwijdert geen images vanuit deze weergave.",
+        "openWorkload": "{name} openen"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Alleen metadata — Docker geeft nooit de waarde van een secret terug, dus er kan hier niets uitlekken.",
+        "imageNote": "De eigen registratie van Runhold voor deze referentie. Docker kent geen clusterbrede image-inspect, dus dit is geen document van de daemon.",
+        "error": "Kan dit object niet van zijn node lezen."
+      }
+    }
+  }
+}

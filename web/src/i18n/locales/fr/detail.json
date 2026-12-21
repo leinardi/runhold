@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Copier",
+    "copyWhat": "Copier : {what}",
+    "copied": "Copié : {what}",
+    "ports": {
+      "published": "Publié",
+      "exposed": "Ports exposés",
+      "bindings": "Liaisons publiées",
+      "target": "Cible",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Réseaux",
+      "name": "Réseau",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Type",
+      "source": "Source",
+      "dest": "Destination",
+      "mode": "Mode",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Pilote de journalisation",
+      "available": "Lecture des journaux via l’API Docker",
+      "yes": "Prise en charge",
+      "no": "Non prise en charge par ce pilote",
+      "open": "Ouvrir les journaux",
+      "unsupportedNote": "Le pilote {driver} n’expose pas les journaux du conteneur à l’API Docker. Les lignes anciennes ont peut-être été supprimées par rotation ou envoyées ailleurs — changez de pilote dans votre IaC pour lire les journaux ici. Ce n’est pas une défaillance de Runhold."
+    },
+    "siblings": {
+      "current": "cette instance",
+      "taskOnly": "tâche",
+      "empty": "C’est la seule instance de son workload."
+    },
+    "empty": {
+      "noPorts": "Aucun port publié.",
+      "noNetworks": "Aucun réseau.",
+      "noMounts": "Aucun montage.",
+      "noItems": "Aucun.",
+      "noLabels": "Aucune étiquette.",
+      "noEnv": "Aucune variable d’environnement."
+    },
+    "overflow": "+{n} autre | +{n} autres",
+    "activity": {
+      "lastAction": "Dernière action",
+      "noneRecorded": "Aucune action Runhold enregistrée."
+    },
+    "actions": {
+      "more": "Autres actions"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

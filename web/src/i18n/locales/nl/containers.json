@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Containers",
+      "sub": "De draaiende instanties achter de workloads · voor problemen op instantieniveau",
+      "filterAriaLabel": "Containers filteren",
+      "filtersSheetTitle": "Containers filteren op status",
+      "searchPlaceholder": "Filteren op container, workload, node, image…",
+      "listAriaLabel": "Containers",
+      "filter": {
+        "all": "Alle",
+        "running": "Actief",
+        "notRunning": "Niet actief"
+      },
+      "error": "Kan containers niet laden.",
+      "empty": {
+        "noMatch": {
+          "heading": "Geen containers voldoen aan deze filters.",
+          "cta": "Filters wissen"
+        },
+        "none": {
+          "heading": "Nog geen containers.",
+          "body": "Containers verschijnen hier zodra een agent ze vanaf zijn node meldt."
+        }
+      },
+      "stateAxisAriaLabel": "Containerstatus",
+      "nodeFacet": "Node",
+      "nodeFacetAll": "Alle nodes",
+      "sort": {
+        "ariaLabel": "Containers sorteren",
+        "attention": "Aandacht eerst",
+        "name": "Naam A–Z",
+        "workload": "Workload",
+        "node": "Node",
+        "restarts": "Herstarts hoog–laag",
+        "newest": "Nieuwste eerst"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Containerdetails van {name} openen",
+      "actionsAriaLabel": "Acties voor {name}",
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Herstarten",
+        "inspect": "Inspecteren"
+      },
+      "actionReason": {
+        "notRunning": "Container is niet actief",
+        "paused": "Container is gepauzeerd",
+        "agentOffline": "Agent offline — actie niet beschikbaar",
+        "controllerUnreachable": "Controller onbereikbaar — acties niet beschikbaar",
+        "actionPending": "Actie in behandeling"
+      }
+    },
+    "detail": {
+      "back": "Containers",
+      "actionsAriaLabel": "Acties voor {name}",
+      "noActivity": "Er zijn nog geen container-/taskgebeurtenissen of Runhold-acties voor deze instantie vastgelegd.",
+      "sections": {
+        "identity": "Identiteit",
+        "ownership": "Eigendom / bron",
+        "node": "Nodecontext",
+        "runtime": "Runtimestatus",
+        "timing": "Tijden",
+        "healthcheck": "Health checks",
+        "image": "Image",
+        "network": "Netwerk",
+        "storage": "Opslag",
+        "process": "Proces",
+        "limits": "Resourcelimieten",
+        "logs": "Logondersteuning",
+        "siblings": "Zusterinstanties",
+        "metadata": "Metadata",
+        "activity": "Recente activiteit"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Door Swarm beheerde container.",
+          "body": "Eén task herstarten, stoppen of verwijderen is meestal niet de juiste actie. Een herstart gebeurt ter plekke en Swarm brengt de service niet opnieuw in de gedeclareerde staat; Swarm maakt een gestopte of verwijderde task opnieuw aan. Gebruik liever de actie op serviceniveau bij de bovenliggende workload."
+        },
+        "compose": {
+          "title": "Door Compose beheerde container.",
+          "body": "Direct herstarten, stoppen of verwijderen is prima, maar Compose of IaC kan deze container bij de volgende toepassing opnieuw aanmaken. Je gedeclareerde definitie blijft onaangeroerd."
+        },
+        "standalone": {
+          "title": "Standalone container.",
+          "body": "Geen eigendomsmetadata van Swarm of Compose — acties werken direct op deze container en niets brengt hem terug."
+        }
+      },
+      "fields": {
+        "status": "Status",
+        "health": "Gezondheid",
+        "name": "Naam",
+        "shortId": "Korte ID",
+        "fullId": "Volledige ID",
+        "reference": "Referentie",
+        "imageId": "Image-ID",
+        "platform": "Platform",
+        "repoDigests": "Repodigests",
+        "digestDrift": "De digest van de container wijkt af van de gedeclareerde digest van de service — mogelijk wordt de workload bijgewerkt.",
+        "node": "Node",
+        "agent": "Agent",
+        "lastContact": "Laatste contact",
+        "engine": "Docker-engine",
+        "owner": "Eigenaar",
+        "parentWorkload": "Bovenliggende workload",
+        "taskId": "Task-ID",
+        "slot": "Slot",
+        "composeProject": "Compose-project",
+        "composeService": "Compose-service",
+        "restartCount": "Aantal herstarts",
+        "desiredState": "Gewenste status",
+        "exitCode": "Exitcode",
+        "taskError": "Taskfout",
+        "error": "Fout",
+        "oomKilled": "Beëindigd door OOM",
+        "oomKilledYes": "Ja",
+        "cpuPct": "CPU",
+        "memUsage": "Geheugen",
+        "created": "Aangemaakt",
+        "started": "Gestart",
+        "finished": "Beëindigd",
+        "uptime": "Uptime",
+        "entrypoint": "Entrypoint",
+        "command": "Opdracht",
+        "workdir": "Werkmap",
+        "cpuLimit": "CPU-limiet",
+        "memLimit": "Geheugenlimiet",
+        "cpuReservation": "CPU-reservering",
+        "memReservation": "Geheugenreservering",
+        "labels": "Labels",
+        "envVars": "Omgevingsvariabelen",
+        "envRedacted": "· waarden verborgen"
+      },
+      "ownerLabel": {
+        "swarm": "Swarm-task",
+        "compose": "Compose-container",
+        "standalone": "Standalone container"
+      },
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Herstarten",
+        "stop": "Stoppen",
+        "inspect": "Inspecteren",
+        "remove": "Verwijderen",
+        "moreActions": "Meer acties voor {name}",
+        "copyId": "Container-ID kopiëren",
+        "openWorkload": "Bovenliggende workload openen",
+        "openNamedWorkload": "{name} openen",
+        "openNode": "Node openen"
+      },
+      "actionReason": {
+        "notRunning": "Container is niet actief",
+        "paused": "Container is gepauzeerd",
+        "alreadyStopped": "Al gestopt",
+        "agentOffline": "Agent offline — actie niet beschikbaar",
+        "controllerUnreachable": "Controller onbereikbaar — acties niet beschikbaar"
+      },
+      "healthcheck": {
+        "show": "Laatste controles tonen",
+        "hide": "Controles verbergen",
+        "loading": "Controles van de node lezen",
+        "error": "De controles konden niet van de node worden gelezen.",
+        "empty": "Er is nog geen controle uitgevoerd.",
+        "exitCode": "exitcode {code}",
+        "truncated": "Alleen het begin van deze uitvoer wordt getoond."
+      },
+      "stats": {
+        "unavailable": "CPU en geheugen van deze container konden niet worden gemeten.",
+        "accounting": {
+          "cgroup_driver_none": "Deze cijfers gelden mogelijk voor de hele engine in plaats van deze container: de engine meldt geen cgroup-driver (rootless zonder systemd), dus de meting per container kan niet worden bevestigd.",
+          "cgroup_driver_unknown": "Deze cijfers gelden mogelijk voor de hele engine in plaats van deze container: de engine meldt een cgroup-driver die Runhold niet kent, dus de meting per container kan niet worden bevestigd.",
+          "engine_info_failed": "Deze cijfers gelden mogelijk voor de hele engine in plaats van deze container: de agent kon de cgroup-driver van de engine niet lezen, dus de meting per container kan niet worden bevestigd.",
+          "agent_unchecked": "Deze cijfers gelden mogelijk voor de hele engine in plaats van deze container: de agent van deze node is ouder dan de controle op de meting per container. Upgrade de agent om ze te bevestigen."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Node {node} is onbereikbaar. De getoonde status kan verouderd zijn."
+        },
+        "agentDegraded": {
+          "title": "Agent werkt niet goed",
+          "body": "De agent op node {node} meldt fouten."
+        },
+        "failed": {
+          "title": "Container mislukt",
+          "body": "Exitcode {code}.",
+          "bodyFinished": "Exitcode {code} · beëindigd {time}."
+        },
+        "oomKilled": {
+          "title": "Beëindigd: geheugen vol",
+          "body": "De kernel heeft de laatste run van deze container gestopt omdat die zijn geheugenlimiet overschreed."
+        },
+        "startFailed": {
+          "title": "Container kon niet starten",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Container gestopt",
+          "body": "Hij eindigde met exitcode {code}, zoals bij een bewuste stop van een container. Geen storing.",
+          "bodyFinished": "Exitcode {code} · beëindigd {time}. Een bewuste stop beëindigt een container op deze manier; geen storing."
+        },
+        "replaced": {
+          "title": "Task vervangen",
+          "body": "Swarm heeft deze task afgesloten om een nieuwere op zijn plaats te draaien. Geen storing."
+        },
+        "starting": {
+          "title": "Container start op",
+          "body": "De container wordt opgestart."
+        },
+        "notStarted": {
+          "title": "Container aangemaakt — nog niet gestart",
+          "body": "Hij heeft nog nooit gedraaid. Logs, gezondheid en een terminal zijn er zodra hij is gestart."
+        },
+        "unhealthy": {
+          "title": "Container ongezond",
+          "body": "De health check mislukt. Open Health checks om de uitvoer van de laatste controles te lezen, of Logs om te zien wat de container zegt."
+        },
+        "desiredMismatch": {
+          "title": "Gewenste status wijkt af",
+          "body": "De huidige status is {current}, gewenst is {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Logdriver niet ondersteund",
+          "body": "Driver “{driver}” ondersteunt geen streaming."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Container niet gevonden",
+          "body": "Deze container bestaat niet meer. Mogelijk is hij verwijderd of vervangen door een nieuwe."
+        },
+        "failed": {
+          "heading": "Kan deze container niet laden",
+          "body": "De controller gaf deze container zojuist niet terug. Mogelijk bestaat hij nog; probeer het zo opnieuw."
+        },
+        "cta": "Terug naar Containers"
+      },
+      "cores": "{n} cores"
+    },
+    "dialog": {
+      "restart": {
+        "title": "{name} herstarten?",
+        "bodySwarm": "Herstart deze container ter plekke. Swarm behoudt de task, en de service {service} wordt niet in de gedeclareerde staat teruggebracht of opnieuw uitgerold.",
+        "bodyCompose": "De container wordt direct herstart. Compose of je IaC kan hem later opnieuw aanmaken, maar de gedeclareerde definitie blijft ongewijzigd.",
+        "bodyStandalone": "De container wordt direct herstart. Niets brengt hem terug — hij is standalone.",
+        "noteLead": "Meestal niet de juiste actie.",
+        "note": "Herstart in plaats daarvan de service {service} — die herstart alle tasks op volgorde.",
+        "confirm": "Container herstarten"
+      },
+      "stop": {
+        "title": "{name} stoppen?",
+        "bodySwarm": "Een task van {service} stoppen legt alleen deze ene container stil.",
+        "body": "{name} stoppen legt de container stil.",
+        "willHappenSwarm": "De task wordt gestopt, waarna Swarm hem opnieuw aanmaakt om de service op het gewenste aantal replica’s te houden.",
+        "willHappenCompose": "De container wordt gestopt. Compose of je IaC kan hem bij de volgende toepassing opnieuw aanmaken.",
+        "willHappenStandalone": "De container wordt gestopt. Hij wordt niet verwijderd en kan weer worden gestart.",
+        "noteLead": "Afgeraden.",
+        "note": "Swarm maakt de task direct opnieuw aan om {service} op het gewenste aantal replica’s te houden. Schaal of stop in plaats daarvan de service.",
+        "confirm": "Stoppen"
+      },
+      "remove": {
+        "title": "{name} verwijderen?",
+        "bodySwarm": "{name} verwijderen wist de container van deze task.",
+        "body": "{name} verwijderen wist de container.",
+        "willHappenSwarm": "Swarm brengt de service direct terug in de gedeclareerde staat en maakt deze task opnieuw aan.",
+        "willHappenCompose": "De container wordt verwijderd. Compose of je IaC kan hem bij de volgende toepassing opnieuw aanmaken.",
+        "willHappenStandalone": "De container wordt verwijderd. Niets brengt een standalone container terug.",
+        "noteLead": "Zelden nuttig.",
+        "note": "Swarm maakt de task direct opnieuw aan. Verwijder de service via de workloaddetails als je hem definitief wilt stoppen.",
+        "confirm": "Verwijderen"
+      },
+      "usedBy": "{workload} · node {node}",
+      "usedByNode": "node {node}",
+      "lastSeenRunning": "nu actief",
+      "lastSeenPaused": "nu gepauzeerd",
+      "lastSeenStarted": "laatst gestart {relative}"
+    }
+  }
+}

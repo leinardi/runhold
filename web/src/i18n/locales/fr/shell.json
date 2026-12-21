@@ -1,0 +1,280 @@
+{
+  "shell": {
+    "title": {
+      "page": "{page} — {app}",
+      "object": "{object} · {page} — {app}"
+    },
+    "topbar": {
+      "openNav": "Ouvrir la navigation",
+      "closeNav": "Fermer la navigation",
+      "searchOrCommand": "Recherche ou commande…",
+      "searchAriaLabel": "Rechercher ou exécuter une commande",
+      "connected": "Connecté",
+      "controllerUnreachable": "Contrôleur injoignable",
+      "degraded": "Dégradé",
+      "authRequired": "Connexion requise",
+      "statusAriaLabel": "État du contrôleur : {state}. Ouvrir les détails.",
+      "statusDialogLabel": "Détails de l’état du contrôleur",
+      "statusTitle": "Connexion au contrôleur — cliquer pour le diagnostic",
+      "status": {
+        "readiness": "Disponibilité du contrôleur",
+        "database": "Base de données",
+        "dbOk": "répond",
+        "dbOkLatency": "répond · {ms} ms",
+        "dbDown": "ne répond pas ({error})",
+        "version": "Version",
+        "uptime": "Durée d’activité",
+        "uptimeSeconds": "{n} s",
+        "uptimeMinutes": "{n} min",
+        "uptimeHours": "{n} h",
+        "uptimeDays": "{n} j",
+        "auditSinks": "Destinations d’audit",
+        "sinksNone": "base de données seule (aucune destination externe)",
+        "sinksHealthy": "{n} opérationnelle | {n} opérationnelles",
+        "sinksFailing": "en échec : {targets}",
+        "eventStream": "Flux d’événements",
+        "state": "État",
+        "streamConnected": "connecté",
+        "streamReconnecting": "reconnexion",
+        "streamDown": "en pause",
+        "lastHeartbeat": "Dernier heartbeat",
+        "never": "jamais",
+        "cachedData": "Données en cache",
+        "updated": "Mis à jour {freshness}",
+        "notLoaded": "Rien n’a encore été chargé",
+        "agents": "Agents",
+        "agentCounts": "{online} en ligne · {degraded} dégradés · {offline} hors ligne sur {total}",
+        "agentsRevoked": "{n} révoqué, hors des totaux ci-dessus | {n} révoqués, hors des totaux ci-dessus",
+        "agentsUnknown": "Totaux indisponibles",
+        "lastScan": "Dernière analyse d’images",
+        "lastScanLine": "{status} · {when}",
+        "lastScanNever": "Aucune analyse effectuée",
+        "scanStatus": {
+          "running": "en cours",
+          "completed": "terminée",
+          "partial": "partielle",
+          "failed": "échouée",
+          "skipped": "ignorée"
+        },
+        "unknown": "inconnu"
+      },
+      "refreshTitle": "Relire le contrôleur (mis à jour {freshness}). Les configs et secrets créés en dehors de Runhold apparaissent sous 5 minutes environ.",
+      "refreshTitleNever": "Relire le contrôleur (rien n’a encore été chargé). Les configs et secrets créés en dehors de Runhold apparaissent sous 5 minutes environ.",
+      "refreshAriaLabel": "Actualiser les données du serveur, dernière mise à jour {freshness}",
+      "refreshAriaLabelNever": "Actualiser les données du serveur, rien n’a encore été chargé",
+      "refreshing": "Actualisation…",
+      "refreshingAriaLabel": "Actualisation des données",
+      "controllerUnreachableTitle": "Contrôleur injoignable — actualisation impossible",
+      "theme": {
+        "label": "Thème : {label} · cliquer pour changer",
+        "ariaLabel": "Thème : {label}. Cliquer pour changer de thème.",
+        "system": "Système",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "accountAriaLabel": "Compte : {name}, {role}. Ouvrir les détails du compte.",
+      "accountSignedOutAriaLabel": "Compte : non connecté. Ouvrir les détails du compte.",
+      "account": {
+        "dialogLabel": "Détails du compte",
+        "signedInAs": "Connecté en tant que",
+        "notSignedIn": "Non connecté",
+        "name": "Nom",
+        "role": "Rôle",
+        "source": "Authentification",
+        "sources": {
+          "localAdmin": "Admin local",
+          "reverseProxy": "Proxy inverse",
+          "apiToken": "Jeton d’API",
+          "none": "Aucune (non authentifié)"
+        },
+        "authSettings": "Paramètres d’authentification"
+      }
+    },
+    "skipToContent": "Aller au contenu",
+    "auth": {
+      "heading": "Connexion requise",
+      "basic": "Ce contrôleur exige une connexion. Connectez-vous pour continuer ; cette page se reconnecte sans rechargement.",
+      "proxy": "Connectez-vous via votre proxy ; cette page se reconnecte toute seule.",
+      "bearer": "Ce contrôleur n’accepte que les jetons d’API, et la console ne peut pas se connecter avec un jeton. Utilisez l’API, ou un contrôleur en mode local_admin ou reverse_proxy.",
+      "signIn": "Se connecter",
+      "checkAgain": "Vérifier de nouveau"
+    },
+    "sidebar": {
+      "mainNav": "Navigation principale",
+      "mainLabel": "Principal",
+      "attentionTitle": "{count} élément demande votre attention | {count} éléments demandent votre attention",
+      "attentionAria": "{name}, {count} élément demande votre attention | {name}, {count} éléments demandent votre attention",
+      "demoState": {
+        "label": "État de démo",
+        "title": "État de démo — build de démo uniquement",
+        "connectivity": "Connexion au contrôleur",
+        "connected": "Connecté",
+        "unreachable": "Contrôleur injoignable",
+        "footer": "Simule le mode hors ligne (bannière, données en cache, modifications désactivées). Build de démo uniquement."
+      },
+      "shortcutsHint": "{key} pour les raccourcis · {nav} puis une touche pour naviguer",
+      "nav": {
+        "dashboard": "Tableau de bord",
+        "workloads": "Workloads",
+        "containers": "Conteneurs",
+        "resources": "Ressources",
+        "nodes": "Nœuds",
+        "maintenance": "Maintenance",
+        "activity": "Activité",
+        "settings": "Paramètres"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "L’agent de {subject} est hors ligne. Certaines actions sont indisponibles.",
+      "agentMultiOffline": "{subject} sont hors ligne. Certaines actions sont indisponibles.",
+      "agentSingleDegraded": "L’agent de {subject} ne peut pas joindre son démon Docker local. Les actions locales au nœud sont indisponibles.",
+      "agentMultiDegraded": "{subject} ne peuvent pas joindre leur démon Docker local. Les actions locales aux nœuds sont indisponibles.",
+      "lastContact": "Dernier contact : {time}.",
+      "viewNode": "Voir le nœud",
+      "viewAgent": "Voir l’agent",
+      "connectionLost": "Connexion au contrôleur perdue. Reconnexion…",
+      "connectionLostDetail": "données en cache affichées · actions modifiantes désactivées",
+      "agentCount": "{count} agent | {count} agents",
+      "lastContactUnknown": "inconnu"
+    },
+    "commandPalette": {
+      "ariaLabel": "Palette de commandes",
+      "searchPlaceholder": "Rechercher workloads, nœuds, ressources · ou saisir une commande…",
+      "searchAriaLabel": "Rechercher des commandes",
+      "close": "Fermer la palette de commandes",
+      "destructiveNote": "Les commandes destructrices ouvrent une confirmation — elles ne s’exécutent jamais avec Entrée.",
+      "noMatches": "Aucun résultat pour « {query} »",
+      "confirm": "confirmer",
+      "confirmBadge": "Ouvre une confirmation avant l’exécution",
+      "group": {
+        "goto": "Aller à",
+        "workloads": "Workloads",
+        "containers": "Conteneurs",
+        "nodes": "Nœuds",
+        "resources": "Ressources",
+        "actions": "Actions",
+        "events": "Derniers événements",
+        "maintenance": "Maintenance"
+      },
+      "goto": {
+        "dashboard": "Aller au tableau de bord",
+        "workloads": "Aller aux workloads",
+        "containers": "Aller aux conteneurs",
+        "nodes": "Aller aux nœuds",
+        "resources": "Aller aux ressources",
+        "maintenance": "Aller à la maintenance",
+        "activity": "Aller à l’activité",
+        "settings": "Aller aux paramètres"
+      },
+      "view": {
+        "attention": "Afficher les workloads à surveiller",
+        "attentionKeywords": "échec erreur services workloads défaillant rollback failed unhealthy",
+        "updates": "Afficher les workloads avec des mises à jour disponibles",
+        "updatesKeywords": "mise à jour disponible obsolète services digest actualiser refresh update",
+        "problems": "Afficher les problèmes",
+        "problemsKeywords": "dégradé réplicas manquants défaillant redémarrage hors ligne problèmes tableau de bord degraded unhealthy offline"
+      },
+      "maintenanceJob": {
+        "runNow": "Exécuter {name} maintenant",
+        "dryRun": "Simuler {name}",
+        "refreshOpportunity": "Actualiser le digest — {name}",
+        "checkAllImages": "Revérifier toutes les images",
+        "allAgentsOffline": "Tous les agents sont hors ligne — action indisponible"
+      },
+      "action": {
+        "restart": "Redémarrer {name}",
+        "remove": "Supprimer {name}",
+        "stop": "Arrêter {name}",
+        "logs": "Journaux — {name}",
+        "inspect": "Inspecter — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Aperçu du prune de {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent hors ligne — action indisponible",
+        "controllerUnreachable": "Contrôleur injoignable — actions indisponibles",
+        "notRunning": "Le conteneur n’est pas en cours d’exécution",
+        "alreadyStopped": "Déjà arrêté",
+        "updateInFlight": "Mise à jour en cours — attendez la fin",
+        "updatePaused": "Mise à jour en pause — reprenez-la ou annulez-la (rollback) avant de redémarrer",
+        "rollbackPaused": "Rollback en pause — réglez-le avant de redémarrer",
+        "noRunningTask": "Aucune tâche en cours à laquelle s’attacher"
+      },
+      "footer": {
+        "navigate": "naviguer",
+        "select": "sélectionner"
+      },
+      "hint": {
+        "network": "réseau · {driver}",
+        "volume": "volume · {driver}",
+        "config": "config",
+        "secret": "secret",
+        "image": "image",
+        "imageState": {
+          "current": "à jour",
+          "update-available": "mise à jour disponible",
+          "major-available": "majeure disponible",
+          "pinned": "épinglée",
+          "semver-pinned": "version épinglée",
+          "monitor": "surveillance seule",
+          "auth-failed": "échec d’authentification",
+          "forbidden": "interdit",
+          "registry-error": "erreur du registre",
+          "manifest-mismatch": "manifeste non concordant",
+          "no-credential": "aucun identifiant",
+          "unknown": "inconnu",
+          "local-image": "image locale"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "Raccourcis clavier",
+      "ariaLabel": "Raccourcis clavier",
+      "closeAriaLabel": "Fermer la liste des raccourcis",
+      "description": {
+        "dashboard": "Aller au tableau de bord",
+        "workloads": "Aller aux workloads",
+        "containers": "Aller aux conteneurs",
+        "nodes": "Aller aux nœuds",
+        "resources": "Aller aux ressources",
+        "maintenance": "Aller à la maintenance",
+        "activity": "Aller à l’activité",
+        "settings": "Aller aux paramètres",
+        "toggleSidebar": "Afficher/masquer la barre latérale",
+        "openCommandPalette": "Ouvrir la palette de commandes",
+        "showOverlay": "Afficher cette liste",
+        "focusSearch": "Aller à la recherche",
+        "nextRow": "Ligne suivante",
+        "prevRow": "Ligne précédente",
+        "openRow": "Ouvrir la ligne active",
+        "expandRow": "Déplier la ligne active",
+        "clearFocus": "Quitter la ligne active",
+        "toggleFullScreen": "Passer le panneau en plein écran",
+        "logs": "Journaux",
+        "terminal": "Terminal",
+        "inspect": "Inspecter",
+        "restart": "Redémarrer",
+        "refreshDigest": "Actualiser le digest",
+        "remove": "Supprimer"
+      },
+      "group": {
+        "navigation": "Navigation",
+        "search": "Recherche",
+        "list": "Liste",
+        "pane": "Panneau",
+        "actions": "Actions sur {entity}"
+      },
+      "entity": {
+        "workload": "le workload actif",
+        "container": "le conteneur actif",
+        "node": "le nœud actif",
+        "resource": "la ressource active"
+      }
+    },
+    "notFound": {
+      "heading": "Page introuvable",
+      "body": "La page que vous cherchez n’existe pas ou a été déplacée.",
+      "cta": "Retour au tableau de bord"
+    }
+  }
+}

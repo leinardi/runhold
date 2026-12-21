@@ -1,0 +1,159 @@
+{
+  "badges": {
+    "agent": {
+      "online": "Online",
+      "degraded": "Beperkt",
+      "offline": "Offline",
+      "unknown": "Onbekend"
+    },
+    "status": {
+      "running": "Actief",
+      "healthy": "Gezond",
+      "complete": "Voltooid",
+      "restarting": "Herstart bezig",
+      "starting": "Start op",
+      "updating": "Wordt bijgewerkt",
+      "pending": "In afwachting",
+      "paused": "Gepauzeerd",
+      "updatePaused": "Update gepauzeerd",
+      "failed": "Mislukt",
+      "rejected": "Geweigerd",
+      "shutdown": "Afgesloten",
+      "exited": "Beëindigd",
+      "stopped": "Gestopt",
+      "scaledDown": "Geschaald naar 0",
+      "replaced": "Vervangen"
+    },
+    "condition": {
+      "imageDrift": {
+        "label": "Digest wijkt af",
+        "title": "De actieve digest wijkt af van de gedeclareerde referentie."
+      },
+      "rollback": {
+        "label": "Rollback gedetecteerd",
+        "title": "Een update is teruggedraaid naar de vorige spec."
+      },
+      "agentOffline": {
+        "label": "Agent offline",
+        "title": "De agent van de node is onbereikbaar; de status kan verouderd zijn."
+      },
+      "orphaned": {
+        "label": "Verweesde container",
+        "title": "Het geconfigureerde Compose-project van de container declareert de service niet meer."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Actueel",
+        "title": "De actieve digest komt overeen met de gedeclareerde referentie."
+      },
+      "available": {
+        "label": "Update beschikbaar",
+        "title": "Zelfde referentie, nieuwe digest. Runhold kan deze toepassen."
+      },
+      "majorAvailable": {
+        "label": "Major beschikbaar",
+        "title": "Er is een nieuwere majorversie — ter informatie; neem deze over via IaC.",
+        "range": "{label} — {from} → {to}"
+      },
+      "pinned": {
+        "label": "Vastgezet",
+        "title": "Alleen op digest vastgezet; geen veranderlijke tag om op te lossen. Vernieuwen kan niet worden geforceerd."
+      },
+      "semverPinned": {
+        "label": "Versie vastgezet",
+        "title": "Tag vastgezet op een semver-versie; automatisch vernieuwen uitgeschakeld door beleid. Geforceerd vernieuwen is mogelijk."
+      },
+      "monitor": {
+        "label": "Alleen monitoren",
+        "title": "Beleid: observeren, maar nooit vernieuwen."
+      },
+      "authFailed": {
+        "label": "Registry-authenticatie mislukt",
+        "title": "De registry heeft de geconfigureerde referenties geweigerd; digestcontrole overgeslagen.",
+        "short": "Auth. mislukt"
+      },
+      "noCredential": {
+        "label": "Geen referenties",
+        "title": "De registry heeft een anoniem verzoek geweigerd en er zijn geen referenties voor geconfigureerd. Voeg een registries[]-item toe voor deze host."
+      },
+      "forbidden": {
+        "label": "Verboden",
+        "title": "De registry heeft de toegang geweigerd (403); controleer de referenties of de zichtbaarheid van de repository."
+      },
+      "unknown": {
+        "label": "Onbekend",
+        "title": "De actieve digest kon niet worden gelezen, dus er is niets vergeleken; Runhold vernieuwt deze niet."
+      },
+      "localImage": {
+        "label": "Lokale image",
+        "title": "Lokaal gebouwd of geladen; geen registry heeft deze, dus er wordt niets gecontroleerd of vernieuwd."
+      },
+      "registryError": {
+        "label": "Registryfout",
+        "title": "De registry gaf een fout terug; de digestcontrole kon niet worden voltooid."
+      },
+      "staleTooltip": "{base} Agent offline — de digestcontrole kan verouderd zijn."
+    },
+    "release": {
+      "none": {
+        "label": "Geen nieuwere release",
+        "title": "De repository publiceert geen nieuwere versie dan de actieve tag."
+      },
+      "patchAvailable": {
+        "label": "Patch beschikbaar",
+        "title": "Er is een nieuwere patchversie — ter informatie; neem deze over via IaC."
+      },
+      "minorAvailable": {
+        "label": "Minor beschikbaar",
+        "title": "Er is een nieuwere minorversie — ter informatie; neem deze over via IaC."
+      },
+      "majorAvailable": {
+        "label": "Major beschikbaar",
+        "title": "Er is een nieuwere majorversie — ter informatie; neem deze over via IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Versieschema niet herkend",
+        "title": "De actieve tag is geen versie die Runhold kan lezen, dus er is niets vergeleken."
+      },
+      "checkFailed": {
+        "label": "Releasecontrole mislukt",
+        "title": "Runhold kon de tags van de repository niet opvragen en weet dus niet of er een nieuwere versie bestaat."
+      },
+      "digestPinned": {
+        "label": "Digest vastgezet",
+        "title": "De referentie noemt een digest en geen tag, dus er is geen versie om te vergelijken."
+      },
+      "disabled": {
+        "label": "Releasecontrole uit",
+        "title": "Releasedetectie is voor dit doel uitgeschakeld door beleid."
+      },
+      "kind": {
+        "patch": "Patch",
+        "minor": "Minor",
+        "major": "Major"
+      },
+      "badgeTitle": "Upstream heeft {version} gepubliceerd — ter informatie; neem deze over in je IaC. Runhold wijzigt de tag niet.",
+      "badgeTitleNoVersion": "Upstream heeft een nieuwere {kind}-release gepubliceerd — ter informatie; neem deze over in je IaC. Runhold wijzigt de tag niet."
+    },
+    "stale": {
+      "label": "verouderd",
+      "noLastSeen": "Gegevens kunnen verouderd zijn.",
+      "lastSeen": "Laatst gezien {relative}"
+    },
+    "decision": {
+      "applied": "Toegepast",
+      "allowed": "Toegestaan",
+      "blocked": "Geblokkeerd",
+      "informational": "Ter informatie",
+      "unknown": "Onbekend",
+      "skipped": "Overgeslagen",
+      "unsafe": "Onveilig"
+    },
+    "workloadType": {
+      "swarm": "Swarm",
+      "compose": "Compose",
+      "standalone": "Standalone"
+    }
+  }
+}

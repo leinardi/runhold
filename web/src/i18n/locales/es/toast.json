@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold se ha actualizado: recargue la página",
+    "release": {
+      "title": "Nueva versión disponible · informativo",
+      "body": "Se ha publicado {ref} {tag}. Runhold no cambiará la versión: actualice su IaC para adoptarla."
+    },
+    "instances": {
+      "succeeded": "Acción enviada para {name}",
+      "failed": "La acción no se ha completado para {name}: consulte los resultados por instancia"
+    },
+    "workload": {
+      "restartStarted": "Reiniciando {name}",
+      "restartError": "No se ha podido reiniciar {name}",
+      "removeSuccess": "{name} eliminado",
+      "removeError": "No se ha podido eliminar {name}",
+      "idCopied": "ID del workload copiado",
+      "idCopyError": "No se ha podido copiar el ID del workload",
+      "serviceNameCopied": "Nombre del servicio copiado",
+      "containerNameCopied": "Nombre del contenedor copiado",
+      "digestRefresh": {
+        "success": "Actualización del digest enviada para {name}",
+        "failed": "La actualización del digest ha fallado para {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Reiniciando {name}",
+      "restartError": "No se ha podido reiniciar {name}",
+      "stopSuccess": "{name} detenido",
+      "stopError": "No se ha podido detener {name}",
+      "removeSuccess": "{name} eliminado",
+      "removeError": "No se ha podido eliminar {name}"
+    },
+    "data": {
+      "refreshed": "Datos actualizados",
+      "inSync": "Sincronizado con el controlador.",
+      "refreshFailed": "Error al actualizar",
+      "refreshFailedDetail": "Han fallado {failed} de {total} lecturas: {reason}",
+      "refreshFailedUnknown": "el controlador no ha respondido"
+    },
+    "images": {
+      "recheckDone": "Comprobación de imágenes completada: {count} servicio comprobado | Comprobación de imágenes completada: {count} servicios comprobados",
+      "recheckError": "La comprobación de imágenes ha fallado",
+      "recheckFailedFor": "La comprobación de {ref} ha fallado",
+      "recheckFailedDetail": "{reason}: Runhold no puede saber si existe una actualización.",
+      "registrySettings": "Ajustes de registries",
+      "checkAllDone": "{checked} imagen comprobada: {updates} con actualización, {failed} con error | {checked} imágenes comprobadas: {updates} con actualización, {failed} con error",
+      "checkAllError": "La comprobación de imágenes no se ha ejecutado"
+    },
+    "node": {
+      "pruneStarted": "Ejecutando el prune en {name}"
+    },
+    "terminalSessionEnded": "Cierre de la sesión de terminal solicitado",
+    "terminalSessionEndFailed": "No se ha podido terminar la sesión de terminal",
+    "agentRevoked": "Credencial de {hostname} revocada",
+    "agentRevokeFailed": "No se ha podido revocar la credencial del agente",
+    "registryAuthFailed": "Error de autenticación en el registry para {name}",
+    "registryAuthFailedUnnamed": "Error de autenticación en el registry",
+    "regionAriaLabel": "Notificaciones",
+    "closeAriaLabel": "Cerrar la notificación",
+    "language": {
+      "failed": "No se ha podido cargar {language}",
+      "retryHint": "La consola se mantiene en su idioma actual. Compruebe la conexión y vuelva a intentarlo.",
+      "reloadHint": "Sigue sin poder cargarse, como ocurre tras una actualización. Recargue la página para obtener la versión actual.",
+      "retry": "Reintentar",
+      "reload": "Recargar"
+    }
+  }
+}

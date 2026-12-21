@@ -1,0 +1,71 @@
+{
+  "common": {
+    "of": "de",
+    "utc": "UTC",
+    "yes": "Sí",
+    "no": "No",
+    "running": "En ejecución…",
+    "done": "Listo",
+    "loading": "Cargando…",
+    "close": "Cerrar",
+    "adminRequired": "Se requiere el rol admin",
+    "roleRefused": "Se requiere el rol admin: su rol no permite hacer este cambio.",
+    "action": {
+      "viewInActivity": "Ver en la actividad",
+      "clearSearch": "Borrar la búsqueda"
+    },
+    "field": {
+      "image": "Imagen",
+      "update": "Actualización",
+      "node": "Nodo",
+      "nodes": "Nodo | Nodos",
+      "uptime": "Tiempo activo",
+      "agents": "Agentes"
+    },
+    "filters": {
+      "trigger": "Filtros",
+      "triggerActive": "Filtros ({count})",
+      "done": "Listo",
+      "clear": "Borrar filtros"
+    },
+    "sort": {
+      "label": "Ordenar"
+    },
+    "ahead": {
+      "minutes": "en {n} min",
+      "hours": "en {n} h",
+      "days": "en {n} d"
+    },
+    "ago": {
+      "now": "ahora",
+      "seconds": "hace {n} s",
+      "minutes": "hace {n} min",
+      "hours": "hace {n} h",
+      "days": "hace {n} d"
+    },
+    "duration": {
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "days": "{n} d",
+      "hoursMinutes": "{h} h {m} min",
+      "hoursMinutesShort": "{h} h {m} min"
+    },
+    "apiError": {
+      "agentRevoked": "la credencial de este agente ya se ha revocado",
+      "agentTooOld": "el agente del servicio es anterior a la función de actualización del digest fijado; instale una versión más reciente del agente",
+      "agentUnavailable": "agente no conectado",
+      "digestOnlyPinned": "la imagen está fijada por digest sin un tag mutable; la actualización forzada no tiene objetivo",
+      "inUse": "el recurso sigue en uso; elimine o desvincule primero sus consumidores",
+      "jobLocked": "ya hay un job de mantenimiento en conflicto en ejecución",
+      "noDispatcher": "este controlador no puede enviar acciones",
+      "noPruneJob": "no hay ningún job de prune configurado, así que no hay una política de prune que aplicar",
+      "noRemoteDigest": "no se puede acceder al registry; imposible resolver el digest remoto: use el reinicio si solo quiere reiniciar",
+      "platformUnknown": "el motor no ha indicado una única plataforma y un único registry para este workload, así que la comprobación de imagen utilizada no se puede vincular a lo que está en ejecución",
+      "sessionEnding": "la sesión de terminal ya se está cerrando",
+      "terminalDisabled": "las sesiones de terminal están desactivadas",
+      "tooManyStreams": "hay demasiados flujos de logs de este agente abiertos; cierre uno y vuelva a intentarlo",
+      "tooManyTickets": "hay demasiados tickets sin usar; vuelva a intentarlo cuando caduquen los pendientes"
+    }
+  }
+}

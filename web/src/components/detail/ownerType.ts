@@ -47,3 +47,12 @@ export function ownerLabel(t: Translate, owner: OwnerType): string {
     case 'Standalone': return t('badges.workloadType.standalone')
   }
 }
+
+/** A container named by what created it: one message each, since languages order the two words their own way. */
+export function ownedContainerLabel(t: Translate, owner: OwnerType): string {
+  switch (owner) {
+    case 'Swarm': return t('containers.detail.ownerLabel.swarm')
+    case 'Compose': return t('containers.detail.ownerLabel.compose')
+    case 'Standalone': return t('containers.detail.ownerLabel.standalone')
+  }
+}

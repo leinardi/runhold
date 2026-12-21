@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Kopieren",
+    "copyWhat": "{what} kopieren",
+    "copied": "{what} kopiert",
+    "ports": {
+      "published": "Veröffentlicht",
+      "exposed": "Exponierte Ports",
+      "bindings": "Veröffentlichte Bindungen",
+      "target": "Ziel",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Netzwerke",
+      "name": "Netzwerk",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Typ",
+      "source": "Quelle",
+      "dest": "Ziel",
+      "mode": "Modus",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Log-Treiber",
+      "available": "Lesen der Logs über die Docker-API",
+      "yes": "Unterstützt",
+      "no": "Von diesem Treiber nicht unterstützt",
+      "open": "Logs öffnen",
+      "unsupportedNote": "Der Treiber {driver} stellt der Docker-API keine Container-Logs bereit. Ältere Zeilen wurden möglicherweise rotiert oder anderswohin übertragen – wechsle den Treiber in deiner IaC, um Logs hier zu lesen. Das ist kein Fehler von Runhold."
+    },
+    "siblings": {
+      "current": "diese Instanz",
+      "taskOnly": "Task",
+      "empty": "Dies ist die einzige Instanz ihres Workloads."
+    },
+    "empty": {
+      "noPorts": "Keine veröffentlichten Ports.",
+      "noNetworks": "Keine Netzwerke.",
+      "noMounts": "Keine Mounts.",
+      "noItems": "Keine.",
+      "noLabels": "Keine Labels.",
+      "noEnv": "Keine Umgebungsvariablen."
+    },
+    "overflow": "+{n} weitere | +{n} weitere",
+    "activity": {
+      "lastAction": "Letzte Aktion",
+      "noneRecorded": "Keine Runhold-Aktionen erfasst."
+    },
+    "actions": {
+      "more": "Weitere Aktionen"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

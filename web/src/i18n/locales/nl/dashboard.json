@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Dashboard",
+      "sub": "Wat je aandacht nodig heeft",
+      "lastChecked": "· laatst gecontroleerd {relative}",
+      "problems": "Problemen",
+      "problemSince": "· {time}",
+      "problemLastContact": "· laatste contact {time}",
+      "problemsError": {
+        "message": "Problemen niet beschikbaar.",
+        "detail": "Kan de huidige problemen niet lezen — dit betekent niet dat alles in orde is."
+      },
+      "problemKind": {
+        "replicaDeficit": "Te weinig replica’s",
+        "taskFailed": "Mislukte tasks",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Container ongezond",
+        "containerRestarting": "Container wordt herstart",
+        "agentOffline": "Agent offline",
+        "agentDegraded": "Docker onbereikbaar",
+        "imageRefreshFailed": "Image vernieuwen",
+        "registryAuthFailed": "Registry-auth.",
+        "registryCheckFailed": "Registrycontrole",
+        "pruneFailed": "Prune mislukt",
+        "nodeDiskPressure": "Weinig schijfruimte"
+      },
+      "availableMaintenance": "Beschikbaar onderhoud",
+      "recentActivity": "Recente activiteit",
+      "viewAll": "Alles bekijken",
+      "maintenance": {
+        "prune": {
+          "name": "{name} · Prunevoorbeeld beschikbaar",
+          "description": "Bekijk de geconfigureerde doelen en beschermde resources voordat je prune uitvoert.",
+          "reclaimable": "≈ {size} vrij te maken op {count} node | ≈ {size} vrij te maken op {count} nodes",
+          "action": "Bekijken en uitvoeren"
+        },
+        "digestUpdate": {
+          "name": "{name} · Nieuwe digest beschikbaar",
+          "inProject": "{project} / {name}",
+          "description": "Zelfde referentie, nieuwe digest — Runhold kan deze toepassen.",
+          "action": "Digest vernieuwen",
+          "viewAction": "Workload bekijken"
+        },
+        "newMajor": {
+          "title": "{name} · Nieuwe major beschikbaar — {from} → {to}",
+          "detail": "Ter informatie: Runhold voert de upgrade niet uit. Werk je IaC bij om deze over te nemen.",
+          "howToAdopt": "Zo neem je hem over"
+        },
+        "error": {
+          "message": "Onderhoudsmogelijkheden niet beschikbaar.",
+          "detail": "Kan services of onderhoudsjobs niet laden."
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Niets heeft je aandacht nodig.",
+          "body": "Geen ontbrekende replica’s, actieve rollbacks, ongezonde of herstartende containers, offline agents, imagefouten, weinig schijfruimte of mislukte onderhoudsruns."
+        },
+        "noMaintenance": {
+          "heading": "Op dit moment geen onderhoudsmogelijkheden.",
+          "body": "Nieuwe digests en ingeschakelde prunevoorbeelden verschijnen hier."
+        },
+        "noActivity": {
+          "heading": "Geen recente activiteit.",
+          "body": "Auditgebeurtenissen verschijnen hier zodra acties worden uitgevoerd."
+        }
+      }
+    },
+    "inventory": {
+      "label": "Inventaris",
+      "hint": {
+        "nodes": "Alle nodes bekijken",
+        "workloads": "Alle workloads bekijken",
+        "containers": "Alle containers bekijken",
+        "agents": "Alle agents bekijken",
+        "agentsOnNodes": "Agents per node bekijken"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
+    }
+  }
+}

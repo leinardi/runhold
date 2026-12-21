@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Kopiëren",
+    "copyWhat": "{what} kopiëren",
+    "copied": "{what} gekopieerd",
+    "ports": {
+      "published": "Gepubliceerd",
+      "exposed": "Blootgestelde poorten",
+      "bindings": "Gepubliceerde koppelingen",
+      "target": "Doel",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Netwerken",
+      "name": "Netwerk",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Type",
+      "source": "Bron",
+      "dest": "Bestemming",
+      "mode": "Modus",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Logdriver",
+      "available": "Logs lezen via de Docker-API",
+      "yes": "Ondersteund",
+      "no": "Niet ondersteund door deze driver",
+      "open": "Logs openen",
+      "unsupportedNote": "De driver {driver} stelt containerlogs niet beschikbaar aan de Docker-API. Oudere regels zijn mogelijk geroteerd of elders naartoe gestuurd — wissel van driver in je IaC om logs hier te lezen. Dit is geen storing van Runhold."
+    },
+    "siblings": {
+      "current": "deze instantie",
+      "taskOnly": "task",
+      "empty": "Dit is de enige instantie van de workload."
+    },
+    "empty": {
+      "noPorts": "Geen gepubliceerde poorten.",
+      "noNetworks": "Geen netwerken.",
+      "noMounts": "Geen mounts.",
+      "noItems": "Geen.",
+      "noLabels": "Geen labels.",
+      "noEnv": "Geen omgevingsvariabelen."
+    },
+    "overflow": "nog {n} | nog {n}",
+    "activity": {
+      "lastAction": "Laatste actie",
+      "noneRecorded": "Geen Runhold-acties vastgelegd."
+    },
+    "actions": {
+      "more": "Meer acties"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

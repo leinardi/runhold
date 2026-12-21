@@ -189,11 +189,39 @@
   transform: none;
 }
 
+/* In a detail page's action bar a long reason wraps. Unseen, it still counts towards the page's
+   width, and a one-line reason reaches past the page's edge in the longer languages. Each header
+   anchors its buttons by their place in the row: the first ones rightward, the last ones leftward. */
+.detail-actionbar:not(.detail-actionbar--fixed) .has-tip .tip {
+  width: max-content;
+  max-width: 320px;
+  white-space: normal;
+}
+
 /* Start-anchored: opens rightward from the control's left edge. */
 .has-tip.tip-start .tip {
   left: 0;
   right: auto;
   transform: none;
+}
+
+/* On a narrow window the actions wrap among themselves, so any of them can be the first of its row:
+   the reason opens above the bar, from its left edge, and no wider than the bar. */
+@media (max-width: 1023px) {
+  .detail-actionbar:not(.detail-actionbar--fixed) {
+    position: relative;
+  }
+
+  .detail-actionbar:not(.detail-actionbar--fixed) .has-tip {
+    position: static;
+  }
+
+  .detail-actionbar:not(.detail-actionbar--fixed) .has-tip .tip {
+    left: 0;
+    right: auto;
+    max-width: min(320px, 100%);
+    transform: none;
+  }
 }
 
 /* Top bar popovers (the health pill's diagnostics, the account chip's details) — mirror

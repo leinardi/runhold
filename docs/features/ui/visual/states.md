@@ -120,8 +120,9 @@ reason](../../../design_system/docs/components/states.md#disabled-with-a-reason-
 - The control uses `aria-disabled="true"`, **never** `disabled`, so it stays in the tab order.
 - The reason tooltip shows on hover **and** `:focus-within`, and is mirrored to assistive tech via
   `aria-describedby` + `role="tooltip"`.
-- A tooltip does not wrap. Free text of any length (an agent's error, a daemon's message) is a
-  disclosure that can be read and copied, never a tooltip.
+- A tooltip does not wrap, except in a detail page's action bar, where a reason wraps at 320 px: in
+  the longer languages one line would reach past the page. Free text of any length (an agent's
+  error, a daemon's message) is a disclosure that can be read and copied, never a tooltip.
 
 ### Blocked by preflight
 

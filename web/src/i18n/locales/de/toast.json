@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold wurde aktualisiert – lade die Seite neu",
+    "release": {
+      "title": "Neues Release verfügbar · zur Information",
+      "body": "{ref} {tag} wurde veröffentlicht. Runhold führt kein Upgrade durch – aktualisiere deine IaC, um es zu übernehmen."
+    },
+    "instances": {
+      "succeeded": "Aktion für {name} gesendet",
+      "failed": "Aktion für {name} nicht abgeschlossen – siehe die Ergebnisse pro Instanz"
+    },
+    "workload": {
+      "restartStarted": "{name} wird neu gestartet",
+      "restartError": "{name} konnte nicht neu gestartet werden",
+      "removeSuccess": "{name} entfernt",
+      "removeError": "{name} konnte nicht entfernt werden",
+      "idCopied": "Workload-ID kopiert",
+      "idCopyError": "Workload-ID konnte nicht kopiert werden",
+      "serviceNameCopied": "Service-Name kopiert",
+      "containerNameCopied": "Container-Name kopiert",
+      "digestRefresh": {
+        "success": "Digest-Aktualisierung für {name} gesendet",
+        "failed": "Digest-Aktualisierung für {name} fehlgeschlagen"
+      }
+    },
+    "container": {
+      "restartStarted": "{name} wird neu gestartet",
+      "restartError": "{name} konnte nicht neu gestartet werden",
+      "stopSuccess": "{name} gestoppt",
+      "stopError": "{name} konnte nicht gestoppt werden",
+      "removeSuccess": "{name} entfernt",
+      "removeError": "{name} konnte nicht entfernt werden"
+    },
+    "data": {
+      "refreshed": "Daten aktualisiert",
+      "inSync": "Synchron mit dem Controller.",
+      "refreshFailed": "Aktualisierung fehlgeschlagen",
+      "refreshFailedDetail": "{failed} von {total} Lesevorgängen fehlgeschlagen: {reason}",
+      "refreshFailedUnknown": "der Controller hat nicht geantwortet"
+    },
+    "images": {
+      "recheckDone": "Image-Prüfung abgeschlossen – {count} Service geprüft | Image-Prüfung abgeschlossen – {count} Services geprüft",
+      "recheckError": "Image-Prüfung fehlgeschlagen",
+      "recheckFailedFor": "Prüfung für {ref} fehlgeschlagen",
+      "recheckFailedDetail": "{reason} – Runhold kann nicht erkennen, ob es ein Update gibt.",
+      "registrySettings": "Registry-Einstellungen",
+      "checkAllDone": "{checked} Image geprüft: {updates} mit Update, {failed} fehlgeschlagen | {checked} Images geprüft: {updates} mit Update, {failed} fehlgeschlagen",
+      "checkAllError": "Die Image-Prüfung wurde nicht ausgeführt"
+    },
+    "node": {
+      "pruneStarted": "Prune auf {name} läuft"
+    },
+    "terminalSessionEnded": "Beenden der Terminalsitzung angefordert",
+    "terminalSessionEndFailed": "Die Terminalsitzung konnte nicht beendet werden",
+    "agentRevoked": "Zugangsdaten von {hostname} widerrufen",
+    "agentRevokeFailed": "Die Zugangsdaten des Agents konnten nicht widerrufen werden",
+    "registryAuthFailed": "Registry-Authentifizierung für {name} fehlgeschlagen",
+    "registryAuthFailedUnnamed": "Registry-Authentifizierung fehlgeschlagen",
+    "regionAriaLabel": "Benachrichtigungen",
+    "closeAriaLabel": "Benachrichtigung schließen",
+    "language": {
+      "failed": "{language} konnte nicht geladen werden",
+      "retryHint": "Die Konsole bleibt in ihrer aktuellen Sprache. Prüfe die Verbindung und versuche es dann erneut.",
+      "reloadHint": "Die Sprache kann weiterhin nicht geladen werden, wie es nach einem Upgrade vorkommt. Lade die Seite neu, um die aktuelle Version zu erhalten.",
+      "retry": "Erneut versuchen",
+      "reload": "Neu laden"
+    }
+  }
+}

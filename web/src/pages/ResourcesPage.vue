@@ -51,6 +51,8 @@ import { matchesPolicySource } from '@/lib/policySource'
 import { sortResourceRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 import { controllerText } from '@/lib/controllerText'
+import { midSentence } from '@/lib/midSentence'
+import { withAside } from '@/lib/punctuation'
 import { failureClassLabel } from '@/lib/registryFailure'
 import {
   CONFIGS,
@@ -85,6 +87,8 @@ const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 // The tab's own icon heads its empty state when nothing is filtered: a filter icon there would
 // promise a Clear filters that has nothing to clear.
 const activeTabIcon = computed(() => RES_TAB_ICONS[activeTab.value])
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- keys are the ResTab union
+const activeTabName = computed(() => midSentence(t(`resources.page.tabs.${activeTab.value}`)))
 // The search box is kept under ?q=, which is also the command palette's deep link: a resource found
 // in the palette lands pre-filtered on this page (command-search.md), and a later ?q= link
 // re-scopes it.
@@ -182,10 +186,10 @@ async function handleRecheckImage(imageRef: string) {
     const failure = results.find((r) => r.failureClass)
     if (failure?.failureClass) {
       settleCheck(imageRef, false)
+      const { text, original } = controllerText(failure.failureDetail, failureClassLabel(t, failure.failureClass))
       toast.error(t('toast.images.recheckFailedFor', { ref: imageRef }), {
-        description: t('toast.images.recheckFailedDetail', {
-          reason: controllerText(failure.failureDetail, failureClassLabel(t, failure.failureClass)).text,
-        }),
+        // A toast has no hover, so the registry's own words follow the translated ones.
+        description: t('toast.images.recheckFailedDetail', { reason: original ? withAside(text, original) : text }),
         actionLabel: t('toast.images.registrySettings'),
         actionTo: isAdmin.value ? '/settings?section=registries' : undefined,
       })
@@ -413,7 +417,7 @@ function kindNoun(kind: ResourceKind): string {
     />
 
     <FilterBar
-      :label="t('resources.page.filterAriaLabel', { tab: activeTab })"
+      :label="t('resources.page.filterAriaLabel', { tab: activeTabName })"
       :shown="currentRows"
       :total="totalRows"
       :dirty="hasFilters"
@@ -422,7 +426,7 @@ function kindNoun(kind: ResourceKind): string {
       <SearchInput
         ref="searchRef"
         v-model="searchQuery"
-        :placeholder="t('resources.page.searchPlaceholder', { tab: activeTab })"
+        :placeholder="t('resources.page.searchPlaceholder', { tab: activeTabName })"
         variant="filter"
       />
       <!-- Both chips are role 4: an independent boolean narrowing, not one value out of many. Each

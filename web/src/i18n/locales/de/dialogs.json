@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Abbrechen",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Löscht unbenutzte Laufzeitobjekte auf den Ziel-Nodes gemäß der Richtlinie dieses Jobs – endgültig für das, was aufgeführt ist",
+          "neverTouches": "Laufende Container, benannte Volumes (sofern nicht aktiviert) und Images mit Tag werden nie angetastet",
+          "auditRecorded": "Audit-Eintrag mit Ergebnissen pro Node wird erfasst"
+        }
+      },
+      "scope": {
+        "cluster": "Clusterweit: Die Ressource wird für jeden Node im Swarm entfernt.",
+        "node": "Nur ein Node: Die Ressource wird nur auf {node} entfernt. Andere Nodes können eine andere Ressource mit demselben Namen haben.",
+        "thisNode": "diesem Node"
+      },
+      "removal": {
+        "overrideLabel": "Schutzlabel übergehen",
+        "overrideDescription": "Entfernt eine Ressource, die ihr Eigentümer als geschützt markiert hat. Wird als Audit-Ereignis prune.protect_override erfasst."
+      },
+      "preflight": {
+        "usedBy": "Verwendet von",
+        "protectedLabels": "Schutzlabels",
+        "policy": "Update-Richtlinie",
+        "lastSeen": "Zuletzt in Verwendung gesehen",
+        "willHappen": "Was passiert",
+        "blocked": "Blockiert?",
+        "overrideDetail": "Nur Admin · im Audit-Log erfasst"
+      },
+      "verdict": {
+        "ok": "Nein – mit Bestätigung erlaubt",
+        "blocked": "Ja – {reason}",
+        "overridden": "Für diese Aktion übergangen – mit Bestätigung erlaubt"
+      },
+      "hint": {
+        "override": "Blockiert – ein Admin kann dies oben übergehen.",
+        "resolve": "Blockiert – behebe die Ursache oben, um fortzufahren."
+      },
+      "scopeLine": {
+        "runtime": "Laufzeitaktion – Runhold ändert weder deine Compose-Dateien noch deine IaC.",
+        "swarm": "Laufzeitaktion – Runhold ändert weder deine Service-Definitionen noch deine Stack-Dateien oder deine IaC.",
+        "runhold": "Änderung in Runhold – deine Compose-Dateien, deine IaC und laufende Workloads bleiben unberührt.",
+        "standalone": "Laufzeitaktion – ein Standalone-Container wird nirgends deklariert, daher gibt es keine IaC, die Runhold ändern könnte."
+      },
+      "protect": {
+        "reason": "durch das Label runhold.prune.protect geschützt",
+        "remedy": "Entferne das Label in deiner Deployment-Definition, um das Entfernen zu erlauben."
+      }
+    },
+    "digestRefresh": {
+      "running": "Läuft",
+      "resolved": "Aufgelöst",
+      "reference": "Referenz",
+      "unchanged": "– unverändert",
+      "resolvedAtExecution": "Der neueste Ziel-Digest wird bei der Ausführung aus der Registry aufgelöst.",
+      "atExecution": "bei der Ausführung",
+      "taskCount": "{count} Task | {count} Tasks",
+      "taskCountOnNodes": "{count} Task auf {nodes} | {count} Tasks auf {nodes}",
+      "willHappen": "Runhold wendet den aufgelösten Digest an und startet {count} Task schrittweise neu. | Runhold wendet den aufgelösten Digest an und startet {count} Tasks schrittweise neu.",
+      "forceWillHappen": "Runhold löst den neuesten Digest auf und startet {count}/{count} Task schrittweise neu; die Richtlinie wird nur für diesen Lauf übergangen. | Runhold löst den neuesten Digest auf und startet {count}/{count} Tasks schrittweise neu; die Richtlinie wird nur für diesen Lauf übergangen.",
+      "policy": {
+        "pinned": "fixierter Tag",
+        "monitor": "nur Überwachung",
+        "disabled": "kein automatisches Update"
+      },
+      "forceNoteLead": "Nur dieser Lauf:",
+      "forceNote": "Die bestehende Richtlinie wird nicht geändert – die nächste geplante Prüfung verhält sich genau wie zuvor."
+    },
+    "composeRefresh": {
+      "title": "Digest für {name} aktualisieren?",
+      "description": "Runhold führt das fixierte Compose-Plugin auf dem Node aus, dem dieses Projekt gehört, und löst denselben Image-Tag erneut gegen seine Registry auf. Deine Compose-Dateien werden nicht bearbeitet.",
+      "project": "Projekt",
+      "instancesLabel": "Instanzen",
+      "instances": "{count} laufende Instanz | {count} laufende Instanzen",
+      "instancesOnNodes": "{count} laufende Instanz auf {nodes} | {count} laufende Instanzen auf {nodes}",
+      "image": "Image",
+      "willHappen": "Compose lädt den Tag erneut und erstellt den Service mit {count} Instanz neu. Abhängigkeiten und Builds bleiben ausgeschaltet, daher ändert sich nur der aufgelöste Digest. | Compose lädt den Tag erneut und erstellt den Service mit {count} Instanzen neu. Abhängigkeiten und Builds bleiben ausgeschaltet, daher ändert sich nur der aufgelöste Digest.",
+      "commandLabel": "Befehl, den der Node ausführt",
+      "confirm": "Digest aktualisieren"
+    }
+  }
+}

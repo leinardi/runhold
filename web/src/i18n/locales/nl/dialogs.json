@@ -1,0 +1,82 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Annuleren",
+      "whatWillHappen": {
+        "jobRunPrune": {
+          "objectsDeleted": "Verwijdert ongebruikte runtimeobjecten op de doelnodes, volgens het beleid van deze job — definitief voor wat in de lijst staat",
+          "neverTouches": "Actieve containers, benoemde volumes (tenzij ingeschakeld) en images met een tag worden nooit aangeraakt",
+          "auditRecorded": "Auditvermelding vastgelegd met resultaten per node"
+        }
+      },
+      "scope": {
+        "cluster": "Clusterbreed: de resource wordt voor elke node in de Swarm verwijderd.",
+        "node": "Alleen op één node: de resource wordt alleen op {node} verwijderd. Andere nodes kunnen een andere resource met dezelfde naam hebben.",
+        "thisNode": "deze node"
+      },
+      "removal": {
+        "overrideLabel": "Beschermingslabel negeren",
+        "overrideDescription": "Verwijdert een resource die de eigenaar als beschermd heeft gemarkeerd. Wordt vastgelegd als auditgebeurtenis prune.protect_override."
+      },
+      "preflight": {
+        "usedBy": "Gebruikt door",
+        "protectedLabels": "Beschermingslabels",
+        "policy": "Updatebeleid",
+        "lastSeen": "Laatst in gebruik gezien",
+        "willHappen": "Wat er gebeurt",
+        "blocked": "Geblokkeerd?",
+        "overrideDetail": "Alleen admin · vastgelegd in het auditlog"
+      },
+      "verdict": {
+        "ok": "Nee — toegestaan met bevestiging",
+        "blocked": "Ja — {reason}",
+        "overridden": "Genegeerd voor deze actie — toegestaan met bevestiging"
+      },
+      "hint": {
+        "override": "Geblokkeerd — een admin kan dit hierboven negeren.",
+        "resolve": "Geblokkeerd — los het oordeel hierboven op om door te gaan."
+      },
+      "scopeLine": {
+        "runtime": "Runtimeactie — Runhold wijzigt je Compose-bestanden en IaC niet.",
+        "swarm": "Runtimeactie — Runhold wijzigt je servicedefinities, stackbestanden en IaC niet.",
+        "runhold": "Wijziging in Runhold — je Compose-bestanden, IaC en draaiende workloads worden niet aangeraakt.",
+        "standalone": "Runtimeactie — niets declareert een standalone container, dus er is geen IaC die Runhold zou kunnen wijzigen."
+      },
+      "protect": {
+        "reason": "beschermd door het label runhold.prune.protect",
+        "remedy": "Verwijder het label uit je deploymentdefinitie om verwijderen toe te staan."
+      }
+    },
+    "digestRefresh": {
+      "running": "Actief",
+      "resolved": "Opgelost",
+      "reference": "referentie",
+      "unchanged": "— ongewijzigd",
+      "resolvedAtExecution": "De nieuwste doeldigest wordt bij uitvoering opgehaald uit de registry.",
+      "atExecution": "bij uitvoering",
+      "taskCount": "{count} task | {count} tasks",
+      "taskCountOnNodes": "{count} task op {nodes} | {count} tasks op {nodes}",
+      "willHappen": "Runhold past de opgeloste digest toe en herstart {count} task geleidelijk. | Runhold past de opgeloste digest toe en herstart {count} tasks geleidelijk.",
+      "forceWillHappen": "Runhold lost de nieuwste digest op en herstart {count}/{count} task geleidelijk, waarbij het beleid alleen voor deze run wordt genegeerd. | Runhold lost de nieuwste digest op en herstart {count}/{count} tasks geleidelijk, waarbij het beleid alleen voor deze run wordt genegeerd.",
+      "policy": {
+        "pinned": "vastgezette tag",
+        "monitor": "alleen monitoren",
+        "disabled": "niet automatisch bijwerken"
+      },
+      "forceNoteLead": "Alleen deze run:",
+      "forceNote": "het geldende beleid wordt niet gewijzigd — de volgende geplande controle werkt precies zoals voorheen."
+    },
+    "composeRefresh": {
+      "title": "Digest van {name} vernieuwen?",
+      "description": "Runhold voert de vastgezette Compose-plug-in uit op de node waar dit project bij hoort en lost dezelfde imagetag opnieuw op bij de registry. Je Compose-bestanden worden niet bewerkt.",
+      "project": "Project",
+      "instancesLabel": "Instanties",
+      "instances": "{count} actieve instantie | {count} actieve instanties",
+      "instancesOnNodes": "{count} actieve instantie op {nodes} | {count} actieve instanties op {nodes}",
+      "image": "Image",
+      "willHappen": "Compose haalt de tag opnieuw op en maakt de service opnieuw aan met {count} instantie. Afhankelijkheden en builds blijven uit, dus alleen de opgeloste digest verandert. | Compose haalt de tag opnieuw op en maakt de service opnieuw aan met {count} instanties. Afhankelijkheden en builds blijven uit, dus alleen de opgeloste digest verandert.",
+      "commandLabel": "Opdracht die de node uitvoert",
+      "confirm": "Digest vernieuwen"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "degraded": "Live-Aktualisierungen angehalten – Verbindung wird wiederhergestellt. Daten werden bei Bedarf aktualisiert.",
+    "retryIn": "neuer Versuch in {seconds} s",
+    "freshness": {
+      "justNow": "gerade eben",
+      "minutes": "vor {n} min",
+      "hours": "vor {n} h"
+    },
+    "attempt": "Versuch {n}"
+  },
+  "pager": {
+    "prev": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "range": "{from}–{to} von {total}",
+    "loadOlder": "Ältere laden",
+    "beginningOfLog": "Anfang des Logs",
+    "beginningOfLogAt": "Anfang des Logs · erster Eintrag {time}",
+    "loadNewer": "Neuere laden",
+    "endOfLog": "Ende des Logs",
+    "endOfLogAt": "Ende des Logs · letzter Eintrag {time}"
+  }
+}

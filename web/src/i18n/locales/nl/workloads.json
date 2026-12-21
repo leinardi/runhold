@@ -1,0 +1,449 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "Workloads",
+      "sub": "Applicaties die in het cluster draaien · gegroepeerd uit Swarm-services, Compose-services en standalone containers",
+      "filterAriaLabel": "Workloads filteren",
+      "filtersSheetTitle": "Workloads filteren op status, type, project en groep",
+      "searchPlaceholder": "Filteren op naam, image, node…",
+      "listAriaLabel": "Workloads",
+      "filter": {
+        "all": "Alle",
+        "attention": "Aandacht nodig",
+        "updates": "Updates beschikbaar",
+        "newRelease": "Nieuwe releases"
+      },
+      "typeFacet": "Type",
+      "projectFacet": "Project",
+      "groupFacet": "Groep",
+      "type": {
+        "all": "Alle typen",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "Standalone"
+      },
+      "project": {
+        "all": "Alle projecten"
+      },
+      "group": {
+        "all": "Alle groepen"
+      },
+      "loadMore": "Meer laden",
+      "error": "Kan workloads niet laden.",
+      "empty": {
+        "noMatch": {
+          "heading": "Geen workloads voldoen aan dit filter.",
+          "cta": "Filters wissen"
+        },
+        "none": {
+          "heading": "Nog geen workloads.",
+          "body": "Workloads verschijnen wanneer er services, Compose-stacks of standalone containers draaien."
+        }
+      },
+      "stateAxisAriaLabel": "Workloadstatus",
+      "sort": {
+        "ariaLabel": "Workloads sorteren",
+        "attention": "Aandacht eerst",
+        "name": "Naam A–Z",
+        "project": "Project",
+        "lastAction": "Laatste actie"
+      }
+    },
+    "card": {
+      "openAriaLabel": "{name} openen",
+      "actionsAriaLabel": "Acties voor {name}",
+      "replicas": "{running}/{desired} replica’s",
+      "jobReplicas": "{running}/{desired} ({completed}/{total} voltooid)",
+      "action": {
+        "logsFor": "Logs van {name}",
+        "restartNamed": "{name} herstarten",
+        "terminal": "Terminal",
+        "inspect": "Inspecteren",
+        "copyId": "Workload-ID kopiëren",
+        "forceRefresh": "Vernieuwen forceren ondanks beleid",
+        "remove": "Verwijderen",
+        "refreshDigest": "Digest vernieuwen",
+        "moreActions": "Meer acties voor {name}"
+      },
+      "mixedImages": "{count} verschillende image | {count} verschillende images",
+      "hint": {
+        "agentOffline": "Agent offline",
+        "inFlight": "Update bezig — wacht tot deze klaar is",
+        "updatePaused": "Update gepauzeerd — hervat de service of draai die terug voordat je herstart",
+        "rollbackPaused": "Rollback gepauzeerd — los dit op voordat je herstart",
+        "refreshUpdatePaused": "Update gepauzeerd — hervat de service of draai die terug voordat je vernieuwt",
+        "refreshRollbackPaused": "Rollback gepauzeerd — los dit op voordat je vernieuwt",
+        "refreshUnsupported": "Digest vernieuwen is niet beschikbaar voor dit type workload",
+        "refreshNoCommand": "Deze node heeft de opdracht die vernieuwen zou uitvoeren niet gemeld",
+        "protected": "Beschermd door runhold.prune.protect",
+        "noRunningTask": "Geen actieve task om aan te koppelen"
+      }
+    },
+    "detail": {
+      "back": "Workloads",
+      "jobReplicas": "{running} / {desired} ({completed}/{total} voltooid)",
+      "actionsAriaLabel": "Acties voor {name}",
+      "noTasks": "Geen tasks gevonden.",
+      "noChanges": "Nog geen Runhold-acties of auditvermeldingen voor deze workload.",
+      "noTimeline": "Geen Docker-gebeurtenissen, taskwijzigingen of Runhold-acties in dit tijdvenster.",
+      "timelineError": "Kan de tijdlijn niet laden. Probeer het zo opnieuw.",
+      "timelineLoading": "Tijdlijn laden…",
+      "timelineSource": {
+        "audit": "audit",
+        "task": "task",
+        "docker": "gebeurtenis",
+        "swarm": "swarm",
+        "notify": "melding"
+      },
+      "timelineAction": {
+        "updating": "Update gestart",
+        "paused": "Update gepauzeerd",
+        "completed": "Update voltooid",
+        "rollbackStarted": "Rollback gestart",
+        "rollbackPaused": "Rollback gepauzeerd",
+        "rollbackCompleted": "Rollback voltooid"
+      },
+      "sections": {
+        "imageUpdate": "Image en update",
+        "identity": "Identiteit en eigendom",
+        "forensics": "Analyse van updates en rollbacks",
+        "placement": "Plaatsing",
+        "runtime": "Runtimeresources",
+        "configuration": "Configuratiemetadata",
+        "logs": "Logondersteuning",
+        "instances": "Instanties",
+        "activity": "Recente activiteit",
+        "timeline": "Tijdlijn van gebeurtenissen"
+      },
+      "missing": {
+        "malformed": {
+          "heading": "Workload bestaat niet",
+          "body": "Deze link verwijst niet naar een workload. Mogelijk is hij afgekapt of verkeerd getypt."
+        },
+        "notFound": {
+          "heading": "Workload niet gevonden",
+          "body": "Deze workload bestaat niet meer. Mogelijk is hij verwijderd, of is zijn stack of project offline gehaald."
+        },
+        "failed": {
+          "heading": "Kan deze workload niet laden",
+          "body": "De controller gaf deze workload zojuist niet terug. Mogelijk bestaat hij nog; probeer het zo opnieuw."
+        },
+        "cta": "Terug naar Workloads"
+      },
+      "logsFromInstance": "Logs van deze workload worden vanuit een instantie gelezen — open ze via een rij in de sectie Instanties.",
+      "noInstances": "Geen instanties gevonden.",
+      "runtimeFromInstance": "Van instantie {name}. Andere instanties van deze workload kunnen afwijken.",
+      "emptyPorts": "Geen gepubliceerde poorten.",
+      "emptyNetworks": "Geen netwerken gemeld.",
+      "emptyMounts": "Geen mounts.",
+      "ownership": {
+        "swarm": "Swarm-service",
+        "compose": "Compose-service",
+        "standalone": "Standalone container"
+      },
+      "fields": {
+        "imageNth": "Image {n} van {total}",
+        "networks": "Netwerken",
+        "containerId": "Container-ID",
+        "containerName": "Containernaam",
+        "instanceCount": "Instanties",
+        "ownership": "Eigendom",
+        "declaredRef": "Gedeclareerd",
+        "noDeclaredRef": "— (geen gedeclareerde referentie)",
+        "running": "Actief",
+        "specDigest": "Spec",
+        "remote": "Extern",
+        "serviceName": "Servicenaam",
+        "serviceId": "Service-ID",
+        "source": "Bron",
+        "composeService": "Compose-service",
+        "composeProject": "Compose-project",
+        "stack": "Stack",
+        "group": "Groep",
+        "created": "Aangemaakt",
+        "replicas": "Replica’s",
+        "mode": "Modus",
+        "nodes": "Nodes",
+        "placementConstraints": "Plaatsingsregels",
+        "policySource": "Bron van beleid",
+        "cpuPct": "CPU",
+        "memUsage": "Geheugen",
+        "ports": "Poorten",
+        "publishedPorts": "Gepubliceerde poorten",
+        "mounts": "Mounts",
+        "runningNth": "Actief {n} van {total}",
+        "taskCount": "{count} task | {count} tasks",
+        "rollout": "Uitrol"
+      },
+      "tableHeaders": {
+        "instance": "Instantie",
+        "node": "Node",
+        "state": "Status",
+        "health": "Gezondheid / fout",
+        "age": "Leeftijd",
+        "digest": "Digest"
+      },
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Herstarten",
+        "refreshDigest": "Digest vernieuwen",
+        "forceRefresh": "Vernieuwen forceren ondanks beleid",
+        "inspect": "Inspecteren",
+        "moreActions": "Meer acties voor {name}",
+        "copyServiceName": "Servicenaam kopiëren",
+        "copyContainerName": "Containernaam kopiëren",
+        "stop": "Stoppen",
+        "remove": "Verwijderen"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — actie niet beschikbaar",
+        "agentOfflineLogs": "Agent offline — logstream niet beschikbaar",
+        "agentOfflineTerminal": "Agent offline — terminal niet beschikbaar",
+        "noRunningTask": "Geen actieve task om aan te koppelen",
+        "agentOfflineRuntime": "Agent offline — runtimeacties uitgeschakeld",
+        "monitorOnly": "Alleen monitoren — Runhold grijpt niet in op deze workload.",
+        "controllerUnreachable": "Controller onbereikbaar — acties niet beschikbaar",
+        "reachabilityUnknown": "Bereikbaarheid van node onbekend — actie niet beschikbaar",
+        "inFlight": "Update bezig — wacht tot deze klaar is",
+        "updatePaused": "Update gepauzeerd — hervat de service of draai die terug voordat je herstart",
+        "rollbackPaused": "Rollback gepauzeerd — los dit op voordat je herstart",
+        "refreshUpdatePaused": "Update gepauzeerd — hervat de service of draai die terug voordat je vernieuwt",
+        "refreshRollbackPaused": "Rollback gepauzeerd — los dit op voordat je vernieuwt",
+        "useInstanceActions": "Open dit vanuit een instantie in de sectie Instanties",
+        "inspectFromInstance": "Open een instantie in de sectie Instanties en kies daar Inspecteren",
+        "workloadLevelOnly": "Niet beschikbaar voor dit type workload",
+        "noCheckYet": "Er is nog geen imagecontrole uitgevoerd voor deze service",
+        "alreadyCurrent": "De actieve digest komt overeen met de externe — geen update beschikbaar",
+        "authFailed": "Registry-authenticatie mislukt — herstel de referenties om vernieuwen mogelijk te maken",
+        "policyPin": "Vastgezet door beleid — gebruik Vernieuwen forceren om dit te omzeilen",
+        "digestPinned": "Alleen op digest vastgezet — vernieuwen niet toegestaan voor deze service",
+        "notOverrideEligible": "Registryfout — los het probleem met de registry op om vernieuwen mogelijk te maken",
+        "refreshNoCommand": "Deze node heeft de opdracht die vernieuwen zou uitvoeren niet gemeld",
+        "notLoaded": "Deze workload wordt nog geladen",
+        "majorAvailable": "Al actueel · een major-upgrade vereist een IaC-wijziging"
+      },
+      "release": {
+        "title": "Nieuwere release zichtbaar",
+        "available": "{tag} beschikbaar",
+        "majorNote": "{tag} beschikbaar — een major-upgrade vereist een IaC-wijziging",
+        "none": "De repository publiceert niets nieuwers dan de actieve tag.",
+        "schemeNotUnderstood": "De actieve tag is geen versie die Runhold kan lezen, dus er is niets vergeleken.",
+        "checkFailed": "Runhold kon de tags van deze repository niet opvragen en weet dus niet of er een nieuwere versie bestaat.",
+        "digestPinned": "De referentie noemt een digest en geen tag, dus er is geen versie om te vergelijken.",
+        "disabled": "Releasedetectie is voor deze workload uitgeschakeld door beleid.",
+        "upstream": "Upstream heeft {latest} gepubliceerd · actief is {running} — ter informatie; neem deze over in je IaC.",
+        "unanswered": "{label} — {note}",
+        "visible": "Nieuwere releases zichtbaar (ter informatie — neem ze over via IaC):",
+        "majorChip": "{tag} major"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Deze workload draait op een node waarvan de agent onbereikbaar is.",
+          "lastContact": "Laatste contact {relative}.",
+          "body": "De status hieronder is de laatst bekende en kan verouderd zijn — logs, terminal, herstarten, vernieuwen, stoppen en verwijderen zijn niet beschikbaar totdat de agent weer verbinding maakt. De alleen-lezen inventaris blijft zichtbaar.",
+          "viewNode": "Node bekijken"
+        },
+        "reachabilityUnknown": {
+          "title": "Bereikbaarheid onbekend",
+          "body": "Kon niet bevestigen of node {node} bereikbaar is. De status kan verouderd zijn."
+        },
+        "failed": {
+          "title": "Workload is mislukt.",
+          "body": "{running}/{desired} replica’s actief. Bekijk de mislukte instanties en de tijdlijn hieronder om de oorzaak te vinden zonder de onbewerkte JSON te openen."
+        },
+        "updating": {
+          "title": "Update bezig.",
+          "body": "De tasks worden geleidelijk opnieuw aangemaakt. Start geen andere herstart of vernieuwing totdat dit klaar is — wijzigende runtimeacties zijn hieronder onderbroken."
+        },
+        "rollback": {
+          "detected": "Rollback gedetecteerd.",
+          "paused": "Rollback gepauzeerd.",
+          "completed": "Rollback voltooid."
+        },
+        "registryAuth": {
+          "title": "Imagecontrole mislukt — registry-authenticatie.",
+          "fallback": "Kon niet authenticeren bij de registry.",
+          "body": "{reason} Runhold kan niet bepalen of er een update bestaat; de updatestatus toont daarom de mislukte registry-authenticatie in plaats van een misleidend “actueel”."
+        },
+        "jobCompleted": {
+          "title": "Job voltooid.",
+          "body": "Dit is een Swarm-job (draait tot voltooiing). Runhold herstart of werkt hem niet automatisch bij; opnieuw uitvoeren is een expliciete actie."
+        },
+        "unsupportedLogDriver": {
+          "title": "Logdriver niet ondersteund.",
+          "body": "De driver {driver} stelt logs niet beschikbaar aan de Docker-API. Logs opent met deze uitleg in plaats van een lege stream."
+        }
+      },
+      "stats": {
+        "noRunning": "Geen actieve replica om CPU en geheugen van te meten.",
+        "partial": "CPU en geheugen gelden voor {sampled} van {total} actieve replica’s — de rest kon niet worden gemeten.",
+        "unavailable": "CPU en geheugen zijn nu niet beschikbaar — de laatste meetpoging is mislukt.",
+        "unconfirmed": "{count} van de gemeten replica’s draait op een engine die de meting per container niet kan bevestigen, dus deze totalen kunnen het gebruik van de hele engine bevatten. | {count} van de gemeten replica’s draaien op engines die de meting per container niet kunnen bevestigen, dus deze totalen kunnen het gebruik van de hele engine bevatten."
+      },
+      "forensicsEmpty": "Nog geen update- of rollbackgeschiedenis voor deze workload.",
+      "forensics": {
+        "requestedRef": "Gevraagde referentie",
+        "resolvedDigest": "Opgeloste digest",
+        "previousSpec": "Vorige spec",
+        "updateState": "Updatestatus",
+        "detail": "Details",
+        "window": "Tijdvenster",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "Tijdlijn van taskfouten",
+        "transitionsTitle": "Uitrolgeschiedenis",
+        "transitionStep": "{from} → {to}",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "Observatie, geen deploymentdefinitie. Runhold toont de geschiedenis van updates en rollbacks — het biedt geen willekeurige bediening voor service-updates en wijzigt je IaC niet."
+      },
+      "config": {
+        "noLabels": "Geen labels.",
+        "noEnv": "Geen omgevingsvariabelen.",
+        "labelsHeading": "Labels",
+        "envHeading": "Omgevingsvariabelen",
+        "envRedactedNote": "· waarden verborgen",
+        "configsSecretsHeading": "Configs en secrets",
+        "configsSecretsNote": "· alleen naam / ID"
+      },
+      "instances": {
+        "restarts": "{count} herstart | {count} herstarts",
+        "oomKilled": "Beëindigd door OOM",
+        "taskBadge": "task",
+        "desiredDiff": "→ {state}",
+        "exitCode": "exitcode {code}",
+        "startNotObserved": "Start niet waargenomen: de task draaide en eindigde tussen twee verzamelrondes, dus Runhold heeft hem nooit actief gezien.",
+        "ended": "beëindigd {time}",
+        "openHint": "open een instantie voor alle runtimedetails →",
+        "openContainer": "Containerdetails van {name} openen",
+        "openTask": "Taskdetails van {name} openen",
+        "historyFinished": "{open} — {state}, beëindigd {time}",
+        "historyStarted": "{open} — {state}, gestart {time}"
+      },
+      "updateNote": {
+        "current": "De actieve digest komt overeen met de gedeclareerde referentie.",
+        "available": "Nieuwe digest beschikbaar · zelfde referentie. Runhold kan deze toepassen.",
+        "availableBlocked": "Zelfde referentie, nieuwe digest gepubliceerd.",
+        "majorAvailable": "Alleen ter informatie: automatische major-upgrades zijn uitgeschakeld. Werk je IaC bij om deze over te nemen.",
+        "semverPinned": "Tag vastgezet op een semver-versie; automatisch vernieuwen uitgeschakeld door beleid.",
+        "localImage": "Lokaal gebouwd of geladen en nooit uit een registry gehaald, dus er is niets om mee te vergelijken of naartoe te vernieuwen.",
+        "pinned": "Onveranderlijke, op digest vastgezette image — er is geen digest van dezelfde referentie om naartoe te vernieuwen. Wijzig de vastgezette digest in je IaC om over te stappen.",
+        "monitor": "Runhold observeert deze workload maar grijpt er niet op in.",
+        "checkFailed": "Kon niet authenticeren bij de registry om op updates te controleren."
+      },
+      "rollout": {
+        "rollingOut": "Wordt uitgerold",
+        "rollingBack": "Wordt teruggedraaid"
+      },
+      "serviceMode": {
+        "global": "Globaal",
+        "job": "Job (draait tot voltooiing)",
+        "replicated": "Gerepliceerd"
+      },
+      "policySource": {
+        "label": "Label",
+        "inferred": "Afgeleid",
+        "config": "Configuratie",
+        "default": "Standaard"
+      }
+    },
+    "instances": {
+      "allInstances": "Alle instanties",
+      "actionsHeader": "Acties",
+      "staleTag": "verouderd",
+      "running": "Bezig…",
+      "abortedBy": "Voortijdig gestopt: {reason}. De overige instanties zijn niet aangeraakt.",
+      "driftUnknown": "Kon de lijst met instanties na deze run niet opnieuw lezen, dus het is onbekend of de samenstelling is gewijzigd.",
+      "drift": "Instanties die tijdens deze run verschenen: {added}. Instanties die verdwenen: {removed}. Op geen van beide is een actie uitgevoerd.",
+      "blocked": "Niet elke instantie kan deze actie uitvoeren. Voer de actie in plaats daarvan een voor een uit op de instanties die dat wel kunnen.",
+      "action": {
+        "restart": "Alle herstarten",
+        "stop": "Alle stoppen",
+        "remove": "Alle verwijderen",
+        "restartOne": "Deze instantie herstarten",
+        "stopOne": "Deze instantie stoppen",
+        "removeOne": "Deze instantie verwijderen"
+      },
+      "reason": {
+        "protected": "Beschermd door {label}",
+        "notRunning": "Container is niet actief"
+      },
+      "confirm": {
+        "description": "Dit werkt op elke instantie van de workload, een voor een.",
+        "descriptionOne": "Dit werkt alleen op deze instantie. Andere instanties van de workload worden niet aangeraakt.",
+        "descriptionStandalone": "Dit werkt direct op deze container. Hij is standalone, dus er hoort verder niets bij.",
+        "sequential": "De instanties worden een voor een behandeld, in de getoonde volgorde.",
+        "transient": "Deze run vindt plaats in je browser. Als je dit tabblad sluit of opnieuw laadt, stopt de run waar hij is — instanties die al zijn behandeld blijven zoals ze zijn.",
+        "noRollback": "Er wordt niets ongedaan gemaakt als een latere instantie mislukt. Voltooide acties blijven voltooid.",
+        "titleAll": {
+          "restart": "Alle instanties van {name} herstarten? ({count})",
+          "stop": "Alle instanties van {name} stoppen? ({count})",
+          "remove": "Alle instanties van {name} verwijderen? ({count})"
+        },
+        "targetsLabel": "Doelen, op volgorde",
+        "targetsLead": "Doelen, op volgorde:"
+      },
+      "outcome": {
+        "pending": "Wacht",
+        "succeeded": "Geslaagd",
+        "failed": "Mislukt",
+        "vanished": "Verdwenen",
+        "skipped": "Overgeslagen",
+        "aborted": "Niet geprobeerd"
+      },
+      "aggregate": {
+        "allSucceeded": "Alle instanties geslaagd",
+        "partial": "Sommige instanties geslaagd",
+        "allFailed": "Geen instantie geslaagd",
+        "aborted": "Run voortijdig gestopt"
+      }
+    },
+    "dialog": {
+      "refreshTitle": "Digest van {name} vernieuwen?",
+      "refreshDescription": "Dit lost de nieuwste digest voor de gedeclareerde tag op en past die toe. De gedeclareerde referentie blijft ongewijzigd.",
+      "refreshConfirm": "Digest vernieuwen",
+      "forceRefreshTitle": "Vernieuwen van de digest van {name} forceren?",
+      "forceRefreshDescription": "Voor deze service geldt een beleid dat automatisch vernieuwen normaal blokkeert. Forceren negeert dat beleid alleen voor deze run.",
+      "forceRefreshConfirm": "Vernieuwen forceren",
+      "restart": {
+        "title": "{name} herstarten?",
+        "body": "Dit dwingt af dat de tasks geleidelijk opnieuw worden aangemaakt met de bestaande servicedefinitie. De gedeclareerde image, replica’s, mounts, labels en netwerken veranderen niet.",
+        "confirm": "Herstarten"
+      },
+      "remove": {
+        "title": "{name} verwijderen?",
+        "body": "{name} verwijderen heeft gevolgen voor wat er draait. Bekijk wat ervan afhankelijk is voordat je doorgaat.",
+        "usedBy": "{tasks} task op {nodes} | {tasks} tasks op {nodes}",
+        "usedByNoNodes": "{tasks} task | {tasks} tasks",
+        "lastSeen": "laatste task gestart {relative}",
+        "willHappen": "De service wordt verwijderd en de tasks stoppen. Swarm maakt een verwijderde service niet opnieuw aan — maar je IaC kan hem bij de volgende toepassing opnieuw aanmaken.",
+        "confirm": "Verwijderen"
+      }
+    },
+    "refreshHistory": {
+      "sectionTitle": "Vernieuwingsgeschiedenis",
+      "empty": "Nog geen digestvernieuwingen vastgelegd.",
+      "col": {
+        "startedAt": "Gestart",
+        "outcome": "Uitkomst",
+        "actor": "Actor",
+        "oldDigest": "Oude digest",
+        "newDigest": "Nieuwe digest",
+        "detail": "Details"
+      },
+      "outcome": {
+        "applied": "Elke instantie draait de nieuwe digest.",
+        "skipped": "Niets te doen: de tag verwijst al naar wat er is uitgerold.",
+        "failed": "De vernieuwing heeft niet plaatsgevonden; de workload is ongewijzigd.",
+        "partial": "Sommige instanties draaien nu de nieuwe digest en andere niet.",
+        "timeout": "Runhold kon niet vaststellen wat er is gebeurd. De volgende inventarisatieronde toont de werkelijke status."
+      },
+      "outcomeLabel": {
+        "applied": "toegepast",
+        "skipped": "overgeslagen",
+        "failed": "mislukt",
+        "partial": "gedeeltelijk",
+        "timeout": "time-out"
+      }
+    }
+  }
+}

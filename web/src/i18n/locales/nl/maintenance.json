@@ -1,0 +1,322 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Onderhoud",
+      "sub": "Gepland vernieuwen van imagedigests, imagescans en prune · controleerbare jobs die alleen de runtime raken",
+      "recentRuns": "Recente runs",
+      "newJobBlocked": "Geconfigureerd via bestand — bewerken in de UI uitgeschakeld",
+      "tableHeaders": {
+        "when": "Wanneer",
+        "job": "Job",
+        "result": "Resultaat",
+        "detail": "Details",
+        "duration": "Duur",
+        "links": "Links"
+      },
+      "noRuns": "Nog geen onderhoudsruns.",
+      "openJobAriaLabel": "Job {name} openen",
+      "auditAriaLabel": "Auditvermeldingen voor deze run van {name} bekijken"
+    },
+    "group": {
+      "digestRefresh": "Jobs voor vernieuwen van imagedigests",
+      "scan": "Jobs voor imagescan / alleen monitoren",
+      "prune": "Prunejobs",
+      "empty": {
+        "digest_refresh": "Geen jobs voor het vernieuwen van digests geconfigureerd.",
+        "scan": "Geen scanjobs geconfigureerd.",
+        "prune": "Geen prunejobs geconfigureerd. Maak er een om schijfruimte vrij te maken van gestopte containers, dangling images en buildcache. Actieve resources worden nooit aangeraakt."
+      }
+    },
+    "type": {
+      "digest_refresh": "Digest vernieuwen",
+      "scan": "Scan",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "OK",
+      "warn": "Gedeeltelijk",
+      "skip": "Overgeslagen",
+      "fail": "Mislukt",
+      "would": "Te vernieuwen",
+      "wouldPrune": "Te verwijderen",
+      "running": "Bezig…",
+      "interrupted": "Onderbroken",
+      "notStarted": "Niet gestart",
+      "unresolved": "Onopgelost"
+    },
+    "row": {
+      "enabled": "Ingeschakeld",
+      "disabled": "Uitgeschakeld",
+      "paused": "Gepauzeerd",
+      "noRunsYet": "Nog geen runs",
+      "scanDryRunBlocked": "Alleen monitoren — een scanrun wijzigt sowieso niets",
+      "openAriaLabel": "Job {name} openen",
+      "actionsAriaLabel": "Acties voor {name}",
+      "targetsOffline": "{count} doel offline | {count} doelen offline",
+      "lastRun": "laatste run",
+      "nextRun": "volgende {time}",
+      "targetsOfflineTooltip": "Onbereikbaar: {hosts}",
+      "allTargetsOfflineReason": "Alle doelnodes zijn onbereikbaar"
+    },
+    "action": {
+      "newJob": "Nieuwe job",
+      "runNow": "Nu uitvoeren",
+      "dryRun": "Proefrun"
+    },
+    "dialog": {
+      "runTitle": "{name} nu uitvoeren?",
+      "runDescription": "Start direct een run buiten de planning om. De run wordt vastgelegd bij Activiteit en in de rungeschiedenis van deze job.",
+      "runPruneDescription": "Verwijdert nu meteen, buiten de planning om, ongebruikte runtimeobjecten op de doelnodes. Voer eerst een proefrun uit om precies te zien wat er zou worden verwijderd.",
+      "protectOverrideOptInLabel": "Beschermingslabel negeren",
+      "protectOverrideOptInDescription": "Verwijdert ook resources met het label runhold.prune.protect=true die onder deze run vallen. Wordt bij Activiteit vastgelegd als aparte vermelding prune.protect_override.",
+      "digestRefreshNote": "Vastgezette en alleen gemonitorde workloads worden overgeslagen."
+    },
+    "toast": {
+      "runStarted": "Run van {name} gestart",
+      "runFailed": "Kan {name} niet starten"
+    },
+    "targets": {
+      "col": {
+        "target": "Doel",
+        "node": "Node",
+        "result": "Resultaat",
+        "detail": "Details"
+      },
+      "empty": "Geen doelen."
+    },
+    "history": {
+      "col": {
+        "when": "Wanneer",
+        "trigger": "Trigger",
+        "result": "Resultaat",
+        "summary": "Samenvatting",
+        "duration": "Duur",
+        "links": "Links"
+      },
+      "empty": "Nog geen runs.",
+      "expandAriaLabel": "Resultaten per doel van de run van {when} uitklappen",
+      "collapseAriaLabel": "Resultaten per doel van de run van {when} inklappen",
+      "auditAriaLabel": "Auditvermeldingen van de run van {when} bekijken",
+      "resumedFrom": "Hervat na een onderbroken run"
+    },
+    "dryRun": {
+      "title": "Proefrun · {name}",
+      "computing": "Voorbeeld berekenen…",
+      "error": "Kan het voorbeeld van de proefrun niet berekenen.",
+      "blast": "Zou {would} van {scanned} gescande services vernieuwen",
+      "skipped": "{n} overgeslagen: {reasons} | {n} overgeslagen: {reasons}",
+      "skippedNoReasons": "{n} overgeslagen | {n} overgeslagen",
+      "noReason": "geen reden opgegeven",
+      "noteNoMutation": "Een proefrun wijzigt niets — hij past dezelfde beleidsregels toe als een echte run.",
+      "noteNeverTouched": "Actieve containers, benoemde volumes (tenzij ingeschakeld) en images met een tag worden nooit aangeraakt.",
+      "noteIac": "De IaC wordt niet gewijzigd."
+    },
+    "detail": {
+      "back": "Onderhoud",
+      "actionsAriaLabel": "Acties voor {name}",
+      "fileManagedReason": "Geconfigureerd via bestand — bewerken in de UI uitgeschakeld",
+      "schedulePaused": "planning gepauzeerd",
+      "viewAuditEntries": "Auditvermeldingen bekijken",
+      "runNotFound": "De gekoppelde run ({runId}) is voor deze job niet gevonden.",
+      "action": {
+        "enable": "Inschakelen",
+        "disable": "Uitschakelen",
+        "editSchedule": "Planning bewerken",
+        "moreActions": "Meer acties voor {name}",
+        "copyId": "Job-ID kopiëren",
+        "delete": "Job verwijderen"
+      },
+      "toast": {
+        "idCopied": "Job-ID gekopieerd"
+      },
+      "sections": {
+        "scope": "Bereik en doelen",
+        "schedule": "Planning",
+        "lastRunOutcome": "Uitkomst van de laatste run",
+        "runHistory": "Rungeschiedenis"
+      },
+      "fields": {
+        "cadence": "Frequentie",
+        "nextRun": "Volgende run",
+        "overlap": "Overlap",
+        "overlapValue": "Overslaan als de vorige run nog actief is",
+        "configSource": "Bron van configuratie",
+        "neverTouched": "Nooit aangeraakt",
+        "neverTouchedValue": "Actieve containers, benoemde volumes (tenzij ingeschakeld), images met een tag",
+        "scope": "Bereik",
+        "targets": "Doelen",
+        "workloads": "Workloads",
+        "workloadsValue": "{workloads} op {count} node | {workloads} op {count} nodes",
+        "nodes": "Nodes",
+        "policyExclusions": "Uitgesloten door beleid",
+        "policyExclusionsRefresh": "Vastgezette en alleen gemonitorde workloads worden overgeslagen",
+        "policyExclusionsScan": "Vastgezette en alleen gemonitorde workloads worden overgeslagen",
+        "whatRefresh": "Wat vernieuwen inhoudt",
+        "whatRun": "Wat een run doet",
+        "whatRunRefresh": "Haalt de nieuwe digest voor dezelfde gedeclareerde referentie op en herstart de betrokken tasks geleidelijk. Nooit een versie-upgrade — majors zijn ter informatie en worden via IaC overgenomen.",
+        "whatRunScan": "Controleert elke gedeclareerde referentie bij de registry en legt vast wat er wordt gevonden. Een scan wijzigt nooit de runtimestatus.",
+        "nextRunPaused": "gepauzeerd — job uitgeschakeld",
+        "onFailure": "Bij een fout",
+        "onFailureNotify": "Melden en vastleggen bij Activiteit",
+        "onFailureRecord": "Vastleggen bij Activiteit",
+        "configKeyWhat": "configuratiesleutel",
+        "configNote": "Bewerken in de UI uitgeschakeld — dit bestand is leidend."
+      },
+      "policy": {
+        "until": {
+          "label": "Leeftijdsfilter",
+          "onGloss": "alleen objecten die minstens {value} ongebruikt zijn komen in aanmerking",
+          "offGloss": "geen leeftijdsfilter — alle ongebruikte objecten komen in aanmerking"
+        },
+        "containers": {
+          "label": "Containers",
+          "onGloss": "gestopte containers komen in aanmerking",
+          "offGloss": "gestopte containers worden overgeslagen"
+        },
+        "networks": {
+          "label": "Netwerken",
+          "onGloss": "ongebruikte netwerken komen in aanmerking",
+          "offGloss": "ongebruikte netwerken worden overgeslagen"
+        },
+        "images": {
+          "label": "Images",
+          "onGloss": "ongebruikte images komen in aanmerking",
+          "offGloss": "ongebruikte images worden overgeslagen"
+        },
+        "buildCache": {
+          "label": "Buildcache",
+          "onGloss": "buildcache komt in aanmerking",
+          "offGloss": "buildcache wordt overgeslagen"
+        },
+        "allImages": {
+          "label": "Bereik van images",
+          "onGloss": "alle ongebruikte images, niet alleen dangling images",
+          "offGloss": "alleen dangling images; images met een tag blijven behouden"
+        },
+        "volumes": {
+          "label": "Volumes",
+          "onGloss": "benoemde volumes zijn inbegrepen — verwijdert gegevens definitief",
+          "offGloss": "benoemde volumes worden nooit opgeruimd"
+        }
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Laatste run mislukt.",
+          "body": "De run van {when} eindigde met fouten — {failures}. De resultaten per doel staan hieronder bij de uitkomst van de laatste run.",
+          "bodyNoDetail": "De run van {when} eindigde met fouten. De resultaten per doel staan hieronder bij de uitkomst van de laatste run.",
+          "failure": "{detail} voor {target}"
+        },
+        "registryAuthFailing": {
+          "title": "Registry-authenticatie mislukt.",
+          "body": "Runhold kan zich niet authenticeren bij {registry} ({error}), dus het controleren en vernieuwen van {targets} lukt niet. Runs blijven dit als mislukt melden totdat het token is vervangen bij Instellingen → Registry’s.",
+          "bodyNoError": "Runhold kan zich niet authenticeren bij {registry}, dus het controleren en vernieuwen van {targets} lukt niet. Runs blijven dit als mislukt melden totdat het token is vervangen bij Instellingen → Registry’s.",
+          "bodyNoRegistry": "Runhold kan zich niet authenticeren bij de registry, dus het controleren en vernieuwen van {targets} lukt niet. Runs blijven dit als mislukt melden totdat het token is vervangen bij Instellingen → Registry’s."
+        },
+        "nodeUnreachable": {
+          "title": "Node onbereikbaar",
+          "body": "De agent van minstens één doel was tijdens de laatste run offline; dat doel is overgeslagen."
+        },
+        "targetNodeUnreachable": {
+          "title": "Een doelnode is onbereikbaar.",
+          "titleAll": "Alle doelnodes zijn onbereikbaar.",
+          "host": "{host} — laatste contact {when}",
+          "body": "{hosts}. Offline doelen worden bij de volgende run overgeslagen en in het runresultaat gemeld — nooit stilzwijgend verborgen.",
+          "bodyAll": "{hosts}. De job kan nergens op draaien totdat een agent weer verbinding maakt.",
+          "viewNode": "Node bekijken"
+        },
+        "jobDisabled": {
+          "title": "Job uitgeschakeld",
+          "body": "Geplande runs zijn gepauzeerd. Handmatige runs werken nog."
+        }
+      },
+      "scope": {
+        "allWorkloads": "Alle workloads",
+        "allNodes": "Alle nodes",
+        "swarmServices": "Swarm-services",
+        "composeWorkloads": "Compose-workloads",
+        "where": "met {labels}",
+        "except": "behalve {labels}"
+      },
+      "lastRun": {
+        "auditNote": "Elke run schrijft auditvermeldingen met actor, doel en resultaat.",
+        "more": "nog {n} doel · geen wijziging | nog {n} doelen · geen wijziging",
+        "moreDigestCurrent": "nog {n} doel · digest actueel · geen wijziging | nog {n} doelen · digest actueel · geen wijziging"
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Job niet gevonden",
+          "body": "Geen onderhoudsjob heeft deze naam. Mogelijk is hij hernoemd of uit de configuratie van de controller verwijderd."
+        },
+        "failed": {
+          "heading": "Kan deze job niet laden",
+          "body": "De controller gaf zijn onderhoudsjobs zojuist niet terug. Deze job bestaat mogelijk nog; probeer het zo opnieuw."
+        },
+        "cta": "Terug naar Onderhoud"
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Containers",
+        "images": "Images",
+        "networks": "Netwerken",
+        "volumes": "Volumes",
+        "buildCache": "Buildcache",
+        "excluded": "Uitgesloten door beleid",
+        "protectedSkipped": "{n} beschermd, overgeslagen | {n} beschermd, overgeslagen",
+        "atLeast": "≥ {size}"
+      },
+      "blast": {
+        "buildCache": "minstens {size} aan buildcache",
+        "wouldDelete": "Zou {parts} verwijderen",
+        "acrossNodes": "{headline} op {nodes}",
+        "reclaimable": "{headline} · minstens {size} vrij te maken",
+        "skipped": "{headline} · {nodes} overgeslagen: agent offline",
+        "nothingAnywhere": "Op geen enkele doelnode valt iets op te ruimen.",
+        "nothingButSkipped": "Niets op te ruimen · {nodes} overgeslagen: agent offline",
+        "containers": "{count} gestopte container | {count} gestopte containers",
+        "networks": "{count} ongebruikt netwerk | {count} ongebruikte netwerken",
+        "images": "{count} ongebruikte image | {count} ongebruikte images",
+        "danglingImages": "{count} dangling image | {count} dangling images",
+        "volumes": "{count} ongebruikt volume | {count} ongebruikte volumes"
+      },
+      "policy": {
+        "note": "Beleid: alleen objecten {age} · {volumes} · {images}",
+        "ageAtLeast": "minstens {until} ongebruikt",
+        "noAgeFilter": "zonder leeftijdsfilter",
+        "volumesIncluded": "benoemde volumes inbegrepen",
+        "volumesExcluded": "benoemde volumes uitgesloten",
+        "allImages": "alle ongebruikte images",
+        "danglingOnly": "alleen dangling images"
+      },
+      "result": {
+        "containers": "containers: {count} ({size})",
+        "networks": "netwerken: {count} ({size})",
+        "images": "images: {count} ({size})",
+        "buildCache": "buildcache: {count} ({size})",
+        "volumes": "volumes: {count} ({size})",
+        "withProtected": "{result}, {n} beschermd, overgeslagen | {result}, {n} beschermd, overgeslagen",
+        "nothing": "niets op te ruimen"
+      }
+    },
+    "trigger": {
+      "schedule": "Gepland",
+      "apiToken": "API-token · {actor}",
+      "manual": "Handmatig · {actor}"
+    },
+    "counts": {
+      "checked": "{n} gecontroleerd | {n} gecontroleerd",
+      "refreshed": "{n} vernieuwd | {n} vernieuwd",
+      "wouldRefresh": "{n} te vernieuwen | {n} te vernieuwen",
+      "pruned": "{n} opgeruimd | {n} opgeruimd",
+      "wouldPrune": "{n} op te ruimen | {n} op te ruimen",
+      "skipped": "{n} overgeslagen | {n} overgeslagen",
+      "failed": "{n} mislukt | {n} mislukt"
+    },
+    "schedule": {
+      "daily": "Dagelijks · {time}",
+      "everyMinutes": "Elke minuut | Elke {n} minuten",
+      "everyHours": "Elk uur | Elke {n} u",
+      "weekly": "Wekelijks · {day} {time}"
+    }
+  }
+}

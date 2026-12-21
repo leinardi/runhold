@@ -20,7 +20,10 @@
 import { ref, computed, nextTick } from 'vue'
 import type { Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { toast as sonner } from 'vue-sonner'
+import { i18n, type Locale } from '@/i18n'
+import '@/test/inLocale'
 import { mountWithI18n } from '@/test/mount'
 import { routerAt, urlOf } from '@/test/router'
 import { makeConfig, makeNetwork, makeSecret, makeVolume } from '@/test/fixtures'
@@ -42,6 +45,7 @@ vi.mock('@/composables/useRuntimePanel', async (importOriginal) => ({
 // The tab the next mountPage opens the page on, and the router it opened it with.
 let startTab = 'volumes'
 let router: Router
+let localized: VueWrapper | undefined
 const queryItems = vi.hoisted(() => ({
   networks: [] as Record<string, unknown>[],
   volumes: [] as Record<string, unknown>[],
@@ -148,6 +152,15 @@ async function mountPage(attach = false, url = `/resources/${startTab}`) {
   return mountWithI18n(ResourcesPage, { stubs, attach, plugins: [router] })
 }
 
+// The page with the app's own i18n, in the language that is set to. Every other test reads English.
+async function mountPageIn(locale: Locale, url: string) {
+  i18n.global.locale.value = locale
+  router = await routerAt(url)
+  localized = mount(ResourcesPage, { global: { stubs, plugins: [router, i18n] } })
+
+  return localized
+}
+
 // The removal preflight portals into the body, so what it says is read from the document.
 function modalText(): string {
   return document.querySelector('.modal')?.textContent ?? ''
@@ -180,6 +193,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localized?.unmount()
+  localized = undefined
+  i18n.global.locale.value = 'en'
 })
 
 // A server holding `count` rows of every kind, answering each request with the window it asks for.
@@ -214,6 +230,18 @@ describe('ResourcesPage routing', () => {
   it('uses the route type param as the active tab', async () => {
     const wrapper = await mountPage()
     expect(wrapper.get('button.active').text()).toContain('Volumes')
+  })
+
+  // The tab's id is English: a filter built from it read "Filtra networks per nome".
+  it.each([
+    ['en', 'Filter networks by name…', 'Filter networks'],
+    ['it', 'Filtra reti per nome…', 'Filtra reti'],
+    ['de', 'Netzwerke nach Namen filtern…', 'Netzwerke filtern'],
+  ] as const)('names the filtered tab in the language of the console: %s', async (locale, placeholder, label) => {
+    const wrapper = await mountPageIn(locale, '/resources/networks')
+
+    expect(wrapper.findComponent(SearchInput).props('placeholder')).toBe(placeholder)
+    expect(wrapper.findComponent({ name: 'FilterBar' }).props('label')).toBe(label)
   })
 
   // QA-183: the active tab is named to assistive tech, not only drawn.
@@ -1229,6 +1257,9 @@ describe('ResourcesPage image check evidence', () => {
   const RUNNING = 'tbody td[data-label="Running / remote digest"] .dgs > span:nth-child(1)'
   const REMOTE = 'tbody td[data-label="Running / remote digest"] .dgs > span:nth-child(2)'
 
+  // Each row's first action: the others open its panel.
+  const recheckButtons = (wrapper: VueWrapper) => wrapper.findAll('td.col-actions').map(cell => cell.get('button'))
+
   it('reads a matching remote digest as same and a differing one as a digest', async () => {
     const cells = (await mountPage()).findAll(REMOTE)
 
@@ -1389,15 +1420,30 @@ describe('ResourcesPage image check evidence', () => {
     checked.mockResolvedValue([checkResult('registry.example/blind:1.0.0', 'auth')])
 
     const wrapper = await mountPage()
-    const button = wrapper.findAll('td.col-actions button')[2]!
-
-    await button.trigger('click')
+    await recheckButtons(wrapper)[2]!.trigger('click')
     await flushPromises()
 
-    const settled = wrapper.findAll('td.col-actions button')[2]!
+    expect(checked).toHaveBeenCalledExactlyOnceWith('registry.example/blind:1.0.0')
+    const settled = recheckButtons(wrapper)[2]!
     expect(settled.classes()).not.toContain('is-running')
     expect(settled.classes()).not.toContain('is-done')
     expect(settled.attributes('disabled')).toBeUndefined()
+  })
+
+  // Only the hover holds the registry's own words elsewhere, and a toast has none.
+  it.each([
+    ['en', 'registry authentication failed — Runhold can\'t see whether an update exists.'],
+    ['it', 'Autenticazione non riuscita (registry authentication failed) — Runhold non può sapere se esiste un aggiornamento.'],
+  ] as const)('says in the failure toast what the registry answered: %s', async (locale, description) => {
+    const error = vi.spyOn(sonner, 'error')
+    checked.mockResolvedValue([checkResult('registry.example/blind:1.0.0', 'auth')])
+
+    const wrapper = await mountPageIn(locale, '/resources/images')
+    await recheckButtons(wrapper)[2]!.trigger('click')
+    await flushPromises()
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.any(String), expect.objectContaining({ description }))
+    error.mockRestore()
   })
 })
 

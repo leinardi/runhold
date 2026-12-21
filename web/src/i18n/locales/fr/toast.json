@@ -1,0 +1,69 @@
+{
+  "toast": {
+    "staleChunk": "Runhold a été mis à jour — rechargez la page",
+    "release": {
+      "title": "Nouvelle version disponible · à titre informatif",
+      "body": "{ref} {tag} a été publié. Runhold n’effectuera pas la mise à niveau — mettez à jour votre IaC pour l’adopter."
+    },
+    "instances": {
+      "succeeded": "Action transmise pour {name}",
+      "failed": "Action non terminée pour {name} — consultez les résultats par instance"
+    },
+    "workload": {
+      "restartStarted": "Redémarrage de {name}",
+      "restartError": "Échec du redémarrage de {name}",
+      "removeSuccess": "{name} supprimé",
+      "removeError": "Échec de la suppression de {name}",
+      "idCopied": "ID du workload copié",
+      "idCopyError": "Échec de la copie de l’ID du workload",
+      "serviceNameCopied": "Nom du service copié",
+      "containerNameCopied": "Nom du conteneur copié",
+      "digestRefresh": {
+        "success": "Actualisation du digest transmise pour {name}",
+        "failed": "Échec de l’actualisation du digest pour {name}"
+      }
+    },
+    "container": {
+      "restartStarted": "Redémarrage de {name}",
+      "restartError": "Échec du redémarrage de {name}",
+      "stopSuccess": "{name} arrêté",
+      "stopError": "Échec de l’arrêt de {name}",
+      "removeSuccess": "{name} supprimé",
+      "removeError": "Échec de la suppression de {name}"
+    },
+    "data": {
+      "refreshed": "Données actualisées",
+      "inSync": "Synchronisé avec le contrôleur.",
+      "refreshFailed": "Échec de l’actualisation",
+      "refreshFailedDetail": "{failed} lectures en échec sur {total} : {reason}",
+      "refreshFailedUnknown": "le contrôleur n’a pas répondu"
+    },
+    "images": {
+      "recheckDone": "Vérification des images terminée — {count} service vérifié | Vérification des images terminée — {count} services vérifiés",
+      "recheckError": "Échec de la vérification des images",
+      "recheckFailedFor": "Échec de la vérification de {ref}",
+      "recheckFailedDetail": "{reason} — Runhold ne peut pas savoir si une mise à jour existe.",
+      "registrySettings": "Paramètres des registres",
+      "checkAllDone": "{checked} image vérifiée : {updates} avec mise à jour, {failed} en échec | {checked} images vérifiées : {updates} avec mise à jour, {failed} en échec",
+      "checkAllError": "La vérification des images n’a pas été exécutée"
+    },
+    "node": {
+      "pruneStarted": "Prune en cours sur {name}"
+    },
+    "terminalSessionEnded": "Fin de la session de terminal demandée",
+    "terminalSessionEndFailed": "Impossible de terminer la session de terminal",
+    "agentRevoked": "Identifiant de {hostname} révoqué",
+    "agentRevokeFailed": "Impossible de révoquer l’identifiant de l’agent",
+    "registryAuthFailed": "Échec d’authentification au registre pour {name}",
+    "registryAuthFailedUnnamed": "Échec d’authentification au registre",
+    "regionAriaLabel": "Notifications",
+    "closeAriaLabel": "Fermer la notification",
+    "language": {
+      "failed": "Impossible de charger {language}",
+      "retryHint": "La console reste dans sa langue actuelle. Vérifiez la connexion, puis réessayez.",
+      "reloadHint": "Toujours impossible à charger, comme cela arrive après une mise à niveau. Rechargez la page pour obtenir la version actuelle.",
+      "retry": "Réessayer",
+      "reload": "Recharger"
+    }
+  }
+}

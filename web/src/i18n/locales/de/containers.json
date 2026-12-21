@@ -1,0 +1,283 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Container",
+      "sub": "Die Laufzeitinstanzen hinter den Workloads · für Probleme auf Instanzebene",
+      "filterAriaLabel": "Container filtern",
+      "filtersSheetTitle": "Container nach Status filtern",
+      "searchPlaceholder": "Nach Container, Workload, Node, Image filtern…",
+      "listAriaLabel": "Container",
+      "filter": {
+        "all": "Alle",
+        "running": "Läuft",
+        "notRunning": "Läuft nicht"
+      },
+      "error": "Container konnten nicht geladen werden.",
+      "empty": {
+        "noMatch": {
+          "heading": "Keine Container entsprechen diesen Filtern.",
+          "cta": "Filter zurücksetzen"
+        },
+        "none": {
+          "heading": "Noch keine Container.",
+          "body": "Container erscheinen hier, sobald ein Agent sie von seinem Node meldet."
+        }
+      },
+      "stateAxisAriaLabel": "Containerstatus",
+      "nodeFacet": "Node",
+      "nodeFacetAll": "Alle Nodes",
+      "sort": {
+        "ariaLabel": "Container sortieren",
+        "attention": "Handlungsbedarf zuerst",
+        "name": "Name A–Z",
+        "workload": "Workload",
+        "node": "Node",
+        "restarts": "Neustarts absteigend",
+        "newest": "Neueste zuerst"
+      }
+    },
+    "card": {
+      "openAriaLabel": "Containerdetails zu {name} öffnen",
+      "actionsAriaLabel": "Aktionen für {name}",
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Neu starten",
+        "inspect": "Inspizieren"
+      },
+      "actionReason": {
+        "notRunning": "Container läuft nicht",
+        "paused": "Container ist pausiert",
+        "agentOffline": "Agent offline – Aktion nicht verfügbar",
+        "controllerUnreachable": "Controller nicht erreichbar – Aktionen nicht verfügbar",
+        "actionPending": "Aktion ausstehend"
+      }
+    },
+    "detail": {
+      "back": "Container",
+      "actionsAriaLabel": "Aktionen für {name}",
+      "noActivity": "Für diese Instanz sind noch keine Container-/Task-Ereignisse oder Runhold-Aktionen erfasst.",
+      "sections": {
+        "identity": "Identität",
+        "ownership": "Zugehörigkeit / Quelle",
+        "node": "Node-Kontext",
+        "runtime": "Laufzeitstatus",
+        "timing": "Zeiten",
+        "healthcheck": "Health-Checks",
+        "image": "Image",
+        "network": "Netzwerk",
+        "storage": "Speicher",
+        "process": "Prozess",
+        "limits": "Ressourcenlimits",
+        "logs": "Log-Unterstützung",
+        "siblings": "Geschwisterinstanzen",
+        "metadata": "Metadaten",
+        "activity": "Letzte Aktivität"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Von Swarm verwalteter Container.",
+          "body": "Neu starten, Stoppen oder Entfernen eines einzelnen Tasks ist meist nicht die richtige Aktion. Ein Neustart erfolgt an Ort und Stelle und der Service wird nicht abgeglichen; Swarm erstellt einen gestoppten oder entfernten Task neu. Bevorzuge die Aktion auf Service-Ebene im übergeordneten Workload."
+        },
+        "compose": {
+          "title": "Von Compose verwalteter Container.",
+          "body": "Direktes Neustarten, Stoppen oder Entfernen ist in Ordnung, aber Compose oder IaC erstellt diesen Container beim nächsten Anwenden möglicherweise neu. Deine deklarierte Definition bleibt unverändert."
+        },
+        "standalone": {
+          "title": "Standalone-Container.",
+          "body": "Keine Swarm- oder Compose-Metadaten zur Zugehörigkeit – Aktionen wirken direkt auf diesen Container, und nichts stellt ihn wieder her."
+        }
+      },
+      "fields": {
+        "status": "Status",
+        "health": "Health",
+        "name": "Name",
+        "shortId": "Kurze ID",
+        "fullId": "Vollständige ID",
+        "reference": "Referenz",
+        "imageId": "Image-ID",
+        "platform": "Plattform",
+        "repoDigests": "Repo-Digests",
+        "digestDrift": "Der Digest des Containers weicht vom deklarierten Digest des Services ab – möglicherweise läuft gerade ein Workload-Update.",
+        "node": "Node",
+        "agent": "Agent",
+        "lastContact": "Letzter Kontakt",
+        "engine": "Docker-Engine",
+        "owner": "Eigentümer",
+        "parentWorkload": "Übergeordneter Workload",
+        "taskId": "Task-ID",
+        "slot": "Slot",
+        "composeProject": "Compose-Projekt",
+        "composeService": "Compose-Service",
+        "restartCount": "Anzahl Neustarts",
+        "desiredState": "Gewünschter Status",
+        "exitCode": "Exit-Code",
+        "taskError": "Task-Fehler",
+        "error": "Fehler",
+        "oomKilled": "OOM-beendet",
+        "oomKilledYes": "Ja",
+        "cpuPct": "CPU",
+        "memUsage": "Arbeitsspeicher",
+        "created": "Erstellt",
+        "started": "Gestartet",
+        "finished": "Beendet",
+        "uptime": "Laufzeit",
+        "entrypoint": "Entrypoint",
+        "command": "Befehl",
+        "workdir": "Arbeitsverzeichnis",
+        "cpuLimit": "CPU-Limit",
+        "memLimit": "Speicherlimit",
+        "cpuReservation": "CPU-Reservierung",
+        "memReservation": "Speicherreservierung",
+        "labels": "Labels",
+        "envVars": "Umgebungsvariablen",
+        "envRedacted": "· Werte unkenntlich gemacht"
+      },
+      "ownerLabel": {
+        "swarm": "Swarm-Task",
+        "compose": "Compose-Container",
+        "standalone": "Standalone-Container"
+      },
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Neu starten",
+        "stop": "Stoppen",
+        "inspect": "Inspizieren",
+        "remove": "Entfernen",
+        "moreActions": "Weitere Aktionen für {name}",
+        "copyId": "Container-ID kopieren",
+        "openWorkload": "Übergeordneten Workload öffnen",
+        "openNamedWorkload": "{name} öffnen",
+        "openNode": "Node öffnen"
+      },
+      "actionReason": {
+        "notRunning": "Container läuft nicht",
+        "paused": "Container ist pausiert",
+        "alreadyStopped": "Bereits gestoppt",
+        "agentOffline": "Agent offline – Aktion nicht verfügbar",
+        "controllerUnreachable": "Controller nicht erreichbar – Aktionen nicht verfügbar"
+      },
+      "healthcheck": {
+        "show": "Letzte Prüfungen anzeigen",
+        "hide": "Prüfungen ausblenden",
+        "loading": "Prüfungen werden vom Node gelesen",
+        "error": "Die Prüfungen konnten nicht vom Node gelesen werden.",
+        "empty": "Es wurde noch keine Prüfung ausgeführt.",
+        "exitCode": "Exit-Code {code}",
+        "truncated": "Nur der Anfang dieser Ausgabe wird angezeigt."
+      },
+      "stats": {
+        "unavailable": "CPU und Arbeitsspeicher dieses Containers konnten nicht gemessen werden.",
+        "accounting": {
+          "cgroup_driver_none": "Diese Werte gelten möglicherweise für die gesamte Engine statt für diesen Container: Die Engine meldet keinen Cgroup-Treiber (rootless ohne systemd), daher lässt sich die Erfassung pro Container nicht bestätigen.",
+          "cgroup_driver_unknown": "Diese Werte gelten möglicherweise für die gesamte Engine statt für diesen Container: Die Engine meldet einen Cgroup-Treiber, den Runhold nicht kennt, daher lässt sich die Erfassung pro Container nicht bestätigen.",
+          "engine_info_failed": "Diese Werte gelten möglicherweise für die gesamte Engine statt für diesen Container: Der Agent konnte den Cgroup-Treiber der Engine nicht lesen, daher lässt sich die Erfassung pro Container nicht bestätigen.",
+          "agent_unchecked": "Diese Werte gelten möglicherweise für die gesamte Engine statt für diesen Container: Der Agent dieses Nodes ist älter als die Prüfung der Erfassung pro Container. Führe ein Upgrade des Agents durch, um sie zu bestätigen."
+        }
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Node {node} ist nicht erreichbar. Der angezeigte Status ist möglicherweise veraltet."
+        },
+        "agentDegraded": {
+          "title": "Agent beeinträchtigt",
+          "body": "Der Agent auf Node {node} meldet Fehler."
+        },
+        "failed": {
+          "title": "Container fehlgeschlagen",
+          "body": "Exit-Code {code}.",
+          "bodyFinished": "Exit-Code {code} · beendet {time}."
+        },
+        "oomKilled": {
+          "title": "Beendet: Arbeitsspeicher erschöpft",
+          "body": "Der Kernel hat den letzten Lauf dieses Containers beendet, weil er sein Speicherlimit überschritten hat."
+        },
+        "startFailed": {
+          "title": "Container konnte nicht gestartet werden",
+          "body": "{error}"
+        },
+        "stopped": {
+          "title": "Container gestoppt",
+          "body": "Er endete mit Exit-Code {code}, so wie ein absichtliches Stoppen einen Container beendet. Kein Fehler.",
+          "bodyFinished": "Exit-Code {code} · beendet {time}. Ein absichtliches Stoppen beendet einen Container auf diese Weise; kein Fehler."
+        },
+        "replaced": {
+          "title": "Task ersetzt",
+          "body": "Swarm hat diesen Task heruntergefahren, um an seiner Stelle einen neueren auszuführen. Kein Fehler."
+        },
+        "starting": {
+          "title": "Container startet",
+          "body": "Der Container wird gestartet."
+        },
+        "notStarted": {
+          "title": "Container erstellt – noch nicht gestartet",
+          "body": "Er ist noch nie gelaufen. Logs, Health und ein Terminal gibt es, sobald er gestartet ist."
+        },
+        "unhealthy": {
+          "title": "Container nicht gesund",
+          "body": "Sein Health-Check schlägt fehl. Öffne Health-Checks, um die Ausgabe der letzten Prüfungen zu lesen, oder Logs, um zu sehen, was der Container ausgibt."
+        },
+        "desiredMismatch": {
+          "title": "Gewünschter Status weicht ab",
+          "body": "Aktueller Status ist {current}, gewünscht ist {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Nicht unterstützter Log-Treiber",
+          "body": "Der Treiber „{driver}“ unterstützt kein Streaming."
+        }
+      },
+      "missing": {
+        "notFound": {
+          "heading": "Container nicht gefunden",
+          "body": "Dieser Container existiert nicht mehr. Möglicherweise wurde er entfernt oder durch einen neuen ersetzt."
+        },
+        "failed": {
+          "heading": "Dieser Container konnte nicht geladen werden",
+          "body": "Der Controller hat diesen Container gerade nicht zurückgegeben. Möglicherweise existiert er noch; versuche es gleich noch einmal."
+        },
+        "cta": "Zurück zu Containern"
+      },
+      "cores": "{n} Kerne"
+    },
+    "dialog": {
+      "restart": {
+        "title": "{name} neu starten?",
+        "bodySwarm": "Startet diesen Container an Ort und Stelle neu. Swarm behält den Task, und der Service {service} wird weder abgeglichen noch neu bereitgestellt.",
+        "bodyCompose": "Der Container wird direkt neu gestartet. Compose oder deine IaC erstellt ihn später möglicherweise neu, aber die deklarierte Definition bleibt unverändert.",
+        "bodyStandalone": "Der Container wird direkt neu gestartet. Nichts stellt ihn wieder her – er ist standalone.",
+        "noteLead": "Meist nicht die richtige Aktion.",
+        "note": "Starte stattdessen den Service {service} neu – dabei werden alle Tasks der Reihe nach neu gestartet.",
+        "confirm": "Container neu starten"
+      },
+      "stop": {
+        "title": "{name} stoppen?",
+        "bodySwarm": "Das Stoppen eines Tasks von {service} hält diesen einen Container an.",
+        "body": "Das Stoppen von {name} hält den Container an.",
+        "willHappenSwarm": "Der Task wird gestoppt, dann erstellt Swarm ihn neu, um die gewünschte Anzahl an Replikaten des Services zu halten.",
+        "willHappenCompose": "Der Container wird gestoppt. Compose oder deine IaC erstellt ihn beim nächsten Anwenden möglicherweise neu.",
+        "willHappenStandalone": "Der Container wird gestoppt. Er wird nicht entfernt und kann wieder gestartet werden.",
+        "noteLead": "Nicht empfohlen.",
+        "note": "Swarm erstellt den Task sofort neu, um die gewünschte Anzahl an Replikaten von {service} zu halten. Skaliere oder stoppe stattdessen den Service.",
+        "confirm": "Stoppen"
+      },
+      "remove": {
+        "title": "{name} entfernen?",
+        "bodySwarm": "Das Entfernen von {name} löscht den Container dieses Tasks.",
+        "body": "Das Entfernen von {name} löscht den Container.",
+        "willHappenSwarm": "Swarm gleicht den Service sofort ab und erstellt diesen Task neu.",
+        "willHappenCompose": "Der Container wird entfernt. Compose oder deine IaC erstellt ihn beim nächsten Anwenden möglicherweise neu.",
+        "willHappenStandalone": "Der Container wird entfernt. Nichts stellt einen Standalone-Container wieder her.",
+        "noteLead": "Selten sinnvoll.",
+        "note": "Swarm erstellt den Task sofort neu. Entferne den Service in den Workload-Details, wenn du ihn dauerhaft stoppen willst.",
+        "confirm": "Entfernen"
+      },
+      "usedBy": "{workload} · Node {node}",
+      "usedByNode": "Node {node}",
+      "lastSeenRunning": "läuft gerade",
+      "lastSeenPaused": "gerade pausiert",
+      "lastSeenStarted": "zuletzt gestartet {relative}"
+    }
+  }
+}

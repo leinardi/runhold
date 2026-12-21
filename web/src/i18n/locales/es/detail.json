@@ -1,0 +1,57 @@
+{
+  "detail": {
+    "copy": "Copiar",
+    "copyWhat": "Copiar: {what}",
+    "copied": "Copiado: {what}",
+    "ports": {
+      "published": "Publicado",
+      "exposed": "Puertos expuestos",
+      "bindings": "Enlaces publicados",
+      "target": "Destino",
+      "proto": "Proto"
+    },
+    "networks": {
+      "title": "Redes",
+      "name": "Red",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Tipo",
+      "source": "Origen",
+      "dest": "Destino",
+      "mode": "Modo",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Driver de logs",
+      "available": "Lectura de logs mediante la API de Docker",
+      "yes": "Compatible",
+      "no": "No compatible con este driver",
+      "open": "Abrir los logs",
+      "unsupportedNote": "El driver {driver} no expone los logs del contenedor a la API de Docker. Las líneas anteriores pueden haberse rotado o enviado a otro lugar: cambie el driver en su IaC para leer los logs aquí. No es un fallo de Runhold."
+    },
+    "siblings": {
+      "current": "esta instancia",
+      "taskOnly": "tarea",
+      "empty": "Es la única instancia de su workload."
+    },
+    "empty": {
+      "noPorts": "Sin puertos publicados.",
+      "noNetworks": "Sin redes.",
+      "noMounts": "Sin montajes.",
+      "noItems": "Ninguno.",
+      "noLabels": "Sin etiquetas.",
+      "noEnv": "Sin variables de entorno."
+    },
+    "overflow": "+{n} más | +{n} más",
+    "activity": {
+      "lastAction": "Última acción",
+      "noneRecorded": "No hay acciones de Runhold registradas."
+    },
+    "actions": {
+      "more": "Más acciones"
+    },
+    "copyDefaultWhat": "ID"
+  }
+}

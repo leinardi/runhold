@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Datum wählen…",
+      "clearAriaLabel": "Datum löschen",
+      "chooseAriaLabel": "Datum wählen",
+      "prevMonthAriaLabel": "Vorheriger Monat",
+      "nextMonthAriaLabel": "Nächster Monat",
+      "calendarAriaLabel": "Kalender",
+      "invalidDate": "Datum nicht erkannt."
+    },
+    "time": {
+      "clearAriaLabel": "Uhrzeit löschen",
+      "chooseAriaLabel": "Uhrzeit wählen",
+      "hourAriaLabel": "Stunde",
+      "minuteAriaLabel": "Minute",
+      "secondAriaLabel": "Sekunde",
+      "periodAriaLabel": "Tageshälfte",
+      "invalidTime": "Uhrzeit nicht erkannt.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Zeitraum wählen…",
+      "popoverAriaLabel": "Eigener Zeitraum",
+      "presetsAriaLabel": "Vorgaben",
+      "from": "Von",
+      "to": "Bis",
+      "startDate": "Startdatum",
+      "startTime": "Startzeit",
+      "endDate": "Enddatum",
+      "endTime": "Endzeit",
+      "clear": "Löschen",
+      "cancel": "Abbrechen",
+      "apply": "Anwenden",
+      "validation": {
+        "bothRequired": "Wähle einen Anfang und ein Ende.",
+        "startBeforeEnd": "Der Anfang darf nicht nach dem Ende liegen.",
+        "startTooEarly": "Der Anfang liegt vor dem frühesten erlaubten Datum.",
+        "endTooLate": "Das Ende liegt nach dem spätesten erlaubten Datum.",
+        "tooShort": "Der Zeitraum ist kürzer als die Mindestdauer.",
+        "tooLong": "Der Zeitraum überschreitet die Höchstdauer."
+      },
+      "presets": {
+        "15m": "Letzte 15 Minuten",
+        "1h": "Letzte Stunde",
+        "6h": "Letzte 6 Stunden",
+        "24h": "Letzte 24 Stunden",
+        "7d": "Letzte 7 Tage",
+        "30d": "Letzte 30 Tage",
+        "today": "Heute",
+        "yesterday": "Gestern"
+      },
+      "length": {
+        "minutes": "Zeitraum von {n} min",
+        "hours": "Zeitraum von {n} h",
+        "hoursMinutes": "Zeitraum von {h} h {m} min",
+        "days": "Zeitraum von {n} d",
+        "daysHours": "Zeitraum von {d} d {h} h"
+      }
+    }
+  }
+}

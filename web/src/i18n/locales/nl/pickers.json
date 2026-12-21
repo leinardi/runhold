@@ -1,0 +1,63 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Kies een datum…",
+      "clearAriaLabel": "Datum wissen",
+      "chooseAriaLabel": "Datum kiezen",
+      "prevMonthAriaLabel": "Vorige maand",
+      "nextMonthAriaLabel": "Volgende maand",
+      "calendarAriaLabel": "Kalender",
+      "invalidDate": "Datum niet herkend."
+    },
+    "time": {
+      "clearAriaLabel": "Tijd wissen",
+      "chooseAriaLabel": "Tijd kiezen",
+      "hourAriaLabel": "Uur",
+      "minuteAriaLabel": "Minuut",
+      "secondAriaLabel": "Seconde",
+      "periodAriaLabel": "Dagdeel",
+      "invalidTime": "Tijd niet herkend.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Kies een periode…",
+      "popoverAriaLabel": "Aangepaste periode",
+      "presetsAriaLabel": "Voorinstellingen",
+      "from": "Van",
+      "to": "Tot",
+      "startDate": "Begindatum",
+      "startTime": "Begintijd",
+      "endDate": "Einddatum",
+      "endTime": "Eindtijd",
+      "clear": "Wissen",
+      "cancel": "Annuleren",
+      "apply": "Toepassen",
+      "validation": {
+        "bothRequired": "Kies een begin en een einde.",
+        "startBeforeEnd": "Het begin mag niet na het einde liggen.",
+        "startTooEarly": "Het begin ligt vóór de vroegst toegestane datum.",
+        "endTooLate": "Het einde ligt na de laatst toegestane datum.",
+        "tooShort": "De periode is korter dan de minimale duur.",
+        "tooLong": "De periode is langer dan de maximale duur."
+      },
+      "presets": {
+        "15m": "Afgelopen 15 minuten",
+        "1h": "Afgelopen uur",
+        "6h": "Afgelopen 6 uur",
+        "24h": "Afgelopen 24 uur",
+        "7d": "Afgelopen 7 dagen",
+        "30d": "Afgelopen 30 dagen",
+        "today": "Vandaag",
+        "yesterday": "Gisteren"
+      },
+      "length": {
+        "minutes": "Periode van {n} min",
+        "hours": "Periode van {n} u",
+        "hoursMinutes": "Periode van {h} u {m} min",
+        "days": "Periode van {n} d",
+        "daysHours": "Periode van {d} d {h} u"
+      }
+    }
+  }
+}

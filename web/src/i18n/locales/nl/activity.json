@@ -1,0 +1,245 @@
+{
+  "activity": {
+    "result": {
+      "success": "Geslaagd",
+      "failure": "Mislukt",
+      "partial": "Gedeeltelijk toegepast",
+      "indeterminate": "Uitkomst onbekend — de actie kan wel of niet effect hebben gehad; het doel is geblokkeerd tot de uitkomst is bevestigd",
+      "unknown": "Onbekend resultaat"
+    },
+    "list": {
+      "headers": {
+        "when": "Wanneer",
+        "actor": "Actor",
+        "action": "Actie",
+        "target": "Doel",
+        "detail": "Details"
+      },
+      "viewRunReport": "Runrapport bekijken",
+      "openWorkload": "Workload {name} openen",
+      "openContainer": "Container {name} openen",
+      "openNode": "Node {name} openen"
+    },
+    "page": {
+      "heading": "Activiteit",
+      "sub": "Het audit- en gebeurtenissenlog — wie deed wat, wanneer en met welk resultaat. Runhold heeft bevoorrechte toegang tot Docker, dus elke actie komt hier terecht.",
+      "filterAriaLabel": "Activiteit filteren",
+      "filtersSheetTitle": "Activiteit filteren op resource, node, actie, resultaat, trigger en tijd",
+      "searchPlaceholder": "Filteren op actor, actie, doel…",
+      "runIdFilter": "Run {id}…",
+      "runIdFilterClear": "Runfilter wissen",
+      "export": "Exporteren",
+      "exportCsv": "Exporteren als CSV",
+      "exportNdjson": "Exporteren als NDJSON",
+      "exportFailed": "Kan het activiteitenlog niet exporteren.",
+      "empty": {
+        "noMatch": {
+          "heading": "Geen activiteit voldoet aan deze filters.",
+          "cta": "Filters wissen"
+        },
+        "none": {
+          "heading": "Nog geen activiteit.",
+          "body": "Acties, onderhoudsruns en runtimegebeurtenissen worden hier vastgelegd zodra ze plaatsvinden."
+        }
+      },
+      "tallyUnit": "gebeurtenissen",
+      "facet": {
+        "resource": {
+          "label": "Resource",
+          "all": "Alle resources"
+        },
+        "node": {
+          "label": "Node",
+          "all": "Alle nodes"
+        },
+        "action": {
+          "label": "Type actie",
+          "all": "Alle typen acties"
+        },
+        "result": {
+          "label": "Resultaat",
+          "all": "Alle resultaten"
+        },
+        "trigger": {
+          "label": "Trigger",
+          "all": "Alle triggers"
+        },
+        "range": {
+          "label": "Periode",
+          "all": "Elk moment"
+        }
+      },
+      "order": {
+        "ariaLabel": "Tijdsvolgorde",
+        "newest": "Nieuwste eerst",
+        "oldest": "Oudste eerst"
+      }
+    },
+    "targetType": {
+      "service": "Service",
+      "compose_service": "Compose-service",
+      "container": "Container",
+      "node": "Node",
+      "agent": "Agent",
+      "agent_token": "Agenttoken",
+      "job": "Onderhoudsjob",
+      "network": "Netwerk",
+      "volume": "Volume",
+      "config": "Config",
+      "secret": "Secret"
+    },
+    "trigger": {
+      "manual": "Handmatig",
+      "schedule": "Planning",
+      "api_token": "API-token"
+    },
+    "range": {
+      "1h": "Afgelopen uur",
+      "24h": "Afgelopen 24 uur",
+      "7d": "Afgelopen 7 dagen"
+    },
+    "outcome": {
+      "phase": {
+        "preflight": "Geweigerd voordat er iets is uitgevoerd:",
+        "policy": "Overgeslagen door beleid:",
+        "blocked": "Geblokkeerd:",
+        "cleared": "Vrijgegeven:"
+      },
+      "reason": {
+        "agentOffline": "de agent van de node is offline",
+        "quarantined": "in quarantaine na een onopgeloste uitkomst",
+        "policyBlocked": "updatebeleid",
+        "targetBusy": "een andere actie houdt dit doel bezet",
+        "protectOverridden": "beschermingslabels genegeerd",
+        "jobLocked": "een andere run van deze job is actief",
+        "current": "al actueel",
+        "pinned": "vastgezette digest",
+        "semverPinned": "vastgezet op een versie",
+        "monitor": "alleen monitoren",
+        "authFailed": "registry-authenticatie mislukt",
+        "forbidden": "toegang tot registry verboden",
+        "noCredential": "geen registry-referenties",
+        "instanceStopped": "niet elke instantie draait",
+        "mixedImages": "de instanties draaien verschillende images",
+        "noImageCheck": "deze image is nog door geen enkele imagecontrole opgelost",
+        "runningDigestUnknown": "de actieve digest kon niet worden gelezen, dus er is niets vergeleken",
+        "localImage": "de image is lokaal gebouwd of geladen, dus geen registry heeft een kopie om mee te vergelijken",
+        "registryHost": "registry {host}",
+        "dryRun": "alleen voorbeeld, er is niets gewijzigd",
+        "protected": "beschermd door runhold.prune.protect",
+        "noSinglePlatform": "de engine meldde niet één platform en registry",
+        "agentIneligible": "de agent van deze node kan dit niet vernieuwen",
+        "registryAuthFailed": "registry-authenticatie mislukt",
+        "noRegistryCredential": "geen registry-referenties"
+      },
+      "reasonSlug": "reden: {reason}",
+      "lifecycle": {
+        "rollingRestart": "geleidelijke herstart",
+        "restarted": "{object} opnieuw gestart",
+        "stopped": "{object} gestopt",
+        "removed": "{object} verwijderd",
+        "statefulObject": "{object} ({state})"
+      },
+      "priorState": {
+        "created": "aangemaakt",
+        "running": "actief",
+        "paused": "gepauzeerd",
+        "restarting": "herstart bezig",
+        "removing": "wordt verwijderd",
+        "stopped": "gestopt",
+        "dead": "dood"
+      },
+      "object": {
+        "service": "service",
+        "composeService": "Compose-service",
+        "container": "container",
+        "node": "node",
+        "network": "netwerk",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret",
+        "resource": "resource"
+      },
+      "digest": {
+        "refreshedFromTo": "bijgewerkt {from} → {to}",
+        "refreshed": "bijgewerkt naar {to}",
+        "unchanged": "geen wijziging · digest actueel",
+        "mixed": "de instanties hebben nu verschillende digests",
+        "unknown": "de digest na afloop kon niet worden gelezen",
+        "instances": "{refreshed} van {total} instanties vernieuwd",
+        "refreshedUnnamed": "bijgewerkt, actieve digest niet bevestigd"
+      },
+      "prune": {
+        "reclaimed": "{bytes} vrijgemaakt",
+        "wouldReclaim": "zou {bytes} vrijmaken",
+        "removed": "{count} verwijderd | {count} verwijderd",
+        "wouldRemove": "zou {count} verwijderen",
+        "protectedSkipped": "{count} beschermd | {count} beschermd",
+        "nothingToPrune": "niets op te ruimen",
+        "nothingRemoved": "niets verwijderd"
+      },
+      "run": {
+        "dryRun": "proefrun",
+        "counts": "{scanned} gescand · {updated} bijgewerkt · {skipped} overgeslagen · {failed} mislukt",
+        "countsDryRun": "{scanned} gescand · {updated} bij te werken · {skipped} overgeslagen · {failed} mislukt"
+      },
+      "terminal": {
+        "accepted": "sessie geaccepteerd",
+        "acceptedOn": "sessie geaccepteerd op {node}",
+        "custom": "aangepaste opdracht",
+        "attached": "gekoppeld",
+        "attachedTakeover": "gekoppeld · overgenomen",
+        "detached": "ontkoppeld",
+        "endRequested": "beëindiging aangevraagd",
+        "ended": "beëindigd",
+        "endedAfter": "beëindigd na {duration}",
+        "exit": "exitcode {code}",
+        "noExit": "geen proces uitgevoerd",
+        "endReason": {
+          "endedByOperator": "beëindigd door een operator",
+          "idleTimeout": "te lang inactief",
+          "lifetimeExceeded": "maximale sessieduur bereikt",
+          "agentDisconnected": "de verbinding met de agent van de node is verbroken",
+          "superseded": "vervangen door een andere sessie",
+          "controllerShutdown": "de controller is afgesloten",
+          "other": "{reason}"
+        }
+      },
+      "error": {
+        "timeout": "time-out",
+        "canceled": "geannuleerd",
+        "agentDisconnected": "de verbinding met de agent werd verbroken voordat deze antwoordde",
+        "sendFailed": "heeft de agent nooit bereikt",
+        "orphaned": "de controller is herstart voordat dit was afgerond",
+        "runFailed": "de run is mislukt",
+        "unrecognizedStatus": "het antwoord van de agent kon niet worden gelezen",
+        "malformedPayload": "het antwoord van de agent kon niet worden gelezen",
+        "code": "mislukt: {code}",
+        "status": "HTTP {status}",
+        "timeoutUnknown": "time-out — uitkomst onbekend",
+        "canceledUnknown": "geannuleerd — uitkomst onbekend",
+        "agentDisconnectedUnknown": "de verbinding met de agent werd verbroken voordat deze antwoordde — uitkomst onbekend"
+      }
+    },
+    "about": {
+      "target": {
+        "service": "service",
+        "compose_service": "Compose-service",
+        "container": "container",
+        "node": "node",
+        "agent": "agent",
+        "agent_token": "agenttoken",
+        "job": "job",
+        "network": "netwerk",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "trigger": {
+        "manual": "handmatig",
+        "schedule": "planning",
+        "api_token": "API-token"
+      }
+    }
+  }
+}

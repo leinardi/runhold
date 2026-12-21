@@ -1,0 +1,163 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Einstellungen",
+      "sub": "Clusterweite Konfiguration · die meisten Operatoren brauchen sie selten",
+      "subViewer": "Deine Darstellungseinstellungen",
+      "navAriaLabel": "Bereiche der Einstellungen",
+      "sections": {
+        "authentication": "Authentifizierung",
+        "rbac": "RBAC",
+        "agents": "Agents",
+        "registries": "Registries",
+        "notifications": "Benachrichtigungen",
+        "maintenance": "Quelle der Wartungskonfiguration",
+        "terminal": "Terminal-Richtlinie",
+        "audit": "Audit-Ziele",
+        "appearance": "Darstellung"
+      },
+      "placeholderBody": "Dieser Bereich gehört zur Struktur der Einstellungen aus der Spezifikation – ein Platzhalter für die eigentliche Konfigurationsoberfläche.",
+      "loadError": "Die Serverkonfiguration konnte nicht geladen werden."
+    },
+    "authentication": {
+      "desc": "Wie der Controller eingehende Anfragen authentifiziert.",
+      "modeLabel": "Authentifizierungsmodus",
+      "modeHelp": "Wird in der Konfigurationsdatei des Controllers festgelegt. In der Konsole gibt es keinen Editor dafür.",
+      "modes": {
+        "reverse_proxy": "Reverse-Proxy (vertrauenswürdiger Header)",
+        "local_admin": "Lokaler Admin (bcrypt-Passwortdatei)",
+        "api_tokens": "API-Tokens (Bearer-Token-Dateien)",
+        "none": "Keiner – nicht authentifiziert (nur für die Entwicklung)"
+      },
+      "headerUser": "Vertrauenswürdiger Header",
+      "headerUserHelp": "Der vorgelagerte Reverse-Proxy setzt diesen Header auf den authentifizierten Benutzernamen.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "desc": "Rollenzuweisungen, abgeleitet aus dem konfigurierten Authentifizierungsmodus.",
+      "tableActor": "Akteur / Token-Name",
+      "tableRole": "Rolle",
+      "empty": "Keine Rollenzuweisungen konfiguriert.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "desc": "Registrierung und Lebenszyklus der Node-Agents.",
+      "help": "Der {health} der Agents steht unter {nodes} – diese Seite zeigt die Flotte: wer registriert ist, mit welchem Build und welchem Node zugeordnet.",
+      "helpHealth": "Zustand",
+      "helpNodes": "Nodes",
+      "summary": "{n} registriert. | {n} registriert.",
+      "summaryWithTarget": "{n} registriert · Ziel-Build {version}. | {n} registriert · Ziel-Build {version}.",
+      "tableHostname": "Hostname",
+      "tableNode": "Node",
+      "tableStatus": "Status",
+      "tableBuild": "Build",
+      "tableError": "Letzter Fehler",
+      "tableActions": "Aktionen",
+      "tableEnrolled": "Registriert",
+      "tableSeen": "Zuletzt gesehen",
+      "notBound": "nicht zugeordnet",
+      "versionDiffers": "weicht ab",
+      "versionDiffersTitle": "Der Build des Controllers ist {version}",
+      "revoked": "widerrufen",
+      "revokedTitle": "Ein Admin hat die Zugangsdaten dieses Agents widerrufen. Seine Sitzung wurde beendet, und sein Token öffnet keine mehr.",
+      "revokedAt": "Widerrufen {time}",
+      "unboundCount": "{n} registrierter Agent ist keinem Node zugeordnet. | {n} registrierte Agents sind keinem Node zugeordnet.",
+      "unboundWhy": "Ein Agent kann registriert werden, bevor er dem Swarm beitritt, oder den Node überdauern, auf dem er lief. In beiden Fällen besitzt er noch Zugangsdaten, daher wird er hier gezählt und aufgeführt statt ausgeblendet.",
+      "differingCount": "{n} Agent hat einen anderen Build als der Controller. | {n} Agents haben einen anderen Build als der Controller.",
+      "differingWhy": "Ein anderer Build ist kein Fehler. Runhold führt keine Upgrades von Agents durch; ein Upgrade ist eine Deployment-Änderung außerhalb von Runhold.",
+      "revokedCount": "{n} Agent, dessen Zugangsdaten widerrufen wurden. | {n} Agents, deren Zugangsdaten widerrufen wurden.",
+      "revokedWhy": "Ein widerrufener Agent wird behalten, damit der mit ihm verbundene Verlauf lesbar bleibt. Er kann sich nicht verbinden, und eine erneute Registrierung seines Hostnamens verwendet denselben Agent wieder und stellt ein neues Token aus.",
+      "showError": "Letzten Fehler von {hostname} anzeigen",
+      "hideError": "Letzten Fehler von {hostname} ausblenden",
+      "errorHeading": "Letzter Fehler",
+      "errorWhat": "Fehlermeldung",
+      "verbatimNote": "Fehler werden wörtlich so gemeldet, wie der Agent sie erhalten hat – Runhold formuliert Meldungen des Daemons oder der Übertragung nicht um, denn gerade der genaue Text hilft bei der Diagnose. Das Widerrufen der Zugangsdaten eines Agents ist eine Admin-Aktion mit Bestätigung; eine erneute Registrierung desselben Hostnamens stellt ein neues Token aus.",
+      "empty": "Noch keine Agents registriert.",
+      "revokeAction": "Zugangsdaten von {hostname} widerrufen",
+      "revokeButton": "Widerrufen",
+      "revokeTitle": "Zugangsdaten dieses Agents widerrufen?",
+      "revokeDescription": "{hostname} kann sich nicht mehr mit diesem Controller verbinden.",
+      "revokeConfirm": "Zugangsdaten widerrufen",
+      "revokeNoteSession": "Die Sitzung des Agents endet sofort, und sein Token funktioniert nicht mehr. Logs, Terminals und lokale Node-Aktionen auf diesem Host sind dann nicht mehr verfügbar.",
+      "revokeNoteStale": "Was der Agent zuletzt gemeldet hat, bleibt aufgeführt, wird aber nicht mehr aktualisiert und veraltet daher wie bei jedem anderen Agent, der verschwunden ist.",
+      "revokeNoteIacLead": "Auf dem Host wird nichts geändert.",
+      "revokeNoteIac": "Seine Container und Services laufen genau wie deklariert weiter; nur das Vertrauen des Controllers in seine Meldungen wird entzogen.",
+      "revokeNoteReenroll": "Eine erneute Registrierung desselben Hostnamens verwendet diesen Agent wieder und stellt ein neues Token aus, sodass sein Verlauf erhalten bleibt.",
+      "revokeNoteAudit": "Der Widerruf wird im Audit-Log erfasst.",
+      "revokeNodeScopedLead": "Nur ein Node:",
+      "revokeNodeScoped": "{lead} Es werden nur die Zugangsdaten von {hostname} widerrufen. Die Agents anderer Nodes sind nicht betroffen."
+    },
+    "registries": {
+      "desc": "Private Registries, bei denen sich Runhold für die Prüfung auf Digest-Updates authentifiziert, konfiguriert in der Konfigurationsdatei des Controllers – in der Konsole gibt es keinen Editor dafür. Eine hier nicht aufgeführte Registry wird anonym geprüft.",
+      "tableHost": "Host",
+      "note": "Zugangsdaten werden aus Secret-Dateien oder Umgebungsvariablen gelesen und nie angezeigt. Eine fehlerhafte Registry blockiert nur Update-Prüfungen für ihre eigenen Images.",
+      "empty": "Keine privaten Registries konfiguriert."
+    },
+    "audit": {
+      "desc": "Jede verändernde Aktion wird ins Audit-Log geschrieben.",
+      "heading": "Audit-Log",
+      "body": "Alle verändernden Aktionen werden ins Audit-Log geschrieben. Den vollständigen Verlauf findest du auf der Seite Aktivität.",
+      "activityLink": "Zur Aktivität"
+    },
+    "notifications": {
+      "desc": "Wohin Runhold Betriebswarnungen sendet. Kanäle und Routing werden per Datei konfiguriert – in der Konsole gibt es keinen Editor dafür.",
+      "emptyHeading": "Per Datei definierte Konfiguration",
+      "futureNote": "Konfiguriert unter dem Schlüssel notifications: in der YAML-Konfiguration des Controllers – Kanäle für E-Mail, Webhook, Gotify und Apprise, mit Deduplizierung und Routing pro Job."
+    },
+    "maintenance": {
+      "desc": "Wo geplante Wartungsjobs definiert sind.",
+      "emptyHeading": "Per Datei definierte Konfiguration"
+    },
+    "terminal": {
+      "desc": "Regelt den Shell-Zugriff auf Container im Browser. Nur für Admins.",
+      "attachNote": "Nur die Identität, die eine Sitzung gestartet hat, kann sich mit ihr verbinden; jeder Admin kann sie hier sehen und beenden. Beenden schließt die Sitzung und ihre Shell; der Container selbst läuft weiter. Sitzungsinhalte werden nie aufgezeichnet.",
+      "policyNote": "Die Sitzungsrichtlinie – Shell-Kandidaten, Inaktivitätslimit, Dauer und Limits – wird per Datei definiert und beim Start gelesen. Diese Seite zeigt, was gerade läuft.",
+      "empty": "Keine Terminalsitzungen aktiv",
+      "emptyBody": "Eine aus einem Container oder Workload geöffnete Sitzung bleibt hier, bis sie beendet wird, abläuft oder der Agent ihres Nodes verschwindet.",
+      "tableContainer": "Container",
+      "tableNode": "Node",
+      "tableOwner": "Eigentümer",
+      "tableShell": "Shell",
+      "tableState": "Status",
+      "tableStarted": "Gestartet",
+      "tableLastInput": "Letzte Eingabe",
+      "tableActions": "Aktionen",
+      "stateStarting": "startet",
+      "stateAttached": "verbunden",
+      "stateDetached": "getrennt",
+      "stateEnding": "wird beendet",
+      "stateEnded": "beendet",
+      "endAction": "Sitzung beenden",
+      "endActionFor": "Sitzung auf {container} beenden",
+      "sessionEnded": "Sitzung beendet",
+      "adminOnly": "Terminalsitzungen sind nur für Admins",
+      "adminOnlyBody": "Ein Terminal öffnen, laufende Sitzungen sehen und eine Sitzung beenden: Für all das ist die Admin-Rolle erforderlich.",
+      "loadError": "Terminalsitzungen konnten nicht geladen werden."
+    },
+    "appearance": {
+      "desc": "Persönliche Anzeigeeinstellungen, pro Browser gespeichert – sie ändern nie die Clusterkonfiguration.",
+      "theme": {
+        "label": "Design",
+        "help": "System folgt der Darstellung deines Geräts; Hell und Dunkel überschreiben sie.",
+        "system": "System",
+        "light": "Hell",
+        "dark": "Dunkel"
+      },
+      "density": {
+        "label": "Dichte",
+        "help": "Komfortabel passt für die meisten Operatoren; Kompakt zeigt mehr Zeilen auf dem Bildschirm.",
+        "comfortable": "Komfortabel",
+        "compact": "Kompakt"
+      },
+      "reduceMotion": {
+        "label": "Bewegung reduzieren",
+        "help": "Ladeschimmer und Übergänge werden zu einfachen Überblendungen; das Laufzeitpanel erscheint sofort. Standard ist deine Systemeinstellung."
+      },
+      "language": {
+        "label": "Sprache",
+        "help": "Die Sprache der Oberfläche sowie die Datums- und Zeitformate werden in diesem Browser gespeichert."
+      }
+    }
+  }
+}
