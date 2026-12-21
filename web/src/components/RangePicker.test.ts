@@ -138,4 +138,48 @@ describe('RangePicker', () => {
     expect(button('Apply').disabled).toBe(false)
     wrapper.unmount()
   })
+
+  // Recording the refusal renders the picker again, which hands the time field an equal time as a
+  // new object; that must not restore the old text and clear the error.
+  it('keeps a refused time on screen with Apply off', async () => {
+    const wrapper = mountWithI18n(RangePicker, {
+      props: {
+        modelValue: { from: new Date(MOUNTED_AT.getTime() - 60 * 60_000), to: MOUNTED_AT },
+      },
+      attach: true,
+    })
+    await wrapper.get('.dl-range-trigger').trigger('click')
+    const time = document.body.querySelectorAll<HTMLInputElement>('.dl-range-row input')[1]
+    if (!time) throw new Error('no start time field')
+
+    time.value = '99:99'
+    time.dispatchEvent(new Event('input'))
+    time.dispatchEvent(new Event('blur'))
+    await flushPromises()
+
+    expect(time.value).toBe('99:99')
+    expect(button('Apply').disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('refuses Apply while a field shows a date outside its bounds', async () => {
+    const wrapper = mountWithI18n(RangePicker, {
+      props: {
+        modelValue: { from: new Date(MOUNTED_AT.getTime() - 60 * 60_000), to: MOUNTED_AT },
+      },
+      attach: true,
+    })
+    await wrapper.get('.dl-range-trigger').trigger('click')
+    const start = document.body.querySelector<HTMLInputElement>('.dl-range-row input')
+    if (!start) throw new Error('no start field')
+
+    start.value = 'Dec 25, 2026'
+    start.dispatchEvent(new Event('input'))
+    start.dispatchEvent(new Event('blur'))
+    await flushPromises()
+
+    expect(start.value).toBe('Dec 25, 2026')
+    expect(button('Apply').disabled).toBe(true)
+    wrapper.unmount()
+  })
 })

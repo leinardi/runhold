@@ -58,8 +58,14 @@ export function useParsedInput<T, P>(options: ParsedInputOptions<T, P>) {
     text.value = shownText
   }
 
-  // A new value from outside replaces the text, so an error about the text it replaced goes too.
+  // A new value from outside replaces the text, so an error about the text it replaced goes too. A
+  // parent may hand over an equal value as a new object on each render: that replaces nothing, and
+  // a refused entry stays on screen with its error.
   watch(options.source, (value) => {
+    if (options.locale() === shownIn && options.format(value, shownIn) === shownText) {
+      shownValue = value
+      return
+    }
     parseError.value = false
     display(value)
   }, { immediate: true })

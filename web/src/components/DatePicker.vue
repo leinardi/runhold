@@ -102,7 +102,14 @@ const { text, parseError, show, parseTyped } = useParsedInput({
   parse: parseDate,
   locale: () => locale.value,
   onEmpty: () => commit(null),
-  onParsed: (parsed) => choose(parsed),
+  onParsed: (parsed) => {
+    // A date outside the bounds is refused like one that could not be read, not dropped unseen.
+    if (disabledDate(parsed)) {
+      parseError.value = true
+      return
+    }
+    choose(parsed)
+  },
 })
 watch(parseError, (value) => emit('invalid', value))
 
