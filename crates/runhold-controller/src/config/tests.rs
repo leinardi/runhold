@@ -619,3 +619,14 @@ fn an_environment_map_key_cannot_hold_a_dot() {
         }
     );
 }
+
+/// A decimal with a leading zero is text (difference 14): an integer key refuses it, and a text key
+/// keeps it as written.
+#[test]
+fn a_decimal_with_a_leading_zero_is_text() {
+    let found = refused("server:\n  shutdown_timeout: 08\n");
+    assert_eq!(paths(&found), ["server.shutdown_timeout"]);
+    let config =
+        loaded("maintenance:\n  prune:\n    targets:\n      include_labels:\n        a: 08\n");
+    assert_eq!(config.maintenance.prune.targets.include_labels["a"], "08");
+}
