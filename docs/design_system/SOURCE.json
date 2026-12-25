@@ -1,7 +1,7 @@
 {
   "prototype": "https://claude.ai/artifact/Wwk3FcwA5WjtzPDWJUCnz3",
   "designSystem": "https://claude.ai/artifact/YGTtf3pb1p3iLnYzy5fHhu",
-  "retrieved": "2026-12-20",
+  "retrieved": "2026-12-25",
   "runtime": {
     "path": "artifact-type/dc-runtime.js",
     "sha256": "cf1dbaed3276bcb38bb24532d3c615875cb1859edf9c4a63534d60e6795513f3"
@@ -2028,7 +2028,7 @@
       "artifact": "design-system",
       "path": "project/design-system.json",
       "dest": "docs/design_system/design-system.json",
-      "sha256": "190dab36c4c2ac38d3d4bfe224c0853b13b159a83d5e7e67ce15d317c8712a02"
+      "sha256": "d9b26a092678471f849fc73cfc47f2d8b307f13e13072b37856cdff918399223"
     },
     {
       "artifact": "design-system",
@@ -2052,7 +2052,7 @@
       "artifact": "design-system",
       "path": "project/docs/components/states.md",
       "dest": "docs/design_system/docs/components/states.md",
-      "sha256": "a90fbed1a7691bd588973898f69778efa57b2ff66949d534f85d31aa9bd2cadd"
+      "sha256": "e5ce904a9d33ce0ed63ad62bf277bb86b6573ba268464fa0dd16678c4ffdcaaa"
     },
     {
       "artifact": "prototype",
