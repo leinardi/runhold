@@ -22,7 +22,8 @@
 //! 8), and the Rust checks Go's `test/toolchain` held until the cutover. Which jobs a change may skip,
 //! and the required checks that stand for them, are `ci_gates.rs`'s.
 //!
-//! - every action and reusable workflow from another repository is pinned by a full commit SHA;
+//! - every action and reusable workflow from another repository is pinned by a full commit SHA, but
+//!   the maintainer's own pull request reviewer at `v1` in `ai-review.yaml`;
 //! - `ShellCheck` is one value (Go's `TestShellCheckIsOneVersion`);
 //! - every job that runs `make audit-deps` installs what it needs (Node, Rust and cargo-deny);
 //! - the rust job's sqlx-cli is the sqlx release `Cargo.lock` resolves;
@@ -93,12 +94,23 @@ fn github_steps() -> Vec<ActionStep> {
         .collect()
 }
 
-/// Each step's `uses:` that is neither local nor pinned by a full commit SHA, as `file: uses`.
+/// The one workflow that may call another repository by a tag, and what it may call: the
+/// maintainer's own reviewer, whose releases move `v1` to reach every repository.
+const REVIEW: &str = ".github/workflows/ai-review.yaml";
+const REVIEWER: &str = "leinardi/ai-code-review/.github/workflows/";
+
+fn is_the_reviewer(step: &ActionStep) -> bool {
+    step.file == REVIEW && step.action.starts_with(REVIEWER) && step.reference == "v1"
+}
+
+/// Each step's `uses:` that is neither local nor pinned by a full commit SHA, as `file: uses`,
+/// but for the reviewer.
 fn unpinned(steps: &[ActionStep]) -> Vec<String> {
     let sha = repo_meta::pattern(r"^[0-9a-f]{40}$");
     steps
         .iter()
         .filter(|step| !step.action.starts_with("./") && !sha.is_match(&step.reference))
+        .filter(|step| !is_the_reviewer(step))
         .map(|step| format!("{}: {}@{}", step.file, step.action, step.reference))
         .collect()
 }
@@ -143,6 +155,22 @@ fn the_pin_control_fails() {
         2,
         "a tag and a short SHA, and nothing else: {found:?}"
     );
+}
+
+#[test]
+fn the_reviewer_exception_is_narrow() {
+    let text = "jobs:\n  a:\n    uses: leinardi/ai-code-review/.github/workflows/review.yaml@v1\n  b:\n    uses: leinardi/ai-code-review/.github/workflows/review.yaml@main\n  c:\n    uses: leinardi/other/.github/workflows/review.yaml@v1\n";
+    let in_review = unpinned(&yaml::action_steps(REVIEW, &parse(REVIEW, text)));
+    assert_eq!(
+        in_review.len(),
+        2,
+        "another ref and another repository: {in_review:?}"
+    );
+    let elsewhere = unpinned(&yaml::action_steps(
+        "sample.yaml",
+        &parse("sample.yaml", text),
+    ));
+    assert_eq!(elsewhere.len(), 3, "the tag in another file: {elsewhere:?}");
 }
 
 /// `ShellCheck`: every setup-shellcheck step names the release the shellcheck-py hook wraps.

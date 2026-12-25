@@ -36,7 +36,7 @@ a dedicated job runs: `cargo-test`, `cargo-deny-shipped` and `sqlx-prepare-check
 `rust-meta-tests` (`repo-gates`), `audit-deps-web` and `cargo-deny` (`audit`, with the licences, bans
 and sources in `rust`), and
 `api-types-generate`, `web-eslint`, `web-typecheck` and `web-test` (`web`). The reviewdog jobs stay
-as pull request annotations; `ci-result` needs every job and is the one check to require.
+as pull request annotations; `ci-result` needs every job and is the one check of `ci.yaml` to require.
 
 - [ ] `conventional-pre-commit` runs at `commit-msg`; the `conventional-commits` job checks a pull
       request's commits, and squash merging is disabled, so a title never becomes a commit. Confirm
@@ -166,6 +166,7 @@ The workflows after the cutover (M7), by name, file and jobs:
 | `Integration tests` | `integration.yaml` | `changes`, `suite` (the black-box suite, `make rust-test-integration`, in shards) and `integration` (its verdict) |
 | `Release runhold` | `release.yaml` | `guard`, `ci-green`, `audit`, `build` and `release`, dispatch-only |
 | `Scheduled scan` | `scheduled-scan.yaml` | `image`, `ignorefile` and `dependencies`, dispatch-only while private |
+| `AI review` | `ai-review.yaml` | `review` and `resolve`, the pull request reviewer (added after the cutover) |
 | `Web checks` | `web.yaml` | `web`, a reusable workflow that `ci.yaml` and the web warm-up call |
 | `Web Cache Warm-up` | `web-cache-warmup.yaml` | `web` and `prune` |
 | `Pre-commit Cache Warm-up` | `pre-commit-warmup.yaml` | `warm-pre-commit-cache` |

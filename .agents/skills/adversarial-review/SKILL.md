@@ -52,6 +52,9 @@ deployment intent (IaC safety) is top-severity regardless of how clean the code 
 dependency outside the crate-graph boundary (`runhold-docker` and `testenv`), a new
 `#[expect(clippy::disallowed_methods)]` without an IaC review, a mutation without its audit event, a
 secret reaching a log or a serialized struct, and a hand-edit to a generated tree are findings too.
+One exception to the SHA pins: `.github/workflows/ai-review.yaml` calls
+`leinardi/ai-code-review@v1`, the maintainer's own reviewer, on `pull_request_target`; it runs no
+code of the pull request.
 For release and CI changes, [`docs/internal/release.md`](../../../docs/internal/release.md) is the
 contract that `.github/workflows/release.yaml` implements: tags are immutable, so the order of the
 release job is the safety property. So is the split of its jobs: the binaries and the web UI are

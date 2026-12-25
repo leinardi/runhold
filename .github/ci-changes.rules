@@ -34,6 +34,9 @@ code             testenv/*.md
 code             meta/*.md
 none             *.md
 
+# The pull request reviewer's settings: no CI job reads them, and the hooks run on every pull request.
+none             .ai-code-review.yaml
+
 code,heavy       crates/*
 code,heavy       contract/*
 code,heavy       testenv/*

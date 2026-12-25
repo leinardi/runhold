@@ -58,7 +58,7 @@ make check-stage     # same, but only on staged files
 CI runs the same hooks over every file on every pull request and every push to `main` (the
 `pre-commit-all` job in `.github/workflows/ci.yaml`). A pull request skips the jobs its changes
 cannot affect: one that changes only documentation runs neither the Rust nor the web checks.
-`ci-result` stands for every job, and it and `integration` are the required checks.
+`ci-result` stands for every job, and it and `integration` are the required checks of CI.
 
 ## Container images
 
@@ -79,6 +79,9 @@ is. The Rust and web checks and the integration suite run without the login.
 - PR titles are short and in the imperative mood: _Add digest refresh endpoint_, _Fix service
   restart error handling_. The release notes list pull requests by title.
 - All CI checks must pass before merge.
+
+An automatic reviewer comments on pull requests. On one from a fork, a maintainer starts it. If one
+of its findings is wrong, say why in its conversation.
 
 ## Commit messages
 
