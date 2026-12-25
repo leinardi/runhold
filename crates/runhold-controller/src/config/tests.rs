@@ -20,7 +20,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use config_layer::yaml::{self, Booleans};
+use config_layer::yaml;
 use config_layer::{Location, Problem, Source};
 
 use super::{AuthMode, ControllerConfig, LoadError, LogFormat, LogLevel, from_tree, load};
@@ -37,7 +37,7 @@ pub(super) fn load_text(
     text: &str,
     environment: &[(&str, &str)],
 ) -> Result<ControllerConfig, LoadError> {
-    let tree = yaml::parse(text, Booleans::GoYamlV3).expect("valid YAML");
+    let tree = yaml::parse(text).expect("valid YAML");
     let environment: Vec<(String, String)> = environment
         .iter()
         .map(|&(name, value)| (name.to_owned(), value.to_owned()))
@@ -618,4 +618,15 @@ fn an_environment_map_key_cannot_hold_a_dot() {
                 .to_owned()
         }
     );
+}
+
+/// A decimal with a leading zero is text (difference 14): an integer key refuses it, and a text key
+/// keeps it as written.
+#[test]
+fn a_decimal_with_a_leading_zero_is_text() {
+    let found = refused("server:\n  shutdown_timeout: 08\n");
+    assert_eq!(paths(&found), ["server.shutdown_timeout"]);
+    let config =
+        loaded("maintenance:\n  prune:\n    targets:\n      include_labels:\n        a: 08\n");
+    assert_eq!(config.maintenance.prune.targets.include_labels["a"], "08");
 }

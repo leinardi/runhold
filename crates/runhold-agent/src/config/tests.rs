@@ -19,7 +19,7 @@
 
 use std::path::{Path, PathBuf};
 
-use config_layer::yaml::{self, Booleans};
+use config_layer::yaml;
 use config_layer::{Location, Problem, Source};
 use jiff::SignedDuration;
 
@@ -32,7 +32,7 @@ pub(super) fn load_text(
     text: &str,
     environment: &[(&str, &str)],
 ) -> Result<AgentConfig, LoadError> {
-    let tree = yaml::parse(text, Booleans::GoYamlV3).expect("valid YAML");
+    let tree = yaml::parse(text).expect("valid YAML");
     let environment: Vec<(String, String)> = environment
         .iter()
         .map(|&(name, value)| (name.to_owned(), value.to_owned()))

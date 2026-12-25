@@ -78,13 +78,6 @@ const DIFFERENT: &[(&str, &str, &str, Rust, &str)] = &[
     (
         "yaml",
         "data_dir",
-        "!!bool tRuE",
-        Rust::Text("tRuE"),
-        "difference 14 (finding 38)",
-    ),
-    (
-        "yaml",
-        "data_dir",
         "!!bool TRUE",
         Rust::Refused,
         "difference 14",
@@ -239,7 +232,7 @@ fn rust_outcome(row: &Value) -> Outcome {
         let document = row["doc"]
             .as_str()
             .map_or_else(|| nested(&key, &raw), str::to_owned);
-        match config_layer::yaml::parse(&document, config_layer::yaml::Booleans::GoYamlV3) {
+        match config_layer::yaml::parse(&document) {
             Ok(_) => load_text(&document, &[]),
             Err(_) => return Outcome::Refused,
         }

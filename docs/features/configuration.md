@@ -33,8 +33,9 @@ refused). In YAML only `true`, `True`, `TRUE` and their false forms are booleans
 whole float where text is expected (`8.0`), an integer beyond the 64-bit range, where text or an
 integer is expected, a secret file (`*_file`) that is not UTF-8, a mapping key that is not text
 (`true:`, `010:`, `null:`), an alias key that repeats a key, and a file holding a second YAML
-document. `1__0` and `1_0.5` are text, `!!bool` on another case of `true` or `false`
-(`!!bool tRuE`) is text, and a scalar with a custom tag (`!x TRUE`) keeps its typed value.
+document. `1__0`, `1_0.5` and a decimal with a leading zero (`08`; `010` is octal) are text, so they
+are refused where a number is expected. `!!bool` on another case of `true` or `false`
+(`!!bool tRuE`) refuses the file, and a scalar with a custom tag (`!x TRUE`) keeps its typed value.
 
 Example:
 

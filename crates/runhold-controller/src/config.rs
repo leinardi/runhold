@@ -51,7 +51,7 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
-use config_layer::yaml::{self, Booleans, MissingFile};
+use config_layer::yaml::{self, MissingFile};
 use config_layer::{Problem, Problems};
 use jiff::SignedDuration;
 
@@ -350,7 +350,7 @@ pub fn load(
     let (file, tree) = match path {
         Some(path) => (
             path.to_owned(),
-            yaml::read_file(path, MissingFile::Refused, Booleans::GoYamlV3)?,
+            yaml::read_file(path, MissingFile::Refused)?,
         ),
         None => (PathBuf::new(), config_layer::Map::new()),
     };

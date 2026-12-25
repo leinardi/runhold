@@ -37,6 +37,6 @@ http = { version = "1.5.0", default-features = false, features = ["std"] }
 # contract; no remote retrieval, so no HTTP client or TLS.
 jsonschema = { version = "0.63.1", default-features = false }
 # The contract read as the router tests read it.
-serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }

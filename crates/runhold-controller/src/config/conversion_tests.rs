@@ -358,7 +358,7 @@ fn rust_outcome(row: &Value) -> Outcome {
         let document = row["doc"]
             .as_str()
             .map_or_else(|| nested(&key, &raw), str::to_owned);
-        match config_layer::yaml::parse(&document, config_layer::yaml::Booleans::GoYamlV3) {
+        match config_layer::yaml::parse(&document) {
             Ok(_) => load_text(&document, &[AUTH]),
             Err(_) => return Outcome::Refused,
         }
