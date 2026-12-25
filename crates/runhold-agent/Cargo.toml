@@ -48,9 +48,9 @@ httpdate = "1.0.3"
 hyper = { version = "1.12.0", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 # The compose scan's YAML: the one document of a Compose file, as yaml.v3's node tree, built from
-# granit's events. Pinned at the version config-layer pins, since a lock holds one 2.x; a move
+# granit's events. Pinned at the version config-layer pins, since a lock holds one 3.x; a move
 # re-runs the scan's tests and its Go corpus.
-granit-parser = { version = "=2.2.0", default-features = false, features = ["std", "error_messages"] }
+granit-parser = { version = "=3.1.1", default-features = false, features = ["std", "error_messages"] }
 runhold-docker = { path = "../runhold-docker" }
 runhold-protocol = { path = "../runhold-protocol" }
 # statfs on Docker's data root for disk telemetry, and the hostname, without unsafe code.

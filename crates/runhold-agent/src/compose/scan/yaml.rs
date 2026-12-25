@@ -269,7 +269,12 @@ impl Builder<'_> {
     /// Takes one event; `Ok(true)` at the end of the stream.
     fn event(&mut self, event: Event<'_>, span: Span) -> Result<bool, YamlError> {
         // An anchor event follows the node it names, a collection before its children.
-        if let Event::Anchor(id, name) = event {
+        if let Event::Anchor {
+            anchor_id: id,
+            name,
+            ..
+        } = event
+        {
             let name = name.into_owned();
             if let Some(node) = self.pending.as_mut().or(self.stack.last_mut()) {
                 node.anchor.clone_from(&name);
@@ -282,8 +287,8 @@ impl Builder<'_> {
         }
         let line = span.start.line();
         match event {
-            Event::StreamEnd => return Ok(true),
-            Event::DocumentStart(..) => {
+            Event::StreamEnd { .. } => return Ok(true),
+            Event::DocumentStart { .. } => {
                 self.documents += 1;
                 // compose-go loads every document of a file; a scan that read only the first
                 // would prove the paths of a project Compose does not run.
@@ -294,7 +299,7 @@ impl Builder<'_> {
                     )));
                 }
             }
-            Event::Alias(id) => {
+            Event::Alias { anchor_id: id, .. } => {
                 let name = self.anchors.get(&id).cloned().unwrap_or_default();
                 self.add(Node::new(
                     Kind::Alias,
@@ -304,11 +309,11 @@ impl Builder<'_> {
                     line,
                 ));
             }
-            Event::Scalar(value, style, _, tag) => {
+            Event::Scalar {
+                value, style, tag, ..
+            } => {
                 // granit writes an empty node as `~`; yaml.v3 keeps the empty text.
-                let empty = style == ScalarStyle::Plain
-                    && value == "~"
-                    && span.slice(self.text) != Some("~");
+                let empty = style.is_plain() && value == "~" && span.slice(self.text) != Some("~");
                 let value = if empty { Cow::Borrowed("") } else { value };
                 let tag = scalar_tag(&value, style, tag.as_deref());
                 self.pending = Some(Node::new(
@@ -319,14 +324,14 @@ impl Builder<'_> {
                     line,
                 ));
             }
-            Event::SequenceStart(_, _, tag) => self.open(Kind::Sequence, tag.as_deref(), line),
-            Event::MappingStart(_, _, tag) => self.open(Kind::Mapping, tag.as_deref(), line),
-            Event::SequenceEnd | Event::MappingEnd => {
+            Event::SequenceStart { tag, .. } => self.open(Kind::Sequence, tag.as_deref(), line),
+            Event::MappingStart { tag, .. } => self.open(Kind::Mapping, tag.as_deref(), line),
+            Event::SequenceEnd { .. } | Event::MappingEnd { .. } => {
                 if let Some(node) = self.stack.pop() {
                     self.add(node);
                 }
             }
-            Event::StreamStart | Event::DocumentEnd | _ => {}
+            Event::StreamStart { .. } | Event::DocumentEnd { .. } | _ => {}
         }
         Ok(false)
     }
@@ -386,7 +391,7 @@ fn scalar_tag(value: &str, style: ScalarStyle, tag: Option<&granit_parser::Tag>)
     if let Some(tag) = explicit_tag(tag) {
         return tag;
     }
-    if style != ScalarStyle::Plain {
+    if !style.is_plain() {
         return Tag::Other;
     }
     match value {

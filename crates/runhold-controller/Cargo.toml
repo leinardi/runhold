@@ -118,7 +118,7 @@ tokio = { version = "1.54.1", default-features = false, features = ["io-util", "
 tracing-setup = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
 # The OpenAPI contract the route table is checked against (api/openapi.yaml).
-serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 # The email channel's fake SMTP server: a self-signed certificate its STARTTLS presents.
 rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
