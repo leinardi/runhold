@@ -187,7 +187,7 @@ npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
 ## Validation
 
 1. `make check` runs on every commit through the hooks. It includes the Rust tests, the
-   meta-tests and the lychee link check. Run `make verify-rust` or `make verify-web` for the side
+   meta-tests and the Markdown link check. Run `make verify-rust` or `make verify-web` for the side
    you touched.
 2. After editing `api/openapi.yaml`, run `make api-types`, then `make verify-web`.
 3. After touching `crates/runhold-docker`, `crates/runhold-agent`, the controller's agent hub

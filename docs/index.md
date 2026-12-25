@@ -12,8 +12,10 @@ home:
 
 <div class="rdt-showcase" markdown>
 
-![The dashboard: the inventory strip, the problems and the recent activity](assets/screenshots/dashboard-light.png#only-light)
-![The dashboard: the inventory strip, the problems and the recent activity](assets/screenshots/dashboard-dark.png#only-dark)
+![The dashboard: the inventory strip, the problems and the recent
+activity](assets/screenshots/dashboard-light.png){ .only-light }
+![The dashboard: the inventory strip, the problems and the recent
+activity](assets/screenshots/dashboard-dark.png){ .only-dark }
 
 </div>
 
@@ -66,22 +68,34 @@ The screenshots come from the console's demo build, on fixture data. Open one to
 
 <div class="grid screenshots" markdown>
 
-![Workloads: Swarm services and Compose projects in one list](assets/screenshots/workloads-light.png#only-light)
-![Workloads: Swarm services and Compose projects in one list](assets/screenshots/workloads-dark.png#only-dark)
+![Workloads: Swarm services and Compose projects in one
+list](assets/screenshots/workloads-light.png){ .only-light }
+![Workloads: Swarm services and Compose projects in one
+list](assets/screenshots/workloads-dark.png){ .only-dark }
 
-![A workload's detail: its tasks, image and recent activity](assets/screenshots/workload-detail-light.png#only-light)
-![A workload's detail: its tasks, image and recent activity](assets/screenshots/workload-detail-dark.png#only-dark)
+![A workload's detail: its tasks, image and recent
+activity](assets/screenshots/workload-detail-light.png){ .only-light }
+![A workload's detail: its tasks, image and recent
+activity](assets/screenshots/workload-detail-dark.png){ .only-dark }
 
-![Containers: every runtime instance with its image, update state and node](assets/screenshots/containers-light.png#only-light)
-![Containers: every runtime instance with its image, update state and node](assets/screenshots/containers-dark.png#only-dark)
+![Containers: every runtime instance with its image, update state and
+node](assets/screenshots/containers-light.png){ .only-light }
+![Containers: every runtime instance with its image, update state and
+node](assets/screenshots/containers-dark.png){ .only-dark }
 
-![Nodes: health, disk, reclaimable space and agent connectivity](assets/screenshots/nodes-light.png#only-light)
-![Nodes: health, disk, reclaimable space and agent connectivity](assets/screenshots/nodes-dark.png#only-dark)
+![Nodes: health, disk, reclaimable space and agent
+connectivity](assets/screenshots/nodes-light.png){ .only-light }
+![Nodes: health, disk, reclaimable space and agent
+connectivity](assets/screenshots/nodes-dark.png){ .only-dark }
 
-![Resources, the Images tab: each image's update state, release and registry check](assets/screenshots/resources-light.png#only-light)
-![Resources, the Images tab: each image's update state, release and registry check](assets/screenshots/resources-dark.png#only-dark)
+![Resources, the Images tab: each image's update state, release and registry
+check](assets/screenshots/resources-light.png){ .only-light }
+![Resources, the Images tab: each image's update state, release and registry
+check](assets/screenshots/resources-dark.png){ .only-dark }
 
-![Maintenance: the scheduled jobs and their last runs](assets/screenshots/maintenance-light.png#only-light)
-![Maintenance: the scheduled jobs and their last runs](assets/screenshots/maintenance-dark.png#only-dark)
+![Maintenance: the scheduled jobs and their last
+runs](assets/screenshots/maintenance-light.png){ .only-light }
+![Maintenance: the scheduled jobs and their last
+runs](assets/screenshots/maintenance-dark.png){ .only-dark }
 
 </div>
