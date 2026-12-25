@@ -71,6 +71,9 @@
     "fsevents": false
   },
   "overrides": {
+    "@intlify/eslint-plugin-vue-i18n": {
+      "parse5": "^8.1.1"
+    },
     "@intlify/unplugin-vue-i18n": {
       "@intlify/vue-i18n-extensions": "9.0.0"
     }
