@@ -584,7 +584,10 @@ workflow (`meta/tests/workflows.rs` fails on one that is not). A tag is a mutabl
 action that moves, or whose repository is compromised, would execute inside the release job, which
 holds `contents: write`, `packages: write` and an OIDC identity. For the same reason that job runs
 nothing from the dependency graph: the `build` job compiles, with a token that can only read.
-Dependabot's `github-actions` ecosystem updates the pins.
+Dependabot's `github-actions` ecosystem updates the pins. The one exception is the maintainer's own
+pull request reviewer in `ai-review.yaml`, called at `leinardi/ai-code-review@v1` so that its
+releases reach every repository; that workflow runs on `pull_request_target`, and runs no code of
+the pull request.
 
 **Every image the release job runs is pinned by digest**: the job-local registry
 (`REGISTRY_IMAGE` in the workflow's `env`), skopeo (`SKOPEO_IMAGE` in `scripts/release-images.sh`),
@@ -615,7 +618,8 @@ the top, and only the jobs that need more say so: the reviewdog jobs in `ci.yaml
 reusable workflows can prune older caches, `ci-green` adds `actions: read`, and the release job, the
 only one of `release.yaml` that can write, adds `contents: write`, `packages: write`,
 `id-token: write`, `attestations: write` and `actions: read` (to read the `audit` job), in the
-`release` environment.
+`release` environment. `ai-review.yaml`'s `review` job adds `pull-requests: read`, and its `resolve`
+job `contents: write` and `pull-requests: write`.
 
 **Caches.** The release's Rust build cache is its own (`prefix-key: release`), restored and saved
 only by the `build` job, which runs on `main` only, and so is its npm cache (no other job uses
@@ -674,7 +678,7 @@ check for that. The rulesets are managed as code in
 [`leinardi/gh-leinardi-iac`](https://github.com/leinardi/gh-leinardi-iac), never by hand or with
 `gh api`: a change to them is a pull request there.
 
-The checks to require are `ci-result` and `integration`, set there as
+The checks of CI to require are `ci-result` and `integration`, set there as
 `default_branch_required_checks = ["ci-result", "integration"]`. `ci-result` needs every other job
 of `ci.yaml` and fails unless each one succeeded, or was skipped because the run does not need it
 (gh-composite-actions'
@@ -684,7 +688,8 @@ pull-request-only jobs off pull requests, and the jobs the [path filters](#path-
 the action, not the ruleset, and GitHub counting a skipped required job as passing is why the jobs
 themselves are not listed. `integration` runs in `integration.yaml`, which `ci-result` cannot need,
 so it is required by name, and gives its verdict with the same action. Neither workflow filters its
-triggers by path, so every required check reports on every pull request.
+triggers by path, so every required check of CI reports on every pull request. The reviewer's check,
+`ai-code-review (main)`, is required too ([AGENTS.md](../../AGENTS.md#pull-request-reviews)).
 
 ### Path filters
 

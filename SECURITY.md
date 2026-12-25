@@ -54,12 +54,13 @@ still worth reporting here if the scheduled scan has not caught it.
 
 ## Supply chain
 
-Every GitHub Action is pinned to a commit SHA. Every image the release workflow and the Dockerfiles
-use is pinned to an index digest, except the Docker Hardened Images (`dhi.io`) bases, which are
-pinned by an explicit tag because dhi.io rebuilds them too often to follow by digest. Each release
-image is scanned for `HIGH` and `CRITICAL` vulnerabilities with a fix upstream, on both platforms,
-before its version is tagged. The release process is described
-in [docs/internal/release.md](docs/internal/release.md).
+Every GitHub Action is pinned to a commit SHA, except the maintainer's own pull request reviewer,
+`leinardi/ai-code-review@v1`, which runs no code of a pull request. Every image the release
+workflow and the Dockerfiles use is pinned to an index digest, except the Docker Hardened Images
+(`dhi.io`) bases, which are pinned by an explicit tag because dhi.io rebuilds them too often to
+follow by digest. Each release image is scanned for `HIGH` and `CRITICAL` vulnerabilities with a fix
+upstream, on both platforms, before its version is tagged. The release process is described in
+[docs/internal/release.md](docs/internal/release.md).
 
 ## Verifying a release
 
