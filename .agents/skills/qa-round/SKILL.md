@@ -120,8 +120,7 @@ Then:
 
 ```bash
 git add docs/internal/qa/<file>.md
-pre-commit run lychee --all-files
-pre-commit run markdownlint-cli2 --files docs/internal/qa/<file>.md
+pre-commit run markdownlint-cli2 --all-files
 ```
 
 Commit only after the user approves: `docs(qa): record the <name> QA round`.

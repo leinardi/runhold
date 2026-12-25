@@ -68,7 +68,6 @@ code,heavy       .prettierrc.json
 code,heavy       .yamllint.yaml
 code,heavy       checkmake.ini
 code,heavy       droast.toml
-code,heavy       lychee.toml
 code,heavy       rustfmt.toml
 code,heavy       skills-lock.json
 code,heavy       zensical.toml

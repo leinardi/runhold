@@ -213,9 +213,16 @@
   border-radius: 0.6rem;
 }
 
-/* The theme hides the other scheme's image but not its link, which would stay an unnamed tab stop. */
-[data-md-color-scheme="slate"] .rdt-home .glightbox:has(> img:is([src$="#only-light"], [src$="#gh-light-mode-only"])),
-body:not([data-md-color-scheme="slate"]) .rdt-home .glightbox:has(> img:is([src$="#only-dark"], [src$="#gh-dark-mode-only"])) {
+/* One screenshot per scheme: `{ .only-light }` or `{ .only-dark }` after the image. The theme itself
+   hides only an image whose address ends in #only-light or #only-dark, which link checkers reject. */
+[data-md-color-scheme="slate"] .rdt-home img.only-light,
+body:not([data-md-color-scheme="slate"]) .rdt-home img.only-dark {
+  display: none;
+}
+
+/* Neither hides the other scheme's link, which would stay an unnamed tab stop. */
+[data-md-color-scheme="slate"] .rdt-home .glightbox:has(> img:is(.only-light, [src$="#only-light"], [src$="#gh-light-mode-only"])),
+body:not([data-md-color-scheme="slate"]) .rdt-home .glightbox:has(> img:is(.only-dark, [src$="#only-dark"], [src$="#gh-dark-mode-only"])) {
   display: none;
 }
 
