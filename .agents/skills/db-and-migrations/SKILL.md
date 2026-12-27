@@ -19,17 +19,16 @@ string in business logic.
 
 ## 1. The schema (`crates/runhold-controller/migrations/`)
 
-- **One baseline.** `0001_baseline.sql` is the whole schema, the one the Go controller's goose
-  migrations built, squashed (difference 11). It was generated from Go and is never hand-edited;
-  `the_baseline_builds_the_schema_go_migrations_build` (`src/db/tests.rs`) compares what it
-  builds with the frozen `testenv/fixtures/db/schema.json`.
+- **One baseline, then forward migrations.** `0001_baseline.sql` is the schema the Go controller's
+  goose migrations built, squashed (difference 11). It was generated from Go and is never
+  hand-edited; `the_baseline_builds_the_schema_go_migrations_build` (`src/db/tests.rs`) compares
+  what it builds with the frozen `testenv/fixtures/db/schema.json`.
 - **A database the Go controller migrated is refused** at startup: it carries
-  `goose_db_version`, and the fix is a fresh volume. Runhold is unreleased, so there is no
-  installed base to carry over.
+  `goose_db_version`, and the fix is a fresh volume.
 - **Forward only.** A new migration is `NNNN_short_name.sql`, the next number after the highest
   file, with the GPL header and no `.down.sql`. Never edit a migration already committed: add a
-  new one. A new migration also changes the schema the baseline test compares, so that test is
-  updated in the same commit, with the reason in its body.
+  new one. The baseline test covers `0001` alone, so a new migration gets its own test and leaves
+  that test and its fixture unchanged.
 - **Embedded.** `db::MIGRATOR` is `sqlx::migrate!("./migrations")`, applied by `db::migrate` at
   startup; there is no external migration CLI in production.
 - **SQLite dialect:** no `ALTER COLUMN`; use the table-rebuild pattern when a column changes.

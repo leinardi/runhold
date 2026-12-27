@@ -43,7 +43,7 @@ Read the relevant files from this list before writing any code or docs change.
 | Visual contracts | `docs/features/ui/visual/` | `foundations.md`, `badges.md`, `iconography.md`, `layout.md`, `states.md` |
 | Visual + interaction reference | the prototype | How each screen and state looks and moves |
 | Durable product contract | `docs/features/ui/*.md` | States, edge cases, copy, blast-radius UX, keyboard shortcuts |
-| shadcn-vue primitives | `web/src/components/ui/` | Generated; treat as vendored — extend by composition only |
+| shadcn-vue primitives | `web/src/components/ui/` | Generated; treat as vendored — extend by composition and variants only |
 | Custom components | `web/src/components/*.vue` | `ls web/src/components/*.vue` for the full set; key ones: `StatusBadge`, `StaleMarker`, `EmptyState`, `ErrorBanner`, `confirm/ConfirmDialog` |
 | Theme / density toggles | `web/src/composables/useTheme.ts`, `useDensity.ts` | Drive `[data-theme]` / `[data-density]` cascades in `tokens.css` |
 | `cn()` helper | `web/src/lib/utils.ts` | `twMerge(clsx(…))` — use everywhere for conditional classes |

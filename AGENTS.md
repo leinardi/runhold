@@ -31,7 +31,10 @@ code before assuming that a feature exists.
 - `.mk/{docker,help,password,pre-commit,web,parity,rust,rust-release,image}.mk`,
   `.mk/.mk-common-version` and `scripts/bootstrap-mk-common.sh`. These come from
   `leinardi/make-common@v1`: refresh them with `make mk-common-update`, and port a change upstream.
-- The vendored skills in `skills-lock.json`. They are byte-exact upstream copies.
+- The vendored skills in `skills-lock.json`. They are byte-exact upstream copies. Where they differ
+  from this repository, this file wins: run fallow as `npm --prefix web exec --no -- fallow`, the
+  version `web/package.json` pins, never a global install; and read `vue-best-practices`'
+  references, and draw up its component map, only when the change needs them.
 - `docs/design_system/`, the design snapshot, and the fonts, favicon and logomark the app ships
   from it. Fix the design in its claude.ai artifacts, then sync (`design-sync` skill); the
   `design-snapshot` hook checks every file against `docs/design_system/SOURCE.json`.
