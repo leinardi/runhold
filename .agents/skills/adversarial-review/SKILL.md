@@ -118,8 +118,7 @@ on the surface, and both count:
 
 A commit message is none of them.
 
-Precedent: `9b5f0c5` deleted the specified degraded-agent banner and flipped `AppShell.test.ts` to
-assert its absence with every gate green. A test flipped from "X appears" to "X does not appear" is
+Every gate can be green on such a diff. A test flipped from "X appears" to "X does not appear" is
 not evidence that X should go.
 
 Ask, in order: which spec line says this surface is retired? If none, this is a critical-level
