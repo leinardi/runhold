@@ -22,7 +22,7 @@ features/roadmap.md
 """
 
 # The landing page stylesheet (as shipped) and the project's brand color.
-extra_css = ["stylesheets/home.css", "stylesheets/brand.css", "stylesheets/screenshots.css"]
+extra_css = ["stylesheets/home.css", "stylesheets/brand.css"]
 
 nav = [
   { "Home" = "index.md" },

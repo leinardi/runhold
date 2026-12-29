@@ -38,8 +38,8 @@ export default defineConfig({
     baseURL: `${SCREENSHOTS_ORIGIN}/`,
     browserName: 'chromium',
     viewport: { width: 1280, height: 720 },
-    // 1.5, not 2: still sharp at the homepage's sizes, and it keeps the longest pages (a workload's
-    // detail) under the repository's 500 KB check-added-large-files limit.
+    // 1.5, not 2: still sharp at the homepage's sizes, and it keeps a long page under the
+    // repository's 500 KB check-added-large-files limit.
     deviceScaleFactor: 1.5,
     locale: 'en-US',
     timezoneId: 'UTC',

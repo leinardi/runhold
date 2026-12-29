@@ -18,8 +18,7 @@
  */
 
 // The screenshots the documentation site's homepage shows, each in the light and the dark theme: the
-// Dashboard (the hero), the Workloads list, a workload's detail page, Maintenance, Containers, Nodes
-// and the Images tab of Resources. The demo has
+// Dashboard (beside the hero), a workload's image and update card, Nodes and Maintenance. The demo has
 // one static dataset (src/demo/data.js), so there is no scenario to choose; the clock is frozen on
 // the fixture's anchor, as in the parity harness, so relative times read as data.js writes them.
 // The theme is stored explicitly (useTheme's runhold.theme) and the colour scheme emulated to match.
@@ -79,19 +78,17 @@ for (const scheme of SCHEMES) {
     await shoot(page, 'dashboard', scheme, true)
   })
 
-  test(`workloads ${scheme}`, async ({ page }) => {
-    await open(page, scheme, 'workloads')
-    await expect(page.getByRole('heading', { name: 'Workloads', level: 1 })).toBeVisible()
-    await expect(page.getByText('traefik').first()).toBeVisible()
-    await shoot(page, 'workloads', scheme)
-  })
-
-  test(`workload-detail ${scheme}`, async ({ page }) => {
+  test(`refresh ${scheme}`, async ({ page }) => {
+    // One card, not the page: narrow, so that its text stays readable at the homepage's width.
+    await page.setViewportSize({ width: 720, height: 900 })
     await open(page, scheme, 'workloads')
     await page.getByRole('button', { name: 'Open traefik', exact: true }).click()
-    await expect(page).toHaveURL(/\/workloads\/[^/]+$/)
-    await expect(page.getByRole('heading', { name: /traefik/, level: 1 })).toBeVisible()
-    await shoot(page, 'workload-detail', scheme)
+    const card = page.locator('.card').filter({ has: page.getByText('Image & update', { exact: true }) })
+    await expect(card.getByRole('button', { name: 'Refresh digest' })).toBeVisible()
+    await waitForSettled(page)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+    await page.mouse.move(0, 0)
+    await card.screenshot({ path: join(SCREENSHOTS_DIR, `refresh-${scheme}.png`), animations: 'disabled' })
   })
 
   test(`maintenance ${scheme}`, async ({ page }) => {
@@ -101,24 +98,10 @@ for (const scheme of SCHEMES) {
     await shoot(page, 'maintenance', scheme)
   })
 
-  test(`containers ${scheme}`, async ({ page }) => {
-    await open(page, scheme, 'containers')
-    await expect(page.getByRole('heading', { name: 'Containers', level: 1 })).toBeVisible()
-    await expect(page.getByText('traefik').first()).toBeVisible()
-    await shoot(page, 'containers', scheme)
-  })
-
   test(`nodes ${scheme}`, async ({ page }) => {
     await open(page, scheme, 'nodes')
     await expect(page.getByRole('heading', { name: 'Nodes', level: 1 })).toBeVisible()
     await expect(page.getByText('helios').first()).toBeVisible()
     await shoot(page, 'nodes', scheme)
-  })
-
-  test(`resources ${scheme}`, async ({ page }) => {
-    await open(page, scheme, 'resources/images')
-    await expect(page.getByRole('heading', { name: 'Resources', level: 1 })).toBeVisible()
-    await expect(page).toHaveURL(/\/resources\/images$/)
-    await shoot(page, 'resources', scheme)
   })
 }
