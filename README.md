@@ -71,11 +71,8 @@ agent on every node, which reaches the controller over WebSocket and Docker thro
 socket. A single Compose host runs the same two containers from one Compose file; the
 `runhold-agent-compose` image adds Compose digest refresh.
 
-> [!NOTE]
-> Runhold has not been released yet. The images `ghcr.io/leinardi/runhold-controller`,
-> `ghcr.io/leinardi/runhold-agent` and `ghcr.io/leinardi/runhold-agent-compose` are the names the
-> first release will publish, for `linux/amd64` and `linux/arm64`. Until then, build them from a
-> checkout of the repository.
+The images `ghcr.io/leinardi/runhold-controller`, `ghcr.io/leinardi/runhold-agent` and
+`ghcr.io/leinardi/runhold-agent-compose` are published for `linux/amd64` and `linux/arm64`.
 
 ## 🚀 Usage
 

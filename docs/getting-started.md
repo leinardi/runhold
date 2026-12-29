@@ -5,12 +5,6 @@ It covers a Docker Swarm cluster and a single Compose host. For the full deploym
 configuration key, see the [Deployment example](features/deployment-example.md) and
 [Configuration](features/configuration.md).
 
-> [!NOTE]
-> Runhold has not been released yet. The image names on this page,
-> `ghcr.io/leinardi/runhold-controller`, `ghcr.io/leinardi/runhold-agent` and
-> `ghcr.io/leinardi/runhold-agent-compose`, are the names the first release will publish. Until
-> then, build the images from a checkout of the repository.
-
 ## Prerequisites
 
 - Docker Engine on every node you want to observe, and Docker Swarm mode if you run a cluster.
