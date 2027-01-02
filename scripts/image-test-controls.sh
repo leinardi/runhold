@@ -160,7 +160,7 @@ control revision "the label org.opencontainers.image.revision is '${commit}', wa
 
 # A dynamically linked executable of the host's machine: the host's own true(1).
 dynamic_source="$(readlink -f "$(type -P true)")"
-readelf -lW "${dynamic_source}" | grep -q INTERP ||
+grep -q INTERP < <(readelf -lW "${dynamic_source}") ||
   die "the host's ${dynamic_source} is static; the dynamic control needs a dynamically linked binary"
 cp "${dynamic_source}" "${work}/dynamic"
 chmod 0755 "${work}/dynamic"
