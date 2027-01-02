@@ -18,8 +18,7 @@
  */
 
 import { configDefaults, defineConfig } from 'vitest/config'
-import type { Plugin } from 'vite'
-import type { WarningHandlerWithDefault } from 'rollup'
+import type { Plugin, Rolldown } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
@@ -42,7 +41,7 @@ const ignoredRollupWarnings = [
   },
 ]
 
-const onRollupWarning: WarningHandlerWithDefault = (warning, defaultHandler) => {
+const onRollupWarning: NonNullable<Rolldown.InputOptions['onwarn']> = (warning, defaultHandler) => {
   const warningId = warning.id ?? ''
   const shouldIgnore = ignoredRollupWarnings.some(
     ({ code, idIncludes, messageIncludes }) =>

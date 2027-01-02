@@ -1,26 +1,19 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "workspaces": {
-    "patterns": [
-      "web"
-    ]
-  },
   "entry": [
-    "web/parity/*.parity.ts",
-    "web/parity/reporter.ts",
-    "web/parity/globalSetup.ts",
-    "web/parity/prototypeServer.ts",
-    "web/screenshots/*.shots.ts"
+    "parity/*.parity.ts",
+    "parity/reporter.ts",
+    "parity/globalSetup.ts",
+    "parity/prototypeServer.ts",
+    "screenshots/*.shots.ts"
   ],
   "ignorePatterns": [
-    "docs/**",
-    "scripts/**",
-    "web/dist/**",
-    "web/coverage/**"
+    "dist/**",
+    "coverage/**"
   ],
   "ignoreExports": [
     {
-      "file": "web/src/components/ui/**/index.ts",
+      "file": "src/components/ui/**/index.ts",
       "exports": [
         "*"
       ]
@@ -29,19 +22,19 @@
   "duplication": {
     "minOccurrences": 3,
     "ignore": [
-      "web/src/api/types.gen.ts"
+      "src/api/types.gen.ts"
     ]
   },
   "health": {
     "ignore": [
-      "web/src/api/types.gen.ts",
-      "web/src/composables/useTheme.ts"
+      "src/api/types.gen.ts",
+      "src/composables/useTheme.ts"
     ]
   },
   "overrides": [
     {
       "files": [
-        "web/src/components/ui/**"
+        "src/components/ui/**"
       ],
       "rules": {
         "unused-file": "off",
@@ -51,7 +44,7 @@
     },
     {
       "files": [
-        "web/src/api/types.gen.ts"
+        "src/api/types.gen.ts"
       ],
       "rules": {
         "unused-type": "off",
@@ -60,13 +53,22 @@
     }
   ],
   "rules": {
+    "dev-dependency-in-production": "error",
     "duplicate-export": "error",
     "dynamic-segment-name-conflict": "error",
     "misconfigured-dependency-override": "error",
     "route-collision": "error",
+    "test-only-dependency": "error",
+    "type-only-dependency": "error",
+    "unlisted-binary": "error",
+    "unlisted-dependency": "error",
     "unresolved-catalog-reference": "error",
     "unresolved-import": "error",
     "unused-class-member": "error",
-    "unused-enum-member": "error"
+    "unused-dependency": "error",
+    "unused-dependency-override": "error",
+    "unused-dev-dependency": "error",
+    "unused-enum-member": "error",
+    "unused-optional-dependency": "error"
   }
 }

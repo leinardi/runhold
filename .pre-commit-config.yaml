@@ -111,17 +111,22 @@ repos:
       # than gated here. Expressed as --skip-analyses rather than as the dead-code subcommand, which
       # since fallow 4 reports no import or re-export cycle.
       #
+      # --root web makes web/ the project root: that is where package.json is, and without one at its
+      # root fallow checks no dependency. An unused, unlisted or test-only dependency fails, so does
+      # a script binary no package provides. Two rules stay silent here: type-only-dependency needs
+      # fallow's production mode, and fallow skips dev-dependency-in-production for a pure Vite SPA.
+      #
       # --baseline holds the reviewed findings that are accepted, so those stay accepted and any
       # other finding fails the commit whatever its severity: --fail-on-findings makes the rules
       # fallow defaults to warn (Vue props and emits, re-export cycles) fail too, which otherwise
-      # report and exit 0. .fallowrc.json sets to error the rules fallow 4 lowered to warn. There is
-      # no counts baseline: a fallow bump that reports a real finding fails its Dependabot PR, and
-      # one that does not merges untouched. Regenerate the file with
-      # --save-baseline .fallow-baseline.json only to accept a reviewed finding.
+      # report and exit 0. web/.fallowrc.json sets to error the dependency rules and the rules
+      # fallow 4 lowered to warn. There is no counts baseline: a fallow bump that reports a real
+      # finding fails its Dependabot PR, and one that does not merges untouched. Regenerate the file
+      # with --save-baseline web/.fallow-baseline.json only to accept a reviewed finding.
       - id: web-fallow
         name: web fallow
-        entry: npm --prefix web exec --no -- fallow --quiet --skip-analyses duplication,health
-          --baseline .fallow-baseline.json --fail-on-findings
+        entry: npm --prefix web exec --no -- fallow --root web --quiet --skip-analyses duplication,health
+          --baseline web/.fallow-baseline.json --fail-on-findings
         language: system
         pass_filenames: false
         require_serial: true
