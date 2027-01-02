@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use testenv_core::context::Context;
 use testenv_core::redact::Secret;
 
-use crate::Error;
+use crate::{Error, http_client};
 
 mod completion;
 
@@ -196,11 +196,8 @@ impl Api {
     ///
     /// The HTTP client could not be built.
     pub fn new(base_url: &str) -> Result<Self, Error> {
-        let client = reqwest::Client::builder()
+        let client = http_client::builder()
             .timeout(HTTP_TIMEOUT)
-            // The controller is on the loopback; a proxy from the developer's shell must not
-            // route the suite's requests.
-            .no_proxy()
             .build()
             .map_err(|error| Error::new(format!("build HTTP client: {}", error_chain(&error))))?;
         Ok(Self {

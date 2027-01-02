@@ -61,8 +61,7 @@ async fn engine_request<T: DeserializeOwned>(
         "http://{}",
         cluster().manager.docker_host.trim_start_matches("tcp://")
     );
-    let client = reqwest::Client::builder()
-        .no_proxy()
+    let client = testenv::http_client::builder()
         .build()
         .map_err(|error| test.fatal(format!("engine client: {}", error_chain(&error))))?;
     let mut request = client

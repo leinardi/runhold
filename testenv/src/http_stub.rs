@@ -303,7 +303,7 @@ mod tests {
         })
         .await
         .unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let client = crate::http_client::builder().build().unwrap();
         let response = client
             .post(format!("{}/a/b?c=d", server.base_url()))
             .header("Authorization", "Bearer x")

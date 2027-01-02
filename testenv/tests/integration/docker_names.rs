@@ -18,11 +18,10 @@
  */
 
 //! What the engine lets an object be named, the premise of decision 2
-//! (docs/internal/history/rust-port.md, finding 37): moby's client escapes an ID in a request path
-//! and bollard does not, so `runhold-docker` refuses, before sending anything, an ID of a kind the
-//! engine never lets hold such a byte, and escapes the ID of a kind it does (a network) as moby
-//! does before handing it to bollard. Also the engine's own text for an ID that names nothing, per
-//! kind.
+//! (docs/internal/history/rust-port.md, finding 37): `runhold-docker` refuses, before sending
+//! anything, an ID holding a byte moby's client escapes in a request path when its kind is one the
+//! engine never lets hold such a byte, and hands the ID of a kind it does (a network) to bollard as
+//! it is, which escapes it. Also the engine's own text for an ID that names nothing, per kind.
 
 use std::collections::HashMap;
 
@@ -43,14 +42,6 @@ const NAMES: [&str; 5] = ["rh?names", "rh#names", "rh%41names", "rh names", "rh/
 
 /// An ID that names nothing.
 const MISSING: &str = "nope-runhold";
-
-/// moby's `url.URL.EscapedPath` of one path segment, for the names above.
-fn escaped(name: &str) -> String {
-    name.replace('%', "%25")
-        .replace('?', "%3F")
-        .replace('#', "%23")
-        .replace(' ', "%20")
-}
 
 /// Whether the engine refused the call as the caller's fault.
 fn refused<V>(result: &Result<V, CallError>) -> bool {
@@ -84,43 +75,39 @@ pub async fn names_refuse_escaped_characters(test: TestHandle) -> TestResult {
     })
     .await;
 
-    test.run(
-        "networks_take_the_names_and_answer_escaped_ids",
-        async |sub| {
-            let docker = swarm();
-            for name in NAMES {
-                op(
-                    sub.ctx(),
-                    docker.create_network(NetworkCreateRequest {
-                        name: name.to_owned(),
-                        labels: Some(HashMap::from([(
-                            "runhold.it".to_owned(),
-                            "names".to_owned(),
-                        )])),
-                        ..NetworkCreateRequest::default()
-                    }),
-                )
-                .await
-                .map_err(|error| sub.fatal(format!("create network {name:?}: {error:?}")))?;
-                // The ID escaped as moby writes it reaches the network through bollard, which joins
-                // it into the path as it is.
-                let inspected = op(
-                    sub.ctx(),
-                    docker.inspect_network(&escaped(name), None::<InspectNetworkOptions>),
-                )
-                .await;
-                match inspected {
-                    Ok(network) if network.name.as_deref() == Some(name) => {}
-                    other => sub.error(format!("inspect network {name:?} escaped: {other:?}")),
-                }
-                let removed = op(&teardown_ctx(), docker.remove_network(&escaped(name))).await;
-                if let Err(error) = removed {
-                    sub.error(format!("remove network {name:?} escaped: {error:?}"));
-                }
+    test.run("networks_take_the_names_and_answer_to_them", async |sub| {
+        let docker = swarm();
+        for name in NAMES {
+            op(
+                sub.ctx(),
+                docker.create_network(NetworkCreateRequest {
+                    name: name.to_owned(),
+                    labels: Some(HashMap::from([(
+                        "runhold.it".to_owned(),
+                        "names".to_owned(),
+                    )])),
+                    ..NetworkCreateRequest::default()
+                }),
+            )
+            .await
+            .map_err(|error| sub.fatal(format!("create network {name:?}: {error:?}")))?;
+            // The name reaches the network through bollard, which escapes it in the path.
+            let inspected = op(
+                sub.ctx(),
+                docker.inspect_network(name, None::<InspectNetworkOptions>),
+            )
+            .await;
+            match inspected {
+                Ok(network) if network.name.as_deref() == Some(name) => {}
+                other => sub.error(format!("inspect network {name:?}: {other:?}")),
             }
-            Ok(())
-        },
-    )
+            let removed = op(&teardown_ctx(), docker.remove_network(name)).await;
+            if let Err(error) = removed {
+                sub.error(format!("remove network {name:?}: {error:?}"));
+            }
+        }
+        Ok(())
+    })
     .await;
 
     test.run("the_engine_s_text_for_a_missing_id", async |sub| {

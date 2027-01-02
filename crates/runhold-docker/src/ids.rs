@@ -20,16 +20,13 @@
 //! IDs and names on their way into a bollard call's path (decision 2 of M3's plan, finding 37).
 //!
 //! moby's Go client escapes an ID in a request path (`url.URL.EscapedPath`), so an ID holding `?`,
-//! `#`, `%` or a space names that ID to the engine. bollard joins the ID into the URL unescaped,
-//! so the same ID would reach another endpoint or another ID. The engine refuses to create a
-//! container, service, volume, config or secret whose name holds such a character, and node and
-//! task IDs are its own, so for those kinds Go's request can only meet a 404: [`check`] answers
-//! that 404 before anything is sent. A network may be named with any of them (finding 54), so a
-//! network's ID is escaped as moby escapes it, which bollard passes on as it is. The DinD test
-//! `TestDocker_NamesRefuseEscapedCharacters` shows all three. The raw reads escape every ID as
-//! moby does and need no check.
-
-use std::borrow::Cow;
+//! `#`, `%` or a space names that ID to the engine. bollard escapes it too since 0.22, so an ID is
+//! handed to it unescaped: escaped here as well, it would name something else. The engine refuses
+//! to create a container, service, volume, config or secret whose name holds such a character, and
+//! node and task IDs are its own, so for those kinds Go's request can only meet a 404: [`check`]
+//! answers that 404 before anything is sent. A network may be named with any of them (finding 54),
+//! so a network's ID passes. The DinD test `TestDocker_NamesRefuseEscapedCharacters` shows both. The
+//! raw reads escape every ID as moby does and need no check.
 
 use crate::error::{Error, ErrorKind};
 
@@ -110,16 +107,15 @@ const fn kept_in_path(byte: u8) -> bool {
         )
 }
 
-/// `id` as a bollard call on an object of `kind` puts it in its path, prefixed `context` in the
-/// error: trimmed of surrounding space as moby's `trimID` does, then as it is, or escaped as moby
-/// escapes it for a network.
+/// `id` as a bollard call on an object of `kind` takes it, its errors prefixed `context`: trimmed of
+/// surrounding space as moby's `trimID` does, and not escaped, which bollard does.
 ///
 /// # Errors
 ///
 /// An empty ID (after the trim) with moby's `invalid <kind> name or ID: value is empty`, sent to
 /// nobody; [`ErrorKind::NotFound`] with the engine's text when `id` holds a byte moby's client
 /// would escape in a path and `kind` is one no object of which can be named so; nothing is sent.
-pub fn check<'id>(context: &str, kind: Kind, id: &'id str) -> Result<Cow<'id, str>, Error> {
+pub fn check<'id>(context: &str, kind: Kind, id: &'id str) -> Result<&'id str, Error> {
     let id = id.trim();
     if id.is_empty() {
         return Err(Error::new(
@@ -130,10 +126,8 @@ pub fn check<'id>(context: &str, kind: Kind, id: &'id str) -> Result<Cow<'id, st
             ),
         ));
     }
-    if id.bytes().all(kept_in_path) {
-        Ok(Cow::Borrowed(id))
-    } else if kind == Kind::Network {
-        Ok(Cow::Owned(docker_client::raw_get::escape_id(id)))
+    if kind == Kind::Network || id.bytes().all(kept_in_path) {
+        Ok(id)
     } else {
         Err(Error::new(
             ErrorKind::NotFound,
@@ -149,11 +143,7 @@ mod tests {
     #[test]
     fn an_id_moby_writes_as_it_is_passes() {
         for id in ["abc123", "web_1.x-y", "a:b@c", "x~y$z&w+v,u;t=s"] {
-            assert_eq!(
-                check("restart", Kind::Container, id),
-                Ok(Cow::Borrowed(id)),
-                "{id}"
-            );
+            assert_eq!(check("restart", Kind::Container, id), Ok(id), "{id}");
         }
     }
 
@@ -170,19 +160,9 @@ mod tests {
     }
 
     #[test]
-    fn a_network_id_moby_escapes_is_escaped() {
-        for (id, want) in [
-            ("rh?names", "rh%3Fnames"),
-            ("rh#names", "rh%23names"),
-            ("rh%41names", "rh%2541names"),
-            ("rh names", "rh%20names"),
-            ("rh/names", "rh/names"),
-        ] {
-            assert_eq!(
-                check("remove network", Kind::Network, id).unwrap(),
-                want,
-                "{id}"
-            );
+    fn a_network_id_moby_escapes_is_left_for_bollard_to_escape() {
+        for id in ["rh?names", "rh#names", "rh%41names", "rh names", "rh/names"] {
+            assert_eq!(check("remove network", Kind::Network, id), Ok(id));
         }
     }
 

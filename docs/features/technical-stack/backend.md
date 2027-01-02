@@ -17,7 +17,7 @@ reasons behind each choice are in [the port record](rust.md#crates).
 | Logging | tracing through rust-common tracing-setup, every line redacted (`runhold_protocol::redact`) |
 | Metrics | prometheus-client through service-kit, OpenMetrics text |
 | Scheduler | croner, in the maintenance zone |
-| Outbound TLS | rustls on ring with the system's roots |
+| Outbound TLS | rustls on aws-lc-rs with the system's roots |
 
 The wall clock is read only through an injected clock, product crates write no files (the agent's
 state file aside) and spawn no processes (the agent's Compose CLI aside); each crate's

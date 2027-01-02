@@ -31,7 +31,7 @@ use testenv::wait::poll_until;
 use testenv_core::bollard::Docker;
 use testenv_core::bollard::models::{ContainerConfig, ContainerCreateBody};
 use testenv_core::bollard::query_parameters::{
-    CommitContainerOptions, RemoveContainerOptions, RemoveImageOptions,
+    CommitContainerOptions, InspectImageOptions, RemoveContainerOptions, RemoveImageOptions,
 };
 
 use crate::actions::{PROTECT_LABEL, wait_manager_bound};
@@ -230,7 +230,12 @@ pub async fn node_on_request(test: TestHandle) -> TestResult {
     // The label is honoured without an override, as it is for the scheduled job.
     expect_container(&test, &junk, false).await;
     expect_container(&test, &protected, true).await;
-    match op(test.ctx(), swarm().inspect_image(&dangling)).await {
+    match op(
+        test.ctx(),
+        swarm().inspect_image(&dangling, None::<InspectImageOptions>),
+    )
+    .await
+    {
         Err(error) if error.is_not_found() => {}
         Err(error) => test.error(format!("inspect the dangling image: {error}")),
         Ok(_) => test.error(format!("dangling image {dangling} must have been pruned")),
@@ -343,7 +348,12 @@ struct Seeded {
 
 /// Fails `test` unless the dangling image is there (`want_exists`) or gone.
 async fn expect_image(test: &TestHandle, image_id: &str, want_exists: bool) {
-    match op(test.ctx(), swarm().inspect_image(image_id)).await {
+    match op(
+        test.ctx(),
+        swarm().inspect_image(image_id, None::<InspectImageOptions>),
+    )
+    .await
+    {
         Ok(_) if want_exists => {}
         Err(error) if !want_exists && error.is_not_found() => {}
         Ok(_) => test.error(format!("dangling image {image_id} must have been pruned")),

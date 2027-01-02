@@ -30,6 +30,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 
 use super::super::error::Failure;
 use super::super::wire::network;
+use crate::http::client;
 
 /// A self-signed P-256 certificate for `localhost` and `127.0.0.1`, valid to 2126, made for
 /// this test only: no store trusts it.
@@ -59,7 +60,7 @@ fn der(lines: &[&str]) -> Vec<u8> {
 /// A TLS server on a loopback port presenting [`CERTIFICATE`] to one client.
 fn serve_once() -> u16 {
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .expect("TLS versions")
@@ -89,9 +90,7 @@ fn serve_once() -> u16 {
 #[tokio::test]
 async fn a_self_signed_certificate_is_untrusted() {
     let port = serve_once();
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
+    let client = client::build(|builder| builder.redirect(reqwest::redirect::Policy::none()))
         .expect("a client");
     let error = client
         .get(format!("https://127.0.0.1:{port}/v2/"))

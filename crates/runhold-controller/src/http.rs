@@ -20,7 +20,8 @@
 
 //! The HTTP surface (`internal/server`): the route table and its router, the middleware in Go's
 //! order, authentication per mode and the CSRF rule, the capped body reader, the WebSocket
-//! upgrade, the embedded SPA, and service-kit's server with the controller's settings.
+//! upgrade, the embedded SPA, and service-kit's server with the controller's settings; and, for the
+//! requests the controller makes itself, its HTTP [`client`].
 //!
 //! The pieces, outermost first, as `buildRouter` stacks them:
 //!
@@ -36,6 +37,7 @@
 
 pub mod auth;
 pub mod body;
+pub mod client;
 pub mod middleware;
 pub mod router;
 pub mod server;

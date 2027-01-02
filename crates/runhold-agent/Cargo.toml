@@ -55,13 +55,13 @@ runhold-docker = { path = "../runhold-docker" }
 runhold-protocol = { path = "../runhold-protocol" }
 # statfs on Docker's data root for disk telemetry, and the hostname, without unsafe code.
 rustix = { version = "1.1.6", default-features = false, features = ["fs", "process", "std", "system"] }
-# The controller connection's TLS: the system's roots or controller.tls.ca_file (ring, as
-# docker-client's).
-rustls = { version = "0.23.46", default-features = false, features = ["std", "ring", "tls12"] }
+# The controller connection's TLS: the system's roots or controller.tls.ca_file (aws-lc-rs,
+# as docker-client's).
+rustls = { version = "0.23.46", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
 rustls-native-certs = "0.8.5"
 # A pinned leaf's name check, and the refusal it answers (CaUsedAsEndEntity).
-webpki = { package = "rustls-webpki", version = "0.103.16", default-features = false, features = ["ring", "std"] }
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+webpki = { package = "rustls-webpki", version = "0.103.16", default-features = false, features = ["aws-lc-rs", "std"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
@@ -78,7 +78,7 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 
 [dev-dependencies]
 # Self-signed controller certificates for the TLS tests.
-rcgen = { version = "0.14.5", default-features = false, features = ["crypto", "pem", "ring"] }
+rcgen = { version = "0.14.5", default-features = false, features = ["aws_lc_rs", "crypto", "pem"] }
 tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
 tracing-setup = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"

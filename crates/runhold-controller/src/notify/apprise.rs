@@ -33,6 +33,7 @@ use super::channel::{
 };
 use super::{Notification, Severity};
 use crate::config::Apprise;
+use crate::http::client;
 
 /// The channel's routing name (`appriseChannelName`).
 const NAME: &str = "apprise";
@@ -74,7 +75,7 @@ impl AppriseChannel {
     /// The channel `config` describes (`NewAppriseChannel`); a zero `timeout` is the default.
     #[must_use]
     pub fn new(config: &Apprise, timeout: Duration) -> Self {
-        let client = reqwest::Client::builder().build();
+        let client = client::build(|builder| builder);
         if let Err(error) = &client {
             tracing::error!(err = %error, "build apprise notification client");
         }

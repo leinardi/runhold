@@ -95,10 +95,11 @@ const PRODUCTION_MACRO_BANS: &[&str] = &[
 ];
 
 /// The bollard calls `runhold-docker`'s `clippy.toml` must also disallow, the `IaC` mutation
-/// review: every bollard 0.21.1 call that changes Docker state. The reads, the streams (logs,
+/// review: every bollard 0.22.0 call that changes Docker state. The reads, the streams (logs,
 /// stats, events, attach, wait) and the exports are not on it.
 const BOLLARD_MUTATIONS: &[&str] = &[
     "bollard::Docker::build_image",
+    "bollard::Docker::cancel_build",
     "bollard::Docker::commit_container",
     "bollard::Docker::connect_network",
     "bollard::Docker::create_checkpoint",

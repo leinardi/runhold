@@ -34,6 +34,7 @@ use service_kit::tokio_util::sync::CancellationToken;
 
 use super::{AppriseChannel, EmailChannel, GotifyChannel, Notification, WebhookChannel};
 use crate::config::Channels;
+use crate::http::client::{self, ClientError};
 
 /// The `send_to` identifier that means "no external delivery" (`channelUIOnly`).
 pub(super) const CHANNEL_UI_ONLY: &str = "ui-only";
@@ -213,9 +214,9 @@ pub enum BuildError {
     Client {
         /// The channel.
         channel: &'static str,
-        /// reqwest's failure.
+        /// Why.
         #[source]
-        source: reqwest::Error,
+        source: ClientError,
     },
 }
 
@@ -230,12 +231,9 @@ impl BuildError {
     }
 }
 
-/// An HTTP channel's client (`&http.Client{}`): rustls on ring with the system's roots, as the
-/// audit webhook's (difference 25).
+/// An HTTP channel's client ([`client::build`]), the same as the audit webhook's (difference 25).
 pub(super) fn http_client(channel: &'static str) -> Result<reqwest::Client, BuildError> {
-    reqwest::Client::builder()
-        .build()
-        .map_err(|source| BuildError::Client { channel, source })
+    client::build(|builder| builder).map_err(|source| BuildError::Client { channel, source })
 }
 
 /// One JSON `POST` as Go's channels make it: `headers` set, the answer drained so the connection

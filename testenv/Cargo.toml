@@ -44,6 +44,7 @@ integration = [
     "dep:jiff",
     "dep:reqwest",
     "dep:rustix",
+    "dep:rustls",
     "dep:serde",
     "dep:serde_json",
     "dep:sha2",
@@ -55,9 +56,10 @@ integration = [
 [dependencies]
 # The generic half of the harness (rust-common), and through it (testenv_core::bollard, with
 # integration) the Docker SDK the harness creates and removes containers, networks and a Swarm
-# with on purpose; bollard-ssl is ring, not aws-lc-sys, and dind adds http. The envid, the sweep rules and owner labels, the
-# error type, and (with integration) Go's context and testing packages, the redacting logger, the
-# identity answers and the host daemon's keep-aware sweep and cleanup.
+# with on purpose; bollard-ssl is rustls on aws-lc-rs, for a host daemon reached over TLS, and dind
+# adds http. The envid, the sweep rules and owner labels, the error type, and (with integration) Go's
+# context and testing packages, the redacting logger, the identity answers and the host daemon's
+# keep-aware sweep and cleanup.
 testenv-core.workspace = true
 # Every answer the API client reads, checked against api/openapi.yaml on every cell.
 contract = { path = "../contract", optional = true }
@@ -68,10 +70,16 @@ futures-util = { version = "0.3.34", default-features = false, features = [
 ], optional = true }
 # The wall clock of the run labels and the fake agent's envelope timestamps.
 jiff = { version = "1.0.3", default-features = false, features = ["std"], optional = true }
-# The API client: the one HTTP client, rustls on ring.
+# The API client: the one HTTP client, for http:// on the loopback. The controller (a
+# dev-dependency) turns on reqwest's rustls, which then wants a provider even so: http_client gives
+# it aws-lc-rs.
 reqwest = { version = "0.12.28", default-features = false, features = [
     "json",
-    "rustls-tls",
+    "rustls-tls-manual-roots-no-provider",
+], optional = true }
+rustls = { version = "0.23.46", default-features = false, features = [
+    "std",
+    "aws_lc_rs",
 ], optional = true }
 # The signals the launcher sends a binary under test, and this host's name (the one an agent
 # without Docker enrolls with), without unsafe code.

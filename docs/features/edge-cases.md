@@ -319,6 +319,9 @@ Behavior:
   a proxy is unavailable to the agent.
 - A `DOCKER_HOST` with a path (`tcp://host:2375/prefix`) is refused when the agent starts, with an
   error naming the variable (difference 16).
+- With `DOCKER_TLS_VERIFY` the agent verifies the engine's certificate against the `ca.pem` in
+  `DOCKER_CERT_PATH` alone. The system's CAs are not trusted, so an engine whose certificate comes
+  from one of them needs that CA in `ca.pem` (difference 57).
 
 ### 15.17 Engines That Cannot Confirm Per-Container Accounting
 

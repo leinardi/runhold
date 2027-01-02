@@ -100,7 +100,7 @@ mod tests {
     #[tokio::test]
     async fn keeps_json_bodies_in_order_and_answers_200() {
         let mut receiver = WebhookReceiver::start().await.unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let client = crate::http_client::builder().build().unwrap();
         for body in [r#"{"n":1}"#, "not json", r#"{"n":2}"#] {
             let response = client.post(receiver.url()).body(body).send().await.unwrap();
             assert_eq!(response.status().as_u16(), 200, "body {body:?}");

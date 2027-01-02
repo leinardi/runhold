@@ -18,8 +18,16 @@
  */
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use super::{TlsError, Trust, trust};
+use rustls::pki_types::ServerName;
+use rustls::version::{TLS12, TLS13};
+use rustls::{
+    ClientConnection, NamedGroup, ProtocolVersion, ServerConfig, ServerConnection,
+    SupportedProtocolVersion,
+};
+
+use super::{TlsError, Trust, client_config, trust};
 use crate::config::Tls;
 use crate::test_support::SelfSigned;
 
@@ -99,4 +107,78 @@ fn build_tls_config_skip_verify_and_ca() {
     let path = file(&dir, &SelfSigned::new().pem);
     let found = trust(&tls(&path, true)).expect("valid");
     assert!(matches!(found, Trust::CaFile(_)), "{found:?}");
+}
+
+/// The handshake of a client configured by `settings` with `server` at 127.0.0.1, in memory: the
+/// version and the key exchange group it settled.
+fn handshake(
+    settings: &Tls,
+    server: Arc<ServerConfig>,
+) -> Result<(ProtocolVersion, NamedGroup), rustls::Error> {
+    let config = client_config(settings).expect("valid");
+    let name = ServerName::try_from("127.0.0.1").expect("a server name");
+    let mut client = ClientConnection::new(config, name)?;
+    let mut server = ServerConnection::new(server)?;
+    while client.is_handshaking() || server.is_handshaking() {
+        let mut sent = Vec::new();
+        client.write_tls(&mut sent).expect("to memory");
+        server.read_tls(&mut sent.as_slice()).expect("from memory");
+        server.process_new_packets()?;
+        let mut answered = Vec::new();
+        server.write_tls(&mut answered).expect("to memory");
+        client
+            .read_tls(&mut answered.as_slice())
+            .expect("from memory");
+        client.process_new_packets()?;
+        assert!(
+            !(sent.is_empty() && answered.is_empty()),
+            "the handshake stalled"
+        );
+    }
+    let group = client
+        .negotiated_key_exchange_group()
+        .expect("a key exchange");
+    Ok((client.protocol_version().expect("a version"), group.name()))
+}
+
+/// Both ways to trust a private controller verify its signatures at TLS 1.2 and 1.3, and the
+/// post-quantum key exchange is the first choice where the version has it.
+#[test]
+fn a_private_controller_is_reached_at_each_version() {
+    let certificate = SelfSigned::new();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = file(&dir, &certificate.pem);
+    let group_at = |settings: &Tls, version: &'static SupportedProtocolVersion| {
+        let (found, group) =
+            handshake(settings, certificate.server_config(&[version])).expect("a handshake");
+        assert_eq!(found, version.version, "{settings:?}");
+        group
+    };
+    for settings in [tls(&path, false), tls(Path::new(""), true)] {
+        assert_eq!(group_at(&settings, &TLS13), NamedGroup::X25519MLKEM768);
+        assert_ne!(group_at(&settings, &TLS12), NamedGroup::X25519MLKEM768);
+    }
+}
+
+/// With the system's roots a private controller is refused.
+#[test]
+fn a_private_controller_is_refused_by_the_system_s_roots() {
+    let certificate = SelfSigned::for_name("127.0.0.1");
+    let refused = handshake(
+        &tls(Path::new(""), false),
+        certificate.server_config(rustls::DEFAULT_VERSIONS),
+    )
+    .expect_err("refused");
+    assert!(
+        matches!(refused, rustls::Error::InvalidCertificate(_)),
+        "{refused:?}"
+    );
+}
+
+/// The agent offers no ALPN protocol, and leaves the process without a default provider.
+#[test]
+fn the_configuration_names_its_provider_and_no_alpn() {
+    let config = client_config(&tls(Path::new(""), false)).expect("valid");
+    assert!(config.alpn_protocols.is_empty());
+    assert!(rustls::crypto::CryptoProvider::get_default().is_none());
 }

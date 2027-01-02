@@ -84,7 +84,7 @@ fn acceptor() -> TlsAcceptor {
         .self_signed(&key)
         .expect("a certificate");
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .expect("versions")
@@ -230,10 +230,10 @@ async fn send_starttls_verification_failure_returns_error() {
         .await
         .expect_err("an untrusted certificate");
 
-    assert!(
-        error.to_string().starts_with("smtp starttls 127.0.0.1: "),
-        "{error}"
-    );
+    let text = error.to_string();
+    assert!(text.starts_with("smtp starttls 127.0.0.1: "), "{text}");
+    // The certificate, judged by the handshake, not a missing provider or version.
+    assert!(text.contains("invalid peer certificate"), "{text}");
     assert!(server.seen().mail_from.is_empty());
 }
 

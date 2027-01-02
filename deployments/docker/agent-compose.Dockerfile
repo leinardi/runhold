@@ -43,7 +43,8 @@
 
 ########################
 # build: cross-compile a static musl binary for the target platform on the build platform, with
-# cargo-zigbuild and zig as the C compiler and linker.
+# cargo-zigbuild and zig as the C compiler and linker. zig also compiles aws-lc (aws-lc-sys), which
+# needs no CMake.
 #
 # The debian variant, because it carries the upstream toolchain, for which the upstream musl
 # standard libraries below fit; the alpine variant's rustc is Alpine's own build for its
