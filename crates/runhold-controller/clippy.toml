@@ -55,6 +55,11 @@ disallowed-methods = [
     # No process spawn: only the agent's compose::cli runs a child process.
     { path = "std::process::Command::new", reason = "only the agent's compose::cli spawns a process" },
     { path = "tokio::process::Command::new", reason = "only the agent's compose::cli spawns a process", allow-invalid = true },
+    # A reqwest client made on its own has no cryptography provider and panics.
+    { path = "reqwest::get", reason = "build the client through http::client" },
+    { path = "reqwest::Client::new", reason = "build the client through http::client" },
+    { path = "reqwest::Client::builder", reason = "build the client through http::client" },
+    { path = "reqwest::ClientBuilder::new", reason = "build the client through http::client" },
 ]
 
 # Output goes through tracing, or an explicit writeln! to a handle (the CLI's help and refusals).

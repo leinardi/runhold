@@ -33,8 +33,8 @@ use testenv_core::bollard::Docker;
 use testenv_core::bollard::exec::{CreateExecOptions, StartExecOptions, StartExecResults};
 use testenv_core::bollard::models::ContainerCreateBody;
 use testenv_core::bollard::query_parameters::{
-    CreateContainerOptions, CreateImageOptions, RemoveContainerOptions, StartContainerOptions,
-    StopContainerOptions,
+    CreateContainerOptions, CreateImageOptions, InspectImageOptions, RemoveContainerOptions,
+    StartContainerOptions, StopContainerOptions,
 };
 use testenv_core::context::Context;
 
@@ -53,7 +53,12 @@ const PULL_TIMEOUT: Duration = Duration::from_mins(5);
 
 /// Go's `pullTestImage`: `reference` on `docker`'s node, pulled only when it is missing.
 pub async fn pull_image(test: &TestHandle, docker: &Docker, reference: &str) -> Result<(), Fatal> {
-    match op(test.ctx(), docker.inspect_image(reference)).await {
+    match op(
+        test.ctx(),
+        docker.inspect_image(reference, None::<InspectImageOptions>),
+    )
+    .await
+    {
         Ok(_) => return Ok(()),
         Err(error) if !error.is_not_found() => {
             return Err(test.fatal(format!("inspect image {reference}: {error}")));

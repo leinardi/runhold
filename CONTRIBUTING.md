@@ -6,6 +6,7 @@
   its components and the musl targets, and rustup installs them on the first `cargo` call.
   pre-commit also builds the Dockerfile linter,
   [droast](https://github.com/immanuwell/dockerfile-roast), from source at its pinned rev
+- A C compiler (`cc`), which the bundled SQLite and aws-lc, under rustls, build with
 - Node.js 24 (for the `web/` frontend)
 - `rsync`, for the Rust checks too: `make web-build` syncs the built SPA with it, and the meta-tests
   (`make rust-test`, `make rust-meta-tests`, `make verify-rust` and the hooks) run that sync

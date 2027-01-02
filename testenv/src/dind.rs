@@ -74,15 +74,15 @@ pub async fn up(ctx: &Context, mut spec: Spec) -> Result<Cluster, Error> {
 
 /// The host daemon's client, from the environment by bollard's rules, which are narrower than
 /// Go's `client.FromEnv`: `DOCKER_HOST` (the local socket by default), and TLS only when
-/// `DOCKER_TLS_VERIFY` is set, with the certificates from `DOCKER_CERT_PATH` (or `~/.docker`).
+/// `DOCKER_TLS_VERIFY` is set, with the certificates from `DOCKER_CERT_PATH` (or `~/.docker`), the
+/// daemon's checked against `ca.pem` alone. Without `DOCKER_HOST` the Docker context in use names
+/// the daemon, as for the `docker` command.
 /// Go also turns TLS on, unverified, when `DOCKER_CERT_PATH` alone is set, and honours a
 /// `DOCKER_API_VERSION` pin; bollard does neither, and the harness needs neither.
 ///
-/// There is no version negotiation, here or in the nodes' clients, and none is needed: bollard
-/// builds each URL as `/v<version><path>` and then joins the absolute path onto it, which drops
-/// the version prefix (bollard 0.21.1, `uri.rs`), so every request goes out unversioned and the
-/// daemon serves it at its own API version. An older daemon therefore never sees a client
-/// version that is too new, and `negotiate_version` would change nothing on the wire.
+/// There is no version negotiation, here or in the nodes' clients, and none is needed: a client
+/// from bollard's `connect_with_defaults`, like a node's own, sends no API version, so the daemon
+/// serves each request at its own. An older daemon therefore never sees a version that is too new.
 ///
 /// Its own timeout is set to the longest of the harness's, so the harness's deadlines are the
 /// ones that apply.

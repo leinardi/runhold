@@ -65,6 +65,7 @@ pub use self::tags::DEFAULT_TAG_HARD_LIMIT;
 use self::throttle::Throttle;
 pub use self::throttle::{BackoffState, BackoffStore, MemoryBackoffStore, OpClass, StoreError};
 use self::wire::Wire;
+use crate::http::client::{self, ClientError};
 
 /// How long a resolved digest is cached when the caller names no TTL.
 pub const DEFAULT_CACHE_TTL: Duration = Duration::from_mins(5);
@@ -149,7 +150,7 @@ impl std::fmt::Debug for Builder {
 
 /// The HTTP client could not be built (its TLS configuration).
 #[derive(Debug)]
-pub struct BuildError(reqwest::Error);
+pub struct BuildError(ClientError);
 
 impl std::fmt::Display for BuildError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -203,11 +204,12 @@ impl Builder {
     ///
     /// The HTTP client's TLS could not be set up.
     pub fn build(self) -> Result<Client, BuildError> {
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(CONNECT_TIMEOUT)
-            .build()
-            .map_err(BuildError)?;
+        let http = client::build(|builder| {
+            builder
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(CONNECT_TIMEOUT)
+        })
+        .map_err(BuildError)?;
         Ok(Client {
             inner: Arc::new(Inner {
                 credentials: self.credentials,

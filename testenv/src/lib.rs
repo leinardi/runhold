@@ -35,6 +35,8 @@ mod dind;
 #[cfg(feature = "integration")]
 pub mod fake_agent;
 #[cfg(feature = "integration")]
+pub mod http_client;
+#[cfg(feature = "integration")]
 pub mod http_stub;
 #[cfg(feature = "integration")]
 pub mod identity;

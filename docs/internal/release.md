@@ -246,8 +246,11 @@ make-common's [`.mk/rust-release.mk`](../../.mk/rust-release.mk): one `cargo zig
 --locked` run per platform builds both binaries, with `Cargo.lock`, the pinned zig (`0.17.0`) and
 cargo-zigbuild (`0.24.0`, `make rust-zigbuild-check` refuses any other release), and `RUSTFLAGS` set
 rather than inherited, to `--remap-path-prefix` the checkout, the cargo home and the toolchain's
-`rust-src`. So a binary carries no path of the machine that built it, and a re-run of the same
-commit produces the same bytes, which is what lets a recovery check published assets by sha256.
+`rust-src`. The remaps do not reach the C code: aws-lc-sys remaps its own sources
+(`-ffile-prefix-map`), and SQLite's leave no path. So a binary carries no path of the machine that
+built it, and a re-run of the same commit produces the same bytes, which is what lets a recovery
+check published assets by sha256. A build with rust-common patched to a local path is the exception:
+its bytes follow that path.
 
 The toolchains are the one gap. Rust is exact (`rust-toolchain.toml` names `1.98.1`), but the SPA
 is built with the newest patch of the Node 24 line on the day the job runs, so a recovery a week

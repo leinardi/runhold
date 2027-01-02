@@ -26,6 +26,7 @@ use runhold_protocol::go_json;
 
 use super::{Delivery, DeliveryError, Sink, SinkConfigError};
 use crate::audit::{Event, SinkPayload};
+use crate::http::client;
 
 /// The webhook sink (`webhookSink`).
 pub struct WebhookSink {
@@ -53,9 +54,7 @@ impl WebhookSink {
     ///
     /// [`SinkConfigError::Client`] when the HTTP client cannot be built.
     pub fn new(url: &str, token: Option<String>) -> Result<Self, SinkConfigError> {
-        let client = reqwest::Client::builder()
-            .build()
-            .map_err(SinkConfigError::Client)?;
+        let client = client::build(|builder| builder).map_err(SinkConfigError::Client)?;
         Ok(Self {
             url: url.to_owned(),
             target: redact_url(url),

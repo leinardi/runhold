@@ -56,7 +56,8 @@ RUN npm run build
 ########################
 # build: cross-compile a static musl binary for the target platform on the build platform, with
 # cargo-zigbuild and zig as the C compiler and linker. zig also compiles the bundled SQLite
-# (libsqlite3-sys), which a plain musl target build has no C compiler for (finding 108).
+# (libsqlite3-sys) and aws-lc (aws-lc-sys, without CMake), which a plain musl target build has no C
+# compiler for (finding 108).
 #
 # The debian variant, because it carries the upstream toolchain, for which the upstream musl
 # standard libraries below fit; the alpine variant's rustc is Alpine's own build for its

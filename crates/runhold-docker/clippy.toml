@@ -69,12 +69,13 @@ disallowed-methods = [
     { path = "runhold_docker::client::Client::delete", reason = "a Docker change: review it against the IaC-safety invariant" },
     { path = "runhold_docker::client::Client::update_service_raw", reason = "a Docker change: review it against the IaC-safety invariant" },
     # The IaC mutation review (docs/features/technical-stack/rust.md, Lint boundary): every bollard
-    # 0.21 call that changes Docker state (creates, updates, deletes, removes, prunes, kills,
+    # 0.22 call that changes Docker state (creates, updates, deletes, removes, prunes, kills,
     # starts, stops, restarts, pauses, renames, resizes, tags, pushes, imports, builds, uploads,
     # connects, disconnects, the swarm membership calls and the plugin calls). Each operation that
     # needs one carries an #[expect(clippy::disallowed_methods, reason = "IaC-reviewed: ...")]. The
     # reads, the streams (logs, stats, events, attach, wait) and the exports stay allowed.
     { path = "bollard::Docker::build_image", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
+    { path = "bollard::Docker::cancel_build", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
     { path = "bollard::Docker::commit_container", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
     { path = "bollard::Docker::connect_network", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },
     { path = "bollard::Docker::create_checkpoint", reason = "a Docker mutation: review it against the IaC-safety invariant", allow-invalid = true },

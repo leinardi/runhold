@@ -159,10 +159,6 @@ fn link_to(addr: std::net::SocketAddr) -> Link {
 }
 
 /// The upgrade callback, recording what the request carried.
-#[expect(
-    clippy::result_large_err,
-    reason = "tungstenite's server callback returns its own error response"
-)]
 fn recorder(
     seen: Arc<Mutex<Upgrade>>,
 ) -> impl FnOnce(&Request, Response) -> Result<Response, ErrorResponse> {

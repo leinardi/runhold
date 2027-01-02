@@ -44,8 +44,8 @@ use testenv_core::bollard::models::{
     ContainerCreateBody, ContainerSummary, HostConfig, NetworkCreateRequest, VolumeCreateRequest,
 };
 use testenv_core::bollard::query_parameters::{
-    CreateContainerOptions, ListContainersOptions, ListNetworksOptions, ListVolumesOptions,
-    LogsOptions, PushImageOptions, RemoveContainerOptions, RemoveImageOptions,
+    CreateContainerOptions, InspectImageOptions, ListContainersOptions, ListNetworksOptions,
+    ListVolumesOptions, LogsOptions, PushImageOptions, RemoveContainerOptions, RemoveImageOptions,
     StartContainerOptions, TagImageOptions, UploadToContainerOptions, WaitContainerOptions,
 };
 use testenv_core::context::Context;
@@ -622,7 +622,10 @@ pub async fn remove_image_if_present(test: &TestHandle, reference: &str) {
 /// Go's `requireImageAbsent`: the image is genuinely gone, or the before-and-after comparison
 /// would prove nothing.
 pub async fn require_image_absent(test: &TestHandle, reference: &str) -> Result<(), Fatal> {
-    match swarm().inspect_image(reference).await {
+    match swarm()
+        .inspect_image(reference, None::<InspectImageOptions>)
+        .await
+    {
         Err(DockerError::DockerResponseServerError {
             status_code: 404, ..
         }) => Ok(()),
@@ -781,7 +784,7 @@ pub async fn push_as(test: &TestHandle, base: &str, reference: &str) -> Result<(
 /// retagged reference would make Docker report that container by image ID, which the refresh
 /// preflight reads as a reference mismatch).
 pub async fn push_over(test: &TestHandle, base: &str, reference: &str) -> Result<(), Fatal> {
-    let running = compose_op(swarm().inspect_image(reference))
+    let running = compose_op(swarm().inspect_image(reference, None::<InspectImageOptions>))
         .await
         .map_err(|error| test.fatal(format!("inspect {reference} before retagging it: {error}")))?;
     let running_id = running

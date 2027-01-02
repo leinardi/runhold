@@ -509,7 +509,7 @@ mod tests {
             format!("127.0.0.1:{}/test/app:v1", registry.addr().port())
         );
 
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let client = crate::http_client::builder().build().unwrap();
         let base = format!("http://{}", registry.host());
         let ping = client.get(format!("{base}/v2/")).send().await.unwrap();
         assert_eq!(ping.status().as_u16(), 200);
@@ -581,7 +581,7 @@ mod tests {
         let registry = Registry::start().await.unwrap();
         registry.push("test/private", "1.2.3", "x\n").unwrap();
         let door = registry.basic_auth_door("user", "secret").await.unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let client = crate::http_client::builder().build().unwrap();
         let url = format!("http://{}/v2/test/private/tags/list", door.host());
 
         let refused = client.get(&url).send().await.unwrap();

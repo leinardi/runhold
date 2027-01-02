@@ -31,9 +31,9 @@ use runhold_docker::{
     CallContext, ExecOptions, ExecState, LogDriver, LogStreamOptions, ServiceLogInfo,
     ServiceLogOptions,
 };
-use rustls::ServerConfig;
 use rustls::pki_types::pem::PemObject as _;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::{ServerConfig, SupportedProtocolVersion};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -81,14 +81,20 @@ impl SelfSigned {
         }
     }
 
-    fn server_config(&self) -> Arc<ServerConfig> {
+    /// A server presenting the certificate, at the TLS `versions` given.
+    pub(crate) fn server_config(
+        &self,
+        versions: &[&'static SupportedProtocolVersion],
+    ) -> Arc<ServerConfig> {
         Arc::new(
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()
-                .expect("versions")
-                .with_no_client_auth()
-                .with_single_cert(vec![self.certificate.clone()], self.key.clone_key())
-                .expect("server config"),
+            ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_protocol_versions(versions)
+            .expect("versions")
+            .with_no_client_auth()
+            .with_single_cert(vec![self.certificate.clone()], self.key.clone_key())
+            .expect("server config"),
         )
     }
 }
@@ -167,7 +173,7 @@ impl Server {
         script: impl Fn(usize, &Seen) -> Answer + Send + Sync + 'static,
     ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let acceptor = TlsAcceptor::from(certificate.server_config());
+        let acceptor = TlsAcceptor::from(certificate.server_config(rustls::DEFAULT_VERSIONS));
         Self::serve(listener, Some(acceptor), Arc::new(script))
     }
 

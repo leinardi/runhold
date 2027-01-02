@@ -130,17 +130,17 @@ fn ca_file_roots(path: &Path) -> Result<Anchors, TlsError> {
 }
 
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 
 #[expect(
     clippy::expect_used,
-    reason = "ring supports rustls's default protocol versions"
+    reason = "aws-lc-rs supports rustls's default protocol versions"
 )]
 fn config_for(trust: Trust) -> ClientConfig {
     let builder = ClientConfig::builder_with_provider(provider())
         .with_safe_default_protocol_versions()
-        .expect("the ring provider supports the default versions");
+        .expect("the aws-lc-rs provider supports the default versions");
     match trust {
         Trust::System => {
             let mut roots = RootCertStore::empty();

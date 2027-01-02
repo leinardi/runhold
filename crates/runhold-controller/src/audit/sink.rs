@@ -40,6 +40,7 @@ use tokio::time::Instant;
 
 use super::Event;
 use crate::config::{Audit, AuditSinkKind};
+use crate::http::client::ClientError;
 
 mod syslog;
 mod webhook;
@@ -124,7 +125,7 @@ pub enum SinkConfigError {
     },
     /// The HTTP client could not be built.
     #[error("audit webhook sink: build the HTTP client: {0}")]
-    Client(#[source] reqwest::Error),
+    Client(#[source] ClientError),
 }
 
 /// The configured sinks (`SinksFromConfig`); empty when none is configured.
