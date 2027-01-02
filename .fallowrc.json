@@ -26,7 +26,7 @@
       ]
     }
   ],
-  "duplicates": {
+  "duplication": {
     "minOccurrences": 3,
     "ignore": [
       "web/src/api/types.gen.ts"
@@ -44,9 +44,9 @@
         "web/src/components/ui/**"
       ],
       "rules": {
-        "unused-files": "off",
-        "unused-exports": "off",
-        "unused-types": "off"
+        "unused-file": "off",
+        "unused-export": "off",
+        "unused-type": "off"
       }
     },
     {
@@ -54,10 +54,19 @@
         "web/src/api/types.gen.ts"
       ],
       "rules": {
-        "unused-types": "off",
-        "unused-exports": "off"
+        "unused-type": "off",
+        "unused-export": "off"
       }
     }
   ],
-  "rules": {}
+  "rules": {
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error"
+  }
 }

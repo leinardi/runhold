@@ -107,20 +107,21 @@ repos:
       # ran npm ci npm can still reach a global install; the workspace has to be installed for
       # this hook to mean what it says.
       #
-      # Dead code only: duplication and complexity are budgeted separately rather than gated here.
-      # Expressed as --skip rather than as the dead-code subcommand so the gate stays the default
-      # command's.
+      # Dead code and architecture only: duplication and complexity are budgeted separately rather
+      # than gated here. Expressed as --skip-analyses rather than as the dead-code subcommand, which
+      # since fallow 4 reports no import or re-export cycle.
       #
       # --baseline holds the reviewed findings that are accepted, so those stay accepted and any
-      # other finding fails the commit whatever its severity: --fail-on-issues makes the rules fallow
-      # defaults to warn (unused dev dependencies, Vue props and emits) fail too, which otherwise
-      # report and exit 0. There is no counts baseline: a fallow bump that reports a real finding
-      # fails its Dependabot PR, and one that does not merges untouched. Regenerate the file with
+      # other finding fails the commit whatever its severity: --fail-on-findings makes the rules
+      # fallow defaults to warn (Vue props and emits, re-export cycles) fail too, which otherwise
+      # report and exit 0. .fallowrc.json sets to error the rules fallow 4 lowered to warn. There is
+      # no counts baseline: a fallow bump that reports a real finding fails its Dependabot PR, and
+      # one that does not merges untouched. Regenerate the file with
       # --save-baseline .fallow-baseline.json only to accept a reviewed finding.
       - id: web-fallow
         name: web fallow
-        entry: npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health
-          --baseline .fallow-baseline.json --fail-on-issues
+        entry: npm --prefix web exec --no -- fallow --quiet --skip-analyses duplication,health
+          --baseline .fallow-baseline.json --fail-on-findings
         language: system
         pass_filenames: false
         require_serial: true

@@ -41,7 +41,6 @@ export function listImages(signal?: AbortSignal): Promise<ListImagesResponse> {
   return apiFetch<ListImagesResponse>('/api/images', { signal })
 }
 
-// fallow-ignore-next-line unused-export
 export function getImage(ref: string, signal?: AbortSignal): Promise<Image> {
   return apiFetch<Image>(`/api/images/${encodeURIComponent(ref)}`, { signal })
 }
