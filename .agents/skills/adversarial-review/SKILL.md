@@ -144,8 +144,8 @@ the name the author chose — `crates/**` for Rust, `web/src/lib/` and `web/src/
 frontend. Two implementations of the same rule drift apart, and the one the reviewer did not read
 is the one that keeps the bug.
 
-`npm --prefix web exec --no -- fallow dupes --changed-since <base>` surfaces the frontend half on
-the changed set. Use it as evidence for a finding, not as the finding.
+`npm --prefix web exec --no -- fallow duplication --changed-since <base>` surfaces the frontend half
+on the changed set. Use it as evidence for a finding, not as the finding.
 
 ### (e) Docs and spec drift, for config and for the API
 

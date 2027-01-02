@@ -183,7 +183,7 @@ See [`docs/internal/release.md`](docs/internal/release.md).
   fails. To accept one, regenerate the file:
 
 ```bash
-npm --prefix web exec --no -- fallow --quiet --skip dupes --skip health \
+npm --prefix web exec --no -- fallow --quiet --skip-analyses duplication,health \
   --save-baseline .fallow-baseline.json
 ```
 

@@ -54,7 +54,7 @@ const KNOWN: Status[] = [
   'updating',
 ]
 
-// fallow-ignore-next-line unused-export complexity
+// fallow-ignore-next-line complexity
 export function toStatus(raw: string | null | undefined): Status {
   if (!raw) return 'pending'
   const s = raw.toLowerCase()

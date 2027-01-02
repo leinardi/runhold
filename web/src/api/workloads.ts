@@ -94,7 +94,6 @@ export function listWorkloads(
   return apiFetch<ListWorkloadsResponse>(`/api/workloads${qs ? `?${qs}` : ''}`, { signal })
 }
 
-// fallow-ignore-next-line unused-export
 export function getWorkload(workloadId: string, signal?: AbortSignal): Promise<Workload> {
   return apiFetch<Workload>(`/api/workloads/${workloadId}`, { signal })
 }
