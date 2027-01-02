@@ -122,11 +122,11 @@ jobs:
       # downloads fail.
       - name: Install svu
         if: inputs.version == ''
-        uses: leinardi/gh-composite-actions/setup-svu@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/setup-svu@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
 
       - name: Resolve the version to release
         id: version
-        uses: leinardi/gh-composite-actions/release-version@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/release-version@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           version: ${{ inputs.version }}
 
@@ -164,12 +164,12 @@ jobs:
 
     steps:
       - name: Require CI green on this commit
-        uses: leinardi/gh-composite-actions/require-ci-green@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/require-ci-green@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           accepted-events: push
 
       - name: Require the integration suite green on this commit
-        uses: leinardi/gh-composite-actions/require-ci-green@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/require-ci-green@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           workflow: .github/workflows/integration.yaml
           job: integration
@@ -196,10 +196,10 @@ jobs:
         run: rustup toolchain install --no-self-update
 
       - name: Set up cargo-deny
-        uses: leinardi/gh-composite-actions/setup-cargo-deny@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_LINE }}
 
@@ -251,7 +251,7 @@ jobs:
       # The newest patch of the Node line the SPA is built with, as every other job uses. The
       # release's npm cache is written by this job only, which runs on main only.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_LINE }}
           cache: npm
@@ -261,7 +261,7 @@ jobs:
       # switch to them, so a rebuilt binary, the SPA in it included, is byte-identical to one the
       # first attempt published. A fresh release has no tag yet, and this is a no-op.
       - name: Recover the recorded toolchains
-        uses: leinardi/gh-composite-actions/toolchain-recover@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/toolchain-recover@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           toolchains: rust,node
           rust-targets: x86_64-unknown-linux-musl aarch64-unknown-linux-musl
@@ -270,7 +270,7 @@ jobs:
       # The toolchains this run builds with, as the tag annotation records them.
       - name: Record the toolchains
         id: toolchains
-        uses: leinardi/gh-composite-actions/toolchain-record@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/toolchain-record@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           toolchains: rust,node
 
@@ -284,7 +284,7 @@ jobs:
 
       # The versions .mk/rust-release.mk pins (meta/tests/toolchain.rs), as CI.
       - name: Set up cargo-zigbuild
-        uses: leinardi/gh-composite-actions/setup-zigbuild@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/setup-zigbuild@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           zig-version: 0.17.0
           cargo-zigbuild-version: 0.24.0
@@ -390,7 +390,7 @@ jobs:
       # dhi.io bases by an explicit tag, deliberately not by digest (dhi.io rebuilds them too often
       # to follow by digest), anything else, the BuildKit frontend included, by digest.
       - name: Check the Dockerfile pins
-        uses: leinardi/gh-composite-actions/check-pinned-bases@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/check-pinned-bases@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           dockerfiles: deployments/docker/*.Dockerfile
           tag-only-images: dhi.io
@@ -697,7 +697,7 @@ jobs:
       # docs/internal/release.md). It comes before the next step, whose look at the remote's tags is
       # then the last thing before the point of no return.
       - name: Require the audit to have passed
-        uses: leinardi/gh-composite-actions/require-job-success@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/require-job-success@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           job: audit
 
@@ -830,7 +830,7 @@ jobs:
       # the attestation itself is skipped.
       - name: Check which binaries need an attestation
         id: binattest
-        uses: leinardi/gh-composite-actions/binary-attestation-status@653088eb158889f64905968d2a1a11d42436d5f4 # v1.6.0
+        uses: leinardi/gh-composite-actions/binary-attestation-status@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           files: |
             dist/controller-linux-amd64
