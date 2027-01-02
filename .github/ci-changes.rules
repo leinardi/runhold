@@ -57,8 +57,6 @@ code,heavy       .trivyignore.yaml
 code,heavy       .dockerignore
 code,heavy       .dclintrc
 code,heavy       .editorconfig
-code,heavy       .fallow-baseline.json
-code,heavy       .fallowrc.json
 code,heavy       .gitignore
 code,heavy       .license-headers.conf
 code,heavy       .markdownlint-cli2.yaml

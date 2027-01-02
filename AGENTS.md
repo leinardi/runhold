@@ -32,9 +32,10 @@ code before assuming that a feature exists.
   `.mk/.mk-common-version` and `scripts/bootstrap-mk-common.sh`. These come from
   `leinardi/make-common@v1`: refresh them with `make mk-common-update`, and port a change upstream.
 - The vendored skills in `skills-lock.json`. They are byte-exact upstream copies. Where they differ
-  from this repository, this file wins: run fallow as `npm --prefix web exec --no -- fallow`, the
-  version `web/package.json` pins, never a global install; and read `vue-best-practices`'
-  references, and draw up its component map, only when the change needs them.
+  from this repository, this file wins: run fallow as
+  `npm --prefix web exec --no -- fallow --root web`, the version `web/package.json` pins, never a
+  global install; and read `vue-best-practices`' references, and draw up its component map, only
+  when the change needs them.
 - `docs/design_system/`, the design snapshot, and the fonts, favicon and logomark the app ships
   from it. Fix the design in its claude.ai artifacts, then sync (`design-sync` skill); the
   `design-snapshot` hook checks every file against `docs/design_system/SOURCE.json`.
@@ -179,12 +180,13 @@ See [`docs/internal/release.md`](docs/internal/release.md).
   are `deny-shipped-*.toml`, run by `make rust-deny-shipped`. An accepted advisory is an entry in
   `deny.toml` with its reason.
 - **fallow** is pinned exactly in `web/package.json`; Dependabot bumps it and the hook runs that
-  exact binary. `.fallow-baseline.json` holds only reviewed, accepted findings; any other finding
-  fails. To accept one, regenerate the file:
+  exact binary. It checks `web/`: dead code, import cycles and the npm dependencies (unused, unlisted,
+  test-only). `web/.fallowrc.json` configures it, and `web/.fallow-baseline.json` holds only
+  reviewed, accepted findings; any other finding fails. To accept one, regenerate the file:
 
 ```bash
-npm --prefix web exec --no -- fallow --quiet --skip-analyses duplication,health \
-  --save-baseline .fallow-baseline.json
+npm --prefix web exec --no -- fallow --root web --quiet --skip-analyses duplication,health \
+  --save-baseline web/.fallow-baseline.json
 ```
 
 ## Validation

@@ -16,7 +16,7 @@
       "project_config_hash": "",
       "backend_family": "",
       "completeness": "complete",
-      "node_modules": "missing"
+      "node_modules": "present"
     },
     "identity": "dc1",
     "unused_files": [],
@@ -36,30 +36,30 @@
     "unused_namespace_members": [],
     "unprovided_injects": [],
     "unrendered_components": [
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuLabel.vue:DropdownMenuLabel",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuRadioGroup.vue:DropdownMenuRadioGroup",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuRadioItem.vue:DropdownMenuRadioItem",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuShortcut.vue:DropdownMenuShortcut",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSub.vue:DropdownMenuSub",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubContent.vue:DropdownMenuSubContent",
-      "unrendered-component:web/src/components/ui/dropdown-menu/DropdownMenuSubTrigger.vue:DropdownMenuSubTrigger",
-      "unrendered-component:web/src/components/ui/select/SelectGroup.vue:SelectGroup",
-      "unrendered-component:web/src/components/ui/select/SelectItemText.vue:SelectItemText",
-      "unrendered-component:web/src/components/ui/select/SelectLabel.vue:SelectLabel",
-      "unrendered-component:web/src/components/ui/select/SelectSeparator.vue:SelectSeparator",
-      "unrendered-component:web/src/components/ui/sheet/SheetClose.vue:SheetClose",
-      "unrendered-component:web/src/components/ui/sheet/SheetContent.vue:SheetContent",
-      "unrendered-component:web/src/components/ui/sheet/SheetDescription.vue:SheetDescription",
-      "unrendered-component:web/src/components/ui/sheet/SheetFooter.vue:SheetFooter"
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuGroup.vue:DropdownMenuGroup",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuLabel.vue:DropdownMenuLabel",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuRadioGroup.vue:DropdownMenuRadioGroup",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuRadioItem.vue:DropdownMenuRadioItem",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuShortcut.vue:DropdownMenuShortcut",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuSub.vue:DropdownMenuSub",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuSubContent.vue:DropdownMenuSubContent",
+      "unrendered-component:src/components/ui/dropdown-menu/DropdownMenuSubTrigger.vue:DropdownMenuSubTrigger",
+      "unrendered-component:src/components/ui/select/SelectGroup.vue:SelectGroup",
+      "unrendered-component:src/components/ui/select/SelectItemText.vue:SelectItemText",
+      "unrendered-component:src/components/ui/select/SelectLabel.vue:SelectLabel",
+      "unrendered-component:src/components/ui/select/SelectSeparator.vue:SelectSeparator",
+      "unrendered-component:src/components/ui/sheet/SheetClose.vue:SheetClose",
+      "unrendered-component:src/components/ui/sheet/SheetContent.vue:SheetContent",
+      "unrendered-component:src/components/ui/sheet/SheetDescription.vue:SheetDescription",
+      "unrendered-component:src/components/ui/sheet/SheetFooter.vue:SheetFooter"
     ],
     "unused_component_props": [
-      "unused-component-prop:web/src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:blockedReason"
+      "unused-component-prop:src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:blockedReason"
     ],
     "absent_component_props": [],
     "constant_parameters": [],
     "unused_component_emits": [
-      "unused-component-emit:web/src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:open-runtime"
+      "unused-component-emit:src/components/detail/ContainerWorkloadDetail.vue:ContainerWorkloadDetail:open-runtime"
     ],
     "unused_component_inputs": [],
     "unused_component_outputs": [],

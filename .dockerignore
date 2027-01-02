@@ -39,4 +39,4 @@ web/dist/*
 web/dist-demo
 web/.dist-staging
 web/.cache
-.fallow
+web/.fallow

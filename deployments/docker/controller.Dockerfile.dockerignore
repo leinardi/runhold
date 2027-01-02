@@ -42,6 +42,7 @@ web/dist
 web/dist-demo
 web/.dist-staging
 web/.cache
+web/.fallow
 **/node_modules
 
 # Any depth: a member's own target directory is a host build, never an input.
